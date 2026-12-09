@@ -26,7 +26,7 @@ test('a guest finds the converter by searching or using the category navigation'
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'PDF tools' }).click();
   await expect(page.getByRole('heading', { name: 'PDF tools', level: 1 })).toBeVisible();
 
-  const unfinished = await page.goto('/pdf-tools/protect-pdf/');
+  const unfinished = await page.goto('/pdf-tools/unknown-tool/');
   expect(unfinished?.status()).toBe(404);
 });
 
