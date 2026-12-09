@@ -1,5 +1,7 @@
 export const en = {
   brand: 'Scribbleminds',
+  sharedFiles: 'Shared files',
+  shareResult: 'Share privately',
   skip: 'Skip to main content',
   navigation: 'Main navigation',
   footerNavigation: 'Footer navigation',
