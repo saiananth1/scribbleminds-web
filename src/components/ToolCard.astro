@@ -1,0 +1,47 @@
+---
+import Icon from './Icon.astro';
+import { defaultLocale, messages, type Locale } from '../i18n';
+import { toolPath } from '../tools/catalog';
+import type { ToolDefinition } from '../tools/types';
+
+interface Props {
+  tool: ToolDefinition;
+  locale?: Locale;
+  showCategory?: boolean;
+}
+const { tool, locale = defaultLocale, showCategory = true } = Astro.props;
+const text = messages(locale);
+const copy = tool.copy[locale];
+---
+<article class="tool-card">
+  <span class="file-icon"><Icon name={tool.category} size={20} /></span>
+  <div>
+    {showCategory && <p>{text.categories[tool.category].title}</p>}
+    <h3><a href={toolPath(tool, locale)}>{copy.title}</a></h3>
+    <p class="description">{copy.description}</p>
+  </div>
+  <span class="arrow"><Icon name="arrow" size={20} /></span>
+</article>
+<style>
+  .tool-card {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 12px;
+    height: 100%;
+    padding: 16px;
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    transition: background-color var(--ease), border-color var(--ease);
+  }
+  .tool-card:hover, .tool-card:focus-within { border-color: var(--primary); background: var(--hover); }
+  .file-icon { display: grid; place-items: center; inline-size: 36px; block-size: 36px; color: var(--primary); background: var(--hover); }
+  .arrow { color: var(--primary); padding-block-start: 8px; }
+  h3 { font-size: 1.125rem; font-weight: 500; line-height: 1.4; }
+  h3 a { color: var(--ink); text-decoration: none; }
+  h3 a:hover { text-decoration: underline; }
+  h3 a::after { content: ''; position: absolute; inset: 0; }
+  p { color: var(--muted); font-size: 0.875rem; }
+  .description { margin-block-start: 8px; }
+</style>

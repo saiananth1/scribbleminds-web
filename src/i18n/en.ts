@@ -1,0 +1,58 @@
+export const en = {
+  brand: 'Scribbleminds',
+  skip: 'Skip to main content',
+  navigation: 'Main navigation',
+  footerNavigation: 'Footer navigation',
+  breadcrumb: 'Breadcrumb',
+  menu: 'Menu',
+  home: 'Home',
+  categories: {
+    pdf: {
+      title: 'PDF tools',
+      description: 'Find the right tool to prepare, convert or edit a PDF.',
+      empty: 'PDF tools are in development.',
+    },
+    image: {
+      title: 'Image tools',
+      description: 'Prepare an image in the format your application, upload or project requires.',
+      empty: 'Image tools are in development.',
+    },
+  },
+  homepage: {
+    title: 'PDF and Image Tools',
+    heading: 'The right tool for your files.',
+    description: 'Free tools for everyday PDF and image tasks. Choose a tool, add your file and download the result.',
+    search: 'Search tools',
+    searchPlaceholder: 'Try PNG to JPG',
+    directories: 'Browse by file type',
+    popular: 'Available tools',
+    results: 'Search results',
+    noResults: 'No tools match your search.',
+    matchCount: (count: number) => `${count} ${count === 1 ? 'tool matches' : 'tools match'} your search.`,
+  },
+  tool: {
+    instructions: 'How to use this tool',
+    limits: 'Supported files and limits',
+    related: 'Related tools',
+    settings: 'Settings',
+    drag: 'or drag files here',
+    groupLimits: (format: string, min: number, max: number, size: string) => {
+      const count = min === max ? String(max) : min === 0 ? `Up to ${max}` : `${min}–${max}`;
+      return `${format} · ${count} ${max === 1 ? 'file' : 'files'} · ${size} per file`;
+    },
+    totalLimit: (size: string) => `Up to ${size} across all files.`,
+    selectedCount: (count: number) => `${count} ${count === 1 ? 'file' : 'files'} selected.`,
+    clear: 'Clear selection',
+    minFiles: (count: number) => `Choose ${count === 1 ? 'a file' : `at least ${count} files`} to continue.`,
+    maxFiles: (count: number) => `Choose at most ${count} ${count === 1 ? 'file' : 'files'}.`,
+    wrongType: (file: string, format: string) => `“${file}” is not a supported file type. Choose ${format}.`,
+    empty: (file: string) => `“${file}” is empty. Choose a file that contains data.`,
+    fileTooLarge: (file: string, limit: string) => `“${file}” exceeds ${limit}. Choose a smaller file.`,
+    totalTooLarge: (limit: string) => `The files together exceed ${limit}. Choose fewer or smaller files.`,
+    fixFields: 'Check the highlighted fields.',
+    processing: 'Processing your files…',
+    result: 'Your result',
+    failed: 'The file could not be processed. Try again or choose another file.',
+    needsJavaScript: 'Enable JavaScript in your browser to process files.',
+  },
+};

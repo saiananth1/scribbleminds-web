@@ -1,0 +1,139 @@
+---
+import Icon from './Icon.astro';
+import ToolField from './ToolField.astro';
+import { fileSize, messages, type Locale } from '../i18n';
+import type { BrowserTool } from '../tools/types';
+
+interface Props {
+  tool: BrowserTool;
+  locale: Locale;
+}
+
+const { tool, locale } = Astro.props;
+const text = messages(locale).tool;
+const copy = tool.copy[locale];
+const { inputs, fields = [], maxTotalBytes } = tool;
+const config = {
+  slug: tool.slug,
+  groups: inputs.map((input) => ({ ...input, formats: copy.files[input.id].formats })),
+  maxTotalBytes,
+  locale,
+  success: copy.success,
+  download: copy.download,
+  processorMessages: copy.processorMessages ?? {},
+};
+---
+<section class="workflow" aria-label={copy.title}>
+  <p class="local-note"><Icon name="lock" size={18} />{copy.processingNote}</p>
+  <form data-browser-tool={JSON.stringify(config)} novalidate>
+    <noscript><p>{text.needsJavaScript}</p></noscript>
+    <fieldset class="controls" data-controls>
+      <legend class="visually-hidden">{text.limits}</legend>
+      {inputs.map((group) => {
+        const { label, choose, formats } = copy.files[group.id];
+        const hint = `file-${group.id}-hint`;
+        const error = `file-${group.id}-error`;
+        return (
+          <fieldset class="file-group" data-group={group.id}>
+            <legend>{label}</legend>
+            <div class="drop-zone" data-drop-zone>
+              <Icon name="upload" size={26} />
+              <div class="pick-actions">
+                <input type="file" data-file accept={group.accept.join(',')} multiple={group.maxFiles > 1} hidden />
+                <button id={`choose-${group.id}`} type="button" class="button" data-choose aria-describedby={`${hint} ${error}`} disabled>{choose}</button>
+                <span class="drag-hint">{text.drag}</span>
+              </div>
+              <p id={hint} class="file-hint">{text.groupLimits(formats, group.minFiles, group.maxFiles, fileSize(group.maxFileBytes, locale))}</p>
+            </div>
+            <p id={error} class="group-error" data-group-error aria-live="polite"></p>
+            <div class="selection" data-selection hidden>
+              <ul data-files></ul>
+              <button type="button" class="button secondary" data-clear>{text.clear}</button>
+            </div>
+          </fieldset>
+        );
+      })}
+      {(inputs.length > 1 || inputs.some(({ maxFiles, maxFileBytes }) => maxFiles > 1 || maxFileBytes > maxTotalBytes)) && (
+        <p class="file-hint">{text.totalLimit(fileSize(maxTotalBytes, locale))}</p>
+      )}
+      {fields.length > 0 && (
+        <fieldset class="settings">
+          <legend>{text.settings}</legend>
+          <div class="settings-grid">
+            {fields.map((field) => <ToolField field={field} copy={copy.fields![field.id]} />)}
+          </div>
+        </fieldset>
+      )}
+    </fieldset>
+    {copy.limitations.length > 0 && (
+      <ul class="limitations">{copy.limitations.map((limit) => <li>{limit}</li>)}</ul>
+    )}
+    <div class="action-row">
+      <button class="button" type="submit" data-run disabled>{copy.action}</button>
+    </div>
+    <p class="status" data-status role="status" aria-atomic="true"></p>
+    <div class="form-error" data-error-summary tabindex="-1">
+      <p data-error role="alert"></p>
+      <ul data-error-links hidden></ul>
+    </div>
+    <section class="results" data-results aria-labelledby="result-title" hidden>
+      <h2 id="result-title">{text.result}</h2>
+      <ul data-result-list></ul>
+    </section>
+  </form>
+</section>
+<script>
+  import { attachBrowserWorkflow } from '../tools/browser-workflow';
+  document.querySelectorAll<HTMLFormElement>('form[data-browser-tool]').forEach(attachBrowserWorkflow);
+</script>
+<style>
+  .workflow { border: 1px solid var(--line); background: var(--canvas-softer); padding: 16px; }
+  .local-note { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; }
+  .local-note svg { color: var(--primary); }
+  fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+  legend { color: var(--ink); font-weight: 500; padding: 0; margin-block-end: 8px; }
+  .controls { display: grid; gap: 16px; margin-block-start: 20px; }
+  .drop-zone {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    border: 1px dashed var(--control);
+    padding: 24px 12px;
+    background: var(--canvas);
+    text-align: center;
+    transition: background-color var(--ease), border-color var(--ease);
+  }
+  .drop-zone > svg { color: var(--primary); }
+  .drop-zone[data-over] { border-color: var(--primary); background: var(--primary-tint); }
+  .pick-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+  .drag-hint, .file-hint { color: var(--muted); font-size: 0.875rem; }
+  .drag-hint { display: none; }
+  .group-error:empty, .status:empty { margin: 0; }
+  .group-error:not(:empty) { color: var(--error); margin-block-start: 8px; }
+  .selection, .results { padding: 12px; margin-block-start: 12px; border: 1px solid var(--line); background: var(--canvas); }
+  .selection ul, .results ul { list-style: none; padding: 0; overflow-wrap: anywhere; }
+  .selection li + li { margin-block-start: 4px; }
+  .selection button { margin-block-start: 8px; }
+  .selection :global(small), .results :global(small) { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .settings { padding-block-start: 8px; }
+  .settings-grid { display: grid; gap: 16px; }
+  .limitations { padding-inline-start: 20px; margin-block: 16px; }
+  .limitations li + li { margin-block-start: 4px; }
+  .action-row .button { width: 100%; }
+  .status, .form-error { overflow-wrap: anywhere; }
+  .status:not(:empty), .form-error[data-visible] { margin-block-start: 12px; }
+  .form-error[data-visible] { border-inline-start: 3px solid var(--error); background: var(--error-surface); padding: 12px; color: var(--error); }
+  .form-error a { display: inline-flex; align-items: center; min-block-size: var(--touch); }
+  .results { padding: 16px; }
+  .results ul { display: grid; margin-block-start: 8px; }
+  .results :global(li) { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; justify-content: space-between; padding-block: 8px; }
+  .results :global(li + li) { border-block-start: 1px solid var(--line); }
+  .results :global(li a) { inline-size: 100%; }
+  @media (pointer: fine) { .drag-hint { display: inline; } }
+  @media (min-width: 768px) {
+    .workflow { padding: 32px; }
+    .drop-zone { padding: 40px 16px; }
+    .action-row .button, .results :global(li a) { inline-size: auto; }
+    .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>

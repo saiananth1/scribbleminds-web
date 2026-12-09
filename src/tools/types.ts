@@ -1,0 +1,78 @@
+export const toolCategories = ['pdf', 'image'] as const;
+export type ToolCategory = (typeof toolCategories)[number];
+
+export interface FileGroup {
+  id: string;
+  accept: readonly string[];
+  minFiles: number;
+  maxFiles: number;
+  maxFileBytes: number;
+}
+
+type FieldBase = { id: string };
+export type ToolField = FieldBase & (
+  | { kind: 'text'; initial?: string; required?: boolean; maxLength?: number }
+  | { kind: 'number'; initial?: number; required?: boolean; min?: number; max?: number; step?: number | 'any' }
+  | { kind: 'select'; initial: string; values: readonly string[] }
+  | { kind: 'checkbox'; initial?: boolean }
+);
+
+export type FieldValue = string | number | boolean | null;
+
+export interface ToolCopy {
+  title: string;
+  description: string;
+  searchTerms: readonly string[];
+  processingNote: string;
+  limitations: readonly string[];
+  instructions: readonly string[];
+}
+
+export interface BrowserToolCopy extends ToolCopy {
+  action: string;
+  download: string;
+  success: string;
+  files: Record<string, { label: string; choose: string; formats: string }>;
+  fields?: Record<string, { label: string; hint?: string; choices?: Record<string, string> }>;
+  processorMessages?: Record<string, string>;
+}
+
+type ToolIdentity = { slug: string; category: ToolCategory };
+
+export type BrowserTool = ToolIdentity & {
+  workflow: 'browser';
+  inputs: readonly FileGroup[];
+  fields?: readonly ToolField[];
+  maxTotalBytes: number;
+  copy: { en: BrowserToolCopy } & Readonly<Record<string, BrowserToolCopy>>;
+};
+
+export type CustomTool = ToolIdentity & {
+  workflow: 'custom';
+  copy: { en: ToolCopy } & Readonly<Record<string, ToolCopy>>;
+};
+
+export type ToolDefinition = BrowserTool | CustomTool;
+
+export function defineTool(definition: BrowserTool): BrowserTool;
+export function defineTool(definition: CustomTool): CustomTool;
+export function defineTool(definition: ToolDefinition): ToolDefinition {
+  return definition;
+}
+
+export interface ToolJob {
+  files: Readonly<Record<string, readonly File[]>>;
+  fields: Readonly<Record<string, FieldValue>>;
+  messages: Readonly<Record<string, string>>;
+  signal: AbortSignal;
+  onDispose: (cleanup: () => void) => void;
+}
+
+export interface ToolResult {
+  blob: Blob;
+  filename: string;
+}
+
+export type ToolProcessor = (job: ToolJob) => Promise<readonly ToolResult[]>;
+
+export class ToolError extends Error {}

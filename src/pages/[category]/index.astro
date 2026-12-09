@@ -1,0 +1,61 @@
+---
+import Icon from '../../components/Icon.astro';
+import ToolCard from '../../components/ToolCard.astro';
+import SiteLayout from '../../layouts/SiteLayout.astro';
+import { messages } from '../../i18n';
+import { categoryPath, listTools } from '../../tools/catalog';
+import { toolCategories, type ToolCategory } from '../../tools/types';
+
+export function getStaticPaths() {
+  return toolCategories.map((category) => ({
+    params: { category: `${category}-tools` },
+    props: { category },
+  }));
+}
+
+interface Props { category: ToolCategory }
+const { category } = Astro.props;
+const text = messages();
+const copy = text.categories[category];
+const tools = listTools(undefined, category);
+const path = categoryPath(category);
+---
+<SiteLayout title={copy.title} description={copy.description} path={path} noindex={!tools.length}>
+  <div class="container category">
+    <nav class="breadcrumbs" aria-label={text.breadcrumb}>
+      <a href="/">{text.home}</a>
+      <Icon name="chevron" size={12} />
+      <span aria-current="page">{copy.title}</span>
+    </nav>
+    <header>
+      <h1 class="display">{copy.title}</h1>
+      <p class="reading">{copy.description}</p>
+    </header>
+    {tools.length ? (
+      <section aria-labelledby="category-tools">
+        <h2 id="category-tools">{text.homepage.popular}</h2>
+        <ul class="tool-grid">
+          {tools.map((tool) => <li><ToolCard tool={tool} showCategory={false} /></li>)}
+        </ul>
+      </section>
+    ) : (
+      <p class="empty">{copy.empty}</p>
+    )}
+  </div>
+</SiteLayout>
+<style>
+  .category { padding-block: 16px 64px; }
+  .breadcrumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.875rem; }
+  .breadcrumbs a { display: inline-flex; align-items: center; min-block-size: var(--touch); }
+  header { padding-block: 16px 32px; border-block-end: 1px solid var(--line); }
+  header p { margin-block-start: 12px; font-size: 1.125rem; }
+  section, .empty { margin-block-start: 24px; }
+  .empty { padding: 16px; background: var(--canvas-soft); }
+  .tool-grid { display: grid; gap: 16px; list-style: none; padding: 0; margin-block-start: 16px; }
+  @media (min-width: 768px) {
+    .category { padding-block: 24px 80px; }
+    header { padding-block: 24px 40px; }
+    .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (min-width: 1024px) { .tool-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+</style>

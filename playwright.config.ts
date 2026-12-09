@@ -1,0 +1,19 @@
+import { defineConfig, devices } from '@playwright/test';
+
+const port = 4361;
+const localUrl = `http://127.0.0.1:${port}`;
+const baseURL = process.env.E2E_BASE_URL ?? localUrl;
+
+export default defineConfig({
+  testDir: './tests',
+  fullyParallel: true,
+  use: { baseURL },
+  projects: [
+    { name: 'desktop-chromium', use: { ...devices['Desktop Chrome'] } },
+    { name: 'mobile-webkit', use: { ...devices['iPhone 13'] } },
+  ],
+  webServer: process.env.E2E_BASE_URL ? undefined : {
+    command: `npm run dev -- --ignore-lock --host 127.0.0.1 --port ${port}`,
+    port,
+  },
+});

@@ -1,0 +1,103 @@
+---
+import '@fontsource-variable/inter/wght.css';
+import '../styles/global.css';
+import Icon from '../components/Icon.astro';
+import { defaultLocale, localizedPath, messages, type Locale } from '../i18n';
+import { categoryPath } from '../tools/catalog';
+import { toolCategories } from '../tools/types';
+
+interface Props {
+  title: string;
+  description: string;
+  path: string;
+  locale?: Locale;
+  noindex?: boolean;
+  alternates?: readonly { locale: Locale; path: string }[];
+  accountLinks?: readonly { label: string; href: string }[];
+}
+
+const { title, description, path, locale = defaultLocale, noindex = false, alternates = [], accountLinks = [] } = Astro.props;
+const text = messages(locale);
+const home = localizedPath('/', locale);
+const canonical = Astro.site ? new URL(path, Astro.site).href : path;
+const pageTitle = `${title} | ${text.brand}`;
+const categoryLinks = toolCategories.map((category) => ({ label: text.categories[category].title, href: categoryPath(category, locale) }));
+const current = (href: string) => href === path ? 'page' : path.startsWith(href) ? 'location' : undefined;
+---
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    {noindex ? <meta name="robots" content="noindex, nofollow" /> : <link rel="canonical" href={canonical} />}
+    {!noindex && alternates.map((alternate) => (
+      <link rel="alternate" hreflang={alternate.locale} href={Astro.site ? new URL(alternate.path, Astro.site).href : alternate.path} />
+    ))}
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={text.brand} />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    {!noindex && Astro.site && <meta property="og:url" content={canonical} />}
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="skip visually-hidden" href="#main-content">{text.skip}</a>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href={home} class="wordmark" aria-current={path === home ? 'page' : undefined}>
+          <span class="brand-mark"><Icon name="mark" size={20} /></span>
+          {text.brand}
+        </a>
+        <nav class="desktop-nav" aria-label={text.navigation}>
+          {[...categoryLinks, ...accountLinks].map(({ href, label }) => <a href={href} aria-current={current(href)}>{label}</a>)}
+        </nav>
+        <details class="mobile-nav">
+          <summary><Icon name="menu" size={18} />{text.menu}</summary>
+          <nav aria-label={text.navigation}>
+            {[...categoryLinks, ...accountLinks].map(({ href, label }) => <a href={href} aria-current={current(href)}>{label}</a>)}
+          </nav>
+        </details>
+      </div>
+    </header>
+    <main id="main-content" tabindex="-1"><slot /></main>
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <a href={home} class="wordmark">
+          <span class="brand-mark"><Icon name="mark" size={20} /></span>
+          {text.brand}
+        </a>
+        <nav aria-label={text.footerNavigation}>
+          {categoryLinks.map(({ href, label }) => <a href={href}>{label}</a>)}
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>
+<style>
+  .skip { position: absolute; inset-block-start: 8px; inset-inline-start: var(--gutter); background: var(--canvas); padding: 12px; z-index: 5; }
+  .site-header { border-block-end: 1px solid var(--line); }
+  .header-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-block-size: 64px; }
+  .wordmark { display: inline-flex; align-items: center; gap: 8px; min-block-size: var(--touch); color: inherit; text-decoration: none; font-size: 1.125rem; font-weight: 700; letter-spacing: -0.04em; }
+  .brand-mark { display: grid; place-items: center; inline-size: 28px; block-size: 28px; background: var(--primary); color: var(--canvas); }
+  .desktop-nav { display: none; align-items: stretch; gap: 24px; }
+  nav a, summary { min-block-size: var(--touch); display: flex; align-items: center; }
+  nav a { color: inherit; text-decoration: none; }
+  nav a:hover, nav a[aria-current] { color: var(--primary); text-decoration: underline; }
+  .mobile-nav[open] { display: grid; flex-basis: 100%; padding-block-end: 8px; }
+  summary { justify-content: flex-end; gap: 8px; font-weight: 500; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  .mobile-nav nav { border-block-start: 1px solid var(--line); }
+  .mobile-nav nav a { padding-inline: 8px; }
+  .site-footer { background: var(--deep-blue); color: var(--canvas); --focus-color: var(--accent-pale-blue); }
+  .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 32px; padding-block: 24px; }
+  .site-footer nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; }
+  .site-footer nav a { color: var(--primary-tint); }
+  @media (min-width: 768px) {
+    .header-inner { min-block-size: 72px; }
+    .desktop-nav { display: flex; }
+    .mobile-nav, .mobile-nav[open] { display: none; }
+  }
+</style>

@@ -1,0 +1,55 @@
+---
+import type { BrowserToolCopy, ToolField } from '../tools/types';
+
+interface Props {
+  field: ToolField;
+  copy: NonNullable<BrowserToolCopy['fields']>[string];
+}
+
+const { field, copy } = Astro.props;
+const id = `field-${field.id}`;
+const describedBy = copy.hint ? `${id}-hint ${id}-error` : `${id}-error`;
+---
+<div class="field" data-option>
+  {field.kind === 'checkbox' ? (
+    <label class="check">
+      <input type="checkbox" id={id} name={field.id} checked={field.initial} aria-describedby={describedBy} />
+      {copy.label}
+    </label>
+  ) : (
+    <label for={id}>{copy.label}</label>
+  )}
+  {field.kind === 'text' && (
+    <input type="text" id={id} name={field.id} value={field.initial} required={field.required}
+      maxlength={field.maxLength} aria-describedby={describedBy} />
+  )}
+  {field.kind === 'number' && (
+    <input type="number" id={id} name={field.id} value={field.initial} required={field.required}
+      min={field.min} max={field.max} step={field.step ?? 'any'} aria-describedby={describedBy} />
+  )}
+  {field.kind === 'select' && (
+    <select id={id} name={field.id} aria-describedby={describedBy}>
+      {field.values.map((value) => <option value={value} selected={value === field.initial}>{copy.choices?.[value]}</option>)}
+    </select>
+  )}
+  {copy.hint && <div id={`${id}-hint`} class="hint">{copy.hint}</div>}
+  <p id={`${id}-error`} data-option-error class="error" hidden></p>
+</div>
+<style>
+  .field { display: grid; gap: 8px; align-content: start; }
+  label { color: var(--ink); font-weight: 500; }
+  input:not([type='checkbox']), select {
+    min-block-size: var(--touch);
+    min-inline-size: 0;
+    border: 1px solid var(--control);
+    border-radius: 0;
+    padding: 8px;
+    background: var(--canvas);
+    color: var(--ink);
+  }
+  input[aria-invalid='true'], select[aria-invalid='true'] { border-color: var(--error); }
+  .check { display: flex; align-items: center; gap: 8px; min-block-size: var(--touch); cursor: pointer; }
+  .check input { inline-size: 20px; block-size: 20px; margin: 0; }
+  .hint { font-size: 0.875rem; color: var(--muted); }
+  .error { color: var(--error); }
+</style>

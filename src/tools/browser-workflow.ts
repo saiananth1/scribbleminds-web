@@ -1,0 +1,306 @@
+import { fileSize, messages, type Locale } from '../i18n';
+import { loadProcessor } from './processor-loader';
+import { ToolError, type FieldValue, type FileGroup, type ToolResult } from './types';
+
+interface WorkflowConfig {
+  slug: string;
+  locale: Locale;
+  groups: readonly (FileGroup & { formats: string })[];
+  maxTotalBytes: number;
+  download: string;
+  success: string;
+  processorMessages: Record<string, string>;
+}
+
+interface ValidationIssue {
+  control: HTMLElement;
+  label: string;
+}
+
+function matchesAccept(file: File, accept: readonly string[]) {
+  return accept.some((value) => {
+    const token = value.toLowerCase();
+    if (token.startsWith('.')) return file.name.toLowerCase().endsWith(token);
+    if (token.endsWith('/*')) return file.type.toLowerCase().startsWith(token.slice(0, -1));
+    return file.type.toLowerCase() === token;
+  });
+}
+
+function createJob() {
+  const controller = new AbortController();
+  const callbacks = new Set<() => void>();
+  let disposed = false;
+
+  const cleanup = (release: () => void) => {
+    try {
+      release();
+    } catch (error) {
+      console.error('Failed to release processing resources', error);
+    }
+  };
+
+  return {
+    signal: controller.signal,
+    onDispose(release: () => void) {
+      if (disposed) cleanup(release);
+      else callbacks.add(release);
+    },
+    abort() { controller.abort(); },
+    dispose() {
+      disposed = true;
+      for (const release of callbacks) cleanup(release);
+      callbacks.clear();
+    },
+  };
+}
+
+function sizedFile(filename: string, size: number, locale: Locale) {
+  const name = document.createElement('span');
+  name.textContent = filename;
+  const metadata = document.createElement('small');
+  metadata.textContent = fileSize(size, locale);
+  const file = document.createElement('div');
+  file.append(name, ' · ', metadata);
+  return file;
+}
+
+export function attachBrowserWorkflow(form: HTMLFormElement) {
+  const config: WorkflowConfig = JSON.parse(form.dataset.browserTool!);
+  const text = messages(config.locale).tool;
+  const status = form.querySelector<HTMLElement>('[data-status]')!;
+  const errorSummary = form.querySelector<HTMLElement>('[data-error-summary]')!;
+  const error = form.querySelector<HTMLElement>('[data-error]')!;
+  const errorLinks = form.querySelector<HTMLUListElement>('[data-error-links]')!;
+  const controls = form.querySelector<HTMLFieldSetElement>('[data-controls]')!;
+  const run = form.querySelector<HTMLButtonElement>('[data-run]')!;
+  const result = form.querySelector<HTMLElement>('[data-results]')!;
+  const resultList = form.querySelector<HTMLUListElement>('[data-result-list]')!;
+  const options = [...form.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-option] input, [data-option] select')];
+
+  const fileGroups = config.groups.map((schema) => {
+    const root = form.querySelector<HTMLFieldSetElement>(`[data-group="${schema.id}"]`)!;
+    return {
+      schema,
+      files: [] as File[],
+      label: root.querySelector('legend')!.textContent ?? '',
+      zone: root.querySelector<HTMLElement>('[data-drop-zone]')!,
+      input: root.querySelector<HTMLInputElement>('[data-file]')!,
+      choose: root.querySelector<HTMLButtonElement>('[data-choose]')!,
+      error: root.querySelector<HTMLElement>('[data-group-error]')!,
+      selection: root.querySelector<HTMLElement>('[data-selection]')!,
+      list: root.querySelector<HTMLUListElement>('[data-files]')!,
+      clear: root.querySelector<HTMLButtonElement>('[data-clear]')!,
+    };
+  });
+
+  let active: ReturnType<typeof createJob> | undefined;
+  const urls = new Set<string>();
+
+  function clearResult() {
+    for (const url of urls) URL.revokeObjectURL(url);
+    urls.clear();
+    resultList.replaceChildren();
+    result.hidden = true;
+    status.textContent = '';
+  }
+
+  function clearSummary() {
+    error.textContent = '';
+    errorLinks.replaceChildren();
+    errorLinks.hidden = true;
+    errorSummary.removeAttribute('data-visible');
+  }
+
+  function reportError(message: string, issues: ValidationIssue[] = []) {
+    errorSummary.setAttribute('data-visible', '');
+    error.textContent = message;
+    for (const issue of issues) {
+      const line = document.createElement('li');
+      const link = document.createElement('a');
+      link.href = `#${issue.control.id}`;
+      link.textContent = issue.label;
+      link.addEventListener('click', () => issue.control.focus());
+      line.append(link);
+      errorLinks.append(line);
+    }
+    if (issues.length) {
+      errorLinks.hidden = false;
+      errorSummary.focus();
+    }
+  }
+
+  function setBusy(busy: boolean) {
+    controls.disabled = busy;
+    if (busy) run.setAttribute('aria-disabled', 'true');
+    else run.removeAttribute('aria-disabled');
+  }
+
+  function totalWith(group: (typeof fileGroups)[number], files: readonly File[]) {
+    const total = fileGroups.flatMap((item) => item === group ? [...files] : item.files)
+      .reduce((sum, file) => sum + file.size, 0);
+    return total > config.maxTotalBytes ? text.totalTooLarge(fileSize(config.maxTotalBytes, config.locale)) : '';
+  }
+
+  function selectFiles(group: (typeof fileGroups)[number], files: File[]) {
+    clearSummary();
+    clearResult();
+
+    const { schema } = group;
+    let issue = files.length > schema.maxFiles ? text.maxFiles(schema.maxFiles) : '';
+    for (const file of files) {
+      if (issue) break;
+      if (!matchesAccept(file, schema.accept)) issue = text.wrongType(file.name, schema.formats);
+      else if (!file.size) issue = text.empty(file.name);
+      else if (file.size > schema.maxFileBytes) issue = text.fileTooLarge(file.name, fileSize(schema.maxFileBytes, config.locale));
+    }
+    issue ||= totalWith(group, files);
+    group.error.textContent = issue;
+    if (issue) {
+      group.choose.setAttribute('aria-invalid', 'true');
+      return;
+    }
+    group.choose.removeAttribute('aria-invalid');
+
+    group.files = files;
+    group.list.replaceChildren(...files.map((file) => {
+      const row = document.createElement('li');
+      row.append(sizedFile(file.name, file.size, config.locale));
+      return row;
+    }));
+    group.selection.hidden = !files.length;
+    status.textContent = text.selectedCount(files.length);
+  }
+
+  function markOption(control: HTMLInputElement | HTMLSelectElement, message: string) {
+    const inline = control.closest('[data-option]')!.querySelector<HTMLElement>('[data-option-error]')!;
+    inline.hidden = !message;
+    inline.textContent = message;
+    if (message) control.setAttribute('aria-invalid', 'true');
+    else control.removeAttribute('aria-invalid');
+  }
+
+  function renderResults(outputs: readonly ToolResult[]) {
+    if (!outputs.length || outputs.some(({ blob, filename }) =>
+      !(blob instanceof Blob) || !blob.size || !filename.trim() || /[/\\\x00-\x1f]/.test(filename)
+    )) throw new Error('Invalid tool result');
+
+    for (const { blob, filename } of outputs) {
+      const row = document.createElement('li');
+      const link = document.createElement('a');
+      link.className = 'button';
+      link.textContent = config.download;
+      link.setAttribute('aria-label', `${config.download} ${filename}`);
+      const url = URL.createObjectURL(blob);
+      urls.add(url);
+      link.href = url;
+      link.download = filename;
+      row.append(sizedFile(filename, blob.size, config.locale), link);
+      resultList.append(row);
+    }
+    result.hidden = false;
+    status.textContent = config.success;
+  }
+
+  for (const group of fileGroups) {
+    group.choose.disabled = false;
+    group.choose.addEventListener('click', () => group.input.click());
+    group.input.addEventListener('change', () => {
+      const files = [...(group.input.files ?? [])];
+      group.input.value = '';
+      if (!active && files.length) selectFiles(group, files);
+    });
+    group.clear.addEventListener('click', () => {
+      selectFiles(group, []);
+      group.choose.focus();
+    });
+    group.zone.addEventListener('dragover', (event) => {
+      if (!event.dataTransfer?.types.includes('Files')) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = active ? 'none' : 'copy';
+      if (!active) group.zone.setAttribute('data-over', '');
+    });
+    group.zone.addEventListener('dragleave', (event) => {
+      if (!(event.relatedTarget instanceof Node) || !group.zone.contains(event.relatedTarget)) {
+        group.zone.removeAttribute('data-over');
+      }
+    });
+    group.zone.addEventListener('drop', (event) => {
+      event.preventDefault();
+      group.zone.removeAttribute('data-over');
+      if (!active && event.dataTransfer?.files.length) selectFiles(group, [...event.dataTransfer.files]);
+    });
+  }
+
+  for (const option of options) option.addEventListener('input', () => {
+    clearSummary();
+    clearResult();
+    markOption(option, '');
+  });
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (active) return;
+    clearResult();
+    clearSummary();
+
+    const issues: ValidationIssue[] = [];
+    for (const group of fileGroups) {
+      const message = group.files.length < group.schema.minFiles ? text.minFiles(group.schema.minFiles) : '';
+      group.error.textContent = message;
+      if (message) {
+        group.choose.setAttribute('aria-invalid', 'true');
+        issues.push({ control: group.choose, label: group.label });
+      } else group.choose.removeAttribute('aria-invalid');
+    }
+    for (const option of options) {
+      const message = option.validity.valid ? '' : option.validationMessage;
+      markOption(option, message);
+      if (message) issues.push({ control: option, label: option.labels?.[0]?.textContent?.trim() || option.name });
+    }
+    if (issues.length) {
+      reportError(text.fixFields, issues);
+      return;
+    }
+
+    const files = Object.fromEntries(fileGroups.map(({ schema, files }) => [schema.id, [...files]]));
+    const fields = Object.fromEntries<FieldValue>(options.map((option) => {
+      if (option instanceof HTMLInputElement) {
+        if (option.type === 'checkbox') return [option.name, option.checked];
+        if (option.type === 'number') return [option.name, option.value === '' ? null : option.valueAsNumber];
+      }
+      return [option.name, option.value];
+    }));
+
+    const job = createJob();
+    active = job;
+    setBusy(true);
+    status.textContent = text.processing;
+
+    try {
+      const process = await loadProcessor(config.slug);
+      job.signal.throwIfAborted();
+      const outputs = await process({ ...job, files, fields, messages: config.processorMessages });
+      if (!job.signal.aborted) renderResults(outputs);
+    } catch (failure) {
+      if (!job.signal.aborted) {
+        clearResult();
+        reportError(failure instanceof ToolError ? failure.message : text.failed);
+      }
+    } finally {
+      job.dispose();
+      if (active === job) {
+        active = undefined;
+        setBusy(false);
+      }
+    }
+  });
+
+  window.addEventListener('pagehide', () => {
+    active?.abort();
+    active?.dispose();
+    active = undefined;
+    setBusy(false);
+    clearResult();
+  });
+  run.disabled = false;
+}

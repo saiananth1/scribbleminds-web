@@ -1,0 +1,27 @@
+---
+import BrowserWorkflow from '../../components/BrowserWorkflow.astro';
+import UtilityLayout from '../../layouts/UtilityLayout.astro';
+import { defaultLocale } from '../../i18n';
+import { listTools } from '../../tools/catalog';
+import type { ToolDefinition } from '../../tools/types';
+
+export function getStaticPaths() {
+  return listTools().map((tool) => ({
+    params: { category: `${tool.category}-tools`, slug: tool.slug },
+    props: { tool },
+  }));
+}
+
+interface Props { tool: ToolDefinition }
+const { tool } = Astro.props;
+const workspaces = import.meta.glob<typeof UtilityLayout>('../../tools/definitions/*/workspace.astro', {
+  import: 'default',
+});
+const loadWorkspace = workspaces[`../../tools/definitions/${tool.slug}/workspace.astro`];
+if (tool.workflow === 'custom' && !loadWorkspace) throw new Error(`Missing workspace for ${tool.slug}`);
+const Workspace = tool.workflow === 'custom' ? await loadWorkspace() : undefined;
+---
+<UtilityLayout tool={tool} locale={defaultLocale}>
+  {tool.workflow === 'browser' && <BrowserWorkflow tool={tool} locale={defaultLocale} />}
+  {Workspace && <Workspace tool={tool} locale={defaultLocale} />}
+</UtilityLayout>

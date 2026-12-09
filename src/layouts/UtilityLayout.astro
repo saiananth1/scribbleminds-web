@@ -1,0 +1,54 @@
+---
+import SiteLayout from './SiteLayout.astro';
+import Icon from '../components/Icon.astro';
+import { defaultLocale, localizedPath, messages, type Locale } from '../i18n';
+import { categoryPath, toolPath } from '../tools/catalog';
+import type { ToolDefinition } from '../tools/types';
+
+interface Props {
+  tool: ToolDefinition;
+  locale?: Locale;
+  alternates?: readonly { locale: Locale; path: string }[];
+}
+
+const { tool, locale = defaultLocale, alternates } = Astro.props;
+const copy = tool.copy[locale];
+const text = messages(locale);
+const path = toolPath(tool, locale);
+---
+<SiteLayout title={copy.title} description={copy.description} path={path} locale={locale} alternates={alternates}>
+  <div class="container workspace utility">
+    <nav class="breadcrumbs" aria-label={text.breadcrumb}>
+      <a href={localizedPath('/', locale)}>{text.home}</a>
+      <Icon name="chevron" size={12} />
+      <a href={categoryPath(tool.category, locale)}>{text.categories[tool.category].title}</a>
+    </nav>
+    <header class="utility-heading">
+      <h1>{copy.title}</h1>
+      <p class="reading">{copy.description}</p>
+    </header>
+    <slot />
+    {copy.instructions.length > 0 && (
+      <section class="instructions reading" aria-labelledby="instructions-title">
+        <h2 id="instructions-title">{text.tool.instructions}</h2>
+        <ol>{copy.instructions.map((step) => <li>{step}</li>)}</ol>
+      </section>
+    )}
+    <slot name="related" />
+  </div>
+</SiteLayout>
+<style>
+  .utility { padding-block: 16px 64px; }
+  .breadcrumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.875rem; }
+  .breadcrumbs a { display: inline-flex; align-items: center; min-block-size: var(--touch); }
+  .utility-heading { margin-block: 16px 24px; }
+  .utility-heading h1 { font-size: var(--tool-title); font-weight: 300; letter-spacing: -0.025em; line-height: 1.16; }
+  .utility-heading p { margin-block-start: 12px; font-size: 1.125rem; line-height: 1.55; }
+  .instructions { margin-block-start: 40px; }
+  .instructions ol { margin-block-start: 12px; padding-inline-start: 24px; }
+  .instructions li + li { margin-block-start: 8px; }
+  @media (min-width: 768px) {
+    .utility { padding-block: 24px 80px; }
+    .utility-heading { margin-block: 24px 32px; }
+  }
+</style>
