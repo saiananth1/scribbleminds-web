@@ -54,11 +54,13 @@ function createJob() {
   };
 }
 
-function sizedFile(filename: string, size: number, locale: Locale) {
+function sizedFile(filename: string, size: number, locale: Locale, exactSize = false) {
   const name = document.createElement('span');
   name.textContent = filename;
   const metadata = document.createElement('small');
-  metadata.textContent = fileSize(size, locale);
+  metadata.textContent = exactSize
+    ? new Intl.NumberFormat(locale, { style: 'unit', unit: 'byte', unitDisplay: 'long' }).format(size)
+    : fileSize(size, locale);
   const file = document.createElement('div');
   file.append(name, ' · ', metadata);
   return file;
@@ -75,6 +77,7 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
   const run = form.querySelector<HTMLButtonElement>('[data-run]')!;
   const result = form.querySelector<HTMLElement>('[data-results]')!;
   const resultList = form.querySelector<HTMLUListElement>('[data-result-list]')!;
+  const preview = form.querySelector('image-preview');
   const options = [...form.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-option] input, [data-option] select')];
 
   const fileGroups = config.groups.map((schema) => {
@@ -168,6 +171,7 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
       return row;
     }));
     group.selection.hidden = !files.length;
+    if (group.schema.id === 'image') preview?.dispatchEvent(new CustomEvent('image-selection', { detail: files[0] }));
     status.textContent = text.selectedCount(files.length);
   }
 
@@ -184,7 +188,7 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
       !(blob instanceof Blob) || !blob.size || !filename.trim() || /[/\\\x00-\x1f]/.test(filename)
     )) throw new Error('Invalid tool result');
 
-    for (const { blob, filename } of outputs) {
+    for (const { blob, filename, exactSize, dimensions } of outputs) {
       const row = document.createElement('li');
       const link = document.createElement('a');
       link.className = 'button';
@@ -194,7 +198,23 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
       urls.add(url);
       link.href = url;
       link.download = filename;
-      row.append(sizedFile(filename, blob.size, config.locale), link);
+      const file = sizedFile(filename, blob.size, config.locale, exactSize);
+      if (dimensions) {
+        const detail = document.createElement('small');
+        const number = new Intl.NumberFormat(config.locale);
+        detail.textContent = messages(config.locale).imagePreview.dimensions(
+          number.format(dimensions.width), number.format(dimensions.height),
+        );
+        file.append(' · ', detail);
+      }
+      if (preview && ['image/png', 'image/jpeg', 'image/webp'].includes(blob.type)) {
+        const image = document.createElement('img');
+        image.className = 'result-image';
+        image.alt = messages(config.locale).imagePreview.resultAlt;
+        image.src = url;
+        file.append(image);
+      }
+      row.append(file, link);
       resultList.append(row);
     }
     result.hidden = false;
@@ -274,13 +294,21 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     const job = createJob();
     active = job;
     setBusy(true);
+    preview?.dispatchEvent(new Event('image-processing'));
     status.textContent = text.processing;
 
     try {
       const process = await loadProcessor(config.slug);
       job.signal.throwIfAborted();
-      const outputs = await process({ ...job, files, fields, messages: config.processorMessages });
-      if (!job.signal.aborted) renderResults(outputs);
+      const warnings: string[] = [];
+      const outputs = await process({
+        ...job, files, fields, messages: config.processorMessages,
+        onWarning: (message) => warnings.push(message),
+      });
+      if (!job.signal.aborted) {
+        renderResults(outputs);
+        if (warnings.length) reportError(warnings.join(' '));
+      }
     } catch (failure) {
       if (!job.signal.aborted) {
         clearResult();
@@ -291,6 +319,7 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
       if (active === job) {
         active = undefined;
         setBusy(false);
+        preview?.dispatchEvent(new Event('image-idle'));
       }
     }
   });

@@ -1,5 +1,6 @@
 ---
 import Icon from './Icon.astro';
+import ImagePreview from './ImagePreview.astro';
 import ToolField from './ToolField.astro';
 import { fileSize, messages, type Locale } from '../i18n';
 import type { BrowserTool } from '../tools/types';
@@ -56,13 +57,18 @@ const config = {
       {(inputs.length > 1 || inputs.some(({ maxFiles, maxFileBytes }) => maxFiles > 1 || maxFileBytes > maxTotalBytes)) && (
         <p class="file-hint">{text.totalLimit(fileSize(maxTotalBytes, locale))}</p>
       )}
-      {fields.length > 0 && (
-        <fieldset class="settings">
-          <legend>{text.settings}</legend>
-          <div class="settings-grid">
-            {fields.map((field) => <ToolField field={field} copy={copy.fields![field.id]} />)}
-          </div>
-        </fieldset>
+      {(fields.length > 0 || tool.imagePreview) && (
+        <div class:list={['option-workspace', { 'with-preview': tool.imagePreview }]}>
+          {fields.length > 0 && (
+            <fieldset class="settings">
+              <legend>{text.settings}</legend>
+              <div class="settings-grid">
+                {fields.map((field) => <ToolField field={field} copy={copy.fields![field.id]} />)}
+              </div>
+            </fieldset>
+          )}
+          {tool.imagePreview && <ImagePreview variant={tool.imagePreview} locale={locale} />}
+        </div>
       )}
     </fieldset>
     {copy.limitations.length > 0 && (
@@ -115,6 +121,9 @@ const config = {
   .selection li + li { margin-block-start: 4px; }
   .selection button { margin-block-start: 8px; }
   .selection :global(small), .results :global(small) { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .option-workspace { display: grid; gap: 16px; }
+  .results :global(.result-image) { display: block; width: auto; height: auto; max-width: 100%; max-height: 260px; margin-block: 8px;
+    background: repeating-conic-gradient(var(--line) 0% 25%, var(--canvas) 0% 50%) 0 0 / 16px 16px; border: 1px solid var(--line); }
   .settings { padding-block-start: 8px; }
   .settings-grid { display: grid; gap: 16px; }
   .limitations { padding-inline-start: 20px; margin-block: 16px; }
@@ -129,6 +138,9 @@ const config = {
   .results :global(li) { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; justify-content: space-between; padding-block: 8px; }
   .results :global(li + li) { border-block-start: 1px solid var(--line); }
   .results :global(li a) { inline-size: 100%; }
+  @media (min-width: 1024px) {
+    .with-preview:has(image-preview:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+  }
   @media (pointer: fine) { .drag-hint { display: inline; } }
   @media (min-width: 768px) {
     .workflow { padding: 32px; }

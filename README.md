@@ -1,6 +1,6 @@
 # Scribbleminds
 
-Scribbleminds is a catalog of PDF and image tools. The foundation publishes the guest PNG to JPG converter and the PDF and image directories.
+Scribbleminds is a catalog of PDF and image tools. The image directory includes guest conversions and editing tools that run on-device. [Image workflow support and verification](docs/research/browser-image-verification.md) lists the supported formats and variants.
 
 ## Run locally
 
@@ -25,7 +25,7 @@ Add a directory under `src/tools/definitions/<slug>/` with a default-exported `d
 
 For a form-based on-device tool, use `workflow: 'browser'` and add a sibling `processor.ts` with a named `process` export of type `ToolProcessor`. Its module loads when the form is submitted. The job contains ordered `File[]` groups keyed by their IDs, field values keyed by their IDs, localized `messages`, an abort `signal`, and `onDispose` to register synchronous cleanup. Text and select values are strings, a number is a number or `null` when empty, and checkboxes are booleans. A new selection replaces the files in that group and retains the other groups.
 
-Specify accepted types, file counts, and byte limits for each group and a total byte limit for the job. The accept filter helps people select files. The processor validates the actual format, work and memory bounds, and output. Read files as binary data. Use `ToolError` with a localized recovery message for actionable failures, check the abort signal around asynchronous work, and register cleanup for resources such as workers, object URLs, canvas buffers, and engine handles. Dispose callbacks run after success or failure and when the page is left. Return one or more `{ blob, filename }` results. The shared UI creates and revokes their download URLs.
+Specify accepted types, file counts, and byte limits for each group and a total byte limit for the job. The accept filter helps people select files. The processor validates the actual format, work and memory bounds, and output. Read files as binary data. Use `ToolError` with a localized recovery message for actionable failures, check the abort signal around asynchronous work, and register cleanup for resources such as workers, object URLs, canvas buffers, and engine handles. Dispose callbacks run after success or failure and when the page is left. Return one or more `{ blob, filename }` results. Image results can include `dimensions` or request an `exactSize` label in bytes. For partial batches, `onWarning` can present a recoverable issue alongside valid downloads. The shared UI creates and revokes their download URLs.
 
 For an editor, viewer, or explicitly disclosed upload, use `workflow: 'custom'` and add a sibling `workspace.astro`. It receives `{ tool, locale }` and renders inside `src/layouts/UtilityLayout.astro`, which provides the page metadata, breadcrumbs, header, and instructions. Use the workspace for controls like page previews, reordering, and overlays. Upload-backed workspaces display the upload notice before the action and call a separately implemented server route.
 
