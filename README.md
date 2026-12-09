@@ -32,3 +32,7 @@ For an editor, viewer, or explicitly disclosed upload, use `workflow: 'custom'` 
 Standalone pages can import `src/layouts/SiteLayout.astro` with `title`, `description`, and `path`. It also accepts `locale`, `noindex`, `alternates`, and optional `accountLinks` once account destinations exist. Sharing and account pages belong to ticket 04.
 
 Keep user-facing tool copy together under `copy.en`. Shared UI strings live in `src/i18n/en.ts`. When publishing another locale, register its strings, add its tool copy and pre-rendered locale-prefixed routes, and provide language alternates through the layout. Keep English routes unprefixed.
+
+## Reuse local PDF rendering
+
+Import `openLocalPdf(file, { signal, maxPages })` from `src/tools/pdf/local-pdf.ts` in a browser workspace or processor. It opens an unlocked PDF from a local `Blob` and returns a session with `pageCount`, `renderPage(pageNumber, options)`, and `close()`. Page numbers start at 1. Pass `scale`, `maxSide`, and `maxPixels` to bound each render. Optional settings include a per-render abort signal, a clockwise `rotationDelta`, and a print intent. A render returns `{ canvas, viewport, release }`. Use `viewport.convertToPdfPoint(x, y)` to map canvas coordinates to PDF coordinates, call `release()` when finished with the canvas, and await `close()` in a `finally` block. The session owns its worker and closes it when the opening signal is aborted. The PDF.js worker and decoding assets are served from the app origin.

@@ -1,0 +1,107 @@
+import type { RenderedPdfPage } from './local-pdf';
+
+interface PreviewSource {
+  length: number;
+  label(index: number): string;
+  render(index: number, scale: number, signal: AbortSignal): Promise<{ canvas: HTMLCanvasElement; release(): void }>;
+}
+
+export function attachPagePreview(root: HTMLElement, onPage: (index: number) => void) {
+  const stage = root.querySelector<HTMLElement>('[data-stage]')!;
+  const sheet = root.querySelector<HTMLElement>('[data-sheet]')!;
+  const status = root.querySelector<HTMLElement>('[data-preview-status]')!;
+  const prev = root.querySelector<HTMLButtonElement>('[data-prev]')!;
+  const next = root.querySelector<HTMLButtonElement>('[data-next]')!;
+  const page = root.querySelector<HTMLInputElement>('[data-page]')!;
+  const count = root.querySelector<HTMLElement>('[data-page-count]')!;
+  const zoomIn = root.querySelector<HTMLButtonElement>('[data-zoom-in]')!;
+  const zoomOut = root.querySelector<HTMLButtonElement>('[data-zoom-out]')!;
+  const zoomText = root.querySelector<HTMLElement>('[data-zoom]')!;
+  let source: PreviewSource | undefined;
+  let index = 0;
+  let zoom = 100;
+  let pending: AbortController | undefined;
+  let released: Pick<RenderedPdfPage, 'release'> | undefined;
+
+  function clear() {
+    pending?.abort();
+    pending = undefined;
+    released?.release();
+    released = undefined;
+    sheet.style.removeProperty('width');
+    status.textContent = '';
+  }
+
+  async function draw() {
+    clear();
+    if (!source) return;
+    const position = index;
+    onPage(position);
+    const label = source.label(position);
+    prev.disabled = position === 0;
+    next.disabled = position === source.length - 1;
+    page.max = String(source.length);
+    page.value = String(position + 1);
+    count.textContent = `of ${source.length}`;
+    zoomIn.disabled = zoom >= 250;
+    zoomOut.disabled = zoom <= 50;
+    zoomText.textContent = `${zoom}%`;
+    const current = new AbortController();
+    pending = current;
+    status.textContent = `Rendering ${label.startsWith('Page ') ? label.toLowerCase() : label}…`;
+    const fit = Math.min(720, Math.max(180, stage.clientWidth - 32));
+    const width = Math.round(fit * zoom / 100);
+    try {
+      const rendered = await source.render(position, 3 * zoom / 100, current.signal);
+      if (current.signal.aborted) {
+        rendered.release();
+        return;
+      }
+      released = rendered;
+      sheet.style.width = `${width}px`;
+      rendered.canvas.setAttribute('role', 'img');
+      rendered.canvas.setAttribute('aria-label', `Preview of ${label.startsWith('Page ') ? label.toLowerCase() : label}`);
+      sheet.append(rendered.canvas);
+      status.textContent = `${label} ready.`;
+    } catch (error) {
+      if (!current.signal.aborted) status.textContent = error instanceof Error ? error.message : 'Could not render this page.';
+    }
+  }
+
+  function go(position: number) {
+    if (!source || !Number.isInteger(position) || position < 0 || position >= source.length) {
+      page.value = String(index + 1);
+      return;
+    }
+    index = position;
+    void draw();
+  }
+
+  prev.addEventListener('click', () => go(index - 1));
+  next.addEventListener('click', () => go(index + 1));
+  page.addEventListener('change', () => go(page.valueAsNumber - 1));
+  page.addEventListener('keydown', (event) => { if (event.key === 'Enter') go(page.valueAsNumber - 1); });
+  zoomIn.addEventListener('click', () => { zoom += 25; void draw(); });
+  zoomOut.addEventListener('click', () => { zoom -= 25; void draw(); });
+  const resize = new ResizeObserver(() => {
+    if (source && released) {
+      const fit = Math.min(720, Math.max(180, stage.clientWidth - 32));
+      sheet.style.width = `${Math.round(fit * zoom / 100)}px`;
+    }
+  });
+  resize.observe(stage);
+  window.addEventListener('pagehide', () => {
+    clear();
+    pending = undefined;
+  });
+  return {
+    set(value?: PreviewSource, position = 0) {
+      source = value;
+      index = position;
+      zoom = 100;
+      void draw();
+    },
+    go,
+    get index() { return index; },
+  };
+}

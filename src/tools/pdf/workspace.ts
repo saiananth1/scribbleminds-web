@@ -1,0 +1,495 @@
+import { fileSize } from '../../i18n';
+import { ToolError, type ToolResult } from '../types';
+import { pdfLimits } from './limits';
+import type { LocalPdf } from './local-pdf';
+import type { Paper } from './image-pdf';
+import { attachPagePreview } from './page-preview';
+import { cropSides, normalizeRotation, type CropMargins, type PageEdit } from './page-state';
+import type { WorkspaceMode } from './tool-definitions';
+
+function button(text: string, label: string, action: () => void) {
+  const element = document.createElement('button');
+  element.type = 'button';
+  element.className = 'button secondary';
+  element.textContent = text;
+  element.setAttribute('aria-label', label);
+  element.addEventListener('click', action);
+  return element;
+}
+
+function swapInto<T>(items: T[], from: number, to: number) {
+  const [item] = items.splice(from, 1);
+  items.splice(to, 0, item);
+}
+
+export function attachPdfWorkspace(root: HTMLElement) {
+  const mode = root.dataset.pdfWorkspace as WorkspaceMode;
+  const viewer = mode === 'view';
+  const merge = mode === 'merge';
+  const images = mode === 'images' || mode === 'scan';
+  const reorder = merge || images || mode === 'organize';
+  const selectable = !viewer && !reorder;
+  const picker = root.querySelector<HTMLInputElement>('[data-picker]')!;
+  const camera = root.querySelector<HTMLInputElement>('[data-camera]');
+  const useCamera = root.querySelector<HTMLButtonElement>('[data-use-camera]');
+  const paper = root.querySelector<HTMLSelectElement>('[data-paper]');
+  const choose = root.querySelector<HTMLButtonElement>('[data-choose]')!;
+  const clear = root.querySelector<HTMLButtonElement>('[data-clear]')!;
+  const drop = root.querySelector<HTMLElement>('[data-drop]')!;
+  const controls = root.querySelector<HTMLFieldSetElement>('[data-controls]')!;
+  const list = root.querySelector<HTMLOListElement>('[data-list]');
+  const run = root.querySelector<HTMLButtonElement>('[data-run]')!;
+  const status = root.querySelector<HTMLElement>('[data-status]')!;
+  const error = root.querySelector<HTMLElement>('[data-error]')!;
+  const results = root.querySelector<HTMLElement>('[data-results]')!;
+  const downloads = root.querySelector<HTMLUListElement>('[data-downloads]')!;
+  const original = root.querySelector<HTMLAnchorElement>('[data-original]');
+  const cropMask = root.querySelector<HTMLElement>('[data-crop-mask]');
+  const marginInputs = root.querySelectorAll<HTMLInputElement>('[data-margin]');
+  const selectAll = root.querySelector<HTMLButtonElement>('[data-select-all]');
+  const selectNone = root.querySelector<HTMLButtonElement>('[data-select-none]');
+  const rotateButtons = root.querySelectorAll<HTMLButtonElement>('[data-rotate]');
+  const urls = new Set<string>();
+  let files: File[] = [];
+  let pages: PageEdit[] = [];
+  let pdf: LocalPdf | undefined;
+  let job: AbortController | undefined;
+  let originalUrl: string | undefined;
+  let releasePrint: (() => void) | undefined;
+  let dragFrom: number | undefined;
+  const preview = !merge ? attachPagePreview(root, updateCurrentPage) : undefined;
+
+  function message(cause: unknown) {
+    return cause instanceof ToolError ? cause.message : 'The file could not be processed. Try a smaller file or save a fresh copy.';
+  }
+
+  function clearDocument() {
+    preview?.set();
+    releasePrint?.();
+    releasePrint = undefined;
+    if (originalUrl) URL.revokeObjectURL(originalUrl);
+    originalUrl = undefined;
+    original?.removeAttribute('href');
+    void pdf?.close().catch(() => {});
+    pdf = undefined;
+    pages = [];
+  }
+
+  function clearResults() {
+    for (const url of urls) URL.revokeObjectURL(url);
+    urls.clear();
+    downloads.replaceChildren();
+    results.hidden = true;
+  }
+
+  function showResults(artifacts: readonly ToolResult[]) {
+    for (const { blob, filename } of artifacts) {
+      const url = URL.createObjectURL(blob);
+      urls.add(url);
+      const link = document.createElement('a');
+      link.className = 'button';
+      link.href = url;
+      link.download = filename;
+      link.textContent = 'Download PDF';
+      link.setAttribute('aria-label', `Download PDF ${filename}`);
+      const label = document.createElement('span');
+      label.textContent = `${filename} · ${fileSize(blob.size, 'en')}`;
+      const row = document.createElement('li');
+      row.append(label, link);
+      downloads.append(row);
+    }
+    results.hidden = false;
+  }
+
+  function readMargins(): CropMargins {
+    const crop: CropMargins = { top: 0, right: 0, bottom: 0, left: 0 };
+    for (const input of marginInputs) crop[input.dataset.margin as keyof CropMargins] = input.valueAsNumber;
+    return crop;
+  }
+
+  function updateCrop() {
+    if (!cropMask) return;
+    const margins = readMargins();
+    const valid = cropSides.every((side) => margins[side] >= 0 && margins[side] <= 95)
+      && margins.top + margins.bottom <= 95 && margins.left + margins.right <= 95;
+    const any = cropSides.some((side) => margins[side] > 0);
+    cropMask.hidden = !valid || !any || !pages[preview!.index]?.checked;
+    if (valid) cropMask.style.inset = cropSides.map((side) => `${margins[side]}%`).join(' ');
+  }
+
+  function updateCurrentPage(index: number) {
+    for (const [position, row] of Array.from(list?.children ?? []).entries()) {
+      row.toggleAttribute('data-current', position === index);
+      const previewButton = row.querySelector('[data-preview-page]');
+      if (previewButton) {
+        if (position === index) previewButton.setAttribute('aria-current', 'true');
+        else previewButton.removeAttribute('aria-current');
+      }
+    }
+    updateCrop();
+  }
+
+  function updateSettings(announce = false) {
+    if (!selectable) return;
+    const count = pages.filter((page) => page.checked).length;
+    selectAll!.disabled = count === pages.length;
+    selectNone!.disabled = !count;
+    for (const rotate of rotateButtons) rotate.disabled = !count;
+    if (announce) status.textContent = `${count} of ${pages.length} pages selected.`;
+    updateCrop();
+  }
+
+  function afterChange() {
+    clearResults();
+    error.textContent = '';
+  }
+
+  function setChecked(checked: boolean) {
+    for (const page of pages) page.checked = checked;
+    list!.querySelectorAll<HTMLInputElement>('input[type=checkbox]').forEach((input) => { input.checked = checked; });
+    afterChange();
+    updateSettings(true);
+    if (checked && selectAll?.disabled) selectNone?.focus();
+    else if (!checked && selectNone?.disabled) selectAll?.focus();
+  }
+
+  function move(from: number, target: number, step?: number) {
+    if (job || from === target || target < 0 || target >= (merge ? files.length : pages.length)) return;
+    const current = pages[preview?.index ?? 0];
+    const label = merge ? files[from].name : images ? files[pages[from].source - 1].name : `Page ${pages[from].source}`;
+    if (merge) swapInto(files, from, target);
+    else swapInto(pages, from, target);
+    afterChange();
+    draw();
+    if (current) preview?.go(pages.indexOf(current));
+    if (step && list) {
+      const row = list.children[target];
+      const preferred = row.querySelector<HTMLButtonElement>(step < 0 ? '[data-move-up]' : '[data-move-down]')!;
+      const other = row.querySelector<HTMLButtonElement>(step < 0 ? '[data-move-down]' : '[data-move-up]')!;
+      (preferred.disabled ? other : preferred).focus();
+    }
+    status.textContent = `${label} moved to position ${target + 1}.`;
+  }
+
+  function appendMoveActions(actions: HTMLElement, row: HTMLElement, label: string, index: number, count: number) {
+    for (const [step, direction] of [[-1, 'up'], [1, 'down']] as const) {
+      const target = index + step;
+      const control = button(`Move ${direction}`, `Move ${label} ${direction}`, () => move(index, target, step));
+      control.toggleAttribute(`data-move-${direction}`, true);
+      control.disabled = target < 0 || target >= count;
+      actions.append(control);
+    }
+
+    row.draggable = true;
+    row.addEventListener('dragstart', (event) => {
+      if (job || !event.dataTransfer) return;
+      dragFrom = index;
+      event.dataTransfer.setData('text/plain', String(index));
+      event.dataTransfer.effectAllowed = 'move';
+    });
+    row.addEventListener('dragover', (event) => {
+      if (dragFrom === undefined || dragFrom === index) return;
+      event.preventDefault();
+      row.dataset.dragTarget = '';
+    });
+    row.addEventListener('dragleave', () => delete row.dataset.dragTarget);
+    row.addEventListener('dragend', () => { dragFrom = undefined; });
+    row.addEventListener('drop', (event) => {
+      if (dragFrom === undefined) return;
+      event.preventDefault();
+      const from = dragFrom;
+      dragFrom = undefined;
+      delete row.dataset.dragTarget;
+      move(from, index);
+    });
+  }
+
+  function removeMergeFile(index: number) {
+    const [file] = files.splice(index, 1);
+    afterChange();
+    draw();
+    if (files.length) list?.children[Math.min(index, files.length - 1)].querySelector<HTMLButtonElement>('[data-remove-file]')?.focus();
+    else choose.focus();
+    status.textContent = `${file.name} removed. ${mergeStatus()}`;
+  }
+
+  function mergeStatus() {
+    return files.length < 2 ? 'Choose at least two PDFs to merge.' : `${files.length} files selected.`;
+  }
+
+  function draw() {
+    controls.hidden = merge || images ? !files.length : !pdf;
+    clear.hidden = !files.length;
+    run.disabled = merge ? files.length < 2 : images ? !files.length : !pdf;
+    if (!list) return;
+    const entries = merge ? files : pages;
+    list.replaceChildren(...entries.map((entry, index) => {
+      const row = document.createElement('li');
+      const actions = document.createElement('div');
+      actions.className = 'pdf-actions';
+      if (entry instanceof File) {
+        const caption = document.createElement('span');
+        caption.textContent = `${index + 1}. ${entry.name} · ${fileSize(entry.size, 'en')}`;
+        row.append(caption);
+        appendMoveActions(actions, row, entry.name, index, entries.length);
+        const remove = button('Remove', `Remove ${entry.name}`, () => removeMergeFile(index));
+        remove.dataset.removeFile = '';
+        actions.append(remove);
+      } else {
+        const name = images ? files[entry.source - 1].name : `page ${entry.source}`;
+        const caption = document.createElement(selectable ? 'label' : 'span');
+        const order = entry.source === index + 1 ? '' : `Position ${index + 1} · `;
+        const rotation = entry.rotation ? ` · +${entry.rotation}°` : '';
+        if (caption instanceof HTMLLabelElement) {
+          const input = document.createElement('input');
+          input.type = 'checkbox';
+          input.checked = entry.checked;
+          input.setAttribute('aria-label', `Select ${name}`);
+          input.addEventListener('change', () => {
+            entry.checked = input.checked;
+            afterChange();
+            updateSettings(true);
+          });
+          caption.className = 'pdf-checkbox';
+          caption.append(input);
+        }
+        caption.append(images ? `${index + 1}. ${name}${rotation}` : `${order}Page ${entry.source}${rotation}`);
+        row.append(caption);
+        const open = button('Preview', `Preview ${name}`, () => preview?.go(index));
+        open.dataset.previewPage = '';
+        actions.append(open);
+        if (reorder) appendMoveActions(actions, row, name, index, entries.length);
+        if (images) {
+          const rotateImage = button('Rotate right', `Rotate ${name} right`, () => {
+            entry.rotation = normalizeRotation(entry.rotation + 90);
+            afterChange();
+            draw();
+            preview?.go(index);
+            list?.children[index].querySelector<HTMLButtonElement>('[data-image-rotate]')?.focus();
+          });
+          rotateImage.dataset.imageRotate = '';
+          actions.append(rotateImage, button('Remove', `Remove ${name}`, () => removeImage(entry)));
+        }
+      }
+      row.append(actions);
+      return row;
+    }));
+    if (preview) updateCurrentPage(preview.index);
+    updateSettings();
+  }
+
+  function setBusy(busy: boolean) {
+    controls.disabled = choose.disabled = clear.disabled = busy;
+    if (useCamera) useCamera.disabled = busy;
+    controls.setAttribute('aria-busy', String(busy));
+  }
+
+  function showImagePreview(index: number) {
+    preview!.set(pages.length ? {
+      length: pages.length,
+      label: (position) => files[pages[position].source - 1].name,
+      render: async (position, scale, signal) => {
+        const { renderImage } = await import('./image-pdf');
+        signal.throwIfAborted();
+        const { source, rotation } = pages[position];
+        return renderImage(files[source - 1], rotation, Math.min(2400, 480 * scale), 3_000_000, signal);
+      },
+    } : undefined, index);
+  }
+
+  function removeImage(entry: PageEdit) {
+    const name = files[entry.source - 1].name;
+    const index = pages.indexOf(entry);
+    const displayed = pages[preview!.index];
+    pages.splice(index, 1);
+    files.splice(entry.source - 1, 1);
+    for (const page of pages) if (page.source > entry.source) page.source -= 1;
+    const retained = pages.indexOf(displayed);
+    afterChange();
+    draw();
+    showImagePreview(retained < 0 ? Math.max(0, Math.min(index, pages.length - 1)) : retained);
+    if (pages.length) list?.children[Math.min(index, pages.length - 1)].querySelector<HTMLButtonElement>('[data-preview-page]')?.focus();
+    else choose.focus();
+    status.textContent = `${name} removed. ${pages.length} images selected.`;
+  }
+
+  function addImages(selected: File[]) {
+    const combined = [...files, ...selected];
+    if (combined.length > pdfLimits.imageFiles || combined.reduce((size, file) => size + file.size, 0) > pdfLimits.totalBytes) {
+      error.textContent = 'Choose up to 30 images and keep their combined size within 50 MB.';
+      return;
+    }
+    const invalid = selected.find((file) => !file.size || file.size > pdfLimits.imageBytes
+      || (!/\.(png|jpe?g)$/i.test(file.name) && !['image/png', 'image/jpeg'].includes(file.type)));
+    if (invalid) {
+      error.textContent = `${invalid.name} must be a nonempty JPEG or PNG no larger than 10 MB. Export HEIC photos as JPEG first.`;
+      return;
+    }
+    const offset = files.length;
+    files = combined;
+    pages.push(...selected.map((_, index) => ({ source: offset + index + 1, checked: false, rotation: 0 })));
+    afterChange();
+    draw();
+    showImagePreview(preview!.index);
+    status.textContent = `${files.length} ${files.length === 1 ? 'image' : 'images'} selected.`;
+  }
+
+  async function chooseFiles(selected: File[]) {
+    if (job || !selected.length) return;
+    error.textContent = '';
+    if (images) {
+      addImages(selected);
+      return;
+    }
+    if (!merge && selected.length > 1) {
+      error.textContent = 'Choose one PDF.';
+      return;
+    }
+    const combined = merge ? [...files, ...selected] : selected;
+    if (combined.length > pdfLimits.mergeFiles || combined.reduce((size, file) => size + file.size, 0) > pdfLimits.totalBytes) {
+      error.textContent = 'Choose up to 12 PDFs and keep their combined size within 50 MB.';
+      return;
+    }
+    const invalid = selected.find((file) => !file.size || file.size > pdfLimits.fileBytes || (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf'));
+    if (invalid) {
+      error.textContent = `${invalid.name} must be a nonempty PDF no larger than 20 MB.`;
+      return;
+    }
+    files = combined;
+    clearResults();
+    if (merge) {
+      draw();
+      status.textContent = mergeStatus();
+      return;
+    }
+    clearDocument();
+    const current = new AbortController();
+    job = current;
+    setBusy(true);
+    status.textContent = 'Opening PDF…';
+    draw();
+    try {
+      const { openLocalPdf } = await import('./local-pdf');
+      const opened = await openLocalPdf(files[0], { signal: current.signal });
+      pdf = opened;
+      pages = Array.from({ length: opened.pageCount }, (_, index) => ({ source: index + 1, checked: false, rotation: 0 }));
+      draw();
+      if (original) {
+        originalUrl = URL.createObjectURL(files[0]);
+        original.href = originalUrl;
+        original.download = files[0].name;
+      }
+      preview!.set({
+        length: pages.length,
+        label: (index) => `Page ${pages[index].source}`,
+        render: (index, scale, signal) => opened.renderPage(pages[index].source, {
+          scale, maxSide: 2400, maxPixels: 3_000_000, signal, rotationDelta: pages[index].rotation,
+        }),
+      });
+      status.textContent = `${files[0].name} · ${opened.pageCount} ${opened.pageCount === 1 ? 'page' : 'pages'}`;
+    } catch (cause) {
+      if (!current.signal.aborted) error.textContent = message(cause);
+      status.textContent = '';
+    } finally {
+      job = undefined;
+      setBusy(false);
+    }
+  }
+
+  choose.addEventListener('click', () => picker.click());
+  picker.addEventListener('change', () => {
+    void chooseFiles(Array.from(picker.files ?? []));
+    picker.value = '';
+  });
+  useCamera?.addEventListener('click', () => camera?.click());
+  camera?.addEventListener('change', () => {
+    void chooseFiles(Array.from(camera.files ?? []));
+    camera.value = '';
+  });
+  paper?.addEventListener('change', afterChange);
+  clear.addEventListener('click', () => {
+    files = [];
+    clearDocument();
+    clearResults();
+    draw();
+    error.textContent = '';
+    status.textContent = 'Selection cleared.';
+    choose.focus();
+  });
+  drop.addEventListener('dragover', (event) => {
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    event.preventDefault();
+    if (!job) drop.dataset.over = '';
+  });
+  drop.addEventListener('dragleave', () => delete drop.dataset.over);
+  drop.addEventListener('drop', (event) => {
+    event.preventDefault();
+    delete drop.dataset.over;
+    void chooseFiles(Array.from(event.dataTransfer?.files ?? []));
+  });
+  selectAll?.addEventListener('click', () => setChecked(true));
+  selectNone?.addEventListener('click', () => setChecked(false));
+  for (const rotate of rotateButtons) rotate.addEventListener('click', () => {
+    for (const page of pages) if (page.checked) page.rotation = normalizeRotation(page.rotation + Number(rotate.dataset.rotate));
+    afterChange();
+    draw();
+    preview?.go(preview.index);
+    status.textContent = 'Rotation updated. Save rotations to download the PDF.';
+  });
+  for (const input of marginInputs) input.addEventListener('input', () => {
+    afterChange();
+    updateCrop();
+  });
+
+  run.addEventListener('click', async () => {
+    if (job) return;
+    const current = new AbortController();
+    job = current;
+    setBusy(true);
+    afterChange();
+    status.textContent = 'Processing…';
+    try {
+      if (viewer && pdf) {
+        releasePrint?.();
+        const { printPdf } = await import('./print-pdf');
+        releasePrint = await printPdf(pdf, current.signal, (text) => { status.textContent = text; });
+        status.textContent = 'Print dialog requested. Use your browser’s print options to continue.';
+        return;
+      }
+      let artifacts: readonly ToolResult[];
+      if (mode === 'images' || mode === 'scan') {
+        const { imagesToPdf } = await import('./image-pdf');
+        artifacts = await imagesToPdf(
+          pages.map(({ source }) => files[source - 1]), pages.map(({ rotation }) => rotation),
+          paper!.value as Paper, mode === 'scan', current.signal,
+          (page) => { status.textContent = `Adding image ${page} of ${pages.length}…`; },
+        );
+      } else if (mode === 'merge') {
+        const { mergePdfs } = await import('./edit-pdf');
+        artifacts = await mergePdfs(files, current.signal);
+      } else {
+        if (mode === 'view') return;
+        const { editPdf } = await import('./edit-pdf');
+        artifacts = await editPdf(files[0], mode, pages, readMargins(), current.signal);
+      }
+      current.signal.throwIfAborted();
+      showResults(artifacts);
+      status.textContent = 'Your PDF is ready to download.';
+    } catch (cause) {
+      if (!current.signal.aborted) error.textContent = message(cause);
+      status.textContent = '';
+    } finally {
+      job = undefined;
+      setBusy(false);
+    }
+  });
+  window.addEventListener('pagehide', () => {
+    job?.abort();
+    clearDocument();
+    clearResults();
+    files = [];
+    draw();
+  });
+  choose.disabled = false;
+  if (useCamera) useCamera.disabled = false;
+}
