@@ -32,6 +32,15 @@ export const en = {
     noResults: 'No tools match your search.',
     matchCount: (count: number) => `${count} ${count === 1 ? 'tool matches' : 'tools match'} your search.`,
   },
+  imagePreview: {
+    original: 'Original image',
+    originalAlt: 'Preview of the original image',
+    resultAlt: 'Preview of the finished image',
+    loading: 'Preparing image preview…',
+    dimensions: (width: string, height: string) => `${width} × ${height} px`,
+    unavailable: 'Preview unavailable. Run the tool to check the file or choose another image.',
+    regionHint: 'Tap the preview to reposition the rectangle, or use the percentage fields.',
+  },
   tool: {
     instructions: 'How to use this tool',
     limits: 'Supported files and limits',
