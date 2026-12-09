@@ -1,0 +1,148 @@
+---
+import { messages, type Locale } from '../i18n';
+
+interface Props {
+  variant: 'photo' | 'region';
+  locale: Locale;
+}
+
+const { variant, locale } = Astro.props;
+const text = messages(locale).imagePreview;
+---
+<image-preview data-mode={variant} hidden>
+  <p class="preview-label">{text.original}</p>
+  <p class="preview-status" role="status" hidden></p>
+  <div class="original-frame" hidden>
+    <div class="image-frame">
+      <img alt={text.originalAlt} draggable="false" />
+      {variant === 'region' && <span class="outline" aria-hidden="true" hidden></span>}
+    </div>
+  </div>
+  {variant === 'region' && <p class="preview-hint">{text.regionHint}</p>}
+</image-preview>
+<script>
+  import { messages, type Locale } from '../i18n';
+  import type { ToolProcessor } from '../tools/types';
+
+  class ImagePreview extends HTMLElement {
+    connectedCallback() {
+      const form = this.closest('form')!;
+      const locale: Locale = JSON.parse(form.dataset.browserTool!).locale;
+      const text = messages(locale).imagePreview;
+      const status = this.querySelector<HTMLParagraphElement>('.preview-status')!;
+      const output = this.querySelector<HTMLDivElement>('.original-frame')!;
+      const frame = this.querySelector<HTMLDivElement>('.image-frame')!;
+      const image = this.querySelector<HTMLImageElement>('img')!;
+      const outline = this.querySelector<HTMLElement>('.outline');
+      const fields = ['left', 'top', 'area-width', 'area-height']
+        .map((name) => form.querySelector<HTMLInputElement>(`input[name="${name}"]`)!);
+      let current: AbortController | undefined;
+      let url: string | undefined;
+      let selected: File | undefined;
+      let interrupted: File | undefined;
+
+      function clear() {
+        current?.abort();
+        current = undefined;
+        if (url) URL.revokeObjectURL(url);
+        url = undefined;
+        image.removeAttribute('src');
+        output.hidden = true;
+      }
+
+      function drawOutline() {
+        if (!outline) return;
+        const [x, y, width, height] = fields.map((field) => field.valueAsNumber);
+        outline.hidden = !fields.every((field) => field.value !== '' && field.validity.valid)
+          || x + width > 100 || y + height > 100;
+        if (outline.hidden) return;
+        Object.assign(outline.style, { left: `${x}%`, top: `${y}%`, width: `${width}%`, height: `${height}%` });
+      }
+
+      this.addEventListener('image-selection', async (event) => {
+        clear();
+        const file: File | undefined = (event as CustomEvent<File | undefined>).detail;
+        selected = file;
+        interrupted = undefined;
+        this.hidden = !file;
+        if (!file) return;
+        const preview = new AbortController();
+        current = preview;
+        status.hidden = false;
+        status.textContent = text.loading;
+        const release: (() => void)[] = [];
+        try {
+          const { imageProcessor } = await import('../tools/image/process-image');
+          const process: ToolProcessor = imageProcessor({ edit: 'preview' });
+          preview.signal.throwIfAborted();
+          const [result] = await process({
+            files: { image: [file] },
+            fields: {},
+            messages: JSON.parse(form.dataset.browserTool!).processorMessages,
+            signal: preview.signal,
+            onDispose: (dispose) => release.push(dispose),
+          });
+          preview.signal.throwIfAborted();
+          url = URL.createObjectURL(result.blob);
+          image.src = url;
+          await image.decode();
+          preview.signal.throwIfAborted();
+          output.hidden = false;
+          status.hidden = true;
+          drawOutline();
+        } catch {
+          if (!preview.signal.aborted) status.textContent = text.unavailable;
+        } finally {
+          for (const dispose of release) dispose();
+          if (current === preview) current = undefined;
+        }
+      });
+
+      this.addEventListener('image-processing', () => {
+        if (!current) return;
+        interrupted = selected;
+        clear();
+        this.hidden = true;
+      });
+      this.addEventListener('image-idle', () => {
+        if (interrupted) this.dispatchEvent(new CustomEvent('image-selection', { detail: interrupted }));
+      });
+
+      if (outline) {
+        for (const field of fields) field.addEventListener('input', drawOutline);
+        frame.addEventListener('click', (event) => {
+          if (form.querySelector<HTMLFieldSetElement>('[data-controls]')?.disabled || outline.hidden) return;
+          const { left, top, width, height } = image.getBoundingClientRect();
+          const [boxWidth, boxHeight] = fields.slice(2).map((field) => field.valueAsNumber);
+          const position = [
+            100 * (event.clientX - left) / width - boxWidth / 2,
+            100 * (event.clientY - top) / height - boxHeight / 2,
+          ];
+          [boxWidth, boxHeight].forEach((size, index) => {
+            const field = fields[index];
+            field.value = String(Math.max(0, Math.min(100 - size, Math.round(position[index]))));
+            field.dispatchEvent(new Event('input', { bubbles: true }));
+          });
+          drawOutline();
+        });
+      }
+      window.addEventListener('pagehide', () => {
+        selected = interrupted = undefined;
+        clear();
+        this.hidden = true;
+      });
+    }
+  }
+
+  if (!customElements.get('image-preview')) customElements.define('image-preview', ImagePreview);
+</script>
+<style>
+  image-preview { display: grid; align-content: start; justify-items: start; gap: 8px; min-width: 0; }
+  .preview-label { color: var(--ink); font-weight: 500; }
+  .preview-status, .preview-hint { font-size: 0.875rem; color: var(--muted); }
+  .original-frame { display: flex; justify-content: center; width: 100%; background: var(--canvas-soft); border: 1px solid var(--line); padding: 8px; }
+  .image-frame { position: relative; width: fit-content; background: repeating-conic-gradient(var(--line) 0% 25%, var(--canvas) 0% 50%) 0 0 / 16px 16px; }
+  img { display: block; object-fit: contain; max-height: 420px; max-width: 100%; width: auto; height: auto; }
+  image-preview[data-mode="region"] img { cursor: crosshair; }
+  .outline { position: absolute; border: 2px solid var(--primary); box-shadow: 0 0 0 1px var(--canvas); pointer-events: none; }
+</style>

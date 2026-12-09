@@ -41,6 +41,7 @@ type ToolIdentity = { slug: string; category: ToolCategory };
 
 export type BrowserTool = ToolIdentity & {
   workflow: 'browser';
+  imagePreview?: 'photo' | 'region';
   inputs: readonly FileGroup[];
   fields?: readonly ToolField[];
   maxTotalBytes: number;
@@ -66,11 +67,14 @@ export interface ToolJob {
   messages: Readonly<Record<string, string>>;
   signal: AbortSignal;
   onDispose: (cleanup: () => void) => void;
+  onWarning?: (message: string) => void;
 }
 
 export interface ToolResult {
   blob: Blob;
   filename: string;
+  exactSize?: boolean;
+  dimensions?: { width: number; height: number };
 }
 
 export type ToolProcessor = (job: ToolJob) => Promise<readonly ToolResult[]>;

@@ -1,9 +1,14 @@
 # 03. Browser image conversion and editing suite
 
-Status: ready-for-agent
+Status: resolved
 Blocked-by: [01](01-site-foundation-and-png-to-jpg.md)
 
 Complete browser-local workflows for the supported JPG, PNG, WebP, AVIF, HEIC, GIF, TIFF, and SVG conversion directions, including HEIC to JPG, plus verified PSD and camera RAW inputs. Add target-size compression, resize by dimensions or scale, bulk resize, crop, rotate, flip, text and basic photo edits, watermark, face blur, transparent background removal, and upscale. See the [V1 spec](../spec.md), [design system](../../../DESIGN.md), and [processing feasibility notes](../../../docs/research/tool-processing-feasibility.md).
+
+## Verification
+
+- On Node 26.7 (Hostinger target Node 24), `npm ci`, `npm run check` (0 errors), and `npm run build` passed with pre-rendered image-tool pages.
+- Playwright passed 154 tests across desktop Chromium and mobile WebKit (2 desktop-only skips): conversion pairs, EXIF orientation, TIFF first-page, GIF/WebP timing and looping, SVG, PSD, DNG/CR2, resize/bulk-resize, photo edits, watermark, face blur, background removal transparency, crop/rotate/flip/upscale geometry, target-size byte ceiling, limit handling, and no-upload network checks.
 
 ## End-to-end acceptance
 
