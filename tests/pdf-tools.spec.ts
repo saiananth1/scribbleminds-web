@@ -56,6 +56,11 @@ test('a guest merges PDFs in the chosen order', async ({ page }) => {
   expect(result.name).toBe('merged.pdf');
   expect((await readPages(result.bytes)).map(({ text }) => text)).toEqual([['Gamma'], ['Alpha'], ['Beta']]);
   expect(requests).toEqual([]);
+  await page.getByRole('button', { name: 'Share privately merged.pdf' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Share this result' });
+  await expect(dialog.getByText('merged.pdf')).toBeVisible();
+  await expect(dialog.getByRole('link', { name: 'Sign in in a new tab' })).toBeVisible();
+  expect(requests).toEqual([`GET ${new URL(page.url()).origin}/api/sharing/session/`]);
 });
 
 test('a guest navigates a PDF and prints the complete document', async ({ page, isMobile }) => {

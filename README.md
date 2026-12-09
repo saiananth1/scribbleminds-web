@@ -1,6 +1,6 @@
 # Scribbleminds
 
-Scribbleminds is a catalog of PDF and image tools. The foundation publishes the guest PNG to JPG converter and the PDF and image directories.
+Scribbleminds is a catalog of PDF and image tools. Guests can open and edit PDFs, combine photos into PDFs, and convert supported files in their browser.
 
 ## Run locally
 

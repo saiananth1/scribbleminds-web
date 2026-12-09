@@ -1,4 +1,5 @@
-import { fileSize } from '../../i18n';
+import { fileSize, messages, type Locale } from '../../i18n';
+import { canShareResult, openShareResult } from '../../sharing/share-client';
 import { ToolError, type ToolResult } from '../types';
 import { pdfLimits } from './limits';
 import type { LocalPdf } from './local-pdf';
@@ -24,6 +25,7 @@ function swapInto<T>(items: T[], from: number, to: number) {
 
 export function attachPdfWorkspace(root: HTMLElement) {
   const mode = root.dataset.pdfWorkspace as WorkspaceMode;
+  const locale = root.dataset.locale as Locale;
   const viewer = mode === 'view';
   const merge = mode === 'merge';
   const images = mode === 'images' || mode === 'scan';
@@ -93,9 +95,17 @@ export function attachPdfWorkspace(root: HTMLElement) {
       link.textContent = 'Download PDF';
       link.setAttribute('aria-label', `Download PDF ${filename}`);
       const label = document.createElement('span');
-      label.textContent = `${filename} · ${fileSize(blob.size, 'en')}`;
+      label.textContent = `${filename} · ${fileSize(blob.size, locale)}`;
       const row = document.createElement('li');
-      row.append(label, link);
+      const actions = document.createElement('div');
+      actions.className = 'pdf-actions';
+      actions.append(link);
+      const artifact = { blob, filename };
+      if (canShareResult(artifact)) {
+        const text = messages(locale).shareResult;
+        actions.append(button(text, `${text} ${filename}`, () => openShareResult(artifact)));
+      }
+      row.append(label, actions);
       downloads.append(row);
     }
     results.hidden = false;
@@ -229,7 +239,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
       actions.className = 'pdf-actions';
       if (entry instanceof File) {
         const caption = document.createElement('span');
-        caption.textContent = `${index + 1}. ${entry.name} · ${fileSize(entry.size, 'en')}`;
+        caption.textContent = `${index + 1}. ${entry.name} · ${fileSize(entry.size, locale)}`;
         row.append(caption);
         appendMoveActions(actions, row, entry.name, index, entries.length);
         const remove = button('Remove', `Remove ${entry.name}`, () => removeMergeFile(index));

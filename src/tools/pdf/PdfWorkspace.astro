@@ -1,5 +1,6 @@
 ---
 import Icon from '../../components/Icon.astro';
+import ShareResultDialog from '../../components/ShareResultDialog.astro';
 import type { Locale } from '../../i18n';
 import type { CustomTool } from '../types';
 import { imageAccept, pdfAccept } from './limits';
@@ -14,7 +15,7 @@ const merge = mode === 'merge';
 const images = mode === 'images' || mode === 'scan';
 const selectsPages = !viewer && !merge && !images && mode !== 'organize';
 ---
-<section class="pdf-workspace" aria-label={copy.title} data-pdf-workspace={mode}>
+<section class="pdf-workspace" aria-label={copy.title} data-pdf-workspace={mode} data-locale={locale}>
   <p class="pdf-note"><Icon name="lock" size={18} />{copy.processingNote}</p>
   <div class="pdf-drop" data-drop>
     <Icon name="upload" size={24} />
@@ -105,6 +106,7 @@ const selectsPages = !viewer && !merge && !images && mode !== 'organize';
     <h2>Downloads</h2>
     <ul class="pdf-list" data-downloads></ul>
   </section>
+  {!viewer && <ShareResultDialog />}
 </section>
 <script>
   import { attachPdfWorkspace } from './workspace';
