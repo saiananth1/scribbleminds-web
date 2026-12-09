@@ -11,7 +11,7 @@ export interface FileGroup {
 
 type FieldBase = { id: string };
 export type ToolField = FieldBase & (
-  | { kind: 'text'; initial?: string; required?: boolean; maxLength?: number }
+  | { kind: 'text' | 'password'; initial?: string; required?: boolean; maxLength?: number }
   | { kind: 'number'; initial?: number; required?: boolean; min?: number; max?: number; step?: number | 'any' }
   | { kind: 'select'; initial: string; values: readonly string[] }
   | { kind: 'checkbox'; initial?: boolean }
