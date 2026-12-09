@@ -35,14 +35,15 @@ async function readText(bytes: Uint8Array, password?: string) {
 }
 
 test('a guest protects a PDF and unlocks it with the applicable password', async ({ page }) => {
-  const privateRequests: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || !request.url().startsWith(new URL(page.url()).origin)) {
-      privateRequests.push(request.url());
-    }
-  });
   const password = 'Montréal-étoile';
   await page.goto('/pdf-tools/protect-pdf/');
+  const origin = new URL(page.url()).origin;
+  const privateRequests: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() !== 'GET' || !request.url().startsWith(origin) || request.postDataBuffer()) {
+      privateRequests.push(`${request.method()} ${request.url()}`);
+    }
+  });
   await pickPdf(page, await (await sourcePdf()).save());
   await page.getByLabel('Open password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Protect PDF', exact: true }).click();
