@@ -1,7 +1,9 @@
-import { configure, encrypt, decrypt, QpdfError, run } from '@arshad-shah/qpdf-wasm';
+import { configure, encrypt, decrypt, optimize, QpdfError, run } from '@arshad-shah/qpdf-wasm';
 import wasmUrl from '@arshad-shah/qpdf-wasm/qpdf.wasm?url';
 
-export type QpdfRequest = { operation: 'protect' | 'unlock'; bytes: ArrayBuffer; password: string };
+export type QpdfRequest =
+  | { operation: 'protect' | 'unlock'; bytes: ArrayBuffer; password: string }
+  | { operation: 'compress'; bytes: ArrayBuffer };
 export type QpdfReply = { bytes: ArrayBuffer } | { error: string };
 
 configure({ wasmUrl: new URL(wasmUrl, self.location.href) });
@@ -9,8 +11,34 @@ configure({ wasmUrl: new URL(wasmUrl, self.location.href) });
 self.onmessage = async ({ data }: MessageEvent<QpdfRequest>) => {
   try {
     const input = new Uint8Array(data.bytes);
+    if (data.operation === 'compress') {
+      const inspection = await run([
+        '--json', '--json-key=encrypt', '--json-key=pages',
+        'input.pdf',
+      ], { 'input.pdf': input });
+      if (inspection.exitCode !== 0) {
+        throw new QpdfError('QPDF_ERROR', 'Invalid input');
+      }
+      const { encrypt: security, pages } = JSON.parse(inspection.stdout) as {
+        encrypt: { encrypted: boolean };
+        pages: unknown[];
+      };
+      if (security.encrypted) return sendError('Choose an unlocked PDF to compress.');
+      if (!pages.length || pages.length > 100) return sendError('Choose a PDF with 1 to 100 pages.');
+      const result = await optimize(input, {
+        objectStreams: 'generate',
+        compressStreams: true,
+        recompressFlate: true,
+        removeUnreferenced: true,
+      });
+      if (!result.bytes.length) throw new QpdfError('QPDF_ERROR', 'Compression failed');
+      const bytes = result.bytes.buffer as ArrayBuffer;
+      self.postMessage({ bytes } satisfies QpdfReply, { transfer: [bytes] });
+      return;
+    }
+    const password = data.operation === 'unlock' ? data.password : '';
     const inspection = await run([
-      '--json', '--json-key=encrypt', '--json-key=pages', `--password=${data.operation === 'unlock' ? data.password : ''}`,
+      '--json', '--json-key=encrypt', '--json-key=pages', `--password=${password}`,
       'input.pdf',
     ], { 'input.pdf': input });
     if (inspection.exitCode !== 0) {

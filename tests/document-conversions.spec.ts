@@ -44,3 +44,22 @@ test('a guest downloads a paginated, searchable TXT conversion without uploading
   expect(pages[1]).toContain('Note 65 Last line');
   expect(traffic).toEqual([]);
 });
+
+test('a guest converts CSV rows into a PDF table without uploading it', async ({ page }) => {
+  await page.goto('/pdf-tools/csv-to-pdf/');
+  await choose(page, 'Choose CSV', 'contacts.csv', 'name,city\n"Reyes, Amelia",Lisbon\nJonas,Oslo\n');
+  await page.getByRole('button', { name: 'Convert CSV to PDF' }).click();
+  const pages = await readDownload(page, 'contacts.pdf');
+  expect(pages.join(' ')).toContain('Reyes, Amelia');
+  expect(pages.join(' ')).toContain('Oslo');
+});
+
+test('a guest converts saved HTML text into a searchable PDF without uploading it', async ({ page }) => {
+  await page.goto('/pdf-tools/html-to-pdf/');
+  await choose(page, 'Choose HTML', 'page.html',
+    '<!doctype html><html><head><title>Meeting Notes</title><style>p{color:red}</style></head><body><h1>Hello</h1><p>Café summary line.</p><script>window.x=1</script></body></html>');
+  await page.getByRole('button', { name: 'Convert HTML to PDF' }).click();
+  const pages = await readDownload(page, 'page.pdf');
+  expect(pages.join(' ')).toContain('Meeting Notes');
+  expect(pages.join(' ')).toContain('Café summary line');
+});

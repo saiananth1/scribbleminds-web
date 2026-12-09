@@ -64,3 +64,41 @@ test('a guest protects a PDF and unlocks it with the applicable password', async
   expect(await readText(await downloadPdf(page))).toEqual(['Original PDF text']);
   expect(privateRequests).toEqual([]);
 });
+
+test('a guest signs a PDF with their own name without uploading it', async ({ page }) => {
+  await page.goto('/pdf-tools/sign-pdf/');
+  const origin = new URL(page.url()).origin;
+  const privateRequests: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() !== 'GET' || !request.url().startsWith(origin) || request.postDataBuffer()) {
+      privateRequests.push(`${request.method()} ${request.url()}`);
+    }
+  });
+  await pickPdf(page, await (await sourcePdf()).save());
+  await page.getByLabel('Full name', { exact: true }).fill('Amelia Reyes');
+  await page.getByRole('button', { name: 'Sign PDF', exact: true }).click();
+  const signed = await downloadPdf(page);
+  const text = await readText(signed);
+  expect(text.join(' ')).toContain('Amelia Reyes');
+  expect(text.join(' ')).toContain('Original PDF text');
+  expect(privateRequests).toEqual([]);
+});
+
+test('a guest compresses a PDF without uploading it', async ({ page }) => {
+  await page.goto('/pdf-tools/compress-pdf/');
+  const origin = new URL(page.url()).origin;
+  const privateRequests: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() !== 'GET' || !request.url().startsWith(origin) || request.postDataBuffer()) {
+      privateRequests.push(`${request.method()} ${request.url()}`);
+    }
+  });
+  const input = await (await sourcePdf()).save();
+  await pickPdf(page, input);
+  await page.getByRole('button', { name: 'Compress PDF', exact: true }).click();
+  const output = await downloadPdf(page);
+  const text = await readText(output);
+  expect(text).toEqual(['Original PDF text']);
+  expect(output.length).toBeGreaterThan(0);
+  expect(privateRequests).toEqual([]);
+});
