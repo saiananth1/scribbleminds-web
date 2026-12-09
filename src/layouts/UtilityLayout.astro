@@ -1,9 +1,18 @@
 ---
-import SiteLayout from './SiteLayout.astro';
+import BrowserWorkflow from '../components/BrowserWorkflow.astro';
 import Icon from '../components/Icon.astro';
+import ToolDirectoryIndex from '../components/ToolDirectoryIndex.astro';
+import ToolMarketingSections from '../components/ToolMarketingSections.astro';
+import { getGuidesForTool } from '../data/guides';
 import { defaultLocale, localizedPath, messages, type Locale } from '../i18n';
-import { categoryPath, toolPath } from '../tools/catalog';
-import type { ToolDefinition } from '../tools/types';
+import { categoryPath, listTools, toolPath } from '../tools/catalog';
+import { resolveToolMarketing } from '../tools/marketing-defaults';
+import type { AstroComponentFactory } from 'astro/runtime/server/index.js';
+import type { BrowserTool, CustomTool, ToolDefinition } from '../tools/types';
+import SiteLayout from './SiteLayout.astro';
+import '../styles/tool-marketing.css';
+import '../styles/tool-hero.css';
+import '../styles/tool-workspace.css';
 
 interface Props {
   tool: ToolDefinition;
@@ -15,40 +24,115 @@ const { tool, locale = defaultLocale, alternates } = Astro.props;
 const copy = tool.copy[locale];
 const text = messages(locale);
 const path = toolPath(tool, locale);
+const marketing = resolveToolMarketing(tool, locale);
+const guides = getGuidesForTool(tool.slug, tool.category).slice(0, 3);
+
+const catalogMap = new Map(listTools(locale).map((item) => [item.slug, item]));
+const relatedTools = (marketing.relatedSlugs ?? [])
+  .map((slug) => catalogMap.get(slug))
+  .filter((item): item is ToolDefinition => Boolean(item && item.slug !== tool.slug))
+  .slice(0, 3);
+
+const workspaces = import.meta.glob('../tools/definitions/*/workspace.astro', { import: 'default' });
+const loadWorkspace = workspaces[`../tools/definitions/${tool.slug}/workspace.astro`];
+if (tool.workflow === 'custom' && !loadWorkspace) throw new Error(`Missing workspace for ${tool.slug}`);
+const Workspace = (tool.workflow === 'custom' ? await loadWorkspace!() : undefined) as AstroComponentFactory | undefined;
+
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebApplication',
+      name: `${copy.title} | ${text.brand}`,
+      description: copy.description,
+      applicationCategory: 'UtilitiesApplication',
+      operatingSystem: 'Any',
+      isAccessibleForFree: true,
+    },
+    {
+      '@type': 'FAQPage',
+      mainEntity: marketing.faqs.map((faq) => ({
+        '@type': 'Question',
+        name: faq.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: faq.answer,
+        },
+      })),
+    },
+  ],
+};
 ---
 <SiteLayout title={copy.title} description={copy.description} path={path} locale={locale} alternates={alternates}>
+  <script slot="head" type="application/ld+json" set:html={JSON.stringify(structuredData)} />
   <div class="container workspace utility">
     <nav class="breadcrumbs" aria-label={text.breadcrumb}>
       <a href={localizedPath('/', locale)}>{text.home}</a>
       <Icon name="chevron" size={12} />
       <a href={categoryPath(tool.category, locale)}>{text.categories[tool.category].title}</a>
+      <Icon name="chevron" size={12} />
+      <span aria-current="page">{copy.title}</span>
     </nav>
     <header class="utility-heading">
       <h1>{copy.title}</h1>
-      <p class="reading">{copy.description}</p>
     </header>
-    <slot />
-    {copy.instructions.length > 0 && (
-      <section class="instructions reading" aria-labelledby="instructions-title">
-        <h2 id="instructions-title">{text.tool.instructions}</h2>
-        <ol>{copy.instructions.map((step) => <li>{step}</li>)}</ol>
-      </section>
+    {tool.workflow === 'browser' && (
+      <BrowserWorkflow tool={tool as BrowserTool} locale={locale}>
+        <ToolMarketingSections
+          marketing={marketing}
+          description={copy.description}
+          guides={guides}
+          relatedTools={relatedTools}
+          relatedHeading={text.tool.related}
+          slot="after-hero"
+        />
+      </BrowserWorkflow>
+    )}
+    {Workspace && (
+      <Workspace tool={tool as CustomTool} locale={locale}>
+        <ToolMarketingSections
+          marketing={marketing}
+          description={copy.description}
+          guides={guides}
+          relatedTools={relatedTools}
+          relatedHeading={text.tool.related}
+          slot="after-hero"
+        />
+      </Workspace>
     )}
     <slot name="related" />
   </div>
+  <ToolDirectoryIndex activeSlug={tool.slug} />
 </SiteLayout>
 <style>
-  .utility { padding-block: 16px 64px; }
-  .breadcrumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.875rem; }
-  .breadcrumbs a { display: inline-flex; align-items: center; min-block-size: var(--touch); }
-  .utility-heading { margin-block: 16px 24px; }
-  .utility-heading h1 { font-size: var(--tool-title); font-weight: 300; letter-spacing: -0.025em; line-height: 1.16; }
-  .utility-heading p { margin-block-start: 12px; font-size: 1.125rem; line-height: 1.55; }
-  .instructions { margin-block-start: 40px; }
-  .instructions ol { margin-block-start: 12px; padding-inline-start: 24px; }
-  .instructions li + li { margin-block-start: 8px; }
+  .utility { padding-block: 16px 64px; min-inline-size: 0; }
+  .breadcrumbs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8125rem;
+    color: var(--muted);
+    margin-block-end: 4px;
+  }
+  .breadcrumbs a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--touch);
+    color: var(--text);
+    text-decoration: none;
+  }
+  .breadcrumbs a:hover { color: var(--primary); text-decoration: underline; }
+  .utility-heading { margin-block: 8px 20px; text-align: center; }
+  .utility-heading h1 {
+    font-size: clamp(1.75rem, 4vw, 2.625rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.18;
+    text-wrap: balance;
+  }
   @media (min-width: 768px) {
     .utility { padding-block: 24px 80px; }
-    .utility-heading { margin-block: 24px 32px; }
+    .utility-heading { margin-block: 12px 28px; }
   }
 </style>

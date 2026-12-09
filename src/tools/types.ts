@@ -1,6 +1,72 @@
 export const toolCategories = ['pdf', 'image'] as const;
 export type ToolCategory = (typeof toolCategories)[number];
 
+export type IconName =
+  | 'mark'
+  | 'pdf'
+  | 'image'
+  | 'search'
+  | 'arrow'
+  | 'chevron'
+  | 'upload'
+  | 'download'
+  | 'lock'
+  | 'menu'
+  | 'check'
+  | 'shield'
+  | 'devices'
+  | 'layers'
+  | 'spark'
+  | 'globe'
+  | 'grid'
+  | 'scissors'
+  | 'rotate'
+  | 'crop'
+  | 'pen'
+  | 'compress'
+  | 'file-text'
+  | 'sliders'
+  | 'wand'
+  | 'eye'
+  | 'share'
+  | 'book'
+  | 'info'
+  | 'zap'
+  | 'files-stack';
+
+export type ArtworkVariant =
+  | 'convert-pdf'
+  | 'pdf-pages'
+  | 'pdf-protect'
+  | 'pdf-sign'
+  | 'pdf-compress'
+  | 'image-convert'
+  | 'image-edit';
+
+export interface ToolFeatureBlock {
+  icon: IconName;
+  title: string;
+  body: string;
+  links?: readonly { label: string; href: string }[];
+}
+
+export interface ToolFaqItem {
+  question: string;
+  answer: string;
+}
+
+export interface ToolMarketingContent {
+  subtitle?: string;
+  trustBullets: readonly [string, string, string];
+  features: readonly ToolFeatureBlock[];
+  howToHeading: string;
+  howToSteps: readonly string[];
+  artworkVariant?: ArtworkVariant;
+  faqsHeading: string;
+  faqs: readonly ToolFaqItem[];
+  relatedSlugs?: readonly string[];
+}
+
 export interface FileGroup {
   id: string;
   accept: readonly string[];
@@ -26,6 +92,7 @@ export interface ToolCopy {
   processingNote: string;
   limitations: readonly string[];
   instructions: readonly string[];
+  marketing?: ToolMarketingContent;
 }
 
 export interface BrowserToolCopy extends ToolCopy {

@@ -175,6 +175,13 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     group.selection.hidden = !files.length;
     if (group.schema.id === 'image') preview?.dispatchEvent(new CustomEvent('image-selection', { detail: files[0] }));
     status.textContent = text.selectedCount(files.length);
+
+    if (form.hasAttribute('data-converter-workspace')) {
+      void import('./converter-workspace').then(({ hideConverterWorkspace, showConverterWorkspace }) => {
+        if (files.length) void showConverterWorkspace(form, files[0]);
+        else hideConverterWorkspace(form);
+      });
+    }
   }
 
   function markOption(control: HTMLInputElement | HTMLSelectElement, message: string) {

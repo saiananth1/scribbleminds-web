@@ -1,6 +1,9 @@
 export const en = {
   brand: 'Scribbleminds',
+  tagline: 'Free browser-first PDF and image tools, built for speed and privacy.',
   sharedFiles: 'Shared files',
+  guides: 'Guides',
+  toolsMenu: 'Tools',
   shareResult: 'Share privately',
   skip: 'Skip to main content',
   navigation: 'Main navigation',
@@ -46,6 +49,7 @@ export const en = {
     limits: 'Supported files and limits',
     related: 'Related tools',
     settings: 'Settings',
+    outputOptions: 'Output options',
     drag: 'or drag files here',
     groupLimits: (format: string, min: number, max: number, size: string) => {
       const count = min === max ? String(max) : min === 0 ? `Up to ${max}` : `${min}–${max}`;

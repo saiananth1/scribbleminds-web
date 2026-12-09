@@ -1,4 +1,5 @@
 import { defineTool, type BrowserTool } from '../types';
+import { conversionMarketing } from './conversion-marketing';
 import { colorNote, formats, frameNote, limitsNote, maxInputBytes, type InputFormat, type OutputFormat } from './formats';
 
 export const imageMessages = {
@@ -42,7 +43,7 @@ const outputNotes: Record<OutputFormat, string> = {
 export function imageDefinition(
   slug: string,
   { inputs, title, description, action = title, limits, instructions, fields, fieldLabels, imagePreview,
-    fileCount = 1, searchTerms = [] }: {
+    fileCount = 1, searchTerms = [], marketing }: {
     inputs: readonly InputFormat[];
     title: string;
     description: string;
@@ -54,6 +55,7 @@ export function imageDefinition(
     fieldLabels?: BrowserTool['copy']['en']['fields'];
     fileCount?: number;
     searchTerms?: readonly string[];
+    marketing?: BrowserTool['copy']['en']['marketing'];
   },
 ): BrowserTool {
   const one = inputs.length === 1 ? formats[inputs[0]] : undefined;
@@ -87,6 +89,7 @@ export function imageDefinition(
       } },
       fields: fieldLabels,
       processorMessages: imageMessages,
+      ...(marketing ? { marketing } : {}),
     } },
   });
 }
@@ -107,5 +110,6 @@ export function conversionDefinition(from: InputFormat, to: OutputFormat) {
     instructions: [`Choose a ${source} file.`, `Select Convert ${source} to ${output}.`, `Download the ${output} image.`],
     searchTerms: [`${source} to ${output}`, (from === 'dng' || from === 'cr2') ? 'camera raw photo converter' : 'image converter',
       from === 'jpg' || to === 'jpg' ? 'jpeg' : ''],
+    marketing: conversionMarketing(from, to),
   });
 }

@@ -1,4 +1,5 @@
 import { defineTool } from '../../types';
+import { conversionMarketing } from '../../image/conversion-marketing';
 import { maxDimension, maxFileBytes, maxPixels } from './limits';
 
 const megapixels = maxPixels / 1_000_000;
@@ -36,6 +37,7 @@ export default defineTool({
         dimensions: `This image exceeds ${megapixels} megapixels or ${pixelsPerSide} pixels on one side. Resize it and try again.`,
         encode: 'Your browser could not create a JPG. Try a smaller PNG or retry in another browser.',
       },
+      marketing: conversionMarketing('png', 'jpg'),
     },
   },
 });

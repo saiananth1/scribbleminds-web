@@ -1,0 +1,99 @@
+---
+import GuideCardsSection from './GuideCardsSection.astro';
+import HowToIllustration from './HowToIllustration.astro';
+import Icon from './Icon.astro';
+import ToolCard from './ToolCard.astro';
+import type { GuideArticle } from '../data/guides';
+import type { ToolMarketingContent } from '../tools/types';
+import type { ToolDefinition } from '../tools/types'; // relatedTools only
+
+interface Props {
+  marketing: ToolMarketingContent;
+  description: string;
+  guides: readonly GuideArticle[];
+  relatedTools: readonly ToolDefinition[];
+  relatedHeading: string;
+}
+
+const { marketing, description, guides, relatedTools, relatedHeading } = Astro.props;
+---
+<div class="tool-marketing-stack">
+  <section class="sub-hero" aria-label="Tool overview">
+    <div class="sub-intro">
+      <p class="sub-lead">{marketing.subtitle ?? description}</p>
+    </div>
+    <ul class="trust-list">
+      {marketing.trustBullets.map((bullet) => (
+        <li>
+          <span class="trust-check" aria-hidden="true"><Icon name="check" size={16} /></span>
+          <span>{bullet}</span>
+        </li>
+      ))}
+    </ul>
+  </section>
+  <section class="features-section" aria-label="Key features">
+    <ul class="features-grid">
+      {marketing.features.map((feature) => (
+        <li class="feature-item">
+          <div class="feature-head">
+            <span class="feature-icon" aria-hidden="true"><Icon name={feature.icon} size={22} /></span>
+            <h3>{feature.title}</h3>
+          </div>
+          <p>{feature.body}</p>
+          {feature.links && feature.links.length > 0 && (
+            <p class="feature-links">
+              {feature.links.map((link, index) => (
+                <>
+                  {index > 0 && ' · '}
+                  <a href={link.href}>{link.label}</a>
+                </>
+              ))}
+            </p>
+          )}
+        </li>
+      ))}
+    </ul>
+  </section>
+  <section class="howto-card" aria-labelledby="instructions-title">
+    <div class="howto-copy">
+      <h2 id="instructions-title">{marketing.howToHeading}</h2>
+      <ol class="howto-steps">
+        {marketing.howToSteps.map((step, index) => (
+          <li>
+            <span class="step-num" aria-hidden="true">{index + 1}</span>
+            <span>{step}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+    <HowToIllustration variant={marketing.artworkVariant} />
+  </section>
+  <section class="faq-section" aria-labelledby="faq-title">
+    <p class="section-eyebrow">{marketing.faqsHeading}</p>
+    <h2 id="faq-title">Frequently Asked Questions</h2>
+    <div class="faq-list">
+      {marketing.faqs.map((faq, index) => (
+        <details class="faq-item" open={index === 0}>
+          <summary>
+            <span>{faq.question}</span>
+            <span class="faq-chevron" aria-hidden="true"><Icon name="chevron" size={16} /></span>
+          </summary>
+          <div class="faq-answer">
+            <p>{faq.answer}</p>
+          </div>
+        </details>
+      ))}
+    </div>
+  </section>
+  <GuideCardsSection articles={guides} heading="Guides & Helpful Articles" />
+  {relatedTools.length > 0 && (
+    <section class="related-section" aria-labelledby="related-tools-title">
+      <h2 id="related-tools-title">{relatedHeading}</h2>
+      <ul class="related-grid">
+        {relatedTools.map((item) => (
+          <li><ToolCard tool={item} /></li>
+        ))}
+      </ul>
+    </section>
+  )}
+</div>

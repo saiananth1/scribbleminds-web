@@ -1,4 +1,5 @@
 ---
+import HeroDropIllustration from './HeroDropIllustration.astro';
 import Icon from './Icon.astro';
 import ImagePreview from './ImagePreview.astro';
 import ToolField from './ToolField.astro';
@@ -15,6 +16,11 @@ const { tool, locale } = Astro.props;
 const text = messages(locale).tool;
 const copy = tool.copy[locale];
 const { inputs, fields = [], maxTotalBytes } = tool;
+const converterWorkspace = tool.slug === 'pdf-converter';
+const heroIllustration =
+  tool.category === 'image' ? 'image' as const : 'pdf' as const;
+const pdfOutput = copy.fields?.['pdf-output'];
+const paperSize = copy.fields?.['paper-size'];
 const config = {
   slug: tool.slug,
   groups: inputs.map((input) => ({ ...input, formats: copy.files[input.id].formats })),
@@ -25,11 +31,10 @@ const config = {
   processorMessages: copy.processorMessages ?? {},
 };
 ---
-<section class="workflow" aria-label={copy.title}>
-  <p class="local-note"><Icon name="lock" size={18} />{copy.processingNote}</p>
-  <form data-browser-tool={JSON.stringify(config)} novalidate>
-    <noscript><p>{text.needsJavaScript}</p></noscript>
-    <fieldset class="controls" data-controls>
+<section class="workflow tool-hero-shell" aria-label={copy.title}>
+  <form data-browser-tool={JSON.stringify(config)} novalidate data-converter-workspace={converterWorkspace || undefined}>
+    <noscript><p class="noscript-note">{text.needsJavaScript}</p></noscript>
+    <fieldset class="controls hero-controls" data-controls>
       <legend class="visually-hidden">{text.limits}</legend>
       {inputs.map((group) => {
         const { label, choose, formats } = copy.files[group.id];
@@ -37,16 +42,18 @@ const config = {
         const error = `file-${group.id}-error`;
         return (
           <fieldset class="file-group" data-group={group.id}>
-            <legend>{label}</legend>
-            <div class="drop-zone" data-drop-zone>
-              <Icon name="upload" size={26} />
+            <legend class="visually-hidden">{label}</legend>
+            <div class="drop-zone tool-hero-drop" data-drop-zone>
+              <div class="hero-drop-icon" aria-hidden="true">
+                <HeroDropIllustration variant={heroIllustration} />
+              </div>
               <div class="pick-actions">
                 <input type="file" data-file accept={group.accept.join(',')} multiple={group.maxFiles > 1} hidden />
-                <button id={`choose-${group.id}`} type="button" class="button" data-choose aria-describedby={`${hint} ${error}`} disabled>{choose}</button>
-                <span class="drag-hint">{text.drag}</span>
+                <button id={`choose-${group.id}`} type="button" class="button hero-choose" data-choose aria-describedby={`${hint} ${error}`} disabled>{choose}</button>
               </div>
-              <p id={hint} class="file-hint">{text.groupLimits(formats, group.minFiles, group.maxFiles, fileSize(group.maxFileBytes, locale))}</p>
+              <span class="drag-hint">{text.drag}</span>
             </div>
+            <p id={hint} class="tool-hero-formats">{text.groupLimits(formats, group.minFiles, group.maxFiles, fileSize(group.maxFileBytes, locale))}</p>
             <p id={error} class="group-error" data-group-error aria-live="polite"></p>
             <div class="selection" data-selection hidden>
               <ul data-files></ul>
@@ -56,32 +63,106 @@ const config = {
         );
       })}
       {(inputs.length > 1 || inputs.some(({ maxFiles, maxFileBytes }) => maxFiles > 1 || maxFileBytes > maxTotalBytes)) && (
-        <p class="file-hint">{text.totalLimit(fileSize(maxTotalBytes, locale))}</p>
-      )}
-      {(fields.length > 0 || tool.imagePreview) && (
-        <div class:list={['option-workspace', { 'with-preview': tool.imagePreview }]}>
-          {fields.length > 0 && (
-            <fieldset class="settings">
-              <legend>{text.settings}</legend>
-              <div class="settings-grid">
-                {fields.map((field) => <ToolField field={field} copy={copy.fields![field.id]} />)}
-              </div>
-            </fieldset>
-          )}
-          {tool.imagePreview && <ImagePreview variant={tool.imagePreview} locale={locale} />}
-        </div>
+        <p class="total-hint">{text.totalLimit(fileSize(maxTotalBytes, locale))}</p>
       )}
     </fieldset>
-    {copy.limitations.length > 0 && (
-      <ul class="limitations">{copy.limitations.map((limit) => <li>{limit}</li>)}</ul>
+    {(fields.length > 0 || tool.imagePreview) && (
+      <div class:list={['tool-hero-options', { 'with-preview': tool.imagePreview }]}>
+        {fields.length > 0 && (
+          <fieldset class="settings">
+            <legend>{text.outputOptions}</legend>
+            <div class="settings-grid">
+              {fields.map((field) => <ToolField field={field} copy={copy.fields![field.id]} />)}
+            </div>
+          </fieldset>
+        )}
+        {tool.imagePreview && <ImagePreview variant={tool.imagePreview} locale={locale} />}
+      </div>
     )}
-    <div class="action-row">
-      <button class="button" type="submit" data-run disabled>{copy.action}</button>
-    </div>
-    <p class="status" data-status role="status" aria-atomic="true"></p>
-    <div class="form-error" data-error-summary tabindex="-1">
-      <p data-error role="alert"></p>
-      <ul data-error-links hidden></ul>
+    {converterWorkspace && pdfOutput && paperSize && (
+      <div class="converter-workspace" data-converter-workspace hidden>
+        <div class="converter-workspace-top">
+          <button type="button" class="converter-reset" data-converter-reset>
+            <Icon name="rotate" size={18} />
+            Choose another file
+          </button>
+          <h2>{copy.title}</h2>
+        </div>
+        <div class="converter-workspace-grid">
+          <div class="converter-preview">
+            <div class="converter-preview-stage" data-converter-preview></div>
+            <p class="converter-preview-meta" data-converter-meta></p>
+          </div>
+          <aside class="converter-panel">
+            <h3><Icon name="zap" size={20} /> Convert to:</h3>
+            <div data-panel="pdf" hidden>
+              <ul class="converter-tiles" role="list">
+                {(['jpg', 'png'] as const).map((value) => (
+                  <li>
+                    <button type="button" class="converter-tile" data-format-field="pdf-output" data-format-value={value} aria-pressed={value === 'jpg'}>
+                      <span class="converter-tile-icon">{value === 'jpg' ? 'JPG' : 'PNG'}</span>
+                      <span>
+                        <strong>{value === 'jpg' ? 'Image' : 'PNG image'}</strong>
+                        <small>(.{value}) — {pdfOutput.choices?.[value]}</small>
+                      </span>
+                      <Icon name="chevron" size={16} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div data-panel="image" hidden>
+              <ul class="converter-tiles" role="list">
+                {(['a4', 'letter', 'fit'] as const).map((value) => (
+                  <li>
+                    <button type="button" class="converter-tile" data-format-field="paper-size" data-format-value={value} aria-pressed={value === 'a4'}>
+                      <span class="converter-tile-icon">PDF</span>
+                      <span>
+                        <strong>{value === 'fit' ? 'Fit to image' : value === 'a4' ? 'A4 portrait' : 'US Letter'}</strong>
+                        <small>{paperSize.choices?.[value]}</small>
+                      </span>
+                      <Icon name="chevron" size={16} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div data-panel="document" hidden>
+              <p class="converter-panel-note">This file will be turned into a searchable PDF on your device. Click convert when you are ready.</p>
+            </div>
+            <div class="converter-panel-actions">
+              <p class="local-note"><Icon name="lock" size={18} />{copy.processingNote}</p>
+              <button type="submit" class="button" data-run disabled>{copy.action}</button>
+              <p class="status" data-status role="status" aria-atomic="true"></p>
+              <div class="form-error" data-error-summary tabindex="-1">
+                <p data-error role="alert"></p>
+                <ul data-error-links hidden></ul>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    )}
+    <slot name="after-hero" />
+    <div class:list={['tool-workflow-panel', { 'landing-run': !converterWorkspace }]}>
+      <div class="workspace-meta">
+        <p class="local-note"><Icon name="lock" size={18} />{copy.processingNote}</p>
+        {copy.limitations.length > 0 && (
+          <ul class="limitations">{copy.limitations.map((limit) => <li>{limit}</li>)}</ul>
+        )}
+        {!converterWorkspace && (
+          <>
+            <div class="action-row">
+              <button class="button" type="submit" data-run disabled>{copy.action}</button>
+            </div>
+            <p class="status" data-status role="status" aria-atomic="true"></p>
+            <div class="form-error" data-error-summary tabindex="-1">
+              <p data-error role="alert"></p>
+              <ul data-error-links hidden></ul>
+            </div>
+          </>
+        )}
+      </div>
     </div>
     <section class="results" data-results aria-labelledby="result-title" hidden>
       <h2 id="result-title">{text.result}</h2>
@@ -92,63 +173,80 @@ const config = {
 </section>
 <script>
   import { attachBrowserWorkflow } from '../tools/browser-workflow';
-  document.querySelectorAll<HTMLFormElement>('form[data-browser-tool]').forEach(attachBrowserWorkflow);
+  import { attachConverterWorkspace } from '../tools/converter-workspace';
+  document.querySelectorAll<HTMLFormElement>('form[data-browser-tool]').forEach((form) => {
+    attachBrowserWorkflow(form);
+    if (form.hasAttribute('data-converter-workspace')) attachConverterWorkspace(form);
+  });
 </script>
 <style>
-  .workflow { border: 1px solid var(--line); background: var(--canvas-softer); padding: 16px; }
-  .local-note { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; }
-  .local-note svg { color: var(--primary); }
+  .workflow { min-inline-size: 0; overflow-x: clip; border: 0; background: transparent; }
+  .noscript-note { padding: 16px; color: var(--error); }
   fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
   legend { color: var(--ink); font-weight: 500; padding: 0; margin-block-end: 8px; }
-  .controls { display: grid; gap: 16px; margin-block-start: 20px; }
-  .drop-zone {
-    display: grid;
-    justify-items: center;
-    gap: 12px;
-    border: 1px dashed var(--control);
-    padding: 24px 12px;
-    background: var(--canvas);
-    text-align: center;
-    transition: background-color var(--ease), border-color var(--ease);
-  }
-  .drop-zone > svg { color: var(--primary); }
-  .drop-zone[data-over] { border-color: var(--primary); background: var(--primary-tint); }
-  .pick-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
-  .drag-hint, .file-hint { color: var(--muted); font-size: 0.875rem; }
-  .drag-hint { display: none; }
+  .hero-controls { display: grid; gap: 0; min-inline-size: 0; }
+  .total-hint { color: var(--muted); font-size: 0.875rem; margin-block-start: 8px; }
   .group-error:empty, .status:empty { margin: 0; }
-  .group-error:not(:empty) { color: var(--error); margin-block-start: 8px; }
-  .selection, .results { padding: 12px; margin-block-start: 12px; border: 1px solid var(--line); background: var(--canvas); }
+  .group-error:not(:empty) {
+    color: var(--error);
+    background: var(--error-surface);
+    padding: 10px 20px;
+    border: 1px solid var(--line);
+    margin-block-start: 8px;
+  }
+  .selection, .results { padding: 16px 20px; border-block-start: 1px solid var(--line); background: var(--canvas); }
   .selection ul, .results ul { list-style: none; padding: 0; overflow-wrap: anywhere; }
   .selection li + li { margin-block-start: 4px; }
-  .selection button { margin-block-start: 8px; }
+  .selection button { margin-block-start: 10px; }
   .selection :global(small), .results :global(small) { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .option-workspace { display: grid; gap: 16px; }
-  .results :global(.result-image) { display: block; width: auto; height: auto; max-width: 100%; max-height: 260px; margin-block: 8px;
-    background: repeating-conic-gradient(var(--line) 0% 25%, var(--canvas) 0% 50%) 0 0 / 16px 16px; border: 1px solid var(--line); }
-  .settings { padding-block-start: 8px; }
+  .tool-workflow-panel { border: 1px solid var(--line-strong); background: var(--canvas); }
+  .results :global(.result-image) {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 260px;
+    margin-block: 8px;
+    background: repeating-conic-gradient(var(--line) 0% 25%, var(--canvas) 0% 50%) 0 0 / 16px 16px;
+    border: 1px solid var(--line);
+  }
+  .settings { padding-block-start: 4px; }
   .settings-grid { display: grid; gap: 16px; }
-  .limitations { padding-inline-start: 20px; margin-block: 16px; }
+  .workspace-meta { padding: 20px; display: grid; gap: 16px; border-block-start: 1px solid var(--line); background: var(--canvas-softer); }
+  .local-note { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; color: var(--ink); font-weight: 500; }
+  .local-note svg { color: var(--primary); }
+  .limitations { padding-inline-start: 20px; color: var(--text); font-size: 0.9375rem; }
   .limitations li + li { margin-block-start: 4px; }
-  .action-row .button { width: 100%; }
+  .action-row .button { width: 100%; min-block-size: 48px; }
   .status, .form-error { overflow-wrap: anywhere; }
-  .status:not(:empty), .form-error[data-visible] { margin-block-start: 12px; }
+  .status:not(:empty) { font-weight: 500; color: var(--ink); }
   .form-error[data-visible] { border-inline-start: 3px solid var(--error); background: var(--error-surface); padding: 12px; color: var(--error); }
   .form-error a { display: inline-flex; align-items: center; min-block-size: var(--touch); }
-  .results { padding: 16px; }
+  .results { border: 1px solid var(--line); }
   .results ul { display: grid; margin-block-start: 8px; }
-  .results :global(li) { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; justify-content: space-between; padding-block: 8px; }
+  .results :global(li) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    align-items: center;
+    justify-content: space-between;
+    padding-block: 8px;
+  }
   .results :global(li + li) { border-block-start: 1px solid var(--line); }
   .results :global(.result-actions) { display: flex; flex-wrap: wrap; gap: 8px; }
   .results :global(.result-actions), .results :global(.result-actions > .button) { inline-size: 100%; }
   @media (min-width: 1024px) {
-    .with-preview:has(image-preview:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+    .tool-hero-options.with-preview:has(image-preview:not([hidden])) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
   }
-  @media (pointer: fine) { .drag-hint { display: inline; } }
   @media (min-width: 768px) {
-    .workflow { padding: 32px; }
-    .drop-zone { padding: 40px 16px; }
+    .tool-hero-options { padding: 20px 24px; }
+    .workspace-meta { padding: 24px 32px; }
+    .selection { padding: 16px 32px; }
     .action-row .button, .results :global(.result-actions), .results :global(.result-actions > .button) { inline-size: auto; }
-    .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .tool-hero-options .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 </style>

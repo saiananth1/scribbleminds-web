@@ -3,7 +3,7 @@ import '@fontsource-variable/inter/wght.css';
 import '../styles/global.css';
 import Icon from '../components/Icon.astro';
 import { defaultLocale, localizedPath, messages, type Locale } from '../i18n';
-import { categoryPath } from '../tools/catalog';
+import { categoryPath, listTools, toolPath } from '../tools/catalog';
 import { toolCategories } from '../tools/types';
 
 interface Props {
@@ -22,8 +22,39 @@ const home = localizedPath('/', locale);
 const canonical = Astro.site ? new URL(path, Astro.site).href : path;
 const pageTitle = `${title} | ${text.brand}`;
 const categoryLinks = toolCategories.map((category) => ({ label: text.categories[category].title, href: categoryPath(category, locale) }));
-const headerLinks = [...categoryLinks, ...(accountLinks ?? [{ label: text.sharedFiles, href: '/shared-files/' }])];
-const current = (href: string) => href === path ? 'page' : path.startsWith(href) ? 'location' : undefined;
+const allTools = new Map(listTools(locale).map((t) => [t.slug, t]));
+
+const pickLinks = (slugs: readonly string[]) =>
+  slugs.map((slug) => allTools.get(slug)).filter((t): t is NonNullable<typeof t> => Boolean(t)).map((t) => ({
+    label: t.copy[locale].title,
+    href: toolPath(t, locale),
+  }));
+
+const megaGroups = [
+  { title: 'Compress & Convert', items: pickLinks(['pdf-converter', 'compress-pdf', 'pdf-to-jpg', 'pdf-to-png', 'images-to-pdf', 'scan-to-pdf']) },
+  { title: 'Organize & Pages', items: pickLinks(['merge-pdf', 'split-pdf', 'organize-pdf', 'rotate-pdf-pages', 'crop-pdf-pages', 'extract-pdf-pages', 'delete-pdf-pages']) },
+  { title: 'Edit, Sign & Protect', items: pickLinks(['pdf-viewer', 'number-pdf-pages', 'watermark-pdf', 'sign-pdf', 'protect-pdf', 'unlock-pdf']) },
+  { title: 'Documents & Image Edit', items: pickLinks(['txt-to-pdf', 'csv-to-pdf', 'html-to-pdf', 'compress-image', 'resize-image', 'crop-image', 'remove-image-background']) },
+];
+
+const quickNav = [
+  ...pickLinks(['compress-pdf', 'pdf-converter', 'merge-pdf', 'pdf-viewer', 'sign-pdf']),
+  { label: text.guides, href: '/guides/' },
+];
+
+const rightLinks = accountLinks ?? [
+  { label: text.sharedFiles, href: '/shared-files/' },
+  { label: 'Sign in', href: '/sign-in/' },
+];
+
+const mobileLinks = [
+  ...categoryLinks,
+  ...pickLinks(['pdf-converter', 'compress-pdf', 'merge-pdf']),
+  { label: text.guides, href: '/guides/' },
+  ...(accountLinks ?? [{ label: text.sharedFiles, href: '/shared-files/' }]),
+];
+
+const current = (href: string) => href === path ? 'page' : (href !== '/' && path.startsWith(href)) ? 'location' : undefined;
 ---
 <!doctype html>
 <html lang={locale}>
@@ -48,57 +79,260 @@ const current = (href: string) => href === path ? 'page' : path.startsWith(href)
     <a class="skip visually-hidden" href="#main-content">{text.skip}</a>
     <header class="site-header">
       <div class="container header-inner">
-        <a href={home} class="wordmark" aria-current={path === home ? 'page' : undefined}>
-          <span class="brand-mark"><Icon name="mark" size={20} /></span>
-          {text.brand}
-        </a>
-        <nav class="desktop-nav" aria-label={text.navigation}>
-          {headerLinks.map(({ href, label }) => <a href={href} aria-current={current(href)}>{label}</a>)}
-        </nav>
+        <div class="header-left">
+          <a href={home} class="wordmark" aria-current={path === home ? 'page' : undefined}>
+            <span class="brand-mark"><Icon name="mark" size={20} /></span>
+            {text.brand}
+          </a>
+          <details class="tools-menu" data-tools-menu>
+            <summary class="tools-trigger">
+              <Icon name="grid" size={16} />
+              <span>{text.toolsMenu}</span>
+              <Icon name="chevron" size={12} />
+            </summary>
+            <div class="mega-panel" role="region" aria-label="Quick tools menu">
+              <div class="mega-grid">
+                {megaGroups.map((group) => (
+                  <div class="mega-col">
+                    <p class="mega-heading">{group.title}</p>
+                    <ul>
+                      {group.items.map((item) => (
+                        <li><a href={item.href} aria-current={current(item.href)}>{item.label}</a></li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+              <div class="mega-footer">
+                <a href="/pdf-tools/">Browse all PDF tools</a>
+                <a href="/image-tools/">Browse all Image tools</a>
+                <a href="/guides/">Read preparation guides</a>
+              </div>
+            </div>
+          </details>
+          <nav class="desktop-nav" aria-label={text.navigation}>
+            {quickNav.map(({ href, label }) => <a href={href} aria-current={current(href)}>{label}</a>)}
+          </nav>
+        </div>
+        <div class="header-right">
+          {rightLinks.map(({ href, label }, idx) => (
+            <a href={href} class:list={['header-action', idx === rightLinks.length - 1 ? 'button' : 'button secondary']} aria-current={current(href)}>
+              {label}
+            </a>
+          ))}
+        </div>
         <details class="mobile-nav">
           <summary><Icon name="menu" size={18} />{text.menu}</summary>
           <nav aria-label={text.navigation}>
-            {headerLinks.map(({ href, label }) => <a href={href} aria-current={current(href)}>{label}</a>)}
+            {mobileLinks.map(({ href, label }) => <a href={href} aria-current={current(href)}>{label}</a>)}
           </nav>
         </details>
       </div>
     </header>
     <main id="main-content" tabindex="-1"><slot /></main>
     <footer class="site-footer">
-      <div class="container footer-inner">
-        <a href={home} class="wordmark">
-          <span class="brand-mark"><Icon name="mark" size={20} /></span>
-          {text.brand}
-        </a>
+      <div class="container footer-top">
+        <div class="footer-brand">
+          <a href={home} class="wordmark">
+            <span class="brand-mark"><Icon name="mark" size={20} /></span>
+            {text.brand}
+          </a>
+          <p>{text.tagline}</p>
+        </div>
+        <div class="footer-columns">
+          <div>
+            <h3>PDF Tools</h3>
+            <ul>
+              <li><a href="/pdf-tools/">All PDF tools</a></li>
+              <li><a href="/pdf-tools/pdf-converter/">PDF Converter</a></li>
+              <li><a href="/pdf-tools/compress-pdf/">Compress PDF</a></li>
+              <li><a href="/pdf-tools/merge-pdf/">Merge PDFs</a></li>
+              <li><a href="/pdf-tools/split-pdf/">Split PDF</a></li>
+            </ul>
+          </div>
+          <div>
+            <h3>Image &amp; Docs</h3>
+            <ul>
+              <li><a href="/image-tools/">All Image tools</a></li>
+              <li><a href="/image-tools/png-to-jpg/">PNG to JPG</a></li>
+              <li><a href="/image-tools/heic-to-jpg/">HEIC to JPG</a></li>
+              <li><a href="/image-tools/compress-image/">Compress Image</a></li>
+              <li><a href="/pdf-tools/txt-to-pdf/">TXT to PDF</a></li>
+            </ul>
+          </div>
+          <div>
+            <h3>Guides</h3>
+            <ul>
+              <li><a href="/guides/">All Guides</a></li>
+              <li><a href="/guides/compress-pdf-for-portal-limits/">Portal Upload Limits</a></li>
+              <li><a href="/guides/heic-vs-jpg-vs-png-when-to-convert/">HEIC vs JPG vs PNG</a></li>
+              <li><a href="/guides/combine-scans-and-photos-into-one-pdf/">Scan Photos to PDF</a></li>
+            </ul>
+          </div>
+          <div>
+            <h3>Workspace</h3>
+            <ul>
+              <li><a href="/shared-files/">Shared files</a></li>
+              <li><a href="/sign-in/">Sign in</a></li>
+              <li><a href="/guides/protect-and-share-sensitive-pdfs-privately/">Private Sharing Guide</a></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="container footer-bottom">
+        <p>© {new Date().getFullYear()} {text.brand} — Browser-first PDF and image utilities.</p>
         <nav aria-label={text.footerNavigation}>
           {categoryLinks.map(({ href, label }) => <a href={href}>{label}</a>)}
+          <a href="/guides/">{text.guides}</a>
+          <a href="/shared-files/">{text.sharedFiles}</a>
         </nav>
       </div>
     </footer>
+    <script>
+      const toolsMenu = document.querySelector<HTMLDetailsElement>('[data-tools-menu]');
+      if (toolsMenu) {
+        document.addEventListener('click', (event) => {
+          if (toolsMenu.open && !toolsMenu.contains(event.target as Node)) toolsMenu.open = false;
+        });
+        document.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape' && toolsMenu.open) {
+            toolsMenu.open = false;
+            toolsMenu.querySelector('summary')?.focus();
+          }
+        });
+      }
+    </script>
   </body>
 </html>
 <style>
-  .skip { position: absolute; inset-block-start: 8px; inset-inline-start: var(--gutter); background: var(--canvas); padding: 12px; z-index: 5; }
-  .site-header { border-block-end: 1px solid var(--line); }
-  .header-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-block-size: 64px; }
-  .wordmark { display: inline-flex; align-items: center; gap: 8px; min-block-size: var(--touch); color: inherit; text-decoration: none; font-size: 1.125rem; font-weight: 700; letter-spacing: -0.04em; }
+  .skip { position: absolute; inset-block-start: 8px; inset-inline-start: var(--gutter); background: var(--canvas); padding: 12px; z-index: 30; }
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--canvas);
+    border-block-end: 1px solid var(--line);
+  }
+  .header-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    min-block-size: 56px;
+    padding-block: 6px;
+  }
+  .header-left { display: flex; align-items: center; gap: 20px; }
+  .wordmark {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-block-size: var(--touch);
+    color: inherit;
+    text-decoration: none;
+    font-size: 1.125rem;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+  }
   .brand-mark { display: grid; place-items: center; inline-size: 28px; block-size: 28px; background: var(--primary); color: var(--canvas); }
-  .desktop-nav { display: none; align-items: stretch; gap: 24px; }
-  nav a, summary { min-block-size: var(--touch); display: flex; align-items: center; }
-  nav a { color: inherit; text-decoration: none; }
-  nav a:hover, nav a[aria-current] { color: var(--primary); text-decoration: underline; }
+  .tools-menu, .desktop-nav, .header-right { display: none; }
+  .tools-menu { position: relative; }
+  .tools-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    block-size: var(--touch);
+    min-block-size: var(--touch);
+    padding: 0 14px;
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    color: var(--ink);
+    font-weight: 500;
+    font-size: 0.9375rem;
+    list-style: none;
+  }
+  .tools-trigger::-webkit-details-marker { display: none; }
+  .tools-trigger svg:last-child { transform: rotate(90deg); transition: transform var(--ease); }
+  .tools-menu[open] .tools-trigger { border-color: var(--primary); background: var(--hover); color: var(--primary); }
+  .tools-menu[open] .tools-trigger svg:last-child { transform: rotate(-90deg); }
+  .mega-panel {
+    position: absolute;
+    inset-block-start: calc(100% + 8px);
+    inset-inline-start: 0;
+    inline-size: min(840px, calc(100vw - 2 * var(--gutter)));
+    padding: 24px;
+    background: var(--canvas);
+    border: 1px solid var(--line-strong);
+    box-shadow: 0 12px 32px rgb(5 28 44 / 12%);
+    z-index: 30;
+  }
+  .mega-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+  .mega-heading { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-block-end: 8px; }
+  .mega-col ul { list-style: none; padding: 0; display: grid; gap: 2px; }
+  .mega-col a { display: flex; align-items: center; min-block-size: var(--touch); padding-block: 4px; font-size: 0.875rem; color: var(--text); text-decoration: none; }
+  .mega-col a:hover, .mega-col a[aria-current] { color: var(--primary); text-decoration: underline; }
+  .mega-footer {
+    margin-block-start: 16px;
+    padding-block-start: 14px;
+    border-block-start: 1px solid var(--line);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px 24px;
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+  .desktop-nav { align-items: center; gap: 20px; }
+  .desktop-nav a { min-block-size: var(--touch); display: inline-flex; align-items: center; color: var(--text); text-decoration: none; font-size: 0.9375rem; font-weight: 500; white-space: nowrap; }
+  .desktop-nav a:hover, .desktop-nav a[aria-current] { color: var(--primary); text-decoration: underline; }
+  .header-right { align-items: center; gap: 10px; }
+  .header-action { block-size: var(--touch); padding: 0 16px; font-size: 0.9375rem; white-space: nowrap; }
+  .mobile-nav summary { min-block-size: var(--touch); display: flex; align-items: center; justify-content: flex-end; gap: 8px; font-weight: 500; list-style: none; }
+  .mobile-nav summary::-webkit-details-marker { display: none; }
   .mobile-nav[open] { display: grid; flex-basis: 100%; padding-block-end: 8px; }
-  summary { justify-content: flex-end; gap: 8px; font-weight: 500; list-style: none; }
-  summary::-webkit-details-marker { display: none; }
   .mobile-nav nav { border-block-start: 1px solid var(--line); }
-  .mobile-nav nav a { padding-inline: 8px; }
-  .site-footer { background: var(--deep-blue); color: var(--canvas); --focus-color: var(--accent-pale-blue); }
-  .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 32px; padding-block: 24px; }
-  .site-footer nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; }
-  .site-footer nav a { color: var(--primary-tint); }
+  .mobile-nav nav a { min-block-size: var(--touch); display: flex; align-items: center; padding-inline: 8px; color: inherit; text-decoration: none; }
+  .mobile-nav nav a:hover, .mobile-nav nav a[aria-current] { color: var(--primary); text-decoration: underline; }
+  .site-footer {
+    background: var(--deep-blue);
+    color: var(--canvas);
+    --focus-color: var(--accent-pale-blue);
+  }
+  .footer-top {
+    display: grid;
+    gap: 32px;
+    padding-block: 48px 36px;
+  }
+  .footer-brand p { margin-block-start: 12px; color: var(--primary-tint); max-inline-size: 28ch; font-size: 0.9375rem; }
+  .footer-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 32px;
+  }
+  .footer-columns h3 { color: var(--canvas); font-size: 0.875rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; margin-block-end: 12px; }
+  .footer-columns ul { list-style: none; padding: 0; display: grid; gap: 4px; }
+  .footer-columns a { display: inline-flex; align-items: center; min-block-size: 36px; color: var(--primary-tint); text-decoration: none; font-size: 0.9375rem; }
+  .footer-columns a:hover { color: var(--canvas); text-decoration: underline; }
+  .footer-bottom {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+    padding-block: 20px;
+    border-block-start: 1px solid rgb(255 255 255 / 16%);
+    font-size: 0.875rem;
+    color: var(--primary-tint);
+  }
+  .footer-bottom nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
+  .footer-bottom nav a { color: var(--primary-tint); min-block-size: var(--touch); display: inline-flex; align-items: center; }
   @media (min-width: 768px) {
+    .footer-columns { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  @media (min-width: 1024px) {
     .header-inner { min-block-size: 72px; }
-    .desktop-nav { display: flex; }
+    .tools-menu { display: block; }
+    .desktop-nav, .header-right { display: flex; }
     .mobile-nav, .mobile-nav[open] { display: none; }
+    .footer-top { grid-template-columns: minmax(0, 1.1fr) minmax(0, 2.5fr); gap: 48px; }
   }
 </style>

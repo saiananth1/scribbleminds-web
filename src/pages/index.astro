@@ -1,39 +1,63 @@
 ---
-import CatalogArtwork from '../components/CatalogArtwork.astro';
+import GuideCardsSection from '../components/GuideCardsSection.astro';
 import Icon from '../components/Icon.astro';
 import ToolCard from '../components/ToolCard.astro';
+import ToolDirectoryIndex from '../components/ToolDirectoryIndex.astro';
 import SiteLayout from '../layouts/SiteLayout.astro';
+import { guideArticles } from '../data/guides';
 import { defaultLocale, messages } from '../i18n';
 import { categoryPath, listTools } from '../tools/catalog';
 import { toolCategories } from '../tools/types';
+import '../styles/catalog-pages.css';
 
 const { homepage: text, categories } = messages();
 const tools = listTools();
+const featuredSlugs = ['pdf-converter', 'compress-pdf', 'merge-pdf', 'png-to-jpg', 'heic-to-jpg', 'sign-pdf'];
+const featuredSet = new Set(featuredSlugs);
+const sortedTools = [
+  ...featuredSlugs.map((slug) => tools.find((t) => t.slug === slug)).filter((t): t is NonNullable<typeof t> => Boolean(t)),
+  ...tools.filter((t) => !featuredSet.has(t.slug)),
+];
 ---
 <SiteLayout title={text.title} description={text.description} path="/">
-  <section class="hero">
-    <div class="container hero-inner">
-      <div class="hero-copy">
-        <h1 class="display">{text.heading}</h1>
-        <p>{text.description}</p>
-        <form role="search" data-catalog-search hidden>
-          <label for="catalog-search">{text.search}</label>
-          <div class="search-field">
-            <Icon name="search" size={22} />
-            <input id="catalog-search" type="search" placeholder={text.searchPlaceholder} autocomplete="off" />
-          </div>
-        </form>
-      </div>
-      <CatalogArtwork />
+  <div class="container catalog-page">
+    <header class="catalog-heading">
+      <h1>{text.heading}</h1>
+      <p class="catalog-lead">{text.description}</p>
+    </header>
+    <div class="catalog-launch" aria-label="Get started">
+      <a class="button launch-cta" href="/pdf-tools/pdf-converter/">Open PDF Converter</a>
+      <p class="launch-hint">or search and browse tools below</p>
     </div>
-  </section>
-  <div class="container catalog">
-    <section aria-labelledby="categories-title">
+    <div class="catalog-trust" aria-label="Why Scribbleminds">
+      <ul>
+        <li>
+          <span class="trust-check" aria-hidden="true"><Icon name="check" size={16} /></span>
+          <span>PDF and image tools run in your browser—your files stay on your device during processing.</span>
+        </li>
+        <li>
+          <span class="trust-check" aria-hidden="true"><Icon name="check" size={16} /></span>
+          <span>Works on desktop and mobile without installs, plugins, or mandatory sign-in.</span>
+        </li>
+        <li>
+          <span class="trust-check" aria-hidden="true"><Icon name="check" size={16} /></span>
+          <span>Optional sharing uses expiring links restricted to one verified recipient email.</span>
+        </li>
+      </ul>
+    </div>
+    <form class="catalog-search-wrap" role="search" data-catalog-search hidden>
+      <label for="catalog-search">{text.search}</label>
+      <div class="search-field">
+        <Icon name="search" size={22} />
+        <input id="catalog-search" type="search" placeholder={text.searchPlaceholder} autocomplete="off" />
+      </div>
+    </form>
+    <section class="catalog-section" aria-labelledby="categories-title">
       <h2 id="categories-title">{text.directories}</h2>
-      <div class="directories">
+      <div class="catalog-directories">
         {toolCategories.map((category) => (
-          <a class="directory" href={categoryPath(category)}>
-            <span class="directory-icon"><Icon name={category} /></span>
+          <a class="catalog-directory" href={categoryPath(category)}>
+            <span class="catalog-directory-icon"><Icon name={category} /></span>
             <div>
               <h3>{categories[category].title}</h3>
               <p>{categories[category].description}</p>
@@ -43,12 +67,12 @@ const tools = listTools();
         ))}
       </div>
     </section>
-    <section aria-labelledby="search-results-title" class="tool-results">
+    <section class="catalog-section tool-results" aria-labelledby="search-results-title">
       <h2 id="search-results-title" data-default-heading={text.popular} data-result-heading={text.results}>{text.popular}</h2>
       <p role="status" class="visually-hidden" data-search-status data-locale={defaultLocale}></p>
       <p data-no-results hidden>{text.noResults}</p>
-      <ul class="tool-grid" aria-labelledby="search-results-title">
-        {tools.map((tool, index) => (
+      <ul class="catalog-tool-grid" aria-labelledby="search-results-title">
+        {sortedTools.map((tool, index) => (
           <li data-search-item={[tool.copy.en.title, tool.copy.en.description, ...tool.copy.en.searchTerms, categories[tool.category].title].join(' ')}
             data-featured={index < 6 ? 'true' : undefined} hidden={index >= 6}>
             <ToolCard tool={tool} />
@@ -56,7 +80,26 @@ const tools = listTools();
         ))}
       </ul>
     </section>
+    <section class="catalog-pillars" aria-label="How we build tools">
+      <div class="catalog-pillar">
+        <span class="catalog-pillar-icon"><Icon name="shield" size={22} /></span>
+        <h3>On-device privacy by default</h3>
+        <p>Every PDF and image tool runs locally in your browser. Zero file bytes leave your device during conversion or editing.</p>
+      </div>
+      <div class="catalog-pillar">
+        <span class="catalog-pillar-icon"><Icon name="devices" size={22} /></span>
+        <h3>Built for desktop and mobile</h3>
+        <p>Works cleanly from 320px phones to wide monitors without software installs, plugins, or account walls.</p>
+      </div>
+      <div class="catalog-pillar">
+        <span class="catalog-pillar-icon"><Icon name="share" size={22} /></span>
+        <h3>Explicit recipient-only sharing</h3>
+        <p>Need to send a finished PDF or image? Generate an expiring link restricted strictly to one verified email address.</p>
+      </div>
+    </section>
+    <GuideCardsSection articles={guideArticles.slice(0, 3)} heading="Document & Image Guides" />
   </div>
+  <ToolDirectoryIndex />
 </SiteLayout>
 <script>
   import { messages, type Locale } from '../i18n';
@@ -94,48 +137,3 @@ const tools = listTools();
   filter();
   form.hidden = false;
 </script>
-<style>
-  .hero { background: var(--hover); border-block-end: 1px solid var(--line); }
-  .hero-inner { display: grid; gap: 24px; align-items: center; padding-block: 48px; }
-  .hero-copy { max-inline-size: 39rem; }
-  .hero-copy p { max-inline-size: 52ch; margin-block-start: 16px; font-size: 1.125rem; }
-  form { margin-block-start: 24px; max-inline-size: 32rem; }
-  label { display: block; font-weight: 500; margin-block-end: 8px; color: var(--ink); }
-  .search-field { display: flex; align-items: center; gap: 4px; background: var(--canvas); border: 1px solid var(--control); padding-inline-start: 16px; }
-  .search-field svg { color: var(--primary); }
-  .search-field:focus-within { outline: 2px solid var(--primary); outline-offset: 3px; }
-  .search-field input { min-block-size: 52px; min-inline-size: 0; inline-size: 100%; padding-inline: 8px; background: var(--canvas); color: var(--ink); border: 0; border-radius: 0; outline: none; }
-  .search-field input::placeholder { color: var(--muted); }
-  .catalog { padding-block: 40px 64px; }
-  .directories { display: grid; gap: 16px; margin-block-start: 16px; }
-  .directory {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: start;
-    gap: 12px;
-    border: 1px solid var(--line-strong);
-    padding: 16px;
-    text-decoration: none;
-    color: var(--text);
-    transition: background-color var(--ease), border-color var(--ease);
-  }
-  .directory:hover { border-color: var(--primary); background: var(--hover); }
-  .directory:active { background: var(--active); }
-  .directory-icon { display: grid; place-items: center; inline-size: 44px; block-size: 44px; background: var(--hover); color: var(--primary); }
-  .directory > svg { align-self: center; color: var(--primary); }
-  .directory h3 { font-size: 1.25rem; font-weight: 500; }
-  .directory p { margin-block-start: 4px; }
-  .tool-results { margin-block-start: 40px; }
-  .tool-grid { display: grid; gap: 16px; list-style: none; padding: 0; margin-block-start: 16px; }
-  .tool-results > p { margin-block-start: 12px; }
-  @media (min-width: 768px) {
-    .hero-inner { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); padding-block: 64px; }
-    .directories, .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .directory { padding: 24px; gap: 16px; }
-  }
-  @media (min-width: 1024px) {
-    .hero-inner { gap: 48px; padding-block: 80px; }
-    .catalog { padding-block: 48px 80px; }
-    .tool-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  }
-</style>

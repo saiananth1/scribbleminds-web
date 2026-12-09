@@ -1,0 +1,60 @@
+---
+import Icon from '../../components/Icon.astro';
+import ToolDirectoryIndex from '../../components/ToolDirectoryIndex.astro';
+import { guideArticles, type GuideArticle } from '../../data/guides';
+import SiteLayout from '../../layouts/SiteLayout.astro';
+
+export function getStaticPaths() {
+  return guideArticles.map((article) => ({
+    params: { slug: article.slug },
+    props: { article },
+  }));
+}
+
+interface Props {
+  article: GuideArticle;
+}
+const { article } = Astro.props;
+---
+<SiteLayout title={article.title} description={article.summary} path={`/guides/${article.slug}/`}>
+  <div class="container guide-article">
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="/">Home</a>
+      <Icon name="chevron" size={12} />
+      <a href="/guides/">Guides</a>
+      <Icon name="chevron" size={12} />
+      <span aria-current="page">{article.title}</span>
+    </nav>
+    <article class="reading article-body">
+      <p class="eyebrow">{article.eyebrow} · {article.readTime}</p>
+      <h1 class="display">{article.title}</h1>
+      <p class="lead">{article.summary}</p>
+      {article.sections.map((section) => (
+        <section>
+          <h2>{section.heading}</h2>
+          {section.paragraphs.map((p) => <p>{p}</p>)}
+          {section.bullets && <ul>{section.bullets.map((b) => <li>{b}</li>)}</ul>}
+        </section>
+      ))}
+      <section class="tools-box" aria-labelledby="guide-tools-title">
+        <h2 id="guide-tools-title">Tools for this task</h2>
+        <div class="tool-links">
+          {article.relatedTools.map((tool) => <a class="button secondary" href={tool.href}>{tool.label}</a>)}
+        </div>
+      </section>
+    </article>
+  </div>
+  <ToolDirectoryIndex />
+</SiteLayout>
+<style>
+  .guide-article { padding-block: 16px 64px; }
+  .breadcrumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.875rem; }
+  .breadcrumbs a { display: inline-flex; align-items: center; min-block-size: var(--touch); }
+  .article-body { margin-block-start: 24px; display: grid; gap: 24px; }
+  .eyebrow { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; color: var(--primary); }
+  .lead { font-size: 1.125rem; color: var(--text); line-height: 1.55; }
+  section { display: grid; gap: 12px; }
+  section ul { padding-inline-start: 20px; display: grid; gap: 6px; }
+  .tools-box { padding: 24px; background: var(--hover); border: 1px solid var(--line); }
+  .tool-links { display: flex; flex-wrap: wrap; gap: 12px; }
+</style>
