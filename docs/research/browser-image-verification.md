@@ -14,7 +14,7 @@ The image suite runs in a local browser worker using the pinned ImageMagick WASM
 
 - The shipped build has a HEIC decoder and no HEIC encoder. Animated HEIC remains out of scope for its verified still-photo workflow.
 - ImageMagick's APNG delegate attempted to start FFmpeg for both decode and encode in the pinned WASM build. The browser module cannot start that subprocess. Plain PNG routes handle still PNG.
-- An AVIF sequence encoded by Pillow retained three frames and their delays in the WASM decoder. Its finite repeat count came back as infinite. Animated AVIF stays unpublished until finite and infinite looping can be verified end to end.
+- An AVIF sequence encoded by Pillow retained three frames and their delays in the WASM decoder. The available independent fixture encoder did not expose a finite repeat count, so finite looping remains unverified. Animated AVIF directions remain unpublished.
 - SVG input rasterizes into pixels. SVG output would require a separate vectorization workflow. Camera variants beyond the verified DNG and full-size Bayer CR2 and PSD variants beyond saved RGB composites remain outside the published coverage.
 - Face blur uses a manually positioned selection. Background removal uses a corner sample and a connected color region. Upscale uses Lanczos interpolation. These workflows have no model downloads.
 - Playwright runs desktop Chromium and WebKit with iPhone 13 emulation. That verifies mobile layout, touch, file selection and downloads. The performance limits still need measurements on physical phones. The suite processes a 4032 × 3024 tiled HEIC, a full-size CR2 and small transparent animations and tests reflow down to 320 px.
