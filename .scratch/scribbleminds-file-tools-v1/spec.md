@@ -94,6 +94,8 @@ Hosted sharing is an explicit action. A signed-in sender chooses a PDF or image,
 - Give each published tool or useful conversion pair a dedicated, pre-rendered English page. Provide specific search metadata, clear input and output guidance, and how-to or FAQ content where it helps. Publish a conversion-pair page once the tool works end to end and the page explains material details specific to that conversion. Use truthful structured data where relevant. Support guides tied to real user tasks, including portal file-size and format requirements.
 - Keep English at the default URL. Localize strings, tool metadata, instructions, and errors when other languages are added. Give translated pages their own language-prefixed URLs and language annotations at publication.
 - Build and test in whatever order is practical. Public V1 includes the full agreed catalog. Each published tool needs a verified result, clear supported inputs and limits, and a tested path from file selection to download on supported desktop and mobile browsers.
+- Target a Hostinger shared-hosting Web App using Astro and Node.js 24. Pre-render the public catalog and tool pages. Use Astro server routes for accounts, sharing, and approved server-backed processing. Keep secrets and private persistent data outside the public files and versioned build output. [Hostinger Node.js web apps](https://www.hostinger.com/support/how-to-deploy-a-nodejs-website-in-hostinger/)
+- Design server processing around Hostinger's 120-second request limit. Use managed conversion jobs where needed and a scheduled cleanup command for expired files and abandoned processing jobs. Access checks enforce expiry even between cleanup runs. [Hostinger Node.js limits](https://www.hostinger.com/support/hostinger-node-js-limits-for-web-and-cloud-plans/) · [Hostinger cron jobs](https://www.hostinger.com/support/how-to-run-cron-jobs-for-node-js-websites-at-hostinger/)
 
 ### Hosted sharing and accounts
 
@@ -124,4 +126,4 @@ Hosted sharing is an explicit action. A signed-in sender chooses a PDF or image,
 - The named competitor products define functional coverage. Scribbleminds will use its own interface and copy.
 - The [Scribbleminds design system](../../DESIGN.md) defines the visual tokens, responsive layouts, controls, and user-facing states for V1. UI UX Pro Max is available for design and review during implementation.
 - The benchmarks and processing feasibility note support planning. The remaining evidence comes from running candidate engines with realistic files on desktop and mobile and verifying the actual outputs.
-- This spec covers the file tools product. Framework, hosting, and provider selections remain open. Implementation is paused at the user's request.
+- This spec covers the file tools product. Astro and Hostinger shared hosting are settled. Email, storage, and conversion providers remain implementation decisions.
