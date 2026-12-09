@@ -60,7 +60,7 @@ spacing:
   section-lg: "80px"
 layout:
   catalog-max: "80rem"
-  workspace-max: "72rem"
+  workspace-max: "80rem"
   reading-max: "68ch"
   narrow-max: "30rem"
   touch-target: "44px"
