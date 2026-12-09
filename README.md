@@ -1,6 +1,6 @@
 # Scribbleminds
 
-Scribbleminds is a catalog of PDF and image tools. The image directory includes guest conversions and editing tools that run on-device. [Image workflow support and verification](docs/research/browser-image-verification.md) lists the supported formats and variants.
+Scribbleminds is a catalog of PDF and image tools. Guests can work with PDF pages, combine photos into PDFs, and convert or edit images on-device. The supported image formats and variants are listed in the [image workflow verification notes](docs/research/browser-image-verification.md).
 
 ## Run locally
 
@@ -34,6 +34,10 @@ Standalone pages can import `src/layouts/SiteLayout.astro` with `title`, `descri
 Browser workflows offer **Share privately** for eligible `{ blob, filename }` outputs. A custom workspace can mount `src/components/ShareResultDialog.astro` once and call `canShareResult(result)` and `openShareResult(result)` from `src/sharing/share-client.ts` on an explicit user click. The dialog checks sign-in and uploads only after the sender chooses **Upload and create link**.
 
 Keep user-facing tool copy together under `copy.en`. Shared UI strings live in `src/i18n/en.ts`. When publishing another locale, register its strings, add its tool copy and pre-rendered locale-prefixed routes, and provide language alternates through the layout. Keep English routes unprefixed.
+
+## Reuse local PDF rendering
+
+Import `openLocalPdf(file, { signal, maxPages })` from `src/tools/pdf/local-pdf.ts` in a browser workspace or processor. It opens an unlocked PDF from a local `Blob` and returns a session with `pageCount`, `renderPage(pageNumber, options)`, and `close()`. Page numbers start at 1. Pass `scale`, `maxSide`, and `maxPixels` to bound each render. Optional settings include a per-render abort signal, a clockwise `rotationDelta`, and a print intent. A render returns `{ canvas, viewport, release }`. Use `viewport.convertToPdfPoint(x, y)` to map canvas coordinates to PDF coordinates, call `release()` when finished with the canvas, and await `close()` in a `finally` block. The session owns its worker and closes it when the opening signal is aborted. The PDF.js worker and decoding assets are served from the app origin.
 
 ## Deploy private sharing on Hostinger
 
