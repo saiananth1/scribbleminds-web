@@ -1,5 +1,6 @@
 import { fileSize, messages, type Locale } from '../i18n';
 import { loadProcessor } from './processor-loader';
+import { canShareResult, openShareResult } from '../sharing/share-client';
 import { ToolError, type FieldValue, type FileGroup, type ToolResult } from './types';
 
 interface WorkflowConfig {
@@ -66,7 +67,8 @@ function sizedFile(filename: string, size: number, locale: Locale) {
 
 export function attachBrowserWorkflow(form: HTMLFormElement) {
   const config: WorkflowConfig = JSON.parse(form.dataset.browserTool!);
-  const text = messages(config.locale).tool;
+  const copy = messages(config.locale);
+  const text = copy.tool;
   const status = form.querySelector<HTMLElement>('[data-status]')!;
   const errorSummary = form.querySelector<HTMLElement>('[data-error-summary]')!;
   const error = form.querySelector<HTMLElement>('[data-error]')!;
@@ -194,7 +196,20 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
       urls.add(url);
       link.href = url;
       link.download = filename;
-      row.append(sizedFile(filename, blob.size, config.locale), link);
+      const actions = document.createElement('div');
+      actions.className = 'result-actions';
+      actions.append(link);
+      const output = { blob, filename };
+      if (canShareResult(output)) {
+        const share = document.createElement('button');
+        share.type = 'button';
+        share.className = 'button secondary';
+        share.textContent = copy.shareResult;
+        share.setAttribute('aria-label', `${copy.shareResult} ${filename}`);
+        share.addEventListener('click', () => openShareResult(output));
+        actions.append(share);
+      }
+      row.append(sizedFile(filename, blob.size, config.locale), actions);
       resultList.append(row);
     }
     result.hidden = false;

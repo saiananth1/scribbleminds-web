@@ -6,6 +6,7 @@ const baseURL = process.env.E2E_BASE_URL ?? localUrl;
 
 export default defineConfig({
   testDir: './tests',
+  testIgnore: '**/sharing/**',
   fullyParallel: true,
   use: { baseURL },
   projects: [

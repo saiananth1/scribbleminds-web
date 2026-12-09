@@ -1,0 +1,39 @@
+---
+import { expiryPresets, shareAccept, shareFormatLabel, shareMaxMiB } from '../sharing/contracts';
+import ShareLink from './ShareLink.astro';
+
+interface Props { source: 'original' | 'result' }
+const { source } = Astro.props;
+---
+<form class="private-stack" data-share-form={source} hidden={source === 'result'} method="post" action="/api/sharing/shares/" enctype="multipart/form-data">
+  <noscript><p>Enable JavaScript to create a private link.</p></noscript>
+  <fieldset class="private-stack private-panel" data-share-fields>
+    <legend>{source === 'original' ? 'File and access' : 'Recipient and expiry'}</legend>
+    {source === 'original' && (
+      <div class="private-field">
+        <label for="share-file">File to share</label>
+        <input id="share-file" type="file" name="file" accept={shareAccept} aria-describedby="share-file-hint" required />
+        <p id="share-file-hint" class="private-hint">{shareFormatLabel}. Up to {shareMaxMiB} MB.</p>
+      </div>
+    )}
+    <div class="private-field">
+      <label for={`${source}-recipient`}>Recipient email</label>
+      <input id={`${source}-recipient`} name="recipient" type="email" autocapitalize="none" maxlength="254" required />
+    </div>
+    <div class="private-field">
+      <label for={`${source}-expiry`}>Link expires after</label>
+      <select id={`${source}-expiry`} name="expiry">
+        {Object.entries(expiryPresets).map(([value, label]) => <option value={value}>{label}</option>)}
+      </select>
+    </div>
+    <div class="private-actions"><button type="submit" class="button" data-share-submit disabled>Upload and create link</button></div>
+  </fieldset>
+  <p class="private-feedback" data-share-status role="status"></p>
+  <p class="private-error" data-share-error role="alert"></p>
+  {source === 'result' && <ShareLink inputId="result-private-link" expiry="" />}
+</form>
+<script>
+  void import('../sharing/share-client').then(({ attachShareForm }) => {
+    document.querySelectorAll<HTMLFormElement>('[data-share-form]').forEach(attachShareForm);
+  });
+</script>
