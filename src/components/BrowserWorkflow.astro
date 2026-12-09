@@ -2,6 +2,7 @@
 import Icon from './Icon.astro';
 import ImagePreview from './ImagePreview.astro';
 import ToolField from './ToolField.astro';
+import ShareResultDialog from './ShareResultDialog.astro';
 import { fileSize, messages, type Locale } from '../i18n';
 import type { BrowserTool } from '../tools/types';
 
@@ -87,6 +88,7 @@ const config = {
       <ul data-result-list></ul>
     </section>
   </form>
+  <ShareResultDialog />
 </section>
 <script>
   import { attachBrowserWorkflow } from '../tools/browser-workflow';
@@ -137,7 +139,8 @@ const config = {
   .results ul { display: grid; margin-block-start: 8px; }
   .results :global(li) { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; justify-content: space-between; padding-block: 8px; }
   .results :global(li + li) { border-block-start: 1px solid var(--line); }
-  .results :global(li a) { inline-size: 100%; }
+  .results :global(.result-actions) { display: flex; flex-wrap: wrap; gap: 8px; }
+  .results :global(.result-actions), .results :global(.result-actions > .button) { inline-size: 100%; }
   @media (min-width: 1024px) {
     .with-preview:has(image-preview:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
   }
@@ -145,7 +148,7 @@ const config = {
   @media (min-width: 768px) {
     .workflow { padding: 32px; }
     .drop-zone { padding: 40px 16px; }
-    .action-row .button, .results :global(li a) { inline-size: auto; }
+    .action-row .button, .results :global(.result-actions), .results :global(.result-actions > .button) { inline-size: auto; }
     .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 </style>

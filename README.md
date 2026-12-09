@@ -29,6 +29,34 @@ Specify accepted types, file counts, and byte limits for each group and a total 
 
 For an editor, viewer, or explicitly disclosed upload, use `workflow: 'custom'` and add a sibling `workspace.astro`. It receives `{ tool, locale }` and renders inside `src/layouts/UtilityLayout.astro`, which provides the page metadata, breadcrumbs, header, and instructions. Use the workspace for controls like page previews, reordering, and overlays. Upload-backed workspaces display the upload notice before the action and call a separately implemented server route.
 
-Standalone pages can import `src/layouts/SiteLayout.astro` with `title`, `description`, and `path`. It also accepts `locale`, `noindex`, `alternates`, and optional `accountLinks` once account destinations exist. Sharing and account pages belong to ticket 04.
+Standalone pages can import `src/layouts/SiteLayout.astro` with `title`, `description`, and `path`. It also accepts `locale`, `noindex`, `alternates`, and optional `accountLinks`. The default header links to **Shared files**.
+
+Browser workflows offer **Share privately** for eligible `{ blob, filename }` outputs. A custom workspace can mount `src/components/ShareResultDialog.astro` once and call `canShareResult(result)` and `openShareResult(result)` from `src/sharing/share-client.ts` on an explicit user click. The dialog checks sign-in and uploads only after the sender chooses **Upload and create link**.
 
 Keep user-facing tool copy together under `copy.en`. Shared UI strings live in `src/i18n/en.ts`. When publishing another locale, register its strings, add its tool copy and pre-rendered locale-prefixed routes, and provide language alternates through the layout. Keep English routes unprefixed.
+
+## Deploy private sharing on Hostinger
+
+Select Node.js 24, build with `npm run build`, and use `dist/server/entry.mjs` as the standalone entry. Keep the private SQLite database on durable local storage outside `hbuilds`, `public_html`, and the release directory. Create an app-owned directory with `0700` permissions, such as `/home/u123456789/.scribbleminds-data`. The server and cron job must use the same path and Unix account. [Hostinger Node.js deployment](https://www.hostinger.com/support/how-to-deploy-a-nodejs-website-in-hostinger/)
+
+Set these environment variables in hPanel. Supply the canonical origin at build time and runtime so Astro can accept that host’s forwarded HTTPS headers. Use one HTTPS hostname for sign-in and share links. Client IP throttling relies on the proxy replacing incoming `X-Forwarded-For` with a trusted client address. Per-email and global throttles also apply.
+
+| Variable | Value |
+| --- | --- |
+| `SHARING_ORIGIN` | Canonical HTTPS origin, such as `https://scribbleminds.example`, without a trailing slash |
+| `SHARING_DATA_DIR` | Absolute path to the private directory |
+| `SHARING_SECRET` | Stable 32-byte random value encoded as base64url. Generate with `node --input-type=module -e 'import { randomBytes } from "node:crypto"; console.log(randomBytes(32).toString("base64url"))'` |
+| `SHARING_RESEND_API_KEY` | Resend sending key |
+| `SHARING_EMAIL_FROM` | From address on a verified Resend domain, such as `Scribbleminds <sign-in@scribbleminds.example>` |
+
+The app delivers sign-in codes through the [Resend email API](https://resend.com/docs/api-reference/emails/send-email). Changing `SHARING_SECRET` invalidates existing share links and pending codes. Keep the database and its backups private. Budget disk space for the 512 MiB file quota, SQLite journaling, and backups. Individual files are limited to 10 MiB, with 100 MiB per sender. The supported formats are PDF, JPG, PNG, GIF, WebP, and AVIF. PDF preview uses the browser’s built-in PDF viewer and the same protected file endpoint as download.
+
+Schedule `scripts/cleanup-sharing.mjs` in **Advanced → Cron Jobs**, for example every 15 minutes. Keep the `SHARING_DATA_DIR` setting in the cron environment too. A private cron env file can contain just that setting. Use an absolute path to the deployed script and retain `src/sharing/server/database.mjs` if packaging a release manually. [Hostinger Node.js cron setup](https://www.hostinger.com/support/how-to-run-cron-jobs-for-node-js-websites-at-hostinger/)
+
+```sh
+/opt/alt/alt-nodejs24/root/bin/node --env-file=/home/u123456789/.scribbleminds-cron.env /home/u123456789/domains/example.com/hbuilds/current/nodejs/scripts/cleanup-sharing.mjs
+```
+
+Expiry takes effect at the displayed UTC timestamp regardless of cron timing. Three months means three calendar months in UTC, capped at the destination month’s last day when needed. Revocation removes the stored file as part of revoking the link. Cleanup removes expired bytes and keeps inactive share metadata visible to the sender for 30 days. The command can be rerun after a failure.
+
+Run `npm run test:sharing` on Node 24 with the Playwright browsers installed. The suite builds the standalone app and starts temporary loopback instances with isolated SQLite storage and an offline email outbox. No provider credentials are required. The test outbox and clock are enabled only with `NODE_ENV=test` and an HTTP loopback origin.
