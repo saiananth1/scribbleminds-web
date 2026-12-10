@@ -16,6 +16,7 @@ export const pdfLimits = {
 
 export const pdfAccept = '.pdf,application/pdf';
 export const imageAccept = '.jpg,.jpeg,.png,image/jpeg,image/png';
+export const extendedImageAccept = '.jpg,.jpeg,.png,.bmp,.gif,.webp,.heic,.heif,.tif,.tiff,image/jpeg,image/png,image/bmp,image/gif,image/webp,image/heic,image/heif,image/tiff';
 export const singlePdfLimits = 'One PDF (.pdf), up to 20 MB and 100 pages.';
 export const mergeLimits = '2–12 PDFs (.pdf), up to 20 MB per file, 50 MB and 100 pages combined.';
 export const imageLimits = '1–30 still JPEG or PNG images, up to 10 MB each and 50 MB combined. Each image may have up to 24 megapixels and 8,192 pixels per side.';

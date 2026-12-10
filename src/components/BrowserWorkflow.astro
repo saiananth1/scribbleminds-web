@@ -123,6 +123,7 @@ const config = {
     {converterWorkspace && pdfOutput && paperSize && (
       <div class="converter-workspace" data-converter-workspace hidden>
         <h2 class="sr-heading" tabindex="-1" data-converter-title>{copy.title}</h2>
+        <p class="converter-scope">One file per conversion. For bundles, use <a href="/pdf-tools/images-to-pdf/">Images to PDF</a> or <a href="/pdf-tools/merge-pdf/">Merge PDFs</a>.</p>
         <div class="converter-workspace-grid">
           <div class="converter-preview">
             <div class="converter-preview-stage" data-converter-preview></div>
@@ -135,7 +136,7 @@ const config = {
             </div>
           </div>
           <aside class="converter-panel">
-            <h3><ToolGlyph slug={tool.slug} size={28} /> Convert to:</h3>
+            <h3 data-converter-heading><ToolGlyph slug={tool.slug} size={28} /> Convert to:</h3>
             <div data-panel="pdf" hidden>
               <ul class="converter-tiles" role="list">
                 {(['jpg', 'png'] as const).map((value) => (
@@ -151,6 +152,7 @@ const config = {
                   </li>
                 ))}
               </ul>
+              <p class="converter-panel-note">PDFs export as page images here. Word, Excel, PowerPoint, OCR, and PDF/A exports are not offered in this browser converter.</p>
             </div>
             <div data-panel="image" hidden>
               <ul class="converter-tiles" role="list">
@@ -167,9 +169,31 @@ const config = {
                   </li>
                 ))}
               </ul>
+              <ul class="converter-tiles" role="list" aria-label="Orientation">
+                {(['portrait', 'landscape'] as const).map((value) => (
+                  <li>
+                    <button type="button" class="converter-tile" data-format-field="image-orientation" data-format-value={value} aria-pressed={value === 'portrait'}>
+                      <span class="converter-tile-icon">{value === 'portrait' ? '|' : '—'}</span>
+                      <span>
+                        <strong>{value === 'portrait' ? 'Portrait' : 'Landscape'}</strong>
+                        <small>{value === 'portrait' ? 'Tall pages' : 'Wide pages (swaps A4 and Letter)'}</small>
+                      </span>
+                      <Icon name="chevron" size={16} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <label class="converter-margin">Margins
+                <select data-converter-margin>
+                  <option value="none" selected>None</option>
+                  <option value="small">Small</option>
+                  <option value="large">Large</option>
+                </select>
+              </label>
+              <p class="converter-panel-note">Margins apply to Fit to image pages. Large photos are reduced to 2,400 px / 5 MP per page at high quality.</p>
             </div>
             <div data-panel="document" hidden>
-              <p class="converter-panel-note">This file will be turned into a searchable PDF on your device. Click convert when you are ready.</p>
+              <p class="converter-panel-note">This file becomes a PDF on your device. Choose Convert file when you are ready.</p>
             </div>
             <div class="converter-panel-actions">
               <p class="local-note"><Icon name="lock" size={18} />{copy.processingNote}</p>
@@ -213,6 +237,12 @@ const config = {
   });
 </script>
 <style>
+  .converter-scope { font-size: 0.875rem; color: var(--text); }
+  .converter-scope a { color: var(--primary); }
+  .converter-margin { display: grid; gap: 4px; margin-block-start: 10px; font-weight: 500; }
+  .converter-margin select { min-height: var(--touch); border: 1px solid var(--control); padding: 6px 8px; }
+  .results :global(.result-continue) { font-size: 0.875rem; color: var(--text); margin-block: 8px; }
+  .results :global(.result-continue a) { color: var(--primary); }
   .workflow { min-inline-size: 0; overflow-x: clip; border: 0; background: transparent; }
   .noscript-note { padding: 16px; color: var(--error); }
   fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }

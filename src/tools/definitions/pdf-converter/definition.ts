@@ -9,6 +9,7 @@ const accept = [
   '.html', '.htm', 'text/html',
   '.jpg', '.jpeg', 'image/jpeg',
   '.png', 'image/png',
+  '.bmp', 'image/bmp',
   '.webp', 'image/webp',
   '.avif', 'image/avif',
   '.gif', 'image/gif',
@@ -29,6 +30,8 @@ export default defineTool({
   fields: [
     { id: 'pdf-output', kind: 'select', initial: 'jpg', values: ['jpg', 'png'] },
     { id: 'paper-size', kind: 'select', initial: 'a4', values: ['a4', 'letter', 'fit'] },
+    { id: 'image-orientation', kind: 'select', initial: 'portrait', values: ['portrait', 'landscape'] },
+    { id: 'image-margin', kind: 'select', initial: 'none', values: ['none', 'small', 'large'] },
   ],
   copy: {
     en: {
@@ -37,13 +40,15 @@ export default defineTool({
       searchTerms: ['pdf converter', 'convert to pdf', 'pdf to image', 'universal converter', 'file to pdf'],
       processingNote: 'This tool processes files on your device.',
       limitations: [
+        'One file per conversion. For bundles, use Images to PDF or Merge PDFs.',
         'Supports unlocked PDFs (up to 30 exported pages), TXT/CSV/HTML (up to 256 KiB and 50 pages), and still/animated images up to 10 MB.',
         'Image inputs export onto a white page background. HTML conversion keeps readable text and drops styles, scripts, and remote assets.',
         'Office documents (DOCX, XLSX, PPTX) and archival PDF/A exports require dedicated formats not yet enabled in this browser converter.',
+        'PDFs export as page images here. Word, Excel, PowerPoint, OCR, and PDF/A exports are not offered in this browser converter.',
       ],
       instructions: [
         'Choose or drag a PDF, image, TXT, CSV, or HTML file into the converter.',
-        'If converting from PDF, pick JPG or PNG output; if converting an image to PDF, pick A4, US Letter, or Fit image.',
+        'If converting from PDF, pick JPG or PNG output; if converting an image to PDF, pick paper size, orientation, and Fit-page margins.',
         'Select Convert file to process locally in your browser.',
         'Download the converted PDF or exported page images, or share privately with one verified recipient.',
       ],
@@ -54,7 +59,7 @@ export default defineTool({
         file: {
           label: 'Document or image file',
           choose: 'Choose file',
-          formats: 'PDF, JPG, PNG, WebP, AVIF, HEIC, GIF, TIFF, SVG, PSD, DNG, CR2, TXT, CSV, HTML',
+          formats: 'PDF, JPG, PNG, BMP, WebP, AVIF, HEIC, GIF, TIFF, SVG, PSD, DNG, CR2, TXT, CSV, HTML · 1 file · 10 MB per file',
         },
       },
       fields: {
@@ -73,6 +78,23 @@ export default defineTool({
             a4: 'A4 portrait',
             letter: 'US Letter portrait',
             fit: 'Fit to image dimensions',
+          },
+        },
+        'image-orientation': {
+          label: 'Orientation when converting an image to PDF',
+          hint: 'Used when your selected file is an image. Landscape swaps A4 and US Letter dimensions.',
+          choices: {
+            portrait: 'Portrait',
+            landscape: 'Landscape',
+          },
+        },
+        'image-margin': {
+          label: 'Margins when converting an image to PDF',
+          hint: 'Used when your selected file is an image. Applies to Fit to image pages.',
+          choices: {
+            none: 'None',
+            small: 'Small',
+            large: 'Large',
           },
         },
       },

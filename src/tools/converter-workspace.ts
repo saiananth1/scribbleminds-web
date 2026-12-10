@@ -33,10 +33,27 @@ export async function showConverterWorkspace(form: HTMLFormElement, file: File) 
   panelImage?.toggleAttribute('hidden', !isImageFile);
   panelDoc?.toggleAttribute('hidden', isPdfFile || isImageFile);
 
+  const heading = shell.querySelector('[data-converter-heading]');
+  if (heading) {
+    const label = isPdfFile ? 'Convert to:' : 'Convert to PDF:';
+    for (const node of [...heading.childNodes]) {
+      if (node.nodeType === Node.TEXT_NODE && node.textContent?.includes('Convert to')) {
+        node.textContent = node.textContent.replace(/Convert to:?.*/, ` ${label}`);
+      }
+    }
+  }
+
   const pdfOutput = pickSelect(form, 'pdf-output');
   const paperSize = pickSelect(form, 'paper-size');
+  const imageOrientation = pickSelect(form, 'image-orientation');
+  const imageMargin = pickSelect(form, 'image-margin');
   if (panelPdf) syncTiles(panelPdf, pdfOutput);
-  if (panelImage) syncTiles(panelImage, paperSize);
+  if (panelImage) {
+    syncTiles(panelImage, paperSize);
+    syncTiles(panelImage, imageOrientation);
+  }
+  const marginSelect = shell.querySelector<HTMLSelectElement>('[data-converter-margin]');
+  if (marginSelect && imageMargin) marginSelect.value = imageMargin.value;
 
   await renderFilePreview(stage, meta, [file], locale);
 }
@@ -68,5 +85,12 @@ export function attachConverterWorkspace(form: HTMLFormElement) {
       if (panel) syncTiles(panel as HTMLElement, select);
     });
   }
+
+  shell.querySelector<HTMLSelectElement>('[data-converter-margin]')?.addEventListener('change', (event) => {
+    const select = pickSelect(form, 'image-margin');
+    if (!select || !(event.target instanceof HTMLSelectElement)) return;
+    select.value = event.target.value;
+    select.dispatchEvent(new Event('input', { bubbles: true }));
+  });
 
 }

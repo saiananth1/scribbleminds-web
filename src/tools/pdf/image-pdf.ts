@@ -7,6 +7,12 @@ import { addResult } from './pdf-files';
 
 export type Paper = 'fit' | 'a4' | 'letter';
 
+export type FitMargin = 'none' | 'small' | 'large';
+
+export type PageOrientation = 'portrait' | 'landscape';
+
+export const fitMarginPoints: Record<FitMargin, number> = { none: 0, small: 18, large: 36 };
+
 function imageDimensions(data: ArrayBuffer) {
   const bytes = new Uint8Array(data);
   const view = new DataView(data);
@@ -81,11 +87,14 @@ export async function renderImage(file: File, rotation: number, maxSide: number,
 export async function imagesToPdf(
   files: readonly File[], rotations: readonly number[], paper: Paper, scan: boolean, signal: AbortSignal,
   progress: (page: number) => void,
+  options: { fitMargin?: FitMargin; orientation?: PageOrientation } = {},
 ) {
   if (!files.length || files.length > pdfLimits.imageFiles || files.some((file) => file.size > pdfLimits.imageBytes)
     || files.reduce((size, file) => size + file.size, 0) > pdfLimits.totalBytes) {
     throw new ToolError('Choose 1–30 images up to 10 MB each and 50 MB combined.');
   }
+  const fitMargin = fitMarginPoints[options.fitMargin ?? 'none'] ?? 0;
+  const landscape = (options.orientation ?? 'portrait') === 'landscape';
   const pdf = await PDFDocument.create();
   for (const [index, file] of files.entries()) {
     signal.throwIfAborted();
@@ -95,12 +104,24 @@ export async function imagesToPdf(
       const jpeg = await encodeCanvas(rendered.canvas, 'image/jpeg', 0.92);
       signal.throwIfAborted();
       const image = await pdf.embedJpg(await jpeg.arrayBuffer());
-      const dimensions: [number, number] = paper === 'a4' ? [595.28, 841.89] : [612, 792];
-      const margin = paper === 'fit' ? 0 : 18;
+      const base: [number, number] = paper === 'a4' ? [595.28, 841.89] : [612, 792];
+      const dimensions: [number, number] = landscape && paper !== 'fit' ? [base[1], base[0]] : base;
+      if (paper === 'fit') {
+        // Fit pages scale the photo to fill a Letter-sized frame (preserving
+        // aspect ratio), then size the page to the scaled photo plus margin.
+        const fitBase: [number, number] = landscape ? [base[1], base[0]] : base;
+        const fitScale = Math.min(fitBase[0] / image.width, fitBase[1] / image.height);
+        const width = image.width * fitScale;
+        const height = image.height * fitScale;
+        const page = pdf.addPage([width + fitMargin * 2, height + fitMargin * 2]);
+        page.drawImage(image, { width, height, x: (page.getWidth() - width) / 2, y: (page.getHeight() - height) / 2 });
+        continue;
+      }
+      const margin = 18;
       const scale = Math.min((dimensions[0] - margin * 2) / image.width, (dimensions[1] - margin * 2) / image.height);
       const width = image.width * scale;
       const height = image.height * scale;
-      const page = pdf.addPage(paper === 'fit' ? [width, height] : dimensions);
+      const page = pdf.addPage(dimensions);
       page.drawImage(image, { width, height, x: (page.getWidth() - width) / 2, y: (page.getHeight() - height) / 2 });
     } finally {
       rendered.release();

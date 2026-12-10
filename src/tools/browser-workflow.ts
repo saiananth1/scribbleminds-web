@@ -159,6 +159,7 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     for (const url of urls) URL.revokeObjectURL(url);
     urls.clear();
     resultList.replaceChildren();
+    result.querySelector('[data-continue]')?.remove();
     result.hidden = true;
     summary.hidden = true;
     zipRow.hidden = true;
@@ -370,6 +371,31 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     resultsReady = true;
     run.setAttribute('data-converted', 'true');
     status.textContent = config.success;
+    if (config.slug === 'pdf-converter') renderConverterContinue();
+  }
+
+  function renderConverterContinue() {
+    result.querySelector('[data-continue]')?.remove();
+    const base = window.location.pathname.includes('/app/') ? '/app/' : '/pdf-tools/';
+    const row = document.createElement('p');
+    row.className = 'result-continue';
+    row.setAttribute('data-continue', '');
+    const lead = document.createElement('span');
+    lead.textContent = 'Continue in: ';
+    row.append(lead);
+    const links: Array<[string, string]> = [
+      ['Compress PDF', `${base}compress-pdf/`],
+      ['Merge PDFs', `${base}merge-pdf/`],
+      ['Protect PDF', `${base}protect-pdf/`],
+    ];
+    for (const [index, [label, href]] of links.entries()) {
+      if (index > 0) row.append(document.createTextNode(' · '));
+      const link = document.createElement('a');
+      link.href = href;
+      link.textContent = label;
+      row.append(link);
+    }
+    result.append(row);
   }
 
   startOver.addEventListener('click', () => {
@@ -471,7 +497,7 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     active = job;
     setBusy(true);
     preview?.dispatchEvent(new Event('image-processing'));
-    status.textContent = text.processing;
+    status.textContent = config.slug === 'pdf-converter' ? 'Working…' : text.processing;
 
     try {
       const process = await loadProcessor(config.slug);

@@ -4,7 +4,7 @@ import ShareResultDialog from '../../components/ShareResultDialog.astro';
 import ToolGlyph from '../../components/ToolGlyph.astro';
 import { localizedPath, type Locale } from '../../i18n';
 import type { CustomTool } from '../types';
-import { imageAccept, pdfAccept } from './limits';
+import { extendedImageAccept, imageAccept, pdfAccept } from './limits';
 import { workspaceActions, type WorkspaceMode } from './tool-definitions';
 import { cropSides } from './page-state';
 
@@ -18,6 +18,8 @@ const images = mode === 'images' || mode === 'scan';
 const selectsPages = !viewer && !merge && !images && mode !== 'organize';
 const isStudio = mode === 'crop' || mode === 'view';
 const heroIcon = images ? 'image' as const : 'pdf' as const;
+const extendedImages = mode === 'images';
+const pickerAccept = merge || (!images && !viewer) ? pdfAccept : extendedImages ? extendedImageAccept : imageAccept;
 ---
 <section
   class="pdf-workspace tool-hero-shell"
@@ -34,7 +36,7 @@ const heroIcon = images ? 'image' as const : 'pdf' as const;
           <Icon name={heroIcon} size={64} />
         </div>
         <div class="pdf-actions">
-          <input type="file" accept={images ? imageAccept : pdfAccept} multiple={merge || images} hidden data-picker />
+          <input type="file" accept={pickerAccept} multiple={merge || images} hidden data-picker />
           <button type="button" class="button hero-choose" data-choose disabled>{images ? 'Choose images' : merge ? 'Choose PDFs' : 'Choose PDF'}</button>
           {mode === 'scan' && (
             <>
@@ -170,6 +172,7 @@ const heroIcon = images ? 'image' as const : 'pdf' as const;
                     </>
                   )}
                   {images && (
+                    <>
                     <label class="pdf-paper pdf-paper-inline">
                       <span>Paper size</span>
                       <select data-paper>
@@ -178,6 +181,22 @@ const heroIcon = images ? 'image' as const : 'pdf' as const;
                         <option value="letter">US Letter</option>
                       </select>
                     </label>
+                    <label class="pdf-paper pdf-paper-inline">
+                      <span>Orientation</span>
+                      <select data-orientation>
+                        <option value="portrait" selected>Portrait</option>
+                        <option value="landscape">Landscape</option>
+                      </select>
+                    </label>
+                    <label class="pdf-paper pdf-paper-inline">
+                      <span>Margins</span>
+                      <select data-fit-margin>
+                        <option value="none" selected>None</option>
+                        <option value="small">Small</option>
+                        <option value="large">Large</option>
+                      </select>
+                    </label>
+                    </>
                   )}
                 </div>
                 <div class="pdf-actions">
@@ -240,6 +259,7 @@ const heroIcon = images ? 'image' as const : 'pdf' as const;
                 )}
                 <ol class="pdf-list pdf-ordered-list" data-list aria-label={merge ? 'File order' : 'Pages'}></ol>
                 {images && (
+                  <>
                   <label class="pdf-paper">Paper size
                     <select data-paper>
                       <option value="fit" selected={mode === 'images'}>Fit each image</option>
@@ -247,6 +267,20 @@ const heroIcon = images ? 'image' as const : 'pdf' as const;
                       <option value="letter">US Letter</option>
                     </select>
                   </label>
+                  <label class="pdf-paper">Orientation
+                    <select data-orientation>
+                      <option value="portrait" selected>Portrait</option>
+                      <option value="landscape">Landscape</option>
+                    </select>
+                  </label>
+                  <label class="pdf-paper">Margins
+                    <select data-fit-margin>
+                      <option value="none" selected>None</option>
+                      <option value="small">Small</option>
+                      <option value="large">Large</option>
+                    </select>
+                  </label>
+                  </>
                 )}
                 {mode === 'rotate' && (
                   <div class="pdf-actions">
@@ -313,6 +347,9 @@ const heroIcon = images ? 'image' as const : 'pdf' as const;
   document.querySelectorAll<HTMLElement>('[data-pdf-workspace]').forEach(attachPdfWorkspace);
 </script>
 <style is:global>
+  .pdf-result-continue { margin-block-start: 8px; font-size: 0.875rem; color: var(--text); overflow-wrap: anywhere; }
+  .pdf-result-continue a { color: var(--primary); }
+  .pdf-scale-badge { display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 2px 8px; border: 1px solid var(--line-strong); background: var(--tag-bg); border-radius: var(--rounded-xs); color: var(--text); }
   .pdf-workspace { min-inline-size: 0; border: 0; background: transparent; }
   .pdf-drawer { padding: 20px; border-block-start: 0; }
   .pdf-note, .pdf-hint, .pdf-limits { font-size: 0.875rem; }
