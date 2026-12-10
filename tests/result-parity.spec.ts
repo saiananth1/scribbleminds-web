@@ -138,7 +138,7 @@ test('a guest compressing a PDF sees a before/after size delta and can start ove
   await expect(page.getByRole('link', { name: /Download PDF/ })).toBeVisible({ timeout: 60_000 });
   // Summary names the input and output sizes with a signed percentage delta.
   await expect(page.getByText(/shrink\.pdf.*→.*-compressed\.pdf.*[+-]?\d+%/).first()).toBeVisible();
-  await page.getByRole('button', { name: 'Start over' }).click();
+  await page.getByRole('button', { name: 'Start over', exact: true }).click();
   await expect(page.getByRole('link', { name: /Download PDF/ })).toHaveCount(0);
 });
 

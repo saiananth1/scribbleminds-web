@@ -123,4 +123,7 @@ export function attachCompressWorkspace(form: HTMLFormElement) {
     probe?.abort();
     probe = undefined;
   });
+  form.addEventListener('compress-retry', () => {
+    void update();
+  });
 }

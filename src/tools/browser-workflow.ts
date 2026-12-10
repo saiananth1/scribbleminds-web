@@ -7,6 +7,7 @@ import { describeGroup, pageNumbers } from './pdf/page-ranges';
 import { splitEveryN, splitPerFileError } from './pdf/split-groups';
 import { createZipArchive, zipFilename } from './zip';
 import { continueHref, continueTargetsFor, isThumbnailRenderable } from './continue-links';
+import { renderCompressResult } from './pdf/compress-result';
 import { fileStem, summarizeResults } from './result-summary';
 
 interface WorkflowConfig {
@@ -482,6 +483,29 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
       !(blob instanceof Blob) || !blob.size || !filename.trim() || /[/\\\x00-\x1f]/.test(filename)
     )) throw new Error('Invalid tool result');
 
+    lastOutputs = outputs.map((output) => ({ ...output }));
+    lastInputs = fileGroups.flatMap((group) => group.files.map((file) => ({ name: file.name, size: file.size })));
+    if (config.slug === 'compress-pdf' && lastOutputs.length === 1 && lastInputs.length === 1) {
+      renderCompressResult(
+        resultList,
+        {
+          form,
+          locale: config.locale,
+          downloadLabel: config.download,
+          shareLabel: copy.shareResult,
+          isApp: window.location.pathname.startsWith('/app/') || document.body.classList.contains('app-shell'),
+          status,
+          urls,
+          isBusy: () => Boolean(active),
+          clearSummary,
+          clearStaleResult: clearResult,
+          invokeStartOver: () => startOver.click(),
+          reportError: (message) => reportError(message),
+        },
+        lastInputs[0],
+        lastOutputs[0],
+      );
+    } else {
     for (const { blob, filename, exactSize, dimensions, note, notice } of outputs) {
       const row = document.createElement('li');
       const link = document.createElement('a');
@@ -543,8 +567,7 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
       row.append(file, actions);
       resultList.append(row);
     }
-    lastOutputs = outputs.map((output) => ({ ...output }));
-    lastInputs = fileGroups.flatMap((group) => group.files.map((file) => ({ name: file.name, size: file.size })));
+    }
     summary.textContent = summarizeResults(
       config.locale,
       lastInputs,
