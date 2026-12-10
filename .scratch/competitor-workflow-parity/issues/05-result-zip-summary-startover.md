@@ -1,6 +1,6 @@
 # 05. Shared result parity: ZIP download-all, summaries, Start over
 
-Status: ready-for-agent
+Status: resolved
 Blocked-by: none
 
 Add client-side ZIP download-all for multi-output tools (Split, PDF-to-JPG/PNG, Extract separate, PDF Converter), result summary lines (state/name/size/pages/delta), converted/current state, and one labelled Start over action across browser tools and PDF workspaces. Audits: pdf-to-jpg, pdf-to-png, split-pdf, compress-pdf, pdf-converter. Spec: Phase 1.
