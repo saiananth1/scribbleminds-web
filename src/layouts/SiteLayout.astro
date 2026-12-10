@@ -15,11 +15,27 @@ interface Props {
   alternates?: readonly { locale: Locale; path: string }[];
   accountLinks?: readonly { label: string; href: string }[];
   appShell?: boolean;
+  appEmpty?: boolean;
+  appTitle?: string;
 }
 
-const { title, description, path, locale = defaultLocale, noindex = false, alternates = [], accountLinks, appShell = false } = Astro.props;
+const {
+  title,
+  description,
+  path,
+  locale = defaultLocale,
+  noindex = false,
+  alternates = [],
+  accountLinks,
+  appShell = false,
+  appEmpty = false,
+  appTitle,
+} = Astro.props;
 const text = messages(locale);
 const home = localizedPath('/', locale);
+const appHome = localizedPath('/app/', locale);
+const appDocuments = localizedPath('/app/documents/', locale);
+const appSignIn = localizedPath('/app/sign-in/', locale);
 const canonical = Astro.site ? new URL(path, Astro.site).href : path;
 const pageTitle = `${title} | ${text.brand}`;
 const categoryLinks = toolCategories.map((category) => ({ label: text.categories[category].title, href: categoryPath(category, locale) }));
@@ -43,10 +59,15 @@ const quickNav = [
   { label: text.guides, href: '/guides/' },
 ];
 
-const rightLinks = accountLinks ?? [
-  { label: text.sharedFiles, href: '/shared-files/' },
-  { label: 'Sign in', href: '/sign-in/' },
-];
+const rightLinks = accountLinks ?? (appShell
+  ? [
+      { label: text.sharedFiles, href: appDocuments },
+      { label: 'Sign in', href: appSignIn },
+    ]
+  : [
+      { label: text.sharedFiles, href: '/shared-files/' },
+      { label: 'Sign in', href: '/sign-in/' },
+    ]);
 
 const mobileLinks = [
   ...categoryLinks,
@@ -76,7 +97,7 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <slot name="head" />
   </head>
-  <body class:list={[{ 'app-shell': appShell }]}>
+  <body class:list={[{ 'app-shell': appShell, 'tool-workspace-active': appEmpty, 'app-empty': appEmpty }]}>
     <a class="skip visually-hidden" href="#main-content">{text.skip}</a>
     <header class="site-header">
       <div class="container header-inner">
@@ -85,6 +106,19 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
             <span class="brand-mark"><Icon name="mark" size={20} /></span>
             {text.brand}
           </a>
+          <a href={appHome} class="app-mobile-brand" aria-label={text.brand}>
+            <span class="brand-mark"><Icon name="mark" size={20} /></span>
+          </a>
+          <button
+            type="button"
+            class="app-reset-btn"
+            data-app-reset
+            aria-label="Reset tool"
+            title="Reset tool"
+          >
+            <Icon name="rotate" size={18} />
+          </button>
+          <span class="app-header-title">{appTitle ?? title}</span>
           <details class="tools-menu" data-tools-menu>
             <summary class="tools-trigger">
               <Icon name="grid" size={16} />
@@ -122,6 +156,11 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
               {label}
             </a>
           ))}
+          {!appShell && !accountLinks && (
+            <a href={appSignIn} class="header-action button app-signin-link" aria-current={current(appSignIn)}>
+              Sign in
+            </a>
+          )}
         </div>
         <details class="mobile-nav">
           <summary><Icon name="menu" size={18} />{text.menu}</summary>
@@ -237,6 +276,12 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
     letter-spacing: -0.04em;
   }
   .brand-mark { display: grid; place-items: center; inline-size: 28px; block-size: 28px; background: var(--primary); color: var(--canvas); }
+  .app-mobile-brand,
+  .app-reset-btn,
+  .app-header-title,
+  .app-signin-link {
+    display: none;
+  }
   .tools-menu, .desktop-nav, .header-right { display: none; }
   .tools-menu { position: relative; }
   .tools-trigger {
@@ -338,27 +383,107 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
     .footer-top { grid-template-columns: minmax(0, 1.1fr) minmax(0, 2.5fr); gap: 48px; }
   }
 
-  /* Second screen: app-style header — edge to edge with only logo, Tools, and Sign in. */
+  /* App & second screen: Smallpdf app shell — full-height left rail on >=768px, clean top bar, no Tools menu. */
+  body.app-shell {
+    background: var(--canvas-soft);
+  }
   body:is(.tool-workspace-active, .app-shell) .site-header .container {
     inline-size: 100%;
     max-inline-size: none;
     margin-inline: 0;
-    padding-inline: var(--gutter);
+    padding-inline: 12px;
   }
+  body:is(.tool-workspace-active, .app-shell) .header-inner {
+    min-block-size: 64px;
+    flex-wrap: nowrap;
+    padding-block: 6px;
+    gap: 12px;
+  }
+  body:is(.tool-workspace-active, .app-shell) .header-left {
+    min-inline-size: 0;
+    gap: 10px;
+  }
+  body:is(.tool-workspace-active, .app-shell) .wordmark,
+  body:is(.tool-workspace-active, .app-shell) .tools-menu,
   body:is(.tool-workspace-active, .app-shell) .desktop-nav,
-  body:is(.tool-workspace-active, .app-shell) .header-right .header-action:not(:last-child) {
+  body:is(.tool-workspace-active, .app-shell) .mobile-nav,
+  body:is(.tool-workspace-active, .app-shell) .mobile-nav[open],
+  body:is(.tool-workspace-active, .app-shell) .header-right .header-action:not(:last-child),
+  body:is(.tool-workspace-active, .app-shell) .site-footer {
     display: none !important;
   }
-  @media (max-width: 1023.98px) {
-    body:is(.tool-workspace-active, .app-shell) .mobile-nav,
-    body:is(.tool-workspace-active, .app-shell) .mobile-nav[open] {
-      display: none !important;
+  body:is(.tool-workspace-active, .app-shell) .header-right {
+    display: flex;
+    flex-shrink: 0;
+  }
+  body.tool-workspace-active:not(.app-shell) .header-right .header-action:not(.app-signin-link) {
+    display: none !important;
+  }
+  body.tool-workspace-active .header-right .app-signin-link {
+    display: inline-flex;
+  }
+  body:is(.tool-workspace-active, .app-shell) .header-right .header-action {
+    background: var(--canvas);
+    color: var(--ink);
+    border: 1px solid var(--line-strong);
+  }
+  body:is(.tool-workspace-active, .app-shell) .header-right .header-action:hover {
+    border-color: var(--primary);
+    background: var(--hover);
+    color: var(--primary);
+  }
+  body:is(.tool-workspace-active, .app-shell) .app-mobile-brand {
+    display: inline-grid;
+    place-items: center;
+    inline-size: var(--touch);
+    block-size: var(--touch);
+    flex-shrink: 0;
+    text-decoration: none;
+  }
+  body:is(.tool-workspace-active, .app-shell) .app-header-title {
+    display: block;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 1.125rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  body.tool-workspace-active:not(.app-empty) .app-reset-btn {
+    display: inline-grid;
+    place-items: center;
+    inline-size: var(--touch);
+    block-size: var(--touch);
+    flex-shrink: 0;
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 0;
+    background: var(--canvas);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  body.tool-workspace-active:not(.app-empty) .app-reset-btn:hover {
+    border-color: var(--primary);
+    background: var(--hover);
+    color: var(--primary);
+  }
+  body.tool-workspace-active:not(.app-empty) .app-reset-btn svg {
+    transform: scaleX(-1);
+  }
+  @media (min-width: 768px) {
+    body:is(.tool-workspace-active, .app-shell) .site-header {
+      margin-inline-start: 76px;
     }
-    body:is(.tool-workspace-active, .app-shell) .tools-menu {
-      display: block;
+    body:is(.tool-workspace-active, .app-shell) main {
+      padding-inline-start: 76px;
     }
-    body:is(.tool-workspace-active, .app-shell) .header-right {
-      display: flex;
+    body:is(.tool-workspace-active, .app-shell) .site-header .container {
+      padding-inline: 24px;
+    }
+    body:is(.tool-workspace-active, .app-shell) .app-mobile-brand {
+      display: none;
     }
   }
 </style>

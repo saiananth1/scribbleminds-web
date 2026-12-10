@@ -163,6 +163,7 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     group.error.textContent = issue;
     if (issue) {
       group.choose.setAttribute('aria-invalid', 'true');
+      if (document.body.classList.contains('tool-workspace-active')) reportError(issue);
       return;
     }
     group.choose.removeAttribute('aria-invalid');

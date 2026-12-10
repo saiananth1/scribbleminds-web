@@ -19,9 +19,22 @@ const describedBy = copy.hint ? `${id}-hint ${id}-error` : `${id}-error`;
   ) : (
     <label for={id}>{copy.label}</label>
   )}
-  {(field.kind === 'text' || field.kind === 'password') && (
-    <input type={field.kind} autocomplete={field.kind === 'password' ? 'off' : undefined} id={id} name={field.id} value={field.initial} required={field.required}
+  {field.kind === 'text' && (
+    <input type="text" id={id} name={field.id} value={field.initial} required={field.required}
       maxlength={field.maxLength} aria-describedby={describedBy} />
+  )}
+  {field.kind === 'password' && (
+    <div class="password-wrap">
+      <input type="password" autocomplete="off" id={id} name={field.id} value={field.initial} required={field.required}
+        maxlength={field.maxLength} aria-describedby={describedBy} />
+      <button
+        type="button"
+        class="password-toggle"
+        data-toggle-password
+        aria-pressed="false"
+        aria-label="Reveal characters"
+      >Show</button>
+    </div>
   )}
   {field.kind === 'number' && (
     <input type="number" id={id} name={field.id} value={field.initial} required={field.required}
@@ -49,8 +62,37 @@ const describedBy = copy.hint ? `${id}-hint ${id}-error` : `${id}-error`;
     color: var(--ink);
   }
   input[aria-invalid='true'] { border-color: var(--error); }
+  .password-wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; }
+  .password-wrap input { border-inline-end: 0; }
+  .password-toggle {
+    min-block-size: var(--touch);
+    min-inline-size: 60px;
+    padding: 0 12px;
+    border: 1px solid var(--control);
+    border-radius: 0;
+    background: var(--canvas-soft);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .password-toggle:hover { border-color: var(--primary); color: var(--primary); }
   .check { display: flex; align-items: center; gap: 8px; min-block-size: var(--touch); cursor: pointer; }
   .check input { inline-size: 20px; block-size: 20px; margin: 0; }
   .hint { font-size: 0.875rem; color: var(--muted); }
   .error { color: var(--error); }
 </style>
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-toggle-password]').forEach((toggle) => {
+    toggle.addEventListener('click', () => {
+      const input = toggle.previousElementSibling;
+      if (!(input instanceof HTMLInputElement)) return;
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      toggle.textContent = show ? 'Hide' : 'Show';
+      toggle.setAttribute('aria-pressed', String(show));
+      toggle.setAttribute('aria-label', show ? 'Mask characters' : 'Reveal characters');
+    });
+  });
+</script>

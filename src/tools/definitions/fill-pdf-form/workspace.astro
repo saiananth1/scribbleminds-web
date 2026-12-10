@@ -1,0 +1,82 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ShareResultDialog from '../../../components/ShareResultDialog.astro';
+import ToolGlyph from '../../../components/ToolGlyph.astro';
+import type { Locale } from '../../../i18n';
+import type { CustomTool } from '../../types';
+
+interface Props { tool: CustomTool; locale: Locale }
+const { tool, locale } = Astro.props;
+const copy = tool.copy[locale];
+---
+<section class="workflow tool-hero-shell" aria-label={copy.title} data-pdf-form data-locale={locale}>
+  <div class="hero-controls">
+    <div class="file-group">
+      <div class="tool-hero-drop" data-drop>
+        <span class="hero-drop-icon" aria-hidden="true"><Icon name="file-text" size={64} /></span>
+        <input type="file" accept=".pdf,application/pdf" data-picker hidden />
+        <button class="button hero-choose" type="button" data-choose disabled>Choose PDF</button>
+        <p class="drag-hint">or drop a fillable PDF here</p>
+      </div>
+      <p class="tool-hero-formats">{copy.limitations[0]}</p>
+      <p role="alert" class="form-message" data-pick-error></p>
+    </div>
+  </div>
+  <slot name="after-hero" />
+  <div class="converter-workspace" data-workspace hidden>
+    <div class="converter-workspace-grid">
+      <div class="converter-preview">
+        <div class="converter-preview-stage" data-preview role="region" aria-label="Source PDF preview" tabindex="0"></div>
+        <p class="converter-preview-meta" data-preview-meta></p>
+        <button class="button secondary" type="button" data-replace>Choose another PDF</button>
+      </div>
+      <div class="converter-panel">
+        <h2 data-title tabindex="-1"><ToolGlyph slug={tool.slug} size={28} /> Form fields</h2>
+        <p>Enter values here, then save a copy. The preview shows your original PDF.</p>
+        <form data-fields-form>
+          <fieldset data-fields class="fill-fields">
+            <legend class="visually-hidden">Editable PDF fields</legend>
+          </fieldset>
+          <button class="button" type="submit" data-save>Save filled PDF</button>
+        </form>
+        <p class="form-message" role="alert" data-error></p>
+        <p role="status" data-status></p>
+        <div class="fill-results" data-result hidden>
+          <a class="button" data-download>Download PDF</a>
+          <button class="button secondary" type="button" data-share hidden>Share privately</button>
+        </div>
+        <details>
+          <summary>Local processing and limits</summary>
+          <p>{copy.processingNote}</p>
+          <ul>{copy.limitations.map((limit) => <li>{limit}</li>)}</ul>
+        </details>
+      </div>
+    </div>
+  </div>
+  <ShareResultDialog />
+</section>
+
+<script>
+  import { attachFillForm } from '../../pdf/fill-form-workspace';
+  for (const root of document.querySelectorAll<HTMLElement>('[data-pdf-form]')) attachFillForm(root);
+</script>
+
+<style>
+  .converter-panel h2 { display: flex; align-items: center; gap: 10px; }
+  .fill-fields { display: grid; gap: 12px; border: 0; margin: 0 0 16px; padding: 0; min-inline-size: 0; }
+  .fill-fields :global(.fill-control) { display: grid; gap: 6px; overflow-wrap: anywhere; }
+  .fill-fields :global(input:not([type="checkbox"])),
+  .fill-fields :global(textarea), .fill-fields :global(select) {
+    inline-size: 100%; min-block-size: 44px; border: 1px solid var(--line-strong);
+    padding: 8px 10px; background: var(--canvas); color: var(--ink); font: inherit;
+  }
+  .fill-fields :global(.fill-control:has(input[type="checkbox"])) {
+    display: flex; align-items: center; gap: 10px; min-block-size: 44px;
+  }
+  .fill-fields :global(.fill-control:has(input[type="checkbox"]) label) {
+    order: 1; padding-block: 10px;
+  }
+  .form-message { color: var(--error); }
+  .form-message:empty, [data-status]:empty { display: none; }
+  .fill-results:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; }
+</style>

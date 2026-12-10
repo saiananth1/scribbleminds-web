@@ -49,7 +49,7 @@ test('universal PDF Converter handles TXT, PNG, and PDF conversions locally', as
   expect((await readPdfText(txtPdfBytes)).join(' ')).toContain('Universal converter check.');
 
   // 2. PNG -> PDF
-  await page.getByRole('button', { name: 'Choose another file' }).click();
+  await page.getByRole('button', { name: 'Reset tool' }).click();
   picker = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Choose file' }).click();
   await (await picker).setFiles(pngFixture);
@@ -60,7 +60,7 @@ test('universal PDF Converter handles TXT, PNG, and PDF conversions locally', as
   expect(await readPdfText(imgPdfBytes)).toHaveLength(1);
 
   // 3. PDF -> PNG
-  await page.getByRole('button', { name: 'Choose another file' }).click();
+  await page.getByRole('button', { name: 'Reset tool' }).click();
   const sourcePdf = await PDFDocument.create();
   sourcePdf.addPage([240, 320]);
   picker = page.waitForEvent('filechooser');
@@ -78,6 +78,9 @@ test('universal PDF Converter handles TXT, PNG, and PDF conversions locally', as
 
 test('PDF Converter opens Smallpdf-style workspace after upload', async ({ page }) => {
   await page.goto('/pdf-tools/pdf-converter/');
+  await expect(page.locator('.site-header [data-app-reset]')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Upload again' })).toBeHidden();
+
   const sourcePdf = await PDFDocument.create();
   sourcePdf.addPage([240, 320]).drawText('Workspace UI check', { x: 40, y: 200, size: 14 });
   const picker = page.waitForEvent('filechooser');
@@ -88,18 +91,39 @@ test('PDF Converter opens Smallpdf-style workspace after upload', async ({ page 
     buffer: Buffer.from(await sourcePdf.save()),
   });
   await expect(page.locator('.converter-workspace')).toBeVisible();
+  await expect(page.locator('.site-header').getByRole('button', { name: 'Reset tool' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Upload again' })).toBeVisible();
   await expect(page.locator('[data-converter-meta]')).toContainText('workspace.pdf');
   await expect(page.locator('[data-panel="pdf"]')).toBeVisible();
   await expect(page.locator('[data-panel="pdf"] .converter-tile[aria-pressed="true"]')).toHaveCount(1);
   await expect(page.locator('body')).toHaveClass(/tool-workspace-active/);
   await page.locator('[data-format-value="png"]').click();
   await expect(page.locator('select[name="pdf-output"]')).toHaveValue('png');
+
+  const reupload = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Upload again' }).click();
+  await (await reupload).setFiles({ name: 'next.txt', mimeType: 'text/plain', buffer: Buffer.from('Second upload.') });
+  await expect(page.locator('[data-converter-meta]')).toContainText('next.txt');
+  await expect(page.locator('[data-panel="document"]')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Reset tool' }).click();
+  await expect(page.locator('.converter-workspace')).toBeHidden();
+  await expect(page.locator('body')).toHaveClass(/tool-workspace-active/);
+  await expect(page.locator('body')).toHaveClass(/app-empty/);
+  await expect(page.locator('.tool-marketing-stack')).toBeHidden();
+  await expect(page.locator('.site-footer')).toBeHidden();
+  await expect(page.locator('.site-header .app-header-title')).toHaveText('PDF Converter');
+  await expect(page.locator('.site-header [data-app-reset]')).toBeHidden();
+  await expect(page.locator('.hero-controls')).toBeVisible();
+  await expect(page.locator('select[name="pdf-output"]')).toHaveValue('jpg');
 });
 
-test('image tools open a separate workspace screen after upload', async ({ page }) => {
+test('image tools open a separate workspace screen after upload', async ({ page, isMobile }) => {
   await page.goto('/image-tools/png-to-jpg/');
   await expect(page.locator('.tool-marketing-stack')).toBeVisible();
   await expect(page.locator('[data-generic-workspace]')).toBeHidden();
+  await expect(page.locator('.site-header [data-app-reset]')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Upload again' })).toBeHidden();
 
   await page.locator('input[type=file]').setInputFiles(pngFixture);
   await expect(page.locator('[data-generic-workspace]')).toBeVisible();
@@ -109,18 +133,41 @@ test('image tools open a separate workspace screen after upload', async ({ page 
   await expect(page.locator('.tool-marketing-stack')).toBeHidden();
   await expect(page.locator('.tool-hero-shell .hero-controls')).toBeHidden();
 
-  // Second screen spans the viewport edge to edge, unlike the landing column.
+  // Second screen sits clear of the left rail and fills the remaining width.
   const workspaceBox = await page.locator('[data-generic-workspace]').boundingBox();
   const viewport = page.viewportSize();
-  expect(workspaceBox!.width).toBeGreaterThan(viewport!.width - 48);
+  const railOffset = isMobile ? 0 : 76;
+  expect(workspaceBox!.x).toBeGreaterThanOrEqual(railOffset);
+  expect(workspaceBox!.width).toBeGreaterThan(viewport!.width - railOffset - 48);
+  if (!isMobile) {
+    const zoomOutBox = await page.locator('[data-zoom-out]').boundingBox();
+    expect(zoomOutBox!.x).toBeGreaterThan(railOffset + 16);
+  }
 
-  // App-style header: logo, Tools, and Sign in only.
+  // App-style header: reset button + tool title + Sign in, with no Tools menu or footer.
   await expect(page.locator('.site-header .desktop-nav')).toBeHidden();
   await expect(page.locator('.site-header .mobile-nav')).toBeHidden();
-  const headerBox = await page.locator('.site-header .header-inner').boundingBox();
-  expect(headerBox!.width).toBeGreaterThan(viewport!.width - 48);
+  await expect(page.locator('.site-header [data-tools-menu]')).toBeHidden();
+  await expect(page.locator('.site-footer')).toBeHidden();
+  await expect(page.locator('.converter-workspace-top')).toHaveCount(0);
+  const headerBox = await page.locator('.site-header').boundingBox();
+  expect(headerBox!.x).toBe(isMobile ? 0 : 76);
+  expect(headerBox!.width).toBeGreaterThan((isMobile ? viewport!.width : viewport!.width - 76) - 2);
+  await expect(page.locator('.site-header').getByRole('button', { name: 'Reset tool' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Upload again' })).toBeVisible();
+  await expect(page.locator('.site-header .app-header-title')).toHaveText('Convert PNG to JPG');
   await expect(page.locator('.site-header').getByRole('link', { name: 'Sign in' })).toBeVisible();
-  await expect(page.locator('.site-header [data-tools-menu] > summary')).toBeVisible();
+  await expect(page.locator('.site-header').getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', /\/app\/sign-in\/$/);
+
+  // Upload again replaces the file right inside the second screen.
+  const uploadAgainPicker = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Upload again' }).click();
+  await (await uploadAgainPicker).setFiles({
+    name: 'replacement.png',
+    mimeType: 'image/png',
+    buffer: await readFile(pngFixture),
+  });
+  await expect(page.locator('[data-generic-meta]')).toContainText('replacement.png');
 
   // Zoom controls scale the preview and report the level.
   await expect(page.locator('[data-zoom-label]')).toHaveText('100%');
@@ -131,13 +178,28 @@ test('image tools open a separate workspace screen after upload', async ({ page 
 
   const dl = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Convert PNG to JPG', exact: true }).click();
-  await page.getByRole('link', { name: 'Download JPG red-and-transparent.jpg' }).click();
+  await page.getByRole('link', { name: 'Download JPG replacement.jpg' }).click();
   await readFile((await (await dl).path())!);
 
-  await page.getByRole('button', { name: 'Choose another file' }).click();
+  await page.getByRole('button', { name: 'Reset tool' }).click();
   await expect(page.locator('[data-generic-workspace]')).toBeHidden();
-  await expect(page.locator('.tool-marketing-stack')).toBeVisible();
-  await expect(page.locator('body')).not.toHaveClass(/tool-workspace-active/);
+  await expect(page.locator('body')).toHaveClass(/tool-workspace-active/);
+  await expect(page.locator('body')).toHaveClass(/app-empty/);
+  await expect(page.locator('.tool-marketing-stack')).toBeHidden();
+  await expect(page.locator('.site-footer')).toBeHidden();
+  await expect(page.locator('.site-header .app-header-title')).toHaveText('Convert PNG to JPG');
+  await expect(page.locator('.site-header [data-app-reset]')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Upload again' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Choose PNG' })).toBeVisible();
+  if (!isMobile) {
+    await expect(page.locator('.workspace-rail')).toBeVisible();
+  }
+
+  // Selecting a file from the empty app screen opens the loaded workspace again.
+  await page.locator('input[type=file]').setInputFiles(pngFixture);
+  await expect(page.locator('[data-generic-workspace]')).toBeVisible();
+  await expect(page.locator('body')).not.toHaveClass(/app-empty/);
+  await expect(page.locator('.site-header [data-app-reset]')).toBeVisible();
 });
 
 test('PDF previews paginate, zoom, and scroll inside the workspace', async ({ page }) => {
@@ -182,25 +244,97 @@ test('workspace shows an app rail with tool shortcuts on desktop', async ({ page
   }
   const rail = page.locator('.workspace-rail');
   await expect(rail).toBeVisible();
+  const railBox = await rail.boundingBox();
+  expect(railBox!.y).toBe(0);
+  await expect(rail.getByRole('link', { name: 'Scribbleminds home' })).toHaveAttribute('href', /\/app\/$/);
   for (const name of ['Compress', 'Convert', 'Organize', 'Edit', 'Sign', 'More', 'Documents', 'Account']) {
     await expect(rail.getByRole('link', { name })).toBeVisible();
   }
   await expect(rail.getByRole('link', { name: 'Compress' })).toHaveAttribute('aria-current', 'page');
+  await expect(rail.getByRole('link', { name: 'Compress' })).toHaveAttribute('href', /\/app\/compress-pdf\/$/);
+  await expect(rail.getByRole('link', { name: 'More' })).toHaveAttribute('href', /\/app\/$/);
 });
 
 test('app workspace lists every tool in card grids inside the app shell', async ({ page, isMobile }) => {
   await page.goto('/app/');
+  await expect(page.locator('.site-header [data-tools-menu]')).toBeHidden();
+  await expect(page.locator('.site-header [data-app-reset]')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Upload again' })).toHaveCount(0);
+  await expect(page.locator('.site-header .app-header-title')).toHaveText('Home');
+  await expect(page.locator('.site-footer')).toBeHidden();
   await expect(page.getByRole('heading', { name: 'Most Popular PDF Tools', level: 2 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'More tools', level: 2 })).toBeVisible();
   const cards = page.locator('.app-grid .app-card');
   expect(await cards.count()).toBeGreaterThan(100);
+  await expect(page.locator('.app-glyph').first()).toHaveCSS('border-radius', '0px');
+  const brokenIcons = await page.locator('.app-glyph').evaluateAll(async (imgs) => {
+    const wait = (img: HTMLImageElement) => (img.complete ? Promise.resolve() : new Promise((r) => {
+      img.addEventListener('load', r, { once: true });
+      img.addEventListener('error', r, { once: true });
+    }));
+    await Promise.all((imgs as HTMLImageElement[]).map(wait));
+    return (imgs as HTMLImageElement[])
+      .filter((img) => !img.complete || img.naturalWidth === 0)
+      .map((img) => img.getAttribute('src'));
+  });
+  expect(brokenIcons).toEqual([]);
   if (isMobile) {
     await expect(page.locator('.workspace-rail')).toBeHidden();
   } else {
-    await expect(page.locator('.workspace-rail')).toBeVisible();
+    const rail = page.locator('.workspace-rail');
+    await expect(rail).toBeVisible();
+    expect((await rail.boundingBox())!.y).toBe(0);
   }
   await page.locator('.app-grid').getByRole('link', { name: 'Merge PDFs', exact: true }).click();
-  await expect(page).toHaveURL(/\/pdf-tools\/merge-pdf\/$/);
+  await expect(page).toHaveURL(/\/app\/merge-pdf\/$/);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');
+  await expect(page.locator('body')).toHaveClass(/app-shell/);
+  await expect(page.locator('body')).toHaveClass(/tool-workspace-active/);
+  await expect(page.locator('body')).toHaveClass(/app-empty/);
+  await expect(page.locator('.tool-marketing-stack')).toHaveCount(0);
+  await expect(page.locator('.site-footer')).toBeHidden();
+  await expect(page.locator('.site-header .app-header-title')).toHaveText('Merge PDFs');
+  await expect(page.locator('.site-header [data-app-reset]')).toBeHidden();
+
+  const firstPdf = await PDFDocument.create();
+  firstPdf.addPage([200, 200]);
+  const secondPdf = await PDFDocument.create();
+  secondPdf.addPage([200, 200]);
+  const mergePicker = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose PDFs' }).click();
+  await (await mergePicker).setFiles([
+    { name: 'one.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await firstPdf.save()) },
+    { name: 'two.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await secondPdf.save()) },
+  ]);
+  await expect(page.locator('body')).not.toHaveClass(/app-empty/);
+  await expect(page.locator('.site-header').getByRole('button', { name: 'Reset tool' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add more files' })).toBeVisible();
+  await page.getByRole('button', { name: 'Reset tool' }).click();
+  await expect(page.locator('body')).toHaveClass(/app-empty/);
+  await expect(page.getByRole('button', { name: 'Choose PDFs' })).toBeVisible();
+
+  if (!isMobile) {
+    await page.locator('.workspace-rail').getByRole('link', { name: 'Compress' }).click();
+    await expect(page).toHaveURL(/\/app\/compress-pdf\/$/);
+    await expect(page.locator('.site-header .app-header-title')).toHaveText('Compress PDF');
+    await expect(page.locator('body')).toHaveClass(/app-empty/);
+
+    await page.locator('.workspace-rail').getByRole('link', { name: 'Documents' }).click();
+    await expect(page).toHaveURL(/\/app\/documents\/$/);
+    await expect(page.locator('.site-header .app-header-title')).toHaveText('Documents');
+    await expect(page.locator('.workspace-rail')).toBeVisible();
+    await expect(page.locator('.workspace-rail').getByRole('link', { name: 'Documents' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('.site-footer')).toBeHidden();
+    await page.getByRole('main').getByRole('link', { name: 'Sign in' }).click();
+    await expect(page).toHaveURL(/\/app\/sign-in\/\?next=%2Fapp%2Fdocuments%2F$/);
+    await expect(page.locator('.site-header .app-header-title')).toHaveText('Sign in');
+    await expect(page.locator('.workspace-rail')).toBeVisible();
+    await expect(page.locator('.workspace-rail').getByRole('link', { name: 'Account' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('.site-footer')).toBeHidden();
+
+    await page.locator('.workspace-rail').getByRole('link', { name: 'Scribbleminds home' }).click();
+    await expect(page).toHaveURL(/\/app\/$/);
+  }
 });
 test('tool page options move into the workspace screen after upload', async ({ page }) => {
   await page.goto('/image-tools/compress-image/');
@@ -270,7 +404,7 @@ test('guides index and articles render and link to working tools without 320px o
   await expect(page.getByRole('link', { name: 'Compress PDF' }).first()).toBeVisible();
 
   await page.setViewportSize({ width: 320, height: 568 });
-  for (const path of ['/', '/pdf-tools/', '/image-tools/', '/pdf-tools/pdf-converter/', '/pdf-tools/merge-pdf/', '/guides/']) {
+  for (const path of ['/', '/app/', '/app/merge-pdf/', '/app/png-to-jpg/', '/pdf-tools/', '/image-tools/', '/pdf-tools/pdf-converter/', '/pdf-tools/merge-pdf/', '/guides/']) {
     await page.goto(path);
     const noOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
     expect(noOverflow, `horizontal overflow for ${path} at 320px`).toBe(true);
@@ -327,4 +461,95 @@ test('all select dropdowns and header dropdown triggers render at consistent 44p
     expect(triggerHeight).toBe(44);
     for (const h of linkHeights) expect(h).toBe(44);
   }
+});
+
+test('app crop-pdf-pages uses a 3-column studio with draggable crop handles and grid studios render thumbnails', async ({ page, isMobile }) => {
+  const doc = await PDFDocument.create();
+  doc.addPage([595, 842]).drawText('Crop page 1');
+  doc.addPage([595, 842]).drawText('Crop page 2');
+  const twoPagePdf = Buffer.from(await doc.save());
+
+  await page.goto('/app/crop-pdf-pages/');
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'crop-test.pdf', mimeType: 'application/pdf', buffer: twoPagePdf,
+  });
+
+  await expect(page.locator('.pdf-crop-studio')).toBeVisible();
+  await expect(page.locator('.pdf-thumb-rail .pdf-thumb-button')).toHaveCount(2);
+  await expect(page.locator('.pdf-thumb-rail .pdf-thumb-button canvas')).toHaveCount(2);
+
+  const mask = page.locator('[data-crop-mask]');
+  await expect(mask).toBeVisible();
+  await expect(page.locator('.pdf-crop-handle')).toHaveCount(8);
+  await expect(page.locator('[data-crop-scope="all"]')).toBeChecked();
+
+  const handle = page.locator('.pdf-crop-handle.handle-nw');
+  await handle.scrollIntoViewIfNeeded();
+  const handleBox = (await handle.boundingBox())!;
+  expect(handleBox.width).toBeGreaterThanOrEqual(12);
+  expect(handleBox.height).toBeGreaterThanOrEqual(12);
+
+  await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handleBox.x + 55, handleBox.y + 70, { steps: 6 });
+  await page.mouse.up();
+
+  const topMargin = Number(await page.locator('[data-margin="top"]').inputValue());
+  const leftMargin = Number(await page.locator('[data-margin="left"]').inputValue());
+  expect(topMargin).toBeGreaterThan(5);
+  expect(leftMargin).toBeGreaterThan(5);
+
+  if (!isMobile) {
+    const floatingBottom = await page.locator('.pdf-floating-toolbar').evaluate((el) => el.getBoundingClientRect().bottom);
+    const viewportHeight = await page.evaluate(() => window.innerHeight);
+    expect(floatingBottom).toBeLessThanOrEqual(viewportHeight);
+  }
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Crop selected pages' }).click();
+  await page.locator('[data-downloads] a').first().click();
+  const croppedBytes = await readFile((await (await downloadPromise).path())!);
+  const croppedDoc = await PDFDocument.load(croppedBytes);
+  const firstCrop = croppedDoc.getPage(0).getCropBox();
+  expect(firstCrop.width).toBeLessThan(580);
+  expect(firstCrop.height).toBeLessThan(820);
+
+  await page.getByRole('button', { name: 'Reset crop' }).click();
+  await expect(page.locator('[data-margin="top"]')).toHaveValue('0');
+  await expect(page.locator('[data-margin="left"]')).toHaveValue('0');
+
+  await page.locator('[data-crop-scope="selected"]').check();
+  await expect(page.locator('.pdf-thumb-rail input[type=checkbox]').nth(0)).toBeChecked();
+  await expect(page.locator('.pdf-thumb-rail input[type=checkbox]').nth(1)).not.toBeChecked();
+
+  const noOverflowCrop = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  expect(noOverflowCrop).toBe(true);
+
+  await page.goto('/app/rotate-pdf-pages/');
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'rotate-test.pdf', mimeType: 'application/pdf', buffer: twoPagePdf,
+  });
+  await expect(page.locator('.pdf-grid-studio')).toBeVisible();
+  await expect(page.locator('.pdf-thumb-grid .pdf-card-thumb canvas')).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'Save rotations' })).toBeVisible();
+
+  await page.goto('/app/merge-pdf/');
+  await page.locator('input[type=file]').first().setInputFiles([
+    { name: 'merge-a.pdf', mimeType: 'application/pdf', buffer: twoPagePdf },
+    { name: 'merge-b.pdf', mimeType: 'application/pdf', buffer: twoPagePdf },
+  ]);
+  await expect(page.locator('.pdf-thumb-grid .pdf-card-thumb img')).toHaveCount(2);
+  await expect(page.locator('.pdf-add-card')).toBeVisible();
+
+  await page.goto('/app/protect-pdf/');
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'protect.pdf', mimeType: 'application/pdf', buffer: twoPagePdf,
+  });
+  const pwd = page.getByLabel('Open password');
+  await pwd.fill('secret-123');
+  await expect(pwd).toHaveAttribute('type', 'password');
+  await page.getByRole('button', { name: 'Reveal characters' }).click();
+  await expect(pwd).toHaveAttribute('type', 'text');
+  await page.getByRole('button', { name: 'Mask characters' }).click();
+  await expect(pwd).toHaveAttribute('type', 'password');
 });

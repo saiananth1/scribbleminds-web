@@ -72,7 +72,8 @@ export function attachShareForm(form: HTMLFormElement) {
         return;
       }
       if (!isResult) {
-        window.location.assign(`/shared-files/?created=${encodeURIComponent(payload.id)}#new-share`);
+        const base = window.location.pathname.startsWith('/app/') ? '/app/documents/' : '/shared-files/';
+        window.location.assign(`${base}?created=${encodeURIComponent(payload.id)}#new-share`);
         return;
       }
       const input = linkBox!.querySelector<HTMLInputElement>('[data-share-url]')!;

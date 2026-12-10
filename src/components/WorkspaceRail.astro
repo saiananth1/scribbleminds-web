@@ -10,9 +10,9 @@ interface Props {
   active?: Family | null;
 }
 
-const { slug, category, locale = defaultLocale, active: activeOverride } = Astro.props;
+const { slug, locale = defaultLocale, active: activeOverride } = Astro.props;
 
-type Family = 'compress' | 'convert' | 'organize' | 'edit' | 'sign' | 'more';
+type Family = 'compress' | 'convert' | 'organize' | 'edit' | 'sign' | 'more' | 'documents' | 'account';
 
 function familyFor(toolSlug: string): Family {
   if (toolSlug === 'compress-pdf' || toolSlug === 'compress-image') return 'compress';
@@ -31,7 +31,7 @@ function familyFor(toolSlug: string): Family {
 }
 
 const active = activeOverride === null ? undefined : (activeOverride ?? familyFor(slug));
-const toolPath = (toolSlug: string) => localizedPath(`/pdf-tools/${toolSlug}/`, locale);
+const toolPath = (toolSlug: string) => localizedPath(`/app/${toolSlug}/`, locale);
 
 interface RailLink {
   family?: Family;
@@ -49,31 +49,36 @@ const primary: RailLink[] = [
   {
     family: 'more',
     label: 'More',
-    href: category === 'image' ? localizedPath('/image-tools/', locale) : localizedPath('/pdf-tools/', locale),
+    href: localizedPath('/app/', locale),
     icon: 'layers',
   },
 ];
 
 const secondary: RailLink[] = [
-  { label: 'Documents', href: localizedPath('/shared-files/', locale), icon: 'file-text' },
-  { label: 'Account', href: localizedPath('/sign-in/', locale), icon: 'lock' },
+  { family: 'documents', label: 'Documents', href: localizedPath('/app/documents/', locale), icon: 'file-text' },
+  { family: 'account', label: 'Account', href: localizedPath('/app/sign-in/', locale), icon: 'lock' },
 ];
 ---
 <nav class="workspace-rail" aria-label="Workspace tools">
-  <ul class="rail-group">
-    {primary.map((item) => (
-      <li>
-        <a href={item.href} aria-current={item.family === active ? 'page' : undefined}>
-          <Icon name={item.icon} size={22} />
-          <span>{item.label}</span>
-        </a>
-      </li>
-    ))}
-  </ul>
+  <div class="rail-upper">
+    <a href={localizedPath('/app/', locale)} class="rail-brand" aria-label="Scribbleminds home">
+      <span class="rail-brand-mark"><Icon name="mark" size={22} /></span>
+    </a>
+    <ul class="rail-group">
+      {primary.map((item) => (
+        <li>
+          <a href={item.href} aria-current={item.family === active ? 'page' : undefined}>
+            <Icon name={item.icon} size={22} />
+            <span>{item.label}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
   <ul class="rail-group rail-foot">
     {secondary.map((item) => (
       <li>
-        <a href={item.href}>
+        <a href={item.href} aria-current={item.family === active ? 'page' : undefined}>
           <Icon name={item.icon} size={22} />
           <span>{item.label}</span>
         </a>
@@ -94,30 +99,45 @@ const secondary: RailLink[] = [
     body:is(.tool-workspace-active, .app-shell) .workspace-rail {
       position: fixed;
       inset-inline-start: 0;
-      top: 68px;
+      top: 0;
       bottom: 0;
-      z-index: 15;
+      z-index: 25;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       inline-size: 76px;
-      padding-block: 12px;
+      padding-block: 0 12px;
+      overflow-y: auto;
       background: var(--deep-blue);
       color: #fff;
     }
   }
-  @media (min-width: 768px) and (max-width: 1023.98px) {
-    body:is(.tool-workspace-active, .app-shell) main {
-      padding-inline-start: 76px;
-    }
+  .rail-upper {
+    display: grid;
+    gap: 6px;
   }
-  @media (min-width: 1024px) {
-    body:is(.tool-workspace-active, .app-shell) .workspace-rail {
-      top: 84px;
-    }
-    body:is(.tool-workspace-active, .app-shell) main {
-      padding-inline-start: 76px;
-    }
+  .rail-brand {
+    display: grid;
+    place-items: center;
+    inline-size: 100%;
+    block-size: 64px;
+    text-decoration: none;
+    border-radius: 0;
+  }
+  .rail-brand:hover {
+    background: rgb(255 255 255 / 8%);
+  }
+  .rail-brand:focus-visible {
+    outline: 2px solid var(--accent-pale-blue);
+    outline-offset: -2px;
+  }
+  .rail-brand-mark {
+    display: grid;
+    place-items: center;
+    inline-size: 40px;
+    block-size: 40px;
+    background: var(--primary);
+    color: var(--canvas);
   }
   .rail-group {
     list-style: none;

@@ -4,7 +4,7 @@ import ToolDirectoryIndex from '../components/ToolDirectoryIndex.astro';
 import ToolMarketingSections from '../components/ToolMarketingSections.astro';
 import WorkspaceRail from '../components/WorkspaceRail.astro';
 import { getGuidesForTool } from '../data/guides';
-import { defaultLocale, messages, type Locale } from '../i18n';
+import { defaultLocale, localizedPath, messages, type Locale } from '../i18n';
 import { listTools, toolPath } from '../tools/catalog';
 import { resolveToolMarketing } from '../tools/marketing-defaults';
 import type { AstroComponentFactory } from 'astro/runtime/server/index.js';
@@ -18,12 +18,13 @@ interface Props {
   tool: ToolDefinition;
   locale?: Locale;
   alternates?: readonly { locale: Locale; path: string }[];
+  appMode?: boolean;
 }
 
-const { tool, locale = defaultLocale, alternates } = Astro.props;
+const { tool, locale = defaultLocale, alternates, appMode = false } = Astro.props;
 const copy = tool.copy[locale];
 const text = messages(locale);
-const path = toolPath(tool, locale);
+const path = appMode ? localizedPath(`/app/${tool.slug}/`, locale) : toolPath(tool, locale);
 const marketing = resolveToolMarketing(tool, locale);
 const guides = getGuidesForTool(tool.slug, tool.category).slice(0, 3);
 
@@ -63,40 +64,58 @@ const structuredData = {
   ],
 };
 ---
-<SiteLayout title={copy.title} description={copy.description} path={path} locale={locale} alternates={alternates}>
-  <script slot="head" type="application/ld+json" set:html={JSON.stringify(structuredData)} />
+<SiteLayout
+  title={copy.title}
+  description={copy.description}
+  path={path}
+  locale={locale}
+  noindex={appMode}
+  alternates={appMode ? [] : alternates}
+  appShell={appMode}
+  appEmpty={appMode}
+  appTitle={copy.title}
+>
+  {!appMode && <script slot="head" type="application/ld+json" set:html={JSON.stringify(structuredData)} />}
   <div class="container workspace utility">
-    <header class="utility-heading">
-      <h1>{copy.title}</h1>
-    </header>
+    {appMode ? (
+      <h1 class="visually-hidden">{copy.title}</h1>
+    ) : (
+      <header class="utility-heading">
+        <h1>{copy.title}</h1>
+      </header>
+    )}
     {tool.workflow === 'browser' && (
       <BrowserWorkflow tool={tool as BrowserTool} locale={locale}>
-        <ToolMarketingSections
-          marketing={marketing}
-          description={copy.description}
-          guides={guides}
-          relatedTools={relatedTools}
-          relatedHeading={text.tool.related}
-          slot="after-hero"
-        />
+        {!appMode && (
+          <ToolMarketingSections
+            marketing={marketing}
+            description={copy.description}
+            guides={guides}
+            relatedTools={relatedTools}
+            relatedHeading={text.tool.related}
+            slot="after-hero"
+          />
+        )}
       </BrowserWorkflow>
     )}
     {Workspace && (
       <Workspace tool={tool as CustomTool} locale={locale}>
-        <ToolMarketingSections
-          marketing={marketing}
-          description={copy.description}
-          guides={guides}
-          relatedTools={relatedTools}
-          relatedHeading={text.tool.related}
-          slot="after-hero"
-        />
+        {!appMode && (
+          <ToolMarketingSections
+            marketing={marketing}
+            description={copy.description}
+            guides={guides}
+            relatedTools={relatedTools}
+            relatedHeading={text.tool.related}
+            slot="after-hero"
+          />
+        )}
       </Workspace>
     )}
-    <slot name="related" />
+    {!appMode && <slot name="related" />}
   </div>
   <WorkspaceRail slug={tool.slug} category={tool.category} locale={locale} />
-  <ToolDirectoryIndex activeSlug={tool.slug} />
+  {!appMode && <ToolDirectoryIndex activeSlug={tool.slug} />}
 </SiteLayout>
 <style>
   .utility { padding-block: 16px 64px; min-inline-size: 0; }

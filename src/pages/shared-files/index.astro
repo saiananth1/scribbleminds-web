@@ -1,97 +1,17 @@
 ---
 export const prerender = false;
 import SiteLayout from '../../layouts/SiteLayout.astro';
-import ShareForm from '../../components/ShareForm.astro';
-import ShareLink from '../../components/ShareLink.astro';
-import '../../styles/sharing.css';
-import { formatExpiry } from '../../sharing/display';
-import { signedInEmail } from '../../sharing/server/auth';
-import { now } from '../../sharing/server/config';
-import { privateResponse, protect } from '../../sharing/server/http';
-import { listShares, shareForSender, shareUrl, statusOf } from '../../sharing/server/shares';
+import DocumentsWorkspace from '../../components/DocumentsWorkspace.astro';
+import { loadDocumentsPage } from '../../sharing/server/pages';
 
-protect(Astro.response.headers);
-if (Astro.request.method !== 'GET' && Astro.request.method !== 'HEAD') {
-  return privateResponse(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
-}
-const email = signedInEmail(Astro.cookies);
-const rows = email ? listShares(email, Astro.url.searchParams.get('before') ?? undefined) : [];
-const shares = rows.slice(0, 50);
-const next = rows.length > 50 ? shares.at(-1)?.id : null;
-const created = email ? shareForSender(email, Astro.url.searchParams.get('created')) : null;
-const time = now();
+const result = loadDocumentsPage(Astro);
+if (result instanceof Response) return result;
 ---
 <SiteLayout title="Shared files" description="Manage your private Scribbleminds share links." path="/shared-files/" noindex>
-  <section class="container workspace private-workspace">
-    <h1 class="private-title">Shared files</h1>
-    {email ? (
-      <>
-        <div class="private-actions private-intro">
-          <p class="private-wrap">Signed in as <strong>{email}</strong></p>
-          <form method="post" action="/api/sharing/sign-out/"><button type="submit" class="button secondary">Sign out</button></form>
-        </div>
-        {created && (
-          <section class="private-panel private-narrow" id="new-share" aria-labelledby="new-share-title">
-            <h2 id="new-share-title">Private link created</h2>
-            <ShareLink inputId="new-private-link" link={shareUrl(created.id)} expiry={new Date(created.expires_at).toISOString()} />
-          </section>
-        )}
-        <section class="private-create private-narrow" aria-labelledby="create-share-title">
-          <h2 id="create-share-title">Share a file</h2>
-          <p>We’ll upload and host your file when you create the link. Only the recipient signed in with the verified email you enter can open it.</p>
-          <ShareForm source="original" />
-        </section>
-        <section aria-labelledby="your-links-title">
-          <h2 id="your-links-title">Your links</h2>
-          {shares.length ? (
-            <ul class="private-list">
-              {shares.map((share) => {
-                const status = statusOf(share, time);
-                const expiry = new Date(share.expires_at).toISOString();
-                return (
-                  <li class="private-row">
-                    <div>
-                      <h3>{share.filename}</h3>
-                      <dl>
-                        <dt>Recipient</dt><dd>{share.recipient}</dd>
-                        <dt>Expires</dt><dd><time datetime={expiry}>{formatExpiry(expiry)}</time></dd>
-                        <dt>Status</dt><dd>{status}</dd>
-                      </dl>
-                    </div>
-                    {status === 'Active' && (
-                      <div>
-                        {created?.id !== share.id && (
-                          <details>
-                            <summary>Show link</summary>
-                            <ShareLink inputId={`link-${share.id}`} link={shareUrl(share.id)} label={`Private link for ${share.filename}`} />
-                          </details>
-                        )}
-                        <details>
-                          <summary>Revoke access</summary>
-                          <p class="private-hint">The recipient will lose access immediately.</p>
-                          <form method="post" action="/api/sharing/revoke/">
-                            <input type="hidden" name="id" value={share.id} />
-                            <button type="submit" class="button secondary">Revoke this link</button>
-                          </form>
-                        </details>
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          ) : <p class="private-intro">No shared files yet.</p>}
-          <div class="private-actions">
-            {Astro.url.searchParams.has('before') && <a href="/shared-files/">Newest links</a>}
-            {next && <a href={`/shared-files/?before=${next}`}>Older links</a>}
-          </div>
-        </section>
-      </>
-    ) : (
-      <>
-        <p class="private-intro">Sign in to upload files privately and manage your links.</p>
-        <a class="button" href="/sign-in/">Sign in</a>
-      </>
-    )}
-  </section>
+  <DocumentsWorkspace
+    {...result}
+    basePath="/shared-files/"
+    signInHref="/sign-in/"
+    hasBefore={Astro.url.searchParams.has('before')}
+  />
 </SiteLayout>

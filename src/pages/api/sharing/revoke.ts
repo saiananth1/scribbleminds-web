@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { documentsDestination } from '../../../sharing/contracts';
 import { signedInEmail } from '../../../sharing/server/auth';
 import { InputError, privateResponse, readForm, sameOrigin } from '../../../sharing/server/http';
 import { revokeShare } from '../../../sharing/server/shares';
@@ -15,7 +16,7 @@ export const ALL: APIRoute = async ({ request, cookies }) => {
     if (typeof id !== 'string' || signedInEmail(cookies) !== email || !revokeShare(email, id)) {
       return privateResponse('Link unavailable.', { status: 404 });
     }
-    return privateResponse(null, { status: 303, headers: { Location: '/shared-files/' } });
+    return privateResponse(null, { status: 303, headers: { Location: documentsDestination(data.get('next')) } });
   } catch (error) {
     if (error instanceof InputError) return privateResponse(error.message, { status: error.status });
     console.error('Unable to revoke a Scribbleminds share.');

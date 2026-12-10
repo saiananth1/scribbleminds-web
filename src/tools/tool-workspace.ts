@@ -113,11 +113,12 @@ export async function renderFilePreview(
         },
       };
       activePreview = session;
-      // Fit the first page to the stage width so the default 100% view needs no scrolling.
-      const { width: unitWidth } = await pdf.pageSize(1);
+      // Fit the first page within both stage width and comfortable viewport height so Page 1 fits cleanly above the fold.
+      const { width: unitWidth, height: unitHeight } = await pdf.pageSize(1);
       if (!alive()) return;
-      const available = Math.max(160, pages.clientWidth - 32);
-      const fitScale = Math.min(2, available / unitWidth);
+      const availableWidth = Math.max(160, pages.clientWidth - 32);
+      const stageHeight = Math.max(380, Math.min(540, Math.round(window.innerHeight * 0.54)));
+      const fitScale = Math.min(2, availableWidth / unitWidth, stageHeight / unitHeight);
       const paintPdfPages = async (scale: number) => {
         for (const page of rendered) page.release();
         rendered = [];
@@ -254,6 +255,7 @@ export function showGenericWorkspace(form: HTMLFormElement, files: readonly File
   const locale = (JSON.parse(form.dataset.browserTool!) as { locale: Locale }).locale;
 
   shell.hidden = false;
+  document.body.classList.remove('app-empty');
   document.body.classList.add('tool-workspace-active');
   void renderFilePreview(stage, meta, files, locale);
   title?.focus({ preventScroll: true });
@@ -264,14 +266,32 @@ export function hideGenericWorkspace(form: HTMLFormElement) {
   const stage = form.querySelector<HTMLElement>('[data-generic-preview]');
   if (!shell || !stage) return;
   shell.hidden = true;
-  document.body.classList.remove('tool-workspace-active');
+  if (!document.body.classList.contains('app-empty')) document.body.classList.remove('tool-workspace-active');
   releaseFilePreview(stage);
+}
+
+export function bindWorkspaceShellActions(
+  form: HTMLFormElement,
+  shell: HTMLElement,
+  afterReset?: () => void,
+) {
+  document.querySelector<HTMLButtonElement>('[data-app-reset]')?.addEventListener('click', () => {
+    if (shell.hidden) return;
+    document.body.classList.add('tool-workspace-active', 'app-empty');
+    form.reset();
+    for (const clear of form.querySelectorAll<HTMLButtonElement>('[data-clear]')) clear.click();
+    afterReset?.();
+    form.querySelector<HTMLButtonElement>('[data-choose]')?.focus();
+  });
+
+  shell.querySelector<HTMLButtonElement>('[data-upload-again]')?.addEventListener('click', () => {
+    if (shell.hidden || form.querySelector<HTMLFieldSetElement>('[data-controls]')?.disabled) return;
+    form.querySelector<HTMLInputElement>('[data-file]')?.click();
+  });
 }
 
 export function attachGenericWorkspace(form: HTMLFormElement) {
   const shell = form.querySelector<HTMLElement>('[data-generic-workspace]');
   if (!shell) return;
-  shell.querySelector<HTMLButtonElement>('[data-generic-reset]')?.addEventListener('click', () => {
-    for (const clear of form.querySelectorAll<HTMLButtonElement>('[data-clear]')) clear.click();
-  });
+  bindWorkspaceShellActions(form, shell);
 }

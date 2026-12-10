@@ -1,0 +1,46 @@
+---
+import '../styles/sharing.css';
+
+interface Props {
+  action: string;
+  next: string;
+  email: string;
+  error: string;
+  currentEmail: string | null;
+  pending: string | null;
+  inApp?: boolean;
+}
+
+const { action, next, email, error, currentEmail, pending, inApp = false } = Astro.props;
+---
+<section class:list={['container', 'private-workspace', 'private-narrow', { 'app-private-panel': inApp }]}>
+  <h1 class:list={['private-title', { 'visually-hidden': inApp }]}>Sign in</h1>
+  {currentEmail && <p class="private-intro private-wrap">Signed in as {currentEmail}. You can continue or verify a different email.</p>}
+  {currentEmail && <div class="private-actions"><a href={next}>Continue as {currentEmail}</a></div>}
+  <p class="private-intro">{pending ? `Enter the 8-digit code sent to ${pending}. It expires after 10 minutes.` : 'Get a sign-in code by email to share files or open a file shared with you.'}</p>
+  <form class="private-stack" action={action} method="post">
+    {error && <p class="private-error" id="sign-in-error" role="alert">{error}</p>}
+    {pending ? (
+      <>
+        <input type="hidden" name="intent" value="verify" />
+        <div class="private-field">
+          <label for="sign-in-code">Sign-in code</label>
+          <input id="sign-in-code" name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required aria-describedby={error ? 'sign-in-error' : undefined} />
+        </div>
+        <div class="private-actions">
+          <button class="button" type="submit">Verify and sign in</button>
+          <a href={`${action}&email=1`}>Request a new code</a>
+        </div>
+      </>
+    ) : (
+      <>
+        <input type="hidden" name="intent" value="send" />
+        <div class="private-field">
+          <label for="sign-in-email">Email address</label>
+          <input id="sign-in-email" name="email" type="email" value={email} autocomplete="email" autocapitalize="none" maxlength="254" required aria-describedby={error ? 'sign-in-error' : undefined} />
+        </div>
+        <div class="private-actions"><button class="button" type="submit">Send sign-in code</button></div>
+      </>
+    )}
+  </form>
+</section>

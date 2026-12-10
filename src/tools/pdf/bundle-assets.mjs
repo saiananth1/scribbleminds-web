@@ -4,6 +4,14 @@ import { fileURLToPath } from 'node:url';
 
 const packageRoot = dirname(fileURLToPath(import.meta.resolve('pdfjs-dist/package.json')));
 const assetFolders = ['cmaps', 'iccs', 'standard_fonts', 'wasm'];
+const tesseractRoot = dirname(fileURLToPath(import.meta.resolve('tesseract.js/package.json')));
+const tesseractCore = dirname(fileURLToPath(import.meta.resolve('tesseract.js-core/package.json')));
+const ocrAssets = new Map([
+  ['eng.traineddata.gz', fileURLToPath(new URL('4.0.0_best_int/eng.traineddata.gz', import.meta.resolve('@tesseract.js-data/eng')))],
+  ['Tesseract-LICENSE.md', join(tesseractRoot, 'LICENSE.md')],
+  ['Tesseract-core-LICENSE', join(tesseractCore, 'LICENSE')],
+  ['worker.min.js.LICENSE.txt', join(tesseractRoot, 'dist', 'worker.min.js.LICENSE.txt')],
+]);
 
 export default function pdfAssets() {
   return {
@@ -13,8 +21,9 @@ export default function pdfAssets() {
         server.middlewares.use(async (request, response, next) => {
           const path = new URL(request.url ?? '/', 'http://localhost').pathname;
           const [, folder, name] = path.match(/\/pdf-assets\/(\w+)\/([\w.-]+)$/) ?? [];
-          if (!assetFolders.includes(folder) || name === '.' || name === '..') return next();
-          const file = join(packageRoot, folder, name);
+          const file = folder === 'ocr' ? ocrAssets.get(name) :
+            assetFolders.includes(folder) && name !== '.' && name !== '..' ? join(packageRoot, folder, name) : undefined;
+          if (!file) return next();
           try {
             if (!(await stat(file)).isFile()) return next();
             const type = name.endsWith('.wasm') ? 'application/wasm' : name.endsWith('.js') ? 'text/javascript' : 'application/octet-stream';
@@ -26,13 +35,14 @@ export default function pdfAssets() {
         });
       },
       'astro:config:setup': ({ updateConfig }) => {
-        updateConfig({ vite: { optimizeDeps: { include: ['pdf-lib', 'pdfjs-dist/legacy/build/pdf.mjs'] } } });
+        updateConfig({ vite: { optimizeDeps: { include: ['pdf-lib', 'pdfjs-dist/legacy/build/pdf.mjs', 'tesseract.js'] } } });
       },
       'astro:build:done': async ({ dir }) => {
         // The Node adapter reports the client directory for public assets.
         const output = fileURLToPath(new URL('pdf-assets/', dir));
         await Promise.all(assetFolders.map((folder) => cp(join(packageRoot, folder), join(output, folder), { recursive: true })));
         await cp(join(packageRoot, 'LICENSE'), join(output, 'LICENSE'));
+        await Promise.all(Array.from(ocrAssets, ([name, file]) => cp(file, join(output, 'ocr', name))));
       },
     },
   };

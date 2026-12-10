@@ -21,11 +21,18 @@ export type ExpiryPreset = keyof typeof expiryPresets;
 
 export const unavailableShare = 'This file is unavailable. Check that you’re signed in with the email it was shared with, or contact the sender.';
 const sharePathPattern = /^\/shared\/[A-Za-z0-9_-]{32}\.[A-Za-z0-9_-]{43}\/$/;
-export function signInDestination(candidate: string | null) {
-  if (candidate && sharePathPattern.test(candidate)) return candidate;
-  return '/shared-files/';
+const appPathPattern = /^\/app\/(?:(?:documents|sign-in|[a-z][a-z0-9]*(?:-[a-z0-9]+)*)\/)?$/;
+
+export function signInDestination(candidate: string | null, fallback = '/shared-files/') {
+  if (candidate && (sharePathPattern.test(candidate) || appPathPattern.test(candidate))) return candidate;
+  return fallback;
 }
 
-export function signInUrl(next: string) {
-  return `/sign-in/?next=${encodeURIComponent(signInDestination(next))}`;
+export function signInUrl(next: string, base = '/sign-in/') {
+  const fallback = base.startsWith('/app/') ? '/app/documents/' : '/shared-files/';
+  return `${base}?next=${encodeURIComponent(signInDestination(next, fallback))}`;
+}
+
+export function documentsDestination(candidate: FormDataEntryValue | null) {
+  return candidate === '/app/documents/' ? '/app/documents/' : '/shared-files/';
 }

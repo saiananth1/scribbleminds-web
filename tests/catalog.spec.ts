@@ -17,13 +17,18 @@ test('a guest finds the converter by searching or using the category navigation'
   await expect(page.locator('meta[name=description]')).toHaveAttribute('content', /original pixel dimensions/);
   await expect(page.getByRole('heading', { name: 'Convert PNG to JPG', level: 1 })).toBeVisible();
 
-  if (isMobile) await page.locator('header').getByText('Menu', { exact: true }).click();
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Image tools' }).click();
+  const header = page.getByRole('banner');
+  const navigation = header.getByRole('navigation', { name: 'Main navigation' });
+  const quickTools = header.getByRole('region', { name: 'Quick tools menu' });
+  await header.getByText(isMobile ? 'Menu' : 'Tools', { exact: true }).click();
+  await (isMobile ? navigation.getByRole('link', { name: 'Image tools' }) :
+    quickTools.getByRole('link', { name: 'Browse all Image tools' })).click();
   await expect(page.getByRole('heading', { name: 'Image tools', level: 1 })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Convert PNG to JPG' })).toBeVisible();
 
-  if (isMobile) await page.locator('header').getByText('Menu', { exact: true }).click();
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'PDF tools' }).click();
+  await header.getByText(isMobile ? 'Menu' : 'Tools', { exact: true }).click();
+  await (isMobile ? navigation.getByRole('link', { name: 'PDF tools' }) :
+    quickTools.getByRole('link', { name: 'Browse all PDF tools' })).click();
   await expect(page.getByRole('heading', { name: 'PDF tools', level: 1 })).toBeVisible();
 
   const unfinished = await page.goto('/pdf-tools/unknown-tool/');

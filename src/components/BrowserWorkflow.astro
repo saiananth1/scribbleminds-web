@@ -2,6 +2,7 @@
 import Icon from './Icon.astro';
 import ImagePreview from './ImagePreview.astro';
 import ToolField from './ToolField.astro';
+import ToolGlyph from './ToolGlyph.astro';
 import ShareResultDialog from './ShareResultDialog.astro';
 import { fileSize, messages, type Locale } from '../i18n';
 import type { BrowserTool } from '../tools/types';
@@ -66,20 +67,20 @@ const config = {
     </fieldset>
     {!converterWorkspace && (
       <div class="converter-workspace" data-generic-workspace hidden>
-        <div class="converter-workspace-top">
-          <button type="button" class="converter-reset" data-generic-reset>
-            <Icon name="rotate" size={18} />
-            Choose another file
-          </button>
-          <h2 tabindex="-1" data-generic-title>{copy.title}</h2>
-        </div>
         <div class="converter-workspace-grid">
           <div class="converter-preview">
             <div class="converter-preview-stage" data-generic-preview></div>
             <p class="converter-preview-meta" data-generic-meta></p>
+            <div class="workspace-preview-actions">
+              <button type="button" class="button secondary workspace-upload-again" data-upload-again>
+                <Icon name="upload" size={16} />
+                Upload again
+              </button>
+            </div>
           </div>
           <aside class="converter-panel">
-            <h3><Icon name="zap" size={20} /> {copy.action}</h3>
+            <h2 class="sr-heading" tabindex="-1" data-generic-title>{copy.title}</h2>
+            <h3><ToolGlyph slug={tool.slug} size={28} /> {copy.action}</h3>
             {(fields.length > 0 || tool.imagePreview) && (
               <div class:list={['tool-hero-options', { 'with-preview': tool.imagePreview }]}>
                 {fields.length > 0 && (
@@ -94,47 +95,47 @@ const config = {
               </div>
             )}
             <div class="converter-panel-actions">
+              <div class="action-row">
+                <button class="button" type="submit" data-run disabled>{copy.action}</button>
+              </div>
+              <p class="status" data-status role="status" aria-atomic="true"></p>
+              <div class="form-error" data-error-summary tabindex="-1">
+                <p data-error role="alert"></p>
+                <ul data-error-links hidden></ul>
+              </div>
+              <section class="results" data-results aria-labelledby="result-title" hidden>
+                <h2 id="result-title">{text.result}</h2>
+                <ul data-result-list></ul>
+              </section>
               <div class="tool-workflow-panel">
                 <div class="workspace-meta">
                   <p class="local-note"><Icon name="lock" size={18} />{copy.processingNote}</p>
                   {copy.limitations.length > 0 && (
                     <ul class="limitations">{copy.limitations.map((limit) => <li>{limit}</li>)}</ul>
                   )}
-                  <div class="action-row">
-                    <button class="button" type="submit" data-run disabled>{copy.action}</button>
-                  </div>
-                  <p class="status" data-status role="status" aria-atomic="true"></p>
-                  <div class="form-error" data-error-summary tabindex="-1">
-                    <p data-error role="alert"></p>
-                    <ul data-error-links hidden></ul>
-                  </div>
                 </div>
               </div>
             </div>
           </aside>
         </div>
-        <section class="results" data-results aria-labelledby="result-title" hidden>
-          <h2 id="result-title">{text.result}</h2>
-          <ul data-result-list></ul>
-        </section>
       </div>
     )}
     {converterWorkspace && pdfOutput && paperSize && (
       <div class="converter-workspace" data-converter-workspace hidden>
-        <div class="converter-workspace-top">
-          <button type="button" class="converter-reset" data-converter-reset>
-            <Icon name="rotate" size={18} />
-            Choose another file
-          </button>
-          <h2>{copy.title}</h2>
-        </div>
+        <h2 class="sr-heading" tabindex="-1" data-converter-title>{copy.title}</h2>
         <div class="converter-workspace-grid">
           <div class="converter-preview">
             <div class="converter-preview-stage" data-converter-preview></div>
             <p class="converter-preview-meta" data-converter-meta></p>
+            <div class="workspace-preview-actions">
+              <button type="button" class="button secondary workspace-upload-again" data-upload-again>
+                <Icon name="upload" size={16} />
+                Upload again
+              </button>
+            </div>
           </div>
           <aside class="converter-panel">
-            <h3><Icon name="zap" size={20} /> Convert to:</h3>
+            <h3><ToolGlyph slug={tool.slug} size={28} /> Convert to:</h3>
             <div data-panel="pdf" hidden>
               <ul class="converter-tiles" role="list">
                 {(['jpg', 'png'] as const).map((value) => (

@@ -7,6 +7,7 @@ import type { Paper } from './image-pdf';
 import { attachPagePreview } from './page-preview';
 import { cropSides, normalizeRotation, type CropMargins, type PageEdit } from './page-state';
 import type { WorkspaceMode } from './tool-definitions';
+import { attachCropHandles } from './crop-handles';
 
 function button(text: string, label: string, action: () => void) {
   const element = document.createElement('button');
@@ -33,7 +34,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
   const selectable = !viewer && !reorder;
   const picker = root.querySelector<HTMLInputElement>('[data-picker]')!;
   const camera = root.querySelector<HTMLInputElement>('[data-camera]');
-  const useCamera = root.querySelector<HTMLButtonElement>('[data-use-camera]');
+  const useCameras = root.querySelectorAll<HTMLButtonElement>('[data-use-camera]');
   const paper = root.querySelector<HTMLSelectElement>('[data-paper]');
   const choose = root.querySelector<HTMLButtonElement>('[data-choose]')!;
   const clear = root.querySelector<HTMLButtonElement>('[data-clear]')!;
@@ -47,11 +48,23 @@ export function attachPdfWorkspace(root: HTMLElement) {
   const downloads = root.querySelector<HTMLUListElement>('[data-downloads]')!;
   const original = root.querySelector<HTMLAnchorElement>('[data-original]');
   const cropMask = root.querySelector<HTMLElement>('[data-crop-mask]');
+  const cropShade = root.querySelector<HTMLElement>('[data-crop-shade]');
+  const sheet = root.querySelector<HTMLElement>('[data-sheet]');
+  const cropRadios = root.querySelectorAll<HTMLInputElement>('[data-crop-scope]');
+  const cropReset = root.querySelector<HTMLButtonElement>('[data-crop-reset]');
+  const previewDrawer = root.querySelector<HTMLElement>('[data-preview-drawer]');
+  const closePreview = root.querySelector<HTMLButtonElement>('[data-close-preview]');
   const marginInputs = root.querySelectorAll<HTMLInputElement>('[data-margin]');
   const selectAll = root.querySelector<HTMLButtonElement>('[data-select-all]');
   const selectNone = root.querySelector<HTMLButtonElement>('[data-select-none]');
   const rotateButtons = root.querySelectorAll<HTMLButtonElement>('[data-rotate]');
+  const reupload = root.querySelector<HTMLButtonElement>('[data-pdf-reupload]');
+  const appMode = root.hasAttribute('data-app-mode') || document.body.classList.contains('app-shell');
+  const isStudio = appMode && (mode === 'crop' || mode === 'view');
   const urls = new Set<string>();
+  const thumbCleanups: (() => void)[] = [];
+  const mergeThumbs = new WeakMap<File, { url: string; pageCount: number }>();
+  let thumbGeneration = 0;
   let files: File[] = [];
   let pages: PageEdit[] = [];
   let pdf: LocalPdf | undefined;
@@ -65,7 +78,14 @@ export function attachPdfWorkspace(root: HTMLElement) {
     return cause instanceof ToolError ? cause.message : 'The file could not be processed. Try a smaller file or save a fresh copy.';
   }
 
+  function clearThumbnails() {
+    thumbGeneration += 1;
+    while (thumbCleanups.length) thumbCleanups.pop()?.();
+  }
+
   function clearDocument() {
+    clearThumbnails();
+    if (previewDrawer) previewDrawer.hidden = true;
     preview?.set();
     releasePrint?.();
     releasePrint = undefined;
@@ -123,8 +143,14 @@ export function attachPdfWorkspace(root: HTMLElement) {
     const valid = cropSides.every((side) => margins[side] >= 0 && margins[side] <= 95)
       && margins.top + margins.bottom <= 95 && margins.left + margins.right <= 95;
     const any = cropSides.some((side) => margins[side] > 0);
-    cropMask.hidden = !valid || !any || !pages[preview!.index]?.checked;
-    if (valid) cropMask.style.inset = cropSides.map((side) => `${margins[side]}%`).join(' ');
+    const activePage = Boolean(pages[preview!.index]?.checked);
+    cropMask.hidden = appMode ? (!pdf || !valid) : (!valid || !any || !activePage);
+    if (cropShade) cropShade.hidden = cropMask.hidden || !valid || !any;
+    if (valid) {
+      const inset = cropSides.map((side) => `${margins[side]}%`).join(' ');
+      cropMask.style.inset = inset;
+      if (cropShade) cropShade.style.inset = inset;
+    }
   }
 
   function updateCurrentPage(index: number) {
@@ -145,6 +171,12 @@ export function attachPdfWorkspace(root: HTMLElement) {
     selectAll!.disabled = count === pages.length;
     selectNone!.disabled = !count;
     for (const rotate of rotateButtons) rotate.disabled = !count;
+    if (cropRadios.length && pages.length) {
+      const allSelected = count === pages.length;
+      for (const radio of cropRadios) {
+        radio.checked = radio.value === 'all' ? allSelected : !allSelected;
+      }
+    }
     if (announce) status.textContent = `${count} of ${pages.length} pages selected.`;
     updateCrop();
   }
@@ -227,13 +259,109 @@ export function attachPdfWorkspace(root: HTMLElement) {
     return files.length < 2 ? 'Choose at least two PDFs to merge.' : `${files.length} files selected.`;
   }
 
+  function appendThumb(row: HTMLElement, entry: File | PageEdit, index: number, generation: number) {
+    if (!appMode) return;
+    const label = entry instanceof File ? entry.name : `page ${entry.source}`;
+    const slot = isStudio ? document.createElement('button') : document.createElement('div');
+    if (slot instanceof HTMLButtonElement) {
+      slot.type = 'button';
+      slot.className = 'pdf-thumb-button';
+      slot.dataset.previewPage = '';
+      slot.setAttribute('aria-label', `Preview ${label}`);
+      slot.addEventListener('click', () => preview?.go(index));
+    } else {
+      slot.className = 'pdf-card-thumb';
+      slot.setAttribute('aria-hidden', 'true');
+    }
+    if (entry instanceof File) {
+      slot.textContent = 'PDF';
+      row.prepend(slot);
+      const cached = mergeThumbs.get(entry);
+      if (cached) {
+        const img = document.createElement('img');
+        img.src = cached.url;
+        img.alt = '';
+        slot.replaceChildren(img);
+        return;
+      }
+      void (async () => {
+        try {
+          const { openLocalPdf } = await import('./local-pdf');
+          const doc = await openLocalPdf(entry, { maxPages: pdfLimits.pages });
+          try {
+            if (generation !== thumbGeneration) return;
+            const rendered = await doc.renderPage(1, { scale: 0.4, maxSide: 220, maxPixels: 250_000 });
+            try {
+              if (generation !== thumbGeneration) return;
+              const url = rendered.canvas.toDataURL('image/png');
+              mergeThumbs.set(entry, { url, pageCount: doc.pageCount });
+              const img = document.createElement('img');
+              img.src = url;
+              img.alt = '';
+              slot.replaceChildren(img);
+            } finally {
+              rendered.release();
+            }
+          } finally {
+            await doc.close().catch(() => {});
+          }
+        } catch {
+          // Leave text fallback if thumbnail render fails.
+        }
+      })();
+      return;
+    }
+
+    if (images) {
+      const img = document.createElement('img');
+      const url = URL.createObjectURL(files[entry.source - 1]);
+      thumbCleanups.push(() => URL.revokeObjectURL(url));
+      img.src = url;
+      img.alt = '';
+      if (entry.rotation) img.style.transform = `rotate(${entry.rotation}deg)`;
+      slot.append(img);
+      row.prepend(slot);
+      return;
+    }
+
+    slot.textContent = `P.${entry.source}`;
+    row.prepend(slot);
+    if (!pdf) return;
+    const currentPdf = pdf;
+    void (async () => {
+      try {
+        const rendered = await currentPdf.renderPage(entry.source, {
+          scale: isStudio ? 0.35 : 0.45,
+          maxSide: isStudio ? 160 : 220,
+          maxPixels: 250_000,
+          rotationDelta: entry.rotation,
+        });
+        if (generation !== thumbGeneration) {
+          rendered.release();
+          return;
+        }
+        thumbCleanups.push(rendered.release);
+        slot.replaceChildren(rendered.canvas);
+      } catch {
+        // Leave page badge fallback if thumbnail render fails.
+      }
+    })();
+  }
+
   function draw() {
+    clearThumbnails();
+    const generation = thumbGeneration;
+    const hasFiles = merge || images ? files.length > 0 : Boolean(pdf || files.length);
     controls.hidden = merge || images ? !files.length : !pdf;
     clear.hidden = !files.length;
     run.disabled = merge ? files.length < 2 : images ? !files.length : !pdf;
+    if (appMode) {
+      document.body.classList.add('tool-workspace-active');
+      document.body.classList.toggle('app-empty', !hasFiles);
+    }
     if (!list) return;
     const entries = merge ? files : pages;
-    list.replaceChildren(...entries.map((entry, index) => {
+    const rows = entries.map((entry, index) => {
       const row = document.createElement('li');
       const actions = document.createElement('div');
       actions.className = 'pdf-actions';
@@ -265,9 +393,14 @@ export function attachPdfWorkspace(root: HTMLElement) {
         }
         caption.append(images ? `${index + 1}. ${name}${rotation}` : `${order}Page ${entry.source}${rotation}`);
         row.append(caption);
-        const open = button('Preview', `Preview ${name}`, () => preview?.go(index));
-        open.dataset.previewPage = '';
-        actions.append(open);
+        if (!isStudio) {
+          const open = button('Preview', `Preview ${name}`, () => {
+            preview?.go(index);
+            if (previewDrawer) previewDrawer.hidden = false;
+          });
+          open.dataset.previewPage = '';
+          actions.append(open);
+        }
         if (reorder) appendMoveActions(actions, row, name, index, entries.length);
         if (images) {
           const rotateImage = button('Rotate right', `Rotate ${name} right`, () => {
@@ -281,16 +414,30 @@ export function attachPdfWorkspace(root: HTMLElement) {
           actions.append(rotateImage, button('Remove', `Remove ${name}`, () => removeImage(entry)));
         }
       }
-      row.append(actions);
+      if (actions.childElementCount > 0) row.append(actions);
+      appendThumb(row, entry, index, generation);
       return row;
-    }));
+    });
+    if (appMode && (merge || images) && hasFiles) {
+      const addItem = document.createElement('li');
+      addItem.className = 'pdf-add-card-item';
+      const addButton = document.createElement('button');
+      addButton.type = 'button';
+      addButton.className = 'pdf-add-card';
+      addButton.textContent = merge ? '+ Add PDFs' : '+ Add images';
+      addButton.addEventListener('click', () => { if (!job) picker.click(); });
+      addItem.append(addButton);
+      rows.push(addItem);
+    }
+    list.replaceChildren(...rows);
     if (preview) updateCurrentPage(preview.index);
     updateSettings();
   }
 
   function setBusy(busy: boolean) {
     controls.disabled = choose.disabled = clear.disabled = busy;
-    if (useCamera) useCamera.disabled = busy;
+    if (reupload) reupload.disabled = busy;
+    for (const button of useCameras) button.disabled = busy;
     controls.setAttribute('aria-busy', String(busy));
   }
 
@@ -382,7 +529,11 @@ export function attachPdfWorkspace(root: HTMLElement) {
       const { openLocalPdf } = await import('./local-pdf');
       const opened = await openLocalPdf(files[0], { signal: current.signal });
       pdf = opened;
-      pages = Array.from({ length: opened.pageCount }, (_, index) => ({ source: index + 1, checked: false, rotation: 0 }));
+      pages = Array.from({ length: opened.pageCount }, (_, index) => ({
+        source: index + 1,
+        checked: appMode && mode === 'crop',
+        rotation: 0,
+      }));
       draw();
       if (original) {
         originalUrl = URL.createObjectURL(files[0]);
@@ -406,12 +557,28 @@ export function attachPdfWorkspace(root: HTMLElement) {
     }
   }
 
+  reupload?.addEventListener('click', () => {
+    if (!job) picker.click();
+  });
+  if (appMode) {
+    document.querySelector<HTMLButtonElement>('[data-app-reset]')?.addEventListener('click', () => {
+      if (job) {
+        job.abort();
+        job = undefined;
+        setBusy(false);
+      }
+      if (paper) paper.selectedIndex = 0;
+      for (const input of marginInputs) input.value = '0';
+      clear.click();
+      status.textContent = '';
+    });
+  }
   choose.addEventListener('click', () => picker.click());
   picker.addEventListener('change', () => {
     void chooseFiles(Array.from(picker.files ?? []));
     picker.value = '';
   });
-  useCamera?.addEventListener('click', () => camera?.click());
+  for (const button of useCameras) button.addEventListener('click', () => camera?.click());
   camera?.addEventListener('change', () => {
     void chooseFiles(Array.from(camera.files ?? []));
     camera.value = '';
@@ -449,6 +616,47 @@ export function attachPdfWorkspace(root: HTMLElement) {
   for (const input of marginInputs) input.addEventListener('input', () => {
     afterChange();
     updateCrop();
+  });
+  if (cropMask && sheet) {
+    attachCropHandles({
+      sheet,
+      mask: cropMask,
+      marginInputs,
+      onChange: () => {
+        afterChange();
+        updateCrop();
+      },
+      onBeforeDrag: () => {
+        if (pages.length && pages.every((page) => !page.checked) && preview) {
+          pages[preview.index].checked = true;
+          draw();
+        }
+      },
+    });
+  }
+  for (const radio of cropRadios) {
+    radio.addEventListener('change', () => {
+      if (!radio.checked || !pages.length) return;
+      if (radio.value === 'all') {
+        setChecked(true);
+      } else if (pages.every((page) => page.checked)) {
+        const currentIndex = preview?.index ?? 0;
+        pages.forEach((page, idx) => { page.checked = idx === currentIndex; });
+        list?.querySelectorAll<HTMLInputElement>('input[type=checkbox]').forEach((input, idx) => {
+          input.checked = idx === currentIndex;
+        });
+        afterChange();
+        updateSettings(true);
+      }
+    });
+  }
+  cropReset?.addEventListener('click', () => {
+    for (const input of marginInputs) input.value = '0';
+    afterChange();
+    updateCrop();
+  });
+  closePreview?.addEventListener('click', () => {
+    if (previewDrawer) previewDrawer.hidden = true;
   });
 
   run.addEventListener('click', async () => {
@@ -501,5 +709,5 @@ export function attachPdfWorkspace(root: HTMLElement) {
     draw();
   });
   choose.disabled = false;
-  if (useCamera) useCamera.disabled = false;
+  for (const button of useCameras) button.disabled = false;
 }

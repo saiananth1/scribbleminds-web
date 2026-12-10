@@ -1,11 +1,10 @@
 ---
-import Icon from '../components/Icon.astro';
+import ToolGlyph from '../components/ToolGlyph.astro';
 import WorkspaceRail from '../components/WorkspaceRail.astro';
 import SiteLayout from '../layouts/SiteLayout.astro';
-import { defaultLocale } from '../i18n';
-import { listTools, toolPath } from '../tools/catalog';
+import { defaultLocale, localizedPath } from '../i18n';
+import { listTools } from '../tools/catalog';
 import type { ToolDefinition } from '../tools/types';
-import type { IconName } from '../tools/types';
 import '../styles/tool-workspace.css';
 
 const locale = defaultLocale;
@@ -33,32 +32,6 @@ const popularSet = new Set(popular.map((tool) => tool.slug));
 const more = tools
   .filter((tool) => !popularSet.has(tool.slug))
   .sort((a, b) => a.copy[locale].title.localeCompare(b.copy[locale].title, locale));
-
-function glyphFor(slug: string): { icon: IconName; tone: string } {
-  if (slug.includes('compress')) return { icon: 'compress', tone: 'tone-blue' };
-  if (slug === 'pdf-converter') return { icon: 'zap', tone: 'tone-navy' };
-  if (slug.includes('-to-')) return { icon: 'arrow', tone: 'tone-navy' };
-  if (slug.includes('merge')) return { icon: 'layers', tone: 'tone-blue' };
-  if (slug.includes('split')) return { icon: 'scissors', tone: 'tone-pink' };
-  if (slug.includes('rotate')) return { icon: 'rotate', tone: 'tone-cyan' };
-  if (slug.includes('crop')) return { icon: 'crop', tone: 'tone-cyan' };
-  if (slug.includes('extract')) return { icon: 'download', tone: 'tone-navy' };
-  if (slug.includes('delete')) return { icon: 'share', tone: 'tone-pink' };
-  if (slug.includes('organize')) return { icon: 'grid', tone: 'tone-blue' };
-  if (slug.includes('number')) return { icon: 'file-text', tone: 'tone-navy' };
-  if (slug.includes('watermark')) return { icon: 'shield', tone: 'tone-cyan' };
-  if (slug.includes('protect') || slug.includes('unlock')) return { icon: 'lock', tone: 'tone-blue' };
-  if (slug.includes('sign')) return { icon: 'check', tone: 'tone-pink' };
-  if (slug.includes('scan') || slug.includes('images-to-pdf')) return { icon: 'file-text', tone: 'tone-navy' };
-  if (slug.includes('pdf-viewer')) return { icon: 'eye', tone: 'tone-blue' };
-  if (slug.includes('resize') || slug.includes('bulk')) return { icon: 'sliders', tone: 'tone-cyan' };
-  if (slug.includes('upscale')) return { icon: 'spark', tone: 'tone-blue' };
-  if (slug.includes('background')) return { icon: 'wand', tone: 'tone-pink' };
-  if (slug.includes('blur')) return { icon: 'eye', tone: 'tone-navy' };
-  if (slug.includes('photo') || slug.includes('edit')) return { icon: 'sliders', tone: 'tone-blue' };
-  if (slug.includes('flip')) return { icon: 'rotate', tone: 'tone-cyan' };
-  return { icon: 'file-text', tone: 'tone-navy' };
-}
 ---
 <SiteLayout
   title="App workspace"
@@ -66,39 +39,34 @@ function glyphFor(slug: string): { icon: IconName; tone: string } {
   path="/app/"
   locale={locale}
   appShell
+  appTitle="Home"
 >
   <div class="container workspace utility app-home">
     <h1 class="visually-hidden">Scribbleminds app workspace</h1>
     <section aria-labelledby="app-popular-heading">
       <h2 id="app-popular-heading">Most Popular PDF Tools</h2>
       <ul class="app-grid" role="list">
-        {popular.map((tool) => {
-          const glyph = glyphFor(tool.slug);
-          return (
-            <li>
-              <a class="app-card" href={toolPath(tool, locale)}>
-                <span class={`app-glyph ${glyph.tone}`} aria-hidden="true"><Icon name={glyph.icon} size={22} /></span>
-                <span>{tool.copy[locale].title}</span>
-              </a>
-            </li>
-          );
-        })}
+        {popular.map((tool) => (
+          <li>
+            <a class="app-card" href={localizedPath(`/app/${tool.slug}/`, locale)}>
+              <ToolGlyph slug={tool.slug} size={40} />
+              <span>{tool.copy[locale].title}</span>
+            </a>
+          </li>
+        ))}
       </ul>
     </section>
     <section aria-labelledby="app-more-heading">
       <h2 id="app-more-heading">More tools</h2>
       <ul class="app-grid" role="list">
-        {more.map((tool) => {
-          const glyph = glyphFor(tool.slug);
-          return (
-            <li>
-              <a class="app-card" href={toolPath(tool, locale)}>
-                <span class={`app-glyph ${glyph.tone}`} aria-hidden="true"><Icon name={glyph.icon} size={22} /></span>
-                <span>{tool.copy[locale].title}</span>
-              </a>
-            </li>
-          );
-        })}
+        {more.map((tool) => (
+          <li>
+            <a class="app-card" href={localizedPath(`/app/${tool.slug}/`, locale)}>
+              <ToolGlyph slug={tool.slug} size={40} />
+              <span>{tool.copy[locale].title}</span>
+            </a>
+          </li>
+        ))}
       </ul>
     </section>
   </div>
@@ -106,7 +74,9 @@ function glyphFor(slug: string): { icon: IconName; tone: string } {
 </SiteLayout>
 <style>
   .app-home {
-    padding-block: 24px 64px;
+    max-inline-size: 1080px;
+    padding-block: 32px 64px;
+    padding-inline: var(--gutter);
   }
   .app-home section + section {
     margin-block-start: 40px;
@@ -122,7 +92,7 @@ function glyphFor(slug: string): { icon: IconName; tone: string } {
     margin: 0;
     padding: 0;
     display: grid;
-    gap: 12px;
+    gap: 14px;
     grid-template-columns: 1fr;
   }
   @media (min-width: 768px) {
@@ -148,17 +118,4 @@ function glyphFor(slug: string): { icon: IconName; tone: string } {
     border-color: var(--primary);
     background: var(--hover);
   }
-  .app-glyph {
-    display: grid;
-    place-items: center;
-    inline-size: 40px;
-    block-size: 40px;
-    flex-shrink: 0;
-    border-radius: 4px;
-    color: #fff;
-  }
-  .app-glyph.tone-blue { background: var(--primary); }
-  .app-glyph.tone-navy { background: var(--deep-blue); }
-  .app-glyph.tone-cyan { background: var(--cyan); color: var(--deep-blue); }
-  .app-glyph.tone-pink { background: var(--accent-pink); color: var(--deep-blue); }
 </style>

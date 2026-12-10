@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { PDFDocument } from 'pdf-lib';
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { PDFDocument, degrees, rgb } from 'pdf-lib';
+import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import sharp from 'sharp';
 
 async function pickPdf(page: Page, bytes: Uint8Array, name = 'input.pdf') {
   const picker = page.waitForEvent('filechooser');
@@ -101,4 +102,206 @@ test('a guest compresses a PDF without uploading it', async ({ page }) => {
   expect(text).toEqual(['Original PDF text']);
   expect(output.length).toBeGreaterThan(0);
   expect(privateRequests).toEqual([]);
+});
+
+test('a guest makes completed form fields permanent while preserving searchable text', async ({ page }) => {
+  const pdf = await sourcePdf();
+  const name = pdf.getForm().createTextField('applicant_name');
+  name.setText('Jordan Rivera');
+  name.addToPage(pdf.getPage(0), { x: 45, y: 350, width: 180, height: 32 });
+  await page.goto('/app/flatten-pdf/');
+  const origin = new URL(page.url()).origin;
+  const uploads: string[] = [];
+  page.on('request', (request) => {
+    if (!request.url().startsWith(origin) || request.method() !== 'GET' || request.postDataBuffer()) {
+      uploads.push(request.url());
+    }
+  });
+  await pickPdf(page, await pdf.save(), 'application.pdf');
+  await page.getByLabel('Flattening mode').selectOption({ label: 'Make form entries permanent' });
+  await page.getByRole('button', { name: 'Flatten PDF', exact: true }).click();
+  const bytes = await downloadPdf(page);
+  expect((await readText(bytes)).join(' ')).toContain('Original PDF text Jordan Rivera');
+  const output = getDocument({ data: new Uint8Array(bytes) });
+  try {
+    const document = await output.promise;
+    expect(await document.getFieldObjects()).toBeNull();
+    expect(await (await document.getPage(1)).getAnnotations()).toHaveLength(0);
+  } finally {
+    await output.destroy();
+  }
+  expect(uploads).toEqual([]);
+});
+
+test('a guest renders a static copy with the original visible page size and rotation', async ({ page }) => {
+  const pdf = await sourcePdf();
+  pdf.getPage(0).setRotation(degrees(90));
+  pdf.addPage([210, 297]).drawText('Second page', { x: 24, y: 250, size: 20 });
+  await page.goto('/app/flatten-pdf/');
+  await pickPdf(page, await pdf.save());
+  await page.getByLabel('Flattening mode').selectOption({ label: 'Render pages as images' });
+  await page.getByRole('button', { name: 'Flatten PDF', exact: true }).click();
+  const bytes = await downloadPdf(page);
+  const output = getDocument({ data: new Uint8Array(bytes) });
+  try {
+    const document = await output.promise;
+    expect(document.numPages).toBe(2);
+    const first = await document.getPage(1);
+    expect(first.getViewport({ scale: 1 })).toMatchObject({ width: 500, height: 400 });
+    expect((await document.getPage(2)).getViewport({ scale: 1 })).toMatchObject({ width: 210, height: 297 });
+    expect((await first.getTextContent()).items).toHaveLength(0);
+    expect(await first.getAnnotations()).toHaveLength(0);
+  } finally {
+    await output.destroy();
+  }
+  await page.goto('/app/pdf-viewer/');
+  await pickPdf(page, bytes, 'static.pdf');
+  await expect.poll(async () => {
+    const canvas = page.locator('[data-sheet] canvas');
+    if (!await canvas.count()) return false;
+    return canvas.first().evaluate((node: HTMLCanvasElement) => {
+      const pixels = node.getContext('2d')?.getImageData(0, 0, node.width, node.height).data;
+      return pixels?.some((channel, index) => index % 4 === 0 && channel < 100) ?? false;
+    });
+  }).toBe(true);
+});
+
+test('a guest fills form fields and keeps them interactive in the downloaded PDF', async ({ page }) => {
+  const pdf = await sourcePdf();
+  const form = pdf.getForm();
+  form.createTextField('Applicant name').addToPage(pdf.getPage(0), { x: 45, y: 350, width: 180, height: 32 });
+  form.createCheckBox('I agree').addToPage(pdf.getPage(0), { x: 45, y: 290, width: 20, height: 20 });
+  const office = form.createDropdown('Office');
+  office.setOptions(['North', 'South']);
+  office.addToPage(pdf.getPage(0), { x: 45, y: 240, width: 100, height: 28 });
+  await page.goto('/app/fill-pdf-form/');
+  const origin = new URL(page.url()).origin;
+  const uploads: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() !== 'GET' || !request.url().startsWith(origin) || request.postDataBuffer()) {
+      uploads.push(request.url());
+    }
+  });
+  await pickPdf(page, await pdf.save(), 'application.pdf');
+  await page.getByLabel('Applicant name', { exact: true }).fill('Jordan Rivera');
+  await page.getByLabel('I agree', { exact: true }).check();
+  await page.getByLabel('Office', { exact: true }).selectOption('South');
+  await page.getByRole('button', { name: 'Save filled PDF' }).click();
+  const output = getDocument({ data: new Uint8Array(await downloadPdf(page)) });
+  try {
+    const document = await output.promise;
+    const widgets = await (await document.getPage(1)).getAnnotations();
+    expect(widgets).toEqual(expect.arrayContaining([
+      expect.objectContaining({ fieldName: 'Applicant name', fieldValue: 'Jordan Rivera' }),
+      expect.objectContaining({ fieldName: 'Office', fieldValue: ['South'] }),
+      expect.objectContaining({ fieldName: 'I agree', fieldValue: 'Yes' }),
+    ]));
+  } finally {
+    await output.destroy();
+  }
+  expect(uploads).toEqual([]);
+  await page.getByRole('button', { name: 'Reset tool' }).click();
+  await expect(page).toHaveURL(/\/app\/fill-pdf-form\/$/);
+  await expect(page.getByRole('button', { name: 'Choose PDF', exact: true })).toBeVisible();
+});
+
+test('a guest redacts visible areas and downloads a PDF without source objects', async ({ page, isMobile }) => {
+  const pdf = await PDFDocument.create();
+  pdf.setTitle('Confidential source title');
+  await pdf.attach(new Uint8Array([12, 34, 56]), 'private-attachment.bin');
+  const first = pdf.addPage([400, 500]);
+  first.drawRectangle({ x: 40, y: 420, width: 190, height: 40, color: rgb(1, 0, 0) });
+  first.drawText('PRIVATE CODE', { x: 46, y: 430, size: 20 });
+  first.drawRectangle({ x: 310, y: 420, width: 45, height: 40, color: rgb(0, 1, 0) });
+  pdf.addPage([200, 300]).drawText('Second page', { x: 18, y: 250 });
+  await page.goto('/app/redact-pdf/');
+  const origin = new URL(page.url()).origin;
+  const uploads: string[] = [];
+  page.on('request', (request) => {
+    if (!request.url().startsWith(origin) || request.method() !== 'GET' || request.postDataBuffer()) uploads.push(request.url());
+  });
+  await pickPdf(page, await pdf.save(), 'application.pdf');
+  await expect(page.getByRole('img', { name: 'Preview of page 1' })).toBeVisible();
+
+  if (isMobile) {
+    await page.getByText('Enter coordinates instead').click();
+    await page.getByLabel('Left (%)', { exact: true }).fill('9');
+    await page.getByLabel('Top (%)', { exact: true }).fill('7');
+    await page.getByLabel('Width (%)', { exact: true }).fill('52');
+    await page.getByLabel('Height (%)', { exact: true }).fill('11');
+    await page.getByRole('button', { name: 'Add redaction area' }).click();
+  } else {
+    await page.getByRole('button', { name: 'Draw boxes' }).click();
+    const box = (await page.locator('[data-overlay]').boundingBox())!;
+    await page.mouse.move(box.x + box.width * 0.09, box.y + box.height * 0.07);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.61, box.y + box.height * 0.18);
+    await page.mouse.up();
+  }
+
+  await expect(page.getByText('1 area marked')).toBeVisible();
+  await expect(page.locator('[data-overlay] .redact-mark')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await expect(page.getByRole('img', { name: 'Preview of page 2' })).toBeVisible();
+  await expect(page.locator('[data-overlay] .redact-mark')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Apply redactions' }).click();
+  const bytes = await downloadPdf(page);
+  const output = getDocument({ data: new Uint8Array(bytes) });
+  try {
+    const document = await output.promise;
+    expect(document.numPages).toBe(2);
+    expect(await document.getAttachments()).toBeNull();
+    expect((await document.getMetadata()).info).not.toMatchObject({ Title: 'Confidential source title' });
+    for (const number of [1, 2]) {
+      const renderedPage = await document.getPage(number);
+      expect((await renderedPage.getTextContent()).items).toHaveLength(0);
+      expect(await renderedPage.getAnnotations()).toHaveLength(0);
+    }
+  } finally {
+    await output.destroy();
+  }
+  expect(uploads).toEqual([]);
+
+  await page.goto('/app/pdf-viewer/');
+  await pickPdf(page, bytes, 'redacted.pdf');
+  const canvas = page.locator('[data-sheet] canvas');
+  await expect(canvas).toBeVisible();
+  const pixels = await canvas.evaluate((node: HTMLCanvasElement) => {
+    const pixel = (x: number, y: number) => Array.from(node.getContext('2d')!.getImageData(
+      Math.floor(node.width * x), Math.floor(node.height * y), 1, 1,
+    ).data);
+    return [pixel(0.2, 0.12), pixel(0.81, 0.12)];
+  });
+  expect(pixels[0]).toEqual([0, 0, 0, 255]);
+  expect(pixels[1]).toEqual([0, 255, 0, 255]);
+});
+
+test('a guest can search a rotated English scan in a mixed PDF without uploading it', async ({ page }) => {
+  const pdf = await sourcePdf();
+  const scan = pdf.addPage([400, 500]);
+  scan.setRotation(degrees(90));
+  const fixture = await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="960" height="240"><rect width="960" height="240" fill="white"/><text x="40" y="145" font-family="Arial, sans-serif" font-size="80" fill="black">SAMPLE INVOICE 1482</text></svg>')).png().toBuffer();
+  scan.drawImage(await pdf.embedPng(fixture), { x: 300, y: 40, width: 320, height: 80, rotate: degrees(90) });
+  await page.goto('/app/pdf-ocr/');
+  const origin = new URL(page.url()).origin;
+  const uploads: string[] = [];
+  page.on('request', (request) => {
+    if (!request.url().startsWith(origin) || request.method() !== 'GET' || request.postDataBuffer()) uploads.push(request.url());
+  });
+  await pickPdf(page, await pdf.save(), 'invoice.pdf');
+  await page.getByRole('button', { name: 'Recognize text' }).click();
+  await expect(page.getByRole('link', { name: /Download PDF/ })).toBeVisible({ timeout: 20_000 });
+  const bytes = await downloadPdf(page);
+  expect(await readText(bytes)).toEqual(['Original PDF text', 'SAMPLE INVOICE 1482']);
+  const output = getDocument({ data: new Uint8Array(bytes) });
+  try {
+    const document = await output.promise;
+    const scanPage = await document.getPage(2);
+    expect(scanPage.getViewport({ scale: 1 })).toMatchObject({ width: 500, height: 400 });
+    const operators = await scanPage.getOperatorList();
+    expect(operators.argsArray[operators.fnArray.indexOf(OPS.setTextRenderingMode)]).toEqual([3]);
+  } finally {
+    await output.destroy();
+  }
+  expect(uploads).toEqual([]);
 });

@@ -1,0 +1,24 @@
+---
+export const prerender = false;
+import SiteLayout from '../../layouts/SiteLayout.astro';
+import WorkspaceRail from '../../components/WorkspaceRail.astro';
+import SignInWorkspace from '../../components/SignInWorkspace.astro';
+import { handleSignInPage } from '../../sharing/server/pages';
+
+const result = await handleSignInPage(Astro, {
+  defaultNext: '/app/documents/',
+  signInBase: '/app/sign-in/',
+});
+if (result instanceof Response) return result;
+---
+<SiteLayout
+  title="Sign in"
+  description="Sign in with a Scribbleminds email code."
+  path="/app/sign-in/"
+  noindex
+  appShell
+  appTitle="Sign in"
+>
+  <SignInWorkspace {...result} inApp />
+  <WorkspaceRail slug="" category="pdf" active="account" />
+</SiteLayout>

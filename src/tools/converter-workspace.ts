@@ -1,5 +1,5 @@
 import type { Locale } from '../i18n';
-import { renderFilePreview, releaseFilePreview } from './tool-workspace';
+import { bindWorkspaceShellActions, renderFilePreview, releaseFilePreview } from './tool-workspace';
 
 function pickSelect(form: HTMLFormElement, name: string) {
   return form.querySelector<HTMLSelectElement>(`select[name="${name}"]`);
@@ -21,6 +21,7 @@ export async function showConverterWorkspace(form: HTMLFormElement, file: File) 
   const locale = (JSON.parse(form.dataset.browserTool!) as { locale: Locale }).locale;
 
   shell.hidden = false;
+  document.body.classList.remove('app-empty');
   document.body.classList.add('tool-workspace-active');
 
   const panelPdf = shell.querySelector<HTMLElement>('[data-panel="pdf"]');
@@ -45,7 +46,7 @@ export function hideConverterWorkspace(form: HTMLFormElement) {
   const stage = form.querySelector<HTMLElement>('[data-converter-preview]');
   if (!shell || !stage) return;
   shell.hidden = true;
-  document.body.classList.remove('tool-workspace-active');
+  if (!document.body.classList.contains('app-empty')) document.body.classList.remove('tool-workspace-active');
   releaseFilePreview(stage);
 }
 
@@ -53,12 +54,7 @@ export function attachConverterWorkspace(form: HTMLFormElement) {
   const shell = form.querySelector<HTMLElement>('[data-converter-workspace]');
   if (!shell) return;
 
-  const reset = shell.querySelector<HTMLButtonElement>('[data-converter-reset]');
-  reset?.addEventListener('click', () => {
-    form.querySelector<HTMLButtonElement>('[data-clear]')?.click();
-    hideConverterWorkspace(form);
-    reset.focus();
-  });
+  bindWorkspaceShellActions(form, shell, () => hideConverterWorkspace(form));
 
   for (const tile of shell.querySelectorAll<HTMLButtonElement>('[data-format-value]')) {
     tile.addEventListener('click', () => {

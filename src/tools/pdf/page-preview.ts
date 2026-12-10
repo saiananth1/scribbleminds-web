@@ -17,17 +17,29 @@ export function attachPagePreview(root: HTMLElement, onPage: (index: number) => 
   const zoomIn = root.querySelector<HTMLButtonElement>('[data-zoom-in]')!;
   const zoomOut = root.querySelector<HTMLButtonElement>('[data-zoom-out]')!;
   const zoomText = root.querySelector<HTMLElement>('[data-zoom]')!;
+  const fitViewport = stage.closest('[data-studio-layout="studio"]') !== null;
   let source: PreviewSource | undefined;
   let index = 0;
   let zoom = 100;
+  let lastRatio: number | undefined;
   let pending: AbortController | undefined;
   let released: Pick<RenderedPdfPage, 'release'> | undefined;
+
+  function sheetWidth(ratio?: number) {
+    const maxW = Math.max(180, stage.clientWidth - 40);
+    const maxH = fitViewport && ratio && stage.clientHeight > 120
+      ? Math.floor((stage.clientHeight - 40) * ratio)
+      : 720;
+    const fit = Math.min(720, maxW, maxH);
+    return Math.round(fit * zoom / 100);
+  }
 
   function clear() {
     pending?.abort();
     pending = undefined;
     released?.release();
     released = undefined;
+    lastRatio = undefined;
     sheet.style.removeProperty('width');
     status.textContent = '';
   }
@@ -49,8 +61,6 @@ export function attachPagePreview(root: HTMLElement, onPage: (index: number) => 
     const current = new AbortController();
     pending = current;
     status.textContent = `Rendering ${label.startsWith('Page ') ? label.toLowerCase() : label}…`;
-    const fit = Math.min(720, Math.max(180, stage.clientWidth - 32));
-    const width = Math.round(fit * zoom / 100);
     try {
       const rendered = await source.render(position, 3 * zoom / 100, current.signal);
       if (current.signal.aborted) {
@@ -58,7 +68,8 @@ export function attachPagePreview(root: HTMLElement, onPage: (index: number) => 
         return;
       }
       released = rendered;
-      sheet.style.width = `${width}px`;
+      lastRatio = rendered.canvas.height ? rendered.canvas.width / rendered.canvas.height : undefined;
+      sheet.style.width = `${sheetWidth(lastRatio)}px`;
       rendered.canvas.setAttribute('role', 'img');
       rendered.canvas.setAttribute('aria-label', `Preview of ${label.startsWith('Page ') ? label.toLowerCase() : label}`);
       sheet.append(rendered.canvas);
@@ -85,8 +96,7 @@ export function attachPagePreview(root: HTMLElement, onPage: (index: number) => 
   zoomOut.addEventListener('click', () => { zoom -= 25; void draw(); });
   const resize = new ResizeObserver(() => {
     if (source && released) {
-      const fit = Math.min(720, Math.max(180, stage.clientWidth - 32));
-      sheet.style.width = `${Math.round(fit * zoom / 100)}px`;
+      sheet.style.width = `${sheetWidth(lastRatio)}px`;
     }
   });
   resize.observe(stage);

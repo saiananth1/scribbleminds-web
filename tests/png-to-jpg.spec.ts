@@ -69,7 +69,7 @@ test('a guest can replace an unsupported or broken file and retry', async ({ pag
   await expect(run).toBeEnabled();
 
   picker = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Choose another file' }).click();
+  await page.getByRole('button', { name: 'Reset tool' }).click();
   await choose.click();
   await (await picker).setFiles(fixture);
   await run.click();
@@ -111,7 +111,7 @@ test('a desktop guest can drop a PNG into the workspace', async ({ page, isMobil
     transfer.items.add(new File([new Uint8Array(data)], 'dropped.png', { type: 'image/png' }));
     return transfer;
   }, bytes);
-  await page.getByText(/PNG \(\.png\) · 1 file/).dispatchEvent('drop', { dataTransfer: files });
+  await page.locator('[data-drop-zone]').dispatchEvent('drop', { dataTransfer: files });
   await expect(page.getByRole('status')).toHaveText('1 file selected.');
   await page.getByRole('button', { name: 'Convert PNG to JPG' }).click();
   await expect(page.getByRole('link', { name: 'Download JPG dropped.jpg' })).toBeVisible();
