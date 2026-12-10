@@ -1,12 +1,12 @@
 import { initializeImageMagick, MagickError, ResourceLimits } from '@imagemagick/magick-wasm';
 import wasmUrl from '@imagemagick/magick-wasm/magick.wasm?url';
-import { convert, identify, readImages } from './image-codecs';
+import { convert, countTiffPages, identify, readImages, variantError } from './image-codecs';
 import { editImage } from './image-edits';
 import { basicInputs, maxDimension, maxFrames, maxPixels } from './formats';
 import type { WorkerRequest, WorkerResponse } from './protocol';
 
 let ready: Promise<void> | undefined;
-const errors = new Set(['invalid', 'dimensions', 'sequence', 'encode', 'settings', 'rectangle', 'unreachable', 'unreachableSmall', 'background', 'worker']);
+const errors = new Set(['invalid', 'dimensions', 'sequence', 'encode', 'settings', 'rectangle', 'unreachable', 'unreachableSmall', 'background', 'worker', 'psdVariant', 'tgaVariant', 'tiffVariant']);
 const scope = self as unknown as {
   onmessage: (event: MessageEvent<WorkerRequest>) => Promise<void>;
   postMessage: (message: WorkerResponse) => void;
@@ -39,14 +39,27 @@ scope.onmessage = async ({ data: { file, task, fields } }) => {
     await (ready ??= initialize());
     const bytes = new Uint8Array(await file.arrayBuffer());
     const from = identify(bytes);
-    if (!from || from === 'svg' || ('from' in task ? from !== task.from : !basicInputs.some((input) => input === from))) throw new Error('invalid');
+    const expected = 'from' in task ? task.from : undefined;
+    if (!from || from === 'svg' || (expected ? from !== expected : !basicInputs.some((input) => input === from))) {
+      throw new Error(variantError(bytes, expected, file.name) ?? 'invalid');
+    }
     const images = readImages(bytes, from);
     try {
       const reply = 'to' in task ? { blob: convert(images, task.to), extension: task.to }
         : editImage(images[0], task.edit, fields);
-      scope.postMessage({ ...reply, width: images[0].width, height: images[0].height });
+      scope.postMessage({
+        ...reply,
+        width: images[0].width,
+        height: images[0].height,
+        ...(from === 'tiff' ? { pageCount: countTiffPages(bytes) ?? 1 } : {}),
+      });
     } catch (failure) {
-      if (classifyError(failure) !== 'invalid') throw failure;
+      const code = classifyError(failure);
+      if (code !== 'invalid') throw failure;
+      if (from === 'psd') throw new Error('psdVariant');
+      if (from === 'tiff' && (variantError(bytes, expected, file.name) ?? 'invalid') === 'tiffVariant') {
+        throw new Error('tiffVariant');
+      }
       throw new Error('encode');
     } finally {
       images.dispose();

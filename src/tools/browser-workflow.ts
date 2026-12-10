@@ -1,6 +1,6 @@
 import { fileSize, messages, type Locale } from '../i18n';
 import { loadProcessor } from './processor-loader';
-import { hideGenericWorkspace, showGenericWorkspace } from './tool-workspace';
+import { hideGenericWorkspace, renderFilePreview, showGenericWorkspace } from './tool-workspace';
 import { canShareResult, openShareResult } from '../sharing/share-client';
 import { ToolError, type FieldValue, type FileGroup, type ToolResult } from './types';
 import { createZipArchive, zipFilename } from './zip';
@@ -19,6 +19,18 @@ interface WorkflowConfig {
 interface ValidationIssue {
   control: HTMLElement;
   label: string;
+}
+
+const passwordMismatchMessage = 'Passwords do not match. Re-enter the same password in both fields.';
+
+function passwordPair(form: HTMLFormElement) {
+  const password = form.querySelector<HTMLInputElement>('input[name="password"]');
+  const confirm = form.querySelector<HTMLInputElement>('input[name="confirm-password"]');
+  return password && confirm ? { password, confirm } : undefined;
+}
+
+function passwordsMatch(pair: { password: HTMLInputElement; confirm: HTMLInputElement }) {
+  return !pair.password.value || !pair.confirm.value || pair.password.value === pair.confirm.value;
 }
 
 function matchesAccept(file: File, accept: readonly string[]) {
@@ -70,6 +82,17 @@ function sizedFile(filename: string, size: number, locale: Locale, exactSize = f
   return file;
 }
 
+function showUnlockedPreview(form: HTMLFormElement, outputs: readonly ToolResult[], locale: Locale) {
+  const stage = form.querySelector<HTMLElement>('[data-generic-preview]');
+  const meta = form.querySelector<HTMLElement>('[data-generic-meta]');
+  const [first] = outputs;
+  if (!stage || !meta || !first) return;
+  const file = new File([first.blob], first.filename, { type: first.blob.type || 'application/pdf' });
+  void renderFilePreview(stage, meta, [file], locale).catch(() => {
+    // Keep the downloaded result even if the preview cannot render.
+  });
+}
+
 export function attachBrowserWorkflow(form: HTMLFormElement) {
   const config: WorkflowConfig = JSON.parse(form.dataset.browserTool!);
   const copy = messages(config.locale);
@@ -107,6 +130,7 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
   resetRow.append(startOver);
   result.append(resetRow);
   const preview = form.querySelector('image-preview');
+  const idleRunLabel = run.textContent;
   const options = [...form.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-option] input, [data-option] select')];
 
   const fileGroups = config.groups.map((schema) => {
@@ -173,6 +197,9 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
 
   function setBusy(busy: boolean) {
     controls.disabled = busy;
+    run.disabled = busy;
+    form.setAttribute('aria-busy', String(busy));
+    if (idleRunLabel) run.textContent = busy ? text.processing : idleRunLabel;
     if (busy) run.setAttribute('aria-disabled', 'true');
     else if (!resultsReady) run.removeAttribute('aria-disabled');
   }
@@ -239,7 +266,7 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
       !(blob instanceof Blob) || !blob.size || !filename.trim() || /[/\\\x00-\x1f]/.test(filename)
     )) throw new Error('Invalid tool result');
 
-    for (const { blob, filename, exactSize, dimensions } of outputs) {
+    for (const { blob, filename, exactSize, dimensions, note, notice } of outputs) {
       const row = document.createElement('li');
       const link = document.createElement('a');
       link.className = 'button';
@@ -264,6 +291,25 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
         image.alt = copy.imagePreview.resultAlt;
         image.src = url;
         file.append(image);
+      }
+      if (note) {
+        const line = document.createElement('p');
+        line.className = 'result-note';
+        line.textContent = note;
+        file.append(line);
+      }
+      if (notice) {
+        const callout = document.createElement('p');
+        callout.className = 'result-notice';
+        const message = document.createElement('span');
+        message.textContent = notice;
+        const dismiss = document.createElement('button');
+        dismiss.type = 'button';
+        dismiss.className = 'button secondary result-notice-dismiss';
+        dismiss.textContent = text.dismiss;
+        dismiss.addEventListener('click', () => callout.remove());
+        callout.append(message, dismiss);
+        file.append(callout);
       }
       const actions = document.createElement('div');
       actions.className = 'result-actions';
@@ -373,6 +419,8 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     clearSummary();
     clearResult();
     markOption(option, '');
+    const pair = passwordPair(form);
+    if (pair) markOption(pair.confirm, passwordsMatch(pair) ? '' : passwordMismatchMessage);
   });
 
   form.addEventListener('submit', async (event) => {
@@ -398,6 +446,14 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
       const message = option.validity.valid ? '' : option.validationMessage;
       markOption(option, message);
       if (message) issues.push({ control: option, label: option.labels?.[0]?.textContent?.trim() || option.name });
+    }
+    const pair = passwordPair(form);
+    if (pair && !passwordsMatch(pair)) {
+      markOption(pair.confirm, passwordMismatchMessage);
+      issues.push({
+        control: pair.confirm,
+        label: pair.confirm.labels?.[0]?.textContent?.trim() || pair.confirm.name,
+      });
     }
     if (issues.length) {
       reportError(text.fixFields, issues);
@@ -429,6 +485,7 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
       });
       if (!job.signal.aborted) {
         renderResults(outputs);
+        if (config.slug === 'unlock-pdf') showUnlockedPreview(form, outputs, config.locale);
         if (warnings.length) reportError(warnings.join(' '));
       }
     } catch (failure) {

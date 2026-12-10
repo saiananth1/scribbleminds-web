@@ -81,6 +81,11 @@ export function attachPdfWorkspace(root: HTMLElement) {
   const sheet = root.querySelector<HTMLElement>('[data-sheet]');
   const cropRadios = root.querySelectorAll<HTMLInputElement>('[data-crop-scope]');
   const cropReset = root.querySelector<HTMLButtonElement>('[data-crop-reset]');
+  const cropWarning = root.querySelector<HTMLElement>('[data-crop-warning]');
+  const cropKept = root.querySelector<HTMLElement>('[data-crop-kept]');
+  const cropGuideHint = root.querySelector<HTMLElement>('[data-crop-guide-hint]');
+  const cropSummary = root.querySelector<HTMLElement>('[data-crop-summary]');
+  const cropScopeNote = root.querySelector<HTMLElement>('[data-crop-scope-note]');
   const previewDrawer = root.querySelector<HTMLElement>('[data-preview-drawer]');
   const closePreview = root.querySelector<HTMLButtonElement>('[data-close-preview]');
   const marginInputs = root.querySelectorAll<HTMLInputElement>('[data-margin]');
@@ -130,6 +135,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
     for (const url of urls) URL.revokeObjectURL(url);
     urls.clear();
     downloads.replaceChildren();
+    root.querySelector('[data-crop-applied]')?.remove();
     results.hidden = true;
     summary.hidden = true;
     zipRow.hidden = true;
@@ -212,19 +218,67 @@ export function attachPdfWorkspace(root: HTMLElement) {
     return crop;
   }
 
+  function sanitizedMargins(): { margins: CropMargins; ranged: boolean } {
+    const raw = readMargins();
+    let ranged = true;
+    const margins = { ...raw };
+    for (const side of cropSides) {
+      if (!Number.isFinite(margins[side])) {
+        ranged = false;
+        margins[side] = 0;
+      }
+    }
+    return { margins, ranged };
+  }
+
   function updateCrop() {
-    if (!cropMask) return;
-    const margins = readMargins();
-    const valid = cropSides.every((side) => margins[side] >= 0 && margins[side] <= 95)
-      && margins.top + margins.bottom <= 95 && margins.left + margins.right <= 95;
+    const { margins, ranged } = sanitizedMargins();
+    const overConstrained = margins.top + margins.bottom > 95 || margins.left + margins.right > 95;
+    const isCrop = mode === 'crop';
+    if (isCrop && cropWarning) {
+      if (overConstrained) {
+        cropWarning.textContent = 'Keeps less than 5% — reduce a margin.';
+        cropWarning.hidden = false;
+      } else {
+        cropWarning.textContent = '';
+        cropWarning.hidden = true;
+      }
+    }
+    const valid = ranged && cropSides.every((side) => margins[side] >= 0 && margins[side] <= 95) && !overConstrained;
     const any = cropSides.some((side) => margins[side] > 0);
-    const activePage = Boolean(pages[preview!.index]?.checked);
-    cropMask.hidden = appMode ? (!pdf || !valid) : (!valid || !any || !activePage);
-    if (cropShade) cropShade.hidden = cropMask.hidden || !valid || !any;
-    if (valid) {
-      const inset = cropSides.map((side) => `${margins[side]}%`).join(' ');
-      cropMask.style.inset = inset;
-      if (cropShade) cropShade.style.inset = inset;
+    const activeChecked = Boolean(pdf && pages.length && pages[preview?.index ?? 0]?.checked);
+    // Unified guide rule on both routes: show only when the viewed page is
+    // checked, the margins are valid, and at least one margin is set.
+    const showGuide = Boolean(pdf && valid && any && activeChecked);
+    if (cropMask) {
+      cropMask.hidden = !showGuide;
+      if (showGuide) {
+        const inset = cropSides.map((side) => `${margins[side]}%`).join(' ');
+        cropMask.style.inset = inset;
+      }
+    }
+    if (cropShade) {
+      cropShade.hidden = !showGuide;
+      if (showGuide) cropShade.style.inset = cropSides.map((side) => `${margins[side]}%`).join(' ');
+    }
+    if (isCrop && cropGuideHint) {
+      if (!pdf || !pages.length) cropGuideHint.textContent = '';
+      else if (!activeChecked) cropGuideHint.textContent = 'Check this page to preview its crop guide.';
+      else if (!valid) cropGuideHint.textContent = 'Enter margins from 0 to 95%. Leave at least 5% of the width and height.';
+      else if (!any) cropGuideHint.textContent = 'Enter a margin above 0% to preview.';
+      else cropGuideHint.textContent = '';
+    }
+    if (isCrop && cropKept) {
+      cropKept.textContent = valid && any
+        ? `Kept area: ${Math.round((100 - margins.left - margins.right) * 10) / 10}% wide × ${Math.round((100 - margins.top - margins.bottom) * 10) / 10}% high.`
+        : '';
+    }
+    if (isCrop && cropSummary) {
+      if (!pdf || !pages.length) cropSummary.textContent = '';
+      else {
+        const count = pages.filter((page) => page.checked).length;
+        cropSummary.textContent = `Will crop ${count} of ${pages.length} page${pages.length === 1 ? '' : 's'} by ${margins.top}% top, ${margins.right}% right, ${margins.bottom}% bottom, ${margins.left}% left.`;
+      }
     }
   }
 
@@ -246,11 +300,12 @@ export function attachPdfWorkspace(root: HTMLElement) {
     selectAll!.disabled = count === pages.length;
     selectNone!.disabled = !count;
     for (const rotate of rotateButtons) rotate.disabled = !count;
-    if (cropRadios.length && pages.length) {
-      const allSelected = count === pages.length;
-      for (const radio of cropRadios) {
-        radio.checked = radio.value === 'all' ? allSelected : !allSelected;
-      }
+    // Scope radios are user-controlled only: never rewrite the choice when the
+    // selection changes. Single-page PDFs disable the scope choice entirely.
+    if (cropRadios.length) {
+      const single = pages.length <= 1;
+      for (const radio of cropRadios) radio.disabled = single || !pages.length;
+      if (cropScopeNote) cropScopeNote.hidden = !single || !pages.length;
     }
     if (announce) status.textContent = `${count} of ${pages.length} pages selected.`;
     updateCrop();
@@ -609,6 +664,12 @@ export function attachPdfWorkspace(root: HTMLElement) {
         checked: appMode && mode === 'crop',
         rotation: 0,
       }));
+      // One-time display sync on open only: reflect the initial selection in
+      // the scope radios without ever rewriting the selection afterwards.
+      if (cropRadios.length) {
+        const allChecked = pages.length > 0 && pages.every((page) => page.checked);
+        for (const radio of cropRadios) radio.checked = radio.value === 'all' ? allChecked : !allChecked;
+      }
       draw();
       if (original) {
         originalUrl = URL.createObjectURL(files[0]);
@@ -726,14 +787,19 @@ export function attachPdfWorkspace(root: HTMLElement) {
       if (!radio.checked || !pages.length) return;
       if (radio.value === 'all') {
         setChecked(true);
-      } else if (pages.every((page) => page.checked)) {
-        const currentIndex = preview?.index ?? 0;
-        pages.forEach((page, idx) => { page.checked = idx === currentIndex; });
-        list?.querySelectorAll<HTMLInputElement>('input[type=checkbox]').forEach((input, idx) => {
-          input.checked = idx === currentIndex;
-        });
+      } else {
+        // Never narrow the selection silently: choosing "Selected page(s)"
+        // keeps every checked page and moves focus to the page list so the
+        // user can narrow explicitly by unchecking.
         afterChange();
-        updateSettings(true);
+        if (pages.every((page) => page.checked)) {
+          status.textContent = `All ${pages.length} pages still selected — uncheck pages to narrow.`;
+        } else {
+          const count = pages.filter((page) => page.checked).length;
+          status.textContent = `${count} of ${pages.length} pages selected.`;
+        }
+        updateCrop();
+        list?.querySelector<HTMLInputElement>('input[type=checkbox]')?.focus();
       }
     });
   }
@@ -779,7 +845,19 @@ export function attachPdfWorkspace(root: HTMLElement) {
       } else {
         if (mode === 'view') return;
         const { editPdf } = await import('./edit-pdf');
+        const cropSnapshot = mode === 'crop'
+          ? { count: pages.filter((entry) => entry.checked).length, margins: readMargins() }
+          : undefined;
         artifacts = await editPdf(files[0], mode, pages, readMargins(), current.signal);
+        if (cropSnapshot) {
+          const applied = document.createElement('p');
+          applied.className = 'pdf-hint';
+          applied.dataset.cropApplied = '';
+          applied.setAttribute('aria-live', 'polite');
+          const { count, margins } = cropSnapshot;
+          applied.textContent = `Cropped ${count} page${count === 1 ? '' : 's'} by ${margins.top}% top, ${margins.right}% right, ${margins.bottom}% bottom, ${margins.left}% left.`;
+          results.append(applied);
+        }
       }
       current.signal.throwIfAborted();
       showResults(artifacts);

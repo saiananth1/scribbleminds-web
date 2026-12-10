@@ -42,6 +42,7 @@ export const en = {
     loading: 'Preparing image preview…',
     dimensions: (width: string, height: string) => `${width} × ${height} px`,
     unavailable: 'Preview unavailable. Run the tool to check the file or choose another image.',
+    unavailableFormat: 'Preview not available for this format — your converted file will open normally.',
     regionHint: 'Tap the preview to reposition the rectangle, or use the percentage fields.',
   },
   tool: {
@@ -75,6 +76,7 @@ export const en = {
     zipFailed: 'The ZIP could not be bundled. Download the files individually below.',
     resultsCurrent: 'These results are current. Change the input or settings to run again.',
     failed: 'The file could not be processed. Try again or choose another file.',
+    dismiss: 'Dismiss',
     needsJavaScript: 'Enable JavaScript in your browser to process files.',
   },
 };

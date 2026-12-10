@@ -2,6 +2,16 @@ import { ToolError, type ToolProcessor, type ToolResult } from '../types';
 import { maxDimension, maxPixels } from './formats';
 import type { ImageTask, WorkerRequest, WorkerResponse } from './protocol';
 
+function hasRemoteAssets(xml: string) {
+  const scrubbed = xml
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/\sxmlns(?::[\w-]+)?\s*=\s*("[^"]*"|'[^']*')/g, '');
+  return /https?:\/\//i.test(scrubbed)
+    || /\bhref\s*=\s*("|')(?!data:|#)/i.test(scrubbed)
+    || /url\(\s*("|')?(?!data:|#)/i.test(scrubbed)
+    || /@import\b/i.test(scrubbed);
+}
+
 async function rasterizeSvg(file: File, invalid: string, dimensions: string, signal: AbortSignal) {
   const xml = await file.text();
   signal.throwIfAborted();
@@ -43,7 +53,7 @@ async function rasterizeSvg(file: File, invalid: string, dimensions: string, sig
     context.drawImage(image, 0, 0, width, height);
     const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
     if (!png) throw new ToolError(invalid);
-    return new File([png], file.name, { type: png.type });
+    return { file: new File([png], file.name, { type: png.type }), remoteAssets: hasRemoteAssets(xml) };
   } finally {
     URL.revokeObjectURL(url);
     image.removeAttribute('src');
@@ -91,7 +101,8 @@ export function imageProcessor(task: ImageTask): ToolProcessor {
     for (const original of files.image) {
       signal.throwIfAborted();
       const svg = 'from' in task && task.from === 'svg';
-      const file = svg ? await rasterizeSvg(original, messages.invalid, messages.dimensions, signal) : original;
+      const raster = svg ? await rasterizeSvg(original, messages.invalid, messages.dimensions, signal) : undefined;
+      const file = raster?.file ?? original;
       const reply = await runFile(worker, { file, task: svg ? { ...task, from: 'png' } : task, fields }, signal, messages);
       if ('error' in reply) {
         const message = messages[reply.error] ?? messages.invalid;
@@ -103,6 +114,7 @@ export function imageProcessor(task: ImageTask): ToolProcessor {
       }
 
       const { blob, extension, width, height } = reply;
+      const pageCount = 'pageCount' in reply ? reply.pageCount : undefined;
       if (files.image.length > 1 && resultBytes + blob.size > 48 * 1024 * 1024) {
         warnings.push(`${original.name} could not be included. ${messages.batchOutput}`);
         continue;
@@ -113,7 +125,15 @@ export function imageProcessor(task: ImageTask): ToolProcessor {
       for (let duplicate = 2; outputs.some((output) => output.filename === filename); duplicate++) {
         filename = `${base}${suffix}-${duplicate}.${extension}`;
       }
-      outputs.push({ blob, filename, exactSize, dimensions: { width, height } });
+      outputs.push({
+        blob,
+        filename,
+        exactSize,
+        dimensions: { width, height },
+        ...(raster?.remoteAssets && messages.svgRemote ? { notice: messages.svgRemote } : {}),
+        ...('from' in task && task.from === 'tiff' && (pageCount ?? 1) > 1
+          ? { note: `Exported page 1 of ${pageCount} — extra pages were omitted.` } : {}),
+      });
       resultBytes += blob.size;
     }
     if (!outputs.length) throw new ToolError(warnings.join(' '));

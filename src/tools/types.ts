@@ -142,6 +142,10 @@ export interface ToolResult {
   filename: string;
   exactSize?: boolean;
   dimensions?: { width: number; height: number };
+  /** Static informational line shown with the result (for example a detected page count). */
+  note?: string;
+  /** Dismissible notice shown with the result (for example omitted remote SVG assets). */
+  notice?: string;
 }
 
 export type ToolProcessor = (job: ToolJob) => Promise<readonly ToolResult[]>;
