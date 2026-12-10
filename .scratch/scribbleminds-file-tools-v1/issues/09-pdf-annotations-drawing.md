@@ -1,6 +1,8 @@
 # 09. PDF annotations, highlights, and drawing workspace
 
-Status: ready-for-agent
+Status: resolved
+
+Implementation notes: new `pdf-annotator` studio tool (public + app routes) with highlight/draw/note/rect/ellipse/arrow annotations, freehand pointer drawing, move/delete/keyboard operation, optional flatten pass reusing Flatten form-mode behaviour, and export with appearance baked as page content. Verified: check + build clean; pdf-annotator suite 10/10 (desktop + mobile); edit-pdf + pdf-tools + advanced-pdf regression 70/70.
 Blocked-by: 08-pdf-text-editing-and-insertion.md
 
 Highlight (rect regions), freehand drawing strokes, sticky-note/text annotations and shape annotations in the studio workspace; flatten option reuses Flatten tool behaviour; annotations survive export and flattening with appearance intact. Parent: 05.
