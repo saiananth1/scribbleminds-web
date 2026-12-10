@@ -1,6 +1,6 @@
 # 11. Redact copy-to-all-pages, review list, verification readout
 
-Status: ready-for-agent
+Status: done
 Blocked-by: 05-result-zip-summary-startover.md
 
 Copy a redaction box to all pages, whole-document mark review (page/location/size), post-export verification readout (pages/marks/non-selectable note). Audit: redact-pdf. Spec: Phase 2.
