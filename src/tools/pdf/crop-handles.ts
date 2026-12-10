@@ -3,6 +3,17 @@ import { cropSides, type CropMargins } from './page-state';
 const handles = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const;
 type Handle = (typeof handles)[number];
 
+const handleLabels: Record<Handle, string> = {
+  nw: 'Crop handle top left corner',
+  n: 'Crop handle top edge',
+  ne: 'Crop handle top right corner',
+  e: 'Crop handle right edge',
+  se: 'Crop handle bottom right corner',
+  s: 'Crop handle bottom edge',
+  sw: 'Crop handle bottom left corner',
+  w: 'Crop handle left edge',
+};
+
 export interface CropHandlesOptions {
   sheet: HTMLElement;
   mask: HTMLElement;
@@ -21,10 +32,33 @@ export function attachCropHandles({ sheet, mask, marginInputs, onChange, onBefor
   ) as Record<keyof CropMargins, HTMLInputElement>;
 
   for (const dir of handles) {
-    const knob = document.createElement('span');
+    const knob = document.createElement('button');
+    knob.type = 'button';
     knob.className = `pdf-crop-handle handle-${dir}`;
     knob.dataset.cropHandle = dir;
-    knob.setAttribute('aria-hidden', 'true');
+    knob.setAttribute('aria-label', `${handleLabels[dir]}. Arrow keys adjust by 1 percent, shift plus arrows by 5 percent.`);
+    knob.addEventListener('keydown', (event) => {
+      if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+      event.preventDefault();
+      onBeforeDrag?.();
+      const step = event.shiftKey ? 5 : 1;
+      const current = readCurrent();
+      const next: CropMargins = { ...current };
+      const vertical = dir.includes('n') ? 'top' : dir.includes('s') ? 'bottom' : null;
+      const horizontal = dir.includes('w') ? 'left' : dir.includes('e') ? 'right' : null;
+      if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+        if (!vertical) return;
+        const growing = event.key === 'ArrowDown';
+        if (vertical === 'top') next.top = clamp(current.top + (growing ? step : -step), 0, 95 - current.bottom);
+        else next.bottom = clamp(current.bottom + (growing ? -step : step), 0, 95 - current.top);
+      } else {
+        if (!horizontal) return;
+        if (horizontal === 'left') next.left = clamp(current.left + (event.key === 'ArrowRight' ? step : -step), 0, 95 - current.right);
+        else next.right = clamp(current.right + (event.key === 'ArrowRight' ? -step : step), 0, 95 - current.left);
+      }
+      applyMargins(next);
+      knob.focus();
+    });
     mask.append(knob);
   }
 
@@ -54,12 +88,21 @@ export function attachCropHandles({ sheet, mask, marginInputs, onChange, onBefor
 
   mask.addEventListener('pointerdown', (event) => {
     const target = event.target as HTMLElement | null;
+    if (target?.dataset.cropHandle && target instanceof HTMLButtonElement && event.pointerType === 'mouse' && event.button !== 0) return;
     const handle = (target?.dataset.cropHandle as Handle | undefined) ?? 'move';
     const rect = sheet.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
+    // Let keyboard focus land on handles without starting a drag.
+    if (event.target instanceof HTMLButtonElement && document.activeElement !== event.target) {
+      (event.target as HTMLButtonElement).focus({ preventScroll: true });
+    }
     event.preventDefault();
     onBeforeDrag?.();
-    mask.setPointerCapture(event.pointerId);
+    try {
+      mask.setPointerCapture(event.pointerId);
+    } catch {
+      // Ignore capture failures (e.g. synthetic events in tests).
+    }
     drag = {
       pointerId: event.pointerId,
       handle,

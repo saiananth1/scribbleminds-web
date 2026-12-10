@@ -479,6 +479,9 @@ test('app crop-pdf-pages uses a 3-column studio with draggable crop handles and 
   await expect(page.locator('.pdf-thumb-rail .pdf-thumb-button canvas')).toHaveCount(2);
 
   const mask = page.locator('[data-crop-mask]');
+  await expect(mask).toBeHidden();
+  await expect(page.locator('[data-crop-guide-hint]')).toContainText('Enter a margin above 0% to preview.');
+  await page.locator('[data-margin="top"]').fill('10');
   await expect(mask).toBeVisible();
   await expect(page.locator('.pdf-crop-handle')).toHaveCount(8);
   await expect(page.locator('[data-crop-scope="all"]')).toBeChecked();
@@ -520,7 +523,8 @@ test('app crop-pdf-pages uses a 3-column studio with draggable crop handles and 
 
   await page.locator('[data-crop-scope="selected"]').check();
   await expect(page.locator('.pdf-thumb-rail input[type=checkbox]').nth(0)).toBeChecked();
-  await expect(page.locator('.pdf-thumb-rail input[type=checkbox]').nth(1)).not.toBeChecked();
+  await expect(page.locator('.pdf-thumb-rail input[type=checkbox]').nth(1)).toBeChecked();
+  await expect(page.locator('[data-status]')).toContainText('still selected');
 
   const noOverflowCrop = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   expect(noOverflowCrop).toBe(true);
