@@ -68,6 +68,7 @@ contain no source text or images beneath redaction boxes.
 
 | Scribbleminds tool | Slug | Smallpdf pattern |
 | --- | --- | --- |
+| Edit PDF | `edit-pdf` | Editor studio text, image, and shape tools |
 | Fill PDF Form | `fill-pdf-form` | Form filler / Fill & Sign studio |
 | Flatten PDF | `flatten-pdf` | Flatten tool choices |
 | Redact PDF | `redact-pdf` | Editor studio redact mode |

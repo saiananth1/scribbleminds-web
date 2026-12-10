@@ -1,0 +1,183 @@
+---
+import ShareResultDialog from '../../../components/ShareResultDialog.astro';
+import ToolGlyph from '../../../components/ToolGlyph.astro';
+import type { Locale } from '../../../i18n';
+import type { CustomTool } from '../../types';
+
+interface Props { tool: CustomTool; locale: Locale }
+const { tool, locale } = Astro.props;
+const copy = tool.copy[locale];
+---
+<section class="workflow tool-hero-shell" aria-label={copy.title} data-edit-pdf data-locale={locale}>
+  <div class="hero-controls">
+    <div class="file-group">
+      <div class="tool-hero-drop" data-drop>
+        <input type="file" accept=".pdf,application/pdf" data-picker hidden />
+        <button class="button hero-choose" type="button" data-choose disabled>Choose PDF</button>
+        <p class="drag-hint">or drop a PDF here</p>
+      </div>
+      <p class="tool-hero-formats">One PDF up to 10 MB and 100 pages.</p>
+      <p class="sign-error" role="alert" data-pick-error></p>
+    </div>
+  </div>
+  <slot name="after-hero" />
+  <div class="converter-workspace" data-workspace hidden>
+    <div class="converter-workspace-grid">
+      <div class="converter-preview edit-preview">
+        <div class="sign-toolbar">
+          <button type="button" class="button secondary" data-prev aria-label="Previous page">←</button>
+          <label class="sign-page"><input aria-label="Page number" data-page type="number" inputmode="numeric" min="1" step="1" /> <span data-page-count></span></label>
+          <button type="button" class="button secondary" data-next aria-label="Next page">→</button>
+          <button type="button" class="button secondary" data-zoom-out aria-label="Zoom out">−</button>
+          <span data-zoom aria-live="polite">100%</span>
+          <button type="button" class="button secondary" data-zoom-in aria-label="Zoom in">+</button>
+          <button type="button" class="button secondary" data-zoom-fit aria-label="Fit width">Fit width</button>
+        </div>
+        <div class="converter-preview-stage edit-stage" data-stage tabindex="0" role="region" aria-label="PDF preview">
+          <div class="edit-sheet" data-sheet>
+            <div class="edit-overlay" data-overlay tabindex="0" role="button" aria-label="Place new item. Press Enter to place the current item at the page centre."></div>
+            <button type="button" class="edit-resize" data-resize aria-label="Resize selected item" hidden>↘</button>
+          </div>
+        </div>
+        <p role="status" data-preview-status></p>
+        <p role="status" data-edit-position aria-live="polite"></p>
+      </div>
+      <div class="converter-panel edit-panel">
+        <h2 data-title tabindex="-1"><ToolGlyph slug={tool.slug} size={28} /> Place edits on the page</h2>
+        <p>Pick an item, then select the preview to place it. Drag an item to move it, or focus it and use the arrow keys. Resize with the handle or the plus and minus keys.</p>
+        <fieldset class="sign-field">
+          <legend>Item to place</legend>
+          <label><input type="radio" name="edit-kind" data-kind value="text" checked /> Text box</label>
+          <label><input type="radio" name="edit-kind" data-kind value="cover" /> Cover box</label>
+          <label><input type="radio" name="edit-kind" data-kind value="image" /> Image</label>
+          <label><input type="radio" name="edit-kind" data-kind value="rect" /> Rectangle</label>
+          <label><input type="radio" name="edit-kind" data-kind value="line" /> Line</label>
+        </fieldset>
+        <p class="sign-hint">New content is drawn over the page: original text is not reflowed. Cover boxes hide text visually; they do not delete it. Use Redact PDF to remove sensitive content permanently.</p>
+        <div class="sign-field" data-text-block>
+          <label>Text to add
+            <input type="text" data-text maxlength="200" autocomplete="off" placeholder="Approved by Dana" />
+          </label>
+          <label>Font
+            <select data-font>
+              <option value="helvetica" selected>Helvetica</option>
+              <option value="helvetica-bold">Helvetica bold</option>
+              <option value="times">Times</option>
+              <option value="courier">Typewriter</option>
+            </select>
+          </label>
+          <label>Text size
+            <input type="number" data-text-size min="8" max="72" step="1" value="18" inputmode="numeric" />
+          </label>
+        </div>
+        <fieldset class="sign-field" data-text-colors>
+          <legend>Text colour</legend>
+          <label><input type="radio" name="edit-text-color" data-text-color value="black" checked /> Ink black</label>
+          <label><input type="radio" name="edit-text-color" data-text-color value="blue" /> Signing blue</label>
+          <label><input type="radio" name="edit-text-color" data-text-color value="red" /> Signature red</label>
+        </fieldset>
+        <div class="sign-field" data-image-block>
+          <p class="sign-hint">PNG or JPEG images up to 5 MB each.</p>
+          <input type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" data-image-picker hidden />
+          <button class="button secondary" type="button" data-image-choose>Choose image</button>
+        </div>
+        <fieldset class="sign-field" data-shape-block>
+          <legend>Shape colour</legend>
+          <label><input type="radio" name="edit-shape-color" data-shape-color value="black" checked /> Black</label>
+          <label><input type="radio" name="edit-shape-color" data-shape-color value="blue" /> Blue</label>
+          <label><input type="radio" name="edit-shape-color" data-shape-color value="red" /> Red</label>
+          <label><input type="radio" name="edit-shape-color" data-shape-color value="white" /> White</label>
+        </fieldset>
+        <div class="sign-field" data-rect-block>
+          <label><input type="checkbox" data-filled /> Filled rectangle</label>
+        </div>
+        <div class="sign-field" data-line-block>
+          <label>Line direction
+            <select data-line-direction>
+              <option value="horizontal" selected>Horizontal</option>
+              <option value="vertical">Vertical</option>
+            </select>
+          </label>
+        </div>
+        <div class="sign-field">
+          <h3>Placed items</h3>
+          <ul data-objects class="edit-list"></ul>
+        </div>
+        <div class="sign-actions">
+          <button class="button" type="button" data-save>Save PDF</button>
+          <button class="button secondary" type="button" data-replace>Choose another PDF</button>
+        </div>
+        <p class="sign-error" role="alert" data-error></p>
+        <p role="status" data-status></p>
+        <div class="sign-result" data-result hidden>
+          <p class="sign-summary" data-summary></p>
+          <a class="button" data-download>Download PDF</a>
+          <button class="button secondary" type="button" data-share hidden>Share privately</button>
+          <button class="button secondary" type="button" data-adjust>Adjust edits</button>
+          <button class="button secondary" type="button" data-start-over>Start over</button>
+        </div>
+        <details>
+          <summary>Local processing and limits</summary>
+          <p>{copy.processingNote}</p>
+          <ul>{copy.limitations.map((limit) => <li>{limit}</li>)}</ul>
+        </details>
+      </div>
+    </div>
+  </div>
+  <ShareResultDialog />
+</section>
+
+<script>
+  import { attachEditPdf } from '../../pdf/edit-workspace';
+  for (const root of document.querySelectorAll<HTMLElement>('[data-edit-pdf]')) attachEditPdf(root);
+</script>
+
+<style>
+  .sign-toolbar, .sign-actions, .sign-result { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .sign-toolbar .button { padding-inline: 10px; min-inline-size: var(--touch); }
+  .sign-page { display: inline-flex; align-items: center; gap: 6px; }
+  .sign-page input {
+    inline-size: 3.25rem; padding: 6px; min-block-size: var(--touch); font: inherit;
+    border: 1px solid var(--line-strong); background: var(--canvas); color: var(--ink);
+  }
+  .sign-field { display: grid; gap: 6px; border: 0; padding: 0; margin: 12px 0 0; min-inline-size: 0; }
+  .sign-field legend { padding: 0; margin-block-end: 2px; font-weight: 500; }
+  .sign-field label { display: flex; align-items: center; gap: 8px; min-block-size: var(--touch); }
+  .sign-field input[type='text'], .sign-field input[type='number'], .sign-field select {
+    inline-size: 100%; min-block-size: var(--touch); font: inherit; padding: 8px 10px;
+    border: 1px solid var(--line-strong); background: var(--canvas); color: var(--ink);
+  }
+  .sign-field input[type='radio'], .sign-field input[type='checkbox'] { inline-size: 18px; block-size: 18px; margin: 0; accent-color: var(--primary); }
+  .sign-hint { color: var(--muted); font-size: 0.875rem; margin: 0; overflow-wrap: anywhere; }
+  .sign-actions { margin-block-start: 16px; }
+  .sign-result:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 12px; }
+  .sign-summary { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
+  .sign-error { color: var(--error); }
+  .sign-error:empty, [data-status]:empty, [data-edit-position]:empty { display: none; }
+  [data-edit-position] { color: var(--muted); font-size: 0.875rem; }
+  .edit-preview, .edit-panel { min-inline-size: 0; }
+  .edit-stage { display: block; padding: 12px; }
+  .edit-sheet { position: relative; margin-inline: auto; background: var(--canvas); }
+  .edit-sheet :global(canvas) { display: block; inline-size: 100%; }
+  .edit-overlay { position: absolute; inset: 0; touch-action: none; cursor: copy; }
+  .edit-overlay:focus-visible { outline: 3px solid var(--primary); outline-offset: 1px; }
+  .edit-overlay :global(.edit-object) {
+    position: absolute; padding: 2px 6px; border: 1.5px dashed var(--primary);
+    background: transparent; cursor: move; touch-action: none;
+    max-inline-size: 96%; overflow: hidden;
+  }
+  .edit-overlay :global(.edit-object[data-selected]) { border-style: solid; box-shadow: 0 0 0 2px var(--primary-tint); }
+  .edit-overlay :global(.edit-object:focus-visible) { outline: 3px solid var(--primary); outline-offset: 1px; }
+  .edit-overlay :global(.edit-object img) { display: block; max-inline-size: 100%; block-size: auto; }
+  .edit-overlay :global(.edit-object span) { pointer-events: none; }
+  .edit-resize {
+    position: absolute; z-index: 2; inline-size: var(--touch); block-size: var(--touch);
+    transform: translate(-50%, -50%); cursor: nwse-resize; touch-action: none;
+    background: var(--primary); color: var(--on-primary); border: 0; font-size: 1rem; line-height: 1;
+  }
+  .edit-resize[hidden] { display: none; }
+  .edit-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .edit-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
+  .edit-item-actions { display: flex; gap: 8px; }
+  .edit-panel h3 { font-size: 1rem; font-weight: 500; margin: 0; }
+</style>
