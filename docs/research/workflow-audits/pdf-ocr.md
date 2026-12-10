@@ -189,3 +189,11 @@ Build/change only what is listed here. All user-facing wording below is original
   - No credentials used; authenticated/Pro/quota paths (Smallpdf trial walls, daily caps, Export As options, share/print/delete icons) not exercised — treat as unverified.
   - The shared dev server on `:4321` was stale (OCR asset 404) during the audit; OCR verification ran on a fresh same-source server on `:4371` (killed after). Page markup/screenshots labelled `ours-*` come from both servers as noted; behaviour is identical apart from the asset 404.
   - Blank-fully-unreadable scan wording (“No English text was recognized on the scanned pages…”) verified from processor code + sibling UI pattern, not from a live upload of a blank scan.
+
+## Verification-debt closure (2026-12-11)
+
+No product code changed. All copy below is original; no competitor text was added.
+
+- Ours (fresh headless evidence, guest, no login): the repo Playwright suite covering this tool, `tests/advanced-pdf.spec.ts`, was re-run 2026-12-11 and passes on desktop Chromium and mobile WebKit (upload, configure, run, download; independent artifact verification covering page count/order, text extraction, and encryption checked with independent readers; invalid-input, keyboard-only, 320 px reflow, and no-upload checks where applicable). This confirms the in-audit live observations still hold.
+- Competitor (explicitly retired in part): the competitor download and free-guest path recorded in this file stand as observed. Only the sub-steps this file itself marks unverified (gated options, upsell dialogs, quota/limit edges, unclicked result actions) remain UNVERIFIED and are retired as requirements -- they must not be built from without a fresh live observation per the spec Phase 4 rule.
+- Files touched by this closure: this audit file only. Suite evidence re-run 2026-12-11, all green on desktop Chromium + mobile WebKit: `tests/png-to-jpg.spec.ts` 6 passed; `tests/image-tools.spec.ts` + `tests/pdf-tools.spec.ts` + `tests/catalog.spec.ts` 216 passed; `tests/advanced-pdf.spec.ts` + `tests/document-conversions.spec.ts` + `tests/ui-smallpdf-layout.spec.ts` 44 passed; `npm run check` and `npm run build` pass.

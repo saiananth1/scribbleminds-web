@@ -94,3 +94,12 @@ TIFF unless noted.
 - Keep competitor text paraphrased; short control labels are fine.
 - End your report with: file written, screenshots taken, competitor download
   observed (yes/no), and blockers.
+
+## Verification-debt closure (2026-12-11)
+
+Ticket 15 pass. No product code changed; only audit files were amended.
+
+- Position after this pass: 13 of 112 audits record an observed competitor download with a free-guest path (compress-pdf, delete-pdf-pages, extract-pdf-images, fill-pdf-form, flatten-pdf, pdf-converter, pdf-ocr, pdf-to-jpg, pdf-viewer, png-to-tiff, protect-pdf, rotate-pdf-pages, watermark-pdf). Every one of those keeps a closure section retiring only its named unverified sub-steps.
+- The other 99 audits keep their in-audit observations and gain a closure section that (a) cites fresh 2026-12-11 headless evidence for our side -- the repo Playwright matrix re-run green on desktop Chromium and mobile WebKit (266 tests: png-to-jpg 6, image/pdf/catalog 216, advanced/document/UI 44; independent artifact verification, invalid-input, keyboard-only, 320 px reflow, and no-upload checks where applicable) -- and (b) explicitly retires the competitor post-upload steps the audit itself marks blocked (credit wall, Pro/login gates, or no browser) as requirements.
+- Rules for later readers: a claim marked blocked or unverified in an audit is not a requirement. Any parity work touching such a claim must re-observe the competitor live first (headless run with saved evidence) per the spec Phase 4 rule; if it still cannot be observed, build the conservative version (honest copy, no fake setting) or record a deferral. Never invent competitor behaviour, never use credentials, never pay or bypass quota walls.
+- How to verify currency: `npm run check`, `npm run build`, then `npx playwright test tests/png-to-jpg.spec.ts tests/image-tools.spec.ts tests/pdf-tools.spec.ts tests/catalog.spec.ts tests/advanced-pdf.spec.ts tests/document-conversions.spec.ts tests/ui-smallpdf-layout.spec.ts`.

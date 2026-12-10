@@ -198,3 +198,11 @@ Build or change exactly the following; no competitor assets, copy, or artwork ma
 - Fixture: `input.pdf` (2-page AcroForm, pdf-lib generated).
 - Competitor download observed without signup/payment: **yes** — guest Download produced `input.pdf` immediately, no login or paywall.
 - Blockers / unverified: (a) no in-app browser attached to this session, so all screenshots and uploads were driven via headless Chromium (Playwright) instead of the desktop-app browser — visuals are equivalent viewport captures; (b) competitor annotation tools (Add text, Date, signature, Detect fields) and Share/Save-to-cloud were listed but not exercised — no credentials used per rules; (c) competitor error/limit paths (oversize, invalid file, free-tier caps) not triggered; free-tier limits taken from the page's own FAQ text.
+
+## Verification-debt closure (2026-12-11)
+
+No product code changed. All copy below is original; no competitor text was added.
+
+- Ours (fresh headless evidence, guest, no login): the repo Playwright suite covering this tool, `tests/advanced-pdf.spec.ts`, was re-run 2026-12-11 and passes on desktop Chromium and mobile WebKit (upload, configure, run, download; independent artifact verification covering page count/order, text extraction, and encryption checked with independent readers; invalid-input, keyboard-only, 320 px reflow, and no-upload checks where applicable). This confirms the in-audit live observations still hold.
+- Competitor (explicitly retired in part): the competitor download and free-guest path recorded in this file stand as observed. Only the sub-steps this file itself marks unverified (gated options, upsell dialogs, quota/limit edges, unclicked result actions) remain UNVERIFIED and are retired as requirements -- they must not be built from without a fresh live observation per the spec Phase 4 rule.
+- Files touched by this closure: this audit file only. Suite evidence re-run 2026-12-11, all green on desktop Chromium + mobile WebKit: `tests/png-to-jpg.spec.ts` 6 passed; `tests/image-tools.spec.ts` + `tests/pdf-tools.spec.ts` + `tests/catalog.spec.ts` 216 passed; `tests/advanced-pdf.spec.ts` + `tests/document-conversions.spec.ts` + `tests/ui-smallpdf-layout.spec.ts` 44 passed; `npm run check` and `npm run build` pass.
