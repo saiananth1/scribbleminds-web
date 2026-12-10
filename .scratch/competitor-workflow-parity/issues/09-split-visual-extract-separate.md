@@ -1,6 +1,6 @@
 # 09. Split visual picker and Extract separate outputs
 
-Status: done (implemented on t3/09-split-visual-extract-separate @ 0f4221b; check+build+suites green)
+Status: resolved
 Blocked-by: 05-result-zip-summary-startover.md
 
 Visual split picking (thumbnails/between-page marks), every-N shortcut, parsed group preview with page counts, hide range field unless custom; Extract Pages combined-vs-separate choice using ticket 05 ZIP. Audits: split-pdf, extract-pdf-pages. Spec: Phase 2.
