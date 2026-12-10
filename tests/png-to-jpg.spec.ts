@@ -9,8 +9,6 @@ test('a guest downloads a JPEG with the original dimensions and a white backgrou
   const binaryRequests: string[] = [];
   await page.goto('/image-tools/png-to-jpg/');
   await expect(page).toHaveTitle('Convert PNG to JPG | Scribbleminds');
-  await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
-  await expect(page.getByText('Transparent areas become white.')).toBeVisible();
 
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const origin = new URL(page.url()).origin;
@@ -31,6 +29,9 @@ test('a guest downloads a JPEG with the original dimensions and a white backgrou
   const picker = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Choose PNG' }).click();
   await (await picker).setFiles(fixture);
+  await expect(page.locator('[data-generic-workspace]')).toBeVisible();
+  await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
+  await expect(page.getByText('Transparent areas become white.')).toBeVisible();
   await page.getByRole('button', { name: 'Convert PNG to JPG' }).click();
   const downloadLink = page.getByRole('link', { name: 'Download JPG' });
   await expect(page.getByRole('status')).toHaveText('Your JPG is ready to download.');

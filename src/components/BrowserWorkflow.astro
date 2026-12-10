@@ -80,26 +80,43 @@ const config = {
           </div>
           <aside class="converter-panel">
             <h3><Icon name="zap" size={20} /> {copy.action}</h3>
-            <div data-generic-options-slot></div>
+            {(fields.length > 0 || tool.imagePreview) && (
+              <div class:list={['tool-hero-options', { 'with-preview': tool.imagePreview }]}>
+                {fields.length > 0 && (
+                  <fieldset class="settings">
+                    <legend>{text.outputOptions}</legend>
+                    <div class="settings-grid">
+                      {fields.map((field) => <ToolField field={field} copy={copy.fields![field.id]} />)}
+                    </div>
+                  </fieldset>
+                )}
+                {tool.imagePreview && <ImagePreview variant={tool.imagePreview} locale={locale} />}
+              </div>
+            )}
             <div class="converter-panel-actions">
-              <div data-generic-panel-slot></div>
+              <div class="tool-workflow-panel">
+                <div class="workspace-meta">
+                  <p class="local-note"><Icon name="lock" size={18} />{copy.processingNote}</p>
+                  {copy.limitations.length > 0 && (
+                    <ul class="limitations">{copy.limitations.map((limit) => <li>{limit}</li>)}</ul>
+                  )}
+                  <div class="action-row">
+                    <button class="button" type="submit" data-run disabled>{copy.action}</button>
+                  </div>
+                  <p class="status" data-status role="status" aria-atomic="true"></p>
+                  <div class="form-error" data-error-summary tabindex="-1">
+                    <p data-error role="alert"></p>
+                    <ul data-error-links hidden></ul>
+                  </div>
+                </div>
+              </div>
             </div>
           </aside>
         </div>
-        <div data-generic-results-slot></div>
-      </div>
-    )}
-    {(fields.length > 0 || tool.imagePreview) && (
-      <div class:list={['tool-hero-options', { 'with-preview': tool.imagePreview }]}>
-        {fields.length > 0 && (
-          <fieldset class="settings">
-            <legend>{text.outputOptions}</legend>
-            <div class="settings-grid">
-              {fields.map((field) => <ToolField field={field} copy={copy.fields![field.id]} />)}
-            </div>
-          </fieldset>
-        )}
-        {tool.imagePreview && <ImagePreview variant={tool.imagePreview} locale={locale} />}
+        <section class="results" data-results aria-labelledby="result-title" hidden>
+          <h2 id="result-title">{text.result}</h2>
+          <ul data-result-list></ul>
+        </section>
       </div>
     )}
     {converterWorkspace && pdfOutput && paperSize && (
@@ -164,33 +181,23 @@ const config = {
             </div>
           </aside>
         </div>
+        <section class="results" data-results aria-labelledby="result-title" hidden>
+          <h2 id="result-title">{text.result}</h2>
+          <ul data-result-list></ul>
+        </section>
+      </div>
+    )}
+    {converterWorkspace && fields.length > 0 && (
+      <div hidden>
+        <fieldset class="settings">
+          <legend>{text.outputOptions}</legend>
+          <div class="settings-grid">
+            {fields.map((field) => <ToolField field={field} copy={copy.fields![field.id]} />)}
+          </div>
+        </fieldset>
       </div>
     )}
     <slot name="after-hero" />
-    <div class:list={['tool-workflow-panel', { 'landing-run': !converterWorkspace }]}>
-      <div class="workspace-meta">
-        <p class="local-note"><Icon name="lock" size={18} />{copy.processingNote}</p>
-        {copy.limitations.length > 0 && (
-          <ul class="limitations">{copy.limitations.map((limit) => <li>{limit}</li>)}</ul>
-        )}
-        {!converterWorkspace && (
-          <>
-            <div class="action-row">
-              <button class="button" type="submit" data-run disabled>{copy.action}</button>
-            </div>
-            <p class="status" data-status role="status" aria-atomic="true"></p>
-            <div class="form-error" data-error-summary tabindex="-1">
-              <p data-error role="alert"></p>
-              <ul data-error-links hidden></ul>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
-    <section class="results" data-results aria-labelledby="result-title" hidden>
-      <h2 id="result-title">{text.result}</h2>
-      <ul data-result-list></ul>
-    </section>
   </form>
   <ShareResultDialog />
 </section>

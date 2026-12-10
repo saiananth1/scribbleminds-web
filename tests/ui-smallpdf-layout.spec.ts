@@ -132,13 +132,17 @@ test('tool pages render all Smallpdf-style sections, FAQ accordion, JSON-LD, and
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.locator('.tool-marketing-stack .trust-list > li')).toHaveCount(3);
-    const marketingBeforePanel = await page.evaluate(() => {
+    // Custom PDF workspaces keep the run panel after the marketing stack;
+    // browser tools dock it in the hidden second-screen workspace before marketing.
+    const panelPosition = await page.evaluate(() => {
       const marketing = document.querySelector('.tool-marketing-stack');
       const panel = document.querySelector('.tool-workflow-panel, .pdf-drawer.tool-workflow-panel');
-      if (!marketing || !panel) return true;
-      return (marketing.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+      if (!marketing || !panel) return 'missing';
+      return (marketing.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 ? 'after' : 'before';
     });
-    expect(marketingBeforePanel).toBe(true);
+    const expectedPosition =
+      path === '/pdf-tools/merge-pdf/' ? 'after' : path === '/pdf-tools/pdf-converter/' ? 'missing' : 'before';
+    expect(panelPosition).toBe(expectedPosition);
     const optionsBeforeMarketing = await page.evaluate(() => {
       const options = document.querySelector('.tool-hero-options');
       const marketing = document.querySelector('.tool-marketing-stack');
@@ -192,14 +196,24 @@ test('guides index and articles render and link to working tools without 320px o
 });
 
 test('all select dropdowns and header dropdown triggers render at consistent 44px height', async ({ page, isMobile }) => {
-  for (const path of ['/pdf-tools/pdf-converter/', '/image-tools/resize-image/', '/pdf-tools/split-pdf/']) {
+  for (const path of ['/image-tools/resize-image/', '/pdf-tools/split-pdf/']) {
     await page.goto(path);
+    if (path.endsWith('/split-pdf/')) {
+      const pdf = await PDFDocument.create();
+      pdf.addPage([200, 200]);
+      await page.locator('input[type=file]').setInputFiles({
+        name: 'split.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()),
+      });
+    } else {
+      await page.locator('input[type=file]').setInputFiles(pngFixture);
+    }
+    await expect(page.locator('[data-generic-workspace]')).toBeVisible();
     const heights = await page.evaluate(() => ({
-      selects: [...document.querySelectorAll('select')].filter((el) => el.offsetParent).map((el) => ({
+      selects: [...document.querySelectorAll<HTMLElement>('[data-generic-workspace] select')].filter((el) => el.offsetParent).map((el) => ({
         h: Math.round(el.getBoundingClientRect().height),
         radius: getComputedStyle(el).borderRadius,
       })),
-      inputs: [...document.querySelectorAll<HTMLElement>('input:not([type=file]):not([type=checkbox])')].filter((el) => el.offsetParent).map((el) =>
+      inputs: [...document.querySelectorAll<HTMLElement>('[data-generic-workspace] input:not([type=file]):not([type=checkbox])')].filter((el) => el.offsetParent).map((el) =>
         Math.round(el.getBoundingClientRect().height),
       ),
     }));

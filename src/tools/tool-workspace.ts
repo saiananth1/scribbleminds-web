@@ -75,20 +75,6 @@ export function releaseFilePreview(stage: HTMLElement) {
   clearPreview(stage);
 }
 
-type Docked = { node: HTMLElement; parent: ParentNode; next: Node | null };
-let docked: Docked[] = [];
-
-function dock(node: HTMLElement | null, slot: HTMLElement | null) {
-  if (!node || !slot || node.parentNode === slot) return;
-  docked.push({ node, parent: node.parentNode!, next: node.nextSibling });
-  slot.append(node);
-}
-
-function undockAll() {
-  for (const entry of docked.reverse()) entry.parent.insertBefore(entry.node, entry.next);
-  docked = [];
-}
-
 export function showGenericWorkspace(form: HTMLFormElement, files: readonly File[]) {
   const shell = form.querySelector<HTMLElement>('[data-generic-workspace]');
   const stage = form.querySelector<HTMLElement>('[data-generic-preview]');
@@ -96,19 +82,6 @@ export function showGenericWorkspace(form: HTMLFormElement, files: readonly File
   const title = form.querySelector<HTMLElement>('[data-generic-title]');
   if (!shell || !stage || !meta || !files.length) return;
   const locale = (JSON.parse(form.dataset.browserTool!) as { locale: Locale }).locale;
-
-  dock(
-    form.querySelector<HTMLElement>(':scope > .tool-hero-options'),
-    shell.querySelector<HTMLElement>('[data-generic-options-slot]'),
-  );
-  dock(
-    form.querySelector<HTMLElement>(':scope > .tool-workflow-panel'),
-    shell.querySelector<HTMLElement>('[data-generic-panel-slot]'),
-  );
-  dock(
-    form.querySelector<HTMLElement>(':scope > .results'),
-    shell.querySelector<HTMLElement>('[data-generic-results-slot]'),
-  );
 
   shell.hidden = false;
   document.body.classList.add('tool-workspace-active');
@@ -120,10 +93,9 @@ export function hideGenericWorkspace(form: HTMLFormElement) {
   const shell = form.querySelector<HTMLElement>('[data-generic-workspace]');
   const stage = form.querySelector<HTMLElement>('[data-generic-preview]');
   if (!shell || !stage) return;
-  undockAll();
   shell.hidden = true;
   document.body.classList.remove('tool-workspace-active');
-  clearPreview(stage);
+  releaseFilePreview(stage);
 }
 
 export function attachGenericWorkspace(form: HTMLFormElement) {
