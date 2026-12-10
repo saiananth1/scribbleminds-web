@@ -65,6 +65,12 @@ test('a guest splits a PDF and downloads every part as one ZIP with a summary an
   await expect(links).toHaveCount(4);
   // Result summary states completion, file count and total size.
   await expect(page.getByText(/Done.*4 files/i).first()).toBeVisible();
+  // Converted state is marked; re-running unchanged announces currency instead.
+  const run = page.getByRole('button', { name: 'Split PDF' });
+  await expect(run).toHaveAttribute('data-converted', 'true');
+  await run.click();
+  await expect(page.getByText(/results are current/i)).toBeVisible();
+  await expect(links).toHaveCount(4);
   // Download-all bundles every part with identical bytes to the individual downloads.
   const zip = await download(page, page.getByRole('button', { name: /Download all.*zip/i }));
   expect(zip.name).toMatch(/\.zip$/);

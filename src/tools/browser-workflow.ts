@@ -166,7 +166,7 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     resultsReady = false;
     lastOutputs = [];
     lastInputs = [];
-    run.removeAttribute('aria-disabled');
+    run.removeAttribute('data-converted');
     status.textContent = '';
   }
 
@@ -200,8 +200,6 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     run.disabled = busy;
     form.setAttribute('aria-busy', String(busy));
     if (idleRunLabel) run.textContent = busy ? text.processing : idleRunLabel;
-    if (busy) run.setAttribute('aria-disabled', 'true');
-    else if (!resultsReady) run.removeAttribute('aria-disabled');
   }
 
   function totalWith(group: (typeof fileGroups)[number], files: readonly File[]) {
@@ -370,7 +368,7 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     resetRow.hidden = false;
     result.hidden = false;
     resultsReady = true;
-    run.setAttribute('aria-disabled', 'true');
+    run.setAttribute('data-converted', 'true');
     status.textContent = config.success;
   }
 

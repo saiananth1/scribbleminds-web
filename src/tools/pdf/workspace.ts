@@ -142,7 +142,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
     resetRow.hidden = true;
     resultsReady = false;
     lastArtifacts = [];
-    run.removeAttribute('aria-disabled');
+    run.removeAttribute('data-converted');
   }
 
   function showResults(artifacts: readonly ToolResult[]) {
@@ -209,7 +209,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
     resetRow.hidden = false;
     results.hidden = false;
     resultsReady = true;
-    run.setAttribute('aria-disabled', 'true');
+    run.setAttribute('data-converted', 'true');
   }
 
   function readMargins(): CropMargins {
