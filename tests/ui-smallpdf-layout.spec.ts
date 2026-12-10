@@ -96,6 +96,37 @@ test('PDF Converter opens Smallpdf-style workspace after upload', async ({ page 
   await expect(page.locator('select[name="pdf-output"]')).toHaveValue('png');
 });
 
+test('image tools open a separate workspace screen after upload', async ({ page }) => {
+  await page.goto('/image-tools/png-to-jpg/');
+  await expect(page.locator('.tool-marketing-stack')).toBeVisible();
+  await expect(page.locator('[data-generic-workspace]')).toBeHidden();
+
+  await page.locator('input[type=file]').setInputFiles(pngFixture);
+  await expect(page.locator('[data-generic-workspace]')).toBeVisible();
+  await expect(page.locator('[data-generic-meta]')).toContainText('red-and-transparent.png');
+  await expect(page.locator('[data-generic-preview] img')).toBeVisible();
+  await expect(page.locator('body')).toHaveClass(/tool-workspace-active/);
+  await expect(page.locator('.tool-marketing-stack')).toBeHidden();
+  await expect(page.locator('.tool-hero-shell .hero-controls')).toBeHidden();
+
+  const dl = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Convert PNG to JPG', exact: true }).click();
+  await page.getByRole('link', { name: 'Download JPG red-and-transparent.jpg' }).click();
+  await readFile((await (await dl).path())!);
+
+  await page.getByRole('button', { name: 'Choose another file' }).click();
+  await expect(page.locator('[data-generic-workspace]')).toBeHidden();
+  await expect(page.locator('.tool-marketing-stack')).toBeVisible();
+  await expect(page.locator('body')).not.toHaveClass(/tool-workspace-active/);
+});
+
+test('tool page options move into the workspace screen after upload', async ({ page }) => {
+  await page.goto('/image-tools/compress-image/');
+  await page.locator('input[type=file]').setInputFiles(pngFixture);
+  await expect(page.locator('[data-generic-workspace]')).toBeVisible();
+  await expect(page.locator('[data-generic-workspace] [data-option] input').first()).toBeVisible();
+});
+
 test('tool pages render all Smallpdf-style sections, FAQ accordion, JSON-LD, and tool directory', async ({ page, isMobile }) => {
   for (const path of ['/pdf-tools/pdf-converter/', '/pdf-tools/merge-pdf/', '/image-tools/png-to-jpg/', '/image-tools/compress-image/']) {
     await page.goto(path);

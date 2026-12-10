@@ -64,6 +64,31 @@ const config = {
         <p class="total-hint">{text.totalLimit(fileSize(maxTotalBytes, locale))}</p>
       )}
     </fieldset>
+    {!converterWorkspace && (
+      <div class="converter-workspace" data-generic-workspace hidden>
+        <div class="converter-workspace-top">
+          <button type="button" class="converter-reset" data-generic-reset>
+            <Icon name="rotate" size={18} />
+            Choose another file
+          </button>
+          <h2 tabindex="-1" data-generic-title>{copy.title}</h2>
+        </div>
+        <div class="converter-workspace-grid">
+          <div class="converter-preview">
+            <div class="converter-preview-stage" data-generic-preview></div>
+            <p class="converter-preview-meta" data-generic-meta></p>
+          </div>
+          <aside class="converter-panel">
+            <h3><Icon name="zap" size={20} /> {copy.action}</h3>
+            <div data-generic-options-slot></div>
+            <div class="converter-panel-actions">
+              <div data-generic-panel-slot></div>
+            </div>
+          </aside>
+        </div>
+        <div data-generic-results-slot></div>
+      </div>
+    )}
     {(fields.length > 0 || tool.imagePreview) && (
       <div class:list={['tool-hero-options', { 'with-preview': tool.imagePreview }]}>
         {fields.length > 0 && (
@@ -172,9 +197,11 @@ const config = {
 <script>
   import { attachBrowserWorkflow } from '../tools/browser-workflow';
   import { attachConverterWorkspace } from '../tools/converter-workspace';
+  import { attachGenericWorkspace } from '../tools/tool-workspace';
   document.querySelectorAll<HTMLFormElement>('form[data-browser-tool]').forEach((form) => {
     attachBrowserWorkflow(form);
     if (form.hasAttribute('data-converter-workspace')) attachConverterWorkspace(form);
+    else attachGenericWorkspace(form);
   });
 </script>
 <style>

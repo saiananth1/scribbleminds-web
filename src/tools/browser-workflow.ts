@@ -181,6 +181,12 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
         if (files.length) void showConverterWorkspace(form, files[0]);
         else hideConverterWorkspace(form);
       });
+    } else {
+      void import('./tool-workspace').then(({ hideGenericWorkspace, showGenericWorkspace }) => {
+        const populated = fileGroups.find((item) => item.files.length);
+        if (populated) showGenericWorkspace(form, populated.files);
+        else hideGenericWorkspace(form);
+      });
     }
   }
 

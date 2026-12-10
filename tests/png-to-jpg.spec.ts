@@ -68,6 +68,7 @@ test('a guest can replace an unsupported or broken file and retry', async ({ pag
   await expect(run).toBeEnabled();
 
   picker = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose another file' }).click();
   await choose.click();
   await (await picker).setFiles(fixture);
   await run.click();

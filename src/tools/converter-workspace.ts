@@ -1,23 +1,5 @@
-import { fileSize, messages, type Locale } from '../i18n';
-import { openLocalPdf } from './pdf/local-pdf';
-
-type PreviewSession = { release(): void };
-
-let activePreview: PreviewSession | undefined;
-
-function clearPreview(stage: HTMLElement) {
-  activePreview?.release();
-  activePreview = undefined;
-  stage.replaceChildren();
-}
-
-function isPdf(file: File) {
-  return file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-}
-
-function isImage(file: File) {
-  return file.type.startsWith('image/');
-}
+import type { Locale } from '../i18n';
+import { renderFilePreview, releaseFilePreview } from './tool-workspace';
 
 function pickSelect(form: HTMLFormElement, name: string) {
   return form.querySelector<HTMLSelectElement>(`select[name="${name}"]`);
@@ -37,60 +19,25 @@ export async function showConverterWorkspace(form: HTMLFormElement, file: File) 
   if (!shell || !stage || !meta) return;
 
   const locale = (JSON.parse(form.dataset.browserTool!) as { locale: Locale }).locale;
-  const text = messages(locale).tool;
 
   shell.hidden = false;
   document.body.classList.add('tool-workspace-active');
 
-  meta.textContent = `${file.name} (${fileSize(file.size, locale)})`;
-  clearPreview(stage);
-
   const panelPdf = shell.querySelector<HTMLElement>('[data-panel="pdf"]');
   const panelImage = shell.querySelector<HTMLElement>('[data-panel="image"]');
   const panelDoc = shell.querySelector<HTMLElement>('[data-panel="document"]');
-  panelPdf?.toggleAttribute('hidden', !isPdf(file));
-  panelImage?.toggleAttribute('hidden', !isImage(file));
-  panelDoc?.toggleAttribute('hidden', isPdf(file) || isImage(file));
+  const isPdfFile = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+  const isImageFile = file.type.startsWith('image/');
+  panelPdf?.toggleAttribute('hidden', !isPdfFile);
+  panelImage?.toggleAttribute('hidden', !isImageFile);
+  panelDoc?.toggleAttribute('hidden', isPdfFile || isImageFile);
 
   const pdfOutput = pickSelect(form, 'pdf-output');
   const paperSize = pickSelect(form, 'paper-size');
   if (panelPdf) syncTiles(panelPdf, pdfOutput);
   if (panelImage) syncTiles(panelImage, paperSize);
 
-  if (isPdf(file)) {
-    try {
-      const pdf = await openLocalPdf(file, { maxPages: 30 });
-      const rendered = await pdf.renderPage(1, { scale: 1.25, maxSide: 720, maxPixels: 2_500_000 });
-      activePreview = {
-        release() {
-          rendered.release();
-          void pdf.close();
-        },
-      };
-      stage.append(rendered.canvas);
-    } catch {
-      const placeholder = document.createElement('div');
-      placeholder.className = 'converter-preview-placeholder';
-      placeholder.textContent = 'Preview unavailable. You can still convert this PDF.';
-      stage.append(placeholder);
-    }
-    return;
-  }
-
-  if (isImage(file)) {
-    const url = URL.createObjectURL(file);
-    activePreview = { release: () => URL.revokeObjectURL(url) };
-    const image = document.createElement('img');
-    image.src = url;
-    image.alt = text.selectedCount(1);
-    stage.append(image);
-    return;
-  }
-
-  const placeholder = document.createElement('div');
-  placeholder.className = 'converter-preview-placeholder';
-  placeholder.innerHTML = `<strong>${file.name}</strong><span>Ready to convert to PDF on this device.</span>`;
-  stage.append(placeholder);
+  await renderFilePreview(stage, meta, [file], locale);
 }
 
 export function hideConverterWorkspace(form: HTMLFormElement) {
@@ -99,7 +46,7 @@ export function hideConverterWorkspace(form: HTMLFormElement) {
   if (!shell || !stage) return;
   shell.hidden = true;
   document.body.classList.remove('tool-workspace-active');
-  clearPreview(stage);
+  releaseFilePreview(stage);
 }
 
 export function attachConverterWorkspace(form: HTMLFormElement) {
