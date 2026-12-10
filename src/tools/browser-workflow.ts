@@ -3,6 +3,7 @@ import { loadProcessor } from './processor-loader';
 import { hideGenericWorkspace, renderFilePreview, showGenericWorkspace } from './tool-workspace';
 import { canShareResult, openShareResult } from '../sharing/share-client';
 import { ToolError, type FieldValue, type FileGroup, type ToolResult } from './types';
+import { describeGroup, pageNumbers } from './pdf/page-ranges';
 import { createZipArchive, zipFilename } from './zip';
 import { fileStem, summarizeResults } from './result-summary';
 
@@ -133,6 +134,20 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
   const idleRunLabel = run.textContent;
   const options = [...form.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-option] input, [data-option] select')];
 
+  const splitAssist = config.slug === 'split-pdf' ? form.querySelector<HTMLElement>('[data-split-assist]') : undefined;
+  const modeSelect = splitAssist ? form.querySelector<HTMLSelectElement>('[name="mode"]') : undefined;
+  const rangesInput = splitAssist ? form.querySelector<HTMLInputElement>('[name="ranges"]') : undefined;
+  const perInput = splitAssist ? form.querySelector<HTMLInputElement>('[name="per"]') : undefined;
+  const splitPreview = splitAssist?.querySelector<HTMLElement>('[data-split-preview]');
+  const splitBreaks = splitAssist?.querySelector<HTMLElement>('[data-split-breaks]');
+  const splitBreaksNote = splitAssist?.querySelector<HTMLElement>('[data-split-breaks-note]');
+  const rangesOption = rangesInput?.closest<HTMLElement>('[data-option]');
+  const perOption = perInput?.closest<HTMLElement>('[data-option]');
+  let splitPageCount = 0;
+  let splitBreaksState: boolean[] = [];
+  let splitGeneration = 0;
+  let splitSyncing = false;
+
   const fileGroups = config.groups.map((schema) => {
     const root = form.querySelector<HTMLFieldSetElement>(`[data-group="${schema.id}"]`)!;
     return {
@@ -249,6 +264,23 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
       if (populated) showGenericWorkspace(form, populated.files);
       else hideGenericWorkspace(form);
     }
+    if (splitAssist) {
+      splitGeneration += 1;
+      splitPageCount = 0;
+      splitBreaksState = [];
+      if (splitPreview) {
+        splitPreview.textContent = '';
+        splitPreview.removeAttribute('data-error');
+      }
+      if (files.length) {
+        splitAssist.hidden = false;
+        updateSplitUI();
+        void refreshSplitCount(files[0]);
+      } else {
+        splitAssist.hidden = true;
+        updateSplitUI();
+      }
+    }
   }
 
   function markOption(control: HTMLInputElement | HTMLSelectElement, message: string) {
@@ -257,6 +289,156 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     inline.textContent = message;
     if (message) control.setAttribute('aria-invalid', 'true');
     else control.removeAttribute('aria-invalid');
+  }
+
+  function splitGroupsFor(mode: string, raw: string, perValue: string, count: number): { groups: number[][]; error?: string } {
+    if (mode === 'every-n') {
+      const per = Math.floor(Number(perValue));
+      if (!Number.isSafeInteger(per) || per < 1) {
+        return { groups: [], error: 'Enter pages per file as a whole number of 1 or more.' };
+      }
+      const step = Math.min(per, count);
+      const groups: number[][] = [];
+      for (let first = 1; first <= count; first += step) {
+        groups.push(Array.from({ length: Math.min(step, count - first + 1) }, (_, offset) => first + offset));
+      }
+      return { groups };
+    }
+    if (mode !== 'ranges') {
+      return { groups: Array.from({ length: count }, (_, index) => [index + 1]) };
+    }
+    if (!raw.trim()) return { groups: [] };
+    try {
+      return { groups: raw.split(';').map((group) => pageNumbers(group, count)) };
+    } catch (cause) {
+      return { groups: [], error: cause instanceof ToolError ? cause.message : text.failed };
+    }
+  }
+
+  function splitBreaksToRanges(): string {
+    const groups: number[][] = [];
+    let start = 1;
+    for (const [index, pressed] of splitBreaksState.entries()) {
+      if (pressed) {
+        groups.push(Array.from({ length: index + 2 - start }, (_, offset) => start + offset));
+        start = index + 2;
+      }
+    }
+    groups.push(Array.from({ length: splitPageCount - start + 1 }, (_, offset) => start + offset));
+    return groups.map((group) => (group.length === 1 ? String(group[0]) : `${group[0]}–${group[group.length - 1]}`)).join('; ');
+  }
+
+  function paintSplitBreaks() {
+    if (!splitBreaks || !modeSelect || !rangesInput) return;
+    splitBreaks.replaceChildren(...splitBreaksState.map((pressed, index) => {
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'button secondary';
+      toggle.textContent = `${pressed ? '✓ ' : ''}Break after page ${index + 1}`;
+      toggle.setAttribute('aria-pressed', String(pressed));
+      toggle.setAttribute('aria-label', `Break after page ${index + 1}`);
+      toggle.addEventListener('click', () => {
+        splitBreaksState[index] = !splitBreaksState[index];
+        splitSyncing = true;
+        modeSelect.value = 'ranges';
+        rangesInput.value = splitBreaksToRanges();
+        splitSyncing = false;
+        paintSplitBreaks();
+        updateSplitUI();
+      });
+      return toggle;
+    }));
+  }
+
+  function renderSplitBreaks() {
+    if (!splitBreaks || !splitBreaksNote) return;
+    splitBreaks.replaceChildren();
+    splitBreaksNote.hidden = true;
+    if (!splitPageCount) {
+      splitBreaksNote.textContent = 'Preview unavailable. You can still process this file.';
+      splitBreaksNote.hidden = false;
+      return;
+    }
+    if (splitPageCount < 2) {
+      splitBreaksNote.textContent = 'This file has 1 page.';
+      splitBreaksNote.hidden = false;
+      return;
+    }
+    if (splitPageCount > 30) {
+      splitBreaksNote.textContent = 'This PDF has more than 30 previewed pages — type custom ranges instead.';
+      splitBreaksNote.hidden = false;
+      return;
+    }
+    splitBreaksState = Array.from({ length: splitPageCount - 1 }, () => false);
+    paintSplitBreaks();
+  }
+
+  function updateSplitUI() {
+    if (!splitAssist || !modeSelect || !rangesInput || !perInput || !splitPreview) return;
+    const mode = modeSelect.value;
+    if (rangesOption) rangesOption.hidden = mode !== 'ranges';
+    if (perOption) perOption.hidden = mode !== 'every-n';
+    splitPreview.removeAttribute('data-error');
+    if (!splitPageCount) {
+      splitPreview.textContent = '';
+      return;
+    }
+    const { groups, error } = splitGroupsFor(mode, rangesInput.value, perInput.value, splitPageCount);
+    if (error) {
+      splitPreview.textContent = error;
+      splitPreview.setAttribute('data-error', '');
+      markOption(mode === 'ranges' ? rangesInput : perInput, error);
+      if (mode !== 'ranges') markOption(rangesInput, '');
+      if (mode !== 'every-n') markOption(perInput, '');
+      return;
+    }
+    markOption(rangesInput, '');
+    markOption(perInput, '');
+    if (!groups.length) {
+      splitPreview.textContent = 'Enter ranges like 1–3; 6 to preview each output file.';
+      return;
+    }
+    const shown = groups.slice(0, 6).map((numbers, index) => `File ${index + 1}: ${describeGroup(numbers)}`);
+    const rest = groups.length > 6 ? ` … and ${groups.length - 6} more` : '';
+    const total = `${groups.length} ${groups.length === 1 ? 'file' : 'files'}`;
+    splitPreview.textContent = `Outputs: ${total} — ${shown.join(' · ')}${rest}`;
+  }
+
+  async function refreshSplitCount(file: File) {
+    const generation = ++splitGeneration;
+    try {
+      const { openLocalPdf } = await import('./pdf/local-pdf');
+      const doc = await openLocalPdf(file);
+      try {
+        if (generation !== splitGeneration) return;
+        splitPageCount = doc.pageCount;
+      } finally {
+        await doc.close().catch(() => {});
+      }
+    } catch {
+      if (generation !== splitGeneration) return;
+      splitPageCount = 0;
+    }
+    if (generation !== splitGeneration) return;
+    renderSplitBreaks();
+    updateSplitUI();
+  }
+
+  if (splitAssist && modeSelect && rangesInput && perInput) {
+    for (const control of [modeSelect, rangesInput, perInput]) {
+      control.addEventListener('input', () => {
+        if (!splitSyncing) {
+          if (control === rangesInput || (control === modeSelect && modeSelect.value !== 'ranges')) {
+            if (splitBreaksState.some(Boolean)) {
+              splitBreaksState = splitBreaksState.map(() => false);
+              paintSplitBreaks();
+            }
+          }
+        }
+        updateSplitUI();
+      });
+    }
+    updateSplitUI();
   }
 
   function renderResults(outputs: readonly ToolResult[]) {

@@ -14,3 +14,21 @@ export function pageNumbers(raw: string, total: number): number[] {
   }
   return [...pages];
 }
+
+/** Compact page-range context such as "Pages 5, 7–9 · 4 pages" or "Page 3 · 1 page". */
+export function describeGroup(numbers: readonly number[]): string {
+  const ranges: string[] = [];
+  let first = numbers[0];
+  let last = numbers[0];
+  for (const page of numbers.slice(1)) {
+    if (page === last + 1) {
+      last = page;
+    } else {
+      ranges.push(first === last ? String(first) : `${first}–${last}`);
+      first = last = page;
+    }
+  }
+  ranges.push(first === last ? String(first) : `${first}–${last}`);
+  const label = numbers.length === 1 ? `Page ${ranges[0]}` : `Pages ${ranges.join(', ')}`;
+  return `${label} · ${numbers.length} ${numbers.length === 1 ? 'page' : 'pages'}`;
+}

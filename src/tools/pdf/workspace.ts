@@ -75,6 +75,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
   results.append(resetRow);
   let resultsReady = false;
   let lastArtifacts: ToolResult[] = [];
+  let separateOutput = false;
   const original = root.querySelector<HTMLAnchorElement>('[data-original]');
   const cropMask = root.querySelector<HTMLElement>('[data-crop-mask]');
   const cropShade = root.querySelector<HTMLElement>('[data-crop-shade]');
@@ -91,6 +92,38 @@ export function attachPdfWorkspace(root: HTMLElement) {
   const marginInputs = root.querySelectorAll<HTMLInputElement>('[data-margin]');
   const selectAll = root.querySelector<HTMLButtonElement>('[data-select-all]');
   const selectNone = root.querySelector<HTMLButtonElement>('[data-select-none]');
+  if (mode === 'extract') {
+    const outputFieldset = document.createElement('fieldset');
+    outputFieldset.className = 'pdf-output-mode';
+    outputFieldset.setAttribute('data-output-mode', '');
+    const legend = document.createElement('legend');
+    legend.textContent = 'Output files';
+    const help = document.createElement('p');
+    help.className = 'pdf-hint';
+    help.textContent = 'Separate files are named after their page number and download together.';
+    const combinedLabel = document.createElement('label');
+    combinedLabel.className = 'pdf-radio';
+    const combined = document.createElement('input');
+    combined.type = 'radio';
+    combined.name = 'pdf-output-mode';
+    combined.value = 'combined';
+    combined.checked = true;
+    combinedLabel.append(combined, 'One PDF with all chosen pages');
+    const separateLabel = document.createElement('label');
+    separateLabel.className = 'pdf-radio';
+    const separate = document.createElement('input');
+    separate.type = 'radio';
+    separate.name = 'pdf-output-mode';
+    separate.value = 'separate';
+    separateLabel.append(separate, 'Separate PDF for each chosen page');
+    outputFieldset.append(legend, combinedLabel, separateLabel, help);
+    outputFieldset.addEventListener('change', () => {
+      separateOutput = separate.checked;
+      afterChange();
+    });
+    const toolbar = run.closest('.pdf-studio-toolbar');
+    (toolbar ?? run.closest('.pdf-actions'))?.before(outputFieldset);
+  }
   const rotateButtons = root.querySelectorAll<HTMLButtonElement>('[data-rotate]');
   const reupload = root.querySelector<HTMLButtonElement>('[data-pdf-reupload]');
   const appMode = root.hasAttribute('data-app-mode') || document.body.classList.contains('app-shell');
@@ -848,7 +881,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
         const cropSnapshot = mode === 'crop'
           ? { count: pages.filter((entry) => entry.checked).length, margins: readMargins() }
           : undefined;
-        artifacts = await editPdf(files[0], mode, pages, readMargins(), current.signal);
+        artifacts = await editPdf(files[0], mode, pages, readMargins(), current.signal, separateOutput ? 'separate' : 'combined');
         if (cropSnapshot) {
           const applied = document.createElement('p');
           applied.className = 'pdf-hint';

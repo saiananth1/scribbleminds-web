@@ -10,15 +10,24 @@ const base = pdfForm('split-pdf', {
   limitations: [singlePdfLimits, unlockedNote, 'Create up to 30 output PDFs and 80 MB of downloads per run.', copiesNote],
   instructions: [
     'Choose the document to split.',
-    'Select Every page, or select Custom ranges and enter each output separated by a semicolon.',
+    'Select Every page, Every N pages, or Custom ranges and describe each output file.',
     'Split the PDF and download the files you need.',
   ],
   fields: {
-    mode: { label: 'Split by', choices: { pages: 'Every page', ranges: 'Custom ranges' } },
+    mode: {
+      label: 'Split by',
+      choices: {
+        pages: 'Every page',
+        'every-n': 'Every N pages',
+        ranges: 'Custom ranges',
+      },
+    },
+    per: { label: 'Pages per file', hint: 'Break the PDF after every N pages. For example, 2 turns a 4-page PDF into two files.' },
     ranges: { label: 'Page ranges', hint: 'For custom ranges, enter 1–3; 6; 8–10. Each group becomes a separate PDF. Commas combine pages within a group.' },
   },
 }, [
-  { id: 'mode', kind: 'select', initial: 'pages', values: ['pages', 'ranges'] },
+  { id: 'mode', kind: 'select', initial: 'pages', values: ['pages', 'every-n', 'ranges'] },
+  { id: 'per', kind: 'number', initial: 2, min: 1, step: 1 },
   { id: 'ranges', kind: 'text', maxLength: 600 },
 ]);
 
