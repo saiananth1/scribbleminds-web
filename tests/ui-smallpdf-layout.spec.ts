@@ -451,8 +451,9 @@ test('all select dropdowns and header dropdown triggers render at consistent 44p
 
   await page.goto('/pdf-tools/images-to-pdf/');
   await page.locator('input[type=file]').first().setInputFiles(pngFixture);
-  const paperHeight = await page.locator('.pdf-paper select').evaluate((el) => Math.round(el.getBoundingClientRect().height));
-  expect(paperHeight).toBe(44);
+  const paperHeights = await page.locator('.pdf-paper select').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)));
+  expect(paperHeights.length).toBeGreaterThan(0);
+  for (const h of paperHeights) expect(h).toBe(44);
 
   if (!isMobile) {
     await page.locator('[data-tools-menu] > summary').click();

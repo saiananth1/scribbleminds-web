@@ -9,9 +9,9 @@ const base = pdfWorkspace('scan', {
   limitations: [
     imageLimits,
     'Camera access depends on your device and browser. If the camera is unavailable or produces HEIC, take or export a JPEG and choose it from your device.',
-    'Pages are photo images with a white background, up to 2,400 pixels per side and 5 megapixels after conversion. Automatic edge correction and searchable text are unavailable here. The PDF can be up to 80 MB.',
+    'Pages are photo images with a white background, up to 2,400 pixels per side and 5 megapixels after conversion. Automatic edge correction is unavailable here; for searchable text continue into Make PDF Searchable after saving. The PDF can be up to 80 MB.',
   ],
-  instructions: ['Use Camera for each paper page, or choose JPEG and PNG images already on your device.', 'Check orientation and order, and choose a paper size.', 'Save and download your scanned PDF.'],
+  instructions: ['Use Camera for each paper page, or choose JPEG and PNG images already on your device.', 'Check orientation and order, and choose a paper size.', 'Save and download your scanned PDF. The file downloads as scan.pdf; rename it after downloading to keep multiple scans apart.'],
 });
 
 export default {
@@ -67,10 +67,10 @@ export default {
         ],
         howToHeading: 'How to Scan Documents to PDF for Free',
         howToSteps: [
-          'Tap Use camera to photograph paper sheets with your device camera, or pick existing JPEG/PNG photos.',
+          'Tap Use camera to photograph paper sheets with your device camera, or pick existing JPEG/PNG photos. Adding finished photos without the camera? Images to PDF uses the same steps with Fit each image as the default.',
           'Preview every captured page, rotate sideways sheets 90°, and arrange pages in order.',
-          'Confirm your preferred Paper size (A4 by default, or switch to US Letter or Fit each image).',
-          'Click Save scanned PDF to generate the file locally and download or share outputs up to 10 MB.',
+          'Confirm your preferred Paper size (A4 by default, or switch to US Letter or Fit each image) plus orientation and Fit-page margins.',
+          'Click Save scanned PDF to generate the file locally and download (as scan.pdf) or share outputs up to 10 MB. Need searchable text or tighter borders? Continue with the finished scan into Make searchable, Crop, Rotate, or Compress next.',
         ],
         artworkVariant: 'convert-pdf',
         faqsHeading: 'Scan to PDF FAQs',
@@ -85,7 +85,7 @@ export default {
           },
           {
             question: 'Does Scan to PDF auto-crop edges or run OCR for searchable text?',
-            answer: 'No. It preserves your photos as crisp JPEG pages on a white sheet (capped at 2,400 px per side and 5 MP per page) without automatic perspective deskewing or optical character recognition. You can manually trim borders afterward with Crop PDF Pages.',
+            answer: 'No. It preserves your photos as crisp JPEG pages on a white sheet (capped at 2,400 px per side and 5 MP per page) without automatic perspective deskewing or optical character recognition. You can manually trim borders afterward with Crop PDF Pages, or continue with the finished scan into Make PDF Searchable.',
           },
           {
             question: 'How many scanned pages can I combine in one run?',

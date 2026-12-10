@@ -14,6 +14,7 @@ function extensionOf(name: string) {
 }
 
 const extensionToInputFormat: Record<string, InputFormat> = {
+  bmp: 'bmp',
   webp: 'webp',
   avif: 'avif',
   gif: 'gif',
@@ -28,6 +29,8 @@ const extensionToInputFormat: Record<string, InputFormat> = {
 };
 
 const mimeToInputFormat: Record<string, InputFormat> = {
+  'image/bmp': 'bmp',
+  'image/x-bmp': 'bmp',
   'image/webp': 'webp',
   'image/avif': 'avif',
   'image/gif': 'gif',
@@ -72,6 +75,10 @@ export async function process(job: ToolJob) {
 
   const rawPaper = job.fields['paper-size'];
   const paper: Paper = rawPaper === 'letter' || rawPaper === 'fit' ? rawPaper : 'a4';
+  const rawOrientation = job.fields['image-orientation'];
+  const orientation = rawOrientation === 'landscape' ? 'landscape' : 'portrait';
+  const rawMargin = job.fields['image-margin'];
+  const fitMargin = rawMargin === 'small' || rawMargin === 'large' ? rawMargin : 'none';
   const directImage = ext === 'jpg' || ext === 'jpeg' || ext === 'png' || type === 'image/jpeg' || type === 'image/png';
   let prepared = file;
   if (!directImage) {
@@ -81,6 +88,6 @@ export async function process(job: ToolJob) {
     const [converted] = await convertImage({ ...job, files: { image: [file] }, fields: {} });
     prepared = new File([converted.blob], converted.filename, { type: 'image/jpeg' });
   }
-  const [pdfResult] = await imagesToPdf([prepared], [0], paper, false, job.signal, () => {});
+  const [pdfResult] = await imagesToPdf([prepared], [0], paper, false, job.signal, () => {}, { fitMargin, orientation });
   return [{ ...pdfResult, filename: pdfFilename(file.name) }];
 }

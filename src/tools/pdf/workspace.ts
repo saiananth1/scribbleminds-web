@@ -6,7 +6,7 @@ import { continueHref, continueTargetsFor, type ContinueTarget } from '../contin
 import { fileStem, summarizeResults } from '../result-summary';
 import { pdfLimits } from './limits';
 import type { LocalPdf } from './local-pdf';
-import type { Paper } from './image-pdf';
+import type { FitMargin, PageOrientation, Paper } from './image-pdf';
 import { attachPagePreview } from './page-preview';
 import { cropSides, normalizeRotation, type CropMargins, type PageEdit } from './page-state';
 import type { WorkspaceMode } from './tool-definitions';
@@ -39,6 +39,8 @@ export function attachPdfWorkspace(root: HTMLElement) {
   const camera = root.querySelector<HTMLInputElement>('[data-camera]');
   const useCameras = root.querySelectorAll<HTMLButtonElement>('[data-use-camera]');
   const paper = root.querySelector<HTMLSelectElement>('[data-paper]');
+  const orientation = root.querySelector<HTMLSelectElement>('[data-orientation]');
+  const fitMargin = root.querySelector<HTMLSelectElement>('[data-fit-margin]');
   const choose = root.querySelector<HTMLButtonElement>('[data-choose]')!;
   const clear = root.querySelector<HTMLButtonElement>('[data-clear]')!;
   const drop = root.querySelector<HTMLElement>('[data-drop]')!;
@@ -210,6 +212,49 @@ export function attachPdfWorkspace(root: HTMLElement) {
     run.removeAttribute('data-converted');
   }
 
+  /**
+   * Ticket-12 continue targets for the scan/images workspaces, rendered in
+   * the shared result nav. Scan chains into OCR (the searchable-text path)
+   * plus border/rotation/compression follow-ups; multi-photo PDFs chain
+   * into merge/compress/reorder. Plain navigation, no blob handoff.
+   */
+  function renderContinueLinks() {
+    continueNav.replaceChildren();
+    const isApp = window.location.pathname.startsWith('/app/') || document.body.classList.contains('app-shell');
+    const base = isApp ? '/app/' : '/pdf-tools/';
+    const links: Array<[string, string]> = mode === 'scan'
+      ? [
+        ['Make searchable (OCR)', `${base}pdf-ocr/`],
+        ['Crop borders', `${base}crop-pdf-pages/`],
+        ['Rotate pages', `${base}rotate-pdf-pages/`],
+        ['Compress PDF', `${base}compress-pdf/`],
+      ]
+      : [
+        ['Merge PDFs', `${base}merge-pdf/`],
+        ['Compress PDF', `${base}compress-pdf/`],
+        ['Reorder pages', `${base}organize-pdf/`],
+      ];
+    const heading = document.createElement('p');
+    heading.className = 'pdf-result-continue-heading';
+    heading.textContent = mode === 'scan'
+      ? 'Need searchable text or tighter borders? Continue with the finished scan next:'
+      : 'Need to combine or shrink this PDF? Merge, compress, or reorder it next:';
+    const list = document.createElement('ul');
+    list.className = 'pdf-result-continue-list';
+    for (const [label, href] of links) {
+      const item = document.createElement('li');
+      const link = document.createElement('a');
+      link.className = 'button secondary';
+      link.href = href;
+      link.textContent = label;
+      link.setAttribute('aria-label', toolText.continueIn(label));
+      item.append(link);
+      list.append(item);
+    }
+    continueNav.append(heading, list);
+    continueNav.hidden = false;
+  }
+
   function showResults(artifacts: readonly ToolResult[]) {
     lastArtifacts = artifacts.map((artifact) => ({ ...artifact }));
     for (const { blob, filename } of artifacts) {
@@ -241,6 +286,51 @@ export function attachPdfWorkspace(root: HTMLElement) {
       lastArtifacts.map(({ blob, filename }) => ({ name: filename, size: blob.size })),
     );
     summary.hidden = false;
+    if (mode === 'images' || mode === 'scan') {
+      renderContinueLinks();
+    } else {
+      const isApp = window.location.pathname.startsWith('/app/') || document.body.classList.contains('app-shell');
+      continueNav.replaceChildren();
+      // Merge and Organize sequence whole files or pages, so their results
+      // signpost the dedicated page tools instead of the generic set. Links
+      // navigate only; no file bytes carry over to the next tool.
+      const companions: { heading: string; targets: ContinueTarget[] } | undefined = mode === 'merge'
+        ? {
+          heading: 'Need page-level changes? ',
+          targets: [
+            { slug: 'organize-pdf', label: 'Reorder pages', category: 'pdf' },
+            { slug: 'split-pdf', label: 'Split PDF', category: 'pdf' },
+            { slug: 'compress-pdf', label: 'Compress PDF', category: 'pdf' },
+          ],
+        }
+        : mode === 'organize'
+          ? {
+            heading: 'Need changes? ',
+            targets: [
+              { slug: 'delete-pdf-pages', label: 'Delete pages', category: 'pdf' },
+              { slug: 'rotate-pdf-pages', label: 'Rotate pages', category: 'pdf' },
+              { slug: 'extract-pdf-pages', label: 'Extract pages', category: 'pdf' },
+            ],
+          }
+          : undefined;
+      const heading = document.createElement('p');
+      heading.className = 'pdf-result-continue-heading';
+      heading.textContent = companions?.heading ?? toolText.continueHeading;
+      const links = document.createElement('ul');
+      links.className = 'pdf-result-continue-list';
+      for (const target of companions?.targets ?? continueTargetsFor(lastArtifacts)) {
+        const item = document.createElement('li');
+        const link = document.createElement('a');
+        link.className = 'button secondary';
+        link.href = continueHref(target, isApp);
+        link.textContent = target.label;
+        link.setAttribute('aria-label', toolText.continueIn(target.label));
+        item.append(link);
+        links.append(item);
+      }
+      continueNav.append(heading, links);
+      continueNav.hidden = false;
+    }
     if (lastArtifacts.length > 1) {
       zipButton.onclick = () => void (async () => {
         zipButton.disabled = true;
@@ -271,47 +361,6 @@ export function attachPdfWorkspace(root: HTMLElement) {
     } else {
       zipRow.hidden = true;
     }
-    const isApp = window.location.pathname.startsWith('/app/') || document.body.classList.contains('app-shell');
-    continueNav.replaceChildren();
-    // Merge and Organize sequence whole files or pages, so their results
-    // signpost the dedicated page tools instead of the generic set. Links
-    // navigate only; no file bytes carry over to the next tool.
-    const companions: { heading: string; targets: ContinueTarget[] } | undefined = mode === 'merge'
-      ? {
-        heading: 'Need page-level changes? ',
-        targets: [
-          { slug: 'organize-pdf', label: 'Reorder pages', category: 'pdf' },
-          { slug: 'split-pdf', label: 'Split PDF', category: 'pdf' },
-          { slug: 'compress-pdf', label: 'Compress PDF', category: 'pdf' },
-        ],
-      }
-      : mode === 'organize'
-        ? {
-          heading: 'Need changes? ',
-          targets: [
-            { slug: 'delete-pdf-pages', label: 'Delete pages', category: 'pdf' },
-            { slug: 'rotate-pdf-pages', label: 'Rotate pages', category: 'pdf' },
-            { slug: 'extract-pdf-pages', label: 'Extract pages', category: 'pdf' },
-          ],
-        }
-        : undefined;
-    const heading = document.createElement('p');
-    heading.className = 'pdf-result-continue-heading';
-    heading.textContent = companions?.heading ?? toolText.continueHeading;
-    const links = document.createElement('ul');
-    links.className = 'pdf-result-continue-list';
-    for (const target of companions?.targets ?? continueTargetsFor(lastArtifacts)) {
-      const item = document.createElement('li');
-      const link = document.createElement('a');
-      link.className = 'button secondary';
-      link.href = continueHref(target, isApp);
-      link.textContent = target.label;
-      link.setAttribute('aria-label', toolText.continueIn(target.label));
-      item.append(link);
-      links.append(item);
-    }
-    continueNav.append(heading, links);
-    continueNav.hidden = false;
     resetRow.hidden = false;
     results.hidden = false;
     resultsReady = true;
@@ -617,6 +666,13 @@ export function attachPdfWorkspace(root: HTMLElement) {
     }
 
     if (images) {
+      const file = files[entry.source - 1];
+      if (/\.hei[cf]$/i.test(file.name) || /^image\/hei[cf]$/i.test(file.type) || /\.ti?ff?$/i.test(file.name) || file.type === 'image/tiff') {
+        slot.textContent = file.name;
+        slot.setAttribute('aria-label', `${file.name}, preview not available in this browser`);
+        row.prepend(slot);
+        return;
+      }
       const img = document.createElement('img');
       const url = URL.createObjectURL(files[entry.source - 1]);
       thumbCleanups.push(() => URL.revokeObjectURL(url));
@@ -727,6 +783,35 @@ export function attachPdfWorkspace(root: HTMLElement) {
           grip.textContent = '⠿';
           row.prepend(grip);
         }
+        if (images) {
+          const file = files[entry.source - 1];
+          if (scaleBadges.get(file)) {
+            const badge = document.createElement('span');
+            badge.className = 'pdf-scale-badge';
+            badge.textContent = 'Scaled for PDF';
+            badge.title = 'Large photos are reduced to 2,400 px / 5 MP per page at high quality.';
+            row.append(badge);
+          } else {
+            void probeDimensions(file).then((size) => {
+              if (!size || generation !== thumbGeneration) return;
+              if (Math.max(size.width, size.height) > 2400 || size.width * size.height > 5_000_000) {
+                scaleBadges.set(file, true);
+                const badge = document.createElement('span');
+                badge.className = 'pdf-scale-badge';
+                badge.textContent = 'Scaled for PDF';
+                badge.title = 'Large photos are reduced to 2,400 px / 5 MP per page at high quality.';
+                row.append(badge);
+              }
+            });
+          }
+          const still = !isDirectImage(file) && (extendedName.test(file.name) || extendedType.has(file.type));
+          if (still) {
+            const note = document.createElement('span');
+            note.className = 'pdf-hint';
+            note.textContent = stillNote;
+            row.append(note);
+          }
+        }
         if (!isStudio) {
           const open = button('Preview', `Preview ${name}`, () => {
             preview?.go(index);
@@ -783,7 +868,35 @@ export function attachPdfWorkspace(root: HTMLElement) {
         const { renderImage } = await import('./image-pdf');
         signal.throwIfAborted();
         const { source, rotation } = pages[position];
-        return renderImage(files[source - 1], rotation, Math.min(2400, 480 * scale), 3_000_000, signal);
+        const file = files[source - 1];
+        if (isDirectImage(file)) {
+          return renderImage(file, rotation, Math.min(2400, 480 * scale), 3_000_000, signal);
+        }
+        const bitmap = await createImageBitmap(file).catch(() => {
+          throw new ToolError('This preview is not available in your browser. The exported PDF will still include this photo.');
+        });
+        signal.throwIfAborted();
+        const canvas = document.createElement('canvas');
+        try {
+          const cap = Math.min(2400, 480 * scale);
+          const pixels = 3_000_000;
+          const fit = Math.min(1, cap / Math.max(bitmap.width, bitmap.height), Math.sqrt(pixels / (bitmap.width * bitmap.height)));
+          const w = Math.max(1, Math.round(bitmap.width * fit));
+          const h = Math.max(1, Math.round(bitmap.height * fit));
+          const sideways = rotation === 90 || rotation === 270;
+          canvas.width = sideways ? h : w;
+          canvas.height = sideways ? w : h;
+          const context = canvas.getContext('2d', { alpha: false });
+          if (!context) throw new ToolError('Your browser could not open a canvas. Try a smaller image.');
+          context.fillStyle = '#fff';
+          context.fillRect(0, 0, canvas.width, canvas.height);
+          context.translate(canvas.width / 2, canvas.height / 2);
+          context.rotate(rotation * Math.PI / 180);
+          context.drawImage(bitmap, -w / 2, -h / 2, w, h);
+          return { canvas, release: () => { canvas.width = canvas.height = 0; canvas.remove(); } };
+        } finally {
+          bitmap.close();
+        }
       },
     } : undefined, index);
   }
@@ -801,7 +914,46 @@ export function attachPdfWorkspace(root: HTMLElement) {
     showImagePreview(retained < 0 ? Math.max(0, Math.min(index, pages.length - 1)) : retained);
     if (pages.length) list?.children[Math.min(index, pages.length - 1)].querySelector<HTMLButtonElement>('[data-preview-page]')?.focus();
     else choose.focus();
-    status.textContent = `${name} removed. ${pages.length} images selected.`;
+    status.textContent = `${name} removed. ${imageTotals()}`;
+  }
+
+  const extendedName = /\.(png|jpe?g|bmp|gif|webp|hei[cf]|ti?ff?)$/i;
+  const extendedType = new Set(['image/png', 'image/jpeg', 'image/bmp', 'image/x-bmp', 'image/gif', 'image/webp', 'image/heic', 'image/heif', 'image/tiff']);
+  const stillNote = 'Use still photos; animated images export their opening frame.';
+
+  function isDirectImage(file: File) {
+    return /\.(png|jpe?g)$/i.test(file.name) || ['image/png', 'image/jpeg'].includes(file.type);
+  }
+
+  function isAcceptedImage(file: File) {
+    if (isDirectImage(file)) return true;
+    if (mode !== 'images') return false;
+    return extendedName.test(file.name) || extendedType.has(file.type);
+  }
+
+  const scaleBadges = new WeakMap<File, boolean>();
+  const probeCache = new WeakMap<File, Promise<{ width: number; height: number } | undefined>>();
+
+  function probeDimensions(file: File) {
+    const cached = probeCache.get(file);
+    if (cached) return cached;
+    const task = (async () => {
+      try {
+        const bitmap = await createImageBitmap(file);
+        const size = { width: bitmap.width, height: bitmap.height };
+        bitmap.close();
+        return size;
+      } catch {
+        return undefined;
+      }
+    })();
+    probeCache.set(file, task);
+    return task;
+  }
+
+  function imageTotals() {
+    const total = files.reduce((sum, file) => sum + file.size, 0);
+    return `${files.length} ${files.length === 1 ? 'image' : 'images'} selected · ${fileSize(total, locale)} of 50 MB.`;
   }
 
   function addImages(selected: File[]) {
@@ -810,10 +962,11 @@ export function attachPdfWorkspace(root: HTMLElement) {
       error.textContent = 'Choose up to 30 images and keep their combined size within 50 MB.';
       return;
     }
-    const invalid = selected.find((file) => !file.size || file.size > pdfLimits.imageBytes
-      || (!/\.(png|jpe?g)$/i.test(file.name) && !['image/png', 'image/jpeg'].includes(file.type)));
+    const invalid = selected.find((file) => !file.size || file.size > pdfLimits.imageBytes || !isAcceptedImage(file));
     if (invalid) {
-      error.textContent = `${invalid.name} must be a nonempty JPEG or PNG no larger than 10 MB. Export HEIC photos as JPEG first.`;
+      error.textContent = mode === 'images'
+        ? `${invalid.name} must be a nonempty still image (JPEG, PNG, BMP, GIF, WebP, HEIC, or TIFF) no larger than 10 MB.`
+        : `${invalid.name} must be a nonempty JPEG or PNG no larger than 10 MB. Export HEIC photos as JPEG first.`;
       return;
     }
     const offset = files.length;
@@ -822,7 +975,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
     afterChange();
     draw();
     showImagePreview(preview!.index);
-    status.textContent = `${files.length} ${files.length === 1 ? 'image' : 'images'} selected.`;
+    status.textContent = imageTotals();
   }
 
   async function chooseFiles(selected: File[]) {
@@ -920,6 +1073,8 @@ export function attachPdfWorkspace(root: HTMLElement) {
         setBusy(false);
       }
       if (paper) paper.selectedIndex = 0;
+      if (orientation) orientation.value = 'portrait';
+      if (fitMargin) fitMargin.value = 'none';
       for (const input of marginInputs) input.value = '0';
       clear.click();
       status.textContent = '';
@@ -930,15 +1085,37 @@ export function attachPdfWorkspace(root: HTMLElement) {
     void chooseFiles(Array.from(picker.files ?? []));
     picker.value = '';
   });
-  for (const button of useCameras) button.addEventListener('click', () => camera?.click());
+  for (const button of useCameras) button.addEventListener('click', () => {
+    root.dataset.cameraArmed = 'true';
+    camera?.click();
+  });
+  camera?.addEventListener('cancel', () => {
+    if (root.dataset.cameraArmed && mode === 'scan' && !files.length) {
+      error.textContent = 'No photo was added. If the camera did not open, take a JPEG photo in your camera app and add it with Choose images.';
+    }
+    delete root.dataset.cameraArmed;
+  });
   camera?.addEventListener('change', () => {
-    void chooseFiles(Array.from(camera.files ?? []));
+    const staged = Array.from(camera.files ?? []);
     camera.value = '';
+    if (!staged.length && root.dataset.cameraArmed) {
+      delete root.dataset.cameraArmed;
+      if (mode === 'scan') {
+        error.textContent = 'No photo was added. If the camera did not open, take a JPEG photo in your camera app and add it with Choose images.';
+      }
+      return;
+    }
+    delete root.dataset.cameraArmed;
+    void chooseFiles(staged);
   });
   paper?.addEventListener('change', afterChange);
+  orientation?.addEventListener('change', afterChange);
+  fitMargin?.addEventListener('change', afterChange);
   startOver.addEventListener('click', () => {
     if (job) return;
     if (paper) paper.selectedIndex = 0;
+    if (orientation) orientation.value = 'portrait';
+    if (fitMargin) fitMargin.value = 'none';
     for (const input of marginInputs) input.value = '0';
     files = [];
     clearDocument();
@@ -1028,6 +1205,50 @@ export function attachPdfWorkspace(root: HTMLElement) {
     if (previewDrawer) previewDrawer.hidden = true;
   });
 
+  function formatFor(file: File) {
+    const name = file.name.toLowerCase();
+    const type = file.type.toLowerCase();
+    if (/\.(bmp)$/i.test(name) || type === 'image/bmp' || type === 'image/x-bmp') return 'bmp' as const;
+    if (/\.gif$/i.test(name) || type === 'image/gif') return 'gif' as const;
+    if (/\.webp$/i.test(name) || type === 'image/webp') return 'webp' as const;
+    if (/\.hei[cf]$/i.test(name) || type === 'image/heic' || type === 'image/heif') return 'heic' as const;
+    if (/\.ti?ff?$/i.test(name) || type === 'image/tiff') return 'tiff' as const;
+    return undefined;
+  }
+
+  async function prepareImages(staged: readonly File[], signal: AbortSignal, progress: (page: number) => void) {
+    const prepared: File[] = [];
+    const { imageProcessor } = await import('../image/process-image');
+    const { imageMessages } = await import('../image/image-tool');
+    for (const [index, file] of staged.entries()) {
+      signal.throwIfAborted();
+      if (isDirectImage(file)) {
+        prepared.push(file);
+        continue;
+      }
+      const from = formatFor(file);
+      if (!from) throw new ToolError(`${file.name} must be a nonempty still image (JPEG, PNG, BMP, GIF, WebP, HEIC, or TIFF) no larger than 10 MB.`);
+      progress(index + 1);
+      const convert = imageProcessor({ from, to: 'jpg' });
+      const release: Array<() => void> = [];
+      try {
+        const [converted] = await convert({
+          files: { image: [file] }, fields: {}, messages: imageMessages, signal,
+          onDispose: (releaseFn) => { release.push(releaseFn); },
+        });
+        prepared.push(new File([converted.blob], file.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' }));
+      } catch (cause) {
+        if (signal.aborted) throw signal.reason;
+        throw cause instanceof ToolError ? cause : new ToolError(`${file.name} could not be read as a still image. Convert it to JPEG first.`);
+      } finally {
+        for (const dispose of release) {
+          try { dispose(); } catch { /* ignore cleanup failures */ }
+        }
+      }
+    }
+    return prepared;
+  }
+
   run.addEventListener('click', async () => {
     if (job) return;
     if (resultsReady && downloads.childElementCount > 0) {
@@ -1050,10 +1271,20 @@ export function attachPdfWorkspace(root: HTMLElement) {
       let artifacts: readonly ToolResult[];
       if (mode === 'images' || mode === 'scan') {
         const { imagesToPdf } = await import('./image-pdf');
+        const prepared = await prepareImages(
+          pages.map(({ source }) => files[source - 1]),
+          current.signal,
+          (page) => { status.textContent = `Preparing image ${page} of ${pages.length}…`; },
+        );
+        current.signal.throwIfAborted();
         artifacts = await imagesToPdf(
-          pages.map(({ source }) => files[source - 1]), pages.map(({ rotation }) => rotation),
+          prepared, pages.map(({ rotation }) => rotation),
           paper!.value as Paper, mode === 'scan', current.signal,
           (page) => { status.textContent = `Adding image ${page} of ${pages.length}…`; },
+          {
+            fitMargin: (fitMargin?.value as FitMargin | undefined) ?? 'none',
+            orientation: (orientation?.value as PageOrientation | undefined) ?? 'portrait',
+          },
         );
       } else if (mode === 'merge') {
         const { mergePdfs } = await import('./edit-pdf');

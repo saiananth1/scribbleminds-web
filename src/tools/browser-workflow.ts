@@ -723,7 +723,7 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     active = job;
     setBusy(true);
     preview?.dispatchEvent(new Event('image-processing'));
-    status.textContent = text.processing;
+    status.textContent = config.slug === 'pdf-converter' ? 'Working…' : text.processing;
 
     try {
       const process = await loadProcessor(config.slug);

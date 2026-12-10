@@ -1,6 +1,6 @@
 # 12. Scan continuation, Images-to-PDF inputs, Converter image controls
 
-Status: ready-for-agent
+Status: resolved
 Blocked-by: 05-result-zip-summary-startover.md
 
 Scan: camera-denied guidance + continue-to-OCR path. Images to PDF: accept verified BMP/GIF/HEIC/WebP/TIFF stills via image pipeline, margin choices, effective-size readout. PDF Converter image panel reuses those controls. Audits: scan-to-pdf, images-to-pdf, pdf-converter. Spec: Phase 2.
