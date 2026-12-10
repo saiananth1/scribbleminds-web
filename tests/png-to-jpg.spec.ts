@@ -90,6 +90,13 @@ test('a desktop guest can reach the picker and download with the keyboard', asyn
   await page.keyboard.press('Space');
   await (await picker).setFiles(fixture);
   await expect(page.locator('[data-generic-workspace]')).toBeVisible();
+  // Resize and quality options sit between the picker and the run button and stay keyboard-operable.
+  await page.keyboard.press('Tab');
+  await expect(page.getByLabel('Width (px)')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByLabel('Height (px)')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByLabel('JPG quality')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Convert PNG to JPG' })).toBeFocused();
   await page.keyboard.press('Enter');

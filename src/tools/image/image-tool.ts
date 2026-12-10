@@ -1,6 +1,6 @@
-import { defineTool, type BrowserTool } from '../types';
+import { defineTool, type BrowserTool, type ToolField } from '../types';
 import { conversionMarketing } from './conversion-marketing';
-import { colorNote, formats, frameNote, limitsNote, maxInputBytes, type InputFormat, type OutputFormat } from './formats';
+import { colorNote, formats, frameNote, limitsNote, maxDimension, maxInputBytes, type InputFormat, type OutputFormat } from './formats';
 
 export const imageMessages = {
   invalid: 'This file could not be read as a supported image. Choose a valid file in one of the listed formats.',
@@ -101,6 +101,12 @@ export function imageDefinition(
   });
 }
 
+const qualityDefaultHint: Record<'jpg' | 'webp' | 'avif', string> = {
+  jpg: 'JPEG quality from 1 to 100. Leave blank for the default of 92.',
+  webp: 'WebP quality from 1 to 100. Leave blank for lossless output.',
+  avif: 'AVIF quality from 1 to 100. Leave blank for the default of 85.',
+};
+
 export function conversionDefinition(from: InputFormat, to: OutputFormat) {
   const source = formats[from].label;
   const output = formats[to].label;
@@ -109,14 +115,30 @@ export function conversionDefinition(from: InputFormat, to: OutputFormat) {
   const animation = animatedInput && animatedOutput
     ? 'Frame timing and looping carry over. GIF timing is rounded to the nearest centisecond, with a minimum of one centisecond.'
     : 'Animated input exports its first displayed frame.';
+  const lossy = to === 'jpg' || to === 'webp' || to === 'avif';
+  const fields: ToolField[] = [
+    { id: 'width', kind: 'number', min: 1, max: maxDimension },
+    { id: 'height', kind: 'number', min: 1, max: maxDimension },
+    ...(lossy ? [{ id: 'quality', kind: 'number', min: 1, max: 100 } as ToolField] : []),
+  ];
+  const fieldLabels: NonNullable<BrowserTool['copy']['en']['fields']> = {
+    width: { label: 'Width (px)', hint: 'Leave blank to keep the original width. When both sides are set, the image fits inside them without changing shape.' },
+    height: { label: 'Height (px)', hint: 'Leave blank to keep the original height.' },
+    ...(lossy ? { quality: { label: `${output} quality`, hint: qualityDefaultHint[to as 'jpg' | 'webp' | 'avif'] } } : {}),
+  };
   return imageDefinition(`${from}-to-${to}`, {
     inputs: [from],
     title: `Convert ${source} to ${output}`,
-    description: `Convert ${source} to ${output} on your device at the original display dimensions. ${outputNotes[to]}`,
-    limits: [inputNotes[from], outputNotes[to], ...(animatedInput ? [animation, frameNote] : []), limitsNote, colorNote],
-    instructions: [`Choose a ${source} file.`, `Select Convert ${source} to ${output}.`, `Download the ${output} image.`],
+    description: `Convert ${source} to ${output} on your device. Leave the size fields blank to keep the original display dimensions. ${outputNotes[to]}`,
+    limits: [inputNotes[from], outputNotes[to], ...(animatedInput ? [animation, frameNote] : []),
+      'Set an optional width and height to resize before export; blank keeps the original size.',
+      ...(lossy ? [`Set an optional ${output} quality from 1 to 100; blank keeps the default.`] : []),
+      limitsNote, colorNote],
+    instructions: [`Choose a ${source} file.`, `Adjust the size and quality options, or leave them blank for the defaults.`, `Select Convert ${source} to ${output}.`, `Download the ${output} image.`],
     searchTerms: [`${source} to ${output}`, (from === 'dng' || from === 'cr2') ? 'camera raw photo converter' : 'image converter',
       from === 'jpg' || to === 'jpg' ? 'jpeg' : ''],
+    fields,
+    fieldLabels,
     marketing: conversionMarketing(from, to),
   });
 }

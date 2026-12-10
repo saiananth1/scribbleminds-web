@@ -1,8 +1,9 @@
 import {
-  AlphaAction, ColorProfile, ColorSpace, CompressionMethod, MagickColors, MagickFormat,
-  MagickImageCollection, MagickReadSettings, type IMagickImage, type IMagickImageCollection,
+  AlphaAction, ColorProfile, ColorSpace, CompressionMethod, FilterType, MagickColors, MagickFormat,
+  MagickGeometry, MagickImageCollection, MagickReadSettings, type IMagickImage, type IMagickImageCollection,
 } from '@imagemagick/magick-wasm';
 import { srgbProfile } from './srgb-profile';
+import type { FieldValue } from '../types';
 import { formats, maxAnimationPixels, maxDimension, maxFrames, maxPixels, type InputFormat, type OutputFormat } from './formats';
 
 const codecs = {
@@ -263,7 +264,7 @@ function prepareOutput(image: IMagickImage, to: OutputFormat, quality?: number) 
     image.alpha(AlphaAction.Remove);
     image.quality = quality ?? 92;
   }
-  if (to === 'avif') image.quality = 85;
+  if (to === 'avif') image.quality = quality ?? 85;
   if (to === 'webp') {
     image.quality = quality ?? 100;
     image.settings.setDefine(MagickFormat.WebP, 'lossless', quality === undefined);
@@ -272,13 +273,57 @@ function prepareOutput(image: IMagickImage, to: OutputFormat, quality?: number) 
   if (to === 'tiff') image.settings.compression = CompressionMethod.Zip;
 }
 
+type ConversionFields = Readonly<Record<string, FieldValue>>;
+
+function optionalDimension(value: FieldValue | undefined): number | undefined {
+  if (value === null || value === undefined) return undefined;
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > maxDimension) {
+    throw new Error('settings');
+  }
+  return value;
+}
+
+function optionalQuality(value: FieldValue | undefined): number | undefined {
+  if (value === null || value === undefined) return undefined;
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 100) {
+    throw new Error('settings');
+  }
+  return value;
+}
+
+/** Resize in place to fit within the requested width/height, keeping the shape. Blank keeps the size. */
+function resizeConversion(image: IMagickImage, fields: ConversionFields) {
+  const width = optionalDimension(fields.width);
+  const height = optionalDimension(fields.height);
+  if (width === undefined && height === undefined) return;
+  const scale = Math.min(
+    width === undefined ? Infinity : width / image.width,
+    height === undefined ? Infinity : height / image.height,
+  );
+  if (!Number.isFinite(scale) || scale <= 0) throw new Error('settings');
+  const targetWidth = Math.max(1, Math.round(image.width * scale));
+  const targetHeight = Math.max(1, Math.round(image.height * scale));
+  checkDimensions(targetWidth, targetHeight);
+  if (targetWidth === image.width && targetHeight === image.height) return;
+  image.resize(new MagickGeometry(targetWidth, targetHeight), FilterType.Lanczos);
+  image.resetPage();
+}
+
 function verifyOutput(bytes: Uint8Array, to: OutputFormat) {
   if (identify(bytes) !== to) throw new Error('encode');
   return new Blob([bytes.slice()], { type: formats[to].mime });
 }
 
-export function convert(images: IMagickImageCollection, to: OutputFormat) {
-  if (images.length === 1 || (to !== 'gif' && to !== 'webp')) return encode(images[0], to);
-  for (const image of images) prepareOutput(image, to);
+export function convert(images: IMagickImageCollection, to: OutputFormat, fields: ConversionFields = {}) {
+  const quality = optionalQuality(fields.quality);
+  if (images.length === 1 || (to !== 'gif' && to !== 'webp')) {
+    // Still-only export of an animated input writes the first displayed frame.
+    resizeConversion(images[0], fields);
+    return encode(images[0], to, quality);
+  }
+  for (const image of images) {
+    resizeConversion(image, fields);
+    prepareOutput(image, to, quality);
+  }
   return images.write(codecs[to], (bytes) => verifyOutput(bytes, to));
 }

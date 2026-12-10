@@ -57,7 +57,7 @@ scope.onmessage = async ({ data: { file, task, fields, logo } }) => {
         logoImages = readImages(logoBytes, logoFrom);
         editLogo = logoImages[0];
       }
-      const reply = 'to' in task ? { blob: convert(images, task.to), extension: task.to }
+      const reply = 'to' in task ? { blob: convert(images, task.to, fields), extension: task.to }
         : editImage(images[0], task.edit, fields, editLogo);
       scope.postMessage({
         ...reply,
