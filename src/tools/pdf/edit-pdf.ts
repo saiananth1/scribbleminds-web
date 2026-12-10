@@ -80,19 +80,23 @@ export async function copyPdfPages(source: PDFDocument, numbers: readonly number
 
 export async function editPdf(
   file: File, mode: PageEditMode, pages: readonly PageEdit[], margins: CropMargins, signal: AbortSignal,
+  output: 'combined' | 'separate' = 'combined',
 ) {
   const input = await loadEditablePdf(file, signal);
   const picked = pages.filter(({ checked }) => checked);
   if (['extract', 'delete', 'crop'].includes(mode) && !picked.length) {
     throw new ToolError('Select at least one page to continue.');
   }
-  let output = input;
+  let outputDoc = input;
+  if (mode === 'extract' && output === 'separate') {
+    return extractSeparatePages(input, picked, file.name, signal);
+  }
   if (mode === 'extract' || mode === 'organize') {
     const kept = mode === 'extract' ? picked : pages;
-    output = await copyPdfPages(input, kept.map(({ source }) => source));
+    outputDoc = await copyPdfPages(input, kept.map(({ source }) => source));
   } else if (mode === 'delete') {
     if (picked.length === pages.length) throw new ToolError('Keep at least one page in the PDF.');
-    output = await copyPdfPages(input, pages.filter(({ checked }) => !checked).map(({ source }) => source));
+    outputDoc = await copyPdfPages(input, pages.filter(({ checked }) => !checked).map(({ source }) => source));
   } else if (mode === 'rotate') {
     if (!pages.some(({ rotation }) => rotation)) {
       throw new ToolError('Select one or more pages and choose Rotate left or Rotate right.');
@@ -112,6 +116,27 @@ export async function editPdf(
   }
   const results: ToolResult[] = [];
   const suffix = { extract: 'extracted', delete: 'pages-deleted', organize: 'reordered', rotate: 'rotated', crop: 'cropped' }[mode];
-  addResult(results, await savePdf(output, `${pdfStem(file.name)}-${suffix}.pdf`, signal));
+  addResult(results, await savePdf(outputDoc, `${pdfStem(file.name)}-${suffix}.pdf`, signal));
+  return results;
+}
+
+/** One PDF per checked page, named after its source page number. Caps at the shared export limit. */
+async function extractSeparatePages(
+  input: PDFDocument, picked: readonly PageEdit[], filename: string, signal: AbortSignal,
+) {
+  const total = picked.length;
+  const capped = picked.slice(0, pdfLimits.exports);
+  const results: ToolResult[] = [];
+  for (const { source } of capped) {
+    signal.throwIfAborted();
+    const output = await copyPdfPages(input, [source]);
+    const result = await savePdf(output, `${pdfStem(filename)}-page-${source}.pdf`, signal);
+    result.note = `Page ${source} · 1 page`;
+    addResult(results, result);
+  }
+  if (total > capped.length) {
+    results[results.length - 1].notice =
+      `Only the first ${capped.length} pages were saved. Choose fewer pages for the rest.`;
+  }
   return results;
 }
