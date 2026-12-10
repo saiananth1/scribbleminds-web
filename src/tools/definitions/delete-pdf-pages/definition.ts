@@ -19,7 +19,7 @@ export default defineTool({
         subtitle: 'Remove unwanted, blank, or outdated pages from a PDF and download a clean copy with only the pages you kept—free for guests in your browser with zero software installation.',
         trustBullets: [
           'Browser-local page removal—nothing uploaded to servers',
-          'Inspect pages at 50%–250% zoom before deleting them',
+          'Inspect pages at 50%–500% zoom before deleting them',
           'Works on Windows, Mac, Linux, iOS, and Android browsers',
         ],
         features: [
@@ -52,7 +52,7 @@ export default defineTool({
           {
             icon: 'sliders',
             title: 'Accessible Selection & Live Preview',
-            body: 'Verify each page with Preview buttons and 50%–250% zoom before marking it for deletion, toggle bulk selection with Select all or Clear page selection, and follow live selection counts.',
+            body: 'Verify each page with Preview buttons and 50%–500% zoom before marking it for deletion, toggle bulk selection with Select all or Clear page selection, and follow live selection counts.',
           },
           {
             icon: 'share',
@@ -64,7 +64,7 @@ export default defineTool({
         howToHeading: 'How to Delete PDF Pages for Free',
         howToSteps: [
           'Drag an unlocked PDF onto the blue dropzone or click Choose PDF to load its pages.',
-          'Browse pages in the live viewer (50%–250% zoom) using Previous page, Next page, or row Preview buttons.',
+          'Browse pages in the live viewer (50%–500% zoom) using Previous page, Next page, or row Preview buttons.',
           'Check the unwanted pages you want removed, making sure at least one page stays unchecked.',
           'Click Delete selected pages, then save the updated PDF or share it privately.',
         ],

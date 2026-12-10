@@ -579,7 +579,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
         const { renderImage } = await import('./image-pdf');
         signal.throwIfAborted();
         const { source, rotation } = pages[position];
-        return renderImage(files[source - 1], rotation, Math.min(2400, 480 * scale), 3_000_000, signal);
+        return renderImage(files[source - 1], rotation, Math.min(4000, 480 * scale), 16_000_000, signal);
       },
     } : undefined, index);
   }
@@ -680,7 +680,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
         length: pages.length,
         label: (index) => `Page ${pages[index].source}`,
         render: (index, scale, signal) => opened.renderPage(pages[index].source, {
-          scale, maxSide: 2400, maxPixels: 3_000_000, signal, rotationDelta: pages[index].rotation,
+          scale, maxSide: 4000, maxPixels: 16_000_000, signal, rotationDelta: pages[index].rotation,
         }),
       });
       status.textContent = `${files[0].name} · ${opened.pageCount} ${opened.pageCount === 1 ? 'page' : 'pages'}`;

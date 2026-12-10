@@ -19,7 +19,7 @@ export default defineTool({
         subtitle: 'Rearrange pages inside any PDF by dragging them or stepping them into place alongside a live page preview—free for guests directly in your browser with zero software installs.',
         trustBullets: [
           'Browser-local page reordering—zero uploads to external servers',
-          'Live page preview (50%–250% zoom) alongside every move',
+          'Live page preview (50%–500% zoom) alongside every move',
           'Works on Windows, Mac, Linux, iOS, and Android browsers',
         ],
         features: [
@@ -52,7 +52,7 @@ export default defineTool({
           {
             icon: 'sliders',
             title: 'Keyboard Controls & Live Page Inspection',
-            body: 'Press Preview on any row to jump the canvas right to that page, verify content at 50%–250% zoom, and reorder confidently using accessible buttons that preserve focus.',
+            body: 'Press Preview on any row to jump the canvas right to that page, verify content at 50%–500% zoom, and reorder confidently using accessible buttons that preserve focus.',
           },
           {
             icon: 'share',
@@ -77,7 +77,7 @@ export default defineTool({
           },
           {
             question: 'Can I preview a page before deciding where to move it?',
-            answer: 'Yes. Select Preview next to any page row—or use Previous page, Next page, and the page number box—to render that page at 50% to 250% zoom in the workspace preview.',
+            answer: 'Yes. Select Preview next to any page row—or use Previous page, Next page, and the page number box—to render that page at 50% to 500% zoom in the workspace preview.',
           },
           {
             question: 'Does Reorder PDF Pages send my document to a server?',

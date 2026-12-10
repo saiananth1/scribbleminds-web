@@ -19,7 +19,7 @@ export default defineTool({
         subtitle: 'Pick the exact pages you need from a PDF using visual previews and checkboxes, and save them as a standalone document—free for guests in your browser without installing software.',
         trustBullets: [
           'Browser-local extraction—zero document bytes uploaded',
-          'Preview any page at 50%–250% zoom before extracting',
+          'Preview any page at 50%–500% zoom before extracting',
           'Works across Windows, Mac, Linux, iOS, and Android',
         ],
         features: [
@@ -52,7 +52,7 @@ export default defineTool({
           {
             icon: 'sliders',
             title: 'Quick Checkboxes & Live Preview Toolbar',
-            body: 'Preview each page at 50%–250% zoom, toggle individual page checkboxes, or use Select all and Clear page selection with live screen-reader counts of selected pages.',
+            body: 'Preview each page at 50%–500% zoom, toggle individual page checkboxes, or use Select all and Clear page selection with live screen-reader counts of selected pages.',
           },
           {
             icon: 'share',
@@ -64,7 +64,7 @@ export default defineTool({
         howToHeading: 'How to Extract PDF Pages for Free',
         howToSteps: [
           'Choose or drag an unlocked PDF (up to 20 MB and 100 pages) into the workspace dropzone.',
-          'Inspect pages in the preview pane (50%–250% zoom) using Previous page, Next page, or each row’s Preview button.',
+          'Inspect pages in the preview pane (50%–500% zoom) using Previous page, Next page, or each row’s Preview button.',
           'Check every page you want to keep in the new file, or use Select all as a starting point.',
           'Click Extract selected pages, then download the new PDF or share it privately.',
         ],

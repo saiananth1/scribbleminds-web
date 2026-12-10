@@ -55,7 +55,7 @@ export function attachPagePreview(root: HTMLElement, onPage: (index: number) => 
     page.max = String(source.length);
     page.value = String(position + 1);
     count.textContent = `of ${source.length}`;
-    zoomIn.disabled = zoom >= 250;
+    zoomIn.disabled = zoom >= 500;
     zoomOut.disabled = zoom <= 50;
     zoomText.textContent = `${zoom}%`;
     const current = new AbortController();

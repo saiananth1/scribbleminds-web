@@ -52,7 +52,7 @@ export default defineTool({
           {
             icon: 'sliders',
             title: 'Decimal Precision & Rotation-Aware Framing',
-            body: 'Accepts whole or decimal percentages relative to each selected page’s displayed width and height, handles pre-rotated pages cleanly, and supports 50%–250% zoom for tight inspection.',
+            body: 'Accepts whole or decimal percentages relative to each selected page’s displayed width and height, handles pre-rotated pages cleanly, and supports 50%–500% zoom for tight inspection.',
           },
           {
             icon: 'share',

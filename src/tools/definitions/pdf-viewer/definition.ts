@@ -23,14 +23,14 @@ export default defineTool({
         subtitle: 'Open, inspect, and print PDF documents straight inside your browser with crisp page previews, responsive zoom controls, and zero software installation. Free for guest use with no account required.',
         trustBullets: [
           'Browser-local rendering—file bytes remain on your device',
-          'Zoom from 50% to 250% and jump to any page instantly',
+          'Zoom from 50% to 500% and jump to any page instantly',
           'Works across Windows, Mac, Linux, iOS, and Android browsers',
         ],
         features: [
           {
             icon: 'eye',
             title: 'Read & Inspect Pages in Your Browser',
-            body: 'Load an unlocked PDF up to 20 MB and browse page by page with a clear canvas preview, instant page jumping, and smooth magnification from 50% to 250% in 25% steps.',
+            body: 'Load an unlocked PDF up to 20 MB and browse page by page with a clear canvas preview, instant page jumping, and smooth magnification from 50% to 500% in 25% steps.',
           },
           {
             icon: 'shield',
@@ -68,7 +68,7 @@ export default defineTool({
         howToHeading: 'How to Open and Print a PDF for Free',
         howToSteps: [
           'Drag and drop an unlocked PDF onto the blue dropzone above, or click Choose PDF to pick one from your device.',
-          'Move between pages using Previous page, Next page, or the page number input, and adjust Zoom out or Zoom in (50%–250%).',
+          'Move between pages using Previous page, Next page, or the page number input, and adjust Zoom out or Zoom in (50%–500%).',
           'Click Print PDF to prepare up to 30 pages for your browser’s print dialog, or choose Download original PDF for full-resolution printing.',
           'Clear the selection when finished—your file stays entirely in local browser memory throughout.',
         ],
