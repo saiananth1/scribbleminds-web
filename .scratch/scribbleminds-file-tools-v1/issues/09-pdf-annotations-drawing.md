@@ -1,6 +1,6 @@
 # 09. PDF annotations, highlights, and drawing workspace
 
-Status: ready-for-agent
+Status: in-review — implementation complete, verification in progress (regression running)
 Blocked-by: 08-pdf-text-editing-and-insertion.md
 
 Highlight (rect regions), freehand drawing strokes, sticky-note/text annotations and shape annotations in the studio workspace; flatten option reuses Flatten tool behaviour; annotations survive export and flattening with appearance intact. Parent: 05.
