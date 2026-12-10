@@ -57,6 +57,40 @@ export const imagesContinueTargets: readonly ContinueTarget[] = [
   { slug: 'organize-pdf', label: 'Reorder pages', category: 'pdf' },
 ];
 
+/**
+ * Compress result follow-ups in competitor-informed order: the five
+ * suggested tools first, then every other implemented PDF tool. Rows
+ * navigate to the corresponding app or public tool page with no file-byte
+ * carry-over. Unimplemented competitor rows (Annotate, Edit Text, Request
+ * Signatures, AI tools, Office conversions, PDF/A) are omitted entirely.
+ */
+export const compressContinueTargets: readonly ContinueTarget[] = [
+  { slug: 'merge-pdf', label: 'Merge', category: 'pdf' },
+  { slug: 'pdf-converter', label: 'PDF Converter', category: 'pdf' },
+  { slug: 'sign-pdf', label: 'Sign', category: 'pdf' },
+  { slug: 'rotate-pdf-pages', label: 'Rotate', category: 'pdf' },
+  { slug: 'split-pdf', label: 'Split', category: 'pdf' },
+  { slug: 'compress-pdf', label: 'Compress', category: 'pdf' },
+  { slug: 'protect-pdf', label: 'Protect', category: 'pdf' },
+  { slug: 'unlock-pdf', label: 'Unlock', category: 'pdf' },
+  { slug: 'flatten-pdf', label: 'Flatten', category: 'pdf' },
+  { slug: 'watermark-pdf', label: 'Watermark', category: 'pdf' },
+  { slug: 'number-pdf-pages', label: 'Number Pages', category: 'pdf' },
+  { slug: 'crop-pdf-pages', label: 'Crop', category: 'pdf' },
+  { slug: 'delete-pdf-pages', label: 'Delete Pages', category: 'pdf' },
+  { slug: 'extract-pdf-pages', label: 'Extract Pages', category: 'pdf' },
+  { slug: 'fill-pdf-form', label: 'Fill PDF Form', category: 'pdf' },
+  { slug: 'pdf-ocr', label: 'Make PDF Searchable', category: 'pdf' },
+  { slug: 'pdf-to-jpg', label: 'PDF to JPG', category: 'pdf' },
+  { slug: 'pdf-to-png', label: 'PDF to PNG', category: 'pdf' },
+  { slug: 'images-to-pdf', label: 'Images to PDF', category: 'pdf' },
+  { slug: 'scan-to-pdf', label: 'Scan to PDF', category: 'pdf' },
+  { slug: 'pdf-viewer', label: 'PDF Viewer', category: 'pdf' },
+];
+
+/** First five compress follow-ups shown before "Show more". */
+export const compressContinuePrimary = compressContinueTargets.slice(0, 5);
+
 export function continueHref(target: ContinueTarget, isApp: boolean): string {
   if (isApp) return `/app/${target.slug}/`;
   return `/${target.category}-tools/${target.slug}/`;

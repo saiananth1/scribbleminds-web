@@ -1,9 +1,9 @@
 # 03. Compress Continue-in list
 
-Status: ready-for-agent
+Status: resolved
 Blocked-by: 02-result-card-split-export.md
 
-Or-continue-in rows (first five + Show more/less to all implemented PDF tools, app routes, no blob carry), Start over already shared. Spec: ../spec.md
+Or-continue-in nav on the compress result (glyph tile + name + chevron per row, app/public hrefs via shared continueHref, no blob carry): first five Merge/PDF Converter/Sign/Rotate/Split, Show more expands to all 21 implemented PDF tools, Show less collapses; unimplemented competitor rows omitted; generic continue nav suppressed for compress, shared Start over kept. Spec: ../spec.md
 
 ## Acceptance
 
