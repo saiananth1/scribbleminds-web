@@ -164,6 +164,30 @@ test('PDF previews paginate, zoom, and scroll inside the workspace', async ({ pa
   await expect(page.locator('[data-zoom-label]')).toHaveText('125%');
 });
 
+test('workspace shows an app rail with tool shortcuts on desktop', async ({ page, isMobile }) => {
+  await page.goto('/pdf-tools/compress-pdf/');
+  const sourcePdf = await PDFDocument.create();
+  sourcePdf.addPage([200, 200]);
+  const picker = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose PDF' }).click();
+  await (await picker).setFiles({
+    name: 'rail.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from(await sourcePdf.save()),
+  });
+  await expect(page.locator('[data-generic-workspace]')).toBeVisible();
+  if (isMobile) {
+    await expect(page.locator('.workspace-rail')).toBeHidden();
+    return;
+  }
+  const rail = page.locator('.workspace-rail');
+  await expect(rail).toBeVisible();
+  for (const name of ['Compress', 'Convert', 'Organize', 'Edit', 'Sign', 'More', 'Documents', 'Account']) {
+    await expect(rail.getByRole('link', { name })).toBeVisible();
+  }
+  await expect(rail.getByRole('link', { name: 'Compress' })).toHaveAttribute('aria-current', 'page');
+});
+
 test('tool page options move into the workspace screen after upload', async ({ page }) => {
   await page.goto('/image-tools/compress-image/');
   await page.locator('input[type=file]').setInputFiles(pngFixture);

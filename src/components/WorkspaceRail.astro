@@ -1,0 +1,154 @@
+---
+import Icon from './Icon.astro';
+import { defaultLocale, localizedPath, type Locale } from '../i18n';
+import type { IconName } from '../tools/types';
+
+interface Props {
+  slug: string;
+  category: string;
+  locale?: Locale;
+}
+
+const { slug, category, locale = defaultLocale } = Astro.props;
+
+type Family = 'compress' | 'convert' | 'organize' | 'edit' | 'sign' | 'more';
+
+function familyFor(toolSlug: string): Family {
+  if (toolSlug === 'compress-pdf' || toolSlug === 'compress-image') return 'compress';
+  if (
+    toolSlug === 'pdf-converter'
+    || toolSlug.includes('-to-')
+    || ['images-to-pdf', 'scan-to-pdf', 'txt-to-pdf', 'csv-to-pdf', 'html-to-pdf'].includes(toolSlug)
+  ) return 'convert';
+  if (
+    ['merge-pdf', 'split-pdf', 'organize-pdf', 'rotate-pdf-pages', 'crop-pdf-pages', 'extract-pdf-pages',
+      'delete-pdf-pages', 'number-pdf-pages', 'watermark-pdf'].includes(toolSlug)
+  ) return 'organize';
+  if (toolSlug === 'pdf-viewer') return 'edit';
+  if (['sign-pdf', 'protect-pdf', 'unlock-pdf'].includes(toolSlug)) return 'sign';
+  return 'more';
+}
+
+const active = familyFor(slug);
+const toolPath = (toolSlug: string) => localizedPath(`/pdf-tools/${toolSlug}/`, locale);
+
+interface RailLink {
+  family?: Family;
+  label: string;
+  href: string;
+  icon: IconName;
+}
+
+const primary: RailLink[] = [
+  { family: 'compress', label: 'Compress', href: toolPath('compress-pdf'), icon: 'compress' },
+  { family: 'convert', label: 'Convert', href: toolPath('pdf-converter'), icon: 'files-stack' },
+  { family: 'organize', label: 'Organize', href: toolPath('organize-pdf'), icon: 'grid' },
+  { family: 'edit', label: 'Edit', href: toolPath('pdf-viewer'), icon: 'pen' },
+  { family: 'sign', label: 'Sign', href: toolPath('sign-pdf'), icon: 'check' },
+  {
+    family: 'more',
+    label: 'More',
+    href: category === 'image' ? localizedPath('/image-tools/', locale) : localizedPath('/pdf-tools/', locale),
+    icon: 'layers',
+  },
+];
+
+const secondary: RailLink[] = [
+  { label: 'Documents', href: localizedPath('/shared-files/', locale), icon: 'file-text' },
+  { label: 'Account', href: localizedPath('/sign-in/', locale), icon: 'lock' },
+];
+---
+<nav class="workspace-rail" aria-label="Workspace tools">
+  <ul class="rail-group">
+    {primary.map((item) => (
+      <li>
+        <a href={item.href} aria-current={item.family === active ? 'page' : undefined}>
+          <Icon name={item.icon} size={22} />
+          <span>{item.label}</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+  <ul class="rail-group rail-foot">
+    {secondary.map((item) => (
+      <li>
+        <a href={item.href}>
+          <Icon name={item.icon} size={22} />
+          <span>{item.label}</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+</nav>
+<style>
+  .workspace-rail {
+    display: none;
+  }
+  @media (max-width: 767.98px) {
+    body.tool-workspace-active .workspace-rail {
+      display: none !important;
+    }
+  }
+  @media (min-width: 768px) {
+    body.tool-workspace-active .workspace-rail {
+      position: fixed;
+      inset-inline-start: 0;
+      top: 68px;
+      bottom: 0;
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      inline-size: 76px;
+      padding-block: 12px;
+      background: var(--deep-blue);
+      color: #fff;
+    }
+  }
+  @media (min-width: 768px) and (max-width: 1023.98px) {
+    body.tool-workspace-active main {
+      padding-inline-start: 76px;
+    }
+  }
+  @media (min-width: 1024px) {
+    body.tool-workspace-active .workspace-rail {
+      top: 84px;
+    }
+    body.tool-workspace-active main {
+      padding-inline-start: 76px;
+    }
+  }
+  .rail-group {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 2px;
+  }
+  .rail-group a {
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    padding-block: 10px;
+    min-block-size: var(--touch);
+    color: rgb(255 255 255 / 72%);
+    text-decoration: none;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 1.2;
+    border-radius: 0;
+  }
+  .rail-group a:hover {
+    color: #fff;
+    background: rgb(255 255 255 / 8%);
+  }
+  .rail-group a[aria-current='page'] {
+    color: #fff;
+    background: rgb(255 255 255 / 14%);
+    box-shadow: inset 3px 0 0 var(--accent-pale-blue);
+  }
+  .rail-group a:focus-visible {
+    outline: 2px solid var(--accent-pale-blue);
+    outline-offset: -2px;
+  }
+</style>
