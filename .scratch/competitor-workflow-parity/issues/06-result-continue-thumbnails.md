@@ -1,6 +1,6 @@
 # 06. Continue-in links and result thumbnails
 
-Status: ready-for-agent
+Status: resolved
 Blocked-by: 05-result-zip-summary-startover.md
 
 Add continue-in-tool links on result screens (navigation to public/app tool pages, no blob carry) and inline result thumbnails for AVIF/GIF outputs. Audits: pdf-to-jpg, flatten-pdf, gif-to-jpg, heic-to-avif. Spec: Phase 1.

@@ -164,6 +164,9 @@ test('result actions reflow on a small phone and stay keyboard operable without 
   const origin = new URL(page.url()).origin;
   const uploads: string[] = [];
   page.on('request', (request) => {
+    // blob:/data: URLs are browser-local (result thumbnails and downloads),
+    // not network uploads.
+    if (request.url().startsWith('blob:') || request.url().startsWith('data:')) return;
     if (request.method() !== 'GET' || !request.url().startsWith(origin) || request.postDataBuffer()) {
       uploads.push(`${request.method()} ${request.url()}`);
     }
