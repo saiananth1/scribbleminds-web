@@ -870,7 +870,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
         const { source, rotation } = pages[position];
         const file = files[source - 1];
         if (isDirectImage(file)) {
-          return renderImage(file, rotation, Math.min(2400, 480 * scale), 3_000_000, signal);
+          return renderImage(file, rotation, Math.min(4000, 480 * scale), 16_000_000, signal);
         }
         const bitmap = await createImageBitmap(file).catch(() => {
           throw new ToolError('This preview is not available in your browser. The exported PDF will still include this photo.');
@@ -878,8 +878,8 @@ export function attachPdfWorkspace(root: HTMLElement) {
         signal.throwIfAborted();
         const canvas = document.createElement('canvas');
         try {
-          const cap = Math.min(2400, 480 * scale);
-          const pixels = 3_000_000;
+          const cap = Math.min(4000, 480 * scale);
+          const pixels = 16_000_000;
           const fit = Math.min(1, cap / Math.max(bitmap.width, bitmap.height), Math.sqrt(pixels / (bitmap.width * bitmap.height)));
           const w = Math.max(1, Math.round(bitmap.width * fit));
           const h = Math.max(1, Math.round(bitmap.height * fit));
@@ -1038,7 +1038,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
         length: pages.length,
         label: (index) => `Page ${pages[index].source}`,
         render: (index, scale, signal) => opened.renderPage(pages[index].source, {
-          scale, maxSide: 2400, maxPixels: 3_000_000, signal, rotationDelta: pages[index].rotation,
+          scale, maxSide: 4000, maxPixels: 16_000_000, signal, rotationDelta: pages[index].rotation,
         }),
       });
       status.textContent = `${files[0].name} · ${opened.pageCount} ${opened.pageCount === 1 ? 'page' : 'pages'}`;

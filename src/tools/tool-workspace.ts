@@ -18,7 +18,7 @@ function isPreviewable(file: File) {
   return !/\.hei[cf]$/i.test(file.name) && !/^image\/hei[cf]$/i.test(file.type);
 }
 
-const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2];
+const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
 
 function zoomLabel(zoom: number) {
   return `${Math.round(zoom * 100)}%`;
@@ -128,9 +128,13 @@ export async function renderFilePreview(
         for (const page of rendered) page.release();
         rendered = [];
         pages.replaceChildren();
+        // Bound total memory across all visible canvases: a single page may use
+        // up to 12 MP for a genuinely sharp 500% zoom, while a 30-page document
+        // shares a ~48 MP budget so every page still gains resolution with zoom.
+        const perPagePixels = Math.min(12_000_000, Math.floor(48_000_000 / pdf.pageCount));
         for (let number = 1; number <= pdf.pageCount; number += 1) {
           if (!alive()) return;
-          const output = await pdf.renderPage(number, { scale, maxSide: 1400, maxPixels: 6_000_000 });
+          const output = await pdf.renderPage(number, { scale, maxSide: 3000, maxPixels: perPagePixels });
           if (!alive()) {
             output.release();
             return;

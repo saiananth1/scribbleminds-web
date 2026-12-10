@@ -52,7 +52,7 @@ export default defineTool({
           {
             icon: 'sliders',
             title: 'Live Rotation Preview & Accessible Controls',
-            body: 'Watch the preview canvas update immediately as you rotate, inspect fine print with 50%–250% zoom, and track cumulative angle badges (+90°, +180°, +270°) beside each page.',
+            body: 'Watch the preview canvas update immediately as you rotate, inspect fine print with 50%–500% zoom, and track cumulative angle badges (+90°, +180°, +270°) beside each page.',
           },
           {
             icon: 'share',
