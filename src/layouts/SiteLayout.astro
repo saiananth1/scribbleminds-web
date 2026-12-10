@@ -14,9 +14,10 @@ interface Props {
   noindex?: boolean;
   alternates?: readonly { locale: Locale; path: string }[];
   accountLinks?: readonly { label: string; href: string }[];
+  appShell?: boolean;
 }
 
-const { title, description, path, locale = defaultLocale, noindex = false, alternates = [], accountLinks } = Astro.props;
+const { title, description, path, locale = defaultLocale, noindex = false, alternates = [], accountLinks, appShell = false } = Astro.props;
 const text = messages(locale);
 const home = localizedPath('/', locale);
 const canonical = Astro.site ? new URL(path, Astro.site).href : path;
@@ -75,7 +76,7 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <slot name="head" />
   </head>
-  <body>
+  <body class:list={[{ 'app-shell': appShell }]}>
     <a class="skip visually-hidden" href="#main-content">{text.skip}</a>
     <header class="site-header">
       <div class="container header-inner">
@@ -104,6 +105,7 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
                 ))}
               </div>
               <div class="mega-footer">
+                <a href="/app/">Open app workspace</a>
                 <a href="/pdf-tools/">Browse all PDF tools</a>
                 <a href="/image-tools/">Browse all Image tools</a>
                 <a href="/guides/">Read preparation guides</a>
@@ -337,25 +339,25 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
   }
 
   /* Second screen: app-style header — edge to edge with only logo, Tools, and Sign in. */
-  body.tool-workspace-active .site-header .container {
+  body:is(.tool-workspace-active, .app-shell) .site-header .container {
     inline-size: 100%;
     max-inline-size: none;
     margin-inline: 0;
     padding-inline: var(--gutter);
   }
-  body.tool-workspace-active .desktop-nav,
-  body.tool-workspace-active .header-right .header-action:not(:last-child) {
+  body:is(.tool-workspace-active, .app-shell) .desktop-nav,
+  body:is(.tool-workspace-active, .app-shell) .header-right .header-action:not(:last-child) {
     display: none !important;
   }
   @media (max-width: 1023.98px) {
-    body.tool-workspace-active .mobile-nav,
-    body.tool-workspace-active .mobile-nav[open] {
+    body:is(.tool-workspace-active, .app-shell) .mobile-nav,
+    body:is(.tool-workspace-active, .app-shell) .mobile-nav[open] {
       display: none !important;
     }
-    body.tool-workspace-active .tools-menu {
+    body:is(.tool-workspace-active, .app-shell) .tools-menu {
       display: block;
     }
-    body.tool-workspace-active .header-right {
+    body:is(.tool-workspace-active, .app-shell) .header-right {
       display: flex;
     }
   }

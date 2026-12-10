@@ -7,9 +7,10 @@ interface Props {
   slug: string;
   category: string;
   locale?: Locale;
+  active?: Family | null;
 }
 
-const { slug, category, locale = defaultLocale } = Astro.props;
+const { slug, category, locale = defaultLocale, active: activeOverride } = Astro.props;
 
 type Family = 'compress' | 'convert' | 'organize' | 'edit' | 'sign' | 'more';
 
@@ -29,7 +30,7 @@ function familyFor(toolSlug: string): Family {
   return 'more';
 }
 
-const active = familyFor(slug);
+const active = activeOverride === null ? undefined : (activeOverride ?? familyFor(slug));
 const toolPath = (toolSlug: string) => localizedPath(`/pdf-tools/${toolSlug}/`, locale);
 
 interface RailLink {
@@ -85,12 +86,12 @@ const secondary: RailLink[] = [
     display: none;
   }
   @media (max-width: 767.98px) {
-    body.tool-workspace-active .workspace-rail {
+    body:is(.tool-workspace-active, .app-shell) .workspace-rail {
       display: none !important;
     }
   }
   @media (min-width: 768px) {
-    body.tool-workspace-active .workspace-rail {
+    body:is(.tool-workspace-active, .app-shell) .workspace-rail {
       position: fixed;
       inset-inline-start: 0;
       top: 68px;
@@ -106,15 +107,15 @@ const secondary: RailLink[] = [
     }
   }
   @media (min-width: 768px) and (max-width: 1023.98px) {
-    body.tool-workspace-active main {
+    body:is(.tool-workspace-active, .app-shell) main {
       padding-inline-start: 76px;
     }
   }
   @media (min-width: 1024px) {
-    body.tool-workspace-active .workspace-rail {
+    body:is(.tool-workspace-active, .app-shell) .workspace-rail {
       top: 84px;
     }
-    body.tool-workspace-active main {
+    body:is(.tool-workspace-active, .app-shell) main {
       padding-inline-start: 76px;
     }
   }

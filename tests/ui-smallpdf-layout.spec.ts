@@ -188,6 +188,20 @@ test('workspace shows an app rail with tool shortcuts on desktop', async ({ page
   await expect(rail.getByRole('link', { name: 'Compress' })).toHaveAttribute('aria-current', 'page');
 });
 
+test('app workspace lists every tool in card grids inside the app shell', async ({ page, isMobile }) => {
+  await page.goto('/app/');
+  await expect(page.getByRole('heading', { name: 'Most Popular PDF Tools', level: 2 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'More tools', level: 2 })).toBeVisible();
+  const cards = page.locator('.app-grid .app-card');
+  expect(await cards.count()).toBeGreaterThan(100);
+  if (isMobile) {
+    await expect(page.locator('.workspace-rail')).toBeHidden();
+  } else {
+    await expect(page.locator('.workspace-rail')).toBeVisible();
+  }
+  await page.locator('.app-grid').getByRole('link', { name: 'Merge PDFs', exact: true }).click();
+  await expect(page).toHaveURL(/\/pdf-tools\/merge-pdf\/$/);
+});
 test('tool page options move into the workspace screen after upload', async ({ page }) => {
   await page.goto('/image-tools/compress-image/');
   await page.locator('input[type=file]').setInputFiles(pngFixture);
