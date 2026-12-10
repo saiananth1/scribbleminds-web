@@ -444,13 +444,20 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     });
   }
 
-  for (const option of options) option.addEventListener('input', () => {
+  function handleOptionInput(event: Event) {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) return;
     clearSummary();
     clearResult();
-    markOption(option, '');
+    markOption(target, '');
     const pair = passwordPair(form);
     if (pair) markOption(pair.confirm, passwordsMatch(pair) ? '' : passwordMismatchMessage);
-  });
+  }
+
+  for (const option of options) {
+    option.addEventListener('input', handleOptionInput);
+    option.addEventListener('change', handleOptionInput);
+  }
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -472,6 +479,7 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
       } else group.choose.removeAttribute('aria-invalid');
     }
     for (const option of options) {
+      if (option instanceof HTMLInputElement && option.type === 'radio' && !option.checked) continue;
       const message = option.validity.valid ? '' : option.validationMessage;
       markOption(option, message);
       if (message) issues.push({ control: option, label: option.labels?.[0]?.textContent?.trim() || option.name });
@@ -490,13 +498,16 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     }
 
     const files = Object.fromEntries(fileGroups.map(({ schema, files }) => [schema.id, [...files]]));
-    const fields = Object.fromEntries<FieldValue>(options.map((option) => {
+    const entries: [string, FieldValue][] = [];
+    for (const option of options) {
       if (option instanceof HTMLInputElement) {
-        if (option.type === 'checkbox') return [option.name, option.checked];
-        if (option.type === 'number') return [option.name, option.value === '' ? null : option.valueAsNumber];
-      }
-      return [option.name, option.value];
-    }));
+        if (option.type === 'checkbox') entries.push([option.name, option.checked]);
+        else if (option.type === 'radio') { if (option.checked) entries.push([option.name, option.value]); }
+        else if (option.type === 'number') entries.push([option.name, option.value === '' ? null : option.valueAsNumber]);
+        else entries.push([option.name, option.value]);
+      } else entries.push([option.name, option.value]);
+    }
+    const fields = Object.fromEntries<FieldValue>(entries);
 
     const job = createJob();
     active = job;
