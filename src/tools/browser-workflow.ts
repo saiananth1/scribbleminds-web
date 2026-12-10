@@ -3,6 +3,8 @@ import { loadProcessor } from './processor-loader';
 import { hideGenericWorkspace, showGenericWorkspace } from './tool-workspace';
 import { canShareResult, openShareResult } from '../sharing/share-client';
 import { ToolError, type FieldValue, type FileGroup, type ToolResult } from './types';
+import { createZipArchive, zipFilename } from './zip';
+import { fileStem, summarizeResults } from './result-summary';
 
 interface WorkflowConfig {
   slug: string;
@@ -80,6 +82,30 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
   const run = form.querySelector<HTMLButtonElement>('[data-run]')!;
   const result = form.querySelector<HTMLElement>('[data-results]')!;
   const resultList = form.querySelector<HTMLUListElement>('[data-result-list]')!;
+  const summary = document.createElement('p');
+  summary.className = 'result-summary';
+  summary.setAttribute('data-result-summary', '');
+  summary.hidden = true;
+  result.insertBefore(summary, resultList);
+  const zipRow = document.createElement('div');
+  zipRow.className = 'result-zip';
+  zipRow.hidden = true;
+  const zipButton = document.createElement('button');
+  zipButton.type = 'button';
+  zipButton.className = 'button secondary';
+  zipButton.textContent = text.downloadAll;
+  zipButton.setAttribute('aria-label', text.downloadAll);
+  zipRow.append(zipButton);
+  result.insertBefore(zipRow, resultList);
+  const resetRow = document.createElement('div');
+  resetRow.className = 'result-reset';
+  resetRow.hidden = true;
+  const startOver = document.createElement('button');
+  startOver.type = 'button';
+  startOver.className = 'button secondary';
+  startOver.textContent = text.startOver;
+  resetRow.append(startOver);
+  result.append(resetRow);
   const preview = form.querySelector('image-preview');
   const options = [...form.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-option] input, [data-option] select')];
 
@@ -101,12 +127,22 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
 
   let active: ReturnType<typeof createJob> | undefined;
   const urls = new Set<string>();
+  let resultsReady = false;
+  let lastOutputs: ToolResult[] = [];
+  let lastInputs: { name: string; size: number }[] = [];
 
   function clearResult() {
     for (const url of urls) URL.revokeObjectURL(url);
     urls.clear();
     resultList.replaceChildren();
     result.hidden = true;
+    summary.hidden = true;
+    zipRow.hidden = true;
+    resetRow.hidden = true;
+    resultsReady = false;
+    lastOutputs = [];
+    lastInputs = [];
+    run.removeAttribute('aria-disabled');
     status.textContent = '';
   }
 
@@ -138,7 +174,7 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
   function setBusy(busy: boolean) {
     controls.disabled = busy;
     if (busy) run.setAttribute('aria-disabled', 'true');
-    else run.removeAttribute('aria-disabled');
+    else if (!resultsReady) run.removeAttribute('aria-disabled');
   }
 
   function totalWith(group: (typeof fileGroups)[number], files: readonly File[]) {
@@ -245,9 +281,63 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
       row.append(file, actions);
       resultList.append(row);
     }
+    lastOutputs = outputs.map((output) => ({ ...output }));
+    lastInputs = fileGroups.flatMap((group) => group.files.map((file) => ({ name: file.name, size: file.size })));
+    summary.textContent = summarizeResults(
+      config.locale,
+      lastInputs,
+      lastOutputs.map(({ blob, filename }) => ({ name: filename, size: blob.size })),
+    );
+    summary.hidden = false;
+    if (lastOutputs.length > 1) {
+      const suffix = config.slug === 'split-pdf' ? 'split' : 'pages';
+      zipButton.onclick = () => void (async () => {
+        zipButton.disabled = true;
+        status.textContent = text.preparingZip;
+        try {
+          const entries = [];
+          for (const { blob, filename } of lastOutputs) {
+            entries.push({ filename, data: new Uint8Array(await blob.arrayBuffer()) });
+          }
+          const archive = createZipArchive(entries);
+          const url = URL.createObjectURL(archive);
+          urls.add(url);
+          const stem = fileStem(lastInputs[0]?.name ?? lastOutputs[0].filename);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = zipFilename(stem, suffix);
+          document.body.append(link);
+          link.click();
+          link.remove();
+          status.textContent = text.zipReady(lastOutputs.length);
+        } catch {
+          reportError(text.zipFailed);
+          status.textContent = config.success;
+        } finally {
+          zipButton.disabled = false;
+        }
+      })();
+      zipRow.hidden = false;
+    } else {
+      zipRow.hidden = true;
+    }
+    resetRow.hidden = false;
     result.hidden = false;
+    resultsReady = true;
+    run.setAttribute('aria-disabled', 'true');
     status.textContent = config.success;
   }
+
+  startOver.addEventListener('click', () => {
+    if (active) return;
+    form.reset();
+    for (const group of fileGroups) selectFiles(group, []);
+    for (const option of options) markOption(option, '');
+    clearSummary();
+    clearResult();
+    status.textContent = text.startOverDone;
+    fileGroups[0]?.choose.focus();
+  });
 
   for (const group of fileGroups) {
     group.choose.disabled = false;
@@ -288,6 +378,10 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (active) return;
+    if (resultsReady) {
+      status.textContent = text.resultsCurrent;
+      return;
+    }
     clearResult();
     clearSummary();
 

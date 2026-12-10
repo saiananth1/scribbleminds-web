@@ -1,6 +1,8 @@
 import { fileSize, messages, type Locale } from '../../i18n';
 import { canShareResult, openShareResult } from '../../sharing/share-client';
 import { ToolError, type ToolResult } from '../types';
+import { createZipArchive, zipFilename } from '../zip';
+import { fileStem, summarizeResults } from '../result-summary';
 import { pdfLimits } from './limits';
 import type { LocalPdf } from './local-pdf';
 import type { Paper } from './image-pdf';
@@ -46,6 +48,33 @@ export function attachPdfWorkspace(root: HTMLElement) {
   const error = root.querySelector<HTMLElement>('[data-error]')!;
   const results = root.querySelector<HTMLElement>('[data-results]')!;
   const downloads = root.querySelector<HTMLUListElement>('[data-downloads]')!;
+  const toolText = messages(locale).tool;
+  const summary = document.createElement('p');
+  summary.className = 'pdf-result-summary';
+  summary.setAttribute('data-result-summary', '');
+  summary.hidden = true;
+  results.insertBefore(summary, downloads);
+  const zipRow = document.createElement('div');
+  zipRow.className = 'pdf-result-zip';
+  zipRow.hidden = true;
+  const zipButton = document.createElement('button');
+  zipButton.type = 'button';
+  zipButton.className = 'button secondary';
+  zipButton.textContent = toolText.downloadAll;
+  zipButton.setAttribute('aria-label', toolText.downloadAll);
+  zipRow.append(zipButton);
+  results.insertBefore(zipRow, downloads);
+  const resetRow = document.createElement('div');
+  resetRow.className = 'pdf-result-reset';
+  resetRow.hidden = true;
+  const startOver = document.createElement('button');
+  startOver.type = 'button';
+  startOver.className = 'button secondary';
+  startOver.textContent = toolText.startOver;
+  resetRow.append(startOver);
+  results.append(resetRow);
+  let resultsReady = false;
+  let lastArtifacts: ToolResult[] = [];
   const original = root.querySelector<HTMLAnchorElement>('[data-original]');
   const cropMask = root.querySelector<HTMLElement>('[data-crop-mask]');
   const cropShade = root.querySelector<HTMLElement>('[data-crop-shade]');
@@ -102,9 +131,16 @@ export function attachPdfWorkspace(root: HTMLElement) {
     urls.clear();
     downloads.replaceChildren();
     results.hidden = true;
+    summary.hidden = true;
+    zipRow.hidden = true;
+    resetRow.hidden = true;
+    resultsReady = false;
+    lastArtifacts = [];
+    run.removeAttribute('aria-disabled');
   }
 
   function showResults(artifacts: readonly ToolResult[]) {
+    lastArtifacts = artifacts.map((artifact) => ({ ...artifact }));
     for (const { blob, filename } of artifacts) {
       const url = URL.createObjectURL(blob);
       urls.add(url);
@@ -128,7 +164,46 @@ export function attachPdfWorkspace(root: HTMLElement) {
       row.append(label, actions);
       downloads.append(row);
     }
+    summary.textContent = summarizeResults(
+      locale,
+      files.map((file) => ({ name: file.name, size: file.size })),
+      lastArtifacts.map(({ blob, filename }) => ({ name: filename, size: blob.size })),
+    );
+    summary.hidden = false;
+    if (lastArtifacts.length > 1) {
+      zipButton.onclick = () => void (async () => {
+        zipButton.disabled = true;
+        status.textContent = toolText.preparingZip;
+        try {
+          const entries = [];
+          for (const { blob, filename } of lastArtifacts) {
+            entries.push({ filename, data: new Uint8Array(await blob.arrayBuffer()) });
+          }
+          const archive = createZipArchive(entries);
+          const url = URL.createObjectURL(archive);
+          urls.add(url);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = zipFilename(fileStem(files[0]?.name ?? lastArtifacts[0].filename), 'pages');
+          document.body.append(link);
+          link.click();
+          link.remove();
+          status.textContent = toolText.zipReady(lastArtifacts.length);
+        } catch {
+          error.textContent = toolText.zipFailed;
+          status.textContent = '';
+        } finally {
+          zipButton.disabled = false;
+        }
+      })();
+      zipRow.hidden = false;
+    } else {
+      zipRow.hidden = true;
+    }
+    resetRow.hidden = false;
     results.hidden = false;
+    resultsReady = true;
+    run.setAttribute('aria-disabled', 'true');
   }
 
   function readMargins(): CropMargins {
@@ -584,6 +659,18 @@ export function attachPdfWorkspace(root: HTMLElement) {
     camera.value = '';
   });
   paper?.addEventListener('change', afterChange);
+  startOver.addEventListener('click', () => {
+    if (job) return;
+    if (paper) paper.selectedIndex = 0;
+    for (const input of marginInputs) input.value = '0';
+    files = [];
+    clearDocument();
+    clearResults();
+    draw();
+    error.textContent = '';
+    status.textContent = toolText.startOverDone;
+    choose.focus();
+  });
   clear.addEventListener('click', () => {
     files = [];
     clearDocument();
@@ -661,6 +748,10 @@ export function attachPdfWorkspace(root: HTMLElement) {
 
   run.addEventListener('click', async () => {
     if (job) return;
+    if (resultsReady && downloads.childElementCount > 0) {
+      status.textContent = toolText.resultsCurrent;
+      return;
+    }
     const current = new AbortController();
     job = current;
     setBusy(true);
