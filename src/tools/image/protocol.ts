@@ -10,5 +10,5 @@ export type WorkerRequest = {
   fields: Readonly<Record<string, FieldValue>>;
 };
 export type WorkerResponse =
-  | { blob: Blob; extension: OutputFormat; width: number; height: number }
+  | { blob: Blob; extension: OutputFormat; width: number; height: number; pageCount?: number }
   | { error: string };

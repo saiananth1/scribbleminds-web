@@ -4,6 +4,10 @@ import { colorNote, formats, frameNote, limitsNote, maxInputBytes, type InputFor
 
 export const imageMessages = {
   invalid: 'This file could not be read as a supported image. Choose a valid file in one of the listed formats.',
+  psdVariant: 'This PSD could not be read. Re-save it as an 8-bit RGB file with Maximize Compatibility enabled, then try again.',
+  tgaVariant: 'This TGA file uses compression or a pixel depth this tool cannot read. Re-save it as an uncompressed 24-bit or 32-bit TGA and try again.',
+  tiffVariant: 'Only 8-bit RGB or RGBA TIFF files are supported. Convert this file to 8-bit RGB first and try again.',
+  svgRemote: 'Some linked images, fonts, or styles were omitted. Only artwork stored inside this file was converted.',
   dimensions: 'This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.',
   sequence: 'Choose a still PNG, AVIF or HEIC image. Image sequences in these formats are unsupported.',
   encode: 'The requested image could not be encoded. Try a smaller image or another output format.',
