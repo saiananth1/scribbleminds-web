@@ -100,10 +100,13 @@ export function imageProcessor(task: ImageTask): ToolProcessor {
     let resultBytes = 0;
     for (const original of files.image) {
       signal.throwIfAborted();
+      const logoMode = 'edit' in task && task.edit === 'watermark' && fields['watermark-mode'] === 'logo';
+      const logoFile = logoMode ? files.logo?.[0] : undefined;
+      if (logoMode && !logoFile) throw new ToolError(messages.settings);
       const svg = 'from' in task && task.from === 'svg';
       const raster = svg ? await rasterizeSvg(original, messages.invalid, messages.dimensions, signal) : undefined;
       const file = raster?.file ?? original;
-      const reply = await runFile(worker, { file, task: svg ? { ...task, from: 'png' } : task, fields }, signal, messages);
+      const reply = await runFile(worker, { file, task: svg ? { ...task, from: 'png' } : task, fields, ...(logoFile ? { logo: logoFile } : {}) }, signal, messages);
       if ('error' in reply) {
         const message = messages[reply.error] ?? messages.invalid;
         if (!onWarning || files.image.length === 1 || reply.error === 'settings' || reply.error === 'worker') {

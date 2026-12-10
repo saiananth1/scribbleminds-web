@@ -1,6 +1,6 @@
 # 14. Blur multi-face and Watermark logo mode
 
-Status: ready-for-agent
+Status: resolved
 Blocked-by: 05-result-zip-summary-startover.md
 
 Blur Faces: multiple areas with per-area include/exclude in one export. Watermark Image: logo/image mode with opacity + corner presets alongside text mode. Audits: blur-faces, watermark-image. Spec: Phase 3.

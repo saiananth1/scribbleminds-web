@@ -8,6 +8,7 @@ export type WorkerRequest = {
   task: ImageTask;
   file: File;
   fields: Readonly<Record<string, FieldValue>>;
+  logo?: File;
 };
 export type WorkerResponse =
   | { blob: Blob; extension: OutputFormat; width: number; height: number; pageCount?: number }
