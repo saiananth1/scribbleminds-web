@@ -1,6 +1,6 @@
 # 01. ICO largest-entry export and copy correction
 
-Status: ready-for-agent
+Status: resolved
 Blocked-by: none
 
 Fix ICO conversion (all six outputs) to export the largest embedded entry by pixel area, or correct copy if product decides otherwise. Add smallest-first and largest-first multi-entry fixtures; assert output dimensions/alpha. Audits: ico-to-avif, ico-to-gif, ico-to-jpg, ico-to-png, ico-to-tiff, ico-to-webp. Spec: Phase 0.
