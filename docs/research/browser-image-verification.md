@@ -2,6 +2,10 @@
 
 The image suite runs in a local browser worker using the pinned ImageMagick WASM module. SVG files are rasterized in the browser's isolated image context before entering the worker. The application retrieves static code and the WASM module from its own origin. Selected files, intermediate pixels and downloads stay in the browser. The browser-facing license, delegate notices and corresponding source links are in [public/licenses](../../public/licenses/).
 
+## Source catalogs
+
+Conversion directions and extended inputs (BMP, ICO, TGA, PSD, DNG, CR2, HEIC, SVG) were scoped against [CloudConvert's image converter catalog](https://cloudconvert.com/image-converter); only directions verified in this browser engine are published. The editing suite (compress, resize, bulk resize, crop, rotate, flip, photo edits, watermark, face blur, background removal, upscale) was originally benchmarked against iLoveIMG and ImageResizer. The tool-by-tool mapping for all 85 image tools is in [Tool sources and catalog provenance](tool-sources.md). Reference catalogs establish scope only — codecs, copy, and UI are Scribbleminds' own.
+
 ## Published conversions
 
 - JPG, PNG, WebP, AVIF, GIF and TIFF can convert to each other. PNG to JPG retains the foundation converter.

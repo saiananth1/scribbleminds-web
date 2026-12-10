@@ -5,6 +5,8 @@ Blocked-by: [01](01-site-foundation-and-png-to-jpg.md)
 
 Complete browser-local workflows for the supported JPG, PNG, WebP, AVIF, HEIC, GIF, TIFF, and SVG conversion directions, including HEIC to JPG, plus verified PSD and camera RAW inputs. Add target-size compression, resize by dimensions or scale, bulk resize, crop, rotate, flip, text and basic photo edits, watermark, face blur, transparent background removal, and upscale. See the [V1 spec](../spec.md), [design system](../../../DESIGN.md), and [processing feasibility notes](../../../docs/research/tool-processing-feasibility.md).
 
+Catalog sources: CloudConvert image converter for conversion pairs and extended inputs; iLoveIMG and ImageResizer as secondary editing benchmarks. See [Tool sources and catalog provenance](../../../docs/research/tool-sources.md).
+
 ## Verification
 
 - On Node 26.7 (Hostinger target Node 24), `npm ci`, `npm run check` (0 errors), and `npm run build` passed with pre-rendered image-tool pages.

@@ -2,6 +2,10 @@
 
 Scribbleminds is a catalog of PDF and image tools. Guests can work with PDF pages, combine photos into PDFs, and convert or edit images on-device. The supported image formats and variants are listed in the [image workflow verification notes](docs/research/browser-image-verification.md).
 
+## Tool sources
+
+The published catalog contains **112 tools: 27 PDF and 85 image**. PDF scope and app-workspace patterns were benchmarked against Smallpdf's PDF catalog and logged-in app screens; image conversion directions and extended format inputs (BMP, ICO, TGA, PSD, and verified RAW variants) were benchmarked against CloudConvert's image converter catalog. The image editing suite also retains iLoveIMG and ImageResizer as secondary benchmarks from the original scope. These references establish feature scope and workflow patterns only — all code, copy, icons, and processing engines are Scribbleminds' own. The complete per-tool mapping, affected routes, and audited-but-unpublished items are in [Tool sources and catalog provenance](docs/research/tool-sources.md).
+
 ## Run locally
 
 Use Node.js 24 or newer. Hostinger targets Node.js 24.

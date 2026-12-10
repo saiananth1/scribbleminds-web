@@ -5,6 +5,8 @@ Blocked-by: none
 
 Build the responsive Scribbleminds site shell, searchable task-based catalog, locale-ready tool definitions and strings, and reusable tool workflow. Deliver **Convert PNG to JPG** through that workflow. Follow the [V1 spec](../spec.md), [design system](../../../DESIGN.md), and [processing feasibility notes](../../../docs/research/tool-processing-feasibility.md).
 
+Catalog source: image conversion pairs are mapped to the CloudConvert image converter catalog in [Tool sources and catalog provenance](../../../docs/research/tool-sources.md).
+
 ## End-to-end acceptance
 
 - A guest finds the converter through catalog search and category navigation or opens its pre-rendered English URL directly. The page has its own title and metadata and shows supported input, limits, on-device processing, and the effect on transparency before conversion.

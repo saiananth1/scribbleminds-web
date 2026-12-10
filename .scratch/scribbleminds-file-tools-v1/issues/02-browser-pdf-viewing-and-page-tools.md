@@ -5,6 +5,8 @@ Blocked-by: [01](01-site-foundation-and-png-to-jpg.md)
 
 Implement browser-local PDF viewing and printing, merge, split by page or range, extract, delete, reorder, rotate, crop, numbering, watermarking, scan to PDF, images to PDF, PDF to JPG and PNG, and embedded-image extraction where supported. See the [V1 spec](../spec.md), [design system](../../../DESIGN.md), and [processing feasibility notes](../../../docs/research/tool-processing-feasibility.md).
 
+Catalog source: Smallpdf PDF catalog and app workspaces. See [Tool sources and catalog provenance](../../../docs/research/tool-sources.md).
+
 ## End-to-end acceptance
 
 - From the published tool URLs, a guest opens and prints PDFs and can complete each page operation with representative multipage files. Independent readers confirm output page counts, order, rotation, crop, numbering, and watermarks as applicable. Touch and keyboard controls support page selection, reordering, and crop adjustment.

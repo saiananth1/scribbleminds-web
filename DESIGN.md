@@ -75,6 +75,8 @@ layout:
 
 Scribbleminds pairs the restraint of the supplied McKinsey editorial reference with a layout built around selecting a file and getting a result. Large, light headings sit on white. Electric blue identifies actions and selected states. Deep navy anchors the footer and occasional guide sections. Square controls, thin separators, and deliberate space provide structure.
 
+Reference patterns for tool scope and app workflows come from [Smallpdf](https://smallpdf.com/pdf-tools) (PDF tools and the logged-in app shell: left rail, slim header, post-upload workspace) and [CloudConvert's image converter](https://cloudconvert.com/image-converter) (image format breadth and conversion pairs), with iLoveIMG and ImageResizer as secondary benchmarks for the image editing suite. These sources are adapted to the tokens below with original copy, icons, and styling; see [Tool sources and catalog provenance](docs/research/tool-sources.md) for the per-tool mapping.
+
 The Scribbleminds homepage opens with tool search and two directories for PDF and images. Tool pages place file selection and processing controls above instructions. Preview areas show the user's work. Guides can use original photography or sample files when the image helps explain a task.
 
 The [V1 product spec](.scratch/scribbleminds-file-tools-v1/spec.md) defines what ships. This document defines how those screens look and behave.
