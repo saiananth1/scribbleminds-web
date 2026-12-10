@@ -237,7 +237,7 @@ export function attachSignPdf(root: HTMLElement) {
         length: pdf.pageCount,
         label: (index) => `Page ${index + 1}`,
         render: (index, scale, request) =>
-          pdf.renderPage(index + 1, { scale, maxSide: 2_400, maxPixels: 3_000_000, signal: request }),
+          pdf.renderPage(index + 1, { scale, maxSide: 4_000, maxPixels: 16_000_000, signal: request }),
       }, last);
       renderChip();
       title.focus();

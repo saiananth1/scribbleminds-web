@@ -4,6 +4,7 @@ import { hideGenericWorkspace, renderFilePreview, showGenericWorkspace } from '.
 import { canShareResult, openShareResult } from '../sharing/share-client';
 import { ToolError, type FieldValue, type FileGroup, type ToolResult } from './types';
 import { describeGroup, pageNumbers } from './pdf/page-ranges';
+import { splitEveryN, splitPerFileError } from './pdf/split-groups';
 import { createZipArchive, zipFilename } from './zip';
 import { continueHref, continueTargetsFor, isThumbnailRenderable } from './continue-links';
 import { fileStem, summarizeResults } from './result-summary';
@@ -333,14 +334,9 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     if (mode === 'every-n') {
       const per = Math.floor(Number(perValue));
       if (!Number.isSafeInteger(per) || per < 1) {
-        return { groups: [], error: 'Enter pages per file as a whole number of 1 or more.' };
+        return { groups: [], error: splitPerFileError };
       }
-      const step = Math.min(per, count);
-      const groups: number[][] = [];
-      for (let first = 1; first <= count; first += step) {
-        groups.push(Array.from({ length: Math.min(step, count - first + 1) }, (_, offset) => first + offset));
-      }
-      return { groups };
+      return { groups: splitEveryN(count, per) };
     }
     if (mode !== 'ranges') {
       return { groups: Array.from({ length: count }, (_, index) => [index + 1]) };

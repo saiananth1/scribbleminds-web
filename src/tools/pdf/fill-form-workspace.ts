@@ -1,4 +1,4 @@
-import type { PDFDocument } from 'pdf-lib';
+import type { PDFDict, PDFDocument } from 'pdf-lib';
 import type { Locale } from '../../i18n';
 import { canShareResult, openShareResult } from '../../sharing/share-client';
 import { releaseFilePreview, renderFilePreview } from '../tool-workspace';
@@ -16,16 +16,59 @@ function selectField(options: string[], value: string) {
 }
 
 async function formControls(pdf: PDFDocument) {
-  const { PDFCheckBox, PDFDict, PDFDropdown, PDFName, PDFRadioGroup, PDFTextField } = await import('pdf-lib');
+  const { PDFCheckBox, PDFDict, PDFDropdown, PDFHexString, PDFName, PDFRadioGroup, PDFString, PDFTextField } = await import('pdf-lib');
   const acroForm = pdf.catalog.lookupMaybe(PDFName.of('AcroForm'), PDFDict);
   if (!acroForm || acroForm.has(PDFName.of('XFA'))) {
     throw new ToolError('Choose a PDF with standard interactive form fields.');
   }
   const bindings: { control: HTMLDivElement; apply: () => void }[] = [];
+  const skipped: { name: string; reason: string }[] = [];
   const names = new Set<string>();
+
+  /** Humanize cryptic internal names ("applicant_name", "firstName") for the side panel. */
+  function humanize(name: string): string {
+    const spaced = name
+      .replace(/[_\-\.]+/g, ' ')
+      .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!spaced) return name;
+    return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+  }
+
+  /** Field alternate name (TU tooltip) from the field or widget dictionaries, if the author provided one. */
+  function tooltip(field: { acroField: { dict: PDFDict; getWidgets(): { dict?: PDFDict }[] } }): string | undefined {
+    const decode = (value: unknown) => {
+      const text = (value as { decodeText?: () => string } | undefined)?.decodeText?.();
+      return text?.trim() ? text.trim() : undefined;
+    };
+    try {
+      const direct = decode(field.acroField.dict.lookupMaybe(PDFName.of('TU'), PDFString, PDFHexString));
+      if (direct) return direct;
+      for (const widget of field.acroField.getWidgets()) {
+        const nested = widget.dict ? decode(widget.dict.lookupMaybe(PDFName.of('TU'), PDFString, PDFHexString)) : undefined;
+        if (nested) return nested;
+      }
+    } catch {
+      // A malformed tooltip never blocks the field itself.
+    }
+    return undefined;
+  }
+
   for (const field of pdf.getForm().getFields()) {
-    if (field.isReadOnly() || !field.acroField.getWidgets().length) continue;
     const name = field.getName();
+    if (field.isReadOnly()) {
+      skipped.push({ name, reason: 'read-only' });
+      continue;
+    }
+    if (!field.acroField.getWidgets().length) {
+      skipped.push({ name, reason: 'has no visible widget' });
+      continue;
+    }
+    if (names.has(name)) {
+      skipped.push({ name, reason: 'duplicate field name' });
+      continue;
+    }
     const label = document.createElement('label');
     let apply: () => void;
     let input: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
@@ -59,21 +102,32 @@ async function formControls(pdf: PDFDocument) {
         }
       };
     } else {
+      skipped.push({ name, reason: 'unsupported control type' });
       continue;
     }
-    if (names.has(name)) throw new ToolError('The PDF has duplicate field names. Save a corrected copy and try again.');
     names.add(name);
     const control = document.createElement('div');
     control.className = 'fill-control';
     input.id = `fillable-field-${bindings.length}`;
+    // Labelling assistance: prefer the author's alternate (tooltip) name,
+    // fall back to a humanized internal name, and always keep the raw name
+    // visible so side-panel fields map to the page unambiguously.
+    const friendly = tooltip(field) ?? humanize(name);
     label.htmlFor = input.id;
-    label.textContent = name;
+    label.textContent = friendly;
+    label.title = `PDF field: ${name}`;
     control.append(label, input);
+    if (friendly !== name) {
+      const mapping = document.createElement('small');
+      mapping.className = 'fill-field-name';
+      mapping.textContent = `PDF field: ${name}`;
+      control.append(mapping);
+    }
     bindings.push({ control, apply });
   }
   if (!bindings.length) throw new ToolError('This PDF has no supported editable fields.');
   if (bindings.length > 200) throw new ToolError('Choose a PDF with no more than 200 supported fields.');
-  return bindings;
+  return { bindings, skipped };
 }
 
 export function attachFillForm(root: HTMLElement) {
@@ -92,9 +146,10 @@ export function attachFillForm(root: HTMLElement) {
   const result = root.querySelector<HTMLElement>('[data-result]')!;
   const download = root.querySelector<HTMLAnchorElement>('[data-download]')!;
   const share = root.querySelector<HTMLButtonElement>('[data-share]')!;
+  const skipped = root.querySelector<HTMLElement>('[data-skipped]')!;
   const isApp = document.body.classList.contains('app-shell');
   let session = new AbortController();
-  let documentForm: { file: File; pdf: PDFDocument; bindings: Awaited<ReturnType<typeof formControls>> } | undefined;
+  let documentForm: { file: File; pdf: PDFDocument; bindings: { apply: () => void }[] } | undefined;
   let artifact: ToolResult | undefined;
   let url: string | undefined;
 
@@ -115,6 +170,7 @@ export function attachFillForm(root: HTMLElement) {
     fields.disabled = false;
     workspace.hidden = true;
     pickError.textContent = error.textContent = status.textContent = '';
+    skipped.textContent = '';
     if (keepWorkspace) document.body.classList.add('tool-workspace-active', 'app-empty');
     else document.body.classList.remove('tool-workspace-active');
   }
@@ -132,12 +188,18 @@ export function attachFillForm(root: HTMLElement) {
       const { loadEditablePdf } = await import('./edit-pdf');
       const pdf = await loadEditablePdf(file, signal);
       checkPageCount(pdf.getPageCount(), 30);
-      const bindings = await formControls(pdf);
+      const { bindings, skipped: unsupported } = await formControls(pdf);
       signal.throwIfAborted();
       clearResult();
       pickError.textContent = error.textContent = status.textContent = '';
       fields.querySelectorAll('.fill-control').forEach((control) => control.remove());
       fields.append(...bindings.map(({ control }) => control));
+      if (unsupported.length) {
+        const details = unsupported.map(({ name, reason }) => `${name} (${reason})`).join('; ');
+        skipped.textContent = `${unsupported.length} unsupported ${unsupported.length === 1 ? 'field was' : 'fields were'} skipped and left unchanged: ${details}.`;
+      } else {
+        skipped.textContent = '';
+      }
       documentForm = { file, pdf, bindings };
       workspace.hidden = false;
       document.body.classList.add('tool-workspace-active');

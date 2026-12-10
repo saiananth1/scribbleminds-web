@@ -34,6 +34,29 @@ export function continueTargetsFor(outputs: readonly { blob: Blob }[]): readonly
   return PDF_CONTINUE;
 }
 
+/**
+ * Scan workspace follow-ups: the scanned PDF chains into the searchable-text
+ * path plus border/rotation/compression follow-ups. Plain navigation, no
+ * blob handoff. Shared here so pdf/workspace.ts renders the same list as the
+ * rest of the result screens instead of hard-coding its own copy.
+ */
+export const scanContinueTargets: readonly ContinueTarget[] = [
+  { slug: 'pdf-ocr', label: 'Make searchable (OCR)', category: 'pdf' },
+  { slug: 'crop-pdf-pages', label: 'Crop borders', category: 'pdf' },
+  { slug: 'rotate-pdf-pages', label: 'Rotate pages', category: 'pdf' },
+  { slug: 'compress-pdf', label: 'Compress PDF', category: 'pdf' },
+];
+
+/**
+ * Multi-photo workspace follow-ups: combine, shrink, or reorder the built
+ * PDF. Shared for the same reason as the scan list above.
+ */
+export const imagesContinueTargets: readonly ContinueTarget[] = [
+  { slug: 'merge-pdf', label: 'Merge PDFs', category: 'pdf' },
+  { slug: 'compress-pdf', label: 'Compress PDF', category: 'pdf' },
+  { slug: 'organize-pdf', label: 'Reorder pages', category: 'pdf' },
+];
+
 export function continueHref(target: ContinueTarget, isApp: boolean): string {
   if (isApp) return `/app/${target.slug}/`;
   return `/${target.category}-tools/${target.slug}/`;

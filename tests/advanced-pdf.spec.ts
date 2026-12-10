@@ -194,8 +194,11 @@ test('a guest makes completed form fields permanent while preserving searchable 
     }
   });
   await pickPdf(page, await pdf.save(), 'application.pdf');
-  await page.getByLabel('Flattening mode').selectOption({ label: 'Make form entries permanent' });
+  await page.getByLabel(/Make form entries permanent/).check();
   await page.getByRole('button', { name: 'Flatten PDF', exact: true }).click();
+  await expect(page.locator('[data-result-summary]')).toContainText('Done');
+  await expect(page.getByText('1 page · form entries permanent, text still searchable')).toBeVisible();
+  await expect(page.locator('[data-result-continue]')).toContainText('Compress PDF');
   const bytes = await downloadPdf(page);
   expect((await readText(bytes)).join(' ')).toContain('Original PDF text Jordan Rivera');
   const output = getDocument({ data: new Uint8Array(bytes) });
@@ -215,8 +218,10 @@ test('a guest renders a static copy with the original visible page size and rota
   pdf.addPage([210, 297]).drawText('Second page', { x: 24, y: 250, size: 20 });
   await page.goto('/app/flatten-pdf/');
   await pickPdf(page, await pdf.save());
-  await page.getByLabel('Flattening mode').selectOption({ label: 'Render pages as images' });
+  await page.getByLabel(/Render pages as images/).check();
   await page.getByRole('button', { name: 'Flatten PDF', exact: true }).click();
+  await expect(page.getByText('2 pages · rendered as images, no selectable text')).toBeVisible();
+  await expect(page.locator('[data-result-continue]')).toContainText('Compress PDF');
   const bytes = await downloadPdf(page);
   const output = getDocument({ data: new Uint8Array(bytes) });
   try {
@@ -279,6 +284,33 @@ test('a guest fills form fields and keeps them interactive in the downloaded PDF
   await page.getByRole('button', { name: 'Reset tool' }).click();
   await expect(page).toHaveURL(/\/app\/fill-pdf-form\/$/);
   await expect(page.getByRole('button', { name: 'Choose PDF', exact: true })).toBeVisible();
+});
+
+test('fill form summarizes skipped fields and humanizes cryptic labels', async ({ page }) => {
+  const pdf = await sourcePdf();
+  const form = pdf.getForm();
+  form.createTextField('applicant_name').addToPage(pdf.getPage(0), { x: 45, y: 350, width: 180, height: 32 });
+  const locked = form.createTextField('internal_code');
+  locked.addToPage(pdf.getPage(0), { x: 45, y: 300, width: 120, height: 28 });
+  locked.enableReadOnly();
+  const multi = form.createDropdown('picks');
+  multi.setOptions(['North', 'South']);
+  multi.enableMultiselect();
+  multi.addToPage(pdf.getPage(0), { x: 45, y: 250, width: 100, height: 28 });
+  await page.goto('/app/fill-pdf-form/');
+  await pickPdf(page, await pdf.save(), 'application.pdf');
+  // Cryptic internal name is humanized, with the raw name kept visible for mapping.
+  await expect(page.getByLabel('Applicant name', { exact: true })).toBeVisible();
+  await expect(page.getByText('PDF field: applicant_name')).toBeVisible();
+  // Unsupported controls are named instead of silently dropped.
+  await expect(page.getByText(/2 unsupported fields were skipped/)).toContainText('internal_code (read-only)');
+  await expect(page.getByText(/2 unsupported fields were skipped/)).toContainText('picks (unsupported control type)');
+  // The saved copy keeps the house filename convention.
+  await page.getByLabel('Applicant name', { exact: true }).fill('Jordan Rivera');
+  await page.getByRole('button', { name: 'Save filled PDF' }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('link', { name: /Download PDF/ }).click();
+  expect((await download).suggestedFilename()).toMatch(/-filled\.pdf$/);
 });
 
 test('a guest redacts visible areas and downloads a PDF without source objects', async ({ page, isMobile }) => {
