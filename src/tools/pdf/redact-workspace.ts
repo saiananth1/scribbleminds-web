@@ -8,6 +8,14 @@ import type { RedactionRegion } from './raster-pdf';
 interface Mark extends RedactionRegion { page: number }
 interface Point { x: number; y: number }
 
+function pct(value: number) {
+  return `${parseFloat((value * 100).toFixed(1))}%`;
+}
+
+function markSummary(mark: Mark) {
+  return `left ${pct(mark.left)}, top ${pct(mark.top)}, ${pct(mark.width)} wide, ${pct(mark.height)} tall`;
+}
+
 function positionMark(mark: HTMLElement, region: RedactionRegion) {
   mark.style.left = `${region.left * 100}%`;
   mark.style.top = `${region.top * 100}%`;
@@ -32,6 +40,9 @@ export function attachRedactPdf(root: HTMLElement) {
   const draw = root.querySelector<HTMLButtonElement>('[data-draw]')!;
   const coords = root.querySelector<HTMLFormElement>('[data-coordinate-form]')!;
   const list = root.querySelector<HTMLUListElement>('[data-marks]')!;
+  const review = root.querySelector<HTMLElement>('[data-review]')!;
+  const reviewSummary = root.querySelector<HTMLElement>('[data-review-summary]')!;
+  const reviewList = root.querySelector<HTMLOListElement>('[data-review-list]')!;
   const count = root.querySelector<HTMLElement>('[data-mark-count]')!;
   const add = root.querySelector<HTMLButtonElement>('[data-add]')!;
   const save = root.querySelector<HTMLButtonElement>('[data-save]')!;
@@ -45,6 +56,7 @@ export function attachRedactPdf(root: HTMLElement) {
   let current: { file: File; pdf: LocalPdf } | undefined;
   let session = new AbortController();
   let marks: Mark[] = [];
+  let pageTotal = 0;
   let url: string | undefined;
   let artifact: ToolResult | undefined;
   let busy = false;
@@ -60,6 +72,7 @@ export function attachRedactPdf(root: HTMLElement) {
     save.disabled = value || !marks.length;
     draw.disabled = replace.disabled = add.disabled = value;
     for (const button of list.querySelectorAll('button')) button.disabled = value;
+    for (const button of reviewList.querySelectorAll('button')) button.disabled = value;
   }
 
   function clearDownload() {
@@ -83,7 +96,25 @@ export function attachRedactPdf(root: HTMLElement) {
     list.replaceChildren(...marks.map((mark, index) => {
       const item = document.createElement('li');
       const label = document.createElement('span');
-      label.textContent = `Area ${index + 1} · Page ${mark.page + 1}`;
+      label.textContent = `Area ${index + 1} · Page ${mark.page + 1} — ${pct(mark.left)}, ${pct(mark.top)} · ${pct(mark.width)} × ${pct(mark.height)}`;
+      const copy = document.createElement('button');
+      copy.className = 'button secondary';
+      copy.type = 'button';
+      copy.textContent = 'Same box on every page';
+      copy.setAttribute('aria-label', `Copy area ${index + 1} to every page`);
+      copy.addEventListener('click', () => {
+        const additions: Mark[] = [];
+        for (let target = 0; target < pageTotal; target += 1) {
+          if (target !== mark.page) additions.push({ page: target, left: mark.left, top: mark.top, width: mark.width, height: mark.height });
+        }
+        if (marks.length + additions.length > redactionLimits.regions) {
+          error.textContent = `Copying this box to every page would pass the ${redactionLimits.regions}-area limit. No boxes were added.`;
+          return;
+        }
+        marks.push(...additions);
+        updateMarks();
+        (list.querySelectorAll('button')[index * 2] as HTMLButtonElement | undefined)?.focus();
+      });
       const remove = document.createElement('button');
       remove.className = 'button secondary';
       remove.type = 'button';
@@ -92,12 +123,30 @@ export function attachRedactPdf(root: HTMLElement) {
       remove.addEventListener('click', () => {
         marks.splice(index, 1);
         updateMarks();
-        (list.querySelectorAll('button')[index] ?? draw).focus();
+        (list.querySelectorAll('button')[index * 2 + 1] as HTMLButtonElement | undefined ?? draw).focus();
       });
-      item.append(label, remove);
+      item.append(label, copy, remove);
       return item;
     }));
     count.textContent = `${marks.length} ${marks.length === 1 ? 'area' : 'areas'} marked`;
+    reviewList.replaceChildren(...marks.map((mark, index) => {
+      const item = document.createElement('li');
+      const label = document.createElement('span');
+      label.textContent = `Page ${mark.page + 1} — ${markSummary(mark)}`;
+      const go = document.createElement('button');
+      go.className = 'button secondary';
+      go.type = 'button';
+      go.textContent = 'Go to';
+      go.setAttribute('aria-label', `Go to area ${index + 1} on page ${mark.page + 1}`);
+      go.addEventListener('click', () => {
+        preview.go(mark.page);
+        (reviewList.querySelectorAll('button')[index] as HTMLButtonElement | undefined)?.focus();
+      });
+      item.append(label, go);
+      return item;
+    }));
+    reviewSummary.textContent = `Review all marks (${marks.length})`;
+    review.hidden = marks.length === 0;
     status.textContent = error.textContent = '';
     clearDownload();
     setBusy(busy);
@@ -132,6 +181,7 @@ export function attachRedactPdf(root: HTMLElement) {
     if (current) void current.pdf.close().catch(() => {});
     current = undefined;
     marks = [];
+    pageTotal = 0;
     updateMarks();
     setBusy(false);
     coords.reset();
@@ -163,6 +213,7 @@ export function attachRedactPdf(root: HTMLElement) {
       if (before) void before.pdf.close().catch(() => {});
       current = { file, pdf };
       marks = [];
+      pageTotal = pdf.pageCount;
       coords.reset();
       workspace.hidden = false;
       document.body.classList.add('tool-workspace-active');
@@ -252,7 +303,9 @@ export function attachRedactPdf(root: HTMLElement) {
       download.download = result.filename;
       download.hidden = false;
       share.hidden = !canShareResult(result);
-      status.textContent = 'Your redacted PDF is ready.';
+      const exported = source.pageCount;
+      const total = marks.length;
+      status.textContent = `Your redacted PDF is ready — ${exported} ${exported === 1 ? 'page' : 'pages'}, ${total} ${total === 1 ? 'area' : 'areas'} blacked out. Redacted text is gone from the file and can no longer be selected. Open the download and check every page before sharing.`;
     } catch (cause) {
       if (!signal.aborted) {
         error.textContent = cause instanceof ToolError ? cause.message : 'This PDF could not be exported.';
