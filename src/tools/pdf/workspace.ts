@@ -1,7 +1,8 @@
-import { fileSize, localizedPath, messages, type Locale } from '../../i18n';
+import { fileSize, messages, type Locale } from '../../i18n';
 import { canShareResult, openShareResult } from '../../sharing/share-client';
 import { ToolError, type ToolResult } from '../types';
 import { createZipArchive, zipFilename } from '../zip';
+import { continueHref, continueTargetsFor, type ContinueTarget } from '../continue-links';
 import { fileStem, summarizeResults } from '../result-summary';
 import { pdfLimits } from './limits';
 import type { LocalPdf } from './local-pdf';
@@ -72,6 +73,12 @@ export function attachPdfWorkspace(root: HTMLElement) {
   startOver.className = 'button secondary';
   startOver.textContent = toolText.startOver;
   resetRow.append(startOver);
+  const continueNav = document.createElement('nav');
+  continueNav.className = 'pdf-result-continue';
+  continueNav.setAttribute('data-result-continue', '');
+  continueNav.setAttribute('aria-label', toolText.continueHeading);
+  continueNav.hidden = true;
+  results.append(continueNav);
   results.append(resetRow);
   let resultsReady = false;
   let lastArtifacts: ToolResult[] = [];
@@ -159,7 +166,8 @@ export function attachPdfWorkspace(root: HTMLElement) {
     urls.clear();
     downloads.replaceChildren();
     root.querySelector('[data-crop-applied]')?.remove();
-    root.querySelector('[data-continue]')?.remove();
+    continueNav.replaceChildren();
+    continueNav.hidden = true;
     results.hidden = true;
     summary.hidden = true;
     zipRow.hidden = true;
@@ -230,31 +238,48 @@ export function attachPdfWorkspace(root: HTMLElement) {
     } else {
       zipRow.hidden = true;
     }
-    resetRow.hidden = false;
-    // In-workspace route to page operations: merging and organizing sequence
-    // whole files or pages, so the result signposts the dedicated page tools
-    // instead of rebuilding them here. Links navigate only; no file bytes
-    // carry over to the next tool.
-    const base = appMode ? localizedPath('/app/', locale) : localizedPath('/pdf-tools/', locale);
-    const companions: Array<readonly [label: string, slug: string]> | undefined = mode === 'merge'
-      ? [['Reorder pages', 'organize-pdf'], ['Split PDF', 'split-pdf'], ['Compress PDF', 'compress-pdf']]
-      : mode === 'organize'
-        ? [['Delete pages', 'delete-pdf-pages'], ['Rotate pages', 'rotate-pdf-pages'], ['Extract pages', 'extract-pdf-pages']]
-        : undefined;
-    if (companions) {
-      const next = document.createElement('p');
-      next.className = 'pdf-hint';
-      next.dataset.continue = '';
-      next.append(mode === 'merge' ? 'Need page-level changes? ' : 'Need changes? ');
-      for (const [position, [label, slug]] of companions.entries()) {
-        if (position > 0) next.append(' · ');
-        const link = document.createElement('a');
-        link.href = `${base}${slug}/`;
-        link.textContent = label;
-        next.append(link);
+    const isApp = window.location.pathname.startsWith('/app/') || document.body.classList.contains('app-shell');
+    continueNav.replaceChildren();
+    // Merge and Organize sequence whole files or pages, so their results
+    // signpost the dedicated page tools instead of the generic set. Links
+    // navigate only; no file bytes carry over to the next tool.
+    const companions: { heading: string; targets: ContinueTarget[] } | undefined = mode === 'merge'
+      ? {
+        heading: 'Need page-level changes? ',
+        targets: [
+          { slug: 'organize-pdf', label: 'Reorder pages', category: 'pdf' },
+          { slug: 'split-pdf', label: 'Split PDF', category: 'pdf' },
+          { slug: 'compress-pdf', label: 'Compress PDF', category: 'pdf' },
+        ],
       }
-      results.insertBefore(next, resetRow);
+      : mode === 'organize'
+        ? {
+          heading: 'Need changes? ',
+          targets: [
+            { slug: 'delete-pdf-pages', label: 'Delete pages', category: 'pdf' },
+            { slug: 'rotate-pdf-pages', label: 'Rotate pages', category: 'pdf' },
+            { slug: 'extract-pdf-pages', label: 'Extract pages', category: 'pdf' },
+          ],
+        }
+        : undefined;
+    const heading = document.createElement('p');
+    heading.className = 'pdf-result-continue-heading';
+    heading.textContent = companions?.heading ?? toolText.continueHeading;
+    const links = document.createElement('ul');
+    links.className = 'pdf-result-continue-list';
+    for (const target of companions?.targets ?? continueTargetsFor(lastArtifacts)) {
+      const item = document.createElement('li');
+      const link = document.createElement('a');
+      link.className = 'button secondary';
+      link.href = continueHref(target, isApp);
+      link.textContent = target.label;
+      link.setAttribute('aria-label', toolText.continueIn(target.label));
+      item.append(link);
+      links.append(item);
     }
+    continueNav.append(heading, links);
+    continueNav.hidden = false;
+    resetRow.hidden = false;
     results.hidden = false;
     resultsReady = true;
     run.setAttribute('data-converted', 'true');

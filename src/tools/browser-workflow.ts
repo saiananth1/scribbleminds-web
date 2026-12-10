@@ -4,6 +4,7 @@ import { hideGenericWorkspace, renderFilePreview, showGenericWorkspace } from '.
 import { canShareResult, openShareResult } from '../sharing/share-client';
 import { ToolError, type FieldValue, type FileGroup, type ToolResult } from './types';
 import { createZipArchive, zipFilename } from './zip';
+import { continueHref, continueTargetsFor, isThumbnailRenderable } from './continue-links';
 import { fileStem, summarizeResults } from './result-summary';
 
 interface WorkflowConfig {
@@ -128,6 +129,12 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
   startOver.className = 'button secondary';
   startOver.textContent = text.startOver;
   resetRow.append(startOver);
+  const continueNav = document.createElement('nav');
+  continueNav.className = 'result-continue';
+  continueNav.setAttribute('data-result-continue', '');
+  continueNav.setAttribute('aria-label', text.continueHeading);
+  continueNav.hidden = true;
+  result.append(continueNav);
   result.append(resetRow);
   const preview = form.querySelector('image-preview');
   const idleRunLabel = run.textContent;
@@ -192,6 +199,8 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     result.hidden = true;
     summary.hidden = true;
     zipRow.hidden = true;
+    continueNav.replaceChildren();
+    continueNav.hidden = true;
     resetRow.hidden = true;
     resultsReady = false;
     lastOutputs = [];
@@ -313,7 +322,7 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
         );
         file.append(' · ', detail);
       }
-      if (preview && ['image/png', 'image/jpeg', 'image/webp'].includes(blob.type)) {
+      if (isThumbnailRenderable(blob.type)) {
         const image = document.createElement('img');
         image.className = 'result-image';
         image.alt = copy.imagePreview.resultAlt;
@@ -395,6 +404,26 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     } else {
       zipRow.hidden = true;
     }
+    const isApp = window.location.pathname.startsWith('/app/') || document.body.classList.contains('app-shell');
+    const targets = continueTargetsFor(lastOutputs);
+    continueNav.replaceChildren();
+    const heading = document.createElement('p');
+    heading.className = 'result-continue-heading';
+    heading.textContent = text.continueHeading;
+    const links = document.createElement('ul');
+    links.className = 'result-continue-list';
+    for (const target of targets) {
+      const item = document.createElement('li');
+      const link = document.createElement('a');
+      link.className = 'button secondary';
+      link.href = continueHref(target, isApp);
+      link.textContent = target.label;
+      link.setAttribute('aria-label', text.continueIn(target.label));
+      item.append(link);
+      links.append(item);
+    }
+    continueNav.append(heading, links);
+    continueNav.hidden = false;
     resetRow.hidden = false;
     result.hidden = false;
     resultsReady = true;
