@@ -228,7 +228,7 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
       !(blob instanceof Blob) || !blob.size || !filename.trim() || /[/\\\x00-\x1f]/.test(filename)
     )) throw new Error('Invalid tool result');
 
-    for (const { blob, filename, exactSize, dimensions } of outputs) {
+    for (const { blob, filename, exactSize, dimensions, note, notice } of outputs) {
       const row = document.createElement('li');
       const link = document.createElement('a');
       link.className = 'button';
@@ -253,6 +253,25 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
         image.alt = copy.imagePreview.resultAlt;
         image.src = url;
         file.append(image);
+      }
+      if (note) {
+        const line = document.createElement('p');
+        line.className = 'result-note';
+        line.textContent = note;
+        file.append(line);
+      }
+      if (notice) {
+        const callout = document.createElement('p');
+        callout.className = 'result-notice';
+        const message = document.createElement('span');
+        message.textContent = notice;
+        const dismiss = document.createElement('button');
+        dismiss.type = 'button';
+        dismiss.className = 'button secondary result-notice-dismiss';
+        dismiss.textContent = text.dismiss;
+        dismiss.addEventListener('click', () => callout.remove());
+        callout.append(message, dismiss);
+        file.append(callout);
       }
       const actions = document.createElement('div');
       actions.className = 'result-actions';

@@ -13,6 +13,11 @@ function isImage(file: File) {
   return file.type.startsWith('image/');
 }
 
+/** Inputs the browser cannot render in an <img> tag get a neutral file card instead. */
+function isPreviewable(file: File) {
+  return !/\.hei[cf]$/i.test(file.name) && !/^image\/hei[cf]$/i.test(file.type);
+}
+
 const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
 function zoomLabel(zoom: number) {
@@ -173,6 +178,12 @@ export async function renderFilePreview(
   }
 
   if (isImage(file)) {
+    if (!isPreviewable(file)) {
+      bar.hidden = true;
+      if (!alive()) return;
+      paintPlaceholder(pages, files, messages(locale).imagePreview.unavailableFormat);
+      return;
+    }
     const repaint = () => {
       if (!alive()) return;
       paintImage(pages, file, text.selectedCount(files.length), ZOOM_STEPS[zoomIndex]);

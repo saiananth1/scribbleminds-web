@@ -30,6 +30,98 @@ function isoFormat(ascii: (offset: number, size: number) => string, size: number
   if (brands.some((brand) => ['heic', 'heix', 'heim', 'heis', 'hevm', 'hevs'].includes(brand))) return 'heic';
 }
 
+const tgaImageTypes = new Set([0, 1, 2, 3, 9, 10, 11, 32, 33]);
+const tgaPixelDepths = new Set([8, 15, 16, 24, 32]);
+
+function isTgaLike(bytes: Uint8Array, view: DataView): boolean {
+  if (bytes.length < 18) return false;
+  if (bytes.length >= 30) {
+    const footer = String.fromCharCode(...bytes.subarray(bytes.length - 18, bytes.length - 1));
+    if (footer === 'TRUEVISION-XFILE.') return true;
+  }
+  if (bytes[1] !== 0 && bytes[1] !== 1) return false;
+  if (!tgaImageTypes.has(bytes[2])) return false;
+  if (!tgaPixelDepths.has(bytes[16])) return false;
+  const width = view.getUint16(12, true);
+  const height = view.getUint16(14, true);
+  return width > 0 && height > 0 && width <= 8192 && height <= 8192;
+}
+
+interface TiffSurvey {
+  pages: number;
+  photometric?: number;
+  maxBitsPerSample: number;
+}
+
+function surveyTiff(bytes: Uint8Array): TiffSurvey | undefined {
+  if (bytes.length < 10) return;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const littleEndian = view.getUint32(0) === 0x49492a00;
+  if (!littleEndian && view.getUint32(0) !== 0x4d4d002a) return;
+  const readShort = (offset: number) => view.getUint16(offset, littleEndian);
+  const readLong = (offset: number) => view.getUint32(offset, littleEndian);
+  let next = readLong(4);
+  let pages = 0;
+  let photometric: number | undefined;
+  let maxBitsPerSample = 0;
+  while (next >= 8 && next + 2 <= bytes.length && pages < 1000) {
+    const count = readShort(next);
+    const entriesEnd = next + 2 + count * 12;
+    if (entriesEnd + 4 > bytes.length) return;
+    pages += 1;
+    for (let entry = next + 2; entry < entriesEnd; entry += 12) {
+      const tag = readShort(entry);
+      if (tag !== 258 && tag !== 262) continue;
+      const type = readShort(entry + 2);
+      const total = readLong(entry + 4);
+      if (total < 1 || total > 8) continue;
+      let values: number[] = [];
+      if (type === 3 && total <= 2) {
+        values = [readShort(entry + 8), readShort(entry + 10)].slice(0, total);
+      } else if (type === 4 && total === 1) {
+        values = [readLong(entry + 8)];
+      } else if (type === 3) {
+        const at = readLong(entry + 8);
+        if (at + total * 2 > bytes.length) continue;
+        for (let index = 0; index < total; index += 1) values.push(readShort(at + index * 2));
+      } else {
+        continue;
+      }
+      if (tag === 262) photometric = values[0];
+      else maxBitsPerSample = Math.max(maxBitsPerSample, ...values);
+    }
+    next = readLong(entriesEnd);
+    if (next === 0) break;
+  }
+  return pages > 0 ? { pages, photometric, maxBitsPerSample } : undefined;
+}
+
+/** Detected page count for TIFF bytes, or undefined when the bytes are not a readable TIFF. */
+export function countTiffPages(bytes: Uint8Array): number | undefined {
+  return surveyTiff(bytes)?.pages;
+}
+
+/**
+ * Targeted recovery key for bytes that look like a known family but fail the
+ * strict readability gate, or undefined to keep the generic invalid message.
+ */
+export function variantError(bytes: Uint8Array, expected?: InputFormat, filename?: string): string | undefined {
+  if (bytes.length >= 4) {
+    const ascii = (offset: number, size: number) => String.fromCharCode(...bytes.subarray(offset, offset + size));
+    if (ascii(0, 4) === '8BPS') return 'psdVariant';
+  }
+  if (expected === 'psd' || (filename !== undefined && /\.psd$/i.test(filename))) return 'psdVariant';
+  if (bytes.length >= 18) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (isTgaLike(bytes, view)) return 'tgaVariant';
+  }
+  const tiff = surveyTiff(bytes);
+  if (tiff && ((tiff.photometric !== undefined && tiff.photometric !== 2) || tiff.maxBitsPerSample > 8)) {
+    return 'tiffVariant';
+  }
+  return undefined;
+}
+
 function identifyTga(bytes: Uint8Array, view: DataView): 'tga' | undefined {
   if (bytes.length < 30) return;
   const footer = String.fromCharCode(...bytes.subarray(bytes.length - 18, bytes.length - 1));
@@ -109,7 +201,7 @@ function largestIcoEntry(bytes: Uint8Array): number {
 
 function validateFrames(images: IMagickImageCollection, animated: boolean, from: InputFormat) {
   if (!images.length) throw new Error('invalid');
-  if (from === 'tiff' && images[0].depth > 8) throw new Error('invalid');
+  if (from === 'tiff' && images[0].depth > 8) throw new Error('tiffVariant');
   if (images.length > maxFrames) throw new Error('dimensions');
   let canvasWidth = 0;
   let canvasHeight = 0;
