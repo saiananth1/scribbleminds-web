@@ -3,12 +3,7 @@ import { fileSize, messages, type Locale } from '../i18n';
 type PreviewSession = { release(): void };
 
 let activePreview: PreviewSession | undefined;
-
-function clearPreview(stage: HTMLElement) {
-  activePreview?.release();
-  activePreview = undefined;
-  stage.replaceChildren();
-}
+let previewGeneration = 0;
 
 function isPdf(file: File) {
   return file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
@@ -16,6 +11,59 @@ function isPdf(file: File) {
 
 function isImage(file: File) {
   return file.type.startsWith('image/');
+}
+
+const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2];
+
+function zoomLabel(zoom: number) {
+  return `${Math.round(zoom * 100)}%`;
+}
+
+function buildToolbar(locale: Locale) {
+  const bar = document.createElement('div');
+  bar.className = 'preview-toolbar';
+  const group = document.createElement('div');
+  group.className = 'preview-zoom';
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', locale === 'en' ? 'Preview zoom' : 'Preview zoom');
+
+  const out = document.createElement('button');
+  out.type = 'button';
+  out.className = 'preview-zoom-button';
+  out.dataset.zoomOut = '';
+  out.textContent = '−';
+  out.setAttribute('aria-label', 'Zoom out');
+  const label = document.createElement('span');
+  label.className = 'preview-zoom-label';
+  label.dataset.zoomLabel = '';
+  label.textContent = zoomLabel(1);
+  label.setAttribute('aria-live', 'polite');
+  const plus = document.createElement('button');
+  plus.type = 'button';
+  plus.className = 'preview-zoom-button';
+  plus.dataset.zoomIn = '';
+  plus.textContent = '+';
+  plus.setAttribute('aria-label', 'Zoom in');
+  const fit = document.createElement('button');
+  fit.type = 'button';
+  fit.className = 'preview-zoom-button preview-zoom-fit';
+  fit.dataset.zoomFit = '';
+  fit.textContent = 'Fit';
+  fit.setAttribute('aria-label', 'Fit to width');
+  group.append(out, label, plus, fit);
+
+  const count = document.createElement('span');
+  count.className = 'preview-count';
+  count.dataset.previewCount = '';
+  bar.append(group, count);
+  return { bar, out, label, plus, fit, count };
+}
+
+function clearPreview(stage: HTMLElement) {
+  previewGeneration += 1;
+  activePreview?.release();
+  activePreview = undefined;
+  stage.replaceChildren();
 }
 
 export async function renderFilePreview(
@@ -29,46 +77,168 @@ export async function renderFilePreview(
     ? `${files.length} files (${fileSize(total, locale)})`
     : `${file.name} (${fileSize(file.size, locale)})`;
   clearPreview(stage);
+  const generation = previewGeneration;
+
+  const { bar, out, label, plus, fit, count } = buildToolbar(locale);
+  const pages = document.createElement('div');
+  pages.className = 'preview-pages';
+  stage.append(bar, pages);
+
+  let zoomIndex = 2;
+  let session: PreviewSession | undefined;
+  const alive = () => generation === previewGeneration;
+
+  const syncControls = () => {
+    label.textContent = zoomLabel(ZOOM_STEPS[zoomIndex]);
+    out.disabled = zoomIndex === 0;
+    plus.disabled = zoomIndex === ZOOM_STEPS.length - 1;
+  };
 
   if (isPdf(file)) {
     try {
       const { openLocalPdf } = await import('./pdf/local-pdf');
+      if (!alive()) return;
       const pdf = await openLocalPdf(file, { maxPages: 30 });
-      const rendered = await pdf.renderPage(1, { scale: 1.25, maxSide: 720, maxPixels: 2_500_000 });
-      activePreview = {
+      if (!alive()) {
+        await pdf.close().catch(() => {});
+        return;
+      }
+      count.textContent = pdf.pageCount === 1 ? '1 page' : `${pdf.pageCount} pages`;
+      let rendered: { release(): void }[] = [];
+      session = {
         release() {
-          rendered.release();
-          void pdf.close();
+          for (const page of rendered) page.release();
+          rendered = [];
+          void pdf.close().catch(() => {});
         },
       };
-      stage.append(rendered.canvas);
+      activePreview = session;
+      // Fit the first page to the stage width so the default 100% view needs no scrolling.
+      const { width: unitWidth } = await pdf.pageSize(1);
+      if (!alive()) return;
+      const available = Math.max(160, pages.clientWidth - 32);
+      const fitScale = Math.min(2, available / unitWidth);
+      const paintPdfPages = async (scale: number) => {
+        for (const page of rendered) page.release();
+        rendered = [];
+        pages.replaceChildren();
+        for (let number = 1; number <= pdf.pageCount; number += 1) {
+          if (!alive()) return;
+          const output = await pdf.renderPage(number, { scale, maxSide: 1400, maxPixels: 6_000_000 });
+          if (!alive()) {
+            output.release();
+            return;
+          }
+          const frame = document.createElement('figure');
+          frame.className = 'preview-page';
+          const caption = document.createElement('figcaption');
+          caption.textContent = `Page ${number} of ${pdf.pageCount}`;
+          frame.append(output.canvas, caption);
+          pages.append(frame);
+          rendered.push(output);
+        }
+      };
+      const repaint = async () => {
+        if (!alive()) return;
+        await paintPdfPages(fitScale * ZOOM_STEPS[zoomIndex]);
+        if (!alive()) return;
+        syncControls();
+      };
+      out.onclick = () => {
+        if (zoomIndex > 0) {
+          zoomIndex -= 1;
+          void repaint();
+        }
+      };
+      plus.onclick = () => {
+        if (zoomIndex < ZOOM_STEPS.length - 1) {
+          zoomIndex += 1;
+          void repaint();
+        }
+      };
+      fit.onclick = () => {
+        zoomIndex = 2;
+        void repaint();
+      };
+      await paintPdfPages(fitScale);
+      if (!alive()) return;
+      syncControls();
     } catch {
-      const placeholder = document.createElement('div');
-      placeholder.className = 'converter-preview-placeholder';
-      placeholder.textContent = 'Preview unavailable. You can still process this file.';
-      stage.append(placeholder);
+      if (!alive()) return;
+      count.textContent = '';
+      paintPlaceholder(pages, files, 'Preview unavailable. You can still process this file.');
     }
     return;
   }
 
   if (isImage(file)) {
-    const url = URL.createObjectURL(file);
-    activePreview = { release: () => URL.revokeObjectURL(url) };
-    const image = document.createElement('img');
-    image.src = url;
-    image.alt = text.selectedCount(files.length);
-    stage.append(image);
+    const repaint = () => {
+      if (!alive()) return;
+      paintImage(pages, file, text.selectedCount(files.length), ZOOM_STEPS[zoomIndex]);
+      syncControls();
+    };
+    out.addEventListener('click', () => {
+      if (zoomIndex > 0) {
+        zoomIndex -= 1;
+        repaint();
+      }
+    });
+    plus.addEventListener('click', () => {
+      if (zoomIndex < ZOOM_STEPS.length - 1) {
+        zoomIndex += 1;
+        repaint();
+      }
+    });
+    fit.addEventListener('click', () => {
+      zoomIndex = 2;
+      repaint();
+    });
+    repaint();
     return;
   }
 
+  count.textContent = '';
+  paintPlaceholder(pages, files);
+  syncControls();
+  out.disabled = true;
+  plus.disabled = true;
+  fit.disabled = true;
+}
+
+function paintImage(pages: HTMLElement, file: File, alt: string, zoom: number) {
+  pages.replaceChildren();
+  const url = URL.createObjectURL(file);
+  const previous = activePreview;
+  activePreview = {
+    release() {
+      previous?.release();
+      URL.revokeObjectURL(url);
+    },
+  };
+  const image = document.createElement('img');
+  image.src = url;
+  image.alt = alt;
+  if (zoom === 1) {
+    image.classList.add('preview-fit');
+    image.style.inlineSize = '';
+  } else {
+    image.classList.remove('preview-fit');
+    image.style.inlineSize = `${Math.round(zoom * 100)}%`;
+  }
+  pages.append(image);
+}
+
+function paintPlaceholder(pages: HTMLElement, files: readonly File[], message = 'Ready to process on this device.') {
+  pages.replaceChildren();
   const placeholder = document.createElement('div');
   placeholder.className = 'converter-preview-placeholder';
   const name = document.createElement('strong');
-  name.textContent = files.length > 1 ? `${files.length} files selected` : file.name;
+  const [file] = files;
+  name.textContent = files.length > 1 ? `${files.length} files selected` : file?.name ?? '';
   const hint = document.createElement('span');
-  hint.textContent = 'Ready to process on this device.';
+  hint.textContent = message;
   placeholder.append(name, hint);
-  stage.append(placeholder);
+  pages.append(placeholder);
 }
 
 export function releaseFilePreview(stage: HTMLElement) {

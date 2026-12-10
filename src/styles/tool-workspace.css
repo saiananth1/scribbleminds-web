@@ -35,14 +35,38 @@ body.tool-workspace-active .tool-directory {
   display: none !important;
 }
 
+/* Second screen: full-bleed app workspace, detached from the landing column. */
+body.tool-workspace-active main .container.workspace.utility {
+  inline-size: 100%;
+  max-inline-size: none;
+  padding-inline: 0;
+}
+
+body.tool-workspace-active .converter-workspace {
+  background: var(--canvas-soft);
+  border-block: 1px solid var(--line);
+  padding: 0 var(--gutter) 32px;
+}
+
 .converter-workspace-top {
+  position: sticky;
+  top: 56px;
+  z-index: 5;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-block: 4px 8px;
+  margin-inline: calc(-1 * var(--gutter));
+  padding: 12px var(--gutter);
+  background: var(--canvas);
   border-block-end: 1px solid var(--line);
+}
+
+@media (min-width: 1024px) {
+  .converter-workspace-top {
+    top: 72px;
+  }
 }
 
 .converter-workspace-top h2 {
@@ -89,21 +113,112 @@ body.tool-workspace-active .tool-directory {
 
 .converter-preview-stage {
   display: grid;
-  place-items: center;
+  gap: 12px;
+  align-content: start;
+  justify-items: stretch;
   inline-size: 100%;
   min-block-size: 240px;
+  max-block-size: min(74vh, 48rem);
+  overflow: auto;
 }
 
-.converter-preview-stage canvas,
-.converter-preview-stage img {
+.preview-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+}
+
+.preview-zoom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.preview-zoom-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--touch);
+  min-block-size: var(--touch);
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.preview-zoom-button:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.preview-zoom-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.preview-zoom-label {
+  min-inline-size: 3.5em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.preview-count {
+  font-size: 0.8125rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.preview-pages {
+  display: grid;
+  gap: 16px;
+  justify-items: center;
+  inline-size: 100%;
+  padding: 4px;
+}
+
+.preview-pages img {
   display: block;
-  max-inline-size: min(100%, 22rem);
-  max-block-size: min(52vh, 28rem);
-  inline-size: auto;
   block-size: auto;
   background: var(--canvas);
   border: 1px solid var(--line-strong);
   box-shadow: 0 8px 24px rgb(5 28 44 / 8%);
+}
+
+.preview-pages img.preview-fit {
+  max-inline-size: 100%;
+}
+
+.preview-page {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  inline-size: 100%;
+  margin: 0;
+}
+
+.preview-page canvas {
+  display: block;
+  block-size: auto;
+  background: var(--canvas);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 8px 24px rgb(5 28 44 / 8%);
+}
+
+.preview-page figcaption {
+  font-size: 0.75rem;
+  color: var(--muted);
 }
 
 .converter-preview-placeholder {

@@ -22,6 +22,8 @@ export interface RenderedPdfPage {
 
 export interface LocalPdf {
   readonly pageCount: number;
+  /** Width and height of a page in PDF points (scale 1), before rotation handling. */
+  pageSize(pageNumber: number): Promise<{ width: number; height: number }>;
   /** Page numbers are one-based. The caller owns the returned canvas and must release it. */
   renderPage(pageNumber: number, options: RenderOptions): Promise<RenderedPdfPage>;
   /** Cancel outstanding document work and release its worker. Safe to call more than once. */
@@ -61,6 +63,16 @@ export async function openLocalPdf(file: Blob, options: { signal?: AbortSignal; 
     return {
       pageCount: pdf.numPages,
       close,
+      async pageSize(number) {
+        signal?.throwIfAborted();
+        const page = await pdf.getPage(number);
+        try {
+          const viewport = page.getViewport({ scale: 1 });
+          return { width: viewport.width, height: viewport.height };
+        } finally {
+          page.cleanup();
+        }
+      },
       async renderPage(number, render) {
         signal?.throwIfAborted();
         render.signal?.throwIfAborted();

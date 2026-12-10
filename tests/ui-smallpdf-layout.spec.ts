@@ -109,6 +109,18 @@ test('image tools open a separate workspace screen after upload', async ({ page 
   await expect(page.locator('.tool-marketing-stack')).toBeHidden();
   await expect(page.locator('.tool-hero-shell .hero-controls')).toBeHidden();
 
+  // Second screen spans the viewport edge to edge, unlike the landing column.
+  const workspaceBox = await page.locator('[data-generic-workspace]').boundingBox();
+  const viewport = page.viewportSize();
+  expect(workspaceBox!.width).toBeGreaterThan(viewport!.width - 48);
+
+  // Zoom controls scale the preview and report the level.
+  await expect(page.locator('[data-zoom-label]')).toHaveText('100%');
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await expect(page.locator('[data-zoom-label]')).toHaveText('125%');
+  await page.getByRole('button', { name: 'Fit to width' }).click();
+  await expect(page.locator('[data-zoom-label]')).toHaveText('100%');
+
   const dl = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Convert PNG to JPG', exact: true }).click();
   await page.getByRole('link', { name: 'Download JPG red-and-transparent.jpg' }).click();
@@ -118,6 +130,30 @@ test('image tools open a separate workspace screen after upload', async ({ page 
   await expect(page.locator('[data-generic-workspace]')).toBeHidden();
   await expect(page.locator('.tool-marketing-stack')).toBeVisible();
   await expect(page.locator('body')).not.toHaveClass(/tool-workspace-active/);
+});
+
+test('PDF previews paginate, zoom, and scroll inside the workspace', async ({ page }) => {
+  await page.goto('/pdf-tools/compress-pdf/');
+  const sourcePdf = await PDFDocument.create();
+  for (let index = 0; index < 3; index += 1) {
+    sourcePdf.addPage([240, 320]).drawText(`Workspace page ${index + 1}`, { x: 40, y: 200, size: 14 });
+  }
+  const picker = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose PDF' }).click();
+  await (await picker).setFiles({
+    name: 'three-pages.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from(await sourcePdf.save()),
+  });
+  await expect(page.locator('[data-generic-workspace]')).toBeVisible();
+  await expect(page.locator('[data-preview-count]')).toContainText('3 pages');
+  await expect(page.locator('[data-generic-preview] .preview-page')).toHaveCount(3);
+  const scrollable = await page.locator('[data-generic-preview]').evaluate((stage) =>
+    stage.scrollHeight > stage.clientHeight + 4,
+  );
+  expect(scrollable).toBe(true);
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await expect(page.locator('[data-zoom-label]')).toHaveText('125%');
 });
 
 test('tool page options move into the workspace screen after upload', async ({ page }) => {
