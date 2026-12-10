@@ -86,13 +86,22 @@ const describedBy = copy.hint ? `${id}-hint ${id}-error` : `${id}-error`;
 <script>
   document.querySelectorAll<HTMLButtonElement>('[data-toggle-password]').forEach((toggle) => {
     toggle.addEventListener('click', () => {
+      const form = toggle.closest('form');
       const input = toggle.previousElementSibling;
       if (!(input instanceof HTMLInputElement)) return;
       const show = input.type === 'password';
-      input.type = show ? 'text' : 'password';
-      toggle.textContent = show ? 'Hide' : 'Show';
-      toggle.setAttribute('aria-pressed', String(show));
-      toggle.setAttribute('aria-label', show ? 'Mask characters' : 'Reveal characters');
+      const targets = form
+        ? [...form.querySelectorAll<HTMLInputElement>('.password-wrap > input')]
+        : [input];
+      for (const target of targets) {
+        target.type = show ? 'text' : 'password';
+      }
+      for (const sibling of (form ?? document).querySelectorAll<HTMLButtonElement>('[data-toggle-password]')) {
+        if (form && sibling.closest('form') !== form) continue;
+        sibling.textContent = show ? 'Hide' : 'Show';
+        sibling.setAttribute('aria-pressed', String(show));
+        sibling.setAttribute('aria-label', show ? 'Mask characters' : 'Reveal characters');
+      }
     });
   });
 </script>

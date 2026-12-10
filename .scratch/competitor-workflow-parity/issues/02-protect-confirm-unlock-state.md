@@ -1,6 +1,6 @@
 # 02. Protect confirmation and unlock busy/preview state
 
-Status: ready-for-agent
+Status: resolved
 Blocked-by: none
 
 Add confirm-password field with mismatch validation to Password Protect PDF. Give Unlock PDF a visible busy state on large files and render decrypted output in preview after success. Audits: protect-pdf, unlock-pdf. Spec: Phase 0 + Phase 1 busy states.

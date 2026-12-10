@@ -9,6 +9,10 @@ export const passwordPdf = (operation: 'protect' | 'unlock'): ToolProcessor => a
     || new TextEncoder().encode(password).byteLength > 127) {
     throw new ToolError('Enter a password of 1 to 127 UTF-8 bytes.');
   }
+  const confirm = job.fields['confirm-password'];
+  if (typeof confirm === 'string' && confirm !== password) {
+    throw new ToolError('Passwords do not match. Re-enter the same password in both fields.');
+  }
   const bytes = (await readPdfBytes(file, job.signal)).buffer as ArrayBuffer;
   const output = await runQpdf({ operation, bytes, password }, job);
   return [{
