@@ -1,0 +1,51 @@
+/**
+ * Shared continue-in-tool targets for Phase 1 result screens.
+ *
+ * Links navigate to the public or app tool pages without carrying file
+ * bytes (blob handoff is explicitly out of scope). Original Scribbleminds
+ * wording; adapted interaction pattern only.
+ */
+
+export interface ContinueTarget {
+  slug: string;
+  label: string;
+  /** Catalog category used for public-route hrefs. */
+  category: 'pdf' | 'image';
+}
+
+const PDF_CONTINUE: readonly ContinueTarget[] = [
+  { slug: 'compress-pdf', label: 'Compress PDF', category: 'pdf' },
+  { slug: 'merge-pdf', label: 'Merge PDFs', category: 'pdf' },
+  { slug: 'split-pdf', label: 'Split PDF', category: 'pdf' },
+  { slug: 'protect-pdf', label: 'Protect PDF', category: 'pdf' },
+  { slug: 'sign-pdf', label: 'Sign PDF', category: 'pdf' },
+];
+
+const IMAGE_CONTINUE: readonly ContinueTarget[] = [
+  { slug: 'compress-image', label: 'Compress Image', category: 'image' },
+  { slug: 'resize-image', label: 'Resize Image', category: 'image' },
+  { slug: 'images-to-pdf', label: 'Images to PDF', category: 'pdf' },
+];
+
+/** Image outputs chain into image tools; everything else chains into PDF tools. */
+export function continueTargetsFor(outputs: readonly { blob: Blob }[]): readonly ContinueTarget[] {
+  const [first] = outputs;
+  if (first && first.blob.type.startsWith('image/')) return IMAGE_CONTINUE;
+  return PDF_CONTINUE;
+}
+
+export function continueHref(target: ContinueTarget, isApp: boolean): string {
+  if (isApp) return `/app/${target.slug}/`;
+  return `/${target.category}-tools/${target.slug}/`;
+}
+
+/** Renderable in a plain <img> tag across target browsers (TIFF is not). */
+export function isThumbnailRenderable(mime: string): boolean {
+  return (
+    mime === 'image/png'
+    || mime === 'image/jpeg'
+    || mime === 'image/webp'
+    || mime === 'image/avif'
+    || mime === 'image/gif'
+  );
+}

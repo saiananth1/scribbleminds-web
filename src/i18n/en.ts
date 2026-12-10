@@ -75,6 +75,8 @@ export const en = {
     zipReady: (count: number) => `All ${count === 1 ? 'file' : `${count} files`} bundled. Your ZIP download has started.`,
     zipFailed: 'The ZIP could not be bundled. Download the files individually below.',
     resultsCurrent: 'These results are current. Change the input or settings to run again.',
+    continueHeading: 'Continue in another tool',
+    continueIn: (label: string) => `Continue in ${label}`,
     failed: 'The file could not be processed. Try again or choose another file.',
     dismiss: 'Dismiss',
     needsJavaScript: 'Enable JavaScript in your browser to process files.',
