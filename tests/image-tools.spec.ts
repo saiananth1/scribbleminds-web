@@ -273,7 +273,7 @@ test('photo controls and watermark text change the downloaded pixels', async ({ 
   expect(red).toBe(blue);
 
   await page.goto('/image-tools/watermark-image/');
-  await page.locator('input[type=file]').setInputFiles(fixtures('scene.png'));
+  await page.locator('[data-group="image"] input[type=file]').setInputFiles(fixtures('scene.png'));
   await page.getByLabel('Watermark text').fill('Scribbleminds');
   await page.getByLabel('Watermark opacity (%)').fill('100');
   await page.getByLabel('Text placement').selectOption('center');
@@ -289,8 +289,8 @@ test('face blur changes the chosen area and background removal exports genuine t
   const original = await readFile(fixtures('scene.png'));
   await page.goto('/image-tools/blur-faces/');
   await page.locator('input[type=file]').setInputFiles(fixtures('scene.png'));
-  await page.getByLabel('Left edge (%)').fill('25');
-  await page.getByLabel('Top edge (%)').fill('20');
+  await page.getByLabel('Left edge (%)', { exact: true }).fill('25');
+  await page.getByLabel('Top edge (%)', { exact: true }).fill('20');
   const blurred = await downloadImage(page, 'Blur faces', 'scene-blur.png');
   expect(await pixel(blurred, 100, 65)).toEqual(await pixel(original, 100, 65));
   expect(await pixel(blurred, 50, 35)).not.toEqual(await pixel(original, 50, 35));
@@ -303,6 +303,97 @@ test('face blur changes the chosen area and background removal exports genuine t
   expect((await pixel(transparent, 8, 8))[3]).toBe(0);
   expect(await pixel(transparent, 50, 35)).toEqual(await pixel(original, 50, 35));
   await expect(page.getByRole('img', { name: 'Preview of the finished image' })).toBeVisible();
+});
+
+test('face blur covers every included area in one download and skips excluded areas', async ({ page }) => {
+  const original = await readFile(fixtures('scene.png'));
+  await page.goto('/image-tools/blur-faces/');
+  await page.locator('[data-group="image"] input[type=file]').setInputFiles(fixtures('scene.png'));
+  await page.getByLabel('Include second area').check();
+  const blurred = await downloadImage(page, 'Blur faces', 'scene-blur.png');
+  expect(await sharp(blurred).metadata()).toMatchObject({ width: 120, height: 80 });
+  expect(await pixel(blurred, 50, 35)).not.toEqual(await pixel(original, 50, 35));
+  expect(await pixel(blurred, 100, 65)).not.toEqual(await pixel(original, 100, 65));
+  expect(await pixel(blurred, 90, 10)).toEqual(await pixel(original, 90, 10));
+});
+
+test('an unchecked extra blur area stays sharp and an oversized extra area is rejected', async ({ page }) => {
+  const original = await readFile(fixtures('scene.png'));
+  await page.goto('/image-tools/blur-faces/');
+  await page.locator('[data-group="image"] input[type=file]').setInputFiles(fixtures('scene.png'));
+  const blurred = await downloadImage(page, 'Blur faces', 'scene-blur.png');
+  expect(await pixel(blurred, 100, 65)).toEqual(await pixel(original, 100, 65));
+  expect(await pixel(blurred, 50, 35)).not.toEqual(await pixel(original, 50, 35));
+
+  await page.getByLabel('Include second area').check();
+  await page.getByLabel('Second area left edge (%)').fill('80');
+  await page.getByLabel('Second area width (%)').fill('50');
+  await page.getByRole('button', { name: 'Blur faces' }).click();
+  await expect(page.getByRole('alert')).toHaveText(/must fit within the image/);
+  await expect(page.getByRole('link', { name: /Download image/ })).toBeHidden();
+});
+
+test('logo watermark stamps the chosen corner in one run', async ({ page }) => {
+  const original = await readFile(fixtures('scene.png'));
+  await page.goto('/image-tools/watermark-image/');
+  await page.locator('[data-group="image"] input[type=file]').setInputFiles(fixtures('scene.png'));
+  await page.locator('[data-group="logo"] input[type=file]').setInputFiles(fixture);
+  await page.getByLabel('Watermark type').selectOption('logo');
+  await page.getByLabel('Logo corner').selectOption('top-left');
+  await page.getByLabel('Watermark opacity (%)').fill('100');
+  const stamped = await downloadImage(page, 'Watermark image', 'scene-watermark.png');
+  expect(await sharp(stamped).metadata()).toMatchObject({ width: 120, height: 80 });
+  expect(await pixel(stamped, 8, 6)).not.toEqual(await pixel(original, 8, 6));
+  expect(await pixel(stamped, 110, 70)).toEqual(await pixel(original, 110, 70));
+});
+
+test('logo watermark mode needs a logo file and text mode still works', async ({ page }) => {
+  await page.goto('/image-tools/watermark-image/');
+  await page.locator('[data-group="image"] input[type=file]').setInputFiles(fixtures('scene.png'));
+  await page.getByLabel('Watermark type').selectOption('logo');
+  await page.getByRole('button', { name: 'Watermark image' }).click();
+  await expect(page.getByRole('alert')).toHaveText(/Check the image settings/);
+  await expect(page.getByRole('link', { name: /Download image/ })).toBeHidden();
+
+  await page.getByLabel('Watermark type').selectOption('text');
+  await page.getByLabel('Watermark text').fill('Scribbleminds');
+  const watermarked = await downloadImage(page, 'Watermark image', 'scene-watermark.png');
+  expect(await sharp(watermarked).metadata()).toMatchObject({ width: 120, height: 80 });
+});
+
+test('editing upgrades reflow at 320 px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.goto('/image-tools/blur-faces/');
+  await page.locator('[data-group="image"] input[type=file]').setInputFiles(fixtures('scene.png'));
+  await expect(page.getByLabel('Include second area')).toBeVisible();
+  await expect(page.getByLabel('Include third area')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  await page.goto('/image-tools/watermark-image/');
+  await page.locator('[data-group="image"] input[type=file]').setInputFiles(fixtures('scene.png'));
+  await page.getByLabel('Watermark type').selectOption('logo');
+  await expect(page.getByLabel('Logo corner')).toBeVisible();
+  await expect(page.getByLabel('Logo size (%)')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('multi-face blur and logo watermark also run on the app routes', async ({ page }) => {
+  const original = await readFile(fixtures('scene.png'));
+  await page.goto('/app/blur-faces/');
+  await page.locator('[data-group="image"] input[type=file]').setInputFiles(fixtures('scene.png'));
+  await page.getByLabel('Include third area').check();
+  const blurred = await downloadImage(page, 'Blur faces', 'scene-blur.png');
+  expect(await sharp(blurred).metadata()).toMatchObject({ width: 120, height: 80 });
+  expect(await pixel(blurred, 50, 35)).not.toEqual(await pixel(original, 50, 35));
+
+  await page.goto('/app/watermark-image/');
+  await page.locator('[data-group="image"] input[type=file]').setInputFiles(fixtures('scene.png'));
+  await page.locator('[data-group="logo"] input[type=file]').setInputFiles(fixture);
+  await page.getByLabel('Watermark type').selectOption('logo');
+  const stamped = await downloadImage(page, 'Watermark image', 'scene-watermark.png');
+  expect(await sharp(stamped).metadata()).toMatchObject({ width: 120, height: 80 });
+  expect(await pixel(stamped, 10, 10)).toEqual(await pixel(original, 10, 10));
+  expect(await pixel(stamped, 96, 68)).not.toEqual(await pixel(original, 96, 68));
 });
 
 test('crop selection and export controls reflow at 320 px', async ({ page, isMobile }) => {

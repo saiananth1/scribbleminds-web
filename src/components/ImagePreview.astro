@@ -36,6 +36,13 @@ const text = messages(locale).imagePreview;
       const outline = this.querySelector<HTMLElement>('.outline');
       const fields = ['left', 'top', 'area-width', 'area-height']
         .map((name) => form.querySelector<HTMLInputElement>(`input[name="${name}"]`)!);
+      const extraBoxes = [
+        { toggle: 'include-second', names: ['left-2', 'top-2', 'area-width-2', 'area-height-2'] },
+        { toggle: 'include-third', names: ['left-3', 'top-3', 'area-width-3', 'area-height-3'] },
+      ].map(({ toggle, names }) => ({
+        toggle: form.querySelector<HTMLInputElement>(`input[name="${toggle}"]`),
+        fields: names.map((name) => form.querySelector<HTMLInputElement>(`input[name="${name}"]`)),
+      })).filter((box) => box.toggle && box.fields.every((field) => field));
       let current: AbortController | undefined;
       let url: string | undefined;
       let selected: File | undefined;
@@ -52,11 +59,27 @@ const text = messages(locale).imagePreview;
 
       function drawOutline() {
         if (!outline) return;
-        const [x, y, width, height] = fields.map((field) => field.valueAsNumber);
-        outline.hidden = !fields.every((field) => field.value !== '' && field.validity.valid)
+        drawBox(fields, true, outline);
+        for (const [index, box] of extraBoxes.entries()) {
+          let extra = frame.querySelector<HTMLElement>(`[data-extra-box="${index}"]`);
+          if (!extra) {
+            extra = document.createElement('span');
+            extra.className = 'outline';
+            extra.setAttribute('aria-hidden', 'true');
+            extra.dataset.extraBox = String(index);
+            extra.hidden = true;
+            frame.append(extra);
+          }
+          drawBox(box.fields as HTMLInputElement[], box.toggle!.checked, extra);
+        }
+      }
+
+      function drawBox(boxFields: HTMLInputElement[], enabled: boolean, target: HTMLElement) {
+        const [x, y, width, height] = boxFields.map((field) => field.valueAsNumber);
+        target.hidden = !enabled || !boxFields.every((field) => field.value !== '' && field.validity.valid)
           || x + width > 100 || y + height > 100;
-        if (outline.hidden) return;
-        Object.assign(outline.style, { left: `${x}%`, top: `${y}%`, width: `${width}%`, height: `${height}%` });
+        if (target.hidden) return;
+        Object.assign(target.style, { left: `${x}%`, top: `${y}%`, width: `${width}%`, height: `${height}%` });
       }
 
       this.addEventListener('image-selection', async (event) => {
@@ -110,6 +133,10 @@ const text = messages(locale).imagePreview;
 
       if (outline) {
         for (const field of fields) field.addEventListener('input', drawOutline);
+        for (const box of extraBoxes) {
+          box.toggle!.addEventListener('input', drawOutline);
+          for (const field of box.fields) field!.addEventListener('input', drawOutline);
+        }
         frame.addEventListener('click', (event) => {
           if (form.querySelector<HTMLFieldSetElement>('[data-controls]')?.disabled || outline.hidden) return;
           const { left, top, width, height } = image.getBoundingClientRect();
