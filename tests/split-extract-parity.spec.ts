@@ -128,6 +128,28 @@ test('extract offers combined or separate files per page', async ({ page }) => {
   expect(uploads).toEqual([]);
 });
 
+test('split and extract core flows work on app routes', async ({ page }) => {
+  await page.goto('/app/split-pdf/');
+  await pick(page, 'Choose PDF', [await sourcePdf('source.pdf', ['A', 'B', 'C', 'D'])]);
+  await expect(page.getByLabel('Page ranges')).toBeHidden();
+  await page.getByLabel('Split by').selectOption('every-n');
+  await page.getByLabel('Pages per file').fill('2');
+  await page.getByRole('button', { name: 'Split PDF' }).click();
+  const splitLinks = page.getByRole('link', { name: /Download PDF/ });
+  await expect(splitLinks).toHaveCount(2);
+  expect(await readTexts((await download(page, splitLinks.nth(0))).bytes)).toEqual(['A', 'B']);
+
+  await page.goto('/app/extract-pdf-pages/');
+  await pick(page, 'Choose PDF', [await sourcePdf('pages.pdf', ['Alpha', 'Beta'])]);
+  await page.getByRole('radio', { name: /Separate PDF for each/i }).check();
+  await page.getByRole('checkbox', { name: 'Select page 1' }).check();
+  await page.getByRole('checkbox', { name: 'Select page 2' }).check();
+  await page.getByRole('button', { name: 'Extract selected pages' }).click();
+  const extractLinks = page.getByRole('link', { name: /Download PDF/ });
+  await expect(extractLinks).toHaveCount(2);
+  expect(await readTexts((await download(page, extractLinks.nth(1))).bytes)).toEqual(['Beta']);
+});
+
 test('split and extract complete by keyboard at 320px without horizontal scroll', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto('/pdf-tools/split-pdf/');
