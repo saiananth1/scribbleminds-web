@@ -38,8 +38,8 @@ async function inspectPng(file: File, messages: Readonly<Record<string, string>>
   throw new ToolError(messages.invalid);
 }
 
-async function encodeJpeg(canvas: HTMLCanvasElement, error: string): Promise<Blob> {
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+async function encodeJpeg(canvas: HTMLCanvasElement, error: string, quality: number | undefined): Promise<Blob> {
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality === undefined ? 0.92 : quality / 100));
   if (!blob || blob.type !== 'image/jpeg') throw new ToolError(error);
   const start = new Uint8Array(await blob.slice(0, 3).arrayBuffer());
   const end = new Uint8Array(await blob.slice(-2).arrayBuffer());
@@ -49,10 +49,40 @@ async function encodeJpeg(canvas: HTMLCanvasElement, error: string): Promise<Blo
   return blob;
 }
 
-export const process: ToolProcessor = async ({ files, messages, signal, onDispose }) => {
+function optionalDimension(value: unknown, settings: string): number | undefined {
+  if (value === null || value === undefined) return undefined;
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > maxDimension) {
+    throw new ToolError(settings);
+  }
+  return value;
+}
+
+function optionalQuality(value: unknown, settings: string): number | undefined {
+  if (value === null || value === undefined) return undefined;
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 100) {
+    throw new ToolError(settings);
+  }
+  return value;
+}
+
+export const process: ToolProcessor = async ({ files, fields, messages, signal, onDispose }) => {
   const [file] = files.image;
   const { width, height } = await inspectPng(file, messages);
   signal.throwIfAborted();
+
+  const targetWidth = optionalDimension(fields.width, messages.settings);
+  const targetHeight = optionalDimension(fields.height, messages.settings);
+  const quality = optionalQuality(fields.quality, messages.settings);
+  const scale = targetWidth === undefined && targetHeight === undefined ? 1 : Math.min(
+    targetWidth === undefined ? Infinity : targetWidth / width,
+    targetHeight === undefined ? Infinity : targetHeight / height,
+  );
+  if (!Number.isFinite(scale) || scale <= 0) throw new ToolError(messages.settings);
+  const outWidth = Math.max(1, Math.round(width * scale));
+  const outHeight = Math.max(1, Math.round(height * scale));
+  if (outWidth > maxDimension || outHeight > maxDimension || outWidth * outHeight > maxPixels) {
+    throw new ToolError(messages.dimensions);
+  }
 
   const bitmap = await createImageBitmap(file, { imageOrientation: 'none' }).catch(() => {
     throw new ToolError(messages.invalid);
@@ -62,19 +92,19 @@ export const process: ToolProcessor = async ({ files, messages, signal, onDispos
   if (bitmap.width !== width || bitmap.height !== height) throw new ToolError(messages.invalid);
 
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = outWidth;
+  canvas.height = outHeight;
   onDispose(() => { canvas.width = canvas.height = 0; });
   const ctx = canvas.getContext('2d', { alpha: false });
   if (!ctx) throw new ToolError(messages.encode);
 
   ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, width, height);
-  ctx.drawImage(bitmap, 0, 0);
+  ctx.fillRect(0, 0, outWidth, outHeight);
+  ctx.drawImage(bitmap, 0, 0, outWidth, outHeight);
   bitmap.close();
 
-  const blob = await encodeJpeg(canvas, messages.encode);
+  const blob = await encodeJpeg(canvas, messages.encode, quality);
   signal.throwIfAborted();
   const baseName = file.name.replace(/\.png$/i, '');
-  return [{ blob, filename: `${baseName || 'image'}.jpg` }];
+  return [{ blob, filename: `${baseName || 'image'}.jpg`, dimensions: { width: outWidth, height: outHeight } }];
 };
