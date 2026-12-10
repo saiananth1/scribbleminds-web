@@ -1,5 +1,4 @@
 import { fileSize, messages, type Locale } from '../i18n';
-import { openLocalPdf } from './pdf/local-pdf';
 
 type PreviewSession = { release(): void };
 
@@ -33,6 +32,7 @@ export async function renderFilePreview(
 
   if (isPdf(file)) {
     try {
+      const { openLocalPdf } = await import('./pdf/local-pdf');
       const pdf = await openLocalPdf(file, { maxPages: 30 });
       const rendered = await pdf.renderPage(1, { scale: 1.25, maxSide: 720, maxPixels: 2_500_000 });
       activePreview = {

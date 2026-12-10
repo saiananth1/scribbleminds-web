@@ -83,16 +83,12 @@ test('a desktop guest can reach the picker and download with the keyboard', asyn
   await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused();
   await page.keyboard.press('Enter');
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Home' })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Choose PNG' })).toBeFocused();
 
   const picker = page.waitForEvent('filechooser');
   await page.keyboard.press('Space');
   await (await picker).setFiles(fixture);
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Clear selection' })).toBeFocused();
+  await expect(page.locator('[data-generic-workspace]')).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Convert PNG to JPG' })).toBeFocused();
   await page.keyboard.press('Enter');

@@ -1,5 +1,6 @@
 import { fileSize, messages, type Locale } from '../i18n';
 import { loadProcessor } from './processor-loader';
+import { hideGenericWorkspace, showGenericWorkspace } from './tool-workspace';
 import { canShareResult, openShareResult } from '../sharing/share-client';
 import { ToolError, type FieldValue, type FileGroup, type ToolResult } from './types';
 
@@ -182,11 +183,9 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
         else hideConverterWorkspace(form);
       });
     } else {
-      void import('./tool-workspace').then(({ hideGenericWorkspace, showGenericWorkspace }) => {
-        const populated = fileGroups.find((item) => item.files.length);
-        if (populated) showGenericWorkspace(form, populated.files);
-        else hideGenericWorkspace(form);
-      });
+      const populated = fileGroups.find((item) => item.files.length);
+      if (populated) showGenericWorkspace(form, populated.files);
+      else hideGenericWorkspace(form);
     }
   }
 

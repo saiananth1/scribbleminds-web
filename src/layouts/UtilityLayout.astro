@@ -1,11 +1,10 @@
 ---
 import BrowserWorkflow from '../components/BrowserWorkflow.astro';
-import Icon from '../components/Icon.astro';
 import ToolDirectoryIndex from '../components/ToolDirectoryIndex.astro';
 import ToolMarketingSections from '../components/ToolMarketingSections.astro';
 import { getGuidesForTool } from '../data/guides';
-import { defaultLocale, localizedPath, messages, type Locale } from '../i18n';
-import { categoryPath, listTools, toolPath } from '../tools/catalog';
+import { defaultLocale, messages, type Locale } from '../i18n';
+import { listTools, toolPath } from '../tools/catalog';
 import { resolveToolMarketing } from '../tools/marketing-defaults';
 import type { AstroComponentFactory } from 'astro/runtime/server/index.js';
 import type { BrowserTool, CustomTool, ToolDefinition } from '../tools/types';
@@ -66,13 +65,6 @@ const structuredData = {
 <SiteLayout title={copy.title} description={copy.description} path={path} locale={locale} alternates={alternates}>
   <script slot="head" type="application/ld+json" set:html={JSON.stringify(structuredData)} />
   <div class="container workspace utility">
-    <nav class="breadcrumbs" aria-label={text.breadcrumb}>
-      <a href={localizedPath('/', locale)}>{text.home}</a>
-      <Icon name="chevron" size={12} />
-      <a href={categoryPath(tool.category, locale)}>{text.categories[tool.category].title}</a>
-      <Icon name="chevron" size={12} />
-      <span aria-current="page">{copy.title}</span>
-    </nav>
     <header class="utility-heading">
       <h1>{copy.title}</h1>
     </header>
@@ -106,23 +98,6 @@ const structuredData = {
 </SiteLayout>
 <style>
   .utility { padding-block: 16px 64px; min-inline-size: 0; }
-  .breadcrumbs {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    font-size: 0.8125rem;
-    color: var(--muted);
-    margin-block-end: 4px;
-  }
-  .breadcrumbs a {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: var(--touch);
-    color: var(--text);
-    text-decoration: none;
-  }
-  .breadcrumbs a:hover { color: var(--primary); text-decoration: underline; }
   .utility-heading { margin-block: 8px 20px; text-align: center; }
   .utility-heading h1 {
     font-size: clamp(1.75rem, 4vw, 2.625rem);
