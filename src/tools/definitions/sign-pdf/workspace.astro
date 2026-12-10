@@ -1,0 +1,155 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ShareResultDialog from '../../../components/ShareResultDialog.astro';
+import ToolGlyph from '../../../components/ToolGlyph.astro';
+import type { Locale } from '../../../i18n';
+import type { CustomTool } from '../../types';
+
+interface Props { tool: CustomTool; locale: Locale }
+const { tool, locale } = Astro.props;
+const copy = tool.copy[locale];
+---
+<section class="workflow tool-hero-shell" aria-label={copy.title} data-sign-pdf data-locale={locale}>
+  <div class="hero-controls">
+    <div class="file-group">
+      <div class="tool-hero-drop" data-drop>
+        <span class="hero-drop-icon" aria-hidden="true"><Icon name="pdf" size={64} /></span>
+        <input type="file" accept=".pdf,application/pdf" data-picker hidden />
+        <button class="button hero-choose" type="button" data-choose disabled>Choose PDF</button>
+        <p class="drag-hint">or drop a PDF here</p>
+      </div>
+      <p class="tool-hero-formats">One PDF up to 10 MB and 100 pages.</p>
+      <p class="sign-error" role="alert" data-pick-error></p>
+    </div>
+  </div>
+  <slot name="after-hero" />
+  <div class="converter-workspace" data-workspace hidden>
+    <div class="converter-workspace-grid">
+      <div class="converter-preview sign-preview">
+        <div class="sign-toolbar">
+          <button type="button" class="button secondary" data-prev aria-label="Previous page">←</button>
+          <label class="sign-page"><input aria-label="Page number" data-page type="number" inputmode="numeric" min="1" step="1" /> <span data-page-count></span></label>
+          <button type="button" class="button secondary" data-next aria-label="Next page">→</button>
+          <button type="button" class="button secondary" data-zoom-out aria-label="Zoom out">−</button>
+          <span data-zoom aria-live="polite">100%</span>
+          <button type="button" class="button secondary" data-zoom-in aria-label="Zoom in">+</button>
+        </div>
+        <div class="converter-preview-stage sign-stage" data-stage tabindex="0" role="region" aria-label="PDF preview">
+          <div class="sign-sheet" data-sheet>
+            <div class="sign-overlay" data-overlay></div>
+          </div>
+        </div>
+        <p role="status" data-preview-status></p>
+        <p role="status" data-sig-position aria-live="polite"></p>
+      </div>
+      <div class="converter-panel sign-panel">
+        <h2 data-title tabindex="-1"><ToolGlyph slug={tool.slug} size={28} /> Place your signature</h2>
+        <p>Select the page preview to place the stamp, drag it onto the signature line, or move it with the arrow keys.</p>
+        <fieldset class="sign-field">
+          <legend>Signature type</legend>
+          <label><input type="radio" name="sig-mode" data-mode value="typed" checked /> Typed name</label>
+          <label><input type="radio" name="sig-mode" data-mode value="drawn" /> Drawn signature</label>
+        </fieldset>
+        <div class="sign-field" data-typed-block>
+          <label>Full name
+            <input type="text" data-name maxlength="80" required autocomplete="off"
+              aria-describedby="sign-name-hint" placeholder="Jordan Rivera" />
+          </label>
+          <p class="sign-meta"><span data-name-count aria-live="polite">0/80</span></p>
+          <p class="sign-hint" id="sign-name-hint">Latin letters, numbers, and common punctuation. This is a visible typed mark, not a certified digital signature.</p>
+        </div>
+        <fieldset class="sign-field" data-style-block>
+          <legend>Signature style</legend>
+          <label><input type="radio" name="sig-style" data-style value="classic" checked /> Classic italic</label>
+          <label><input type="radio" name="sig-style" data-style value="handwritten" /> Handwritten</label>
+          <label><input type="radio" name="sig-style" data-style value="bold" /> Bold mark</label>
+        </fieldset>
+        <fieldset class="sign-field">
+          <legend>Signature colour</legend>
+          <label><input type="radio" name="sig-color" data-color value="black" checked /> Ink black</label>
+          <label><input type="radio" name="sig-color" data-color value="blue" /> Signing blue</label>
+          <label><input type="radio" name="sig-color" data-color value="red" /> Signature red</label>
+        </fieldset>
+        <div class="sign-field" data-draw-block hidden>
+          <p id="sign-draw-hint">Draw inside the box with a pointer, then place the stamp on the preview.</p>
+          <canvas data-draw-pad width="720" height="280" aria-label="Signature drawing pad" aria-describedby="sign-draw-hint"></canvas>
+          <button class="button secondary" type="button" data-clear-drawing>Clear drawing</button>
+        </div>
+        <div class="sign-field">
+          <label>Signature size
+            <input type="range" data-size min="50" max="150" step="5" value="100" aria-describedby="sign-size-value" />
+          </label>
+          <output class="sign-meta" id="sign-size-value" data-size-value>100%</output>
+        </div>
+        <div class="sign-actions">
+          <button class="button" type="button" data-sign>Sign PDF</button>
+          <button class="button secondary" type="button" data-replace>Choose another PDF</button>
+        </div>
+        <p class="sign-error" role="alert" data-error></p>
+        <p role="status" data-status></p>
+        <div class="sign-result" data-result hidden>
+          <p class="sign-summary" data-summary></p>
+          <a class="button" data-download>Download PDF</a>
+          <button class="button secondary" type="button" data-share hidden>Share privately</button>
+          <button class="button secondary" type="button" data-adjust>Adjust signature</button>
+          <button class="button secondary" type="button" data-start-over>Start over</button>
+        </div>
+        <details>
+          <summary>Local processing and limits</summary>
+          <p>{copy.processingNote}</p>
+          <ul>{copy.limitations.map((limit) => <li>{limit}</li>)}</ul>
+        </details>
+      </div>
+    </div>
+  </div>
+  <ShareResultDialog />
+</section>
+
+<script>
+  import { attachSignPdf } from '../../pdf/sign-workspace';
+  for (const root of document.querySelectorAll<HTMLElement>('[data-sign-pdf]')) attachSignPdf(root);
+</script>
+
+<style>
+  .sign-preview, .sign-panel { min-inline-size: 0; }
+  .sign-toolbar, .sign-actions, .sign-result { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .sign-toolbar .button { padding-inline: 10px; min-inline-size: var(--touch); }
+  .sign-page { display: inline-flex; align-items: center; gap: 6px; }
+  .sign-page input {
+    inline-size: 3.25rem; padding: 6px; min-block-size: var(--touch); font: inherit;
+    border: 1px solid var(--line-strong); background: var(--canvas); color: var(--ink);
+  }
+  .sign-stage { display: block; padding: 12px; }
+  .sign-sheet { position: relative; margin-inline: auto; background: var(--canvas); }
+  .sign-sheet :global(canvas) { display: block; inline-size: 100%; }
+  .sign-overlay { position: absolute; inset: 0; touch-action: none; cursor: copy; }
+  .sign-overlay :global(.sign-chip) {
+    position: absolute; padding: 2px 6px; border: 1.5px dashed var(--primary);
+    background: rgb(255 255 255 / 72%); cursor: move; touch-action: none;
+    max-inline-size: 92%; overflow: hidden;
+  }
+  .sign-overlay :global(.sign-chip:focus-visible) { outline: 3px solid var(--primary); outline-offset: 1px; }
+  .sign-overlay :global(.sign-chip img) { display: block; max-inline-size: 100%; block-size: auto; }
+  .sign-field { display: grid; gap: 6px; border: 0; padding: 0; margin: 12px 0 0; min-inline-size: 0; }
+  .sign-field[hidden] { display: none; }
+  .sign-field legend { padding: 0; margin-block-end: 2px; font-weight: 500; }
+  .sign-field label { display: flex; align-items: center; gap: 8px; min-block-size: var(--touch); }
+  .sign-field input[type='text'] {
+    inline-size: 100%; min-block-size: var(--touch); font: inherit; padding: 8px 10px;
+    border: 1px solid var(--line-strong); background: var(--canvas); color: var(--ink);
+  }
+  .sign-field input[type='range'] { inline-size: 100%; min-block-size: var(--touch); accent-color: var(--primary); }
+  .sign-field input[type='radio'] { inline-size: 18px; block-size: 18px; margin: 0; accent-color: var(--primary); }
+  .sign-meta { color: var(--muted); font-size: 0.875rem; margin: 0; font-variant-numeric: tabular-nums; }
+  .sign-hint { color: var(--muted); font-size: 0.875rem; margin: 0; }
+  [data-draw-pad] {
+    inline-size: 100%; block-size: auto; background: var(--canvas);
+    border: 1px solid var(--line-strong); touch-action: none; cursor: crosshair; border-radius: 0;
+  }
+  .sign-actions { margin-block-start: 16px; }
+  .sign-result:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 12px; }
+  .sign-summary { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
+  .sign-error { color: var(--error); }
+  .sign-error:empty, [data-status]:empty, [data-sig-position]:empty { display: none; }
+  [data-sig-position] { color: var(--muted); font-size: 0.875rem; }
+</style>
