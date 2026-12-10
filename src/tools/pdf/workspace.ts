@@ -1,4 +1,4 @@
-import { fileSize, messages, type Locale } from '../../i18n';
+import { fileSize, localizedPath, messages, type Locale } from '../../i18n';
 import { canShareResult, openShareResult } from '../../sharing/share-client';
 import { ToolError, type ToolResult } from '../types';
 import { createZipArchive, zipFilename } from '../zip';
@@ -98,6 +98,12 @@ export function attachPdfWorkspace(root: HTMLElement) {
   const urls = new Set<string>();
   const thumbCleanups: (() => void)[] = [];
   const mergeThumbs = new WeakMap<File, { url: string; pageCount: number }>();
+  // Per-file page counts for the merge totals line. `undefined` means the file
+  // could not be opened here (for example an encrypted PDF); merge-time
+  // validation still produces the authoritative error for those files.
+  const mergePages = new Map<File, number | undefined>();
+  const mergeCounting = new Set<File>();
+  let lastTotals = '';
   let thumbGeneration = 0;
   let files: File[] = [];
   let pages: PageEdit[] = [];
@@ -107,6 +113,23 @@ export function attachPdfWorkspace(root: HTMLElement) {
   let releasePrint: (() => void) | undefined;
   let dragFrom: number | undefined;
   const preview = !merge ? attachPagePreview(root, updateCurrentPage) : undefined;
+  const resetOrder = root.querySelector<HTMLButtonElement>('[data-reset-order]');
+
+  function isOriginalOrder() {
+    return pages.every((page, index) => page.source === index + 1);
+  }
+
+  function resetToOriginalOrder() {
+    if (job || mode !== 'organize' || isOriginalOrder()) return;
+    const current = pages[preview?.index ?? 0];
+    pages.sort((first, second) => first.source - second.source);
+    afterChange();
+    draw();
+    if (current) preview?.go(pages.indexOf(current));
+    // Focus stays on Reset so keyboard users keep their place.
+    resetOrder?.focus();
+    status.textContent = 'Page order reset to the original sequence.';
+  }
 
   function message(cause: unknown) {
     return cause instanceof ToolError ? cause.message : 'The file could not be processed. Try a smaller file or save a fresh copy.';
@@ -136,6 +159,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
     urls.clear();
     downloads.replaceChildren();
     root.querySelector('[data-crop-applied]')?.remove();
+    root.querySelector('[data-continue]')?.remove();
     results.hidden = true;
     summary.hidden = true;
     zipRow.hidden = true;
@@ -207,6 +231,30 @@ export function attachPdfWorkspace(root: HTMLElement) {
       zipRow.hidden = true;
     }
     resetRow.hidden = false;
+    // In-workspace route to page operations: merging and organizing sequence
+    // whole files or pages, so the result signposts the dedicated page tools
+    // instead of rebuilding them here. Links navigate only; no file bytes
+    // carry over to the next tool.
+    const base = appMode ? localizedPath('/app/', locale) : localizedPath('/pdf-tools/', locale);
+    const companions: Array<readonly [label: string, slug: string]> | undefined = mode === 'merge'
+      ? [['Reorder pages', 'organize-pdf'], ['Split PDF', 'split-pdf'], ['Compress PDF', 'compress-pdf']]
+      : mode === 'organize'
+        ? [['Delete pages', 'delete-pdf-pages'], ['Rotate pages', 'rotate-pdf-pages'], ['Extract pages', 'extract-pdf-pages']]
+        : undefined;
+    if (companions) {
+      const next = document.createElement('p');
+      next.className = 'pdf-hint';
+      next.dataset.continue = '';
+      next.append(mode === 'merge' ? 'Need page-level changes? ' : 'Need changes? ');
+      for (const [position, [label, slug]] of companions.entries()) {
+        if (position > 0) next.append(' · ');
+        const link = document.createElement('a');
+        link.href = `${base}${slug}/`;
+        link.textContent = label;
+        next.append(link);
+      }
+      results.insertBefore(next, resetRow);
+    }
     results.hidden = false;
     resultsReady = true;
     run.setAttribute('data-converted', 'true');
@@ -283,7 +331,8 @@ export function attachPdfWorkspace(root: HTMLElement) {
   }
 
   function updateCurrentPage(index: number) {
-    for (const [position, row] of Array.from(list?.children ?? []).entries()) {
+    const rows = Array.from(list?.children ?? []);
+    for (const [position, row] of rows.entries()) {
       row.toggleAttribute('data-current', position === index);
       const previewButton = row.querySelector('[data-preview-page]');
       if (previewButton) {
@@ -291,6 +340,10 @@ export function attachPdfWorkspace(root: HTMLElement) {
         else previewButton.removeAttribute('aria-current');
       }
     }
+    // Keep the list tracking the canvas without moving focus: stepping the
+    // preview (Previous/Next/page number/Preview button) scrolls the matching
+    // row into view inside the scrollable list only.
+    (rows[index] as HTMLElement | undefined)?.scrollIntoView?.({ block: 'nearest' });
     updateCrop();
   }
 
@@ -378,6 +431,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
 
   function removeMergeFile(index: number) {
     const [file] = files.splice(index, 1);
+    mergePages.delete(file);
     afterChange();
     draw();
     if (files.length) list?.children[Math.min(index, files.length - 1)].querySelector<HTMLButtonElement>('[data-remove-file]')?.focus();
@@ -386,7 +440,64 @@ export function attachPdfWorkspace(root: HTMLElement) {
   }
 
   function mergeStatus() {
-    return files.length < 2 ? 'Choose at least two PDFs to merge.' : `${files.length} files selected.`;
+    if (files.length < 2) return 'Choose at least two PDFs to merge.';
+    const bytes = files.reduce((size, file) => size + file.size, 0);
+    const known = files.map((file) => mergePages.get(file));
+    const filesLabel = `${files.length} ${files.length === 1 ? 'file' : 'files'}`;
+    const sizeLabel = `${fileSize(bytes, locale)} of 50 MB`;
+    if (known.some((count) => count === undefined)) return `${filesLabel} · Counting pages… · ${sizeLabel}`;
+    const total = (known as number[]).reduce((sum, count) => sum + count, 0);
+    const pagesLabel = `${total} of ${pdfLimits.pages} pages`;
+    return `${filesLabel} · ${pagesLabel} · ${sizeLabel}`;
+  }
+
+  function renderMergeStatus() {
+    lastTotals = mergeStatus();
+    status.textContent = lastTotals;
+  }
+
+  // Open one new merge file to learn its page count for the pre-merge totals.
+  // Failures resolve to `undefined` ("? pages") and keep merge-time errors
+  // authoritative. Refreshes row captions in place so focus never moves.
+  async function countMergePages(file: File) {
+    if (!merge || mergePages.has(file) || mergeCounting.has(file)) return;
+    mergeCounting.add(file);
+    try {
+      const { openLocalPdf } = await import('./local-pdf');
+      const doc = await openLocalPdf(file, { maxPages: pdfLimits.pages });
+      const count = doc.pageCount;
+      await doc.close().catch(() => {});
+      if (!files.includes(file)) return;
+      mergePages.set(file, count);
+      const cached = mergeThumbs.get(file);
+      if (cached && cached.pageCount !== count) mergeThumbs.set(file, { ...cached, pageCount: count });
+    } catch {
+      if (!files.includes(file)) return;
+      mergePages.set(file, undefined);
+    } finally {
+      mergeCounting.delete(file);
+    }
+    if (!merge || !list) return;
+    refreshMergeRows();
+  }
+
+  function refreshMergeRows() {
+    if (!merge || !list) return;
+    for (const [index, current] of files.entries()) {
+      const caption = list.children[index]?.querySelector(':scope > span');
+      if (caption) caption.textContent = mergeCaption(index, current);
+    }
+    // Do not clobber a fresher announcement (for example a move or removal);
+    // only refresh the totals line itself or the counting placeholder.
+    if (!status.textContent || status.textContent === lastTotals || /Counting pages/.test(status.textContent)) {
+      renderMergeStatus();
+    }
+  }
+
+  function mergeCaption(index: number, file: File) {
+    const count = mergePages.get(file);
+    const pagesLabel = count === undefined ? '? pages' : `${count} ${count === 1 ? 'page' : 'pages'}`;
+    return `${index + 1}. ${file.name} · ${fileSize(file.size, locale)} · ${pagesLabel}`;
   }
 
   function appendThumb(row: HTMLElement, entry: File | PageEdit, index: number, generation: number) {
@@ -425,6 +536,11 @@ export function attachPdfWorkspace(root: HTMLElement) {
               if (generation !== thumbGeneration) return;
               const url = rendered.canvas.toDataURL('image/png');
               mergeThumbs.set(entry, { url, pageCount: doc.pageCount });
+              // Feed the pre-merge totals from whichever opener finishes first.
+              if (!mergePages.has(entry)) {
+                mergePages.set(entry, doc.pageCount);
+                refreshMergeRows();
+              }
               const img = document.createElement('img');
               img.src = url;
               img.alt = '';
@@ -458,33 +574,51 @@ export function attachPdfWorkspace(root: HTMLElement) {
     row.prepend(slot);
     if (!pdf) return;
     const currentPdf = pdf;
-    void (async () => {
-      try {
-        const rendered = await currentPdf.renderPage(entry.source, {
-          scale: isStudio ? 0.35 : 0.45,
-          maxSide: isStudio ? 160 : 220,
-          maxPixels: 250_000,
-          rotationDelta: entry.rotation,
-        });
-        if (generation !== thumbGeneration) {
-          rendered.release();
-          return;
+    const renderThumb = () => {
+      void (async () => {
+        try {
+          const rendered = await currentPdf.renderPage(entry.source, {
+            scale: isStudio ? 0.35 : 0.45,
+            maxSide: isStudio ? 160 : 220,
+            maxPixels: 250_000,
+            rotationDelta: entry.rotation,
+          });
+          if (generation !== thumbGeneration) {
+            rendered.release();
+            return;
+          }
+          thumbCleanups.push(rendered.release);
+          slot.replaceChildren(rendered.canvas);
+        } catch {
+          // Leave page badge fallback if thumbnail render fails.
         }
-        thumbCleanups.push(rendered.release);
-        slot.replaceChildren(rendered.canvas);
-      } catch {
-        // Leave page badge fallback if thumbnail render fails.
-      }
-    })();
+      })();
+    };
+    // Long documents render offscreen thumbnails only when scrolled into view.
+    if (pages.length > 20 && typeof IntersectionObserver !== 'undefined') {
+      const observer = new IntersectionObserver((seen, watched) => {
+        if (seen.some((candidate) => candidate.isIntersecting)) {
+          watched.disconnect();
+          renderThumb();
+        }
+      });
+      observer.observe(row);
+      thumbCleanups.push(() => observer.disconnect());
+      return;
+    }
+    renderThumb();
   }
 
   function draw() {
     clearThumbnails();
     const generation = thumbGeneration;
+    // Drop page-count entries for files that are no longer queued.
+    for (const file of mergePages.keys()) if (!files.includes(file)) mergePages.delete(file);
     const hasFiles = merge || images ? files.length > 0 : Boolean(pdf || files.length);
     controls.hidden = merge || images ? !files.length : !pdf;
     clear.hidden = !files.length;
     run.disabled = merge ? files.length < 2 : images ? !files.length : !pdf;
+    if (resetOrder) resetOrder.disabled = job !== undefined || mode !== 'organize' || !pages.length || isOriginalOrder();
     if (appMode) {
       document.body.classList.add('tool-workspace-active');
       document.body.classList.toggle('app-empty', !hasFiles);
@@ -497,7 +631,12 @@ export function attachPdfWorkspace(root: HTMLElement) {
       actions.className = 'pdf-actions';
       if (entry instanceof File) {
         const caption = document.createElement('span');
-        caption.textContent = `${index + 1}. ${entry.name} · ${fileSize(entry.size, locale)}`;
+        caption.textContent = mergeCaption(index, entry);
+        const grip = document.createElement('span');
+        grip.dataset.grip = '';
+        grip.setAttribute('aria-hidden', 'true');
+        grip.textContent = '⠿';
+        row.prepend(grip);
         row.append(caption);
         appendMoveActions(actions, row, entry.name, index, entries.length);
         const remove = button('Remove', `Remove ${entry.name}`, () => removeMergeFile(index));
@@ -523,6 +662,13 @@ export function attachPdfWorkspace(root: HTMLElement) {
         }
         caption.append(images ? `${index + 1}. ${name}${rotation}` : `${order}Page ${entry.source}${rotation}`);
         row.append(caption);
+        if (reorder) {
+          const grip = document.createElement('span');
+          grip.dataset.grip = '';
+          grip.setAttribute('aria-hidden', 'true');
+          grip.textContent = '⠿';
+          row.prepend(grip);
+        }
         if (!isStudio) {
           const open = button('Preview', `Preview ${name}`, () => {
             preview?.go(index);
@@ -646,7 +792,8 @@ export function attachPdfWorkspace(root: HTMLElement) {
     clearResults();
     if (merge) {
       draw();
-      status.textContent = mergeStatus();
+      renderMergeStatus();
+      for (const file of files) void countMergePages(file);
       return;
     }
     clearDocument();
@@ -684,8 +831,18 @@ export function attachPdfWorkspace(root: HTMLElement) {
         }),
       });
       status.textContent = `${files[0].name} · ${opened.pageCount} ${opened.pageCount === 1 ? 'page' : 'pages'}`;
+      // Small documents reveal their pages immediately; larger ones stay
+      // collapsed behind Preview so the list remains the entry point.
+      if (mode === 'organize' && previewDrawer && opened.pageCount <= 10) previewDrawer.hidden = false;
     } catch (cause) {
-      if (!current.signal.aborted) error.textContent = message(cause);
+      if (!current.signal.aborted) {
+        const text = message(cause);
+        // Organize names the locked-file case directly: PDF.js reports it as a
+        // password rejection while opening, before any page list exists.
+        error.textContent = mode === 'organize' && /encrypted/i.test(text)
+          ? 'This PDF is password-protected. Unlock it first, then try again.'
+          : text;
+      }
       status.textContent = '';
     } finally {
       job = undefined;
@@ -696,6 +853,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
   reupload?.addEventListener('click', () => {
     if (!job) picker.click();
   });
+  resetOrder?.addEventListener('click', resetToOriginalOrder);
   if (appMode) {
     document.querySelector<HTMLButtonElement>('[data-app-reset]')?.addEventListener('click', () => {
       if (job) {

@@ -1,6 +1,6 @@
 # 10. Organize and Merge workspace improvements
 
-Status: ready-for-agent
+Status: resolved
 Blocked-by: 05-result-zip-summary-startover.md
 
 Organize: reset-to-original-order, preview/row sync, honest multi-source signposting. Merge: per-file page counts before run, explicit PDF-only scope (or image inputs via existing converter pipeline), in-workspace route to page operations. Audits: organize-pdf, merge-pdf. Spec: Phase 2.
