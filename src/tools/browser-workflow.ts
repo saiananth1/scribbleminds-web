@@ -133,6 +133,36 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
   const idleRunLabel = run.textContent;
   const options = [...form.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-option] input, [data-option] select')];
 
+  // Ticket 14 conditional fields: watermark text vs logo mode, and blur extra
+  // boxes gated by their include boxes. Disabled controls skip HTML validation
+  // but their values are still collected; the processor ignores the inactive set.
+  const watermarkMode = form.querySelector<HTMLSelectElement>('select[name="watermark-mode"]');
+  const logoGroup = form.querySelector<HTMLElement>('[data-group="logo"]');
+  const watermarkTextNames = ['text', 'position', 'text-color', 'text-size'];
+  const watermarkLogoNames = ['logo-corner', 'logo-size'];
+  const blurToggles = [...form.querySelectorAll<HTMLInputElement>('input[name="include-second"], input[name="include-third"]')];
+  function syncConditionalFields() {
+    if (watermarkMode) {
+      const logo = watermarkMode.value === 'logo';
+      for (const name of watermarkTextNames) {
+        form.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`)?.toggleAttribute('disabled', logo);
+      }
+      for (const name of watermarkLogoNames) {
+        form.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`)?.toggleAttribute('disabled', !logo);
+      }
+      if (logoGroup) logoGroup.hidden = !logo;
+    }
+    for (const toggle of blurToggles) {
+      const suffix = toggle.name === 'include-second' ? '-2' : '-3';
+      for (const name of [`left${suffix}`, `top${suffix}`, `area-width${suffix}`, `area-height${suffix}`]) {
+        form.querySelector<HTMLInputElement>(`input[name="${name}"]`)?.toggleAttribute('disabled', !toggle.checked);
+      }
+    }
+  }
+  syncConditionalFields();
+  watermarkMode?.addEventListener('input', syncConditionalFields);
+  for (const toggle of blurToggles) toggle.addEventListener('input', syncConditionalFields);
+
   const fileGroups = config.groups.map((schema) => {
     const root = form.querySelector<HTMLFieldSetElement>(`[data-group="${schema.id}"]`)!;
     return {
@@ -375,6 +405,7 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
   startOver.addEventListener('click', () => {
     if (active) return;
     form.reset();
+    syncConditionalFields();
     for (const group of fileGroups) selectFiles(group, []);
     for (const option of options) markOption(option, '');
     clearSummary();

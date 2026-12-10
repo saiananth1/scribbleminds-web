@@ -11,7 +11,7 @@ export default {
       ...base.copy.en,
       marketing: {
         subtitle:
-          'Hide faces, license plates, or badges in photos with interactive region placement and adjustable blur strength—processed privately inside your browser.',
+          'Hide faces, license plates, or badges in photos with up to three blur boxes and adjustable strength—processed privately inside your browser.',
         trustBullets: [
           '100% client-side blurring — sensitive photos never leave your browser',
           'Click-to-place region preview plus 1%–100% Gaussian blur strength control',
@@ -21,12 +21,12 @@ export default {
           {
             icon: 'eye',
             title: 'Visual Preview for Exact Region Placement',
-            body: 'Once you pick an image, a live preview frames your selection box directly over the picture. Click or tap any face on the preview to recenter the box, or fine-tune Left edge (%), Top edge (%), width, and height.',
+            body: 'Once you pick an image, a live preview frames your selection box directly over the picture. Click or tap any face in the preview to recenter the first box, or fine-tune Left edge (%), Top edge (%), width, and height.',
           },
           {
             icon: 'sliders',
             title: 'Adjustable Blur Strength (1%–100%)',
-            body: 'Choose how aggressively pixels are softened—from a gentle 1% haze up to heavy 100% Gaussian smoothing scaled to the selected region—while keeping everything outside the box crisp.',
+            body: 'Choose how aggressively pixels are softened—from a gentle 1% haze up to heavy 100% Gaussian smoothing scaled to the selected region—while keeping everything outside the boxes crisp.',
           },
           {
             icon: 'shield',
@@ -35,8 +35,8 @@ export default {
           },
           {
             icon: 'layers',
-            title: 'Multi-Face Workflow & Complementary Edits',
-            body: 'Cover additional faces, reflections, or license plates by saving the blurred PNG and repeating with a fresh box. Combine easily with cropping, watermarking, or JPG compression.',
+            title: 'Multi-Face Blur in One Run & Complementary Edits',
+            body: 'Tick Include second area or Include third area to cover up to three faces, reflections, or license plates at once, each with its own position and size. Combine easily with cropping, watermarking, or JPG compression.',
             links: [
               { label: 'Crop Image', href: '/image-tools/crop-image/' },
               { label: 'Watermark Image', href: '/image-tools/watermark-image/' },
@@ -59,9 +59,10 @@ export default {
         howToHeading: 'How to Blur Faces in a Photo Online',
         howToSteps: [
           'Select or drag your image (JPG, PNG, WebP, AVIF, GIF, TIFF, or HEIC up to 16 MB) into the tool.',
-          'Set Area width (%) and Area height (%), then tap the preview image—or edit Left edge (%) and Top edge (%)—to cover the face.',
-          'Pick a Blur strength (%) from 1% to 100% (75% by default) and press Blur faces to process locally.',
-          'Verify the finished preview, download your PNG, and repeat with the downloaded file if more faces need blurring.',
+          'Set Area width (%) and Area height (%), then tap the preview image—or edit Left edge (%) and Top edge (%)—to cover the first face.',
+          'Tick Include second area or Include third area and position each extra box over another face.',
+          'Pick a Blur strength (%) from 1% to 100% (75% by default) and press Blur faces to process every chosen area locally in one run.',
+          'Verify the finished preview and download your PNG.',
         ],
         artworkVariant: 'image-edit',
         faqsHeading: 'Blur Faces FAQs',
@@ -79,7 +80,7 @@ export default {
           {
             question: 'How can I blur multiple faces or license plates in one picture?',
             answer:
-              'Each run blurs one rectangular area and keeps the original image dimensions in a lossless PNG. To anonymize another face, download the result, load that PNG back into the dropzone, and position a new box over the next target.',
+              'Tick Include second area or Include third area to blur up to three rectangular areas in a single run, each with its own position and size controls. Leave an include box unticked to keep that area sharp.',
           },
           {
             question: 'Does this tool use AI face detection automatically?',
