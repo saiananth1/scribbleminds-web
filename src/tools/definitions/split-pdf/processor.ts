@@ -1,6 +1,7 @@
 import { copyPdfPages, loadEditablePdf, savePdf } from '../../pdf/edit-pdf';
 import { pdfLimits } from '../../pdf/limits';
 import { describeGroup, pageNumbers } from '../../pdf/page-ranges';
+import { splitEveryN, splitPerFileError } from '../../pdf/split-groups';
 import { addResult, pdfStem } from '../../pdf/pdf-files';
 import { ToolError, type ToolProcessor, type ToolResult } from '../../types';
 
@@ -13,17 +14,12 @@ export const process: ToolProcessor = async ({ files, fields, signal }) => {
     throw new ToolError('Enter at least one page or range, such as 1 or 2–4.');
   }
   let groups: number[][];
-  let everyN: number | undefined;
   if (fields.mode === 'every-n') {
-    everyN = Number(fields.per);
+    const everyN = Number(fields.per);
     if (!Number.isSafeInteger(everyN) || everyN < 1) {
-      throw new ToolError('Enter pages per file as a whole number of 1 or more.');
+      throw new ToolError(splitPerFileError);
     }
-    if (everyN > count) everyN = count;
-    groups = [];
-    for (let first = 1; first <= count; first += everyN) {
-      groups.push(Array.from({ length: Math.min(everyN, count - first + 1) }, (_, offset) => first + offset));
-    }
+    groups = splitEveryN(count, everyN);
   } else {
     groups = fields.mode === 'ranges'
       ? raw.split(';').map((group) => pageNumbers(group, count))

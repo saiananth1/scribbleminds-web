@@ -20,7 +20,7 @@ export async function exportPages({ files, fields, signal, onDispose }: ToolJob,
     const type = format === 'jpg' ? 'image/jpeg' : 'image/png';
     const results: ToolResult[] = [];
     for (const number of numbers) {
-      const rendered = await pdf.renderPage(number, { scale: 2, maxSide: 2400, maxPixels: 3_000_000, signal });
+      const rendered = await pdf.renderPage(number, { scale: 2, maxSide: 4000, maxPixels: 16_000_000, signal });
       try {
         const blob = await encodeCanvas(rendered.canvas, type, format === 'jpg' ? 0.92 : undefined);
         signal.throwIfAborted();

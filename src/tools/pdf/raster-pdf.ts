@@ -14,8 +14,8 @@ export async function addRasterPage(output: PDFDocument, source: LocalPdf, pageN
   const size = await source.pageSize(pageNumber);
   const rendered = await source.renderPage(pageNumber, {
     scale: 2,
-    maxSide: 2_400,
-    maxPixels: 3_000_000,
+    maxSide: 4_000,
+    maxPixels: 16_000_000,
     signal,
   });
   const { canvas } = rendered;

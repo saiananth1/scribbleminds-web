@@ -2,7 +2,7 @@ import { fileSize, messages, type Locale } from '../../i18n';
 import { canShareResult, openShareResult } from '../../sharing/share-client';
 import { ToolError, type ToolResult } from '../types';
 import { createZipArchive, zipFilename } from '../zip';
-import { continueHref, continueTargetsFor, type ContinueTarget } from '../continue-links';
+import { continueHref, continueTargetsFor, imagesContinueTargets, scanContinueTargets, type ContinueTarget } from '../continue-links';
 import { fileStem, summarizeResults } from '../result-summary';
 import { pdfLimits } from './limits';
 import type { LocalPdf } from './local-pdf';
@@ -214,26 +214,16 @@ export function attachPdfWorkspace(root: HTMLElement) {
 
   /**
    * Ticket-12 continue targets for the scan/images workspaces, rendered in
-   * the shared result nav. Scan chains into OCR (the searchable-text path)
-   * plus border/rotation/compression follow-ups; multi-photo PDFs chain
+   * the shared result nav. Target lists live in continue-links.ts (the same
+   * module as the generic continueTargetsFor set) so hrefs go through the
+   * shared continueHref helper; scan chains into OCR (the searchable-text
+   * path) plus border/rotation/compression follow-ups, multi-photo PDFs chain
    * into merge/compress/reorder. Plain navigation, no blob handoff.
    */
   function renderContinueLinks() {
     continueNav.replaceChildren();
     const isApp = window.location.pathname.startsWith('/app/') || document.body.classList.contains('app-shell');
-    const base = isApp ? '/app/' : '/pdf-tools/';
-    const links: Array<[string, string]> = mode === 'scan'
-      ? [
-        ['Make searchable (OCR)', `${base}pdf-ocr/`],
-        ['Crop borders', `${base}crop-pdf-pages/`],
-        ['Rotate pages', `${base}rotate-pdf-pages/`],
-        ['Compress PDF', `${base}compress-pdf/`],
-      ]
-      : [
-        ['Merge PDFs', `${base}merge-pdf/`],
-        ['Compress PDF', `${base}compress-pdf/`],
-        ['Reorder pages', `${base}organize-pdf/`],
-      ];
+    const targets = mode === 'scan' ? scanContinueTargets : imagesContinueTargets;
     const heading = document.createElement('p');
     heading.className = 'pdf-result-continue-heading';
     heading.textContent = mode === 'scan'
@@ -241,13 +231,13 @@ export function attachPdfWorkspace(root: HTMLElement) {
       : 'Need to combine or shrink this PDF? Merge, compress, or reorder it next:';
     const list = document.createElement('ul');
     list.className = 'pdf-result-continue-list';
-    for (const [label, href] of links) {
+    for (const target of targets) {
       const item = document.createElement('li');
       const link = document.createElement('a');
       link.className = 'button secondary';
-      link.href = href;
-      link.textContent = label;
-      link.setAttribute('aria-label', toolText.continueIn(label));
+      link.href = continueHref(target, isApp);
+      link.textContent = target.label;
+      link.setAttribute('aria-label', toolText.continueIn(target.label));
       item.append(link);
       list.append(item);
     }

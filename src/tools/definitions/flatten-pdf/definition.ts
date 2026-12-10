@@ -2,7 +2,7 @@ import { advancedPdfTool } from '../../pdf/advanced-definition';
 
 export default advancedPdfTool('flatten-pdf', 30, [{
   id: 'mode',
-  kind: 'select',
+  kind: 'radio',
   initial: 'form',
   values: ['form', 'image'],
 }], {
@@ -14,7 +14,10 @@ export default advancedPdfTool('flatten-pdf', 30, [{
     mode: {
       label: 'Flattening mode',
       hint: 'Form mode keeps searchable page text. Image mode removes selectable text, links, and interactive controls.',
-      choices: { form: 'Make form entries permanent', image: 'Render pages as images' },
+      choices: {
+        form: 'Make form entries permanent — keeps searchable text and links',
+        image: 'Render pages as images — static copy, no selectable text or links',
+      },
     },
   },
   limitations: [

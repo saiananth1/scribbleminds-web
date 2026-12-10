@@ -55,7 +55,12 @@ export const process: ToolProcessor = async ({ files, fields, signal }) => {
     }
   }
 
+  const pageCount = source.getPageCount();
   const artifacts: ToolResult[] = [];
-  addResult(artifacts, await savePdf(output, `${pdfStem(file.name)}-flattened.pdf`, signal));
+  const saved = await savePdf(output, `${pdfStem(file.name)}-flattened.pdf`, signal);
+  saved.note = fields.mode === 'form'
+    ? `${pageCount} ${pageCount === 1 ? 'page' : 'pages'} · form entries permanent, text still searchable`
+    : `${pageCount} ${pageCount === 1 ? 'page' : 'pages'} · rendered as images, no selectable text`;
+  addResult(artifacts, saved);
   return artifacts;
 };

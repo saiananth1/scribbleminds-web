@@ -16,6 +16,7 @@ export function attachPagePreview(root: HTMLElement, onPage: (index: number) => 
   const count = root.querySelector<HTMLElement>('[data-page-count]')!;
   const zoomIn = root.querySelector<HTMLButtonElement>('[data-zoom-in]')!;
   const zoomOut = root.querySelector<HTMLButtonElement>('[data-zoom-out]')!;
+  const zoomFit = root.querySelector<HTMLButtonElement>('[data-zoom-fit]');
   const zoomText = root.querySelector<HTMLElement>('[data-zoom]')!;
   const fitViewport = stage.closest('[data-studio-layout="studio"]') !== null;
   let source: PreviewSource | undefined;
@@ -94,6 +95,19 @@ export function attachPagePreview(root: HTMLElement, onPage: (index: number) => 
   page.addEventListener('keydown', (event) => { if (event.key === 'Enter') go(page.valueAsNumber - 1); });
   zoomIn.addEventListener('click', () => { zoom += 25; void draw(); });
   zoomOut.addEventListener('click', () => { zoom -= 25; void draw(); });
+  zoomFit?.addEventListener('click', () => {
+    if (!source) return;
+    const maxW = Math.max(180, stage.clientWidth - 40);
+    const maxH = fitViewport && lastRatio && stage.clientHeight > 120
+      ? Math.floor((stage.clientHeight - 40) * lastRatio)
+      : 720;
+    const fit = Math.min(720, maxW, maxH);
+    // Fit the sheet to the stage width so long documents read without
+    // horizontal scrolling. Clamped to the same 50–500% range as the
+    // step zoom so studio and classic previews behave identically.
+    zoom = Math.max(50, Math.min(500, Math.round(maxW / fit * 100)));
+    void draw();
+  });
   const resize = new ResizeObserver(() => {
     if (source && released) {
       sheet.style.width = `${sheetWidth(lastRatio)}px`;
