@@ -607,25 +607,33 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
       zipRow.hidden = true;
     }
     const isApp = window.location.pathname.startsWith('/app/') || document.body.classList.contains('app-shell');
-    const targets = continueTargetsFor(lastOutputs);
-    continueNav.replaceChildren();
-    const heading = document.createElement('p');
-    heading.className = 'result-continue-heading';
-    heading.textContent = text.continueHeading;
-    const links = document.createElement('ul');
-    links.className = 'result-continue-list';
-    for (const target of targets) {
-      const item = document.createElement('li');
-      const link = document.createElement('a');
-      link.className = 'button secondary';
-      link.href = continueHref(target, isApp);
-      link.textContent = target.label;
-      link.setAttribute('aria-label', text.continueIn(target.label));
-      item.append(link);
-      links.append(item);
+    // Compress renders its own spec'd "Or continue in" list inside the
+    // result row (first five + Show more/less over every implemented PDF
+    // tool with glyph tiles), so the generic nav stays hidden for it.
+    if (config.slug === 'compress-pdf') {
+      continueNav.replaceChildren();
+      continueNav.hidden = true;
+    } else {
+      const targets = continueTargetsFor(lastOutputs);
+      continueNav.replaceChildren();
+      const heading = document.createElement('p');
+      heading.className = 'result-continue-heading';
+      heading.textContent = text.continueHeading;
+      const links = document.createElement('ul');
+      links.className = 'result-continue-list';
+      for (const target of targets) {
+        const item = document.createElement('li');
+        const link = document.createElement('a');
+        link.className = 'button secondary';
+        link.href = continueHref(target, isApp);
+        link.textContent = target.label;
+        link.setAttribute('aria-label', text.continueIn(target.label));
+        item.append(link);
+        links.append(item);
+      }
+      continueNav.append(heading, links);
+      continueNav.hidden = false;
     }
-    continueNav.append(heading, links);
-    continueNav.hidden = false;
     resetRow.hidden = false;
     result.hidden = false;
     resultsReady = true;

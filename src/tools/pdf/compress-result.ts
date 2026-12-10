@@ -3,6 +3,7 @@ import { canShareResult, openShareResult } from '../../sharing/share-client';
 import { ToolError, type ToolResult } from '../types';
 import { deltaPercent, fileStem } from '../result-summary';
 import { createZipArchive, zipFilename } from '../zip';
+import { continueHref, compressContinuePrimary, compressContinueTargets } from '../continue-links';
 import { pdfLimits } from './limits';
 
 /**
@@ -118,6 +119,76 @@ function wireMenu(trigger: HTMLButtonElement, menu: HTMLElement) {
     }
   });
   return { close };
+}
+
+/**
+ * Ticket 03 "Or continue in" list: glyph tile + tool name + chevron per row.
+ * The first five tools show up front; "Show more" appends every other
+ * implemented PDF tool and "Show less" collapses back. Links navigate to
+ * the corresponding tool page with no file-byte carry-over, reusing the
+ * shared continueHref helper. Unimplemented competitor rows are omitted.
+ */
+function renderCompressContinue(host: HTMLElement, isApp: boolean): void {
+  const nav = document.createElement('nav');
+  nav.className = 'compress-continue';
+  nav.setAttribute('data-compress-continue', '');
+  nav.setAttribute('aria-label', 'Or continue in');
+  const heading = document.createElement('p');
+  heading.className = 'compress-continue-heading';
+  heading.textContent = 'Or continue in';
+  const list = document.createElement('ul');
+  list.className = 'compress-continue-list';
+  const buildRow = (target: { slug: string; label: string; category: 'pdf' | 'image' }) => {
+    const item = document.createElement('li');
+    const link = document.createElement('a');
+    link.href = continueHref(target, isApp);
+    link.setAttribute('aria-label', `Continue in ${target.label}`);
+    const glyph = document.createElement('span');
+    glyph.className = 'compress-continue-glyph';
+    glyph.setAttribute('aria-hidden', 'true');
+    const icon = document.createElement('img');
+    icon.src = `/icons/tools/${target.slug}.svg`;
+    icon.width = 28;
+    icon.height = 28;
+    icon.alt = '';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.loading = 'lazy';
+    icon.decoding = 'async';
+    glyph.append(icon);
+    const name = document.createElement('span');
+    name.className = 'compress-continue-name';
+    name.textContent = target.label;
+    const chevron = document.createElement('span');
+    chevron.className = 'compress-continue-chevron';
+    chevron.setAttribute('aria-hidden', 'true');
+    chevron.textContent = '›';
+    link.append(glyph, name, chevron);
+    item.append(link);
+    return item;
+  };
+  for (const target of compressContinuePrimary) list.append(buildRow(target));
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'button secondary compress-continue-toggle';
+  toggle.textContent = 'Show more';
+  toggle.setAttribute('aria-expanded', 'false');
+  let expanded = false;
+  toggle.addEventListener('click', () => {
+    expanded = !expanded;
+    if (expanded) {
+      for (const target of compressContinueTargets.slice(compressContinuePrimary.length)) {
+        list.append(buildRow(target));
+      }
+      toggle.textContent = 'Show less';
+      toggle.setAttribute('aria-expanded', 'true');
+    } else {
+      [...list.children].slice(compressContinuePrimary.length).forEach((child) => child.remove());
+      toggle.textContent = 'Show more';
+      toggle.setAttribute('aria-expanded', 'false');
+    }
+  });
+  nav.append(heading, list, toggle);
+  host.append(nav);
 }
 
 export function renderCompressResult(
@@ -305,6 +376,8 @@ export function renderCompressResult(
   remove.addEventListener('click', () => deps.invokeStartOver());
   icons.append(print, remove);
   row.append(icons);
+
+  renderCompressContinue(row, deps.isApp);
 
   async function printOutput() {
     if (deps.isBusy()) return;
