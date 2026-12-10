@@ -545,11 +545,15 @@ test('app crop-pdf-pages uses a 3-column studio with draggable crop handles and 
   await page.locator('input[type=file]').first().setInputFiles({
     name: 'protect.pdf', mimeType: 'application/pdf', buffer: twoPagePdf,
   });
-  const pwd = page.getByLabel('Open password');
+  const pwd = page.getByLabel('Open password', { exact: true });
+  const confirm = page.getByLabel('Confirm password', { exact: true });
   await pwd.fill('secret-123');
+  await confirm.fill('secret-123');
   await expect(pwd).toHaveAttribute('type', 'password');
-  await page.getByRole('button', { name: 'Reveal characters' }).click();
+  await page.getByRole('button', { name: 'Reveal characters' }).first().click();
   await expect(pwd).toHaveAttribute('type', 'text');
-  await page.getByRole('button', { name: 'Mask characters' }).click();
+  await expect(confirm).toHaveAttribute('type', 'text');
+  await page.getByRole('button', { name: 'Mask characters' }).first().click();
   await expect(pwd).toHaveAttribute('type', 'password');
+  await expect(confirm).toHaveAttribute('type', 'password');
 });

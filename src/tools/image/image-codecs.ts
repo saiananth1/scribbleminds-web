@@ -180,6 +180,25 @@ export function identify(bytes: Uint8Array): InputFormat | undefined {
   return isoFormat(ascii, bytes.length, view);
 }
 
+function largestIcoEntry(bytes: Uint8Array): number {
+  if (bytes.length < 8) return 0;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const count = view.getUint16(4, true);
+  if (count < 1 || 6 + count * 16 > bytes.length) return 0;
+  let best = 0;
+  let bestArea = 0;
+  for (let index = 0; index < count; index += 1) {
+    const offset = 6 + index * 16;
+    // A zero byte means 256 pixels in the ICO directory.
+    const area = (bytes[offset] || 256) * (bytes[offset + 1] || 256);
+    if (area > bestArea) {
+      bestArea = area;
+      best = index;
+    }
+  }
+  return best;
+}
+
 function validateFrames(images: IMagickImageCollection, animated: boolean, from: InputFormat) {
   if (!images.length) throw new Error('invalid');
   if (from === 'tiff' && images[0].depth > 8) throw new Error('tiffVariant');
@@ -199,7 +218,13 @@ function validateFrames(images: IMagickImageCollection, animated: boolean, from:
 export function readImages(bytes: Uint8Array, from: Exclude<InputFormat, 'svg'>) {
   const animated = from === 'gif' || from === 'webp';
   const images = MagickImageCollection.create();
-  const settings = new MagickReadSettings({ format: codecs[from], frameCount: animated ? undefined : 1 });
+  const settings = new MagickReadSettings({
+    format: codecs[from],
+    frameCount: animated ? undefined : 1,
+    // ICO containers bundle several sizes; decode the largest directory entry
+    // so the exported still matches the documented largest-entry behavior.
+    ...(from === 'ico' ? { frameIndex: largestIcoEntry(bytes) } : {}),
+  });
   if (from === 'dng' || from === 'cr2') {
     settings.setDefine(MagickFormat.Dng, 'use-camera-wb', true);
   }

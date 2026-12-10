@@ -47,6 +47,7 @@ test('a guest protects a PDF and unlocks it with the applicable password', async
   });
   await pickPdf(page, await (await sourcePdf()).save());
   await page.getByLabel('Open password', { exact: true }).fill(password);
+  await page.getByLabel('Confirm password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Protect PDF', exact: true }).click();
   const protectedBytes = await downloadPdf(page);
   await expect(readText(protectedBytes)).rejects.toMatchObject({ name: 'PasswordException' });
@@ -64,6 +65,81 @@ test('a guest protects a PDF and unlocks it with the applicable password', async
   await page.getByRole('button', { name: 'Unlock PDF', exact: true }).click();
   expect(await readText(await downloadPdf(page))).toEqual(['Original PDF text']);
   expect(privateRequests).toEqual([]);
+});
+
+test('protect requires a matching password confirmation', async ({ page }) => {
+  await page.goto('/pdf-tools/protect-pdf/');
+  await pickPdf(page, await (await sourcePdf()).save());
+  const openField = page.getByLabel('Open password', { exact: true });
+  const confirmField = page.getByLabel('Confirm password', { exact: true });
+  await openField.fill('first-secret-1');
+  await confirmField.fill('different-secret-2');
+  await page.getByRole('button', { name: 'Protect PDF', exact: true }).click();
+  await expect(page.getByText('Passwords do not match')).toBeVisible();
+  await expect(page.getByRole('link', { name: /Download PDF/ })).toHaveCount(0);
+
+  // Correcting the confirmation clears the mismatch without losing the file.
+  await confirmField.fill('first-secret-1');
+  await expect(page.getByText('Passwords do not match')).toBeHidden();
+
+  // Keyboard order reaches the confirmation field from the first password field.
+  await openField.focus();
+  await expect(openField).toBeFocused();
+  let confirmReached = false;
+  for (let step = 0; step < 6 && !confirmReached; step += 1) {
+    await page.keyboard.press('Tab');
+    confirmReached = await confirmField.evaluate((node) => node === document.activeElement);
+  }
+  expect(confirmReached).toBe(true);
+
+  await page.getByRole('button', { name: 'Protect PDF', exact: true }).click();
+  expect(await readText(await downloadPdf(page), 'first-secret-1')).toEqual(['Original PDF text']);
+});
+
+test('unlock shows a busy state and previews the decrypted copy', async ({ page }) => {
+  const password = 'unlock-busy-42';
+  await page.goto('/pdf-tools/protect-pdf/');
+  await pickPdf(page, await (await sourcePdf()).save());
+  await page.getByLabel('Open password', { exact: true }).fill(password);
+  await page.getByLabel('Confirm password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Protect PDF', exact: true }).click();
+  const lockedBytes = await downloadPdf(page);
+
+  await page.goto('/pdf-tools/unlock-pdf/');
+  await pickPdf(page, lockedBytes, 'locked.pdf');
+  await expect(page.getByText('Preview unavailable')).toBeVisible();
+  await page.getByLabel('PDF password', { exact: true }).fill(password);
+  const run = page.locator('form [data-run]');
+  await expect(run).toHaveText('Unlock PDF');
+  await run.click();
+  await expect(run).toBeDisabled();
+  await expect(page.getByRole('link', { name: /Download PDF/ })).toBeVisible();
+  await expect(run).toBeEnabled();
+  expect(await readText(await downloadPdf(page))).toEqual(['Original PDF text']);
+  await expect(page.locator('[data-generic-preview] canvas')).toBeVisible();
+  await expect(page.getByText('Preview unavailable')).toBeHidden();
+});
+
+test('protect and unlock stay usable at 320px width', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  const fitsViewport = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+
+  await page.goto('/pdf-tools/protect-pdf/');
+  await pickPdf(page, await (await sourcePdf()).save());
+  await page.getByLabel('Open password', { exact: true }).fill('narrow-320-pw');
+  await page.getByLabel('Confirm password', { exact: true }).fill('narrow-320-pw');
+  expect(await fitsViewport()).toBe(true);
+  await page.getByRole('button', { name: 'Protect PDF', exact: true }).click();
+  const locked = await downloadPdf(page);
+  expect(await fitsViewport()).toBe(true);
+
+  await page.goto('/pdf-tools/unlock-pdf/');
+  await pickPdf(page, locked, 'locked.pdf');
+  await page.getByLabel('PDF password', { exact: true }).fill('narrow-320-pw');
+  await page.getByRole('button', { name: 'Unlock PDF', exact: true }).click();
+  await expect(page.locator('[data-generic-preview] canvas')).toBeVisible();
+  expect(await fitsViewport()).toBe(true);
+  expect(await readText(await downloadPdf(page))).toEqual(['Original PDF text']);
 });
 
 test('a guest signs a PDF with their own name without uploading it', async ({ page }) => {
