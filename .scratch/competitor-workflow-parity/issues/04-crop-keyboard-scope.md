@@ -1,6 +1,6 @@
 # 04. Crop PDF keyboard handles and non-destructive scope
 
-Status: ready-for-agent
+Status: resolved
 Blocked-by: none
 
 Make crop drag handles keyboard-operable (focusable, arrows + numeric equivalence), stop scope radios silently rewriting selection, unify public/app guide visibility, add inline over-constraint warnings and kept-area readout. Audit: crop-pdf-pages. Spec: Phase 0 + Phase 2 crop.

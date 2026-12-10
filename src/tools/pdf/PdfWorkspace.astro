@@ -110,13 +110,18 @@ const heroIcon = images ? 'image' as const : 'pdf' as const;
                     </fieldset>
                     <fieldset class="pdf-margins" aria-describedby="pdf-crop-help">
                       <legend>Trim margins (%)</legend>
-                      <p class="pdf-hint" id="pdf-crop-help">Drag box handles on the page or enter percentages.</p>
+                      <p class="pdf-hint" id="pdf-crop-help">Drag the box handles on the page or enter percentages.</p>
                       <div class="pdf-margin-grid">
                         {cropSides.map((side) => (
                           <label><span>{side} (%)</span><input type="number" min="0" max="95" step="any" inputmode="decimal" value="0" data-margin={side} /></label>
                         ))}
                       </div>
+                      <p class="pdf-crop-warning" data-crop-warning role="alert" hidden></p>
+                      <p class="pdf-hint" data-crop-kept aria-live="polite"></p>
+                      <p class="pdf-hint" data-crop-guide-hint></p>
                     </fieldset>
+                    <p class="pdf-hint" data-crop-summary aria-live="polite"></p>
+                    <p class="pdf-hint" data-crop-scope-note hidden>Only one page in this PDF — the crop applies to that page.</p>
                     <button type="button" class="button secondary pdf-crop-reset" data-crop-reset>Reset crop</button>
                   </div>
                 )}
@@ -252,12 +257,15 @@ const heroIcon = images ? 'image' as const : 'pdf' as const;
                 {mode === 'crop' && (
                   <fieldset class="pdf-margins" aria-describedby="pdf-crop-help">
                     <legend>Crop margins</legend>
-                    <p class="pdf-hint" id="pdf-crop-help">Enter percentages to trim. Preview a selected page to see the crop guide.</p>
+                    <p class="pdf-hint" id="pdf-crop-help">Drag the box handles on the page or enter percentages.</p>
                     <div class="pdf-margin-grid">
                       {cropSides.map((side) => (
                         <label><span>{side} (%)</span><input type="number" min="0" max="95" step="any" inputmode="decimal" value="0" data-margin={side} /></label>
                       ))}
                     </div>
+                    <p class="pdf-crop-warning" data-crop-warning role="alert" hidden></p>
+                    <p class="pdf-hint" data-crop-kept aria-live="polite"></p>
+                    <p class="pdf-hint" data-crop-guide-hint></p>
                   </fieldset>
                 )}
               </div>
@@ -276,8 +284,9 @@ const heroIcon = images ? 'image' as const : 'pdf' as const;
                     <button type="button" class="button secondary" data-zoom-in>Zoom in</button>
                   </div>
                 </div>
+                <p class="pdf-hint" data-crop-summary aria-live="polite"></p>
                 <div class="pdf-stage" data-stage tabindex="0" aria-label={images ? "Scrollable image preview" : "Scrollable PDF preview"} role="region">
-                  <div class="pdf-sheet" data-sheet>{mode === 'crop' && <div class="pdf-crop-mask" data-crop-mask aria-hidden="true" hidden></div>}</div>
+                  <div class="pdf-sheet" data-sheet>{mode === 'crop' && <><div class="pdf-crop-shade-clip" aria-hidden="true"><div class="pdf-crop-shade" data-crop-shade hidden></div></div><div class="pdf-crop-mask" data-crop-mask hidden></div></>}</div>
                 </div>
                 <p class="pdf-hint" data-preview-status role="status" aria-atomic="true"></p>
               </div>
@@ -337,7 +346,10 @@ const heroIcon = images ? 'image' as const : 'pdf' as const;
   .pdf-margin-grid span { text-transform: capitalize; }
   .pdf-margin-grid input { min-inline-size: 0; width: 100%; min-height: var(--touch); border: 1px solid var(--control); padding: 6px 8px; }
   .pdf-sheet { overflow: hidden; }
-  .pdf-crop-mask { position: absolute; z-index: 1; border: 2px dashed var(--primary); box-shadow: 0 0 0 100vmax rgb(5 28 44 / 45%); pointer-events: none; }
+  .pdf-crop-mask { position: absolute; z-index: 1; border: 2px dashed var(--primary); box-shadow: 0 0 0 100vmax rgb(5 28 44 / 45%); pointer-events: auto; touch-action: none; cursor: move; }
+  .pdf-crop-mask .pdf-crop-handle { padding: 0; font: inherit; color: inherit; }
+  .pdf-crop-mask .pdf-crop-handle:focus-visible { outline: 3px solid var(--primary); outline-offset: 1px; }
+  .pdf-crop-warning:not([hidden]) { display: block; margin-block-start: 8px; padding: 8px 12px; border-inline-start: 3px solid var(--error); background: var(--error-surface); color: var(--error); }
   .pdf-preview { border: 1px solid var(--line); background: var(--canvas); min-inline-size: 0; }
   .pdf-toolbar { display: flex; gap: 8px 20px; flex-wrap: wrap; justify-content: space-between; padding: 12px; }
   .pdf-page-number { display: inline-flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }

@@ -285,3 +285,51 @@ test('crop controls reflow on a small phone and trim the visible edges of a rota
   const result = await download(page, page.getByRole('link', { name: /Download PDF/ }));
   expect(await readPages(result.bytes)).toEqual([{ text: [], rotation: 90, box: [24, 90, 240, 360] }]);
 });
+
+test('crop handles work from the keyboard and warn before over-constrained runs', async ({ page, isMobile }) => {
+  const pdf = await PDFDocument.create();
+  pdf.addPage([240, 360]);
+  pdf.addPage([240, 360]);
+  await page.goto('/pdf-tools/crop-pdf-pages/');
+  const origin = new URL(page.url()).origin;
+  const uploads: string[] = [];
+  page.on('request', (request) => {
+    if (!request.url().startsWith(origin) || request.method() !== 'GET' || request.postDataBuffer()) {
+      uploads.push(request.url());
+    }
+  });
+  await pick(page, 'Choose PDF', [{ name: 'keyboard.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) }]);
+  for (const name of ['Select page 1', 'Select page 2']) {
+    const box = page.getByRole('checkbox', { name });
+    if (isMobile) await box.tap();
+    else await box.press('Space');
+  }
+
+  const topHandle = page.getByRole('button', { name: /Crop handle top edge/ });
+  await page.getByRole('spinbutton', { name: 'Top (%)' }).fill('5');
+  await expect(topHandle).toBeVisible();
+  await topHandle.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('spinbutton', { name: 'Top (%)' })).toHaveValue('6');
+  await page.keyboard.press('Shift+ArrowDown');
+  await expect(page.getByRole('spinbutton', { name: 'Top (%)' })).toHaveValue('11');
+  await page.keyboard.press('ArrowUp');
+  await expect(page.getByRole('spinbutton', { name: 'Top (%)' })).toHaveValue('10');
+  await expect(page.locator('[data-crop-kept]')).toContainText('Kept area: 100% wide');
+  await expect(page.locator('[data-crop-summary]')).toContainText('Will crop 2 of 2 pages by 10% top');
+
+  await page.getByRole('spinbutton', { name: 'Bottom (%)' }).fill('91');
+  await expect(page.locator('[data-crop-warning]')).toContainText('reduce a margin');
+  await page.getByRole('spinbutton', { name: 'Bottom (%)' }).fill('10');
+  await expect(page.locator('[data-crop-warning]')).toBeHidden();
+
+  await page.getByRole('button', { name: 'Crop selected pages' }).click();
+  const result = await download(page, page.getByRole('link', { name: /Download PDF/ }));
+  expect(result.name).toBe('keyboard-cropped.pdf');
+  expect(await readPages(result.bytes)).toEqual([
+    { text: [], rotation: 0, box: [0, 36, 240, 324] },
+    { text: [], rotation: 0, box: [0, 36, 240, 324] },
+  ]);
+  await expect(page.locator('[data-crop-applied]')).toContainText('Cropped 2 pages by 10% top');
+  expect(uploads).toEqual([]);
+});
