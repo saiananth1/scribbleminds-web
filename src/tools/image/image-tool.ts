@@ -29,6 +29,9 @@ const inputNotes: Record<InputFormat, string> = {
   psd: 'Exports the saved composite of an 8-bit RGB PSD. Editable layers and layer effects are discarded.',
   cr2: 'Develops a supported full-size Bayer-mosaic Canon CR2. Dimensions, color and exposure can differ from your camera preview.',
   dng: 'Develops a supported Bayer-mosaic DNG as an 8-bit image. Color and exposure can differ from your camera preview.',
+  bmp: 'Reads uncompressed or run-length encoded 24-bit and 32-bit BMP bitmaps. Alpha in 32-bit BMPs is preserved.',
+  ico: 'Reads the largest embedded image of a Windows icon. Multi-size icon files export a single still frame.',
+  tga: 'Reads uncompressed 24-bit and 32-bit Targa images. Alpha in 32-bit files is preserved.',
 };
 
 const outputNotes: Record<OutputFormat, string> = {

@@ -6,6 +6,7 @@ The image suite runs in a local browser worker using the pinned ImageMagick WASM
 
 - JPG, PNG, WebP, AVIF, GIF and TIFF can convert to each other. PNG to JPG retains the foundation converter.
 - Still HEIC, self-contained SVG, 8-bit RGB PSD and Bayer DNG convert to all six raster outputs. PSD exports the saved composite and TIFF exports the first RGB/RGBA page. SVG imports omit external resources.
+- Windows BMP (24/32-bit), Windows ICO (largest embedded image) and uncompressed 24/32-bit TGA convert to all six raster outputs. BMP and TGA are also accepted by the editing tools (compress, resize, crop, rotate, flip, watermark, photo edits, face blur, background removal, upscale). ICO remains conversion-only because icon containers can hold several sizes and only the largest is exported.
 - Supported full-size Bayer Canon CR2 converts to JPG or PNG. Camera RAW support was exercised with an uncompressed Bayer DNG fixture and a full-size EOS 20D CR2. The decoder's developed dimensions can differ from a camera's embedded JPEG dimensions.
 - Animated GIF and WebP conversions preserve the composited frames, frame timing and loop count within the destination format's precision. GIF limits output color to a palette and supports binary transparency. Still destinations export the first displayed frame.
 - The codec also reads and writes still 8-bit sRGB output. JPEG fills transparency with white. Other tested raster outputs preserve transparency within their format limits. JPEG EXIF rotation is applied before encoding and private metadata is stripped.

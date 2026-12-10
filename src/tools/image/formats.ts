@@ -1,5 +1,5 @@
 export const formats = {
-  jpg: { label: 'JPG', accepts: ['.jpg', '.jpeg', 'image/jpeg'], mime: 'image/jpeg' },
+  jpg: { label: 'JPG', accepts: ['.jpg', '.jpeg', '.jfif', '.jpe', 'image/jpeg'], mime: 'image/jpeg' },
   png: { label: 'PNG', accepts: ['.png', 'image/png'], mime: 'image/png' },
   webp: { label: 'WebP', accepts: ['.webp', 'image/webp'], mime: 'image/webp' },
   avif: { label: 'AVIF', accepts: ['.avif', 'image/avif'], mime: 'image/avif' },
@@ -10,12 +10,15 @@ export const formats = {
   psd: { label: 'PSD', accepts: ['.psd', 'image/vnd.adobe.photoshop'], mime: 'image/vnd.adobe.photoshop' },
   cr2: { label: 'CR2', accepts: ['.cr2', 'image/x-canon-cr2'], mime: 'image/x-canon-cr2' },
   dng: { label: 'DNG', accepts: ['.dng', 'image/x-adobe-dng'], mime: 'image/x-adobe-dng' },
+  bmp: { label: 'BMP', accepts: ['.bmp', 'image/bmp', 'image/x-bmp'], mime: 'image/bmp' },
+  ico: { label: 'ICO', accepts: ['.ico', 'image/x-icon', 'image/vnd.microsoft.icon'], mime: 'image/x-icon' },
+  tga: { label: 'TGA', accepts: ['.tga', '.tpic', 'image/x-tga'], mime: 'image/x-tga' },
 } as const;
 
-export const basicInputs = ['jpg', 'png', 'webp', 'avif', 'gif', 'tiff', 'heic'] as const;
+export const basicInputs = ['jpg', 'png', 'webp', 'avif', 'gif', 'tiff', 'heic', 'bmp', 'tga'] as const;
 
 export type InputFormat = keyof typeof formats;
-export type OutputFormat = Exclude<InputFormat, 'heic' | 'svg' | 'psd' | 'dng' | 'cr2'>;
+export type OutputFormat = Exclude<InputFormat, 'heic' | 'svg' | 'psd' | 'dng' | 'cr2' | 'bmp' | 'ico' | 'tga'>;
 
 export const maxInputBytes = 16 * 1024 * 1024;
 export const maxDimension = 4096;

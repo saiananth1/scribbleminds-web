@@ -194,6 +194,47 @@ const inputProfiles: Record<InputFormat, InputProfile> = {
     faqAnswer: (_to, toLabel) =>
       `DNG files bundle raw sensor data with an embedded preview tuned by your phone or camera app. Local conversion demosaics the Bayer sensor grid directly into 8-bit sRGB ${toLabel} with camera white balance, so tones may look flatter or brighter than the preview—tweak them quickly in Edit photo if needed.`,
   },
+  bmp: {
+    label: 'BMP',    pluralNoun: 'BMP bitmaps',
+    extensions: '.bmp',
+    hasAlpha: true,
+    isAnimated: false,
+    whyConvert: 'Shrink heavy Windows BMP bitmaps into light web formats, portal-ready photos, or lossless archival TIFFs without Paint or Photoshop.',
+    decodeSummary: 'Decodes uncompressed or run-length encoded 24-bit and 32-bit BMP bitmaps into 8-bit sRGB pixels, preserving 32-bit alpha.',
+    pixelAndColorBehavior: 'BMP pixels map one-to-one into 8-bit sRGB without color reinterpretation; 32-bit alpha carries through while 24-bit files export opaquely.',
+    step2Note: 'BMP bitmap pixels decode at full resolution (32-bit alpha is preserved).',
+    faqQuestion: (toLabel) => `Why are BMP files so large, and does converting BMP to ${toLabel} lose quality?`,
+    faqAnswer: (_to, toLabel) =>
+      `BMP stores pixels with little or no compression, so files are far larger than equivalents in modern formats. Converting to ${toLabel} re-encodes the exact same pixels—lossless targets preserve every pixel while lossy targets apply their normal quality-controlled compression.`,
+  },
+  ico: {
+    label: 'ICO',
+    pluralNoun: 'Windows ICO icons',
+    extensions: '.ico',
+    hasAlpha: true,
+    isAnimated: false,
+    whyConvert: 'Extract the largest image embedded in a Windows icon file into a standard shareable image for docs, previews, or favicon redesigns.',
+    decodeSummary: 'Reads the largest embedded entry of a multi-size Windows icon container into 8-bit sRGB pixels.',
+    pixelAndColorBehavior: 'Only the single largest embedded icon image is exported; smaller size variants inside the container are omitted from the output.',
+    step2Note: 'The largest embedded icon image is used for export.',
+    faqQuestion: (toLabel) => `Which icon size is used when converting ICO to ${toLabel}?`,
+    faqAnswer: (_to, toLabel) =>
+      `Windows icon files bundle several sizes of the same artwork. Conversion exports the single largest embedded image as ${toLabel} so you keep maximum detail; recreate smaller sizes afterward with Resize image if you need a full favicon set.`,
+  },
+  tga: {
+    label: 'TGA',
+    pluralNoun: 'Targa images',
+    extensions: '.tga',
+    hasAlpha: true,
+    isAnimated: false,
+    whyConvert: 'Convert legacy Targa files from games, 3D renders, or video pipelines into modern formats accepted by browsers, editors, and upload portals.',
+    decodeSummary: 'Decodes uncompressed 24-bit and 32-bit Targa (TGA) images into 8-bit sRGB pixels, preserving 32-bit alpha.',
+    pixelAndColorBehavior: 'Targa pixels decode without color reinterpretation in 8-bit sRGB; RLE-compressed variants are not supported so unusual encodings trigger a clear validation error.',
+    step2Note: 'Uncompressed 24-bit or 32-bit Targa pixels decode at full resolution.',
+    faqQuestion: (toLabel) => `Are RLE-compressed or color-mapped TGA files supported when converting to ${toLabel}?`,
+    faqAnswer: (_to, toLabel) =>
+      `The converter reads uncompressed 24-bit and 32-bit true-color TGA files. Run-length encoded, color-mapped, or 16-bit TGA variants must first be saved as uncompressed true-color TGA before converting to ${toLabel}.`,
+  },
 };
 
 const outputProfiles: Record<OutputFormat, OutputProfile> = {
@@ -301,6 +342,9 @@ const existingTargetsByInput: Record<InputFormat, readonly OutputFormat[]> = {
   psd: ['png', 'jpg', 'webp', 'avif', 'tiff', 'gif'],
   cr2: ['jpg', 'png'],
   dng: ['jpg', 'png', 'webp', 'avif', 'tiff', 'gif'],
+  bmp: ['jpg', 'png', 'webp', 'avif', 'tiff', 'gif'],
+  ico: ['jpg', 'png', 'webp', 'avif', 'tiff', 'gif'],
+  tga: ['jpg', 'png', 'webp', 'avif', 'tiff', 'gif'],
 };
 
 const isPngToJpgPair = (from: InputFormat, to: OutputFormat) => from === 'png' && to === 'jpg';

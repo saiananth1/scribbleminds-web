@@ -9,6 +9,7 @@ const codecs = {
   jpg: MagickFormat.Jpeg, png: MagickFormat.Png, webp: MagickFormat.WebP, avif: MagickFormat.Avif,
   gif: MagickFormat.Gif, tiff: MagickFormat.Tiff, heic: MagickFormat.Heic,
   psd: MagickFormat.Psd, dng: MagickFormat.Dng, cr2: MagickFormat.Cr2,
+  bmp: MagickFormat.Bmp, ico: MagickFormat.Ico, tga: MagickFormat.Tga,
 } as const;
 
 export function checkDimensions(width: number, height: number) {
@@ -29,6 +30,22 @@ function isoFormat(ascii: (offset: number, size: number) => string, size: number
   if (brands.some((brand) => ['heic', 'heix', 'heim', 'heis', 'hevm', 'hevs'].includes(brand))) return 'heic';
 }
 
+function identifyTga(bytes: Uint8Array, view: DataView): 'tga' | undefined {
+  if (bytes.length < 30) return;
+  const footer = String.fromCharCode(...bytes.subarray(bytes.length - 18, bytes.length - 1));
+  if (footer === 'TRUEVISION-XFILE.') return 'tga';
+  // Header sanity with exact size match: uncompressed true-color, no color map.
+  if (bytes[1] !== 0 || bytes[2] !== 2) return;
+  const bits = bytes[16];
+  if (bits !== 24 && bits !== 32) return;
+  const width = view.getUint16(12, true);
+  const height = view.getUint16(14, true);
+  if (!width || !height || width > 4096 || height > 4096) return;
+  const pixels = 18 + bytes[0] + width * height * (bits / 8);
+  if (bytes.length === pixels || bytes.length === pixels + 26) return 'tga';
+  return;
+}
+
 export function identify(bytes: Uint8Array): InputFormat | undefined {
   if (bytes.length < 12) return;
   const ascii = (offset: number, size: number) => String.fromCharCode(...bytes.subarray(offset, offset + size));
@@ -44,6 +61,10 @@ export function identify(bytes: Uint8Array): InputFormat | undefined {
     return;
   }
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'jpg';
+  if (ascii(0, 2) === 'BM' && bytes.length > 54) return 'bmp';
+  if (bytes.length > 8 && view.getUint16(0, true) === 0 && view.getUint16(2, true) === 1 && view.getUint16(4, true) > 0) return 'ico';
+  const tga = identifyTga(bytes, view);
+  if (tga) return tga;
   if (ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'WEBP') return 'webp';
   if (ascii(0, 6) === 'GIF89a' || ascii(0, 6) === 'GIF87a') return 'gif';
   if (bytes.length >= 26 && ascii(0, 4) === '8BPS' && view.getUint16(4) === 1

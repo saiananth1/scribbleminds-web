@@ -58,6 +58,9 @@ const scenario = {
   svg: ['SVG', 'local.svg', true],
   psd: ['PSD', 'layers.psd', true],
   dng: ['DNG', 'bayer.dng', false],
+  bmp: ['BMP', 'red-and-transparent.bmp', false],
+  ico: ['ICO', 'red-and-transparent.ico', true],
+  tga: ['TGA', 'red-and-transparent.tga', true],
 } as const;
 const destination = { jpg: 'jpeg', png: 'png', webp: 'webp', avif: 'heif', gif: 'gif', tiff: 'tiff' } as const;
 type Destination = keyof typeof destination;
