@@ -1,14 +1,20 @@
 import type { ToolMarketingContent } from '../../types';
 import { advancedPdfTool } from '../../pdf/advanced-definition';
 
-const base = advancedPdfTool('protect-pdf', 100, [{ id: 'password', kind: 'password', required: true, maxLength: 127 }], {
+const base = advancedPdfTool('protect-pdf', 100, [
+  { id: 'password', kind: 'password', required: true, maxLength: 127 },
+  { id: 'confirm-password', kind: 'password', required: true, maxLength: 127 },
+], {
   title: 'Password Protect PDF',
   description: 'Require a password to open your PDF with AES-256 encryption. Your document and password stay on your device.',
   searchTerms: ['encrypt pdf', 'password protection', 'lock pdf', 'AES-256'],
   action: 'Protect PDF',
-  fields: { password: { label: 'Open password', hint: 'Save this password somewhere safe. You will need it to open the exported copy.' } },
+  fields: {
+    password: { label: 'Open password', hint: 'Save this password somewhere safe. You will need it to open the exported copy.' },
+    'confirm-password': { label: 'Confirm password', hint: 'Re-enter the same password to make sure it matches.' },
+  },
   limitations: ['Choose an unlocked PDF. Exporting rewrites the file and can invalidate existing certificate signatures.'],
-  instructions: ['Choose a PDF and enter the password readers will use to open it.', 'Protect PDF and download the encrypted copy.'],
+  instructions: ['Choose a PDF and enter the password readers will use to open it, twice to confirm it.', 'Protect PDF and download the encrypted copy.'],
 });
 
 export default {
@@ -53,7 +59,7 @@ export default {
           {
             icon: 'sliders',
             title: 'Accessible Password Entry & Validation',
-            body: 'Screen-reader labeled fields, visible length and unlock checks, and instant error messages help you fix missing or already-encrypted inputs without resetting your session.',
+            body: 'Screen-reader labeled fields, matching confirmation checks, visible length guidance, and instant error messages help you fix missing or mismatched passwords without resetting your session.',
           },
           {
             icon: 'share',
@@ -65,7 +71,7 @@ export default {
         howToHeading: 'How to Password Protect a PDF for Free',
         howToSteps: [
           'Pick or drop an unlocked PDF (up to 10 MB and 100 pages) into the workspace above.',
-          'Type the open password you want readers to enter when opening the document.',
+          'Type the open password you want readers to enter, then re-enter it to confirm.',
           'Click Protect PDF to apply AES-256 encryption locally in your browser.',
           'Store your password safely, then download the locked PDF or share it privately.',
         ],
@@ -86,7 +92,7 @@ export default {
           },
           {
             question: 'What characters and lengths are allowed in the password?',
-            answer: 'Passwords can be 1 to 127 UTF-8 bytes long (excluding null bytes), so letters, numbers, symbols, and international accented characters are supported.',
+            answer: 'Passwords can be 1 to 127 UTF-8 bytes long (excluding null bytes), so letters, numbers, symbols, and international accented characters are supported. Enter the password twice so a typo cannot lock you out of your own file.',
           },
           {
             question: 'Why can’t I protect an already-encrypted or signed PDF directly?',
