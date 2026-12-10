@@ -1,6 +1,6 @@
 # 03. Targeted conversion errors and pre-upload notices
 
-Status: ready-for-agent
+Status: resolved
 Blocked-by: none
 
 Replace generic invalid errors with targeted recoverable messages for PSD variants (CMYK/gray/16-bit/no composite), RLE TGA, unsupported TIFF encodings; add SVG remote-asset omission notice, TIFF detected page-count/first-page statement, and HEIC neutral preview card. Audits: psd-*, tga-*, tiff-*, svg-*, heic-to-avif. Spec: Phase 0.
