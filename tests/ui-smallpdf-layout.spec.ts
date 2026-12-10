@@ -114,6 +114,14 @@ test('image tools open a separate workspace screen after upload', async ({ page 
   const viewport = page.viewportSize();
   expect(workspaceBox!.width).toBeGreaterThan(viewport!.width - 48);
 
+  // App-style header: logo, Tools, and Sign in only.
+  await expect(page.locator('.site-header .desktop-nav')).toBeHidden();
+  await expect(page.locator('.site-header .mobile-nav')).toBeHidden();
+  const headerBox = await page.locator('.site-header .header-inner').boundingBox();
+  expect(headerBox!.width).toBeGreaterThan(viewport!.width - 48);
+  await expect(page.locator('.site-header').getByRole('link', { name: 'Sign in' })).toBeVisible();
+  await expect(page.locator('.site-header [data-tools-menu] > summary')).toBeVisible();
+
   // Zoom controls scale the preview and report the level.
   await expect(page.locator('[data-zoom-label]')).toHaveText('100%');
   await page.getByRole('button', { name: 'Zoom in' }).click();
