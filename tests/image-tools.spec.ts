@@ -94,6 +94,37 @@ for (const [source, [label, sourceName, alpha]] of Object.entries(scenario)) {
   }
 }
 
+for (const order of ['smallest-first', 'largest-first'] as const) {
+  test(`ICO with the largest entry ${order === 'smallest-first' ? 'last' : 'first'} exports the 48x48 entry`, async ({ page }) => {
+    for (const target of destinations) {
+      const title = `Convert ICO to ${scenario[target][0]}`;
+      await page.goto(`/image-tools/ico-to-${target}/`);
+      await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible({ timeout: 2000 });
+      await page.locator('input[type=file]').setInputFiles(fixtures(`multi-size-${order}.ico`));
+      const bytes = await downloadImage(page, title, `multi-size-${order}.${target}`);
+      const metadata = await sharp(bytes).metadata();
+      expect(metadata.format).toBe(destination[target]);
+      expect([metadata.width, metadata.height]).toEqual([48, 48]);
+      const pixels = await sharp(bytes).ensureAlpha().raw().toBuffer();
+      const red = (48 * 12 + 8) * 4;
+      expect(pixels[red]).toBeGreaterThan(pixels[red + 1] + 55);
+      expect(pixels[red]).toBeGreaterThan(pixels[red + 2] + 55);
+      const right = (48 * 12 + 40) * 4;
+      if (target === 'jpg') expect([...pixels.subarray(right, right + 4)]).toEqual([255, 255, 255, 255]);
+      else expect(pixels[right + 3]).toBe(0);
+    }
+  });
+}
+
+test('ICO largest entry also applies on the app route', async ({ page }) => {
+  await page.goto('/app/ico-to-png/');
+  await page.locator('input[type=file]').setInputFiles(fixtures('multi-size-smallest-first.ico'));
+  const bytes = await downloadImage(page, 'Convert ICO to PNG', 'multi-size-smallest-first.png');
+  expect(await sharp(bytes).metadata()).toMatchObject({ format: 'png', width: 48, height: 48 });
+  const pixels = await sharp(bytes).ensureAlpha().raw().toBuffer();
+  expect(pixels[(48 * 12 + 40) * 4 + 3]).toBe(0);
+});
+
 test('GIF and WebP keep frame timing, looping and transparent disposal when converted', async ({ page }) => {
   for (const [source, target, name, loop] of [
     ['gif', 'webp', 'motion', 3],
