@@ -34,7 +34,7 @@ function classifyError(failure: unknown) {
   return reasons.some(({ message }) => /limit|exceeds|resource|cache|memory/i.test(message)) ? 'dimensions' : 'invalid';
 }
 
-scope.onmessage = async ({ data: { file, task, fields } }) => {
+scope.onmessage = async ({ data: { file, task, fields, logo } }) => {
   try {
     await (ready ??= initialize());
     const bytes = new Uint8Array(await file.arrayBuffer());
@@ -44,9 +44,21 @@ scope.onmessage = async ({ data: { file, task, fields } }) => {
       throw new Error(variantError(bytes, expected, file.name) ?? 'invalid');
     }
     const images = readImages(bytes, from);
+    let logoImages: ReturnType<typeof readImages> | undefined;
     try {
+      let editLogo = undefined;
+      if ('edit' in task && task.edit === 'watermark' && fields['watermark-mode'] === 'logo') {
+        if (!logo) throw new Error('settings');
+        const logoBytes = new Uint8Array(await logo.arrayBuffer());
+        const logoFrom = identify(logoBytes);
+        if (!logoFrom || logoFrom === 'svg' || !basicInputs.some((input) => input === logoFrom)) {
+          throw new Error(variantError(logoBytes, undefined, logo.name) ?? 'invalid');
+        }
+        logoImages = readImages(logoBytes, logoFrom);
+        editLogo = logoImages[0];
+      }
       const reply = 'to' in task ? { blob: convert(images, task.to), extension: task.to }
-        : editImage(images[0], task.edit, fields);
+        : editImage(images[0], task.edit, fields, editLogo);
       scope.postMessage({
         ...reply,
         width: images[0].width,
@@ -62,6 +74,7 @@ scope.onmessage = async ({ data: { file, task, fields } }) => {
       }
       throw new Error('encode');
     } finally {
+      logoImages?.dispose();
       images.dispose();
     }
   } catch (failure) {

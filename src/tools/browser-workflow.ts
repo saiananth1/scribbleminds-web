@@ -4,6 +4,7 @@ import { hideGenericWorkspace, renderFilePreview, showGenericWorkspace } from '.
 import { canShareResult, openShareResult } from '../sharing/share-client';
 import { ToolError, type FieldValue, type FileGroup, type ToolResult } from './types';
 import { createZipArchive, zipFilename } from './zip';
+import { continueHref, continueTargetsFor, isThumbnailRenderable } from './continue-links';
 import { fileStem, summarizeResults } from './result-summary';
 
 interface WorkflowConfig {
@@ -128,10 +129,46 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
   startOver.className = 'button secondary';
   startOver.textContent = text.startOver;
   resetRow.append(startOver);
+  const continueNav = document.createElement('nav');
+  continueNav.className = 'result-continue';
+  continueNav.setAttribute('data-result-continue', '');
+  continueNav.setAttribute('aria-label', text.continueHeading);
+  continueNav.hidden = true;
+  result.append(continueNav);
   result.append(resetRow);
   const preview = form.querySelector('image-preview');
   const idleRunLabel = run.textContent;
   const options = [...form.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-option] input, [data-option] select')];
+
+  // Ticket 14 conditional fields: watermark text vs logo mode, and blur extra
+  // boxes gated by their include boxes. Disabled controls skip HTML validation
+  // but their values are still collected; the processor ignores the inactive set.
+  const watermarkMode = form.querySelector<HTMLSelectElement>('select[name="watermark-mode"]');
+  const logoGroup = form.querySelector<HTMLElement>('[data-group="logo"]');
+  const watermarkTextNames = ['text', 'position', 'text-color', 'text-size'];
+  const watermarkLogoNames = ['logo-corner', 'logo-size'];
+  const blurToggles = [...form.querySelectorAll<HTMLInputElement>('input[name="include-second"], input[name="include-third"]')];
+  function syncConditionalFields() {
+    if (watermarkMode) {
+      const logo = watermarkMode.value === 'logo';
+      for (const name of watermarkTextNames) {
+        form.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`)?.toggleAttribute('disabled', logo);
+      }
+      for (const name of watermarkLogoNames) {
+        form.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`)?.toggleAttribute('disabled', !logo);
+      }
+      if (logoGroup) logoGroup.hidden = !logo;
+    }
+    for (const toggle of blurToggles) {
+      const suffix = toggle.name === 'include-second' ? '-2' : '-3';
+      for (const name of [`left${suffix}`, `top${suffix}`, `area-width${suffix}`, `area-height${suffix}`]) {
+        form.querySelector<HTMLInputElement>(`input[name="${name}"]`)?.toggleAttribute('disabled', !toggle.checked);
+      }
+    }
+  }
+  syncConditionalFields();
+  watermarkMode?.addEventListener('input', syncConditionalFields);
+  for (const toggle of blurToggles) toggle.addEventListener('input', syncConditionalFields);
 
   const fileGroups = config.groups.map((schema) => {
     const root = form.querySelector<HTMLFieldSetElement>(`[data-group="${schema.id}"]`)!;
@@ -162,6 +199,8 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     result.hidden = true;
     summary.hidden = true;
     zipRow.hidden = true;
+    continueNav.replaceChildren();
+    continueNav.hidden = true;
     resetRow.hidden = true;
     resultsReady = false;
     lastOutputs = [];
@@ -283,7 +322,7 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
         );
         file.append(' · ', detail);
       }
-      if (preview && ['image/png', 'image/jpeg', 'image/webp'].includes(blob.type)) {
+      if (isThumbnailRenderable(blob.type)) {
         const image = document.createElement('img');
         image.className = 'result-image';
         image.alt = copy.imagePreview.resultAlt;
@@ -365,6 +404,26 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     } else {
       zipRow.hidden = true;
     }
+    const isApp = window.location.pathname.startsWith('/app/') || document.body.classList.contains('app-shell');
+    const targets = continueTargetsFor(lastOutputs);
+    continueNav.replaceChildren();
+    const heading = document.createElement('p');
+    heading.className = 'result-continue-heading';
+    heading.textContent = text.continueHeading;
+    const links = document.createElement('ul');
+    links.className = 'result-continue-list';
+    for (const target of targets) {
+      const item = document.createElement('li');
+      const link = document.createElement('a');
+      link.className = 'button secondary';
+      link.href = continueHref(target, isApp);
+      link.textContent = target.label;
+      link.setAttribute('aria-label', text.continueIn(target.label));
+      item.append(link);
+      links.append(item);
+    }
+    continueNav.append(heading, links);
+    continueNav.hidden = false;
     resetRow.hidden = false;
     result.hidden = false;
     resultsReady = true;
@@ -375,6 +434,7 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
   startOver.addEventListener('click', () => {
     if (active) return;
     form.reset();
+    syncConditionalFields();
     for (const group of fileGroups) selectFiles(group, []);
     for (const option of options) markOption(option, '');
     clearSummary();
@@ -413,13 +473,20 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     });
   }
 
-  for (const option of options) option.addEventListener('input', () => {
+  function handleOptionInput(event: Event) {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) return;
     clearSummary();
     clearResult();
-    markOption(option, '');
+    markOption(target, '');
     const pair = passwordPair(form);
     if (pair) markOption(pair.confirm, passwordsMatch(pair) ? '' : passwordMismatchMessage);
-  });
+  }
+
+  for (const option of options) {
+    option.addEventListener('input', handleOptionInput);
+    option.addEventListener('change', handleOptionInput);
+  }
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -441,6 +508,7 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
       } else group.choose.removeAttribute('aria-invalid');
     }
     for (const option of options) {
+      if (option instanceof HTMLInputElement && option.type === 'radio' && !option.checked) continue;
       const message = option.validity.valid ? '' : option.validationMessage;
       markOption(option, message);
       if (message) issues.push({ control: option, label: option.labels?.[0]?.textContent?.trim() || option.name });
@@ -459,13 +527,16 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     }
 
     const files = Object.fromEntries(fileGroups.map(({ schema, files }) => [schema.id, [...files]]));
-    const fields = Object.fromEntries<FieldValue>(options.map((option) => {
+    const entries: [string, FieldValue][] = [];
+    for (const option of options) {
       if (option instanceof HTMLInputElement) {
-        if (option.type === 'checkbox') return [option.name, option.checked];
-        if (option.type === 'number') return [option.name, option.value === '' ? null : option.valueAsNumber];
-      }
-      return [option.name, option.value];
-    }));
+        if (option.type === 'checkbox') entries.push([option.name, option.checked]);
+        else if (option.type === 'radio') { if (option.checked) entries.push([option.name, option.value]); }
+        else if (option.type === 'number') entries.push([option.name, option.value === '' ? null : option.valueAsNumber]);
+        else entries.push([option.name, option.value]);
+      } else entries.push([option.name, option.value]);
+    }
+    const fields = Object.fromEntries<FieldValue>(entries);
 
     const job = createJob();
     active = job;

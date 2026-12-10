@@ -4,7 +4,16 @@ import { loadEditablePdf, savePdf, visibleBox } from './edit-pdf';
 import { normalizeRotation } from './page-state';
 import { addResult, pdfStem } from './pdf-files';
 
-function drawStamp(page: PDFPage, font: PDFFont, text: string, kind: 'numbered' | 'watermarked') {
+const MARGIN_PRESETS: Record<string, number> = { close: 12, standard: 24, generous: 40 };
+
+function drawStamp(
+  page: PDFPage,
+  font: PDFFont,
+  text: string,
+  kind: 'numbered' | 'watermarked',
+  position = 'bottom-center',
+  margin = 'standard',
+) {
   const { x, y, width, height } = visibleBox(page);
   const rotation = normalizeRotation(page.getRotation().angle);
   const sideways = rotation === 90 || rotation === 270;
@@ -18,8 +27,18 @@ function drawStamp(page: PDFPage, font: PDFFont, text: string, kind: 'numbered' 
   const size = Math.min(baseSize, visualWidth * (numbering ? 0.9 : 0.78) / widthAtUnitSize,
     visualHeight * (numbering ? 0.15 : 0.65 / (widthAtUnitSize * Math.sin(angle) + 1)));
   const halfWidth = font.widthOfTextAtSize(text, size) / 2;
+  const fullWidth = halfWidth * 2;
+  const inset = Math.min(MARGIN_PRESETS[margin] ?? MARGIN_PRESETS.standard, visualHeight * 0.1);
+  const sideInset = Math.min(MARGIN_PRESETS[margin] ?? MARGIN_PRESETS.standard, visualWidth * 0.1);
+  const [vertical, horizontal] = String(position).split('-');
+  const rows: Record<string, number> = { top: visualHeight - inset - size, bottom: inset };
+  const columns: Record<string, number> = {
+    left: sideInset,
+    center: visualWidth / 2 - halfWidth,
+    right: visualWidth - sideInset - fullWidth,
+  };
   const baseline = numbering
-    ? [visualWidth / 2 - halfWidth, Math.min(24, visualHeight * 0.1)]
+    ? [columns[horizontal] ?? columns.center, rows[vertical] ?? rows.bottom]
     : [
         visualWidth / 2 - halfWidth * Math.cos(angle) + size / 3 * Math.sin(angle),
         visualHeight / 2 - halfWidth * Math.sin(angle) - size / 3 * Math.cos(angle),
@@ -41,6 +60,9 @@ export async function stampPdf({ files, fields, signal }: ToolJob, kind: 'number
   const font = await pdf.embedFont(StandardFonts.HelveticaBold);
   const start = fields.start;
   const watermark = String(fields.text ?? '').trim();
+  const position = typeof fields.position === 'string' &&
+    /^(top|bottom)-(left|center|right)$/.test(fields.position) ? fields.position : 'bottom-center';
+  const margin = typeof fields.margin === 'string' && fields.margin in MARGIN_PRESETS ? fields.margin : 'standard';
   if (kind === 'numbered' && (typeof start !== 'number' || !Number.isInteger(start) || start < 1 || start > 999999)) {
     throw new ToolError('Enter a starting number from 1 to 999,999.');
   }
@@ -54,11 +76,20 @@ export async function stampPdf({ files, fields, signal }: ToolJob, kind: 'number
       throw new ToolError('Some characters are unavailable in the watermark font. Use Latin text and common punctuation.');
     }
   }
-  for (const [index, page] of pdf.getPages().entries()) {
+  const pages = pdf.getPages();
+  for (const [index, page] of pages.entries()) {
     signal.throwIfAborted();
-    drawStamp(page, font, kind === 'numbered' ? String(Number(start) + index) : watermark, kind);
+    drawStamp(page, font, kind === 'numbered' ? String(Number(start) + index) : watermark, kind, position, margin);
   }
   const results: ToolResult[] = [];
-  addResult(results, await savePdf(pdf, `${pdfStem(file.name)}-${kind}.pdf`, signal));
+  if (kind === 'numbered') {
+    const first = Number(start);
+    addResult(results, await savePdf(pdf, `${pdfStem(file.name)}-numbered.pdf`, signal));
+    results[0].note = `Numbered ${pages.length} ${pages.length === 1 ? 'page' : 'pages'}, ${first}–${first + pages.length - 1}.`;
+  } else {
+    addResult(results, await savePdf(pdf, `${pdfStem(file.name)}-watermarked.pdf`, signal));
+    const shown = watermark.length > 60 ? `${watermark.slice(0, 60)}…` : watermark;
+    results[0].note = `Stamped with “${shown}” on all ${pages.length} ${pages.length === 1 ? 'page' : 'pages'}.`;
+  }
   return results;
 }

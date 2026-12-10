@@ -2,6 +2,7 @@ import { fileSize, messages, type Locale } from '../../i18n';
 import { canShareResult, openShareResult } from '../../sharing/share-client';
 import { ToolError, type ToolResult } from '../types';
 import { createZipArchive, zipFilename } from '../zip';
+import { continueHref, continueTargetsFor } from '../continue-links';
 import { fileStem, summarizeResults } from '../result-summary';
 import { pdfLimits } from './limits';
 import type { LocalPdf } from './local-pdf';
@@ -72,6 +73,12 @@ export function attachPdfWorkspace(root: HTMLElement) {
   startOver.className = 'button secondary';
   startOver.textContent = toolText.startOver;
   resetRow.append(startOver);
+  const continueNav = document.createElement('nav');
+  continueNav.className = 'pdf-result-continue';
+  continueNav.setAttribute('data-result-continue', '');
+  continueNav.setAttribute('aria-label', toolText.continueHeading);
+  continueNav.hidden = true;
+  results.append(continueNav);
   results.append(resetRow);
   let resultsReady = false;
   let lastArtifacts: ToolResult[] = [];
@@ -136,6 +143,8 @@ export function attachPdfWorkspace(root: HTMLElement) {
     urls.clear();
     downloads.replaceChildren();
     root.querySelector('[data-crop-applied]')?.remove();
+    continueNav.replaceChildren();
+    continueNav.hidden = true;
     results.hidden = true;
     summary.hidden = true;
     zipRow.hidden = true;
@@ -206,6 +215,25 @@ export function attachPdfWorkspace(root: HTMLElement) {
     } else {
       zipRow.hidden = true;
     }
+    const isApp = window.location.pathname.startsWith('/app/') || document.body.classList.contains('app-shell');
+    continueNav.replaceChildren();
+    const heading = document.createElement('p');
+    heading.className = 'pdf-result-continue-heading';
+    heading.textContent = toolText.continueHeading;
+    const links = document.createElement('ul');
+    links.className = 'pdf-result-continue-list';
+    for (const target of continueTargetsFor(lastArtifacts)) {
+      const item = document.createElement('li');
+      const link = document.createElement('a');
+      link.className = 'button secondary';
+      link.href = continueHref(target, isApp);
+      link.textContent = target.label;
+      link.setAttribute('aria-label', toolText.continueIn(target.label));
+      item.append(link);
+      links.append(item);
+    }
+    continueNav.append(heading, links);
+    continueNav.hidden = false;
     resetRow.hidden = false;
     results.hidden = false;
     resultsReady = true;

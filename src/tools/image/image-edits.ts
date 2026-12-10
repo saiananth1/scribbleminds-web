@@ -1,5 +1,5 @@
 import {
-  AlphaAction, Channels, CompositeOperator, FilterType, ImageMagick,
+  AlphaAction, Channels, CompositeOperator, EvaluateOperator, FilterType, ImageMagick,
   MagickFormat, MagickGeometry, MagickReadSettings, Percentage, Point,
   type IMagickImage,
 } from '@imagemagick/magick-wasm';
@@ -66,27 +66,40 @@ function compress(image: IMagickImage, fields: Fields) {
   }
 }
 
-function rectangle(image: IMagickImage, fields: Fields) {
-  const left = numberField(fields, 'left', 0, 99);
-  const top = numberField(fields, 'top', 0, 99);
-  const width = numberField(fields, 'area-width', 1, 100);
-  const height = numberField(fields, 'area-height', 1, 100);
-  if (left + width > 100 || top + height > 100) throw new Error('rectangle');
-  const x = Math.floor(left / 100 * image.width);
-  const y = Math.floor(top / 100 * image.height);
-  return new MagickGeometry(x, y, Math.ceil((left + width) / 100 * image.width) - x,
-    Math.ceil((top + height) / 100 * image.height) - y);
+function rectangles(image: IMagickImage, fields: Fields) {
+  const specs = [
+    { suffix: '', include: true },
+    { suffix: '-2', include: fields['include-second'] === true },
+    { suffix: '-3', include: fields['include-third'] === true },
+  ];
+  const areas: MagickGeometry[] = [];
+  for (const { suffix, include } of specs) {
+    if (!include) continue;
+    const left = numberField(fields, `left${suffix}`, 0, 99);
+    const top = numberField(fields, `top${suffix}`, 0, 99);
+    const width = numberField(fields, `area-width${suffix}`, 1, 100);
+    const height = numberField(fields, `area-height${suffix}`, 1, 100);
+    if (left + width > 100 || top + height > 100) throw new Error('rectangle');
+    const x = Math.floor(left / 100 * image.width);
+    const y = Math.floor(top / 100 * image.height);
+    areas.push(new MagickGeometry(x, y, Math.ceil((left + width) / 100 * image.width) - x,
+      Math.ceil((top + height) / 100 * image.height) - y));
+  }
+  if (!areas.length) throw new Error('settings');
+  return areas;
 }
 
 function blurArea(image: IMagickImage, fields: Fields) {
-  const area = rectangle(image, fields);
+  const areas = rectangles(image, fields);
   const amount = numberField(fields, 'strength', 1, 100) / 100;
-  image.clone((patch) => {
-    patch.crop(area);
-    patch.resetPage();
-    patch.blur(0, Math.max(1, Math.min(100, Math.min(area.width, area.height) * (0.05 + amount * 0.7))));
-    image.composite(patch, CompositeOperator.Copy, new Point(area.x, area.y));
-  });
+  for (const area of areas) {
+    image.clone((patch) => {
+      patch.crop(area);
+      patch.resetPage();
+      patch.blur(0, Math.max(1, Math.min(100, Math.min(area.width, area.height) * (0.05 + amount * 0.7))));
+      image.composite(patch, CompositeOperator.Copy, new Point(area.x, area.y));
+    });
+  }
 }
 
 function rgbaImage(bytes: Uint8Array, width: number, height: number, edit: (layer: IMagickImage) => void) {
@@ -125,6 +138,30 @@ function overlayText(image: IMagickImage, fields: Fields, watermark: boolean) {
   });
 }
 
+const logoCorners = new Set(['top-left', 'top-right', 'bottom-left', 'bottom-right']);
+
+function overlayLogo(image: IMagickImage, logo: IMagickImage, fields: Fields) {
+  const corner = fields['logo-corner'];
+  if (typeof corner !== 'string' || !logoCorners.has(corner)) throw new Error('settings');
+  const size = numberField(fields, 'logo-size', 5, 50);
+  const opacity = numberField(fields, 'opacity', 10, 100) / 100;
+  const margin = Math.floor(Math.min(image.width, image.height) * 0.04);
+  const maxWidth = image.width - margin * 2;
+  const maxHeight = image.height - margin * 2;
+  if (maxWidth < 1 || maxHeight < 1) throw new Error('settings');
+  const scale = Math.min(image.width * size / 100 / logo.width, maxWidth / logo.width, maxHeight / logo.height);
+  if (!Number.isFinite(scale) || scale <= 0) throw new Error('settings');
+  const width = Math.max(1, Math.floor(logo.width * scale));
+  const height = Math.max(1, Math.floor(logo.height * scale));
+  logo.resize(new MagickGeometry(`${width}x${height}!`));
+  logo.resetPage();
+  logo.alpha(AlphaAction.On);
+  if (opacity < 1) logo.evaluate(Channels.Alpha, EvaluateOperator.Multiply, opacity);
+  const x = corner.endsWith('right') ? image.width - margin - width : margin;
+  const y = corner.startsWith('bottom') ? image.height - margin - height : margin;
+  image.composite(logo, CompositeOperator.Over, new Point(x, y));
+}
+
 function removeBackground(image: IMagickImage, fields: Fields) {
   const { width, height } = image;
   if (width * height > maxBackgroundPixels) throw new Error('background');
@@ -159,15 +196,21 @@ function removeBackground(image: IMagickImage, fields: Fields) {
   return pixels;
 }
 
-export function editImage(image: IMagickImage, edit: Edit, fields: Fields): { blob: Blob; extension: OutputFormat } {
+export function editImage(image: IMagickImage, edit: Edit, fields: Fields, logo?: IMagickImage): { blob: Blob; extension: OutputFormat } {
   switch (edit) {
     case 'compress': return compress(image, fields);
     case 'resize': resizeFromFields(image, fields); break;
     case 'upscale': scale(image, Number(fields.factor)); break;
-    case 'crop': image.crop(rectangle(image, fields)); image.resetPage(); break;
+    case 'crop': image.crop(rectangles(image, fields)[0]); image.resetPage(); break;
     case 'rotate': image.rotate(Number(fields.angle)); image.resetPage(); break;
     case 'flip': if (fields.direction === 'vertical') image.flip(); else image.flop(); break;
-    case 'watermark': overlayText(image, fields, true); break;
+    case 'watermark': {
+      if (fields['watermark-mode'] === 'logo') {
+        if (!logo) throw new Error('settings');
+        overlayLogo(image, logo, fields);
+      } else overlayText(image, fields, true);
+      break;
+    }
     case 'photo': {
       const brightness = numberField(fields, 'brightness', -100, 100);
       const contrast = numberField(fields, 'contrast', -100, 100);
