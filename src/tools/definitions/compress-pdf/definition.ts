@@ -1,13 +1,29 @@
 import type { ToolMarketingContent } from '../../types';
 import { advancedPdfTool } from '../../pdf/advanced-definition';
 
-const base = advancedPdfTool('compress-pdf', 100, [], {
+const base = advancedPdfTool('compress-pdf', 100, [{
+  id: 'level',
+  kind: 'radio',
+  initial: 'basic',
+  values: ['basic', 'moderate', 'strong'],
+}], {
   title: 'Compress PDF',
-  description: 'Reduce PDF file size in your browser by optimizing its internal structure. Best for portal upload limits.',
+  description: 'Reduce PDF file size in your browser: Basic lossless cleanup, or Moderate and Strong image rebuilds for smaller files. Best for portal upload limits.',
   searchTerms: ['compress pdf', 'reduce pdf size', 'shrink pdf', 'optimize pdf'],
   action: 'Compress PDF',
-  limitations: ['Optimization rewrites the file structure. Scanned-image PDFs may shrink only slightly.', 'Exporting rewrites the file and can invalidate existing certificate signatures.'],
-  instructions: ['Choose a PDF up to 10 MB.', 'Compress PDF and download the optimized copy.'],
+  fields: {
+    level: {
+      label: 'Compression strength',
+      hint: 'Basic keeps text selectable. Moderate and Strong rebuild pages as images, so text becomes pixels and cannot be selected.',
+      choices: {
+        basic: 'Basic — lossless cleanup, keeps selectable text and page size',
+        moderate: 'Moderate — smaller file, pages become images near 1700 px, text not selectable',
+        strong: 'Strong (Smallest) — smallest file, pages become images near 1100 px, small text may blur',
+      },
+    },
+  },
+  limitations: ['Optimization rewrites the file structure. Scanned-image PDFs may shrink only slightly.', 'Exporting rewrites the file and can invalidate existing certificate signatures.', 'Basic keeps selectable text and page dimensions; already-compact files may stay the same size or grow slightly.', 'Moderate and Strong rebuild every page as an image (about 1700 px and 1100 px long edge at reduced quality): text becomes pixels and cannot be selected, and small text may blur.'],
+  instructions: ['Choose a PDF up to 10 MB.', 'Pick a compression strength and read the approximate estimate.', 'Compress PDF and download the optimized copy.'],
 });
 
 export default {
