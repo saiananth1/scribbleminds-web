@@ -1,17 +1,37 @@
 import { editDefinition } from '../../image/edit-tools';
+import { basicInputs, formats, maxInputBytes } from '../../image/formats';
 import type { BrowserTool } from '../../types';
 
 const base = editDefinition('watermark-image');
 
 export default {
   ...base,
+  inputs: [
+    ...base.inputs,
+    {
+      id: 'logo',
+      accept: basicInputs.flatMap((input) => [...formats[input].accepts]),
+      minFiles: 0,
+      maxFiles: 1,
+      maxFileBytes: maxInputBytes,
+    },
+  ],
+  maxTotalBytes: 2 * maxInputBytes,
   copy: {
     ...base.copy,
     en: {
       ...base.copy.en,
+      files: {
+        ...base.copy.en.files,
+        logo: {
+          label: 'Logo image',
+          choose: 'Choose logo',
+          formats: basicInputs.map((input) => formats[input].label).join(', '),
+        },
+      },
       marketing: {
         subtitle:
-          'Stamp a crisp text watermark across any image—customize placement, size, color, and opacity right in your browser with no software install or account needed.',
+          'Stamp a crisp text watermark or a corner logo across any image—customize placement, size, and opacity right in your browser with no software install or account needed.',
         trustBullets: [
           '100% browser-local watermarking — zero image bytes leave your device',
           'Supports JPG, PNG, WebP, AVIF, GIF, TIFF & HEIC and exports a lossless PNG',
@@ -26,7 +46,7 @@ export default {
           {
             icon: 'sliders',
             title: 'Control Placement, Scale & Opacity',
-            body: 'Position your stamp along the top, center, or bottom edge with balanced margins. Fine-tune opacity from a faint 10% mark to solid 100% lettering and scale font height from 3% to 40% of the shorter image side.',
+            body: 'Anchor text along the top, center, or bottom edge, or pin a logo image to any corner with balanced margins. Fine-tune opacity from a faint 10% mark to solid 100% coverage and scale the logo from 5% to 50% of the image width.',
           },
           {
             icon: 'shield',
@@ -36,7 +56,7 @@ export default {
           {
             icon: 'layers',
             title: 'Transparency-Safe PNG Export & Next Steps',
-            body: 'Existing transparent backgrounds carry over into the downloaded PNG, and oversized phrases scale to fit horizontally. Pair your watermarked image with cropping, compression, or JPG conversion.',
+            body: 'Existing transparent backgrounds carry over into the downloaded PNG, oversized phrases scale to fit horizontally, and logo transparency is preserved at the opacity you choose. Pair your watermarked image with cropping, compression, or JPG conversion.',
             links: [
               { label: 'Photo Editor', href: '/image-tools/photo-editor/' },
               { label: 'Compress Image', href: '/image-tools/compress-image/' },
@@ -59,8 +79,8 @@ export default {
         howToHeading: 'How to Watermark an Image Online for Free',
         howToSteps: [
           'Pick or drop a supported photo or graphic (up to 16 MB) into the watermark workspace.',
-          'Type your watermark text, then pick Top, Center, or Bottom placement along with White or Black ink.',
-          'Adjust Text size (%) and Watermark opacity (%) until the balance matches your layout, then click Watermark image.',
+          'Choose Text mode and type up to 100 characters, or choose Logo image mode and pick a second image file as the mark.',
+          'Set placement, size, and Watermark opacity (%) until the balance matches your layout, then click Watermark image.',
           'Preview the output and download your watermarked PNG, or send an expiring private share link.',
         ],
         artworkVariant: 'image-edit',
@@ -69,12 +89,12 @@ export default {
           {
             question: 'How do I adjust watermark placement, size, and opacity?',
             answer:
-              'Use Text placement to anchor your text at the Top, Center, or Bottom with an automatic 4% edge margin, pick White or Black ink (each rendered with a contrasting border), set Text size (%) between 3% and 40% of the shorter edge, and dial Watermark opacity (%) anywhere from 10% to 100%.',
+              'Use Text placement to anchor text at the Top, Center, or Bottom with an automatic 4% edge margin, pick White or Black ink (each rendered with a contrasting border), set Text size (%) between 3% and 40% of the shorter edge, and dial Watermark opacity (%) anywhere from 10% to 100%. Logo marks use the same opacity control with corner presets instead.',
           },
           {
             question: 'Can viewers delete my watermark later, or is it permanently embedded?',
             answer:
-              'The overlay is rendered and composited directly onto the image pixels rather than saved as an editable layer, so recipients receive a flat lossless PNG without detachable text objects.',
+              'The overlay is rendered and composited directly onto the image pixels rather than saved as an editable layer, so recipients receive a flat lossless PNG without detachable text or logo objects.',
           },
           {
             question: 'Which file formats and dimensions can I watermark?',
@@ -84,7 +104,7 @@ export default {
           {
             question: 'Can I add a logo image, diagonal text, or watermark a PDF instead?',
             answer:
-              'This tool focuses on a single horizontal line of text up to 100 characters across photos and graphics. If you want to stamp diagonal text across every page of a document, switch to our Watermark PDF tool.',
+              'Choose Logo image mode and pick a second image file to stamp it into any corner at 5% to 50% of the image width with your chosen opacity. Diagonal or tiled text is not offered; to stamp diagonal text across every page of a document, switch to our Watermark PDF tool.',
           },
           {
             question: 'Are my photos uploaded to a server when I add a watermark?',

@@ -4,13 +4,35 @@ import { copiesNote, pdfForm, unlockedNote } from '../../pdf/tool-definitions';
 
 const base = pdfForm('number-pdf-pages', {
   title: 'Number PDF Pages',
-  description: 'Add consecutive page numbers at the bottom center of every page.',
+  description: 'Add consecutive page numbers at any corner or edge of every page.',
   action: 'Add page numbers',
   searchTerms: ['add page numbers pdf', 'paginate pdf'],
-  limitations: [singlePdfLimits, unlockedNote, 'Numbers sit over the original page content. The output can be up to 80 MB.', copiesNote],
-  instructions: ['Choose a PDF.', 'Enter the number to show on the first page.', 'Add page numbers and download the PDF.'],
-  fields: { start: { label: 'First page number' } },
-}, [{ id: 'start', kind: 'number', initial: 1, min: 1, max: 999999, required: true, step: 1 }]);
+  limitations: [singlePdfLimits, unlockedNote, 'Numbers print over existing page content. Leave a clear margin or choose a corner position.', copiesNote],
+  instructions: ['Choose a PDF.', 'Pick where numbers appear and how far they sit from the edge.', 'Enter the number to show on the first page.', 'Add page numbers and download the PDF.'],
+  fields: {
+    position: {
+      label: 'Where should numbers appear?',
+      choices: {
+        'top-left': 'Top left',
+        'top-center': 'Top center',
+        'top-right': 'Top right',
+        'bottom-left': 'Bottom left',
+        'bottom-center': 'Bottom center',
+        'bottom-right': 'Bottom right',
+      },
+    },
+    margin: {
+      label: 'Margin',
+      hint: 'Distance from the page edge.',
+      choices: { close: 'Close', standard: 'Standard', generous: 'Generous' },
+    },
+    start: { label: 'First page number' },
+  },
+}, [
+  { id: 'position', kind: 'radio', initial: 'bottom-center', values: ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'] },
+  { id: 'margin', kind: 'select', initial: 'standard', values: ['close', 'standard', 'generous'] },
+  { id: 'start', kind: 'number', initial: 1, min: 1, max: 999999, required: true, step: 1 },
+]);
 
 export default {
   ...base,
@@ -27,8 +49,8 @@ export default {
         features: [
           {
             icon: 'file-text',
-            title: 'Consistent Bottom-Center Page Numbering',
-            body: 'Number PDF Pages writes bold Helvetica numerals cleanly centered near the bottom edge of every page, scaling gracefully to each sheet’s visible crop dimensions—even in mixed portrait and landscape files.',
+            title: 'Page Numbering Where You Need It',
+            body: 'Number PDF Pages writes bold Helvetica numerals at any of six spots — top or bottom across the left, center, or right — with a close, standard, or generous margin, scaling gracefully to each sheet’s visible crop dimensions even in mixed portrait and landscape files.',
           },
           {
             icon: 'shield',
@@ -54,7 +76,7 @@ export default {
           {
             icon: 'sliders',
             title: 'Custom Starting Number for Appendices & Chapters',
-            body: 'Start counting at 1 or enter any whole number up to 999,999 when numbering standalone sections, exhibit packets, or multi-part filings.',
+            body: 'Start counting at 1 or enter any whole number up to 999,999 when numbering standalone sections, exhibit packets, or multi-part filings. A live preview shows the pending numeral exactly where it will print.',
           },
           {
             icon: 'share',
@@ -65,9 +87,9 @@ export default {
         ],
         howToHeading: 'How to Add Page Numbers to a PDF for Free',
         howToSteps: [
-          'Upload or drag an unlocked PDF (up to 20 MB and 100 pages) into the drop zone.',
-          'Set the First page number value (default 1, or any integer up to 999,999).',
-          'Click Add page numbers to stamp sequential numerals across every page locally.',
+          'Upload or drop an unlocked PDF (up to 20 MB and 100 pages) into the drop zone.',
+          'Pick a position in the six-spot grid, choose a margin, and set the First page number value (default 1, or any integer up to 999,999).',
+          'Check the live preview, then click Add page numbers to stamp sequential numerals across every page locally.',
           'Download your numbered PDF directly, or share outputs up to 10 MB privately.',
         ],
         artworkVariant: 'pdf-pages',
@@ -75,15 +97,15 @@ export default {
         faqs: [
           {
             question: 'Where do the page numbers appear on each page?',
-            answer: 'Numbers are placed horizontally at the bottom center of each page’s visible area, accounting for 90°, 180°, or 270° page rotation so every page reads upright.',
+            answer: 'Numbers print at the position you pick — top or bottom across the left, center, or right — offset from the edge by the margin you choose, and stay upright on pages rotated 90°, 180°, or 270°.',
           },
           {
             question: 'Can I start numbering from a number other than 1?',
             answer: 'Yes. Enter any starting integer from 1 through 999,999—useful when continuing pagination from an earlier volume or appendix.',
           },
           {
-            question: 'Will page numbers cover text or artwork at the bottom of a page?',
-            answer: 'Because numbers are stamped directly onto the bottom-center margin of existing pages, ensure your layout leaves a small bottom margin so existing footers aren’t overlapped.',
+            question: 'Will page numbers cover text or artwork at the edge of a page?',
+            answer: 'Numbers print over the original page content, so leave a clear margin or pick a corner spot. The live preview shows the pending numeral exactly where it will print, and a generous margin keeps clear of busy footers.',
           },
           {
             question: 'Do bookmarks, form fields, and digital signatures remain intact?',

@@ -45,6 +45,16 @@ const describedBy = copy.hint ? `${id}-hint ${id}-error` : `${id}-error`;
       {field.values.map((value) => <option value={value} selected={value === field.initial}>{copy.choices?.[value]}</option>)}
     </select>
   )}
+  {field.kind === 'radio' && (
+    <div class="radio-grid" role="radiogroup" aria-label={copy.label}>
+      {field.values.map((value) => (
+        <label class="radio-cell">
+          <input type="radio" name={field.id} value={value} checked={value === field.initial} aria-describedby={describedBy} />
+          <span>{copy.choices?.[value] ?? value}</span>
+        </label>
+      ))}
+    </div>
+  )}
   {copy.hint && <div id={`${id}-hint`} class="hint">{copy.hint}</div>}
   <p id={`${id}-error`} data-option-error class="error" hidden></p>
 </div>
@@ -62,6 +72,7 @@ const describedBy = copy.hint ? `${id}-hint ${id}-error` : `${id}-error`;
     color: var(--ink);
   }
   input[aria-invalid='true'] { border-color: var(--error); }
+  input:disabled, select:disabled { opacity: 0.55; }
   .password-wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; }
   .password-wrap input { border-inline-end: 0; }
   .password-toggle {
@@ -78,6 +89,31 @@ const describedBy = copy.hint ? `${id}-hint ${id}-error` : `${id}-error`;
     cursor: pointer;
   }
   .password-toggle:hover { border-color: var(--primary); color: var(--primary); }
+  .radio-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .radio-cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-block-size: var(--touch);
+    padding: 8px;
+    border: 1px solid var(--control);
+    background: var(--canvas);
+    color: var(--ink);
+    font-size: 0.875rem;
+    cursor: pointer;
+  }
+  .radio-cell:has(input:checked) {
+    border-color: var(--primary);
+    background: var(--primary-tint, #d9e8fc);
+    font-weight: 500;
+  }
+  .radio-cell:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .radio-cell input { inline-size: 18px; block-size: 18px; margin: 0; accent-color: var(--primary); }
   .check { display: flex; align-items: center; gap: 8px; min-block-size: var(--touch); cursor: pointer; }
   .check input { inline-size: 20px; block-size: 20px; margin: 0; }
   .hint { font-size: 0.875rem; color: var(--muted); }

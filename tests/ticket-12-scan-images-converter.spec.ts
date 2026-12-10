@@ -93,7 +93,7 @@ test('converter image panel offers orientation and margins with continue links',
   const result = await download(page, page.getByRole('link', { name: /Download converted file/ }));
   expect(result.name).toBe('import.pdf');
   expect(result.bytes.subarray(0, 5).toString()).toBe('%PDF-');
-  await expect(page.locator('[data-continue]')).toContainText('Compress PDF');
+  await expect(page.locator('[data-result-continue]')).toContainText('Compress PDF');
 });
 
 test('converter document note no longer promises searchable OCR', async ({ page }) => {

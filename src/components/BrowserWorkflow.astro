@@ -89,6 +89,19 @@ const config = {
                     <div class="settings-grid">
                       {fields.map((field) => <ToolField field={field} copy={copy.fields![field.id]} />)}
                     </div>
+                    {tool.slug === 'watermark-pdf' && (
+                      <div class="stamp-extras">
+                        <p class="stamp-counter" data-stamp-counter aria-live="polite">0 / 80</p>
+                        <p class="stamp-note">Preview shows placement. The saved stamp is a centred diagonal mark in translucent grey, auto-sized to fit each page.</p>
+                        <p class="stamp-note" data-stamp-scope hidden></p>
+                      </div>
+                    )}
+                    {tool.slug === 'number-pdf-pages' && (
+                      <div class="stamp-extras">
+                        <p class="stamp-note">Preview shows the pending numeral exactly where it will print.</p>
+                        <p class="visually-hidden" data-number-live aria-live="polite"></p>
+                      </div>
+                    )}
                   </fieldset>
                 )}
                 {tool.imagePreview && <ImagePreview variant={tool.imagePreview} locale={locale} />}
@@ -230,8 +243,13 @@ const config = {
   import { attachBrowserWorkflow } from '../tools/browser-workflow';
   import { attachConverterWorkspace } from '../tools/converter-workspace';
   import { attachGenericWorkspace } from '../tools/tool-workspace';
+  import { attachStampPreview } from '../tools/pdf/stamp-preview';
   document.querySelectorAll<HTMLFormElement>('form[data-browser-tool]').forEach((form) => {
     attachBrowserWorkflow(form);
+    const slug = (JSON.parse(form.dataset.browserTool!) as { slug: string }).slug;
+    if (slug === 'number-pdf-pages' || slug === 'watermark-pdf') {
+      attachStampPreview(form, slug);
+    }
     if (form.hasAttribute('data-converter-workspace')) attachConverterWorkspace(form);
     else attachGenericWorkspace(form);
   });
@@ -275,6 +293,9 @@ const config = {
   }
   .settings { padding-block-start: 4px; }
   .settings-grid { display: grid; gap: 16px; }
+  .stamp-extras { display: grid; gap: 8px; margin-block-start: 12px; }
+  .stamp-counter { font-size: 0.875rem; color: var(--muted); font-variant-numeric: tabular-nums; margin: 0; }
+  .stamp-note { font-size: 0.875rem; color: var(--text); margin: 0; }
   .workspace-meta { padding: 20px; display: grid; gap: 16px; border-block-start: 1px solid var(--line); background: var(--canvas-softer); }
   .local-note { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; color: var(--ink); font-weight: 500; }
   .local-note svg { color: var(--primary); }

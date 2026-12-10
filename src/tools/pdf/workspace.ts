@@ -2,6 +2,7 @@ import { fileSize, messages, type Locale } from '../../i18n';
 import { canShareResult, openShareResult } from '../../sharing/share-client';
 import { ToolError, type ToolResult } from '../types';
 import { createZipArchive, zipFilename } from '../zip';
+import { continueHref, continueTargetsFor } from '../continue-links';
 import { fileStem, summarizeResults } from '../result-summary';
 import { pdfLimits } from './limits';
 import type { LocalPdf } from './local-pdf';
@@ -74,11 +75,13 @@ export function attachPdfWorkspace(root: HTMLElement) {
   startOver.className = 'button secondary';
   startOver.textContent = toolText.startOver;
   resetRow.append(startOver);
+  const continueNav = document.createElement('nav');
+  continueNav.className = 'pdf-result-continue';
+  continueNav.setAttribute('data-result-continue', '');
+  continueNav.setAttribute('aria-label', toolText.continueHeading);
+  continueNav.hidden = true;
+  results.append(continueNav);
   results.append(resetRow);
-  const continueRow = document.createElement('p');
-  continueRow.className = 'pdf-result-continue';
-  continueRow.hidden = true;
-  results.append(continueRow);
   let resultsReady = false;
   let lastArtifacts: ToolResult[] = [];
   const original = root.querySelector<HTMLAnchorElement>('[data-original]');
@@ -142,8 +145,8 @@ export function attachPdfWorkspace(root: HTMLElement) {
     urls.clear();
     downloads.replaceChildren();
     root.querySelector('[data-crop-applied]')?.remove();
-    continueRow.replaceChildren();
-    continueRow.hidden = true;
+    continueNav.replaceChildren();
+    continueNav.hidden = true;
     results.hidden = true;
     summary.hidden = true;
     zipRow.hidden = true;
@@ -153,13 +156,16 @@ export function attachPdfWorkspace(root: HTMLElement) {
     run.removeAttribute('data-converted');
   }
 
+  /**
+   * Ticket-12 continue targets for the scan/images workspaces, rendered in
+   * the shared result nav. Scan chains into OCR (the searchable-text path)
+   * plus border/rotation/compression follow-ups; multi-photo PDFs chain
+   * into merge/compress/reorder. Plain navigation, no blob handoff.
+   */
   function renderContinueLinks() {
-    continueRow.replaceChildren();
-    if (mode !== 'images' && mode !== 'scan') {
-      continueRow.hidden = true;
-      return;
-    }
-    const base = window.location.pathname.includes('/app/') ? '/app/' : '/pdf-tools/';
+    continueNav.replaceChildren();
+    const isApp = window.location.pathname.startsWith('/app/') || document.body.classList.contains('app-shell');
+    const base = isApp ? '/app/' : '/pdf-tools/';
     const links: Array<[string, string]> = mode === 'scan'
       ? [
         ['Make searchable (OCR)', `${base}pdf-ocr/`],
@@ -172,19 +178,25 @@ export function attachPdfWorkspace(root: HTMLElement) {
         ['Compress PDF', `${base}compress-pdf/`],
         ['Reorder pages', `${base}organize-pdf/`],
       ];
-    const lead = document.createElement('span');
-    lead.textContent = mode === 'scan'
-      ? 'Need searchable text or tighter borders? Continue with the finished scan next: '
-      : 'Need to combine or shrink this PDF? Merge, compress, or reorder it next: ';
-    continueRow.append(lead);
-    for (const [index, [label, href]] of links.entries()) {
-      if (index > 0) continueRow.append(document.createTextNode(' · '));
+    const heading = document.createElement('p');
+    heading.className = 'pdf-result-continue-heading';
+    heading.textContent = mode === 'scan'
+      ? 'Need searchable text or tighter borders? Continue with the finished scan next:'
+      : 'Need to combine or shrink this PDF? Merge, compress, or reorder it next:';
+    const list = document.createElement('ul');
+    list.className = 'pdf-result-continue-list';
+    for (const [label, href] of links) {
+      const item = document.createElement('li');
       const link = document.createElement('a');
+      link.className = 'button secondary';
       link.href = href;
       link.textContent = label;
-      continueRow.append(link);
+      link.setAttribute('aria-label', toolText.continueIn(label));
+      item.append(link);
+      list.append(item);
     }
-    continueRow.hidden = false;
+    continueNav.append(heading, list);
+    continueNav.hidden = false;
   }
 
   function showResults(artifacts: readonly ToolResult[]) {
@@ -218,7 +230,29 @@ export function attachPdfWorkspace(root: HTMLElement) {
       lastArtifacts.map(({ blob, filename }) => ({ name: filename, size: blob.size })),
     );
     summary.hidden = false;
-    renderContinueLinks();
+    if (mode === 'images' || mode === 'scan') {
+      renderContinueLinks();
+    } else {
+      const isApp = window.location.pathname.startsWith('/app/') || document.body.classList.contains('app-shell');
+      continueNav.replaceChildren();
+      const heading = document.createElement('p');
+      heading.className = 'pdf-result-continue-heading';
+      heading.textContent = toolText.continueHeading;
+      const links = document.createElement('ul');
+      links.className = 'pdf-result-continue-list';
+      for (const target of continueTargetsFor(lastArtifacts)) {
+        const item = document.createElement('li');
+        const link = document.createElement('a');
+        link.className = 'button secondary';
+        link.href = continueHref(target, isApp);
+        link.textContent = target.label;
+        link.setAttribute('aria-label', toolText.continueIn(target.label));
+        item.append(link);
+        links.append(item);
+      }
+      continueNav.append(heading, links);
+      continueNav.hidden = false;
+    }
     if (lastArtifacts.length > 1) {
       zipButton.onclick = () => void (async () => {
         zipButton.disabled = true;

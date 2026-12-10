@@ -80,6 +80,7 @@ export type ToolField = FieldBase & (
   | { kind: 'text' | 'password'; initial?: string; required?: boolean; maxLength?: number }
   | { kind: 'number'; initial?: number; required?: boolean; min?: number; max?: number; step?: number | 'any' }
   | { kind: 'select'; initial: string; values: readonly string[] }
+  | { kind: 'radio'; initial: string; values: readonly string[] }
   | { kind: 'checkbox'; initial?: boolean }
 );
 

@@ -1,6 +1,6 @@
 # 07. Number Pages placement and Watermark preview
 
-Status: ready-for-agent
+Status: resolved
 Blocked-by: 05-result-zip-summary-startover.md
 
 Number PDF Pages: six-position grid, margin offset, live first-page preview. Watermark PDF: live translucent preview tracking page/zoom, stated appearance, character counter + inline validation, all-pages scope line. Audits: number-pdf-pages, watermark-pdf. Spec: Phase 2.
