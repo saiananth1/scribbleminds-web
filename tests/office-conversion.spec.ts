@@ -220,6 +220,30 @@ test('office-jobs API validates input and job states', async ({ page }) => {
     data: { id: queuedId },
   });
   expect(retryQueued.status()).toBe(409);
+  // Leave no abandoned job behind: poll it to its terminal state.
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    await page.waitForTimeout(500);
+    const poll = await page.request.get(`/api/office-jobs/?id=${queuedId}`);
+    const state = (await poll.json()) as { status: string };
+    if (state.status === 'failed' || state.status === 'succeeded') break;
+  }
+
+  // Spending/parallelism guard: with OFFICE_MAX_CONCURRENT=2, two open jobs
+  // make a third fail fast with 503 instead of queueing unbounded work.
+  const first = await postDocument('one.pdf', 'application/pdf', pdfBytes);
+  expect(first.status()).toBe(202);
+  const second = await postDocument('two.pdf', 'application/pdf', pdfBytes);
+  expect(second.status()).toBe(202);
+  const busy = await postDocument('three.pdf', 'application/pdf', pdfBytes);
+  expect(busy.status()).toBe(503);
+  for (const openId of [(await first.json() as { id: string }).id, (await second.json() as { id: string }).id]) {
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      await page.waitForTimeout(500);
+      const poll = await page.request.get(`/api/office-jobs/?id=${openId}`);
+      const state = (await poll.json()) as { status: string };
+      if (state.status === 'failed' || state.status === 'succeeded') break;
+    }
+  }
 });
 
 test('a keyboard-only guest converts Word to PDF at 320px width', async ({ page }) => {
