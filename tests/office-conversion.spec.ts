@@ -129,7 +129,6 @@ test('pdf-to-word discloses the upload and fails honestly without a provider', a
   });
   const response = await page.goto('/pdf-tools/pdf-to-word/');
   expect(response?.status()).toBe(200);
-  const disclosure = page.locator('[data-pdf-to-word-workspace] [data-disclosure]');
   await expect(page.locator('[data-pdf-to-word-workspace]')).toBeHidden();
 
   const pdfBytes = await makePdfBytes(['Café summary line for the word export check.']);

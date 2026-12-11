@@ -13,6 +13,7 @@ const targetPalette = {
   avif: '#4F46E5',
   gif: '#C2410C',
   tiff: '#7C3AED',
+  word: '#2B579A',
 };
 
 const sourcePalette = {
@@ -35,6 +36,8 @@ const sourcePalette = {
   txt: '#334155',
   csv: '#047857',
   html: '#C2410C',
+  word: '#2B579A',
+  odt: '#3A7CA5',
 };
 
 function labelFontSize(text) {

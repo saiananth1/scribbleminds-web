@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
-import { officePollStartMs, officeServerBytes } from '../../tools/office/limits';
-import { InputError, json, privateResponse } from '../../sharing/server/http';
-import { JobInputError, createJob, pollJob } from '../../office/server/jobs';
+import { officePollStartMs, officeServerBytes } from '../../../tools/office/limits';
+import { InputError, json, privateResponse } from '../../../sharing/server/http';
+import { JobInputError, createJob, pollJob } from '../../../office/server/jobs';
 
 export const prerender = false;
 
