@@ -105,6 +105,71 @@ and the caveats implementers must respect.
   disclaimed; phone memory unmeasured (disclosed 1.3 GB); veraPDF deferred
   to ticket 13; no accounts or payments created.
 
+## Ticket-11 verification (2026-12-11, this worktree)
+
+- `npm run check`: 0 errors (astro + tests tsc). `npm run build`: complete,
+  office engine copied to `dist/client/office-wasm/`, 6 new tool icons in
+  `dist/client/icons/tools/`.
+- New suite `tests/office-suite.spec.ts`: 20 tests (10 per project) on
+  desktop-chromium and mobile-webkit against dedicated dev servers —
+  browser Excel/PowerPoint/ODS/ODP conversions with independent pdf.js text
+  verification and zero `/api/` traffic; wrong-type/oversize rejection with
+  no POST; server lifecycle per direction (accept -> enqueue -> poll ->
+  honest unconfigured terminal, no download); direction validation
+  (unknown direction 400, omitted direction defaults to pdf-to-word); Retry
+  requeues failed jobs; keyboard-only Excel flow at 320px. The 2
+  provider-live tests per project verify editable downloads through the
+  managed-provider adapter against the local test stub
+  (`tests/helpers/stub-office-provider.mjs`, hand-built OOXML): the xlsx
+  download parses as a ZIP whose sheet XML carries the editable cell and
+  whose workbook XML carries the `_xlnm.Print_Area` defined name; the pptx
+  slide XML carries the editable shape; both arrive with the correct OOXML
+  MIME types. They run only with `OFFICE_LIVE_PROVIDER=1` against a
+  stub-backed server and skip otherwise — never fake output.
+- Prod build verified on the standalone Node server: all 6 browser/server
+  tool pages return COOP/COEP on GET, engine/worker assets serve, API
+  lifecycle works per direction.
+- Fixes found by the new tests: the Ticket 10 `downloadUrl` missed the
+  `trailingSlash: 'always'` slash (`/api/office-jobs/download?id=` 404'd in
+  dev and prod; now `/api/office-jobs/download/?id=`), and 6 tool icons were
+  missing (generated via `scripts/generate-tool-icons.mjs`, which now takes
+  an optional slug filter and carries Excel/PPT/ODS/ODP palette entries plus
+  `powerpoint-to-pdf`/`pdf-to-powerpoint` custom entries using the `PPT`
+  label — `POWERPOINT` overflows the pair-icon box).
+- Honest limits carried over: unconfigured provider = explicit error, never
+  fake output; upload kept temporarily for retry (24 h cron expiry); CJK
+  openly disclaimed; phone memory unmeasured (disclosed 1.3 GB); veraPDF
+  deferred to ticket 13; no accounts or payments created.
+
+## Ticket-11 implementation (this worktree)
+
+- `excel-to-pdf` (.xlsx), `powerpoint-to-pdf` (.pptx), `ods-to-pdf`, and
+  `odp-to-pdf`: browser workflow, LO-WASM via the Ticket 10
+  `src/tools/office/convert-office.ts` (extended `OfficeInput`), served from
+  `/office-wasm/` + `/office-dist/` by `officeAssets()`. New pages (plus
+  their `/app/` twins) are SSR (`prerender = false`, explicit routes) so
+  `src/middleware.ts` keeps their cross-origin isolation headers. Caps:
+  1 file, 10 MB. Print areas are honored (verified: the fixture's A1:C4
+  area renders on one page); content outside a print area is excluded;
+  speaker notes are not exported (disclosed).
+- `pdf-to-excel` (.xlsx) and `pdf-to-powerpoint` (.pptx): custom server
+  workspaces sharing one parameterized driver
+  (`office-export-workspace.ts`; `pdf-to-word-workspace.ts` is now a thin
+  word-configured wrapper with unchanged behavior). Job lifecycle at
+  `/api/office-jobs` (+ `/retry`, `/download`) is direction-aware
+  (`direction` form field, default `pdf-to-word`; unknown direction 400):
+  same caps (10 MB file, 10/day/IP, 2 concurrent, 500/month), lease 110 s,
+  3 attempts, per-direction provider output token, result extension, MIME,
+  and honest messages. Failed jobs stay retryable with the upload kept
+  temporarily; final failures and successes delete the upload promptly, and
+  `scripts/cleanup-office-jobs.mjs` crons temp files.
+- Evidence: `tests/office-suite.spec.ts` (browser conversions with
+  independent pdf.js text verification — formula results, multi-sheet/slide
+  output, print-area paging — server lifecycle per direction incl. retry,
+  disclosed-upload-only-after-action, wrong-type/oversize rejection,
+  keyboard + 320 px + no-unintended-upload, stub-backed editable-download
+  verification).
+
 ## Ticket-10 implementation (this worktree)
 
 - `word-to-pdf`, `odt-to-pdf`: browser workflow, LO-WASM via

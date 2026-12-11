@@ -1,0 +1,105 @@
+---
+import Icon from '../../../components/Icon.astro';
+import type { Locale } from '../../../i18n';
+import type { CustomTool } from '../../types';
+
+interface Props { tool: CustomTool; locale: Locale }
+const { tool } = Astro.props;
+const copy = tool.copy.en;
+---
+<section class="workflow tool-hero-shell" aria-label={copy.title} data-pdf-to-powerpoint data-locale="en">
+  <div class="hero-controls">
+    <div class="file-group">
+      <div class="tool-hero-drop" data-drop>
+        <div class="hero-drop-icon" aria-hidden="true">
+          <Icon name="pdf" size={64} />
+        </div>
+        <div class="pick-actions">
+          <input type="file" accept=".pdf,application/pdf" data-picker hidden />
+          <button class="button hero-choose" type="button" data-choose disabled>Choose PDF</button>
+        </div>
+        <span class="drag-hint">or drop a PDF here</span>
+      </div>
+      <p class="tool-hero-formats">PDF (.pdf) · 1 file · 10 MB per file</p>
+      <p class="group-error" role="alert" data-pick-error></p>
+    </div>
+  </div>
+  <slot name="after-hero" />
+  <div class="converter-workspace" data-workspace hidden data-pdf-to-powerpoint-workspace>
+    <div class="converter-workspace-grid">
+      <div class="converter-panel">
+        <h2 data-title tabindex="-1"><Icon name="pdf" size={28} /> Export to editable PowerPoint</h2>
+        <p class="converter-panel-note" data-disclosure>
+          This step uploads your file to Scribbleminds for conversion. Uploads are kept
+          temporarily while the job runs and are deleted automatically afterwards —
+          nothing leaves your device until you choose Upload and convert.
+        </p>
+        <p class="converter-panel-note" data-selection></p>
+        <div class="converter-panel-actions">
+          <button class="button" type="button" data-upload>Upload and convert</button>
+          <button class="button secondary" type="button" data-retry hidden>Retry conversion</button>
+          <button class="button secondary" type="button" data-replace>Choose another PDF</button>
+        </div>
+        <p class="status" data-status role="status" aria-atomic="true"></p>
+        <div class="form-error" data-error-summary hidden tabindex="-1">
+          <p data-error role="alert"></p>
+        </div>
+        <section class="results" data-result hidden>
+          <h3>Result</h3>
+          <p data-result-note></p>
+          <p><a class="button" data-download>Download PowerPoint file</a></p>
+        </section>
+        <details>
+          <summary>Server processing and limits</summary>
+          <p>{copy.processingNote}</p>
+          <ul>{copy.limitations.map((limit) => <li>{limit}</li>)}</ul>
+        </details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { attachOfficeExport } from '../../office/office-export-workspace';
+  for (const root of document.querySelectorAll<HTMLElement>('[data-pdf-to-powerpoint]')) {
+    attachOfficeExport(root, {
+      kindLabel: 'PowerPoint',
+      extension: '.pptx',
+      readyNote: 'Your editable PowerPoint file is ready to download.',
+      direction: 'pdf-to-powerpoint',
+    });
+  }
+</script>
+
+<style>
+  .hero-controls { display: grid; gap: 0; min-inline-size: 0; }
+  .group-error:empty { margin: 0; }
+  .group-error:not(:empty) {
+    color: var(--error);
+    background: var(--error-surface);
+    padding: 10px 20px;
+    border: 1px solid var(--line);
+    margin-block-start: 8px;
+  }
+  .converter-panel { display: grid; gap: 12px; align-content: start; }
+  .converter-panel h2 { display: flex; align-items: center; gap: 8px; margin: 0; }
+  .converter-panel-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .status:not(:empty) { font-weight: 500; }
+  .status:empty { margin: 0; }
+  .form-error:not([hidden]) {
+    border-inline-start: 3px solid var(--error);
+    background: var(--error-surface);
+    padding: 12px;
+    color: var(--error);
+  }
+  .results:not([hidden]) {
+    display: grid;
+    gap: 8px;
+    border: 1px solid var(--line);
+    padding: 16px 20px;
+    background: var(--canvas);
+  }
+  .results h3 { margin: 0; }
+  .results p { margin: 0; }
+  [hidden] { display: none !important; }
+</style>

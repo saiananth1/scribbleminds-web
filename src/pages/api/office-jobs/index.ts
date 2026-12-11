@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { officePollStartMs, officeServerBytes } from '../../../tools/office/limits';
 import { InputError, json, privateResponse } from '../../../sharing/server/http';
-import { JobInputError, createJob, pollJob } from '../../../office/server/jobs';
+import { JobInputError, createJob, parseDirection, pollJob } from '../../../office/server/jobs';
 import { requireSameOrigin } from '../../../office/server/origin';
 
 export const prerender = false;
@@ -52,11 +52,12 @@ const create: APIRoute = async ({ request, clientAddress }) => {
   const data = await readUpload(request);
   const file = data.get('document');
   if (!(file instanceof File)) throw new JobInputError('Choose a PDF file to continue.');
+  const direction = data.get('direction');
   const job = await createJob(clientAddress, {
     filename: file.name,
     bytes: new Uint8Array(await file.arrayBuffer()),
-  });
-  return json({ id: job.id, status: job.status, pollAfterMs: officePollStartMs }, 202);
+  }, direction === null ? 'pdf-to-word' : parseDirection(direction));
+  return json({ id: job.id, status: job.status, direction: job.direction, pollAfterMs: officePollStartMs }, 202);
 };
 
 const poll: APIRoute = async ({ url }) => {
@@ -66,11 +67,12 @@ const poll: APIRoute = async ({ url }) => {
   return json({
     id: job.id,
     status: job.status,
+    direction: job.direction,
     ...(job.code ? { code: job.code } : {}),
     ...(job.message ? { message: job.message } : {}),
     ...(job.retryable !== undefined ? { retryable: job.retryable } : {}),
     ...(job.uploadDeleted ? { uploadDeleted: true } : {}),
-    ...(job.status === 'succeeded' ? { downloadUrl: `/api/office-jobs/download?id=${job.id}` } : {}),
+    ...(job.status === 'succeeded' ? { downloadUrl: `/api/office-jobs/download/?id=${job.id}` } : {}),
     ...(job.status === 'queued' || job.status === 'processing' ? { pollAfterMs: officePollStartMs } : {}),
   });
 };

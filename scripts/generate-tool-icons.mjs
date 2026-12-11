@@ -14,6 +14,8 @@ const targetPalette = {
   gif: '#C2410C',
   tiff: '#7C3AED',
   word: '#2B579A',
+  excel: '#217346',
+  ppt: '#D24726',
 };
 
 const sourcePalette = {
@@ -38,6 +40,10 @@ const sourcePalette = {
   html: '#C2410C',
   word: '#2B579A',
   odt: '#3A7CA5',
+  ods: '#3A7CA5',
+  odp: '#D24726',
+  excel: '#217346',
+  ppt: '#D24726',
 };
 
 function labelFontSize(text) {
@@ -245,9 +251,14 @@ const customIcons = {
     <circle cx="25" cy="20" r="3" fill="#FFFFFF"/>
     <circle cx="17" cy="27" r="3" fill="#AAE6F0"/>
   `),
+  // 'POWERPOINT' (10 chars) overflows the pair-icon label box, so the deck
+  // tools use the 'PPT' family shorthand at the pair template's 7.2px size.
+  'powerpoint-to-pdf': pairIcon('ppt', 'pdf'),
+  'pdf-to-powerpoint': pairIcon('pdf', 'ppt'),
 };
 
-const slugs = readdirSync(defsDir).sort();
+const only = new Set(process.argv.slice(2));
+const slugs = readdirSync(defsDir).sort().filter((slug) => only.size === 0 || only.has(slug));
 let count = 0;
 
 for (const slug of slugs) {

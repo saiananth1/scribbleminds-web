@@ -6,13 +6,17 @@ import {
 } from '@matbee/libreoffice-converter/browser';
 import { ToolError, type ToolJob } from '../types';
 
-export type OfficeInput = 'doc' | 'docx' | 'odt';
+export type OfficeInput = 'doc' | 'docx' | 'xlsx' | 'pptx' | 'odt' | 'ods' | 'odp';
 
 const inputFor = (name: string): OfficeInput | undefined => {
   const lower = name.toLowerCase();
   if (lower.endsWith('.doc')) return 'doc';
   if (lower.endsWith('.docx')) return 'docx';
+  if (lower.endsWith('.xlsx')) return 'xlsx';
+  if (lower.endsWith('.pptx')) return 'pptx';
   if (lower.endsWith('.odt')) return 'odt';
+  if (lower.endsWith('.ods')) return 'ods';
+  if (lower.endsWith('.odp')) return 'odp';
   return undefined;
 };
 

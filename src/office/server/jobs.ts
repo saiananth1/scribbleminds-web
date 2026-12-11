@@ -13,9 +13,59 @@ import {
 
 export type JobStatus = 'queued' | 'processing' | 'failed' | 'succeeded';
 
+/** Server export directions. Ticket 10 shipped pdf-to-word; ticket 11 adds
+ * Excel and PowerPoint on the same accept -> enqueue -> poll infrastructure. */
+export type OfficeDirection = 'pdf-to-word' | 'pdf-to-excel' | 'pdf-to-powerpoint';
+
+const officeDirections: readonly OfficeDirection[] = ['pdf-to-word', 'pdf-to-excel', 'pdf-to-powerpoint'];
+
+export function parseDirection(value: unknown): OfficeDirection {
+  if (typeof value === 'string' && (officeDirections as readonly string[]).includes(value)) {
+    return value as OfficeDirection;
+  }
+  throw new JobInputError('Unknown conversion direction. Choose Word, Excel, or PowerPoint export.');
+}
+
+interface DirectionConfig {
+  /** Managed-provider output token sent as the `output` form field. */
+  output: 'docx' | 'xlsx' | 'pptx';
+  ext: '.docx' | '.xlsx' | '.pptx';
+  mime: string;
+  label: 'Word' | 'Excel' | 'PowerPoint';
+  unconfigured: string;
+  ready: string;
+}
+
+export const directionConfigs: Record<OfficeDirection, DirectionConfig> = {
+  'pdf-to-word': {
+    output: 'docx',
+    ext: '.docx',
+    mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    label: 'Word',
+    unconfigured: 'PDF to Word conversion is not configured on this server yet. Your upload is kept temporarily so you can retry later, and no file was produced.',
+    ready: 'Your editable Word file is ready to download.',
+  },
+  'pdf-to-excel': {
+    output: 'xlsx',
+    ext: '.xlsx',
+    mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    label: 'Excel',
+    unconfigured: 'PDF to Excel conversion is not configured on this server yet. Your upload is kept temporarily so you can retry later, and no file was produced.',
+    ready: 'Your editable Excel file is ready to download.',
+  },
+  'pdf-to-powerpoint': {
+    output: 'pptx',
+    ext: '.pptx',
+    mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    label: 'PowerPoint',
+    unconfigured: 'PDF to PowerPoint conversion is not configured on this server yet. Your upload is kept temporarily so you can retry later, and no file was produced.',
+    ready: 'Your editable PowerPoint file is ready to download.',
+  },
+};
+
 export interface JobState {
   id: string;
-  direction: 'pdf-to-word';
+  direction: OfficeDirection;
   status: JobStatus;
   filename: string;
   size: number;
@@ -68,7 +118,8 @@ async function ensureRoot() {
 
 const metaPath = (root: string, id: string) => join(root, `${id}.json`);
 const uploadPath = (root: string, id: string) => join(root, `${id}.upload.pdf`);
-const resultPath = (root: string, id: string) => join(root, `${id}.result.docx`);
+const resultPath = (root: string, id: string, direction: OfficeDirection) =>
+  join(root, `${id}.result${directionConfigs[direction].ext}`);
 
 export function validId(id: string) {
   return /^[0-9a-f]{24}$/.test(id);
@@ -85,7 +136,8 @@ export async function readJob(id: string): Promise<JobState | undefined> {
   try {
     const raw = await readFile(metaPath(await ensureRoot(), id), 'utf8');
     const job = JSON.parse(raw) as JobState;
-    if (job.id !== id || (job.status !== 'queued' && job.status !== 'processing'
+    if (job.id !== id || !(officeDirections as readonly string[]).includes(job.direction)
+      || (job.status !== 'queued' && job.status !== 'processing'
       && job.status !== 'failed' && job.status !== 'succeeded')) return undefined;
     return job;
   } catch {
@@ -126,7 +178,7 @@ export interface NewUpload { filename: string; bytes: Uint8Array }
 export function validateUpload(upload: NewUpload): void {
   const name = upload.filename.toLowerCase();
   if (!name.endsWith('.pdf')) {
-    throw new JobInputError('Only PDF files (.pdf) are accepted for Word export.');
+    throw new JobInputError('Only PDF files (.pdf) are accepted for Office export.');
   }
   if (upload.bytes.length === 0) throw new JobInputError('The file is empty. Choose a file that contains data.');
   if (upload.bytes.length > officeServerBytes) {
@@ -136,7 +188,7 @@ export function validateUpload(upload: NewUpload): void {
   if (magic !== '%PDF-') throw new JobInputError('This file is not a valid PDF. Choose an unlocked .pdf file.');
 }
 
-export async function createJob(ip: string, upload: NewUpload): Promise<JobState> {
+export async function createJob(ip: string, upload: NewUpload, direction: OfficeDirection = 'pdf-to-word'): Promise<JobState> {
   validateUpload(upload);
   const root = await ensureRoot();
   const counts = await monthlyCount(root);
@@ -155,7 +207,7 @@ export async function createJob(ip: string, upload: NewUpload): Promise<JobState
   const id = randomBytes(12).toString('hex');
   const now = Date.now();
   const job: JobState = {
-    id, direction: 'pdf-to-word', status: 'queued',
+    id, direction, status: 'queued',
     filename: upload.filename, size: upload.bytes.length,
     createdAt: now, updatedAt: now, attempts: 0, leaseExpiresAt: null,
   };
@@ -184,21 +236,24 @@ export interface ProviderOutcome {
 }
 
 /**
- * Managed-provider adapter for PDF->editable DOCX. Rebuilding editable
+ * Managed-provider adapter for PDF->editable Office. Rebuilding editable
  * structure from a PDF needs a conversion service; there is no browser engine
  * that meets the editable-elements bar, so this adapter is the only path.
+ * Ticket 11 extends the Ticket 10 Word adapter with Excel (xlsx) and
+ * PowerPoint (pptx) outputs on the same honest-failure contract.
  *
  * Honesty rules: without OFFICE_CONVERT_API_KEY the job fails with an
  * explicit unconfigured error and the upload is deleted. Output is only ever
- * produced from a real provider response (valid DOCX magic); nothing is
+ * produced from a real provider response (valid OOXML magic); nothing is
  * synthesized, and no accounts or payments are created here.
  */
-export async function convertWithProvider(bytes: Uint8Array, filename: string, signal: AbortSignal): Promise<ProviderOutcome> {
+export async function convertWithProvider(bytes: Uint8Array, filename: string, direction: OfficeDirection, signal: AbortSignal): Promise<ProviderOutcome> {
+  const config = directionConfigs[direction];
   const apiKey = process.env.OFFICE_CONVERT_API_KEY;
   if (!apiKey) {
     return {
       ok: false, code: 'provider-unconfigured', retryable: true,
-      message: 'PDF to Word conversion is not configured on this server yet. Your upload is kept temporarily so you can retry later, and no file was produced.',
+      message: config.unconfigured,
     };
   }
   const endpoint = process.env.OFFICE_PROVIDER_URL;
@@ -211,7 +266,7 @@ export async function convertWithProvider(bytes: Uint8Array, filename: string, s
   const timeoutMs = numberEnv('OFFICE_CONVERT_TIMEOUT_MS', 100_000);
   const body = new FormData();
   body.append('file', new Blob([Uint8Array.from(bytes).buffer], { type: 'application/pdf' }), filename);
-  body.append('output', 'docx');
+  body.append('output', config.output);
   let response: Response;
   try {
     response = await fetch(endpoint, {
@@ -235,7 +290,7 @@ export async function convertWithProvider(bytes: Uint8Array, filename: string, s
   if (data.length < 4 || data[0] !== 0x50 || data[1] !== 0x4b || data[2] !== 0x03 || data[3] !== 0x04) {
     return { ok: false, code: 'provider-invalid', retryable: true, message: 'The conversion provider returned an invalid file. You can retry this job.' };
   }
-  return { ok: true, code: 'converted', message: 'Converted.', retryable: false, data, filename: filename.replace(/\.pdf$/i, '') + '.docx' };
+  return { ok: true, code: 'converted', message: 'Converted.', retryable: false, data, filename: filename.replace(/\.pdf$/i, '') + config.ext };
 }
 
 async function settle(jobId: string, lease: number, signal: AbortSignal) {
@@ -252,7 +307,7 @@ async function settle(jobId: string, lease: number, signal: AbortSignal) {
     }
     return;
   }
-  const outcome = await convertWithProvider(upload, job.filename, signal).catch((error: unknown) => {
+  const outcome = await convertWithProvider(upload, job.filename, job.direction, signal).catch((error: unknown) => {
     if (signal.aborted) return undefined;
     throw error;
   });
@@ -260,12 +315,12 @@ async function settle(jobId: string, lease: number, signal: AbortSignal) {
   const current = await readJob(jobId);
   if (!current || current.status !== 'processing' || current.leaseExpiresAt !== lease) return;
   if (outcome.ok && outcome.data) {
-    await writeFile(resultPath(root, jobId), outcome.data, { mode: 0o600 });
+    await writeFile(resultPath(root, jobId, job.direction), outcome.data, { mode: 0o600 });
     await rm(uploadPath(root, jobId), { force: true });
     await saveJob(root, {
       ...current, status: 'succeeded', updatedAt: Date.now(),
-      resultFilename: outcome.filename ?? current.filename.replace(/\.pdf$/i, '') + '.docx',
-      uploadDeleted: true, message: 'Your editable Word file is ready to download.',
+      resultFilename: outcome.filename ?? current.filename.replace(/\.pdf$/i, '') + directionConfigs[job.direction].ext,
+      uploadDeleted: true, message: directionConfigs[job.direction].ready,
     });
     return;
   }
@@ -344,7 +399,7 @@ export async function readResult(id: string): Promise<{ filename: string; bytes:
   const job = await readJob(id);
   if (!job || job.status !== 'succeeded' || !job.resultFilename) return undefined;
   try {
-    return { filename: job.resultFilename, bytes: new Uint8Array(await readFile(resultPath(await ensureRoot(), id))) };
+    return { filename: job.resultFilename, bytes: new Uint8Array(await readFile(resultPath(await ensureRoot(), id, job.direction))) };
   } catch {
     return undefined;
   }
@@ -356,7 +411,11 @@ export async function deleteJobFiles(id: string) {
   const root = await ensureRoot();
   await rm(metaPath(root, id), { force: true });
   await rm(uploadPath(root, id), { force: true });
-  await rm(resultPath(root, id), { force: true });
+  // The direction is recorded in the meta file, which may already be gone;
+  // remove every known result name so no server direction leaks files.
+  for (const direction of officeDirections) {
+    await rm(resultPath(root, id, direction), { force: true });
+  }
 }
 
 export interface SweepResult { deleted: number; requeued: number }
