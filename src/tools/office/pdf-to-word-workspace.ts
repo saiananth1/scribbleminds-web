@@ -49,6 +49,7 @@ export function attachPdfToWord(root: HTMLElement) {
   function showError(message: string) {
     errorText.textContent = message;
     errorSummary.hidden = false;
+    errorSummary.focus();
   }
 
   function clearMessages() {
@@ -126,6 +127,7 @@ export function attachPdfToWord(root: HTMLElement) {
       result.hidden = false;
       retry.hidden = true;
       status.textContent = 'Conversion finished.';
+      download.focus();
       return;
     }
     retry.hidden = !(job.status === 'failed' && job.retryable);
