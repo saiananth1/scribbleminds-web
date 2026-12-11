@@ -258,11 +258,15 @@ test('office-jobs API validates input and job states', async ({ page }) => {
   }));
 });
 
-test('a keyboard-only guest converts Word to PDF at 320px width', async ({ page }) => {
+test('a keyboard-only guest converts Word to PDF at 320px width', async ({ page, browserName }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto('/pdf-tools/word-to-pdf/');
   await page.evaluate(() => document.fonts.ready.then(() => undefined).catch(() => undefined));
+  // Safari moves Tab through form controls only; Option+Tab reaches every
+  // control including buttons and links. Chromium reaches all with plain Tab.
+  const tabKey = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
+  const pressTab = () => page.keyboard.press(tabKey);
 
   // Tab from the top until the Word picker has focus, then open it via keyboard.
   // The picker starts disabled until the workflow script hydrates, so wait
@@ -271,7 +275,7 @@ test('a keyboard-only guest converts Word to PDF at 320px width', async ({ page 
   await expect(chooseButton).toBeEnabled();
   for (let tab = 0; tab < 60; tab += 1) {
     if (await chooseButton.evaluate((el) => el === document.activeElement)) break;
-    await page.keyboard.press('Tab');
+    await pressTab();
   }
   await expect(chooseButton).toBeFocused();
   let opened = false;
@@ -297,7 +301,7 @@ test('a keyboard-only guest converts Word to PDF at 320px width', async ({ page 
   const convertButton = page.getByRole('button', { name: 'Convert Word to PDF', exact: true });
   for (let tab = 0; tab < 60; tab += 1) {
     if (await convertButton.evaluate((el) => el === document.activeElement)) break;
-    await page.keyboard.press('Tab');
+    await pressTab();
   }
   await expect(convertButton).toBeFocused();
   await convertButton.press('Enter');
@@ -306,7 +310,7 @@ test('a keyboard-only guest converts Word to PDF at 320px width', async ({ page 
   await expect(downloadLink).toBeVisible({ timeout: 120_000 });
   for (let tab = 0; tab < 60; tab += 1) {
     if (await downloadLink.evaluate((el) => el === document.activeElement)) break;
-    await page.keyboard.press('Tab');
+    await pressTab();
   }
   await expect(downloadLink).toBeFocused();
   const downloading = page.waitForEvent('download');
