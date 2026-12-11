@@ -78,13 +78,47 @@ and the caveats implementers must respect.
    `.wasm`/`.data` fetches. Full desktop Chrome boots the classic path
    too; the Blob boot keeps every engine build working.
 
+## Ticket-10 verification (2026-12-11, this worktree)
+
+- `npm run check`: 0 errors (astro + tests tsc). `npm run build`: complete,
+  office engine copied to `dist/client/office-wasm/` (241 MB) + worker dist.
+- New suite `tests/office-conversion.spec.ts`: 14/14 pass on
+  desktop-chromium and mobile-webkit against a dev server on a dedicated
+  port — browser DOCX/ODT conversions with independent pdf.js text
+  verification and zero `/api/` traffic; wrong-type/oversize rejection with
+  no POST; server lifecycle (accept -> enqueue -> poll -> honest
+  unconfigured terminal, no download); Retry requeues a failed job;
+  API validation (400/413/404/409/503 paths); keyboard-only flow at 320px
+  (Option+Tab on WebKit, whose plain Tab skips buttons by platform design).
+- Related suites (catalog, document-conversions, ticket-12 scan/converter,
+  smallpdf layout): all pass — the pdf-converter copy update breaks nothing.
+- Stale-lease interruption -> retryable failure -> Retry -> requeue verified
+  against a dev server with short-lease env (separate run, curl).
+- Scheduled cleanup verified by running `scripts/cleanup-office-jobs.mjs`
+  against a scratch data dir (deleted the expired job, kept the fresh one).
+- Prod build verified on the standalone Node server: office pages return
+  COOP/COEP on GET, wasm/worker/dist serve, API lifecycle works with
+  browser-like headers; Astro's built-in cross-site POST check is off
+  because the Office API does its own Host-based same-origin validation.
+- Honest limits: unconfigured provider = explicit error, never fake output;
+  upload kept temporarily for retry (24 h cron expiry); CJK openly
+  disclaimed; phone memory unmeasured (disclosed 1.3 GB); veraPDF deferred
+  to ticket 13; no accounts or payments created.
+
 ## Ticket-10 implementation (this worktree)
 
 - `word-to-pdf`, `odt-to-pdf`: browser workflow, LO-WASM via
   `src/tools/office/convert-office.ts`, engine served from
-  `/office-wasm/` + `/office-dist/` by `officeAssets()` (dev + build),
-  cross-origin isolation headers for those pages in dev middleware and
-  `src/middleware.ts` (prod). Caps: 1 file, 10 MB.
+  `/office-wasm/` + `/office-dist/` by `officeAssets()` (dev + build).
+  These two pages (plus their `/app/` twins) are SSR (`prerender = false`,
+  explicit routes in `src/pages/pdf-tools/` and `src/pages/app/`) because
+  prerendered pages bypass Astro middleware in the built Node server and
+  would lose their cross-origin isolation headers; `src/middleware.ts` sets
+  COOP/COEP on them in dev and prod. Caps: 1 file, 10 MB.
+  Engine JS boots from Blob object URLs: classic `new Worker(url)` and
+  in-worker `importScripts(url)` are blocked under COEP in some Chromium
+  builds (notably headless shell) even for same-origin URLs, while Blob
+  workers boot fine — including Blob workers nested inside Blob workers.
 - `pdf-to-word`: custom server workspace (`Upload and convert` only uploads
   on explicit action), job lifecycle at `/api/office-jobs` (+ `/retry`,
   `/download`), caps (10 MB file, 10/day/IP, 2 concurrent, 500/month),

@@ -8,9 +8,14 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 //      server workspace for PDF->Word).
 //   S2 server API accept -> enqueue -> poll -> retry at /api/office-jobs.
 //   S3 scheduled cleanup command scripts/cleanup-office-jobs.mjs (the
-//      Playwright suite covers the client-observable half: terminal jobs
-//      delete uploads promptly; the cron half is verified by running the
-//      script, see docs/research/office-engine-evaluation.md).
+//      Playwright suite covers the client-observable half: uploads are kept
+//      temporarily for retry and removed on final failure, success, or
+//      expiry; the cron half is verified by running the script, see
+//      docs/research/office-engine-evaluation.md).
+//
+// Run this file with --workers=1: the server direction enforces a small
+// concurrent-job cap, so parallel projects would 503 each other's creates.
+// Serial also keeps memory bounded with the ~1.3 GB engine loaded.
 test.describe.configure({ mode: 'serial' });
 
 async function choose(page: Page, label: string, name: string, content: Buffer, mimeType: string) {
