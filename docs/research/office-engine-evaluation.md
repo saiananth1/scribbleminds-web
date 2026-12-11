@@ -214,8 +214,8 @@ and the caveats implementers must respect.
   copy and no POST; wrong-type/oversize rejection; app-route RTF conversion;
   keyboard-only RTF flow at 320 px.
 - Related suites (catalog, document-conversions, ticket-12 scan/converter,
-  office-conversion, office-suite, smallpdf layout): all pass — the
-  pdf-converter copy update breaks nothing.
+  office-conversion, office-suite, pdfa-export, smallpdf layout): all pass
+  — the pdf-converter copy update breaks nothing.
 - Prod build verified on the standalone Node server: new SSR tool pages
   return COOP/COEP on GET, engine/worker assets serve, browser conversions
   produce verified PDFs.
