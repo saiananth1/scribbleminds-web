@@ -88,8 +88,10 @@ and the caveats implementers must respect.
 - `pdf-to-word`: custom server workspace (`Upload and convert` only uploads
   on explicit action), job lifecycle at `/api/office-jobs` (+ `/retry`,
   `/download`), caps (10 MB file, 10/day/IP, 2 concurrent, 500/month),
-  lease 110 s, 3 attempts, prompt upload deletion on terminal failure,
-  `scripts/cleanup-office-jobs.mjs` cron for temp files.
+  lease 110 s, 3 attempts. Failed jobs stay retryable with the upload kept
+  temporarily (an administrator may configure a provider later); final
+  failures and successes delete the upload promptly, and
+  `scripts/cleanup-office-jobs.mjs` crons temp files.
 - Evidence: `tests/office-conversion.spec.ts` (browser conversions with
   independent pdf.js text verification, server lifecycle incl. retry and
   cleanup half, disclosed-upload-only-after-action, wrong-type/oversize

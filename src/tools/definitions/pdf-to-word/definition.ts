@@ -82,7 +82,7 @@ export default defineTool({
         },
         {
           question: 'What if conversion is unavailable?',
-          answer: 'The job ends with a clear unavailable message, your upload is deleted, and no file is offered. Nothing is faked or substituted.',
+          answer: 'The job ends with a clear unavailable message and no file is offered. Your upload is kept temporarily so you can retry it later without uploading again.',
         },
         {
           question: 'Can I retry an interrupted job?',

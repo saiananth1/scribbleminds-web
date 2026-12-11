@@ -197,8 +197,8 @@ export async function convertWithProvider(bytes: Uint8Array, filename: string, s
   const apiKey = process.env.OFFICE_CONVERT_API_KEY;
   if (!apiKey) {
     return {
-      ok: false, code: 'provider-unconfigured', retryable: false,
-      message: 'PDF to Word conversion is not configured on this server yet. Your upload was deleted and no file was produced.',
+      ok: false, code: 'provider-unconfigured', retryable: true,
+      message: 'PDF to Word conversion is not configured on this server yet. Your upload is kept temporarily so you can retry later, and no file was produced.',
     };
   }
   const endpoint = process.env.OFFICE_PROVIDER_URL;
@@ -269,6 +269,10 @@ async function settle(jobId: string, lease: number, signal: AbortSignal) {
     });
     return;
   }
+  // Retryable failures keep the upload so Retry can re-run without asking
+  // for the file again (including the unconfigured case: an administrator
+  // may configure a provider later). Final failures delete it promptly;
+  // anything left behind expires via the scheduled cleanup.
   if (!outcome.retryable) await rm(uploadPath(root, jobId), { force: true });
   await saveJob(root, {
     ...current, status: 'failed', updatedAt: Date.now(),

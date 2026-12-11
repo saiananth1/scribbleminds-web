@@ -140,24 +140,30 @@ test('pdf-to-word discloses the upload and fails honestly without a provider', a
   expect(apiTraffic).toEqual([]);
 
   await page.getByRole('button', { name: 'Upload and convert', exact: true }).click();
-  await expect(page.getByText('PDF to Word conversion is not configured on this server yet. Your upload was deleted and no file was produced.')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText('PDF to Word conversion is not configured on this server yet. Your upload is kept temporarily so you can retry later, and no file was produced.')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('link', { name: /Download/i })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /Retry/i })).toHaveCount(0);
+  // The failure is recoverable by retrying (for example after an
+  // administrator configures a provider), so Retry stays available.
+  await expect(page.getByRole('button', { name: 'Retry conversion', exact: true })).toBeVisible();
   expect(apiTraffic.length).toBeGreaterThan(0);
 });
 
-test('pdf-to-word retry recovers an interrupted job', async ({ page }) => {
-  // Relies on dev-server env OFFICE_LEASE_MS=2000 + OFFICE_SETTLE_MS=8000:
-  // the claimed job goes stale before it settles, so polling observes a
-  // retryable interruption, and Retry requeues it.
+test('pdf-to-word retry requeues a failed job', async ({ page }) => {
+  // No timing tricks: the unconfigured failure is retryable (an administrator
+  // may configure a provider later), so Retry requeues the same upload and
+  // the poll loop runs the lifecycle again. The stale-lease interruption path
+  // is covered by the same endpoint and verified separately (see decision notes).
   test.setTimeout(120_000);
   await page.goto('/pdf-tools/pdf-to-word/');
-  const pdfBytes = await makePdfBytes(['Retryable interruption check.']);
+  const pdfBytes = await makePdfBytes(['Retryable failure check.']);
   await choose(page, 'Choose PDF', 'retry.pdf', pdfBytes, 'application/pdf');
   await page.getByRole('button', { name: 'Upload and convert', exact: true }).click();
-  await expect(page.getByText('The conversion was interrupted before it finished. You can retry this job without uploading again.')).toBeVisible({ timeout: 60_000 });
+  const honest = 'PDF to Word conversion is not configured on this server yet. Your upload is kept temporarily so you can retry later, and no file was produced.';
+  await expect(page.getByText(honest)).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'Retry conversion', exact: true }).click();
-  await expect(page.getByText('PDF to Word conversion is not configured on this server yet. Your upload was deleted and no file was produced.')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText('Job queued — waiting for the converter…')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(honest)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('link', { name: /Download/i })).toHaveCount(0);
 });
 
 test('office-jobs API validates input and job states', async ({ page }) => {
@@ -183,8 +189,9 @@ test('office-jobs API validates input and job states', async ({ page }) => {
   });
   expect(retryMissing.status()).toBe(404);
 
-  // A terminal unconfigured job is not retryable: it needs an admin to
-  // configure a provider, not another attempt.
+  // A terminal unconfigured job is retryable: an administrator may configure
+  // a provider later, and Retry re-runs the same upload. A job that never
+  // failed cannot be retried.
   const pdfBytes = await makePdfBytes(['Terminal state check.']);
   const created = await postDocument('state.pdf', 'application/pdf', pdfBytes);
   expect(created.status()).toBe(202);
@@ -202,7 +209,15 @@ test('office-jobs API validates input and job states', async ({ page }) => {
     headers: { Origin: new URL(page.url()).origin },
     data: { id },
   });
-  expect(retryTerminal.status()).toBe(409);
+  expect(retryTerminal.status()).toBe(202);
+
+  const fresh = await postDocument('queued.pdf', 'application/pdf', pdfBytes);
+  const { id: queuedId } = (await fresh.json()) as { id: string };
+  const retryQueued = await page.request.post('/api/office-jobs/retry/', {
+    headers: { Origin: new URL(page.url()).origin },
+    data: { id: queuedId },
+  });
+  expect(retryQueued.status()).toBe(409);
 });
 
 test('a keyboard-only guest converts Word to PDF at 320px width', async ({ page }) => {
