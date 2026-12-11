@@ -29,11 +29,24 @@ function announce(message: string) {
   }
 }
 
+async function bootWorkerScript(): Promise<string> {
+  // Classic `new Worker(url)` script fetches are blocked under cross-origin
+  // isolation in some Chromium builds (notably headless shell), while
+  // same-origin Blob workers boot fine. Fetch the bundle and boot from an
+  // object URL; the worker's own same-origin imports (soffice.js/wasm/data)
+  // are unaffected. The URL lives for the page lifetime alongside the engine.
+  const response = await fetch('/office-dist/browser.worker.global.js');
+  if (!response.ok) throw new Error(`Worker bundle unavailable (${response.status})`);
+  const code = new Uint8Array(await response.arrayBuffer());
+  return URL.createObjectURL(new Blob([code.buffer as ArrayBuffer], { type: 'text/javascript' }));
+}
+
 async function loadEngine(): Promise<WorkerBrowserConverter> {
   engine ??= (async () => {
+    const browserWorkerJs = await bootWorkerScript();
     const converter = new WorkerBrowserConverter({
       ...createWasmPaths('/office-wasm/'),
-      browserWorkerJs: '/office-dist/browser.worker.global.js',
+      browserWorkerJs,
       onProgress: (progress) => announce(`Loading the conversion engine: ${progress.message}`),
     });
     try {
@@ -43,6 +56,7 @@ async function loadEngine(): Promise<WorkerBrowserConverter> {
       // A failed boot must not poison later attempts (for example a retry
       // after a flaky network while fetching the ~243 MB engine).
       if (engine) engine = undefined;
+      URL.revokeObjectURL(browserWorkerJs);
       throw error;
     }
   })();
