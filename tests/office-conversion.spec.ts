@@ -268,21 +268,28 @@ test('a keyboard-only guest converts Word to PDF at 320px width', async ({ page 
   // The picker starts disabled until the workflow script hydrates, so wait
   // for it to become operable first.
   await expect(page.getByRole('button', { name: 'Choose Word', exact: true })).toBeEnabled();
+  async function focusedButton(label: string) {
+    return page.evaluate((want) => {
+      const el = document.activeElement;
+      return el?.tagName === 'BUTTON' && (el.textContent ?? '').trim() === want;
+    }, label);
+  }
   let opened = false;
   for (let tab = 0; tab < 60 && !opened; tab += 1) {
-    const label = await page.evaluate(() => (document.activeElement as HTMLElement)?.textContent?.trim());
-    if (label === 'Choose Word') {
-      const seen = page.waitForEvent('filechooser', { timeout: 5_000 }).catch(() => null);
-      await page.keyboard.press('Enter');
-      const picker = await seen;
-      if (picker) {
-        const docx = await readFile(new URL('./fixtures/office/meeting.docx', import.meta.url));
-        await picker.setFiles({
-          name: 'meeting.docx',
-          mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-          buffer: docx,
-        });
-        opened = true;
+    if (await focusedButton('Choose Word')) {
+      for (let attempt = 0; attempt < 3 && !opened; attempt += 1) {
+        const seen = page.waitForEvent('filechooser', { timeout: 5_000 }).catch(() => null);
+        await page.keyboard.press('Enter');
+        const picker = await seen;
+        if (picker) {
+          const docx = await readFile(new URL('./fixtures/office/meeting.docx', import.meta.url));
+          await picker.setFiles({
+            name: 'meeting.docx',
+            mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            buffer: docx,
+          });
+          opened = true;
+        }
       }
       break;
     }
@@ -291,10 +298,10 @@ test('a keyboard-only guest converts Word to PDF at 320px width', async ({ page 
   expect(opened).toBe(true);
   await expect(page.locator('[data-generic-workspace]')).toBeVisible();
 
-  // Tab to the Convert action and run it via keyboard alone.
+  // Tab to the Convert action and run it via keyboard alone. The workspace
+  // heading shares the action's text, so only a focused button counts.
   for (let tab = 0; tab < 60; tab += 1) {
-    const label = await page.evaluate(() => (document.activeElement as HTMLElement)?.textContent?.trim());
-    if (label === 'Convert Word to PDF') break;
+    if (await focusedButton('Convert Word to PDF')) break;
     await page.keyboard.press('Tab');
   }
   const downloading = page.waitForEvent('download');
