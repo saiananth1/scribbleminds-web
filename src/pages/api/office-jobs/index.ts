@@ -2,15 +2,9 @@ import type { APIRoute } from 'astro';
 import { officePollStartMs, officeServerBytes } from '../../../tools/office/limits';
 import { InputError, json, privateResponse } from '../../../sharing/server/http';
 import { JobInputError, createJob, pollJob } from '../../../office/server/jobs';
+import { requireSameOrigin } from '../../../office/server/origin';
 
 export const prerender = false;
-
-function requireSameOrigin(request: Request) {
-  const origin = request.headers.get('Origin');
-  if (origin !== new URL(request.url).origin) {
-    throw new InputError('Request denied.', 403);
-  }
-}
 
 /** Bounded multipart read: the body cap also applies when no Content-Length is sent. */
 async function readUpload(request: Request) {

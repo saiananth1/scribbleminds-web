@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { officePollStartMs } from '../../../tools/office/limits';
 import { InputError, json, privateResponse } from '../../../sharing/server/http';
 import { JobInputError, retryJob } from '../../../office/server/jobs';
+import { requireSameOrigin } from '../../../office/server/origin';
 
 export const prerender = false;
 
@@ -10,9 +11,7 @@ export const ALL: APIRoute = async ({ request }) => {
     if (request.method !== 'POST') {
       return privateResponse(null, { status: 405, headers: { Allow: 'POST' } });
     }
-    if (request.headers.get('Origin') !== new URL(request.url).origin) {
-      return json({ error: 'Request denied.' }, 403);
-    }
+    requireSameOrigin(request);
     let id = '';
     try {
       id = String((await request.json() as { id?: unknown }).id ?? '');

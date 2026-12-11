@@ -1,14 +1,16 @@
 ---
 import UtilityLayout from '../../layouts/UtilityLayout.astro';
 import { defaultLocale } from '../../i18n';
-import { listTools } from '../../tools/catalog';
+import { listTools, ssrPageSlugs } from '../../tools/catalog';
 import type { ToolDefinition } from '../../tools/types';
 
 export function getStaticPaths() {
-  return listTools().map((tool) => ({
-    params: { category: `${tool.category}-tools`, slug: tool.slug },
-    props: { tool },
-  }));
+  return listTools()
+    .filter((tool) => !ssrPageSlugs.has(tool.slug))
+    .map((tool) => ({
+      params: { category: `${tool.category}-tools`, slug: tool.slug },
+      props: { tool },
+    }));
 }
 
 interface Props { tool: ToolDefinition }

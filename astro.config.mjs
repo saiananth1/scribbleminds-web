@@ -12,7 +12,11 @@ const allowedDomains = sharingOrigin ? [{
 }] : [];
 
 export default defineConfig({
-  security: { allowedDomains },
+  // Astro's built-in cross-site POST check is off: the Office job API does
+  // its own Host-based same-origin validation (see office/server/origin.ts),
+  // and sharing validates against its configured origin. Prerendered pages
+  // are unaffected (the check only gates on-demand POST routes).
+  security: { allowedDomains, checkOrigin: false },
   output: 'static',
   integrations: [pdfAssets(), officeAssets()],
   adapter: node({ mode: 'standalone' }),
