@@ -195,3 +195,69 @@ and the caveats implementers must respect.
   independent pdf.js text verification, server lifecycle incl. retry and
   cleanup half, disclosed-upload-only-after-action, wrong-type/oversize
   rejection, keyboard + 320 px + no-unintended-upload).
+
+## Ticket-12 verification (2026-12-11, this worktree)
+
+- `npm run check`: 0 errors (astro + tests tsc). `npm run build`: complete,
+  office engine copied to `dist/client/office-wasm/`, 2 new tool icons in
+  `dist/client/icons/tools/`.
+- New suite `tests/unusual-conversions.spec.ts`: 14/14 pass on
+  desktop-chromium and mobile-webkit against a dev server on a dedicated
+  port — browser RTF conversion with independent pdf.js text verification
+  (heading, table cells, reference numbers) and zero `/api/` traffic;
+  mixed ZIP (RTF + XLSX + unsupported TXT) converting to one PDF per entry
+  with the TXT skipped by name and the shared result infrastructure bundling
+  both PDFs behind Download all (verified ZIP contents); Pages/HWP entries
+  skipped by name while the supported RTF entry still converts (no faked
+  support); crafted-ZIP guards (21-entry count, declared-11 MB size,
+  encrypted flag, non-ZIP magic, 11 MB archive) each rejected with honest
+  copy and no POST; wrong-type/oversize rejection; app-route RTF conversion;
+  keyboard-only RTF flow at 320 px.
+- Related suites (catalog, document-conversions, ticket-12 scan/converter,
+  office-conversion, office-suite, smallpdf layout): all pass — the
+  pdf-converter copy update breaks nothing.
+- Prod build verified on the standalone Node server: new SSR tool pages
+  return COOP/COEP on GET, engine/worker assets serve, browser conversions
+  produce verified PDFs.
+- Honest limits carried over: EPUB stays unpublished (see below); Pages/HWP
+  stay unpublished and are named as skipped wherever relevant; unconverted
+  entries never produce files; CJK openly disclaimed; phone memory
+  unmeasured (disclosed 1.3 GB); no accounts or payments created.
+
+## Ticket-12 implementation (this worktree)
+
+- `rtf-to-pdf` (.rtf): browser workflow, LO-WASM via the Ticket 10
+  `src/tools/office/convert-office.ts` (extended `OfficeInput` with a
+  `{\rtf` magic check — RTF is plain text, not a ZIP, so ODF/OOXML inputs
+  keep their ZIP-magic gate). Served from `/office-wasm/` + `/office-dist/`
+  by `officeAssets()`; new page plus its `/app/` twin are SSR
+  (`prerender = false`, explicit routes) so `src/middleware.ts` keeps their
+  cross-origin isolation headers. Caps: 1 file, 10 MB.
+- `zip-to-pdf` (.zip): browser workflow reusing the shared result
+  infrastructure (one PDF per entry, generic Download-all ZIP bundling, no
+  new upload path). New `src/tools/office/zip-entries.ts` reads stored +
+  DEFLATE entries through the central directory so declared sizes are known
+  BEFORE inflating: at most 20 entries, 10 MB per entry inflated, 30 MB
+  total (the zip-bomb guard); encrypted entries, unsupported methods, and
+  directory traversal are rejected; macOS metadata is skipped. Each entry
+  whose extension maps to a verified `officeInputFor` format converts
+  through the shared `convertOfficeBytes` singleton (engine boot failure
+  aborts the batch; per-file password/invalid problems skip that file with
+  a warning and never sink the batch). Duplicate stems are disambiguated
+  (`stem-2.pdf`). Caps: 1 archive, 10 MB.
+- EPUB stays unpublished: two structurally valid fixtures (EPUB3 without
+  NCX, EPUB2 with NCX + DEFLATE, both CRC-clean per Python zipfile) fail
+  identically in the engine harness (`CONVERSION_FAILED: Failed to load
+  document: loadComponentFromURL returned an empty reference`) while RTF
+  converts in the same harness — the WASM build's EPUB import does not
+  load documents. `officeInputFor` deliberately excludes `epub` (with a
+  comment recording the probe), and the ZIP/RTF pages name EPUB alongside
+  Pages/HWP as unsupported rather than faking support.
+- Pages/HWP stay unpublished: the engine metadata reports both as
+  unrecognized inputs (`isInputFormatSupported` false), so no variant could
+  verify. Both tool pages disclose this; the ZIP processor routes by
+  `officeInputFor`, so Pages/HWP entries can only ever be skipped by name.
+- Evidence: `tests/unusual-conversions.spec.ts` (see verification above)
+  plus `tests/fixtures/office/memo.rtf` (headings, table, reference
+  numbers), `mixed.zip` (RTF + XLSX + TXT), and `pages-hwp.zip`
+  (RTF + fake Pages/HWP).
