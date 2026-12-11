@@ -66,6 +66,17 @@ and the caveats implementers must respect.
    server-side; temp files cleaned by the scheduled command.
 6. Never fake output: unconfigured provider = explicit honest error, upload
    deleted, no file offered. No accounts, no payments.
+7. **Boot engine JS from Blob URLs under cross-origin isolation.**
+   `crossOriginIsolated` pages need the engine, but classic
+   `new Worker(url)` and in-worker `importScripts(url)` fetches are blocked
+   (`ERR_BLOCKED_BY_RESPONSE`) in some Chromium builds — notably the
+   headless shell Playwright drives — even for same-origin URLs with CORP
+   set. Blob-URL workers boot fine, including Blob workers nested inside
+   Blob workers (the engine's helper threads). `convert-office.ts` therefore
+   fetches the worker bundle, `soffice.js`, and `soffice.worker.js` and
+   boots from object URLs, with absolute `http(s)` URLs for the
+   `.wasm`/`.data` fetches. Full desktop Chrome boots the classic path
+   too; the Blob boot keeps every engine build working.
 
 ## Ticket-10 implementation (this worktree)
 

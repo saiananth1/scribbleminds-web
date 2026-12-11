@@ -111,7 +111,6 @@ test('word-to-pdf rejects wrong-type and oversize files without uploading', asyn
   await page.goto('/pdf-tools/word-to-pdf/');
   await choose(page, 'Choose Word', 'notes.txt', Buffer.from('plain text is not a word file'), 'text/plain');
   await expect(page.getByText('is not a supported file type')).toBeVisible();
-  await page.locator('[data-clear]').click();
 
   await choose(
     page, 'Choose Word', 'big.docx', Buffer.alloc(11 * 1024 * 1024, 0),
