@@ -277,6 +277,9 @@ test('a keyboard-only guest converts Word to PDF at 320px width', async ({ page 
   let opened = false;
   for (let tab = 0; tab < 60 && !opened; tab += 1) {
     if (await focusedButton('Choose Word')) {
+      // Let focus settle before activating: the native picker is
+      // timing-sensitive in headless runs.
+      await page.waitForTimeout(500);
       for (let attempt = 0; attempt < 3 && !opened; attempt += 1) {
         const seen = page.waitForEvent('filechooser', { timeout: 5_000 }).catch(() => null);
         await page.keyboard.press('Enter');
@@ -304,6 +307,7 @@ test('a keyboard-only guest converts Word to PDF at 320px width', async ({ page 
     if (await focusedButton('Convert Word to PDF')) break;
     await page.keyboard.press('Tab');
   }
+  await page.waitForTimeout(500);
   const downloading = page.waitForEvent('download');
   await page.keyboard.press('Enter');
   const download = await downloading;
