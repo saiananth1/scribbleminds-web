@@ -2,11 +2,11 @@ import { cp, readFile, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Serves the LibreOffice WASM runtime (Ticket 10, Word/ODT->PDF) the same way
-// pdfAssets() serves pdfjs/tesseract: from the npm package in dev, copied
-// into the build output for Hostinger. The engine is large (about 243 MB), so
-// it lives under its own URL prefix and is only downloaded by the two Office
-// pages that need it.
+// Serves the LibreOffice WASM runtime (Tickets 10/11, Office/ODF->PDF) the
+// same way pdfAssets() serves pdfjs/tesseract: from the npm package in dev,
+// copied into the build output for Hostinger. The engine is large (about
+// 243 MB), so it lives under its own URL prefix and is only downloaded by the
+// Office pages that need it.
 const packageRoot = dirname(fileURLToPath(import.meta.resolve('@matbee/libreoffice-converter/package.json')));
 const wasmFiles = ['soffice.js', 'soffice.wasm', 'soffice.data', 'soffice.worker.js'];
 const workerFile = join(packageRoot, 'dist', 'browser.worker.global.js');
@@ -18,7 +18,13 @@ const wasmTypes = new Map([
 ]);
 
 // Pages that boot the engine need cross-origin isolation (SharedArrayBuffer).
-export const officeIsolatedPaths = ['/pdf-tools/word-to-pdf/', '/pdf-tools/odt-to-pdf/', '/app/word-to-pdf/', '/app/odt-to-pdf/'];
+export const officeIsolatedPaths = [
+  '/pdf-tools/word-to-pdf/', '/pdf-tools/odt-to-pdf/', '/app/word-to-pdf/', '/app/odt-to-pdf/',
+  '/pdf-tools/excel-to-pdf/', '/pdf-tools/powerpoint-to-pdf/',
+  '/pdf-tools/ods-to-pdf/', '/pdf-tools/odp-to-pdf/',
+  '/app/excel-to-pdf/', '/app/powerpoint-to-pdf/',
+  '/app/ods-to-pdf/', '/app/odp-to-pdf/',
+];
 
 export function needsOfficeIsolation(pathname) {
   return officeIsolatedPaths.some((page) => pathname === page || pathname === page.slice(0, -1));
