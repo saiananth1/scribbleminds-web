@@ -265,6 +265,9 @@ test('a keyboard-only guest converts Word to PDF at 320px width', async ({ page 
   await page.evaluate(() => document.fonts.ready.then(() => undefined).catch(() => undefined));
 
   // Tab from the top until the Word picker has focus, then open it via keyboard.
+  // The picker starts disabled until the workflow script hydrates, so wait
+  // for it to become operable first.
+  await expect(page.getByRole('button', { name: 'Choose Word', exact: true })).toBeEnabled();
   let opened = false;
   for (let tab = 0; tab < 60 && !opened; tab += 1) {
     const label = await page.evaluate(() => (document.activeElement as HTMLElement)?.textContent?.trim());
