@@ -43,13 +43,15 @@ async function blobUrl(path: string): Promise<string> {
 async function loadEngine(): Promise<WorkerBrowserConverter> {
   engine ??= (async () => {
     const origin = new URL('/office-wasm/', window.location.href).href;
-    const [browserWorkerJs, sofficeWorkerJs] = await Promise.all([
+    const [browserWorkerJs, sofficeJs, sofficeWorkerJs] = await Promise.all([
       blobUrl('/office-dist/browser.worker.global.js'),
+      blobUrl('/office-wasm/soffice.js'),
       blobUrl('/office-wasm/soffice.worker.js'),
     ]);
     const converter = new WorkerBrowserConverter({
       ...createWasmPaths(origin),
       browserWorkerJs,
+      sofficeJs,
       sofficeWorkerJs,
       onProgress: (progress) => announce(`Loading the conversion engine: ${progress.message}`),
     });
@@ -61,6 +63,7 @@ async function loadEngine(): Promise<WorkerBrowserConverter> {
       // after a flaky network while fetching the ~243 MB engine).
       if (engine) engine = undefined;
       URL.revokeObjectURL(browserWorkerJs);
+      URL.revokeObjectURL(sofficeJs);
       URL.revokeObjectURL(sofficeWorkerJs);
       throw error;
     }
