@@ -64,8 +64,8 @@ test('a guest converts a Word file to PDF on-device with no upload', async ({ pa
   await choose(page, 'Choose Word', 'meeting.docx', docx, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
   await expect(page.locator('[data-generic-workspace]')).toBeVisible();
   await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
-  await expect(page.getByText('243 MB')).toBeVisible();
-  await expect(page.getByText('Korean')).toBeVisible();
+  await expect(page.getByText('First run downloads a conversion engine of about 243 MB and needs about 1.3 GB of free memory; later runs reuse it.')).toBeVisible();
+  await expect(page.getByText('Chinese, Japanese, and Korean characters may not convert correctly because the built-in fonts do not cover them.')).toBeVisible();
   await page.getByRole('button', { name: 'Convert Word to PDF' }).click();
   const downloading = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Download PDF meeting.pdf', exact: true }).click();
@@ -91,7 +91,7 @@ test('a guest converts an ODT file to PDF on-device with no upload', async ({ pa
   await choose(page, 'Choose ODT', 'notes.odt', odt, 'application/vnd.oasis.opendocument.text');
   await expect(page.locator('[data-generic-workspace]')).toBeVisible();
   await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
-  await expect(page.getByText('243 MB')).toBeVisible();
+  await expect(page.getByText('First run downloads a conversion engine of about 243 MB and needs about 1.3 GB of free memory; later runs reuse it.')).toBeVisible();
   await page.getByRole('button', { name: 'Convert ODT to PDF' }).click();
   const downloading = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Download PDF notes.pdf', exact: true }).click();
@@ -129,18 +129,20 @@ test('pdf-to-word discloses the upload and fails honestly without a provider', a
   });
   const response = await page.goto('/pdf-tools/pdf-to-word/');
   expect(response?.status()).toBe(200);
-  await expect(page.getByText('uploads your file', { exact: false })).toBeVisible();
-  await expect(page.getByText('temporary', { exact: false })).toBeVisible();
+  const disclosure = page.locator('[data-pdf-to-word-workspace] [data-disclosure]');
+  await expect(page.locator('[data-pdf-to-word-workspace]')).toBeHidden();
 
   const pdfBytes = await makePdfBytes(['Café summary line for the word export check.']);
   await choose(page, 'Choose PDF', 'export.pdf', pdfBytes, 'application/pdf');
   await expect(page.locator('[data-pdf-to-word-workspace]')).toBeVisible();
+  const disclosure = page.locator('[data-pdf-to-word-workspace] [data-disclosure]');
+  await expect(disclosure).toContainText('uploads your file');
+  await expect(disclosure).toContainText('temporarily');
   // Selecting a file must not upload anything; only the explicit action does.
   expect(apiTraffic).toEqual([]);
 
   await page.getByRole('button', { name: 'Upload and convert', exact: true }).click();
-  await expect(page.getByText('not configured', { exact: false })).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByText('deleted', { exact: false })).toBeVisible();
+  await expect(page.getByText('PDF to Word conversion is not configured on this server yet. Your upload was deleted and no file was produced.')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('link', { name: /Download/i })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Retry/i })).toHaveCount(0);
   expect(apiTraffic.length).toBeGreaterThan(0);
@@ -155,15 +157,15 @@ test('pdf-to-word retry recovers an interrupted job', async ({ page }) => {
   const pdfBytes = await makePdfBytes(['Retryable interruption check.']);
   await choose(page, 'Choose PDF', 'retry.pdf', pdfBytes, 'application/pdf');
   await page.getByRole('button', { name: 'Upload and convert', exact: true }).click();
-  await expect(page.getByText('interrupted', { exact: false })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText('The conversion was interrupted before it finished. You can retry this job without uploading again.')).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'Retry conversion', exact: true }).click();
-  await expect(page.getByText('not configured', { exact: false })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText('PDF to Word conversion is not configured on this server yet. Your upload was deleted and no file was produced.')).toBeVisible({ timeout: 60_000 });
 });
 
 test('office-jobs API validates input and job states', async ({ page }) => {
   await page.goto('/pdf-tools/pdf-to-word/');
   const postDocument = (name: string, mimeType: string, buffer: Buffer) =>
-    page.request.post('/api/office-jobs', {
+    page.request.post('/api/office-jobs/', {
       headers: { Origin: new URL(page.url()).origin },
       multipart: { document: { name, mimeType, buffer } },
     });
@@ -174,10 +176,10 @@ test('office-jobs API validates input and job states', async ({ page }) => {
   const oversize = await postDocument('big.pdf', 'application/pdf', Buffer.alloc(11 * 1024 * 1024, 0));
   expect(oversize.status()).toBe(413);
 
-  const missing = await page.request.get('/api/office-jobs?id=does-not-exist');
+  const missing = await page.request.get('/api/office-jobs/?id=does-not-exist');
   expect(missing.status()).toBe(404);
 
-  const retryMissing = await page.request.post('/api/office-jobs/retry', {
+  const retryMissing = await page.request.post('/api/office-jobs/retry/', {
     headers: { Origin: new URL(page.url()).origin },
     data: { id: 'does-not-exist' },
   });
@@ -192,13 +194,13 @@ test('office-jobs API validates input and job states', async ({ page }) => {
   let terminal = false;
   for (let attempt = 0; attempt < 40 && !terminal; attempt += 1) {
     await page.waitForTimeout(500);
-    const poll = await page.request.get(`/api/office-jobs?id=${id}`);
+    const poll = await page.request.get(`/api/office-jobs/?id=${id}`);
     expect(poll.status()).toBe(200);
     const state = (await poll.json()) as { status: string; retryable?: boolean };
     terminal = state.status === 'failed' || state.status === 'succeeded';
   }
   expect(terminal).toBe(true);
-  const retryTerminal = await page.request.post('/api/office-jobs/retry', {
+  const retryTerminal = await page.request.post('/api/office-jobs/retry/', {
     headers: { Origin: new URL(page.url()).origin },
     data: { id },
   });

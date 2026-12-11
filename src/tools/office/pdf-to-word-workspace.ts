@@ -108,7 +108,7 @@ export function attachPdfToWord(root: HTMLElement) {
   }
 
   async function pollOnce(id: string): Promise<JobPoll> {
-    const response = await fetch(`/api/office-jobs?id=${encodeURIComponent(id)}`, {
+    const response = await fetch(`/api/office-jobs/?id=${encodeURIComponent(id)}`, {
       headers: { Accept: 'application/json' },
     });
     if (response.status === 404) throw new Error('Unknown conversion job.');
@@ -173,7 +173,7 @@ export function attachPdfToWord(root: HTMLElement) {
     body.append('document', file, file.name);
     let created: { id: string };
     try {
-      const response = await fetch('/api/office-jobs', { method: 'POST', body });
+      const response = await fetch('/api/office-jobs/', { method: 'POST', body });
       if (response.status === 413) {
         throw new Error('The file exceeds the 10 MB limit. Choose a smaller file.');
       }
@@ -199,7 +199,7 @@ export function attachPdfToWord(root: HTMLElement) {
     setBusy(true);
     status.textContent = 'Retrying the conversion job…';
     try {
-      const response = await fetch('/api/office-jobs/retry', {
+      const response = await fetch('/api/office-jobs/retry/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: jobId }),
