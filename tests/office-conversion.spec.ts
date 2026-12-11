@@ -65,7 +65,7 @@ test('a guest converts a Word file to PDF on-device with no upload', async ({ pa
   await expect(page.locator('[data-generic-workspace]')).toBeVisible();
   await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
   await expect(page.getByText('First run downloads a conversion engine of about 243 MB and needs about 1.3 GB of free memory; later runs reuse it.')).toBeVisible();
-  await expect(page.getByText('Chinese, Japanese, and Korean characters may not convert correctly because the built-in fonts do not cover them.')).toBeVisible();
+  await expect(page.getByText('Chinese, Japanese, and Korean characters may not convert correctly because the built-in fonts do not cover them.', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Convert Word to PDF' }).click();
   const downloading = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Download PDF meeting.pdf', exact: true }).click();
