@@ -161,7 +161,9 @@ test('pdf-to-word retry requeues a failed job', async ({ page }) => {
   const honest = 'PDF to Word conversion is not configured on this server yet. Your upload is kept temporarily so you can retry later, and no file was produced.';
   await expect(page.getByText(honest)).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'Retry conversion', exact: true }).click();
-  await expect(page.getByText('Job queued — waiting for the converter…')).toBeVisible({ timeout: 30_000 });
+  // The server claims a queued job on first poll, so the requeued lifecycle
+  // is observable as processing before it settles again.
+  await expect(page.getByText('Converting on the server…')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(honest)).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('link', { name: /Download/i })).toHaveCount(0);
 });
