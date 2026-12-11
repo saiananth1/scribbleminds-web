@@ -261,3 +261,57 @@ and the caveats implementers must respect.
   plus `tests/fixtures/office/memo.rtf` (headings, table, reference
   numbers), `mixed.zip` (RTF + XLSX + TXT), and `pages-hwp.zip`
   (RTF + fake Pages/HWP).
+
+## Ticket-13 verification (2026-12-11, this worktree)
+
+- `npm run check`: 0 errors (astro + tests tsc). `npm run build`: complete,
+  office engine copied to `dist/client/office-wasm/`, pdf-to-pdfa icon +
+  SSR page chunks in `dist/client/` + `dist/server/`.
+- New suite `tests/pdfa-export.spec.ts`: 10/10 pass on desktop-chromium
+  and mobile-webkit against a dev server on a dedicated port (4363; the
+  user server on 4321 untouched) — browser PDF->PDF/A-2b conversion with
+  independent structural verification (PDF 1.7 header, XMP/pdfaid markers,
+  OutputIntents) plus pdf.js text extraction, zero `/api/` traffic;
+  validator unit coverage for the honest-failure path (plain PDFs report
+  missing markers); wrong-type/oversize/encrypted rejection with no POST;
+  app-route smoke test; keyboard-only flow at 320 px.
+- Related suites (document-conversions, ticket-12 scan/converter, catalog,
+  ui-smallpdf-layout + result-parity, office-conversion,
+  office-suite): all pass — the pdf-converter copy update breaks nothing.
+- Prod build verified on the standalone Node server: both pdf-to-pdfa
+  pages return COOP/COEP on GET, engine/worker/icon assets serve.
+- veraPDF: DEFERRED. No Java runtime is available locally
+  (`java -version` fails; no veraPDF CLI on PATH), so no external
+  conformance run was possible and none is claimed. The page copy discloses
+  this ("External conformance validation (veraPDF) runs in CI where Java
+  is available"). CI/dev gate before any conformance claim: run the
+  official veraPDF CLI/Docker against release-candidate fixture outputs and
+  record version + profile + pass/fail here.
+
+## Ticket-13 implementation (this worktree)
+
+- `pdf-to-pdfa`: browser workflow, LO-WASM via new
+  `src/tools/office/convert-pdfa.ts` (same engine/singleton-per-page,
+  Blob-URL boot, and never-destroy teardown discipline as
+  `convert-office.ts`), served from `/office-wasm/` + `/office-dist/` by
+  `officeAssets()`. Public + `/app/` pages are SSR (`prerender = false`,
+  explicit routes) so `src/middleware.ts` keeps their isolation headers.
+  Caps: 1 file, 10 MB. Conversion uses `inputFormat: 'pdf'` with
+  `pdf: { pdfaLevel: 'PDF/A-2b' }` NESTED under `pdf:` (flat key silently
+  ignored — Phase-0 finding). PDFs are imported as Draw documents; output
+  is structurally gated by pure `src/tools/office/pdfa-validate.ts`
+  (PDF 1.7 header, OutputIntents, pdfaid markers): a non-conformant export
+  throws the honest `conformance` message and no file is offered.
+  Encrypted inputs are rejected (`/Encrypt` scan + PASSWORD_REQUIRED
+  mapping). Result filename is `<stem>-pdfa.pdf`.
+- Copy updates: `pdf-converter` limitations and the converter-workspace
+  panel note now route archival work to the dedicated page instead of
+  saying PDF/A is unavailable.
+- Evidence: `tests/pdfa-export.spec.ts` (browser conversion with
+  independent structural + text verification, validator honest-failure
+  unit coverage, wrong-type/oversize/encrypted rejection,
+  keyboard + 320 px + no-unintended-upload).
+- Honest limits carried over: external (veraPDF) conformance deferred to
+  CI — no conformance claim ships without a recorded veraPDF pass;
+  scanned pages need OCR first (disclosed); CJK/phone-memory caveats from
+  Phase-0 still apply and are disclosed on the page.
