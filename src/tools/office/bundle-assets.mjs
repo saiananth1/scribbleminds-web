@@ -24,9 +24,9 @@ export function needsOfficeIsolation(pathname) {
   return officeIsolatedPaths.some((page) => pathname === page || pathname === page.slice(0, -1));
 }
 
-export function officeIsolationHeaders(headers) {
-  headers.set('Cross-Origin-Opener-Policy', 'same-origin');
-  headers.set('Cross-Origin-Embedder-Policy', 'require-corp');
+export function officeIsolationHeaders(set) {
+  set('Cross-Origin-Opener-Policy', 'same-origin');
+  set('Cross-Origin-Embedder-Policy', 'require-corp');
 }
 
 export default function officeAssets() {
@@ -37,7 +37,7 @@ export default function officeAssets() {
         server.middlewares.use(async (request, response, next) => {
           const url = new URL(request.url ?? '/', 'http://localhost');
           if (needsOfficeIsolation(url.pathname) && !response.headersSent) {
-            officeIsolationHeaders(response);
+            officeIsolationHeaders(response.setHeader.bind(response));
           }
           const wasm = url.pathname.match(/^\/office-wasm\/([\w.-]+)$/);
           if (wasm && wasmFiles.includes(wasm[1])) {
