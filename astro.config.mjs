@@ -1,5 +1,6 @@
 import node from '@astrojs/node';
 import { defineConfig } from 'astro/config';
+import officeAssets from './src/tools/office/bundle-assets.mjs';
 import pdfAssets from './src/tools/pdf/bundle-assets.mjs';
 
 // Hostinger terminates HTTPS before forwarding requests to the Node process.
@@ -13,7 +14,7 @@ const allowedDomains = sharingOrigin ? [{
 export default defineConfig({
   security: { allowedDomains },
   output: 'static',
-  integrations: [pdfAssets()],
+  integrations: [pdfAssets(), officeAssets()],
   adapter: node({ mode: 'standalone' }),
   trailingSlash: 'always',
 });
