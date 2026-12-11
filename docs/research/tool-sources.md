@@ -6,7 +6,7 @@ catalog; the [README](../../README.md), [design system](../../DESIGN.md), the
 [V1 spec](../../.scratch/scribbleminds-file-tools-v1/spec.md), and the research
 notes link here instead of repeating the mapping.
 
-Counts below match the published catalog: **112 tools — 27 PDF and 85 image**.
+Counts below match the published catalog: **115 tools — 30 PDF and 85 image**.
 Each tool has one public catalog page (`/pdf-tools/<slug>/` or
 `/image-tools/<slug>/`) and one internal app page (`/app/<slug>/`); that is one
 tool with two routes, not two tools.
@@ -98,6 +98,17 @@ OCR text layers; PDF.js rendering for page exports.
 | Extract Images from PDF | `extract-pdf-images` | PDF asset extraction |
 | Make PDF Searchable | `pdf-ocr` | PDF OCR result workspace |
 
+### PDF to editable Word (server-backed)
+
+Implementation: disclosed-upload async job (`/api/office-jobs` accept,
+enqueue, poll, retry) with validation, file/job/spending caps, and scheduled
+temp-file cleanup (`scripts/cleanup-office-jobs.mjs`); managed-provider
+adapter with an honest unconfigured error when no provider key is set.
+
+| Scribbleminds tool | Slug | Smallpdf pattern |
+| --- | --- | --- |
+| Convert PDF to Word | `pdf-to-word` | PDF ↔ Office export tiles |
+
 ### Document-to-PDF and the universal converter
 
 Implementation: Scribbleminds' own text/CSV/HTML layout engines on pdf-lib.
@@ -108,6 +119,12 @@ Implementation: Scribbleminds' own text/CSV/HTML layout engines on pdf-lib.
 | Convert TXT to PDF | `txt-to-pdf` | Convert-to-PDF family |
 | Convert CSV to PDF | `csv-to-pdf` | Convert-to-PDF family |
 | Convert HTML to PDF | `html-to-pdf` | Convert-to-PDF family |
+| Convert Word to PDF | `word-to-pdf` | Convert-to-PDF family |
+| Convert ODT to PDF | `odt-to-pdf` | Convert-to-PDF family |
+
+Implementation: Scribbleminds' own text/CSV/HTML layout engines on pdf-lib;
+Word/ODT through LibreOffice WASM (`@matbee/libreoffice-converter`,
+browser-local, no upload).
 
 ## Image tools — source: CloudConvert (conversions), iLoveIMG/ImageResizer (editing)
 
@@ -175,8 +192,8 @@ These were observed on the reference sites during the catalog audit but are
 **not** currently published Scribbleminds tools. Do not document them as
 available until each is implemented and verified:
 
-- Smallpdf: PDF ↔ Word/Excel/PowerPoint, Office-to-PDF beyond the supported
-  document inputs above, PDF/A export, hosted signature requests and audit
+- Smallpdf: PDF ↔ Excel/PowerPoint, Excel/PowerPoint/Office-to-PDF beyond the
+  published Word and ODT directions, PDF/A export, hosted signature requests and audit
   trails, AI PDF tools (chat, summarize, translate, quiz generation).
 - CloudConvert: the long tail of RAW/container formats it lists (for example
   ARW, NEF, CR3, RAF, RW2, ORF, EPS, PSB, ICNS, JXL) and BMP/ICO-style outputs

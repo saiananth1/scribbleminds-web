@@ -53,6 +53,17 @@ export function listTools(locale: Locale = defaultLocale, category?: ToolCategor
     .sort((a, b) => a.copy[locale].title.localeCompare(b.copy[locale].title, locale));
 }
 
+/** Slugs with explicit SSR pages (they need response headers, so they are not
+ * prerendered by the [category]/[slug] and app/[slug] dynamic routes). */
+export const ssrPageSlugs = new Set(['word-to-pdf', 'odt-to-pdf', 'pdf-to-word']);
+
+/** Direct lookup for explicitly routed pages (for example SSR office tools). */
+export function toolBySlug(slug: string, locale: Locale = defaultLocale): ToolDefinition {
+  const tool = listTools(locale).find((item) => item.slug === slug);
+  if (!tool) throw new Error(`Unknown tool slug: ${slug}`);
+  return tool;
+}
+
 export function categoryPath(category: ToolCategory, locale: Locale = defaultLocale) {
   return localizedPath(`/${category}-tools/`, locale);
 }
