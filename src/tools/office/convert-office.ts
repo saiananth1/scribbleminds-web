@@ -29,24 +29,28 @@ function announce(message: string) {
   }
 }
 
-async function bootWorkerScript(): Promise<string> {
+async function blobUrl(path: string): Promise<string> {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error(`Engine asset unavailable (${path}: ${response.status})`);
+  const code = new Uint8Array(await response.arrayBuffer());
   // Classic `new Worker(url)` script fetches are blocked under cross-origin
   // isolation in some Chromium builds (notably headless shell), while
-  // same-origin Blob workers boot fine. Fetch the bundle and boot from an
-  // object URL; the worker's own same-origin imports (soffice.js/wasm/data)
-  // are unaffected. The URL lives for the page lifetime alongside the engine.
-  const response = await fetch('/office-dist/browser.worker.global.js');
-  if (!response.ok) throw new Error(`Worker bundle unavailable (${response.status})`);
-  const code = new Uint8Array(await response.arrayBuffer());
+  // same-origin Blob workers boot fine — including Blob workers nested inside
+  // Blob workers, which is how the engine spawns its helper threads.
   return URL.createObjectURL(new Blob([code.buffer as ArrayBuffer], { type: 'text/javascript' }));
 }
 
 async function loadEngine(): Promise<WorkerBrowserConverter> {
   engine ??= (async () => {
-    const browserWorkerJs = await bootWorkerScript();
+    const origin = new URL('/office-wasm/', window.location.href).href;
+    const [browserWorkerJs, sofficeWorkerJs] = await Promise.all([
+      blobUrl('/office-dist/browser.worker.global.js'),
+      blobUrl('/office-wasm/soffice.worker.js'),
+    ]);
     const converter = new WorkerBrowserConverter({
-      ...createWasmPaths('/office-wasm/'),
+      ...createWasmPaths(origin),
       browserWorkerJs,
+      sofficeWorkerJs,
       onProgress: (progress) => announce(`Loading the conversion engine: ${progress.message}`),
     });
     try {
@@ -57,6 +61,7 @@ async function loadEngine(): Promise<WorkerBrowserConverter> {
       // after a flaky network while fetching the ~243 MB engine).
       if (engine) engine = undefined;
       URL.revokeObjectURL(browserWorkerJs);
+      URL.revokeObjectURL(sofficeWorkerJs);
       throw error;
     }
   })();
