@@ -300,8 +300,17 @@ test('a keyboard-only guest converts Word to PDF at 320px width', async ({ page 
     await page.keyboard.press('Tab');
   }
   await expect(convertButton).toBeFocused();
-  const downloading = page.waitForEvent('download');
   await convertButton.press('Enter');
+  // The result renders a download link; reach it by keyboard and open it.
+  const downloadLink = page.getByRole('link', { name: 'Download PDF meeting.pdf', exact: true });
+  await expect(downloadLink).toBeVisible({ timeout: 120_000 });
+  for (let tab = 0; tab < 60; tab += 1) {
+    if (await downloadLink.evaluate((el) => el === document.activeElement)) break;
+    await page.keyboard.press('Tab');
+  }
+  await expect(downloadLink).toBeFocused();
+  const downloading = page.waitForEvent('download');
+  await downloadLink.press('Enter');
   const download = await downloading;
   expect(download.suggestedFilename()).toBe('meeting.pdf');
   const pages = await readPdfText((await download.path())!);
