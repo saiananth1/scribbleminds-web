@@ -6,7 +6,7 @@ catalog; the [README](../../README.md), [design system](../../DESIGN.md), the
 [V1 spec](../../.scratch/scribbleminds-file-tools-v1/spec.md), and the research
 notes link here instead of repeating the mapping.
 
-Counts below match the published catalog: **115 tools — 30 PDF and 85 image**.
+The catalog lists **126 tools (41 PDF and 85 image)**.
 Each tool has one public catalog page (`/pdf-tools/<slug>/` or
 `/image-tools/<slug>/`) and one internal app page (`/app/<slug>/`); that is one
 tool with two routes, not two tools.
@@ -26,9 +26,9 @@ tool with two routes, not two tools.
 - All user-facing copy, icons, and illustrations are original Scribbleminds
   work. Reference sites were used for feature scope and interaction patterns
   only; their trademarks, marketing claims, and assets are not reproduced.
-- A direction is only listed as published after it is verified end to end.
-  Formats or tools that exist on a reference site but are not verified here are
-  listed under [Audited but not published](#audited-but-not-published).
+- Browser-local conversion directions are listed after fixture verification.
+  The three editable Office export pages depend on a configured conversion
+  service. Their production output still needs verification.
 
 ## Reference catalogs
 
@@ -40,9 +40,8 @@ tool with two routes, not two tools.
 
 ## PDF tools — source: Smallpdf
 
-All 27 PDF tools trace to the Smallpdf PDF catalog and its logged-in app
-screens (upload → workspace → result), adapted to Scribbleminds' design tokens
-and browser-local processing. Implementation engines are listed per group.
+The 41 PDF tools cover Smallpdf's documented PDF workflows and Scribbleminds'
+additional document formats. The workflows use Scribbleminds' design system.
 
 ### Viewing, page organization, and stamps
 
@@ -69,6 +68,7 @@ contain no source text or images beneath redaction boxes.
 | Scribbleminds tool | Slug | Smallpdf pattern |
 | --- | --- | --- |
 | Edit PDF | `edit-pdf` | Editor studio text, image, and shape tools |
+| Annotate PDF | `pdf-annotator` | Editor studio highlights, freehand drawing, shapes, and notes |
 | Fill PDF Form | `fill-pdf-form` | Form filler / Fill & Sign studio |
 | Flatten PDF | `flatten-pdf` | Flatten tool choices |
 | Redact PDF | `redact-pdf` | Editor studio redact mode |
@@ -76,7 +76,8 @@ contain no source text or images beneath redaction boxes.
 
 ### Protection and compression
 
-Implementation: qpdf-wasm (AES-256 protect/unlock, structure optimization).
+Implementation: qpdf-wasm for AES-256 protect/unlock and lossless Basic compression.
+Moderate and Strong compression use PDF.js rendering and pdf-lib page assembly.
 
 | Scribbleminds tool | Slug | Smallpdf pattern |
 | --- | --- | --- |
@@ -98,20 +99,24 @@ OCR text layers; PDF.js rendering for page exports.
 | Extract Images from PDF | `extract-pdf-images` | PDF asset extraction |
 | Make PDF Searchable | `pdf-ocr` | PDF OCR result workspace |
 
-### PDF to editable Word (server-backed)
+### PDF to editable Office (server-backed)
 
 Implementation: disclosed-upload async job (`/api/office-jobs` accept,
 enqueue, poll, retry) with validation, file/job/spending caps, and scheduled
 temp-file cleanup (`scripts/cleanup-office-jobs.mjs`); managed-provider
-adapter with an honest unconfigured error when no provider key is set.
+adapter. Without a configured service these pages show an unavailable conversion.
+Local provider fixtures cover the job lifecycle and editable response handling.
 
 | Scribbleminds tool | Slug | Smallpdf pattern |
 | --- | --- | --- |
 | Convert PDF to Word | `pdf-to-word` | PDF ↔ Office export tiles |
+| Convert PDF to Excel | `pdf-to-excel` | PDF ↔ Office export tiles |
+| Convert PDF to PowerPoint | `pdf-to-powerpoint` | PDF ↔ Office export tiles |
 
 ### Document-to-PDF and the universal converter
 
-Implementation: Scribbleminds' own text/CSV/HTML layout engines on pdf-lib.
+Implementation: Scribbleminds' text, CSV, and HTML layout engines on pdf-lib,
+plus local LibreOffice WASM for the Office and archival formats below.
 
 | Scribbleminds tool | Slug | Smallpdf pattern |
 | --- | --- | --- |
@@ -121,10 +126,18 @@ Implementation: Scribbleminds' own text/CSV/HTML layout engines on pdf-lib.
 | Convert HTML to PDF | `html-to-pdf` | Convert-to-PDF family |
 | Convert Word to PDF | `word-to-pdf` | Convert-to-PDF family |
 | Convert ODT to PDF | `odt-to-pdf` | Convert-to-PDF family |
+| Convert Excel to PDF | `excel-to-pdf` | Convert-to-PDF family |
+| Convert PowerPoint to PDF | `powerpoint-to-pdf` | Convert-to-PDF family |
+| Convert ODS to PDF | `ods-to-pdf` | Extended document formats |
+| Convert ODP to PDF | `odp-to-pdf` | Extended document formats |
+| Convert RTF to PDF | `rtf-to-pdf` | Extended document formats |
+| Convert ZIP to PDFs | `zip-to-pdf` | Supported documents inside a ZIP bundle |
+| Convert PDF to PDF/A | `pdf-to-pdfa` | Archival PDF export |
 
-Implementation: Scribbleminds' own text/CSV/HTML layout engines on pdf-lib;
-Word/ODT through LibreOffice WASM (`@matbee/libreoffice-converter`,
-browser-local, no upload).
+The universal converter presents supported input and output families. ZIP conversion
+handles allowed entries and reports skipped files. PDF/A targets the 2b profile
+and can render page images when fonts or page dimensions cannot be preserved in
+the direct export.
 
 ## Image tools — source: CloudConvert (conversions), iLoveIMG/ImageResizer (editing)
 
@@ -192,9 +205,10 @@ These were observed on the reference sites during the catalog audit but are
 **not** currently published Scribbleminds tools. Do not document them as
 available until each is implemented and verified:
 
-- Smallpdf: PDF ↔ Excel/PowerPoint, Excel/PowerPoint/Office-to-PDF beyond the
-  published Word and ODT directions, PDF/A export, hosted signature requests and audit
-  trails, AI PDF tools (chat, summarize, translate, quiz generation).
+- Pages, EPUB, and HWP imports lack a fixture-verified conversion path. See the
+  [Office engine evaluation](office-engine-evaluation.md).
+- Smallpdf hosted signature requests and audit trails, and AI tools for chat,
+  summaries, translation, and quiz generation.
 - CloudConvert: the long tail of RAW/container formats it lists (for example
   ARW, NEF, CR3, RAF, RW2, ORF, EPS, PSB, ICNS, JXL) and BMP/ICO-style outputs
   beyond the verified six raster outputs. Each new format needs its own

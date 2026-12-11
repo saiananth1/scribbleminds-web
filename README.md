@@ -4,7 +4,7 @@ Scribbleminds is a catalog of PDF and image tools. Guests can work with PDF page
 
 ## Tool sources
 
-The published catalog contains **112 tools: 27 PDF and 85 image**. PDF scope and app-workspace patterns were benchmarked against Smallpdf's PDF catalog and logged-in app screens; image conversion directions and extended format inputs (BMP, ICO, TGA, PSD, and verified RAW variants) were benchmarked against CloudConvert's image converter catalog. The image editing suite also retains iLoveIMG and ImageResizer as secondary benchmarks from the original scope. These references establish feature scope and workflow patterns only — all code, copy, icons, and processing engines are Scribbleminds' own. The complete per-tool mapping, affected routes, and audited-but-unpublished items are in [Tool sources and catalog provenance](docs/research/tool-sources.md).
+The catalog contains **126 tools (41 PDF and 85 image)**. Each has a public landing page and an app workspace. Local Office imports run in the browser. PDF exports to editable Word, Excel, and PowerPoint require a configured conversion service. See the [tool-by-tool source map and supported formats](docs/research/tool-sources.md).
 
 ## Run locally
 
@@ -21,7 +21,7 @@ npm run test:e2e
 
 `npm start` serves the standalone build. To test that build, run the browser suite with `E2E_BASE_URL` set to the running server's URL. Tests default to a Playwright-managed development server.
 
-Public pages are pre-rendered into `dist/client`. The Node entry point is `dist/server/entry.mjs`. Add `export const prerender = false` to individual API or private routes that need request-time execution. Set Astro's `site` in `astro.config.mjs` when the production origin is known so canonical and social URLs can be absolute.
+Most public pages are pre-rendered into `dist/client`. The Node entry point is `dist/server/entry.mjs`. Office workspaces use request-time rendering so the browser receives the cross-origin isolation headers required by the conversion engine. The test suite defaults to one worker to exercise the shared Office job limits and keep browser memory bounded. Set `SHARING_ORIGIN` at build time to emit absolute canonical and social URLs.
 
 ## Publish a tool
 
@@ -43,7 +43,7 @@ Keep user-facing tool copy together under `copy.en`. Shared UI strings live in `
 
 Import `openLocalPdf(file, { signal, maxPages })` from `src/tools/pdf/local-pdf.ts` in a browser workspace or processor. It opens an unlocked PDF from a local `Blob` and returns a session with `pageCount`, `renderPage(pageNumber, options)`, and `close()`. Page numbers start at 1. Pass `scale`, `maxSide`, and `maxPixels` to bound each render. Optional settings include a per-render abort signal, a clockwise `rotationDelta`, and a print intent. A render returns `{ canvas, viewport, release }`. Use `viewport.convertToPdfPoint(x, y)` to map canvas coordinates to PDF coordinates, call `release()` when finished with the canvas, and await `close()` in a `finally` block. The session owns its worker and closes it when the opening signal is aborted. The PDF.js worker and decoding assets are served from the app origin.
 
-## Deploy private sharing on Hostinger
+## Deploy on Hostinger
 
 Select Node.js 24, build with `npm run build`, and use `dist/server/entry.mjs` as the standalone entry. Keep the private SQLite database on durable local storage outside `hbuilds`, `public_html`, and the release directory. Create an app-owned directory with `0700` permissions, such as `/home/u123456789/.scribbleminds-data`. The server and cron job must use the same path and Unix account. [Hostinger Node.js deployment](https://www.hostinger.com/support/how-to-deploy-a-nodejs-website-in-hostinger/)
 
@@ -56,6 +56,9 @@ Set these environment variables in hPanel. Supply the canonical origin at build 
 | `SHARING_SECRET` | Stable 32-byte random value encoded as base64url. Generate with `node --input-type=module -e 'import { randomBytes } from "node:crypto"; console.log(randomBytes(32).toString("base64url"))'` |
 | `SHARING_RESEND_API_KEY` | Resend sending key |
 | `SHARING_EMAIL_FROM` | From address on a verified Resend domain, such as `Scribbleminds <sign-in@scribbleminds.example>` |
+| `OFFICE_DATA_DIR` | Absolute path to a separate durable, private directory for job files and the monthly conversion counter |
+| `OFFICE_PROVIDER_URL` | HTTPS conversion service endpoint that accepts multipart `file` (PDF) and `output` (`docx`, `xlsx`, or `pptx`), and responds with the converted Office file |
+| `OFFICE_CONVERT_API_KEY` | Server-side bearer token for the configured endpoint |
 
 The app delivers sign-in codes through the [Resend email API](https://resend.com/docs/api-reference/emails/send-email). Changing `SHARING_SECRET` invalidates existing share links and pending codes. Keep the database and its backups private. Budget disk space for the 512 MiB file quota, SQLite journaling, and backups. Individual files are limited to 10 MiB, with 100 MiB per sender. The supported formats are PDF, JPG, PNG, GIF, WebP, and AVIF. PDF preview uses the browser’s built-in PDF viewer and the same protected file endpoint as download.
 
@@ -68,3 +71,18 @@ Schedule `scripts/cleanup-sharing.mjs` in **Advanced → Cron Jobs**, for exampl
 Expiry takes effect at the displayed UTC timestamp regardless of cron timing. Three months means three calendar months in UTC, capped at the destination month’s last day when needed. Revocation removes the stored file as part of revoking the link. Cleanup removes expired bytes and keeps inactive share metadata visible to the sender for 30 days. The command can be rerun after a failure.
 
 Run `npm run test:sharing` on Node 24 with the Playwright browsers installed. The suite builds the standalone app and starts temporary loopback instances with isolated SQLite storage and an offline email outbox. No provider credentials are required. The test outbox and clock are enabled only with `NODE_ENV=test` and an HTTP loopback origin.
+
+### Office exports and the release smoke test
+
+Schedule a second cleanup command using the same Node executable and private cron env file. Add `OFFICE_DATA_DIR` to that file and retain `src/office/server/jobs.ts` and `src/tools/office/limits.ts` when packaging an app. Retryable uploads and successful downloads can remain for 24 hours plus the time until the next sweep. The endpoint contract in the table above is also implemented by the [test stub](tests/helpers/stub-office-provider.mjs). A vendor that doesn't implement this contract needs a compatible adapter.
+
+```sh
+/opt/alt/alt-nodejs24/root/bin/node --env-file=/home/u123456789/.scribbleminds-cron.env /home/u123456789/domains/example.com/hbuilds/current/nodejs/scripts/cleanup-office-jobs.mjs
+```
+
+- [ ] Open the HTTPS homepage, both catalogs, a guide, and an Office input tool. Confirm public tool canonicals use the production hostname and app tool pages carry `noindex`.
+- [ ] Confirm the Office workspace sends `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. Verify Word to PDF, PDF/A, and a regular image conversion from the hosted build.
+- [ ] Receive a real Resend code. Share a signed PDF to a second verified account, download it, revoke it, and confirm that another download fails.
+- [ ] Export real PDF fixtures to Word, Excel, and PowerPoint through the configured service. Open the results and check that text, cells, and slide contents are editable. Keep the service's spending cap under the launch budget.
+- [ ] Run both cleanup jobs under the Hostinger app account and check their logs. Confirm the public server cannot serve either storage directory.
+- [ ] Run `verapdf -f 2b <export.pdf>` on representative archival exports. Test the Office/PDF-A engine and large image tools on physical iOS and Android devices before advertising performance at their limits. [veraPDF CLI validation](https://docs.verapdf.org/cli/validation/)

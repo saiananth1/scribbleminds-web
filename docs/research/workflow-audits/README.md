@@ -1,6 +1,7 @@
 # Competitor workflow audits — 112 tools
 
-One audit per published Scribbleminds tool (27 PDF + 85 image = 112). Each audit
+This snapshot covers 112 tools (27 PDF and 85 image). The [current source map](../tool-sources.md)
+covers the tools added since the audits. Each audit
 compares the current Scribbleminds tool page against its competitor — Smallpdf
 for PDF tools, CloudConvert for image tools — by actually uploading a sample
 file, walking every control, clicking Download, and recording what happens.

@@ -5,7 +5,28 @@ import {
   type ConversionErrorCode,
 } from '@matbee/libreoffice-converter/browser';
 import { ToolError, type ToolJob } from '../types';
-import { PDFA_PROFILE, validatePdfA2bStructure } from './pdfa-validate';
+import { PDFDict, PDFDocument, PDFName, PDFObjectCopier } from 'pdf-lib';
+import { visibleBox } from '../pdf/edit-pdf';
+import { openLocalPdf } from '../pdf/local-pdf';
+import { normalizeRotation } from '../pdf/page-state';
+import { addRasterPage } from '../pdf/raster-pdf';
+import { hasUnembeddedPdfFonts, PDFA_PROFILE, validatePdfA2bStructure } from './pdfa-validate';
+
+const pdfaRasterPageLimit = 30;
+
+function copyArchivalMetadata(from: PDFDocument, to: PDFDocument, errorMessage: string) {
+  const copy = PDFObjectCopier.for(from.context, to.context);
+  for (const name of ['Metadata', 'OutputIntents']) {
+    const key = PDFName.of(name);
+    const value = from.catalog.lookup(key);
+    if (!value) throw new ToolError(errorMessage);
+    to.catalog.set(key, to.context.register(copy.copy(value)));
+  }
+  const info = from.context.lookupMaybe(from.context.trailerInfo.Info, PDFDict);
+  if (info) to.context.trailerInfo.Info = to.context.register(copy.copy(info));
+  const identifier = from.context.trailerInfo.ID;
+  if (identifier) to.context.trailerInfo.ID = copy.copy(identifier);
+}
 
 const pdfMagic = [0x25, 0x50, 0x44, 0x46, 0x2d]; // %PDF-
 
@@ -98,15 +119,44 @@ export async function convertPdfToPdfA(job: ToolJob, groupId: string): Promise<U
   }
   job.signal.throwIfAborted();
   announce('Converting your PDF to an archival copy on this device…');
-  let result: { data: Uint8Array };
+  let output: Uint8Array;
   try {
-    // `pdfaLevel` MUST be nested under `pdf:` — a flat top-level key is
-    // silently ignored and yields a plain PDF (Phase-0 spike finding).
-    result = await converter.convert(
-      bytes,
-      { outputFormat: 'pdf', inputFormat: 'pdf', pdf: { pdfaLevel: PDFA_PROFILE } },
-      file.name,
-    );
+    // LibreOffice requires the profile under `pdf`, otherwise it silently exports an ordinary PDF.
+    output = (await converter.convert(bytes, {
+      outputFormat: 'pdf', inputFormat: 'pdf', pdf: { pdfaLevel: PDFA_PROFILE },
+    }, file.name)).data;
+    if (validatePdfA2bStructure(output).length) throw new ToolError(job.messages.conformance);
+    job.signal.throwIfAborted();
+    const archive = await PDFDocument.load(output, { updateMetadata: false, throwOnInvalidObject: true });
+    const source = await openLocalPdf(file, { signal: job.signal });
+    try {
+      const pages = archive.getPages();
+      let needsImages = pages.length !== source.pageCount || hasUnembeddedPdfFonts(archive);
+      for (let index = 0; index < pages.length && !needsImages; index += 1) {
+        const size = await source.pageSize(index + 1);
+        const { width, height } = visibleBox(pages[index]);
+        const rotated = normalizeRotation(pages[index].getRotation().angle) % 180 === 90;
+        needsImages = Math.abs(size.width - (rotated ? height : width)) > 1
+          || Math.abs(size.height - (rotated ? width : height)) > 1;
+      }
+      if (needsImages) {
+        if (source.pageCount > pdfaRasterPageLimit) {
+          throw new ToolError(`This PDF needs an image-based archival copy. Split it into files of up to ${pdfaRasterPageLimit} pages and try again.`);
+        }
+        announce('Making an image-based archival copy to preserve each visible page…');
+        // LibreOffice Draw uses one page size per document. Attach its archival
+        // profile to independently sized raster pages instead of importing them into Draw.
+        const raster = await PDFDocument.create({ updateMetadata: false });
+        copyArchivalMetadata(archive, raster, job.messages.conformance);
+        for (let number = 1; number <= source.pageCount; number += 1) {
+          await addRasterPage(raster, source, number, job.signal, [], { maxSide: 2800, maxPixels: 4_000_000 });
+        }
+        output = await raster.save({ useObjectStreams: false });
+        job.onWarning?.('This archival copy contains page images to preserve the layout. It has no selectable text or interactive fields.');
+      }
+    } finally {
+      await source.close();
+    }
   } catch (error) {
     if (error instanceof ConversionError) {
       const code = (error as { code?: ConversionErrorCode }).code;
@@ -115,14 +165,13 @@ export async function convertPdfToPdfA(job: ToolJob, groupId: string): Promise<U
     }
     throw error;
   }
-  const output = result.data;
+  job.signal.throwIfAborted();
   if (output.length < 5 || String.fromCharCode(...output.subarray(0, 5)) !== '%PDF-') {
     throw new ToolError(job.messages.invalid);
   }
   // Honest failure: a structurally non-conformant export is reported, never
   // offered as a validated archival copy.
-  const issues = validatePdfA2bStructure(output);
-  if (issues.length > 0) {
+  if (validatePdfA2bStructure(output).length) {
     throw new ToolError(job.messages.conformance);
   }
   // Copy out of the worker-cloned buffer so no WASM-side reference is kept.

@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { promisify } from 'node:util';
 import { expect, test as base, type Page } from '@playwright/test';
+import { PDFDocument } from 'pdf-lib';
 
 const startTime = '2028-01-31T12:00:00.000Z';
 
@@ -252,6 +253,45 @@ test('a browser tool result stays local through sign-in until the sender chooses
   await expect(page.getByRole('link', { name: 'Download JPG' })).toBeVisible();
   await page.goto(`${app.origin}/shared-files/`);
   await expect(page.getByRole('heading', { name: 'red-and-transparent.jpg' })).toBeVisible();
+});
+
+test('a signed PDF stays local until shared and the verified recipient downloads the signed bytes', async ({ page, browser, app }) => {
+  await page.goto(`${app.origin}/sign-in/`);
+  await signIn(page, app, 'sender@example.test');
+  const uploads: string[] = [];
+  page.on('request', (request) => { if (request.method() === 'POST') uploads.push(request.url()); });
+  const source = await PDFDocument.create();
+  source.addPage().drawText('A document to sign.');
+  await page.goto(`${app.origin}/app/sign-pdf/`);
+  const picking = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose PDF', exact: true }).click();
+  await (await picking).setFiles({ name: 'agreement.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await source.save()) });
+  await page.getByLabel('Full name', { exact: true }).fill('Amelia Reyes');
+  await page.getByRole('button', { name: 'Sign PDF', exact: true }).click();
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('link', { name: /Download PDF/ }).click();
+  const localBytes = await readFile((await (await downloading).path())!);
+  expect(uploads).toEqual([]);
+  await page.getByRole('button', { name: 'Share privately', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Share this result' });
+  await dialog.getByLabel('Recipient email').fill(recipientEmail);
+  await dialog.getByRole('button', { name: 'Upload and create link' }).click();
+  const shareLink = dialog.getByLabel('Private link', { exact: true });
+  await expect(shareLink).toBeVisible();
+  const link = await shareLink.inputValue();
+  expect(uploads).toEqual([`${app.origin}/api/sharing/shares/`]);
+
+  const recipient = await browser.newPage();
+  try {
+    expect((await recipient.goto(link))?.status()).toBe(401);
+    await recipient.getByRole('main').getByRole('link', { name: 'Sign in' }).click();
+    await signIn(recipient, app, recipientEmail);
+    const received = recipient.waitForEvent('download');
+    await recipient.getByRole('link', { name: 'Download file' }).click();
+    expect(await readFile((await (await received).path())!)).toEqual(localBytes);
+  } finally {
+    await recipient.close();
+  }
 });
 
 test('the server requires sign-in and rejects cross-origin, oversized, and mismatched uploads', async ({ page, app }) => {

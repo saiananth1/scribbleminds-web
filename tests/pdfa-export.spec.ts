@@ -1,18 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PDFDocument, StandardFonts } from 'pdf-lib';
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { validatePdfA2bStructure } from '../src/tools/office/pdfa-validate';
+import { PDFDocument, degrees, StandardFonts } from 'pdf-lib';
+import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { hasUnembeddedPdfFonts, validatePdfA2bStructure } from '../src/tools/office/pdfa-validate';
 
 // Ticket 13 seams under test:
 //   S1 public tool pages (browser workflow PDF->PDF/A-2b) on public + app routes.
 //   S2 independent structural verification of the artifact: PDF 1.7 header,
-//      XMP/pdfaid markers, OutputIntents, plus extractable text via pdf.js.
+//      XMP/pdfaid markers, OutputIntents, and font-free page images via PDF.js.
 //      The pure structural validator is also covered directly so the honest
 //      failure path is verified without depending on engine output.
 //   S3 invalid/oversize/encrypted rejection with no upload, keyboard-only flow
 //      at 320px, and the network boundary (no /api/ traffic: browser-local).
-//      veraPDF CLI evidence is a deferred CI requirement (no Java runtime is
-//      available locally), so no external conformance is claimed here.
 //
 // Run this file with --workers=1: the shared LibreOffice engine is heavy
 // (~243 MB download, ~1.3 GB peak memory), so conversions run serially.
@@ -24,23 +22,21 @@ async function choose(page: Page, label: string, name: string, content: Buffer, 
   await (await picker).setFiles({ name, mimeType, buffer: content });
 }
 
-async function readDownloadText(path: string) {
+async function inspectImageArchive(path: string, sizes = [[612, 792]]) {
   const { readFile } = await import('node:fs/promises');
   const task = getDocument({ data: new Uint8Array(await readFile(path)), useSystemFonts: true });
-  let done = false;
-  let pages: string[] = [];
   try {
     const pdf = await task.promise;
-    const out: string[] = [];
-    for (let index = 1; index <= pdf.numPages; index += 1) {
-      const content = await (await pdf.getPage(index)).getTextContent();
-      out.push(content.items.flatMap((item) => ('str' in item && item.str.trim() ? [item.str] : [])).join(' '));
+    expect(pdf.numPages).toBe(sizes.length);
+    for (const [index, [width, height]] of sizes.entries()) {
+      const page = await pdf.getPage(index + 1);
+      expect(page.getViewport({ scale: 1 })).toMatchObject({ width, height });
+      expect((await page.getTextContent()).items).toHaveLength(0);
+      const commands = await page.getOperatorList();
+      expect(commands.fnArray).toContain(OPS.paintImageXObject);
     }
-    pages = out;
-    done = true;
-    return pages;
   } finally {
-    if (done) await task.destroy();
+    await task.destroy();
   }
 }
 
@@ -68,8 +64,11 @@ test('a guest converts a PDF to PDF/A-2b on-device with no upload', async ({ pag
   const response = await page.goto('/pdf-tools/pdf-to-pdfa/');
   expect(response?.status()).toBe(200);
 
-  const pdfBytes = await makePdfBytes(['Scribbleminds archival sentence for the PDF/A check.', 'Second line 42.']);
-  await choose(page, 'Choose PDF', 'report.pdf', pdfBytes, 'application/pdf');
+  const pdf = await PDFDocument.load(await makePdfBytes(['Scribbleminds archival sentence for the PDF/A check.']));
+  const landscape = pdf.addPage([500, 700]);
+  landscape.setRotation(degrees(90));
+  landscape.drawText('Second page, rotated.', { x: 50, y: 80, rotate: degrees(90) });
+  await choose(page, 'Choose PDF', 'report.pdf', Buffer.from(await pdf.save()), 'application/pdf');
   await expect(page.locator('[data-generic-workspace]')).toBeVisible();
   await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
   await expect(page.getByText('PDF/A-2b', { exact: false }).first()).toBeVisible();
@@ -86,13 +85,15 @@ test('a guest converts a PDF to PDF/A-2b on-device with no upload', async ({ pag
   expect(latin).toContain('OutputIntents');
   expect(latin.toLowerCase()).toContain('pdfaid');
   expect(validatePdfA2bStructure(new Uint8Array(raw))).toEqual([]);
-  const pages = await readDownloadText(path);
-  expect(pages.join('\n')).toContain('Scribbleminds archival sentence');
+  expect(hasUnembeddedPdfFonts(await PDFDocument.load(raw))).toBe(false);
+  await expect(page.getByText(/contains page images to preserve the layout/)).toBeVisible();
+  await inspectImageArchive(path, [[612, 792], [700, 500]]);
   expect(apiTraffic).toEqual([]);
 });
 
 test('the structural validator reports non-conformant output honestly', async () => {
   const plain = await makePdfBytes(['Not an archival file.']);
+  expect(hasUnembeddedPdfFonts(await PDFDocument.load(plain))).toBe(true);
   const issues = validatePdfA2bStructure(new Uint8Array(plain));
   expect(issues.length).toBeGreaterThan(0);
   expect(issues.join(' ')).toMatch(/PDF 1\.7|OutputIntents|pdfaid/);
@@ -190,6 +191,5 @@ test('a keyboard-only guest converts a PDF to PDF/A-2b at 320px width', async ({
   await downloadLink.press('Enter');
   const download = await downloading;
   expect(download.suggestedFilename()).toBe('report-pdfa.pdf');
-  const pages = await readDownloadText((await download.path())!);
-  expect(pages.join('\n')).toContain('Keyboard archival sentence.');
+  await inspectImageArchive((await download.path())!);
 });

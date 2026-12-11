@@ -8,6 +8,8 @@ export default defineConfig({
   testDir: './tests',
   testIgnore: '**/sharing/**',
   fullyParallel: true,
+  // Office lifecycle tests share the server's two-job limit. LibreOffice also needs substantial browser memory.
+  workers: 1,
   use: { baseURL },
   projects: [
     { name: 'desktop-chromium', use: { ...devices['Desktop Chrome'] } },
