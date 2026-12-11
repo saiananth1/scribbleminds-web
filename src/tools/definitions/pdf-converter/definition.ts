@@ -43,8 +43,8 @@ export default defineTool({
         'One file per conversion. For bundles, use Images to PDF or Merge PDFs.',
         'Supports unlocked PDFs (up to 30 exported pages), TXT/CSV/HTML (up to 256 KiB and 50 pages), and still/animated images up to 10 MB.',
         'Image inputs export onto a white page background. HTML conversion keeps readable text and drops styles, scripts, and remote assets.',
-        'Word (.doc, .docx), Excel (.xlsx), PowerPoint (.pptx), and OpenDocument (.odt, .ods, .odp) files convert on their dedicated pages. Archival PDF/A exports require dedicated formats not yet enabled in this browser converter.',
-        'PDFs export as page images here. Editable Word, Excel, and PowerPoint exports, OCR, and PDF/A exports are not offered in this browser converter.',
+        'Word (.doc, .docx), Excel (.xlsx), PowerPoint (.pptx), and OpenDocument (.odt, .ods, .odp) files convert on their dedicated pages. Archival PDF/A-2b copies convert on the dedicated Convert PDF to PDF/A page.',
+        'PDFs export as page images here. Editable Word, Excel, and PowerPoint exports and OCR are not offered in this browser converter; PDF/A exports run on the dedicated Convert PDF to PDF/A page.',
       ],
       instructions: [
         'Choose or drag a PDF, image, TXT, CSV, or HTML file into the converter.',

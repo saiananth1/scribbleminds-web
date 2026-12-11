@@ -24,6 +24,7 @@ export const officeIsolatedPaths = [
   '/pdf-tools/ods-to-pdf/', '/pdf-tools/odp-to-pdf/',
   '/app/excel-to-pdf/', '/app/powerpoint-to-pdf/',
   '/app/ods-to-pdf/', '/app/odp-to-pdf/',
+  '/pdf-tools/pdf-to-pdfa/', '/app/pdf-to-pdfa/',
 ];
 
 export function needsOfficeIsolation(pathname) {
