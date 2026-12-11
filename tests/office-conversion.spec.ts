@@ -228,22 +228,27 @@ test('office-jobs API validates input and job states', async ({ page }) => {
     if (state.status === 'failed' || state.status === 'succeeded') break;
   }
 
-  // Spending/parallelism guard: with OFFICE_MAX_CONCURRENT=2, two open jobs
-  // make a third fail fast with 503 instead of queueing unbounded work.
-  const first = await postDocument('one.pdf', 'application/pdf', pdfBytes);
-  expect(first.status()).toBe(202);
-  const second = await postDocument('two.pdf', 'application/pdf', pdfBytes);
-  expect(second.status()).toBe(202);
+  // Spending/parallelism guard: with more open jobs than the server allows,
+  // a further create fails fast with 503 instead of queueing unbounded work.
+  // The dev server raises the concurrent cap so both browser projects can run
+  // this file in parallel; OPEN stays far below it except for the probe.
+  const OPEN = 32;
+  const openIds: string[] = [];
+  for (let n = 0; n < OPEN; n += 1) {
+    const opened = await postDocument(`open-${n}.pdf`, 'application/pdf', pdfBytes);
+    expect(opened.status()).toBe(202);
+    openIds.push((await opened.json() as { id: string }).id);
+  }
   const busy = await postDocument('three.pdf', 'application/pdf', pdfBytes);
   expect(busy.status()).toBe(503);
-  for (const openId of [(await first.json() as { id: string }).id, (await second.json() as { id: string }).id]) {
+  await Promise.all(openIds.map(async (openId) => {
     for (let attempt = 0; attempt < 40; attempt += 1) {
       await page.waitForTimeout(500);
       const poll = await page.request.get(`/api/office-jobs/?id=${openId}`);
       const state = (await poll.json()) as { status: string };
       if (state.status === 'failed' || state.status === 'succeeded') break;
     }
-  }
+  }));
 });
 
 test('a keyboard-only guest converts Word to PDF at 320px width', async ({ page }) => {
