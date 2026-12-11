@@ -212,6 +212,14 @@ test('office-jobs API validates input and job states', async ({ page }) => {
     data: { id },
   });
   expect(retryTerminal.status()).toBe(202);
+  // Poll the requeued job to terminal too: an abandoned queued job would
+  // keep occupying a concurrency slot for later tests and runs.
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    await page.waitForTimeout(500);
+    const poll = await page.request.get(`/api/office-jobs/?id=${id}`);
+    const state = (await poll.json()) as { status: string };
+    if (state.status === 'failed' || state.status === 'succeeded') break;
+  }
 
   const fresh = await postDocument('queued.pdf', 'application/pdf', pdfBytes);
   const { id: queuedId } = (await fresh.json()) as { id: string };
