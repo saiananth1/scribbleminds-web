@@ -59,13 +59,13 @@ test('a guest converts a Word file to PDF on-device with no upload', async ({ pa
   });
   const response = await page.goto('/pdf-tools/word-to-pdf/');
   expect(response?.status()).toBe(200);
-  await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
-  await expect(page.getByText('243 MB')).toBeVisible();
-  await expect(page.getByText('Korean')).toBeVisible();
 
   const docx = await readFile(new URL('./fixtures/office/meeting.docx', import.meta.url));
   await choose(page, 'Choose Word', 'meeting.docx', docx, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
   await expect(page.locator('[data-generic-workspace]')).toBeVisible();
+  await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
+  await expect(page.getByText('243 MB')).toBeVisible();
+  await expect(page.getByText('Korean')).toBeVisible();
   await page.getByRole('button', { name: 'Convert Word to PDF' }).click();
   const downloading = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Download PDF meeting.pdf', exact: true }).click();
@@ -86,12 +86,12 @@ test('a guest converts an ODT file to PDF on-device with no upload', async ({ pa
   });
   const response = await page.goto('/pdf-tools/odt-to-pdf/');
   expect(response?.status()).toBe(200);
-  await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
-  await expect(page.getByText('243 MB')).toBeVisible();
 
   const odt = await readFile(new URL('./fixtures/office/notes.odt', import.meta.url));
   await choose(page, 'Choose ODT', 'notes.odt', odt, 'application/vnd.oasis.opendocument.text');
   await expect(page.locator('[data-generic-workspace]')).toBeVisible();
+  await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
+  await expect(page.getByText('243 MB')).toBeVisible();
   await page.getByRole('button', { name: 'Convert ODT to PDF' }).click();
   const downloading = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Download PDF notes.pdf', exact: true }).click();
@@ -163,7 +163,10 @@ test('pdf-to-word retry recovers an interrupted job', async ({ page }) => {
 test('office-jobs API validates input and job states', async ({ page }) => {
   await page.goto('/pdf-tools/pdf-to-word/');
   const postDocument = (name: string, mimeType: string, buffer: Buffer) =>
-    page.request.post('/api/office-jobs', { multipart: { document: { name, mimeType, buffer } } });
+    page.request.post('/api/office-jobs', {
+      headers: { Origin: new URL(page.url()).origin },
+      multipart: { document: { name, mimeType, buffer } },
+    });
 
   const wrongType = await postDocument('note.txt', 'text/plain', Buffer.from('not a pdf'));
   expect(wrongType.status()).toBe(400);
@@ -174,7 +177,10 @@ test('office-jobs API validates input and job states', async ({ page }) => {
   const missing = await page.request.get('/api/office-jobs?id=does-not-exist');
   expect(missing.status()).toBe(404);
 
-  const retryMissing = await page.request.post('/api/office-jobs/retry', { data: { id: 'does-not-exist' } });
+  const retryMissing = await page.request.post('/api/office-jobs/retry', {
+    headers: { Origin: new URL(page.url()).origin },
+    data: { id: 'does-not-exist' },
+  });
   expect(retryMissing.status()).toBe(404);
 
   // A terminal unconfigured job is not retryable: it needs an admin to
@@ -192,7 +198,10 @@ test('office-jobs API validates input and job states', async ({ page }) => {
     terminal = state.status === 'failed' || state.status === 'succeeded';
   }
   expect(terminal).toBe(true);
-  const retryTerminal = await page.request.post('/api/office-jobs/retry', { data: { id } });
+  const retryTerminal = await page.request.post('/api/office-jobs/retry', {
+    headers: { Origin: new URL(page.url()).origin },
+    data: { id },
+  });
   expect(retryTerminal.status()).toBe(409);
 });
 

@@ -9,7 +9,7 @@ import { needsOfficeIsolation, officeIsolationHeaders } from './tools/office/bun
 export const onRequest = defineMiddleware(async (context, next) => {
   const response = await next();
   if (context.request.method === 'GET' && needsOfficeIsolation(new URL(context.request.url).pathname)) {
-    officeIsolationHeaders((name, value) => response.headers.set(name, value));
+    officeIsolationHeaders((name: string, value: string) => response.headers.set(name, value));
   }
   return response;
 });

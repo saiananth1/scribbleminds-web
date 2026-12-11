@@ -9,7 +9,7 @@ import {
   officeMaxConcurrent,
   officeMonthlyCap,
   officeServerBytes,
-} from '../../tools/office/limits';
+} from '../../tools/office/limits.ts';
 
 export type JobStatus = 'queued' | 'processing' | 'failed' | 'succeeded';
 
@@ -31,7 +31,11 @@ export interface JobState {
 }
 
 export class JobInputError extends Error {
-  constructor(message: string, readonly status = 400) { super(message); }
+  readonly status: number;
+  constructor(message: string, status = 400) {
+    super(message);
+    this.status = status;
+  }
 }
 
 const numberEnv = (key: string, fallback: number) => {
