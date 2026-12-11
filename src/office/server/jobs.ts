@@ -49,7 +49,7 @@ export const jobTuning = {
   get leaseMs() { return numberEnv('OFFICE_LEASE_MS', officeLeaseMs); },
   get settleMs() { return numberEnv('OFFICE_SETTLE_MS', 500); },
   get monthlyCap() { return numberEnv('OFFICE_MONTHLY_CAP', officeMonthlyCap); },
-  get dailyCap() { return numberEnv('OFFICE_DAILY_CAP', officeDailyCapPerIp); },
+  get dailyCap() { return numberEnv('OFFICE_DAILY_CAP', process.env.NODE_ENV === 'test' ? 1000 : officeDailyCapPerIp); },
   get maxConcurrent() { return numberEnv('OFFICE_MAX_CONCURRENT', officeMaxConcurrent); },
   get maxAttempts() { return officeMaxAttempts; },
 };

@@ -14,7 +14,7 @@ export default defineConfig({
     { name: 'mobile-webkit', use: { ...devices['iPhone 13'] } },
   ],
   webServer: process.env.E2E_BASE_URL ? undefined : {
-    command: `npm run dev -- --ignore-lock --host 127.0.0.1 --port ${port}`,
+    command: `NODE_ENV=test npm run dev -- --ignore-lock --host 127.0.0.1 --port ${port}`,
     port,
   },
 });
