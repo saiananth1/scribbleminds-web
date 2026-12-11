@@ -6,7 +6,7 @@ import {
 } from '@matbee/libreoffice-converter/browser';
 import { ToolError, type ToolJob } from '../types';
 
-export type OfficeInput = 'doc' | 'docx' | 'xlsx' | 'pptx' | 'odt' | 'ods' | 'odp';
+export type OfficeInput = 'doc' | 'docx' | 'xlsx' | 'pptx' | 'odt' | 'ods' | 'odp' | 'rtf';
 
 const inputFor = (name: string): OfficeInput | undefined => {
   const lower = name.toLowerCase();
@@ -17,10 +17,32 @@ const inputFor = (name: string): OfficeInput | undefined => {
   if (lower.endsWith('.odt')) return 'odt';
   if (lower.endsWith('.ods')) return 'ods';
   if (lower.endsWith('.odp')) return 'odp';
+  if (lower.endsWith('.rtf')) return 'rtf';
   return undefined;
 };
 
 const zipMagic = [0x50, 0x4b, 0x03, 0x04];
+const rtfMagic = [0x7b, 0x5c, 0x72, 0x74, 0x66]; // "{\rtf"
+
+/** Map a filename to the conversion engine's input format, if supported.
+ *  EPUB (.epub), Apple Pages (.pages) and HWP (.hwp) are deliberately
+ *  absent: none verified on this engine (EPUB import fails to load, Pages
+ *  and HWP have no recognition), so they are never routed to conversion. */
+export function officeInputFor(name: string): OfficeInput | undefined {
+  return inputFor(name);
+}
+
+// ODF/OOXML containers are ZIPs; RTF is a plain-text markup format, so each
+// family gets its own magic check instead of one shared ZIP gate.
+function hasExpectedMagic(input: OfficeInput, bytes: Uint8Array): boolean {
+  if (input === 'rtf') {
+    if (bytes.length < rtfMagic.length) return false;
+    if (!rtfMagic.every((byte, index) => bytes[index] === byte)) return false;
+    // Reject digit-substitution lookalikes such as "{rtX" early.
+    return bytes.length > rtfMagic.length;
+  }
+  return bytes.length >= 4 && zipMagic.every((byte, index) => bytes[index] === byte);
+}
 
 let engine: Promise<WorkerBrowserConverter> | undefined;
 
@@ -75,6 +97,52 @@ async function loadEngine(): Promise<WorkerBrowserConverter> {
   return engine;
 }
 
+export type OfficeEngineFailure = 'engine' | 'encrypted' | 'invalid';
+
+export class OfficeConvertError extends Error {
+  constructor(readonly kind: OfficeEngineFailure) { super(kind); }
+}
+
+/** Convert one in-memory document through the shared engine singleton. The
+ *  caller maps OfficeConvertError kinds to its own user-facing messages, so
+ *  ZIP entries and single files share one conversion path. */
+export async function convertOfficeBytes(
+  bytes: Uint8Array,
+  filename: string,
+  signal?: AbortSignal,
+): Promise<Uint8Array> {
+  const input = inputFor(filename);
+  signal?.throwIfAborted();
+  if (!input || bytes.length < 4 || !hasExpectedMagic(input, bytes)) {
+    throw new OfficeConvertError('invalid');
+  }
+  let converter: WorkerBrowserConverter;
+  try {
+    announce('Loading the conversion engine (about 243 MB on first run)…');
+    converter = await loadEngine();
+  } catch {
+    throw new OfficeConvertError('engine');
+  }
+  signal?.throwIfAborted();
+  announce('Converting your document on this device…');
+  let result: { data: Uint8Array };
+  try {
+    result = await converter.convert(bytes, { outputFormat: 'pdf', inputFormat: input }, filename);
+  } catch (error) {
+    if (error instanceof ConversionError) {
+      const code = (error as { code?: ConversionErrorCode }).code;
+      throw new OfficeConvertError(code === 'PASSWORD_REQUIRED' ? 'encrypted' : 'invalid');
+    }
+    throw error;
+  }
+  const output = result.data;
+  if (output.length < 5 || String.fromCharCode(...output.subarray(0, 5)) !== '%PDF-') {
+    throw new OfficeConvertError('invalid');
+  }
+  // Copy out of the worker-cloned buffer so no WASM-side reference is kept.
+  return output.slice();
+}
+
 // The spike teardown quirk: WorkerBrowserConverter.destroy() can settle never
 // because the WASM runtime aborts after results are already delivered. Record
 // results first and never destroy mid-page: the singleton lives for the page
@@ -82,38 +150,13 @@ async function loadEngine(): Promise<WorkerBrowserConverter> {
 export async function convertOfficeToPdf(job: ToolJob, groupId: string): Promise<Uint8Array> {
   const [file] = job.files[groupId] ?? [];
   if (!file) throw new ToolError(job.messages.missing ?? 'Choose a file to continue.');
-  const input = inputFor(file.name);
   const bytes = new Uint8Array(await file.arrayBuffer());
-  job.signal.throwIfAborted();
-  if (!input || bytes.length < 4 || !zipMagic.every((byte, index) => bytes[index] === byte)) {
-    throw new ToolError(job.messages.invalid);
-  }
-  let converter: WorkerBrowserConverter;
   try {
-    announce('Loading the conversion engine (about 243 MB on first run)…');
-    converter = await loadEngine();
-  } catch {
-    throw new ToolError(job.messages.engine);
-  }
-  job.signal.throwIfAborted();
-  announce('Converting your document on this device…');
-  let result: { data: Uint8Array };
-  try {
-    result = await converter.convert(bytes, { outputFormat: 'pdf', inputFormat: input }, file.name);
+    return await convertOfficeBytes(bytes, file.name, job.signal);
   } catch (error) {
-    if (error instanceof ConversionError) {
-      const code = (error as { code?: ConversionErrorCode }).code;
-      if (code === 'PASSWORD_REQUIRED') throw new ToolError(job.messages.encrypted);
-      throw new ToolError(job.messages.invalid);
-    }
+    if (error instanceof OfficeConvertError) throw new ToolError(job.messages[error.kind] ?? job.messages.invalid);
     throw error;
   }
-  const output = result.data;
-  if (output.length < 5 || String.fromCharCode(...output.subarray(0, 5)) !== '%PDF-') {
-    throw new ToolError(job.messages.invalid);
-  }
-  // Copy out of the worker-cloned buffer so no WASM-side reference is kept.
-  return output.slice();
 }
 
 export function pdfFilename(name: string) {

@@ -22,8 +22,12 @@ export const officeIsolatedPaths = [
   '/pdf-tools/word-to-pdf/', '/pdf-tools/odt-to-pdf/', '/app/word-to-pdf/', '/app/odt-to-pdf/',
   '/pdf-tools/excel-to-pdf/', '/pdf-tools/powerpoint-to-pdf/',
   '/pdf-tools/ods-to-pdf/', '/pdf-tools/odp-to-pdf/',
+  '/pdf-tools/rtf-to-pdf/',
+  '/pdf-tools/zip-to-pdf/',
   '/app/excel-to-pdf/', '/app/powerpoint-to-pdf/',
   '/app/ods-to-pdf/', '/app/odp-to-pdf/',
+  '/app/rtf-to-pdf/',
+  '/app/zip-to-pdf/',
   '/pdf-tools/pdf-to-pdfa/', '/app/pdf-to-pdfa/',
 ];
 
