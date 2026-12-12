@@ -70,8 +70,8 @@ test('a guest sees a verification readout and downloads text-free pages', async 
   await expect(page.getByText('3 areas marked')).toBeVisible();
 
   await page.getByRole('button', { name: 'Apply redactions' }).click();
-  await expect(page.getByText('3 pages, 3 areas blacked out')).toBeVisible();
-  await expect(page.getByText(/no longer be selected/i)).toBeVisible();
+  await expect(page.locator('[data-status]')).toContainText('3 pages, 3 areas blacked out');
+  await expect(page.locator('[data-status]')).toContainText(/no longer be selected/i);
 
   const bytes = await downloadPdf(page);
   expect(await readText(bytes)).toEqual(['', '', '']);
