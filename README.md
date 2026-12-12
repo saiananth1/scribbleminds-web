@@ -6,6 +6,10 @@ Scribbleminds is a catalog of PDF and image tools. Guests can work with PDF page
 
 The catalog contains **612 tools** across 13 categories: 145 dedicated definition tools under `src/tools/definitions/` (the PDF and image suites plus interactive studios such as recorders, playgrounds, and timers) and 467 declarative workbench tools registered in `src/tools/suite/registry.ts`. 600 tools are pre-rendered; the 12 Office-conversion tools render on the server. Each tool has a public landing page and an app workspace. Local Office imports run in the browser. PDF exports to editable Word, Excel, and PowerPoint require a configured conversion service. See the [tool-by-tool source map and supported formats](docs/research/tool-sources.md) and the [Jellykit parity analysis](docs/research/jellykit-analysis.md).
 
+## Search quality and Google updates
+
+We follow Google's core and spam update policies as a publishing constraint, not an afterthought: every indexable page must run a real tool and carry tool-specific content (real formats, limits, examples, failure modes) in a composition that fits its job — shared templated marketing across hundreds of pages is treated as a defect (scaled-content risk) and guarded by tests. App workspaces and private share links stay out of search. The living reference — update types, confirmed 2022–2026 rollout history, every spam policy, demotion/manual-action mechanics, our monthly monitoring routine, and per-rollout log — is [Google updates, spam policies, and our response routine](docs/research/google-updates.md), with planned improvements in the [Google update readiness spec](.scratch/google-update-readiness/spec.md).
+
 ## Run locally
 
 Use Node.js 24 or newer. Hostinger targets Node.js 24.

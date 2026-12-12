@@ -79,6 +79,8 @@ Reference patterns for tool scope and app workflows come from [Smallpdf](https:/
 
 The Scribbleminds homepage opens with tool search and two directories for PDF and images. Tool pages place file selection and processing controls above instructions. Preview areas show the user's work. Guides can use original photography or sample files when the image helps explain a task.
 
+Search-quality principle: every indexable page must earn its indexing. A page ships only when it runs a real tool and carries tool-specific content — actual formats, limits, defaults, worked examples, and failure modes — in a composition that fits its job. Shared marketing skeletons across many pages are treated as a defect (scaled-content risk), guarded by tests. App and private-sharing surfaces stay out of search. See [Google updates, spam policies, and our monthly routine](docs/research/google-updates.md) and the [Google update readiness spec](.scratch/google-update-readiness/spec.md).
+
 The [V1 product spec](.scratch/scribbleminds-file-tools-v1/spec.md) defines what ships. This document defines how those screens look and behave.
 
 ## Colors and depth
