@@ -30,10 +30,11 @@ One agent owns one tool. The first wave used Gemini 4 Hydrogen on Antigravity. T
 | Edit PDF | [Improve Edit PDF](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Ab4b915c7-ab81-42a1-8244-d289cad96219) | Integrated |
 | Resize Image | [Improve Resize Image](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3A47c37cab-5a91-4866-bd6b-9a356e12893d) | Integrated |
 | CSV to JSON | [Improve CSV to JSON](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Acbfca776-fdab-41fa-a74b-e19e0eaf8aaf) | Assigned to Muse Ember 1.1 Free |
-| Extract Images from PDF | [Improve Extract Images from PDF](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Ab1819b84-1c1c-4b6d-b094-c3bed09ce6b3) | Assigned to Muse Ember 1.1 Free |
+| Extract Images from PDF | [Improve Extract Images from PDF](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Ab1819b84-1c1c-4b6d-b094-c3bed09ce6b3) | Integrated |
 | Redact PDF | [Improve Redact PDF](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Af2674cfa-b5dd-4fae-a811-9b5440f6e30b) | Assigned to Muse Ember 1.1 Free |
 | PDF to PNG | [Improve PDF to PNG](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Aeb2c2411-2d5b-4372-a1ca-00744d32668b) | Assigned to Muse Ember 1.1 Free |
 | Compress Image | [Improve Compress Image](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Aa2cc3be0-efd8-4865-887f-fcee11f8799d) | Assigned to Muse Ember 1.1 Free |
+| Rotate PDF Pages | [Improve Rotate PDF Pages](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3A2d505143-281f-4a74-970e-74472d3369d6) | Assigned to Muse Ember 1.1 Free |
 
 ### Word Counter
 
@@ -87,3 +88,9 @@ Searches covered adding a text box, correcting existing wording, and the differe
 An OpenSEO US English Google result search returned pages for `resize image to specific dimensions pixels online`. The next two Google queries reached the credit limit. The agent used web search for aspect ratio and fit-versus-fill results. The published example shows a 120 × 80 px image fitting within 60 × 60 px as a 60 × 40 px PNG. The page explains when Exact changes proportions, when a crop should come first, and how Percentage can enlarge the result. [ResizePixel image resizer](https://www.resizepixel.com/resize-image/) · [MDN on sizing and cropping behavior](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/object-fit)
 
 The integration passed the production build, type checks, and 90 tests across desktop Chromium and mobile WebKit. The browser tests verified crop and cover recovery, PNG dimensions and transparency, mobile layout, and consistent page metadata.
+
+### Extract Images from PDF
+
+Queries covered extracting embedded images versus rendering the whole page, preserving original JPEG bytes, and support for DeviceRGB and DeviceGray resources. The agent’s adapter did not identify a Google backend, and the direct request to Google returned an access page. The integration review also opened PDF24’s extraction guide and Search Central’s snippet documentation. The landing explains why a visible graphic may be skipped and shows a two-page report with one shared JPEG and unsupported PNG artwork. [PDF24 extraction guide](https://help.pdf24.org/en/extract-images-from-pdf-guide/) · [Google’s snippet guidance](https://developers.google.com/search/docs/appearance/snippet)
+
+The production build, type checks, and 54 browser tests passed. The report fixture exported one byte-identical JPEG, and the text-only fixture displayed guidance for saving whole pages.

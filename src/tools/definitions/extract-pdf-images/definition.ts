@@ -4,12 +4,12 @@ import { pdfForm, unlockedNote } from '../../pdf/tool-definitions';
 
 const base = pdfForm('extract-pdf-images', {
   title: 'Extract Images from PDF',
-  description: 'Download supported embedded JPEG images directly from a PDF without re-encoding them.',
-  searchTerms: ['extract pdf images', 'download photos from pdf', 'pull jpg from pdf'],
+  description: 'Extract supported embedded JPEG images from a PDF without re-encoding them.',
+  searchTerms: ['extract pdf images', 'extract embedded images from pdf', 'download photos from pdf', 'pull jpg from pdf'],
   action: 'Extract JPEGs',
   limitations: [
     singlePdfLimits, unlockedNote,
-    'Supports 8-bit grayscale or RGB JPEG resources on pages and nested forms. Inline images, transparency masks, transformed colors, and other encodings are skipped.',
+    'Supports only 8-bit DeviceRGB or DeviceGray DCTDecode JPEG resources on pages and nested forms. Inline images, masks, Decode or DecodeParms entries, CMYK, and other encodings are skipped.',
     'Each distinct image resource is exported once. Up to 30 JPEGs and 80 MB can be exported per run.',
   ],
   instructions: ['Choose the PDF that contains the images.', 'Select Extract JPEGs.', 'Download the extracted images. Use PDF to JPG or PDF to PNG for whole-page exports.'],
@@ -20,85 +20,67 @@ export default {
   copy: {
     en: {
       ...base.copy.en,
+      seo: {
+        title: 'Extract Images from PDF — Original Embedded JPEGs',
+        description: 'Extract supported RGB and grayscale JPEGs from a PDF without re-encoding them. Download the stored images on your device.',
+        heading: 'Extract Images from PDF',
+      },
       marketing: {
-        subtitle: 'Pull original embedded JPEG photos straight out of a PDF without re-encoding or rasterizing surrounding page text—preserving native picture bytes completely inside your browser.',
+        subtitle: 'Save a photo stored inside a PDF at its original resolution. The download contains the JPEG as stored in the PDF.',
         trustBullets: [
-          'Zero re-encoding — copies raw embedded JPEG streams locally in browser memory',
-          'Deduplicates shared XObject photos across pages & forms (up to 30 JPGs / 80 MB)',
-          'Free across Windows, Mac, Linux, iOS, and Android with no account',
+          'Copies supported embedded JPEG bytes without re-encoding',
+          'Saves one copy of each shared image resource',
+          'Runs locally on an unlocked PDF up to 20 MB and 100 pages',
         ],
+        comparison: {
+          title: 'Choose what to save from the PDF',
+          columns: ['What you need', 'Use', 'Result'],
+          rows: [
+            ['The original stored JPEG', 'Extract Images from PDF', 'A supported 8-bit RGB or grayscale JPEG at its stored size.'],
+            ['A picture of the page and its captions', 'PDF to JPG or PDF to PNG', 'A rendered image of the whole page, including text, charts, and visible graphics.'],
+          ],
+        },
+        example: {
+          title: 'One shared JPEG logo on two pages downloads once',
+          input: 'report.pdf · 2 pages\nSame JPEG drawn on pages 1 and 2\nOne PNG-style graphic on each page',
+          output: 'report-image-1.jpg · 1 file\nOriginal JPEG bytes, exported once',
+          note: 'The PNG-style graphic is stored with FlateDecode, so this tool skips it. Render the pages with PDF to PNG if you need that graphic as part of the page.',
+        },
         features: [
           {
-            icon: 'image',
-            title: 'Lossless Raw JPEG Stream Extraction',
-            body: 'Extract Images from PDF inspects page resources and nested Form XObjects using pdf-lib, locates standard DCTDecode JPEG streams, and saves their original picture bytes intact—no screenshots, cropping, or quality loss.',
-          },
-          {
-            icon: 'shield',
-            title: 'Private In-Browser Asset Recovery',
-            body: 'Client brochures, medical scans, and photography portfolios never leave your tab. Resource scanning and extraction run completely on your hardware.',
-          },
-          {
-            icon: 'devices',
-            title: 'Extract PDF Photos on Desktop or Phone',
-            body: 'Retrieve embedded JPGs directly inside Chrome, Safari, Firefox, or Edge across any OS without installing desktop PDF editors or command-line tools.',
-          },
-          {
             icon: 'layers',
-            title: 'When to Extract Raw JPEGs vs. Render Whole Pages',
-            body: 'Supports unlocked PDFs up to 20 MB and 100 pages, exporting up to 30 unique 8-bit grayscale or RGB JPEG resources (80 MB max). If your PDF stores Flate bitmaps, masked PNGs, or vector art, switch to whole-page rendering.',
-            links: [
-              { label: 'PDF to JPG', href: '/pdf-tools/pdf-to-jpg/' },
-              { label: 'PDF to PNG', href: '/pdf-tools/pdf-to-png/' },
-              { label: 'Split PDF', href: '/pdf-tools/split-pdf/' },
-              { label: 'Unlock PDF', href: '/pdf-tools/unlock-pdf/' },
-            ],
-          },
-          {
-            icon: 'sliders',
-            title: 'Automatic Deduplication & Clear Guidance',
-            body: 'Repeated logos or headers shared across multiple pages are exported only once, and if no compatible raw JPEG streams exist, clear feedback directs you to whole-page export.',
-          },
-          {
-            icon: 'share',
-            title: 'Download Individual JPGs or Share Privately',
-            body: 'Save each extracted JPG straight to disk, or share images up to 10 MB privately via an expiring link limited to one verified recipient email.',
-            links: [{ label: 'Shared files', href: '/shared-files/' }],
+            title: 'Look for missing images in the result',
+            body: 'This tool copies JPEG images stored with the DCTDecode filter. It skips PNG-style images stored with FlateDecode, CMYK JPEGs, and images with masks. If a picture you need is missing, render its page with PDF to JPG or PDF to PNG.',
           },
         ],
-        howToHeading: 'How to Extract Images From a PDF for Free',
+        howToHeading: 'Extract the embedded JPEGs',
         howToSteps: [
-          'Pick or drop an unlocked PDF (up to 20 MB and 100 pages) containing embedded photos.',
-          'Click Extract JPEGs to scan pages and nested forms for compatible JPEG streams locally.',
-          'Review the list of deduplicated JPG files extracted directly from the document.',
-          'Download the recovered JPGs to your device, or share any image up to 10 MB privately.',
+          'Choose an unlocked PDF up to 20 MB and 100 pages.',
+          'Select Extract JPEGs to scan page and nested-form resources locally.',
+          'Download the extracted JPGs. Check the result for the images you need.',
         ],
         artworkVariant: 'convert-pdf',
-        faqsHeading: 'Extract Images from PDF FAQs',
+        faqsHeading: 'Extract Images from PDF',
         faqs: [
           {
-            question: 'Does Extract Images from PDF lower image quality or resize my photos?',
-            answer: 'No. Unlike whole-page screenshot tools, it extracts the raw JPEG byte stream directly from the PDF’s internal DCTDecode image object without re-encoding or changing resolution.',
+            question: 'Will the extracted JPG keep its original quality and size?',
+            answer: 'For supported images, the JPG download uses the same bytes and pixel dimensions as the JPEG stored in the PDF.',
           },
           {
-            question: 'Why were some graphics or images in my PDF skipped?',
-            answer: 'This extractor recovers standard 8-bit RGB or grayscale JPEG XObjects without transparency soft-masks, inline streams, or custom color transforms. PNG-style Flate bitmaps, CMYK images, vector drawings, and masked layers are skipped—use PDF to PNG or PDF to JPG to capture those visually.',
+            question: 'Why was a graphic I can see skipped, or why did I get no downloads?',
+            answer: 'Some PDFs store images as PNG-style bitmaps, fax scans, or vector drawings. If there are no supported JPEGs, use PDF to JPG or PDF to PNG to save the visible page.',
           },
           {
-            question: 'What if my PDF contains more than 30 embedded JPEGs?',
-            answer: 'A single extraction run caps output at 30 distinct JPEGs and 80 MB. If your document holds more, extract smaller page ranges with Extract PDF Pages or Split PDF first, then run extraction on each chunk.',
+            question: 'Why did a logo on several pages download only once?',
+            answer: 'Pages can reference the same JPEG resource. The shared JPEG is saved once. JPEGs stored as separate resources can each produce a download.',
           },
           {
-            question: 'Why did a logo used on 10 pages only export once?',
-            answer: 'PDFs commonly reference one shared image XObject across multiple pages. Extract Images from PDF tracks visited resource streams so duplicate occurrences aren’t saved repeatedly.',
+            question: 'What are the limits, and can I use a password-protected PDF?',
+            answer: 'Use one unlocked PDF up to 20 MB and 100 pages. Each run can export up to 30 JPEGs and 80 MB. If there are more JPEGs, split the PDF into smaller page sets first.',
           },
           {
-            question: 'Are my PDFs uploaded when extracting embedded photos?',
-            answer: 'No. Resource traversal and blob creation happen completely inside your browser tab, keeping your PDF and its photos on your own device unless you later choose Share privately.',
-          },
-          {
-            question: 'Can I extract photos from a password-protected PDF?',
-            answer: 'You’ll need an unencrypted PDF first. If the file requires a password to open or edit, run Unlock PDF before extracting its images.',
+            question: 'Is my PDF uploaded when I extract images?',
+            answer: 'Extraction and downloading run in your browser. Creating a private share uploads the selected JPG, up to 10 MB, for the verified recipient you specify.',
           },
         ],
         relatedSlugs: ['pdf-to-jpg', 'pdf-to-png', 'split-pdf', 'extract-pdf-pages', 'images-to-pdf'],

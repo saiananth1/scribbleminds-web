@@ -253,13 +253,42 @@ test('a guest extracts the original JPEG bytes when an image resource is support
     sheet.drawImage(pngImage);
   }
   await page.goto('/pdf-tools/extract-pdf-images/');
-  await pick(page, 'Choose PDF', [{ name: 'images.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) }]);
+  await pick(page, 'Choose PDF', [{ name: 'report.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) }]);
   await page.getByRole('button', { name: 'Extract JPEGs' }).click();
   const link = page.getByRole('link', { name: /Download JPG/ });
   await expect(link).toHaveCount(1);
   const result = await download(page, link);
-  expect(result.name).toBe('images-image-1.jpg');
+  expect(result.name).toBe('report-image-1.jpg');
   expect(result.bytes).toEqual(original);
+});
+
+test('extract-images landing explains supported JPEGs, and a text-only PDF gets page-render guidance', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto('/pdf-tools/extract-pdf-images/');
+  await expect(page).toHaveTitle('Extract Images from PDF — Original Embedded JPEGs | Scribbleminds');
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /without re-encoding/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Extract Images from PDF');
+  await expect(page.getByRole('region', { name: 'One shared JPEG logo on two pages downloads once' })).toContainText('report-image-1.jpg');
+  await expect(page.getByRole('table')).toContainText('grayscale JPEG');
+  await expect(page.getByRole('table')).toContainText('PDF to JPG or PDF to PNG');
+  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
+  const [, faq] = jsonLd['@graph'];
+  expect(faq.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
+    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((value) => value.trim())),
+  );
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+  await page.goto('/app/extract-pdf-images/');
+  await expect(page.locator('.tool-marketing-stack')).toHaveCount(0);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /\bnoindex\b/);
+
+  const pdf = await PDFDocument.create();
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  pdf.addPage([240, 360]).drawText('Text only, no stored JPEG.', { x: 24, y: 240, font });
+  await page.goto('/pdf-tools/extract-pdf-images/');
+  await pick(page, 'Choose PDF', [{ name: 'text-only.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) }]);
+  await page.getByRole('button', { name: 'Extract JPEGs' }).click();
+  await expect(page.locator('[data-error]')).toContainText('No supported JPEG images were found');
 });
 
 test('crop controls reflow on a small phone and trim the visible edges of a rotated page', async ({ page, isMobile }) => {
