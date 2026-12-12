@@ -42,7 +42,7 @@ test('redact-pdf landing has distinct SEO metadata, a covered-vs-removed compari
     /Black out names, account numbers, and signatures so the text is gone from the file — not hidden under a box\. Every page is rebuilt as an image on your device\./,
   );
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/redact-pdf\/$/);
-  await expect(page.getByRole('heading', { name: 'Redact PDF' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Redact PDF', level: 1 })).toBeVisible();
 
   const comparison = page.locator('.tool-comparison table');
   await expect(comparison).toContainText('Black box drawn over text');
@@ -51,6 +51,8 @@ test('redact-pdf landing has distinct SEO metadata, a covered-vs-removed compari
 
   const example = page.locator('.tool-example');
   await expect(example).toContainText('3 pages, 3 areas blacked out');
+  await expect(page.locator('.tool-limitations')).toContainText('4,000 pixels on the longest edge');
+  await expect(page.locator('.tool-limitations')).toContainText('1,224 × 1,584 px');
 
   const app = await page.goto('/app/redact-pdf/');
   expect(app?.status()).toBe(200);

@@ -27,9 +27,11 @@ const copy = tool.copy[locale];
 const path = appMode ? localizedPath(`/app/${tool.slug}/`, locale) : toolPath(tool, locale);
 const editorial = appMode ? undefined : toolLandingEditorial(tool.slug, locale);
 const resolvedMarketing = editorial?.marketing ?? resolveToolMarketing(tool, locale);
-const marketing = resolvedMarketing.limitationsHeading
-  ? resolvedMarketing
-  : { ...resolvedMarketing, limitationsHeading: `Limits for ${copy.title}` };
+const marketing = {
+  ...resolvedMarketing,
+  limitations: resolvedMarketing.limitations?.length ? resolvedMarketing.limitations : copy.limitations,
+  limitationsHeading: resolvedMarketing.limitationsHeading ?? `Limits for ${copy.title}`,
+};
 const seo = editorial?.seo ?? copy.seo;
 const indexable = !appMode && isPublicToolIndexable(tool);
 const title = appMode ? copy.title : seo?.title ?? copy.title;

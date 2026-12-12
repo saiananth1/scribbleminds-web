@@ -24,7 +24,7 @@ test('heic-to-jpg landing has distinct SEO metadata, a measured worked example, 
     /Convert a still iPhone HEIC photo to JPG in your browser for forms and Windows\. Keeps full dimensions, removes GPS metadata, no upload or sign-up\./,
   );
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/heic-to-jpg\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert HEIC to JPG' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Convert HEIC to JPG', level: 1 })).toBeVisible();
 
   const example = page.locator('.tool-example');
   await expect(example).toContainText('1,548,491');

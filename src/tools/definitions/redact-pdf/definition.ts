@@ -19,7 +19,7 @@ export default defineTool({
     processingNote: 'This tool processes files on your device.',
     limitations: [
       'Choose an unlocked PDF up to 10 MB and 30 pages, with up to 100 redaction areas in total.',
-      'Every exported page is an image at up to 144 dpi. Original metadata, bookmarks, attachments, comments, selectable text, links, form controls, and signatures are discarded.',
+      'Every exported page is an image at up to 144 dpi (2× render, capped at 4,000 pixels on the longest edge and 16 megapixels per page — US Letter becomes 1,224 × 1,584 px). Original metadata, bookmarks, attachments, comments, selectable text, links, form controls, and signatures are discarded.',
       'The download keeps your original filename with “-redacted” added (report.pdf becomes report-redacted.pdf). Rename it if the original name is itself sensitive.',
       'Review all pages in the downloaded copy before sharing it. Keep the original for editing.',
     ],
