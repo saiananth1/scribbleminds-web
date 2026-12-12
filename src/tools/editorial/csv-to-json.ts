@@ -15,6 +15,27 @@ const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = 
         'Header row becomes object keys, or keep rows as arrays',
         'Runs on your device — no upload to convert',
       ],
+      comparison: {
+        title: 'How header and type options shape your JSON',
+        columns: ['Setting choice', 'JSON output shape', 'When to use it'],
+        rows: [
+          [
+            'Header row + Type inference ON',
+            'Array of objects ({ key: value }); plain numbers under 16 characters and lowercase true/false convert; 02138 stays a string.',
+            'Best for API payloads, test fixtures, and typed records where leading-zero codes stay quoted.',
+          ],
+          [
+            'Header row + Type inference OFF',
+            'Array of objects with every cell — including 42, true, and 02138 — kept as a JSON string.',
+            'Best when mixed columns (like ZIP codes 02138 and 10001) must stay uniformly typed as strings.',
+          ],
+          [
+            'Data row → 2D array',
+            'Array of arrays ([[...], [...]]); row 1 is included as data rather than object keys.',
+            'Best for headerless exports, matrix inputs, or spreadsheet grid components.',
+          ],
+        ],
+      },
       example: {
         title: 'Leading zeros stay text; scores become numbers',
         input: [
@@ -47,6 +68,7 @@ const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = 
         'In header mode, empty or missing cells become "" — there is no option to emit null for them.',
         'Duplicate header names keep only the last column, and cells beyond the header count are dropped. Rename duplicates first.',
         'Fully blank rows are skipped, and auto-detect judges only the first line — choose the delimiter yourself if the preview has one combined column.',
+        'The on-screen preview truncates after 600 lines or 120,000 characters for responsiveness; Copy output and Download data.json always include 100% of the JSON.',
       ],
       features: [
         {
@@ -84,7 +106,7 @@ const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = 
         },
         {
           question: 'Which values become numbers or booleans, and which stay text?',
-          answer: 'With type inference on, plain numbers such as 42, -3.5, and 1e3 become JSON numbers (1e3 is written as 1000, and 1.10 becomes 1.1), and only exact lowercase true and false become booleans. True, TRUE, yes, and the word null stay text, as do dates like 2026-01-15. Digit strings with a leading zero, such as 00123, and numeric values 16 or more characters long also stay text so IDs are not rounded or stripped. Quotes do not protect a value — "42" is inferred too, so turn inference off to keep it as text.',
+          answer: 'With type inference on, plain numbers such as 42, -3.5, and 1e3 become JSON numbers (1e3 is written as 1000, and 1.10 becomes 1.1; a standalone 0 and decimals like 0.5 also become numbers), and only exact lowercase true and false become booleans. True, TRUE, yes, and the word null stay text, as do dates like 2026-01-15. Digit strings with a leading zero, such as 00123, and numeric values 16 or more characters long also stay text so IDs are not rounded or stripped. Quotes do not protect a value — "42" is inferred too, so turn inference off to keep it as text.',
         },
         {
           question: 'What happens to empty cells?',

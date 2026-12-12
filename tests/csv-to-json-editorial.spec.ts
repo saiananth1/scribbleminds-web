@@ -19,6 +19,11 @@ test('csv-to-json landing has distinct SEO metadata, a worked example, aligned F
   await expect(example).toContainText('"score": 98');
   await expect(example).toContainText('"score": ""');
 
+  const comparison = page.locator('.tool-comparison table');
+  await expect(comparison).toContainText('02138 stays a string');
+  await expect(comparison).toContainText('Data row → 2D array');
+  await expect(page.locator('.tool-limitations')).toContainText('120,000 characters');
+
   const app = await page.goto('/app/csv-to-json/');
   expect(app?.status()).toBe(200);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /\bnoindex\b/);
@@ -44,7 +49,15 @@ test('csv-to-json worked example replays through the real controls', async ({ pa
   await expect(output).toContainText('"score": ""');
   await expect(page.locator('main')).toContainText('Parsed 2 record(s) using "," delimiter.');
 
+  // Inference is per cell: leading-zero codes stay text, standalone 0 and 0.5 become numbers.
+  await page.getByLabel('CSV / TSV input').fill(['code,zero,dec', '00123,0,0.5'].join('\n'));
+  await page.getByRole('button', { name: 'Convert to JSON', exact: true }).click();
+  await expect(output).toContainText('"code": "00123"');
+  await expect(output).toContainText('"zero": 0');
+  await expect(output).toContainText('"dec": 0.5');
+
   // With type inference off, the same cells stay text.
+  await page.getByLabel('CSV / TSV input').fill(exampleCsv);
   await page.getByLabel('Type inference').selectOption('off');
   await page.getByRole('button', { name: 'Convert to JSON', exact: true }).click();
   await expect(output).toContainText('"score": "98"');
