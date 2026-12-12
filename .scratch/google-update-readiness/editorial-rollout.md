@@ -126,3 +126,7 @@ Beyond the 17 bespoke pages, the shared generators were de-templatised using a m
 ### Unlock PDF
 
 Wave 2. The landing previously carried generic platform/share feature blocks; it now leads with the open-versus-owner password distinction, a wrong-password worked example (replayed in `tests/unlock-editorial.spec.ts` against a locally protected `Montréal-étoile` file: wrong password downloads nothing with the verbatim “Enter the correct PDF password.” alert, the right password produces `statement-unlocked.pdf` whose text reads without any password, and an already-open file gets “This PDF already opens without encryption.”), the 1–127 UTF-8-byte password limit, and honest no-recovery copy for forgotten passwords. Error strings and the owner/user matching were verified in `src/tools/pdf/qpdf-worker.ts`.
+
+### JPG to PNG
+
+Wave 2. Bespoke editorial for the `jpg-to-png` pair (previously the shared conversion generator), built around the honest headline users miss: PNG conversion preserves the decoded JPG losslessly but cannot restore discarded detail, usually makes photo files larger, and never creates transparency. A deterministic seeded fixture replays exactly in `tests/jpg-to-png-editorial.spec.ts`: a 398,234-byte stored-800×600 JPG with EXIF orientation 6 becomes a 600×800, 1,425,625-byte PNG with no alpha and no EXIF, and 582,280 bytes at Width 400 (400×533). The flat-fixture counter-example (721-byte JPG → 142-byte PNG) is stated on the page so the size claim stays truthful in both directions.
