@@ -74,6 +74,10 @@ export default defineTool({
             answer: 'Each percentage trims from the displayed width or height of every checked page. Top and bottom must total 95% or less, as must left and right, so at least 5% of the width and height remains. Decimals such as 12.5% are accepted.',
           },
           {
+            question: 'Why doesn’t the dashed crop guide appear after I type a margin?',
+            answer: 'The guide appears only when the page you are viewing is checked, the margins are valid (each 0–95%, opposite sides totalling at most 95%), and at least one margin is above 0%. On this page pages start unchecked — tick the viewed page’s checkbox or click Select all. The hint under the preview names the missing condition: “Check this page to preview its crop guide.”, “Enter margins from 0 to 95%. Leave at least 5% of the width and height.”, or “Enter a margin above 0% to preview.”',
+          },
+          {
             question: 'Does cropping delete what is outside the frame?',
             answer: 'Cropping sets a smaller CropBox. Text and images outside it remain in the file and can reappear when the box is reset. Use Redact PDF when content must be removed.',
           },
