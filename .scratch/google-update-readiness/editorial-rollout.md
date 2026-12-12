@@ -24,7 +24,7 @@ One agent owns one tool. The first wave used Gemini 4 Hydrogen on Antigravity. T
 | Split PDF | [Improve Split PDF](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Ae4145e98-379f-4fe0-9c90-c854ea77be1d) | Integrated |
 | JSON Formatter | [Improve JSON Formatter](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Adeb501ba-a464-4541-a3ee-1a70e2694dae) | Integrated |
 | Word Counter | [Improve Word Counter](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3A7e534078-673a-4024-9cde-1b9111e7f417) | Integrated |
-| HEIC to JPG | [Improve HEIC to JPG](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Ad7700238-9be9-49f9-b8f5-636faf20fc9b) | Assigned to Muse Ember 1.1 Free |
+| HEIC to JPG | [Improve HEIC to JPG](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Ad7700238-9be9-49f9-b8f5-636faf20fc9b) | Integrated |
 | Crop PDF Pages | [Improve Crop PDF Pages](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3A97cc62db-62b8-4200-a3a2-3f5edbd4fdcb) | Integrated |
 | PDF to JPG | [Improve PDF to JPG](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3A9f259add-694a-455a-b187-c247b8bcb758) | Integrated |
 | Edit PDF | [Improve Edit PDF](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Ab4b915c7-ab81-42a1-8244-d289cad96219) | Integrated |
@@ -32,9 +32,9 @@ One agent owns one tool. The first wave used Gemini 4 Hydrogen on Antigravity. T
 | CSV to JSON | [Improve CSV to JSON](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Acbfca776-fdab-41fa-a74b-e19e0eaf8aaf) | Assigned to Muse Ember 1.1 Free |
 | Extract Images from PDF | [Improve Extract Images from PDF](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Ab1819b84-1c1c-4b6d-b094-c3bed09ce6b3) | Integrated |
 | Redact PDF | [Improve Redact PDF](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Af2674cfa-b5dd-4fae-a811-9b5440f6e30b) | Assigned to Muse Ember 1.1 Free |
-| PDF to PNG | [Improve PDF to PNG](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Aeb2c2411-2d5b-4372-a1ca-00744d32668b) | Assigned to Muse Ember 1.1 Free |
-| Compress Image | [Improve Compress Image](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Aa2cc3be0-efd8-4865-887f-fcee11f8799d) | Assigned to Muse Ember 1.1 Free |
-| Rotate PDF Pages | [Improve Rotate PDF Pages](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3A2d505143-281f-4a74-970e-74472d3369d6) | Assigned to Muse Ember 1.1 Free |
+| PDF to PNG | [Improve PDF to PNG](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Aeb2c2411-2d5b-4372-a1ca-00744d32668b) | Integrated |
+| Compress Image | [Improve Compress Image](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Aa2cc3be0-efd8-4865-887f-fcee11f8799d) | Integrated |
+| Rotate PDF Pages | [Improve Rotate PDF Pages](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3A2d505143-281f-4a74-970e-74472d3369d6) | Integrated |
 
 ### Word Counter
 
@@ -94,3 +94,19 @@ The integration passed the production build, type checks, and 90 tests across de
 Queries covered extracting embedded images versus rendering the whole page, preserving original JPEG bytes, and support for DeviceRGB and DeviceGray resources. The agent’s adapter did not identify a Google backend, and the direct request to Google returned an access page. The integration review also opened PDF24’s extraction guide and Search Central’s snippet documentation. The landing explains why a visible graphic may be skipped and shows a two-page report with one shared JPEG and unsupported PNG artwork. [PDF24 extraction guide](https://help.pdf24.org/en/extract-images-from-pdf-guide/) · [Google’s snippet guidance](https://developers.google.com/search/docs/appearance/snippet)
 
 The production build, type checks, and 54 browser tests passed. The report fixture exported one byte-identical JPEG, and the text-only fixture displayed guidance for saving whole pages.
+
+### PDF to PNG
+
+The landing now compares whole-page PNG rendering with PDF to JPG and embedded-image extraction, explains the opaque white background, and gives a two-sheet range example (pages 4 and 7) whose filenames keep the original sheet numbers. The size answer still comes from the shared `pageImageSize` text (2× scale, about 144 dpi, 4,000 px per side, 16 MP per page), and the JPG comparison states the fixed quality 92 used by `export-pages`. Integration re-verified the filename pattern (`<stem>-page-<number>.png`) in `src/tools/pdf/export-pages.ts` and re-ran the PDF, result-parity, image, layout, and catalog suites (277 passed; one mobile-webkit service-worker race flaked and passed isolated).
+
+### Compress Image
+
+The agent's measured pass is recorded in [its workflow audit](../../docs/research/workflow-audits/compress-image.md): a 100,000-byte ceiling on an 800 × 600 PNG produced a 99,361-byte JPG at unchanged dimensions, unreachable ceilings fail without a download, and JPG fills transparency white while WebP keeps it. The landing carries that measured example, a JPG/WebP destination comparison, a bytes-not-KB field hint, and FAQs quoting the encoder's real recovery messages. Integration confirmed the verbatim error strings in `src/tools/image/image-tool.ts` and the suites above.
+
+### Rotate PDF Pages
+
+The landing now states that no pages are checked when a file opens, that each turn adds 90° to the rotation already stored on the page (wrapping at 360°), and that saving writes the rotation into the file rather than re-rendering content. A three-page worked example (0°, 0°→90°, 90°→270°) and a permanent-rotation versus reader-view comparison replace the generic feature list. Integration verified the per-page Rotate right control, the `Save rotations` action label, and the stored-rotation handling in `src/tools/pdf/workspace.ts`, plus the existing rotate operation test (stored rotations `[0, 90, 0]`).
+
+### HEIC to JPG
+
+Two drafts were merged: the in-definition draft's structure (HEIC-original versus JPG-copy comparison, form-rejection FAQ) with the editorial draft's measured fixture evidence, re-verified live during integration. The `phone-size.heic` fixture (4032 × 3024, 1,033,000 bytes) converts to a 1,548,491-byte JPG at the default quality 92, 551,943 bytes at quality 75, and 413,959 bytes at Width 2016 (2016 × 1512), with EXIF and ICC absent from every output — all three numbers are now on the page and pinned by `tests/heic-editorial.spec.ts`. Limits (16 MiB, 4,096 px per side, 12.5 MP) and the sequence-brand rejection were confirmed in `src/tools/image/formats.ts` and `src/tools/image/image-codecs.ts`; the no-thumbnail-preview FAQ was confirmed in Chromium, where a HEIC selection shows the neutral file card while conversion still succeeds.
