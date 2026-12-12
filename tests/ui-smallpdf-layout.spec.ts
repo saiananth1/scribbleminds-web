@@ -408,6 +408,16 @@ test('tool pages render only this-tool sections and FAQ accordion + JSON-LD, wit
   }
 });
 
+test('text workbench guidance matches its available controls', async ({ page }) => {
+  await page.goto('/text-tools/word-count/');
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Try sample' })).toBeVisible();
+  await expect(main.locator('.howto-steps > li').first()).toBeVisible();
+  await expect(main).not.toContainText('Optional Recipient-Only Sharing');
+  await expect(main).not.toContainText('click Share privately');
+});
+
 test('guides index and articles render and link to working tools without 320px overflow', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'The right tool for your files.', level: 1 })).toBeVisible();

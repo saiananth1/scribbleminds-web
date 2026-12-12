@@ -83,8 +83,9 @@ export interface ToolFaqItem {
 
 export interface ToolMarketingContent {
   subtitle?: string;
-  trustBullets: readonly [string, string, string];
+  trustBullets: readonly string[];
   example?: { title: string; input: string; output: string; note?: string };
+  limitations?: readonly string[];
   features: readonly ToolFeatureBlock[];
   howToHeading: string;
   howToSteps: readonly string[];
