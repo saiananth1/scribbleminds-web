@@ -81,7 +81,7 @@ test('compress offers Basic, Moderate, and Strong with per-level consequences', 
   await expect(page.getByRole('radio', { name: /Moderate/ })).toBeVisible();
   await expect(page.getByRole('radio', { name: /Strong/ })).toBeVisible();
   await expect(group).toContainText(/selectable text/);
-  await expect(group).toContainText(/Smallest/);
+  await expect(group).toContainText(/heavier image compression/);
 });
 
 test('compress shows an approximate estimate per level before running', async ({ page }) => {

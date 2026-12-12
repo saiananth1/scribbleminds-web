@@ -85,6 +85,11 @@ export interface ToolMarketingContent {
   subtitle?: string;
   trustBullets: readonly string[];
   example?: { title: string; input: string; output: string; note?: string };
+  comparison?: {
+    title: string;
+    columns: readonly [string, string, string];
+    rows: readonly (readonly [string, string, string])[];
+  };
   limitations?: readonly string[];
   features: readonly ToolFeatureBlock[];
   howToHeading: string;

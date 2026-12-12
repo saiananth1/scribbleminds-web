@@ -344,7 +344,7 @@ test('tool page options move into the workspace screen after upload', async ({ p
 });
 
 test('tool pages render only this-tool sections and FAQ accordion + JSON-LD, with no cross-sell', async ({ page, isMobile }) => {
-  for (const path of ['/pdf-tools/pdf-converter/', '/pdf-tools/merge-pdf/', '/image-tools/png-to-jpg/', '/image-tools/compress-image/']) {
+  for (const path of ['/pdf-tools/pdf-converter/', '/pdf-tools/merge-pdf/', '/pdf-tools/compress-pdf/', '/image-tools/png-to-jpg/', '/image-tools/compress-image/']) {
     await page.goto(path);
     const heading = page.getByRole('heading', { level: 1 });
     await expect(heading).toBeVisible();
@@ -405,6 +405,31 @@ test('tool pages render only this-tool sections and FAQ accordion + JSON-LD, wit
     await expect(page.locator('[data-tools-menu]')).toHaveAttribute('open', '');
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-tools-menu]')).not.toHaveAttribute('open', '');
+  }
+});
+
+test('merge and compression landing pages explain their actual outputs', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+
+  await page.goto('/pdf-tools/merge-pdf/');
+  await expect(page).toHaveTitle('Merge PDFs in the Order You Choose | Scribbleminds');
+  const example = page.getByRole('region', { name: 'Put a cover sheet first' });
+  await expect(example.locator('pre').last()).toHaveText(/1\. Gamma\s+2\. Alpha\s+3\. Beta/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+
+  await page.goto('/pdf-tools/compress-pdf/');
+  await expect(page).toHaveTitle('Compress PDF — Compare Three Compression Levels | Scribbleminds');
+  const levels = page.getByRole('table');
+  await expect(levels.getByRole('row', { name: /^Basic/ })).toContainText('selectable text');
+  await expect(levels.getByRole('row', { name: /^Moderate/ })).toContainText('1,700 pixels');
+  await expect(levels.getByRole('row', { name: /^Strong/ })).toContainText('1,100 pixels');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+  for (const slug of ['merge-pdf', 'compress-pdf']) {
+    await page.goto(`/app/${slug}/`);
+    await expect(page.locator('.tool-marketing-stack')).toHaveCount(0);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /\bnoindex\b/);
   }
 });
 
