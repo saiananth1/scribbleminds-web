@@ -126,8 +126,9 @@ test('a guest splits PDF ranges into separate files and can correct an invalid r
   await pick(page, 'Choose PDF', [await sourcePdf('source.pdf', ['A', 'B', 'C', 'D'])]);
   await page.getByLabel('Split by').selectOption('ranges');
   await page.getByLabel('Page ranges').fill('8');
+  await expect(page.locator('[data-split-preview]')).toContainText('1 to 4');
   await page.getByRole('button', { name: 'Split PDF' }).click();
-  await expect(page.getByRole('alert')).toContainText('1 to 4');
+  await expect(page.getByRole('link', { name: /Download PDF/ })).toHaveCount(0);
   await page.getByLabel('Page ranges').fill('3-4; 1');
   await page.getByRole('button', { name: 'Split PDF' }).click();
   const links = page.getByRole('link', { name: /Download PDF/ });

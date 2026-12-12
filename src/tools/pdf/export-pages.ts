@@ -1,6 +1,6 @@
 import { ToolError, type ToolJob, type ToolResult } from '../types';
 import { encodeCanvas } from './canvas';
-import { pdfLimits } from './limits';
+import { pageImageRender, pdfLimits } from './limits';
 import { openLocalPdf } from './local-pdf';
 import { pageNumbers } from './page-ranges';
 import { addResult, pdfStem } from './pdf-files';
@@ -20,7 +20,7 @@ export async function exportPages({ files, fields, signal, onDispose }: ToolJob,
     const type = format === 'jpg' ? 'image/jpeg' : 'image/png';
     const results: ToolResult[] = [];
     for (const number of numbers) {
-      const rendered = await pdf.renderPage(number, { scale: 2, maxSide: 4000, maxPixels: 16_000_000, signal });
+      const rendered = await pdf.renderPage(number, { ...pageImageRender, signal });
       try {
         const blob = await encodeCanvas(rendered.canvas, type, format === 'jpg' ? 0.92 : undefined);
         signal.throwIfAborted();

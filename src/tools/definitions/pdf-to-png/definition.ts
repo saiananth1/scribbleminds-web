@@ -1,5 +1,5 @@
 import type { ToolMarketingContent } from '../../types';
-import { pdfImageExport } from '../../pdf/image-export-definition';
+import { pageImageSize, pdfImageExport } from '../../pdf/image-export-definition';
 
 const base = pdfImageExport('png');
 
@@ -74,7 +74,7 @@ export default {
           },
           {
             question: 'What dimensions and DPI do the PNG files export at?',
-            answer: 'Pages render at 2x scale (up to 144 dpi), constrained to 2,400 pixels per side and 3 megapixels total, ensuring crisp previews while keeping memory usage steady in the browser.',
+            answer: pageImageSize,
           },
           {
             question: 'Can I pick specific pages instead of exporting the whole PDF?',

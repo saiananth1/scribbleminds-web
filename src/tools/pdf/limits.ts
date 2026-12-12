@@ -14,6 +14,8 @@ export const pdfLimits = {
   printPages: 30,
 } as const;
 
+export const pageImageRender = { scale: 2, maxSide: 4_000, maxPixels: 16_000_000 } as const;
+
 export const pdfAccept = '.pdf,application/pdf';
 export const imageAccept = '.jpg,.jpeg,.png,image/jpeg,image/png';
 export const extendedImageAccept = '.jpg,.jpeg,.png,.bmp,.gif,.webp,.heic,.heif,.tif,.tiff,image/jpeg,image/png,image/bmp,image/gif,image/webp,image/heic,image/heif,image/tiff';

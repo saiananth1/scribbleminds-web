@@ -93,10 +93,13 @@ test('a guest splits a PDF and downloads every part as one ZIP with a summary an
 
 test('a guest exports PDF pages as JPG with a ZIP bundle, summary and Start over', async ({ page }) => {
   const pdf = await PDFDocument.create();
-  pdf.addPage([240, 360]);
-  pdf.addPage([300, 200]);
+  pdf.addPage([595, 842]);
+  pdf.addPage([2400, 1800]);
   await page.goto('/pdf-tools/pdf-to-jpg/');
-  await pick(page, 'Choose PDF', [{ name: 'local-only.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) }]);
+  await expect(page).toHaveTitle('PDF to JPG Converter — Save Whole Pages | Scribbleminds');
+  await expect(page.getByRole('table').getByRole('cell', { name: 'Extract Images from PDF' })).toBeVisible();
+  const source = { name: 'local-only.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) };
+  await pick(page, 'Choose PDF', [source]);
   await page.getByRole('button', { name: 'Convert to JPG' }).click();
   const links = page.getByRole('link', { name: /Download JPG/ });
   await expect(links).toHaveCount(2);
@@ -104,18 +107,26 @@ test('a guest exports PDF pages as JPG with a ZIP bundle, summary and Start over
   const zip = await download(page, page.getByRole('button', { name: /Download all.*zip/i }));
   const entries = readZipEntries(zip.bytes);
   expect(entries.map(({ name }) => name)).toEqual(['local-only-page-1.jpg', 'local-only-page-2.jpg']);
-  for (const entry of entries) {
-    expect([entry.data[0], entry.data[1], entry.data[2]]).toEqual([0xff, 0xd8, 0xff]);
-    expect(jpeg.decode(entry.data).width).toBeGreaterThan(0);
-  }
+  const dimensions = entries.map(({ data }) => {
+    expect([...data.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
+    const { width, height } = jpeg.decode(data);
+    return [width, height];
+  });
+  expect(dimensions).toEqual([[1190, 1684], [4000, 3000]]);
   await page.getByRole('button', { name: 'Start over' }).click();
   await expect(links).toHaveCount(0);
+  await pick(page, 'Choose PDF', [source]);
+  await page.getByLabel('Pages to export').fill('2');
+  await page.getByRole('button', { name: 'Convert to JPG' }).click();
+  const single = await download(page, links);
+  expect(single.name).toBe('local-only-page-2.jpg');
+  expect(single.bytes.equals(entries[1].data)).toBe(true);
 });
 
 test('a guest exporting PDF pages as PNG gets a ZIP bundle and a summary', async ({ page }) => {
   const pdf = await PDFDocument.create();
-  pdf.addPage([240, 360]);
-  pdf.addPage([300, 200]);
+  pdf.addPage([595, 842]);
+  pdf.addPage([2400, 1800]);
   await page.goto('/pdf-tools/pdf-to-png/');
   await pick(page, 'Choose PDF', [{ name: 'export-me.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) }]);
   await page.getByRole('button', { name: 'Convert to PNG' }).click();
@@ -127,6 +138,8 @@ test('a guest exporting PDF pages as PNG gets a ZIP bundle and a summary', async
   for (const entry of entries) {
     expect([...entry.data.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
   }
+  expect(entries.map(({ data }) => [data.readUInt32BE(16), data.readUInt32BE(20)]))
+    .toEqual([[1190, 1684], [4000, 3000]]);
 });
 
 test('a guest compressing a PDF sees a before/after size delta and can start over', async ({ page }) => {
