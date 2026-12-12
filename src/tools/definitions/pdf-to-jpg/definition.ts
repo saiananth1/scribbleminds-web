@@ -32,13 +32,13 @@ export default {
           title: 'Export two slides from a deck',
           input: 'slides.pdf · 12 pages\nPages to export: 2, 5',
           output: 'slides-page-2.jpg\nslides-page-5.jpg\nZIP: slides-pages.zip',
-          note: 'The filenames preserve the original page numbers, so you can match each image to its slide.',
+          note: 'The filenames preserve the original page numbers, so you can match each image to its slide. A single-page export shows only that page’s Download JPG button; the Download all (.zip) bundle appears from two pages upward.',
         },
         features: [
           {
             icon: 'image',
             title: 'Check that the output is large enough',
-            body: pageImageSize + ' A standard 595 × 842 pt page becomes 1,190 × 1,684 px. Open a JPG before sending it to check small text.',
+            body: pageImageSize + ' A standard 595 × 842 pt page becomes 1,190 × 1,684 px, and a US Letter page (612 × 792 pt) becomes 1,224 × 1,584 px. Open a JPG before sending it to check small text.',
           },
         ],
         howToHeading: 'Save selected pages as images',
