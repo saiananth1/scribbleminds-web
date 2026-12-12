@@ -4,7 +4,7 @@ Scribbleminds is a catalog of PDF and image tools. Guests can work with PDF page
 
 ## Tool sources
 
-The catalog contains **126 tools (41 PDF and 85 image)**. Each has a public landing page and an app workspace. Local Office imports run in the browser. PDF exports to editable Word, Excel, and PowerPoint require a configured conversion service. See the [tool-by-tool source map and supported formats](docs/research/tool-sources.md).
+The catalog contains **612 tools** across 13 categories: 145 dedicated definition tools under `src/tools/definitions/` (the PDF and image suites plus interactive studios such as recorders, playgrounds, and timers) and 467 declarative workbench tools registered in `src/tools/suite/registry.ts`. 600 tools are pre-rendered; the 12 Office-conversion tools render on the server. Each tool has a public landing page and an app workspace. Local Office imports run in the browser. PDF exports to editable Word, Excel, and PowerPoint require a configured conversion service. See the [tool-by-tool source map and supported formats](docs/research/tool-sources.md) and the [Jellykit parity analysis](docs/research/jellykit-analysis.md).
 
 ## Run locally
 

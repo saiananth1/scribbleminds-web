@@ -95,6 +95,7 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
     <meta property="og:description" content={description} />
     {!noindex && Astro.site && <meta property="og:url" content={canonical} />}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <slot name="head" />
   </head>
   <body class:list={[{ 'app-shell': appShell, 'tool-workspace-active': appEmpty, 'app-empty': appEmpty }]}>
@@ -142,6 +143,17 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
                 <a href="/app/">Open app workspace</a>
                 <a href="/pdf-tools/">Browse all PDF tools</a>
                 <a href="/image-tools/">Browse all Image tools</a>
+                <a href="/files-tools/">File &amp; Archive tools</a>
+                <a href="/security-tools/">Security tools</a>
+                <a href="/text-tools/">Text tools</a>
+                <a href="/data-tools/">Data tools</a>
+                <a href="/developer-tools/">Developer tools</a>
+                <a href="/utilities-tools/">Utilities</a>
+                <a href="/design-tools/">Design &amp; CSS</a>
+                <a href="/business-tools/">Business</a>
+                <a href="/social-tools/">Social</a>
+                <a href="/media-tools/">Audio &amp; Video</a>
+                <a href="/career-tools/">Career</a>
                 <a href="/guides/">Read preparation guides</a>
               </div>
             </div>
@@ -240,6 +252,11 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
             toolsMenu.open = false;
             toolsMenu.querySelector('summary')?.focus();
           }
+        });
+      }
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js').catch(() => undefined);
         });
       }
     </script>

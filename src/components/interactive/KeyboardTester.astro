@@ -1,0 +1,87 @@
+---
+import type { Locale } from '../../i18n';
+import type { CustomTool } from '../../tools/types';
+
+interface Props { tool: CustomTool; locale: Locale }
+const { tool } = Astro.props;
+const slug = tool.slug;
+---
+<section class="studio" id={`studio-${slug}`}>
+  <div class="studio-bar">
+    <h2>{tool.copy.en.title}</h2>
+    <span class="studio-status" data-status role="status">Click the tester area, then press any key.</span>
+  </div>
+  <div data-pad class="studio-pad" tabindex="0" aria-label="Keyboard test area">
+    <p data-readout class="studio-readout">Press a key…</p>
+    <dl class="studio-meta">
+      <div><dt>Key</dt><dd data-key>—</dd></div>
+      <div><dt>Code</dt><dd data-code>—</dd></div>
+      <div><dt>Key code</dt><dd data-keycode>—</dd></div>
+      <div><dt>Modifiers</dt><dd data-modifiers>—</dd></div>
+    </dl>
+  </div>
+  <div class="studio-actions">
+    <button type="button" class="button secondary" data-action="clear">Clear History</button>
+    <span data-count class="studio-count">0 key event(s)</span>
+  </div>
+  <ol data-history class="studio-history"></ol>
+  <slot name="after-hero" />
+</section>
+
+<style>
+  .studio { display: grid; gap: 12px; }
+  .studio-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; }
+  .studio-bar h2 { margin: 0; }
+  .studio-status { color: #475569; font-size: 0.92rem; }
+  .studio-pad { border: 2px dashed #94a3b8; border-radius: 16px; padding: 26px; text-align: center; outline: none; }
+  .studio-pad:focus-visible, .studio-pad:focus { border-color: #2251ff; box-shadow: 0 0 0 3px rgba(34, 81, 255, 0.25); }
+  .studio-readout { font-size: clamp(1.6rem, 6vw, 3rem); font-weight: 700; margin: 0 0 14px; }
+  .studio-meta { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; margin: 0; }
+  .studio-meta div { display: grid; gap: 2px; }
+  .studio-meta dt { color: #64748b; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
+  .studio-meta dd { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .studio-actions { display: flex; gap: 12px; align-items: center; }
+  .studio-count { color: #475569; }
+  .studio-history { margin: 0; padding-left: 1.4rem; display: grid; gap: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9rem; }
+</style>
+
+<script define:vars={{ slug }}>
+  const root = document.getElementById(`studio-${slug}`);
+  if (root) {
+    const pad = root.querySelector('[data-pad]');
+    const readout = root.querySelector('[data-readout]');
+    const keyEl = root.querySelector('[data-key]');
+    const codeEl = root.querySelector('[data-code]');
+    const keyCodeEl = root.querySelector('[data-keycode]');
+    const modsEl = root.querySelector('[data-modifiers]');
+    const historyEl = root.querySelector('[data-history]');
+    const countEl = root.querySelector('[data-count]');
+    const statusEl = root.querySelector('[data-status]');
+    let count = 0;
+    const describe = (k) => (k === ' ' ? 'Space' : k === '\t' ? 'Tab' : k.length === 1 ? k : k);
+    pad?.addEventListener('keydown', (e) => {
+      e.preventDefault();
+      count += 1;
+      const mods = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Meta'].filter(Boolean).join(' + ') || 'none';
+      if (readout) readout.textContent = describe(e.key);
+      if (keyEl) keyEl.textContent = e.key;
+      if (codeEl) codeEl.textContent = e.code || '—';
+      // keyCode legacy: prefer e.keyCode when present, else infer from code.
+      if (keyCodeEl) keyCodeEl.textContent = String(e.keyCode || e.which || '—');
+      if (modsEl) modsEl.textContent = mods;
+      if (countEl) countEl.textContent = `${count} key event(s)`;
+      if (statusEl) statusEl.textContent = `Last: ${e.key} (${e.code})`;
+      const li = document.createElement('li');
+      li.textContent = `${e.key}  ·  ${e.code}  ·  modifiers: ${mods}`;
+      historyEl.prepend(li);
+      while (historyEl.children.length > 25) historyEl.lastChild.remove();
+    });
+    pad?.addEventListener('click', () => pad.focus());
+    root.querySelector('[data-action="clear"]')?.addEventListener('click', () => {
+      count = 0;
+      historyEl.replaceChildren();
+      if (countEl) countEl.textContent = '0 key event(s)';
+      if (readout) readout.textContent = 'Press a key…';
+    });
+  }
+</script>

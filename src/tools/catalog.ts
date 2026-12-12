@@ -1,5 +1,6 @@
 import { defaultLocale, localizedPath, type Locale } from '../i18n';
 import { hasProcessor } from './processor-loader';
+import { workbenchTools } from './suite/registry';
 import { toolCategories, type ToolCategory, type ToolDefinition } from './types';
 
 const definitions = import.meta.glob<ToolDefinition>('./definitions/*/definition.ts', {
@@ -14,6 +15,17 @@ for (const [path, tool] of Object.entries(definitions)) {
   if (!validId.test(tool.slug) || path !== `./definitions/${tool.slug}/definition.ts` || tools.has(tool.slug)) {
     throw new Error(`Invalid or duplicate tool slug: ${path}`);
   }
+  registerTool(tool);
+}
+
+for (const tool of workbenchTools) {
+  if (!validId.test(tool.slug) || tools.has(tool.slug)) {
+    throw new Error(`Invalid or duplicate workbench tool slug: ${tool.slug}`);
+  }
+  registerTool(tool);
+}
+
+function registerTool(tool: ToolDefinition) {
   if (!toolCategories.includes(tool.category)) throw new Error(`Invalid category for ${tool.slug}`);
   if (tool.workflow === 'browser') {
     if (!hasProcessor(tool.slug)) throw new Error(`Missing processor for ${tool.slug}`);

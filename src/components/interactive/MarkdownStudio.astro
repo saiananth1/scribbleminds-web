@@ -1,0 +1,125 @@
+---
+import type { Locale } from '../../i18n';
+import type { CustomTool } from '../../tools/types';
+
+interface Props { tool: CustomTool; locale: Locale }
+const { tool } = Astro.props;
+const slug = tool.slug;
+---
+<section class="studio" id={`studio-${slug}`}>
+  <div class="studio-bar">
+    <h2>{tool.copy.en.title}</h2>
+    <span class="studio-status" data-status role="status">0 words · 0 characters</span>
+  </div>
+  <div class="studio-grid">
+    <label>Markdown
+      <textarea data-input rows="16" spellcheck="false"># Scribbleminds Markdown
+
+Write Markdown on the left — the rendered preview updates as you type.
+
+- **Bold**, *italic*, and `inline code`
+- [Links](https://scribbleminds.example)
+- Lists and headings
+
+> Blockquotes render too.
+
+```js
+console.log("local preview");
+```</textarea>
+    </label>
+    <div class="studio-preview-wrap">
+      <span class="studio-preview-label">Preview</span>
+      <article data-preview class="studio-preview"></article>
+    </div>
+  </div>
+  <div class="studio-actions">
+    <button type="button" class="button primary" data-action="download-html">Download HTML</button>
+    <button type="button" class="button secondary" data-action="download-md">Download Markdown</button>
+    <button type="button" class="button secondary" data-action="clear">Clear</button>
+  </div>
+  <slot name="after-hero" />
+</section>
+
+<style>
+  .studio { display: grid; gap: 12px; }
+  .studio-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; }
+  .studio-bar h2 { margin: 0; }
+  .studio-status { color: #475569; font-size: 0.92rem; }
+  .studio-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+  .studio label { display: grid; gap: 6px; font-weight: 600; }
+  .studio textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; padding: 12px; border: 1px solid #cbd5e1; border-radius: 10px; resize: vertical; }
+  .studio-preview-wrap { display: grid; gap: 6px; }
+  .studio-preview-label { font-weight: 600; }
+  .studio-preview { border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; background: #fff; overflow: auto; max-height: 560px; }
+  .studio-preview pre { background: #0b1220; color: #e2e8f0; padding: 12px; border-radius: 8px; overflow: auto; }
+  .studio-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+</style>
+
+<script define:vars={{ slug }}>
+  const root = document.getElementById(`studio-${slug}`);
+  if (root) {
+    const inputEl = root.querySelector('[data-input]');
+    const previewEl = root.querySelector('[data-preview]');
+    const statusEl = root.querySelector('[data-status]');
+    const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const inline = (s) => esc(s)
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" rel="noopener noreferrer" target="_blank">$1</a>');
+    const toHtml = (md) => {
+      const lines = md.replace(/\r\n/g, '\n').split('\n');
+      const out = [];
+      let inList = false;
+      let inCode = false;
+      for (const line of lines) {
+        if (line.trim().startsWith('```')) {
+          if (inList) { out.push('</ul>'); inList = false; }
+          out.push(inCode ? '</code></pre>' : '<pre><code>');
+          inCode = !inCode;
+          continue;
+        }
+        if (inCode) { out.push(esc(line)); continue; }
+        const h = /^(#{1,6})\s+(.+)$/.exec(line);
+        if (h) {
+          if (inList) { out.push('</ul>'); inList = false; }
+          out.push(`<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`);
+          continue;
+        }
+        const li = /^\s*[-*+]\s+(.+)$/.exec(line);
+        if (li) {
+          if (!inList) { out.push('<ul>'); inList = true; }
+          out.push(`<li>${inline(li[1])}</li>`);
+          continue;
+        }
+        if (inList) { out.push('</ul>'); inList = false; }
+        if (!line.trim()) continue;
+        if (line.trim().startsWith('> ')) out.push(`<blockquote>${inline(line.trim().slice(2))}</blockquote>`);
+        else out.push(`<p>${inline(line)}</p>`);
+      }
+      if (inList) out.push('</ul>');
+      if (inCode) out.push('</code></pre>');
+      return out.join('\n');
+    };
+    const render = () => {
+      const text = inputEl?.value || '';
+      if (previewEl) previewEl.innerHTML = toHtml(text) || '<p><em>Nothing to preview yet.</em></p>';
+      const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+      if (statusEl) statusEl.textContent = `${words.toLocaleString()} words · ${text.length.toLocaleString()} characters`;
+    };
+    inputEl?.addEventListener('input', render);
+    root.querySelector('[data-action="download-html"]')?.addEventListener('click', () => {
+      const doc = `<!doctype html>\n<meta charset="utf-8">\n<title>Markdown preview</title>\n<body>\n${toHtml(inputEl?.value || '')}\n</body>`;
+      const url = URL.createObjectURL(new Blob([doc], { type: 'text/html' }));
+      const a = document.createElement('a'); a.href = url; a.download = 'markdown.html'; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    });
+    root.querySelector('[data-action="download-md"]')?.addEventListener('click', () => {
+      const url = URL.createObjectURL(new Blob([inputEl?.value || ''], { type: 'text/markdown' }));
+      const a = document.createElement('a'); a.href = url; a.download = 'markdown.md'; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    });
+    root.querySelector('[data-action="clear"]')?.addEventListener('click', () => { if (inputEl) inputEl.value = ''; render(); });
+    render();
+  }
+</script>

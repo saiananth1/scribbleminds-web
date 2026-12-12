@@ -7,7 +7,7 @@ test('a guest finds the converter by searching or using the category navigation'
   const results = page.getByRole('region', { name: 'Search results' });
   const converter = results.getByRole('link', { name: 'Convert PNG to JPG' });
   await expect(converter).toBeVisible();
-  await search.fill('missing tool');
+  await search.fill('zxqwvkj');
   await expect(results.getByText('No tools match your search.')).toBeVisible();
   await expect(converter).toBeHidden();
   await search.fill('png to jpg');

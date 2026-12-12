@@ -1,0 +1,144 @@
+---
+import type { Locale } from '../../i18n';
+import type { CustomTool } from '../../tools/types';
+
+interface Props { tool: CustomTool; locale: Locale }
+const { tool } = Astro.props;
+const slug = tool.slug;
+---
+<section class="studio" id={`studio-${slug}`}>
+  <div class="studio-bar">
+    <h2>{tool.copy.en.title}</h2>
+    <span class="studio-status" data-status role="status">Idle — nothing is recorded until you press Start.</span>
+  </div>
+  {slug !== 'voice-recorder' && <video data-preview playsinline muted class="studio-video"></video>}
+  <div class="studio-actions">
+    {slug === 'webcam-photo' ? (
+      <>
+        <button type="button" class="button primary" data-action="photo">Take Photo</button>
+        <label>Countdown <select data-countdown><option value="0">None</option><option value="3">3s</option><option value="5">5s</option></select></label>
+      </>
+    ) : (
+      <>
+        <button type="button" class="button primary" data-action="start">Start Recording</button>
+        <button type="button" class="button secondary" data-action="stop" disabled>Stop</button>
+      </>
+    )}
+    <button type="button" class="button secondary" data-action="camera" hidden>Open Camera</button>
+  </div>
+  <div data-result class="studio-result"></div>
+  <p class="studio-note">Media is captured and encoded locally in this tab. Permissions are requested only when you press a start/take button.</p>
+  <slot name="after-hero" />
+</section>
+
+<style>
+  .studio { display: grid; gap: 14px; }
+  .studio-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; }
+  .studio-bar h2 { margin: 0; }
+  .studio-status { color: #475569; font-size: 0.92rem; }
+  .studio-video { width: 100%; max-height: 420px; background: #0f172a; border-radius: 12px; }
+  .studio-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .studio-result audio, .studio-result video { width: 100%; max-height: 420px; }
+  .studio-result img { max-width: 100%; border-radius: 12px; }
+  .studio-note { color: #64748b; font-size: 0.9rem; margin: 0; }
+</style>
+
+<script define:vars={{ slug }}>
+  const root = document.getElementById(`studio-${slug}`);
+  if (root) {
+    const statusEl = root.querySelector('[data-status]');
+    const videoEl = root.querySelector('[data-preview]');
+    const resultEl = root.querySelector('[data-result]');
+    const startBtn = root.querySelector('[data-action="start"]');
+    const stopBtn = root.querySelector('[data-action="stop"]');
+    const photoBtn = root.querySelector('[data-action="photo"]');
+    const cameraBtn = root.querySelector('[data-action="camera"]');
+    const countdownSel = root.querySelector('[data-countdown]');
+    let stream = null;
+    let recorder = null;
+    let chunks = [];
+    let timer = null;
+    let elapsed = 0;
+    const setStatus = (t) => { if (statusEl) statusEl.textContent = t; };
+    const pickMime = () => ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find((c) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(c));
+    const extFor = (mime) => (mime && mime.includes('mp4') ? (mime.startsWith('audio') ? 'm4a' : 'mp4') : mime && mime.startsWith('audio') ? 'webm' : 'webm');
+    const stopTracks = () => { stream?.getTracks().forEach((t) => t.stop()); stream = null; if (videoEl) videoEl.srcObject = null; };
+    window.addEventListener('pagehide', () => { stopTracks(); if (recorder && recorder.state !== 'inactive') recorder.stop(); }, { once: true });
+
+    async function openStream() {
+      stopTracks();
+      if (slug === 'voice-recorder') return navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      if (slug === 'screen-recorder') return navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+      return navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: slug === 'webcam-recorder' });
+    }
+
+    async function ensurePreview() {
+      if (!stream) {
+        stream = await openStream();
+        if (videoEl && stream.getVideoTracks().length) { videoEl.srcObject = stream; await videoEl.play().catch(() => {}); }
+      }
+    }
+
+    if (slug === 'webcam-photo') {
+      // Camera opens on explicit button press only.
+      if (cameraBtn) { cameraBtn.hidden = false; cameraBtn.addEventListener('click', async () => { try { await ensurePreview(); setStatus('Camera on — press “Take Photo”.'); } catch (e) { setStatus(`Camera unavailable: ${e.message}`); } }); }
+      photoBtn?.addEventListener('click', async () => {
+        try {
+          await ensurePreview();
+          const delay = Number((countdownSel && countdownSel.value) || 0);
+          for (let s = delay; s > 0; s -= 1) { setStatus(`Smile — photo in ${s}…`); await new Promise((r) => setTimeout(r, 1000)); }
+          if (!videoEl || !videoEl.videoWidth) throw new Error('Camera has no video yet.');
+          const canvas = document.createElement('canvas');
+          canvas.width = videoEl.videoWidth;
+          canvas.height = videoEl.videoHeight;
+          canvas.getContext('2d').drawImage(videoEl, 0, 0);
+          const blob = await new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('Photo capture failed.'))), 'image/png'));
+          const url = URL.createObjectURL(blob);
+          resultEl.replaceChildren();
+          const img = document.createElement('img'); img.src = url; img.alt = 'Captured webcam photo';
+          const a = document.createElement('a'); a.href = url; a.download = `webcam-${Date.now()}.png`; a.textContent = 'Download PNG'; a.className = 'button primary';
+          resultEl.append(img, a);
+          setStatus(`Captured ${canvas.width}×${canvas.height} photo.`);
+        } catch (e) { setStatus(`Could not take photo: ${e.message}`); }
+      });
+    } else {
+      startBtn?.addEventListener('click', async () => {
+        try {
+          if (typeof MediaRecorder === 'undefined') throw new Error('This browser has no MediaRecorder.');
+          await ensurePreview();
+          const mime = pickMime();
+          recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+          chunks = [];
+          recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+          recorder.onstop = () => {
+            const type = recorder.mimeType || mime || 'video/webm';
+            const blob = new Blob(chunks, { type });
+            const url = URL.createObjectURL(blob);
+            const ext = extFor(type);
+            resultEl.replaceChildren();
+            let media;
+            if (type.startsWith('audio')) { media = document.createElement('audio'); }
+            else { media = document.createElement('video'); }
+            media.src = url; media.controls = true;
+            const a = document.createElement('a'); a.href = url; a.download = `recording-${Date.now()}.${ext}`; a.textContent = 'Download recording'; a.className = 'button primary';
+            resultEl.append(media, a);
+            setStatus(`Recording finished (${elapsed.toFixed(1)}s).`);
+            stopTracks();
+          };
+          recorder.start(250);
+          elapsed = 0;
+          const t0 = performance.now();
+          timer = setInterval(() => { elapsed = (performance.now() - t0) / 1000; setStatus(`Recording… ${elapsed.toFixed(1)}s`); }, 200);
+          startBtn.disabled = true;
+          if (stopBtn) stopBtn.disabled = false;
+        } catch (e) { setStatus(`Could not start recording: ${e.message}. Check the browser permission prompt.`); }
+      });
+      stopBtn?.addEventListener('click', () => {
+        clearInterval(timer);
+        if (recorder && recorder.state !== 'inactive') recorder.stop();
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+      });
+    }
+  }
+</script>

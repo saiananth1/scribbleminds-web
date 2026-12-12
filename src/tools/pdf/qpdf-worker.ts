@@ -1,8 +1,10 @@
-import { configure, encrypt, decrypt, optimize, QpdfError, run } from '@arshad-shah/qpdf-wasm';
+import { configure, encrypt, decrypt, optimize, QpdfError, run, type Permissions } from '@arshad-shah/qpdf-wasm';
 import wasmUrl from '@arshad-shah/qpdf-wasm/qpdf.wasm?url';
 
 export type QpdfRequest =
   | { operation: 'protect' | 'unlock'; bytes: ArrayBuffer; password: string }
+  | { operation: 'change-password'; bytes: ArrayBuffer; oldPassword: string; newPassword: string }
+  | { operation: 'restrict'; bytes: ArrayBuffer; password: string; permissions: Permissions }
   | { operation: 'compress'; bytes: ArrayBuffer };
 export type QpdfReply = { bytes: ArrayBuffer } | { error: string };
 
@@ -36,7 +38,7 @@ self.onmessage = async ({ data }: MessageEvent<QpdfRequest>) => {
       self.postMessage({ bytes } satisfies QpdfReply, { transfer: [bytes] });
       return;
     }
-    const password = data.operation === 'unlock' ? data.password : '';
+    const password = data.operation === 'unlock' || data.operation === 'restrict' ? data.password : data.operation === 'change-password' ? data.oldPassword : '';
     const inspection = await run([
       '--json', '--json-key=encrypt', '--json-key=pages', `--password=${password}`,
       'input.pdf',
@@ -58,6 +60,18 @@ self.onmessage = async ({ data }: MessageEvent<QpdfRequest>) => {
       const ownerPassword = Array.from(crypto.getRandomValues(new Uint8Array(32)),
         (byte) => byte.toString(16).padStart(2, '0')).join('');
       result = await encrypt(input, { userPassword: data.password, ownerPassword });
+    } else if (data.operation === 'restrict') {
+      if (security.encrypted) return sendError('Choose an unlocked PDF to restrict.');
+      const ownerPassword = Array.from(crypto.getRandomValues(new Uint8Array(32)),
+        (byte) => byte.toString(16).padStart(2, '0')).join('');
+      result = await encrypt(input, { userPassword: data.password, ownerPassword, permissions: data.permissions });
+    } else if (data.operation === 'change-password') {
+      if (!security.encrypted) return sendError('This PDF already opens without encryption.');
+      if (!security.ownerpasswordmatched && !security.userpasswordmatched) return sendError('Enter the correct current PDF password.');
+      const decrypted = await decrypt(input, data.oldPassword);
+      const ownerPassword = Array.from(crypto.getRandomValues(new Uint8Array(32)),
+        (byte) => byte.toString(16).padStart(2, '0')).join('');
+      result = await encrypt(decrypted.bytes, { userPassword: data.newPassword, ownerPassword });
     } else {
       if (!security.encrypted) return sendError('This PDF already opens without encryption.');
       if (!security.ownerpasswordmatched && !security.userpasswordmatched) return sendError('Enter the correct PDF password.');

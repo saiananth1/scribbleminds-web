@@ -1,0 +1,120 @@
+---
+import type { Locale } from '../../i18n';
+import type { CustomTool } from '../../tools/types';
+
+interface Props { tool: CustomTool; locale: Locale }
+const { tool } = Astro.props;
+const slug = tool.slug;
+---
+<section class="studio" id={`studio-${slug}`}>
+  <div class="studio-bar">
+    <h2>{tool.copy.en.title}</h2>
+    <span class="studio-status" data-status role="status">Choose a PDF to present it page-by-page, full-screen, with keyboard navigation.</span>
+  </div>
+  <label class="studio-drop">Drop a PDF here or <span class="button secondary">Choose PDF</span>
+    <input type="file" data-file accept="application/pdf,.pdf" hidden />
+  </label>
+  <div data-stage class="studio-stage" hidden tabindex="0">
+    <div data-slide class="studio-slide"></div>
+  </div>
+  <div class="studio-actions" data-controls hidden>
+    <button type="button" class="button secondary" data-action="prev">← Previous</button>
+    <button type="button" class="button secondary" data-action="next">Next →</button>
+    <button type="button" class="button primary" data-action="fullscreen">Present Fullscreen</button>
+    <span data-counter class="studio-count"></span>
+  </div>
+  <p class="studio-note">Arrow keys, Space, and PageUp/PageDown move between slides. Pages render locally with PDF.js — the file never leaves this device.</p>
+  <slot name="after-hero" />
+</section>
+
+<style>
+  .studio { display: grid; gap: 12px; }
+  .studio-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; }
+  .studio-bar h2 { margin: 0; }
+  .studio-status { color: #475569; font-size: 0.92rem; }
+  .studio-drop { display: grid; gap: 8px; justify-items: start; border: 2px dashed #94a3b8; border-radius: 14px; padding: 18px; cursor: pointer; }
+  .studio-stage { background: #0f172a; border-radius: 14px; padding: 18px; }
+  .studio-stage:fullscreen { padding: 0; display: grid; place-items: center; }
+  .studio-slide { display: grid; place-items: center; }
+  .studio-slide canvas { max-width: 100%; max-height: calc(100vh - 150px); box-shadow: 0 18px 50px rgba(0,0,0,0.45); }
+  .studio-stage:fullscreen .studio-slide canvas { max-height: 100vh; }
+  .studio-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .studio-count { color: #475569; margin-left: auto; }
+  .studio-note { color: #64748b; font-size: 0.9rem; margin: 0; }
+</style>
+
+<script>
+  import { openLocalPdf, type LocalPdf, type RenderedPdfPage } from '../../tools/pdf/local-pdf';
+
+  const root = document.getElementById('studio-pdf-presentation');
+  if (root) {
+    const fileInput = root.querySelector<HTMLInputElement>('[data-file]');
+    const dropEl = root.querySelector<HTMLElement>('.studio-drop');
+    const stageEl = root.querySelector<HTMLElement>('[data-stage]');
+    const slideEl = root.querySelector<HTMLElement>('[data-slide]');
+    const controlsEl = root.querySelector<HTMLElement>('[data-controls]');
+    const counterEl = root.querySelector<HTMLElement>('[data-counter]');
+    const statusEl = root.querySelector<HTMLElement>('[data-status]');
+    const prevBtn = root.querySelector<HTMLButtonElement>('[data-action="prev"]');
+    const nextBtn = root.querySelector<HTMLButtonElement>('[data-action="next"]');
+    let session: LocalPdf | null = null;
+    let current = 1;
+    let rendered: RenderedPdfPage | null = null;
+    let loading = false;
+    const setStatus = (t: string) => { if (statusEl) statusEl.textContent = t; };
+    const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+    const showPage = async (page: number) => {
+      if (!session || !stageEl || !slideEl || loading) return;
+      loading = true;
+      try {
+        current = Math.max(1, Math.min(session.pageCount, page));
+        rendered?.release();
+        const size = await session.pageSize(current);
+        const stageW = stageEl.clientWidth || window.innerWidth;
+        const scale = Math.min(2.5, Math.max(0.5, (stageW - 48) / size.width));
+        rendered = await session.renderPage(current, { scale, maxSide: 2600, maxPixels: 20_000_000 });
+        slideEl.replaceChildren(rendered.canvas);
+        if (counterEl) counterEl.textContent = `Slide ${current} / ${session.pageCount}`;
+        if (prevBtn) prevBtn.disabled = current <= 1;
+        if (nextBtn) nextBtn.disabled = current >= session.pageCount;
+      } catch (e) {
+        setStatus(`Could not render page: ${errText(e)}`);
+      } finally { loading = false; }
+    };
+    const loadFile = async (file: File | undefined) => {
+      if (!file || !stageEl || !controlsEl) return;
+      setStatus(`Opening ${file.name}…`);
+      try {
+        rendered?.release();
+        rendered = null;
+        await session?.close().catch(() => {});
+        session = await openLocalPdf(file, { maxPages: 500 });
+        stageEl.hidden = false;
+        controlsEl.hidden = false;
+        await showPage(1);
+        setStatus(`Presenting ${file.name} (${session.pageCount} slides). Press “Present Fullscreen”, then use arrow keys.`);
+      } catch (e) {
+        setStatus(`Could not open that PDF: ${errText(e)}`);
+      }
+    };
+    fileInput?.addEventListener('change', () => { void loadFile(fileInput.files?.[0]); });
+    dropEl?.addEventListener('dragover', (e: DragEvent) => e.preventDefault());
+    dropEl?.addEventListener('drop', (e: DragEvent) => { e.preventDefault(); void loadFile(e.dataTransfer?.files?.[0]); });
+    prevBtn?.addEventListener('click', () => { void showPage(current - 1); });
+    nextBtn?.addEventListener('click', () => { void showPage(current + 1); });
+    root.querySelector('[data-action="fullscreen"]')?.addEventListener('click', async () => {
+      if (!stageEl) return;
+      try { await stageEl.requestFullscreen(); await showPage(current); }
+      catch (e) { setStatus(`Fullscreen unavailable: ${errText(e)}`); }
+    });
+    document.addEventListener('fullscreenchange', () => { if (session) void showPage(current); });
+    root.addEventListener('keydown', (e: KeyboardEvent) => {
+      if (!session) return;
+      if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); void showPage(current + 1); }
+      if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); void showPage(current - 1); }
+      if (e.key === 'Home') void showPage(1);
+      if (e.key === 'End') void showPage(session.pageCount);
+    });
+    window.addEventListener('pagehide', () => { rendered?.release(); void session?.close().catch(() => {}); }, { once: true });
+  }
+</script>

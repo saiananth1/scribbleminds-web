@@ -1,4 +1,18 @@
-export const toolCategories = ['pdf', 'image'] as const;
+export const toolCategories = [
+  'pdf',
+  'image',
+  'files',
+  'security',
+  'text',
+  'data',
+  'developer',
+  'utilities',
+  'design',
+  'business',
+  'social',
+  'media',
+  'career',
+] as const;
 export type ToolCategory = (typeof toolCategories)[number];
 
 export type IconName =
@@ -32,7 +46,19 @@ export type IconName =
   | 'book'
   | 'info'
   | 'zap'
-  | 'files-stack';
+  | 'files-stack'
+  | 'files'
+  | 'security'
+  | 'text'
+  | 'data'
+  | 'developer'
+  | 'utilities'
+  | 'design'
+  | 'business'
+  | 'social'
+  | 'media'
+  | 'career'
+  | 'copy';
 
 export type ArtworkVariant =
   | 'convert-pdf'
@@ -116,14 +142,71 @@ export type BrowserTool = ToolIdentity & {
   copy: { en: BrowserToolCopy } & Readonly<Record<string, BrowserToolCopy>>;
 };
 
+export type WorkbenchSuiteId =
+  | 'files'
+  | 'security'
+  | 'text'
+  | 'data'
+  | 'developer'
+  | 'utilities'
+  | 'design'
+  | 'media'
+  | 'social'
+  | 'images'
+  | 'pdf';
+
+export type WorkbenchField = FieldBase & (
+  | { kind: 'text' | 'password'; initial?: string; required?: boolean; maxLength?: number; placeholder?: string }
+  | { kind: 'textarea'; initial?: string; required?: boolean; rows?: number; placeholder?: string; monospace?: boolean }
+  | { kind: 'number'; initial?: number; required?: boolean; min?: number; max?: number; step?: number | 'any' }
+  | { kind: 'select'; initial: string; values: readonly string[] }
+  | { kind: 'radio'; initial: string; values: readonly string[] }
+  | { kind: 'checkbox'; initial?: boolean }
+  | { kind: 'color'; initial?: string }
+  | { kind: 'date'; initial?: string }
+  | { kind: 'file'; accept?: readonly string[]; multiple?: boolean; optional?: boolean; importToText?: boolean }
+);
+
+export interface WorkbenchToolCopy extends ToolCopy {
+  action: string;
+  fields?: Record<string, { label: string; hint?: string; placeholder?: string; choices?: Record<string, string> }>;
+}
+
+export type WorkbenchTool = ToolIdentity & {
+  workflow: 'workbench';
+  suite: WorkbenchSuiteId;
+  fields: readonly WorkbenchField[];
+  liveRun?: boolean;
+  sampleKey?: string;
+  copy: { en: WorkbenchToolCopy } & Readonly<Record<string, WorkbenchToolCopy>>;
+};
+
 export type CustomTool = ToolIdentity & {
   workflow: 'custom';
   copy: { en: ToolCopy } & Readonly<Record<string, ToolCopy>>;
 };
 
-export type ToolDefinition = BrowserTool | CustomTool;
+export type ToolDefinition = BrowserTool | WorkbenchTool | CustomTool;
+
+export interface WorkbenchOutput {
+  text?: string;
+  format?: 'plain' | 'json' | 'code';
+  meta?: string;
+  title?: string;
+  document?: string;
+  rows?: readonly (readonly string[])[];
+  swatchStyle?: Record<string, string>;
+  downloads?: readonly { filename: string; blob: Blob; previewKind?: 'img' | 'audio' | 'video' }[];
+}
+
+export type WorkbenchSuiteProcessor = (
+  slug: string,
+  values: Record<string, unknown>,
+  files: readonly File[],
+) => Promise<WorkbenchOutput>;
 
 export function defineTool(definition: BrowserTool): BrowserTool;
+export function defineTool(definition: WorkbenchTool): WorkbenchTool;
 export function defineTool(definition: CustomTool): CustomTool;
 export function defineTool(definition: ToolDefinition): ToolDefinition {
   return definition;

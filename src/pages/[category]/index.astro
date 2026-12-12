@@ -1,9 +1,6 @@
 ---
-import GuideCardsSection from '../../components/GuideCardsSection.astro';
 import Icon from '../../components/Icon.astro';
 import ToolCard from '../../components/ToolCard.astro';
-import ToolDirectoryIndex from '../../components/ToolDirectoryIndex.astro';
-import { getGuidesForTool } from '../../data/guides';
 import SiteLayout from '../../layouts/SiteLayout.astro';
 import { messages } from '../../i18n';
 import { categoryPath, listTools } from '../../tools/catalog';
@@ -23,20 +20,6 @@ const text = messages();
 const copy = text.categories[category];
 const tools = listTools(undefined, category);
 const path = categoryPath(category);
-const guides = getGuidesForTool(category, category).slice(0, 3);
-const launchHref = category === 'pdf' ? '/pdf-tools/pdf-converter/' : '/image-tools/png-to-jpg/';
-const launchLabel = category === 'pdf' ? 'Open PDF Converter' : 'Open PNG to JPG';
-const trustBullets = category === 'pdf'
-  ? [
-      'Merge, split, convert, compress, and sign PDFs locally in your browser.',
-      'Unlocked PDFs only—password-protected files need Unlock PDF first.',
-      'Each tool page explains real limits and what changes in your file.',
-    ]
-  : [
-      'Convert, resize, compress, and edit images without uploading to a cloud converter.',
-      'Supports common formats plus HEIC, RAW, PSD, SVG, and animated GIF/WebP where listed.',
-      'Preview and settings stay on the page so you can check output before downloading.',
-    ];
 ---
 <SiteLayout title={copy.title} description={copy.description} path={path} noindex={!tools.length}>
   <div class="container workspace catalog-page">
@@ -49,20 +32,6 @@ const trustBullets = category === 'pdf'
       <h1>{copy.title}</h1>
       <p class="catalog-lead">{copy.description}</p>
     </header>
-    <div class="catalog-launch" aria-label="Get started">
-      <a class="button launch-cta" href={launchHref}>{launchLabel}</a>
-      <p class="launch-hint">or pick a tool from the list below</p>
-    </div>
-    <div class="catalog-trust" aria-label="What to expect">
-      <ul>
-        {trustBullets.map((bullet) => (
-          <li>
-            <span class="trust-check" aria-hidden="true"><Icon name="check" size={16} /></span>
-            <span>{bullet}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
     {tools.length ? (
       <section class="catalog-section" aria-labelledby="category-tools">
         <h2 id="category-tools">{text.homepage.popular}</h2>
@@ -73,9 +42,7 @@ const trustBullets = category === 'pdf'
     ) : (
       <p class="empty">{copy.empty}</p>
     )}
-    <GuideCardsSection articles={guides} heading={`${copy.title} Guides`} />
   </div>
-  <ToolDirectoryIndex />
 </SiteLayout>
 <style>
   .empty { margin-block-start: 24px; padding: 16px; background: var(--canvas-soft); text-align: center; }

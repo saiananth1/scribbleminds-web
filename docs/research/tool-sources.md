@@ -6,8 +6,14 @@ catalog; the [README](../../README.md), [design system](../../DESIGN.md), the
 [V1 spec](../../.scratch/scribbleminds-file-tools-v1/spec.md), and the research
 notes link here instead of repeating the mapping.
 
-The catalog lists **126 tools (41 PDF and 85 image)**.
-Each tool has one public catalog page (`/pdf-tools/<slug>/` or
+The definition catalog lists **145 tools** (the original 126 PDF/image tools —
+41 PDF and 85 image — plus 19 interactive studio tools added for Jellykit
+parity). A further **467 declarative workbench tools** are registered in
+[`src/tools/suite/registry.ts`](../../src/tools/suite/registry.ts), for a
+combined catalog of **612 tools** across 13 categories. This source map covers
+the definition tools; workbench tools are catalogued in the
+[Jellykit analysis](jellykit-analysis.md).
+Each definition tool has one public catalog page (`/pdf-tools/<slug>/` or
 `/image-tools/<slug>/`) and one internal app page (`/app/<slug>/`); that is one
 tool with two routes, not two tools.
 

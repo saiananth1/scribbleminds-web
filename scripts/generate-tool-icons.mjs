@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const defsDir = join(process.cwd(), 'src/tools/definitions');
@@ -261,15 +261,39 @@ const customIcons = {
 };
 
 const only = new Set(process.argv.slice(2));
-const slugs = readdirSync(defsDir).sort().filter((slug) => only.size === 0 || only.has(slug));
+const defSlugs = readdirSync(defsDir).sort();
+// Workbench-suite tools are registered from src/tools/suite/registry.ts rather
+// than as definition folders; collect their slugs so every catalog tool icon
+// exists (app cards render /icons/tools/<slug>.svg unconditionally).
+const registryPath = join(process.cwd(), 'src/tools/suite/registry.ts');
+const registrySlugs = [...new Set(
+  [...readFileSyncSafe(registryPath).matchAll(/slug:\s*'([^']+)'/g)].map((m) => m[1]),
+)];
+function readFileSyncSafe(path) {
+  try { return readFileSync(path, 'utf8'); } catch { return ''; }
+}
+const slugs = [...new Set([...defSlugs, ...registrySlugs])].sort()
+  .filter((slug) => only.size === 0 || only.has(slug));
+
+const fallbackPalette = ['#2251FF', '#051C2C', '#0F766E', '#7C3AED', '#C2410C', '#9B2C6D', '#0369A1', '#217346'];
+function initialsTile(slug) {
+  const words = slug.split('-').filter(Boolean);
+  const initials = words.slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'SM';
+  let hash = 0;
+  for (const ch of slug) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  const bg = fallbackPalette[hash % fallbackPalette.length];
+  return tile(bg, `
+    <rect x="6" y="6" width="28" height="28" fill="none" stroke="#FFFFFF" stroke-opacity="0.35"/>
+    <text x="20" y="27" text-anchor="middle" fill="#FFFFFF" font-family="system-ui,-apple-system,sans-serif" font-size="15" font-weight="700" letter-spacing="0.04em">${initials}</text>
+  `);
+}
 let count = 0;
 
 for (const slug of slugs) {
   let svg = customIcons[slug];
   if (!svg) {
     const match = slug.match(/^([a-z0-9]+)-to-([a-z0-9]+)$/);
-    if (!match) throw new Error(`Missing icon artwork definition for tool slug: ${slug}`);
-    svg = pairIcon(match[1], match[2]);
+    svg = match ? pairIcon(match[1], match[2]) : initialsTile(slug);
   }
   writeFileSync(join(outDir, `${slug}.svg`), svg);
   count += 1;

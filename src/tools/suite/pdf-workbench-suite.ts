@@ -1,0 +1,248 @@
+import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
+import { processPdfExtras } from './pdf-extras';
+import type { WorkbenchOutput, WorkbenchSuiteProcessor } from '../types';
+
+async function loadPdfDoc(file: File): Promise<PDFDocument> {
+  try {
+    return await PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: true, updateMetadata: false });
+  } catch {
+    throw new Error(`Could not read "${file.name}" as an unlocked PDF.`);
+  }
+}
+
+async function extractPdfTextPages(file: File): Promise<string[]> {
+  GlobalWorkerOptions.workerSrc = workerUrl;
+  const assets = new URL(`${import.meta.env.BASE_URL.replace(/\/?$/, '/')}pdf-assets/`, window.location.origin);
+  const task = getDocument({
+    data: new Uint8Array(await file.arrayBuffer()),
+    cMapUrl: new URL('cmaps/', assets).href,
+    iccUrl: new URL('iccs/', assets).href,
+    standardFontDataUrl: new URL('standard_fonts/', assets).href,
+    wasmUrl: new URL('wasm/', assets).href,
+    disableWorkerRendering: true,
+    stopAtErrors: true,
+  });
+  const doc = await task.promise;
+  try {
+    const pages: string[] = [];
+    for (let i = 1; i <= doc.numPages; i += 1) {
+      const content = await (await doc.getPage(i)).getTextContent();
+      const text = content.items
+        .map((item) => ('str' in item ? item.str : ''))
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      pages.push(text);
+    }
+    return pages;
+  } finally {
+    await task.destroy();
+  }
+}
+
+export const processPdfWorkbenchSuite: WorkbenchSuiteProcessor = async (slug, values, files): Promise<WorkbenchOutput> => {
+  const extra = await processPdfExtras(slug, values, files);
+  if (extra) return extra;
+  if (slug === 'markdown-to-pdf') {
+    const raw = String(values.input || '');
+    if (!raw.trim()) throw new Error('Enter Markdown text to convert to PDF.');
+    const doc = await PDFDocument.create();
+    const regular = await doc.embedFont(StandardFonts.Helvetica);
+    const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+    let page = doc.addPage([595, 842]);
+    let y = 788;
+
+    const addLine = (line: string, font: typeof regular, size: number, indent = 48) => {
+      const safe = line.replace(/[^\x20-\x7e]/g, ' ');
+      const maxChars = Math.max(30, Math.floor((595 - indent * 2) / (size * 0.52)));
+      const chunks = safe.match(new RegExp(`.{1,${maxChars}}`, 'g')) ?? [''];
+      for (const part of chunks) {
+        if (y < 54) {
+          page = doc.addPage([595, 842]);
+          y = 788;
+        }
+        page.drawText(part, { x: indent, y, size, font, color: rgb(0.1, 0.12, 0.16) });
+        y -= size * 1.45;
+      }
+    };
+
+    for (const rawLine of raw.replace(/\r\n/g, '\n').split('\n')) {
+      const h = /^(#{1,3})\s+(.+)$/.exec(rawLine);
+      if (h) {
+        y -= 6;
+        addLine(h[2], bold, h[1].length === 1 ? 20 : h[1].length === 2 ? 16 : 13);
+        y -= 2;
+      } else if (/^\s*[-*+]\s+(.+)$/.test(rawLine)) {
+        addLine(`• ${rawLine.replace(/^\s*[-*+]\s+/, '')}`, regular, 11, 62);
+      } else if (!rawLine.trim()) {
+        y -= 8;
+      } else {
+        addLine(rawLine.replace(/\*\*([^*]+)\*\*/g, '$1'), regular, 11);
+      }
+    }
+    const pdfBytes = await doc.save();
+    return {
+      meta: `Rendered ${doc.getPageCount()} page(s) (${(pdfBytes.byteLength / 1024).toFixed(1)} KB).`,
+      downloads: [{ filename: 'markdown.pdf', blob: new Blob([new Uint8Array(pdfBytes)], { type: 'application/pdf' }) }],
+    };
+  }
+
+  const file = files[0];
+  if (!file) throw new Error('Choose an unlocked PDF file first.');
+
+  if (slug === 'pdf-to-text' || slug === 'pdf-word-counter') {
+    const pages = await extractPdfTextPages(file);
+    const full = pages.map((t, i) => `--- Page ${i + 1} ---\n${t}`).join('\n\n');
+    const allWords = pages.join(' ').trim().split(/\s+/).filter(Boolean).length;
+    if (slug === 'pdf-word-counter') {
+      const chars = pages.join('').length;
+      return {
+        meta: `${pages.length} page(s) · ${allWords.toLocaleString()} words`,
+        rows: [
+          ['Page', 'Words', 'Characters'],
+          ...pages.map((t, i) => [String(i + 1), String(t ? t.split(/\s+/).length : 0), String(t.length)]),
+          ['Total', String(allWords), String(chars)],
+        ],
+      };
+    }
+    return {
+      meta: `Extracted ${allWords.toLocaleString()} words from ${pages.length} page(s).`,
+      text: full,
+      downloads: [{ filename: `${file.name.replace(/\.pdf$/i, '')}.txt`, blob: new Blob([full], { type: 'text/plain' }) }],
+    };
+  }
+
+  const doc = await loadPdfDoc(file);
+  const stem = file.name.replace(/\.pdf$/i, '') || 'document';
+  const count = doc.getPageCount();
+
+  if (slug === 'pdf-inspector') {
+    const catalogKeys = doc.catalog.entries().map(([k]) => k.toString().replace(/^\//, ''));
+    const sizes = doc.getPages().slice(0, 8).map((p, i) => {
+      const { width, height } = p.getSize();
+      return `P${i + 1}: ${Math.round(width)}×${Math.round(height)} pt`;
+    });
+    return {
+      meta: `${file.name} · ${count} page(s)`,
+      rows: [
+        ['Property', 'Value'],
+        ['Pages', String(count)],
+        ['Title', doc.getTitle() || '(unset)'],
+        ['Author', doc.getAuthor() || '(unset)'],
+        ['Subject', doc.getSubject() || '(unset)'],
+        ['Creator / Producer', `${doc.getCreator() || '—'} / ${doc.getProducer() || '—'}`],
+        ['Encrypted flag', doc.isEncrypted ? 'Yes' : 'No'],
+        ['Catalog keys', catalogKeys.join(', ')],
+        ['Page sizes (sample)', sizes.join(' · ')],
+      ],
+    };
+  }
+
+  if (slug === 'pdf-remove-metadata') {
+    doc.setTitle('');
+    doc.setAuthor('');
+    doc.setSubject('');
+    doc.setKeywords([]);
+    doc.setCreator('');
+    doc.setProducer('');
+    const out = await doc.save({ useObjectStreams: true });
+    return {
+      meta: `Cleared PDF metadata fields (${count} pages, ${(out.byteLength / 1024).toFixed(1)} KB).`,
+      downloads: [{ filename: `${stem}-clean.pdf`, blob: new Blob([new Uint8Array(out)], { type: 'application/pdf' }) }],
+    };
+  }
+
+  if (slug === 'pdf-reverse' || slug === 'pdf-duplicate' || slug === 'pdf-extract-odd-even') {
+    const outDoc = await PDFDocument.create();
+    const indices = doc.getPageIndices();
+    const picked = slug === 'pdf-reverse'
+      ? [...indices].reverse()
+      : slug === 'pdf-duplicate'
+        ? indices.flatMap((i) => [i, i])
+        : values.parity === 'even'
+          ? indices.filter((i) => (i + 1) % 2 === 0)
+          : indices.filter((i) => (i + 1) % 2 === 1);
+    if (!picked.length) throw new Error('No pages matched that selection.');
+    for (const page of await outDoc.copyPages(doc, picked)) outDoc.addPage(page);
+    const out = await outDoc.save();
+    return {
+      meta: `Exported ${outDoc.getPageCount()} page(s).`,
+      downloads: [{ filename: `${stem}-${slug.replace('pdf-', '')}.pdf`, blob: new Blob([new Uint8Array(out)], { type: 'application/pdf' }) }],
+    };
+  }
+
+  if (slug === 'pdf-n-up' || slug === 'pdf-booklet') {
+    const outDoc = await PDFDocument.create();
+    const perPage = slug === 'pdf-booklet' ? 2 : Number(values.perPage) === 4 ? 4 : 2;
+    const embedded = [];
+    for (const p of doc.getPages()) {
+      embedded.push(p.node.Contents() ? await outDoc.embedPage(p) : null);
+    }
+    let order = embedded.map((_, i) => i);
+    if (slug === 'pdf-booklet') {
+      const padded = Math.ceil(order.length / 4) * 4;
+      const booklet: number[] = [];
+      for (let i = 0; i < padded / 2; i += 1) {
+        const left = i % 2 === 0 ? padded - 1 - i : i;
+        const right = i % 2 === 0 ? i : padded - 1 - i;
+        booklet.push(left < embedded.length ? left : -1, right < embedded.length ? right : -1);
+      }
+      order = booklet;
+    }
+    const rowsCount = perPage === 4 ? 2 : 1;
+    const sheetW = perPage === 2 ? 842 : 595;
+    const sheetH = perPage === 2 ? 595 : 842;
+    const cellW = sheetW / 2;
+    const cellH = sheetH / rowsCount;
+
+    for (let i = 0; i < order.length; i += perPage) {
+      const sheet = outDoc.addPage([sheetW, sheetH]);
+      for (let slot = 0; slot < perPage && i + slot < order.length; slot += 1) {
+        const idx = order[i + slot];
+        if (idx < 0) continue;
+        const pageEmb = embedded[idx];
+        if (!pageEmb) continue;
+        const scale = Math.min((cellW - 24) / pageEmb.width, (cellH - 24) / pageEmb.height);
+        const w = pageEmb.width * scale;
+        const h = pageEmb.height * scale;
+        const col = slot % 2;
+        const row = Math.floor(slot / 2);
+        sheet.drawPage(pageEmb, {
+          x: col * cellW + (cellW - w) / 2,
+          y: sheetH - (row + 1) * cellH + (cellH - h) / 2,
+          width: w,
+          height: h,
+        });
+      }
+    }
+    const out = await outDoc.save();
+    return {
+      meta: `Imposed ${count} source page(s) onto ${outDoc.getPageCount()} sheet(s).`,
+      downloads: [{ filename: `${stem}-${slug.replace('pdf-', '')}.pdf`, blob: new Blob([new Uint8Array(out)], { type: 'application/pdf' }) }],
+    };
+  }
+
+  if (slug === 'pdf-bates' || slug === 'pdf-header-footer' || slug === 'pdf-add-date') {
+    const font = await doc.embedFont(StandardFonts.HelveticaBold);
+    const prefix = String(values.text || (slug === 'pdf-add-date' ? new Date().toISOString().slice(0, 10) : 'DOC')).replace(/[^\x20-\x7e]/g, ' ');
+    doc.getPages().forEach((page, idx) => {
+      const { width, height } = page.getSize();
+      if (slug === 'pdf-bates') {
+        page.drawText(`${prefix}-${String(idx + 1).padStart(5, '0')}`, { x: width - 160, y: 20, size: 10, font, color: rgb(0.15, 0.15, 0.15) });
+      } else if (slug === 'pdf-header-footer') {
+        page.drawText(prefix, { x: 48, y: height - 28, size: 10, font, color: rgb(0.3, 0.3, 0.3) });
+      } else {
+        page.drawText(prefix, { x: width - 120, y: height - 28, size: 10, font, color: rgb(0.2, 0.2, 0.2) });
+      }
+    });
+    const out = await doc.save();
+    return {
+      meta: `Stamped ${count} page(s).`,
+      downloads: [{ filename: `${stem}-${slug.replace('pdf-', '')}.pdf`, blob: new Blob([new Uint8Array(out)], { type: 'application/pdf' }) }],
+    };
+  }
+
+  throw new Error(`Unknown PDF workbench tool: ${slug}`);
+};

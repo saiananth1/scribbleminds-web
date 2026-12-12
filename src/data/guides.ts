@@ -1,3 +1,5 @@
+import type { ToolCategory } from '../tools/types';
+
 export interface GuideArticle {
   slug: string;
   eyebrow: string;
@@ -194,7 +196,7 @@ export const guideArticles: readonly GuideArticle[] = [
   },
 ];
 
-export function getGuidesForTool(slug: string, category: 'pdf' | 'image'): readonly GuideArticle[] {
+export function getGuidesForTool(slug: string, category: ToolCategory): readonly GuideArticle[] {
   const direct = guideArticles.filter((g) => g.relatedTools.some((t) => t.href.includes(`/${slug}/`)));
   const rest = guideArticles.filter((g) => !direct.includes(g));
   if (category === 'image') {

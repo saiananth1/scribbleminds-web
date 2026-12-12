@@ -35,6 +35,49 @@ function defaultRelatedSlugs(tool: ToolDefinition): string[] {
     return ['compress-image', 'resize-image', 'bulk-resize-images', 'crop-image', 'rotate-image', 'png-to-jpg']
       .filter((s) => s !== tool.slug);
   }
+  if (tool.category === 'files') {
+    return ['zip-create', 'zip-extract', 'file-info', 'file-compare', 'sha256-hash', 'merge-pdf'].filter((s) => s !== tool.slug);
+  }
+  if (tool.category === 'security') {
+    return ['password-generator', 'passphrase-generator', 'sha256-hash', 'encrypt-text', 'decrypt-text', 'remove-image-metadata']
+      .filter((s) => s !== tool.slug);
+  }
+  if (tool.category === 'text') {
+    return ['word-count', 'text-cleaner', 'diff-checker', 'markdown-to-html', 'text-redactor', 'txt-to-pdf']
+      .filter((s) => s !== tool.slug);
+  }
+  if (tool.category === 'data') {
+    return ['csv-to-json', 'json-to-csv', 'csv-preview', 'json-formatter', 'yaml-json', 'csv-to-pdf']
+      .filter((s) => s !== tool.slug);
+  }
+  if (tool.category === 'developer') {
+    return ['json-formatter', 'base64-codec', 'jwt-decoder', 'regex-tester', 'uuid-generator', 'timestamp-converter']
+      .filter((s) => s !== tool.slug);
+  }
+  if (tool.category === 'utilities') {
+    return ['unit-converter', 'percentage-calculator', 'compound-interest', 'loan-calculator', 'date-difference', 'aspect-ratio']
+      .filter((s) => s !== tool.slug);
+  }
+  if (tool.category === 'design') {
+    return ['gradient-generator', 'css-shadow-generator', 'glassmorphism-generator', 'border-radius-generator', 'svg-optimizer', 'type-scale']
+      .filter((s) => s !== tool.slug);
+  }
+  if (tool.category === 'business') {
+    return ['profit-margin', 'break-even-calculator', 'discount-calculator', 'roas-calculator', 'invoice-generator', 'quote-generator']
+      .filter((s) => s !== tool.slug);
+  }
+  if (tool.category === 'social') {
+    return ['social-count', 'thread-splitter', 'hashtag-organizer', 'share-link-generator', 'og-image-maker', 'caption-formatter']
+      .filter((s) => s !== tool.slug);
+  }
+  if (tool.category === 'media') {
+    return ['media-info', 'video-frame', 'audio-trim', 'audio-converter', 'normalize-audio', 'tone-generator']
+      .filter((s) => s !== tool.slug);
+  }
+  if (tool.category === 'career') {
+    return ['resume-layout', 'cover-letter-layout', 'keyword-match', 'word-count', 'txt-to-pdf', 'compress-pdf']
+      .filter((s) => s !== tool.slug);
+  }
   if (tool.slug.includes('-to-') || tool.slug === 'pdf-converter' || tool.slug === 'extract-pdf-images') {
     return ['pdf-converter', 'compress-pdf', 'merge-pdf', 'pdf-to-jpg', 'images-to-pdf', 'txt-to-pdf']
       .filter((s) => s !== tool.slug);
@@ -50,23 +93,37 @@ export function resolveToolMarketing(tool: ToolDefinition, locale: Locale = 'en'
   const isLocal = copy.processingNote.toLowerCase().includes('on your device');
   const formatSummary = tool.workflow === 'browser'
     ? Object.values(tool.copy[locale].files).map((f) => f.formats).join(' · ')
-    : tool.category === 'pdf'
-      ? 'Standard unlocked PDF documents (.pdf)'
-      : 'Supported raster and camera image files';
+    : tool.workflow === 'workbench'
+      ? 'Runs instantaneously in-browser with zero file uploads'
+      : tool.category === 'pdf'
+        ? 'Standard unlocked PDF documents (.pdf)'
+        : 'Supported raster and camera image files';
 
   const steps = copy.instructions.length >= 4
     ? copy.instructions.slice(0, 4)
     : [
-        copy.instructions[0] ?? `Select or drop your file into ${copy.title}.`,
-        copy.instructions[1] ?? 'Adjust any options or page selections shown in the workspace.',
+        copy.instructions[0] ?? `Provide your input or load a sample in ${copy.title}.`,
+        copy.instructions[1] ?? 'Adjust any options shown in the workspace.',
         copy.instructions[2] ?? `Run ${copy.title} directly in your browser.`,
-        'Download your finished file or share it privately with one verified recipient.',
+        'Copy or download your result directly—zero bytes leave your device.',
       ];
 
-  const isPdf = tool.category === 'pdf';
-  const siblingLink = isPdf
-    ? { label: 'All PDF tools', href: '/pdf-tools/' }
-    : { label: 'All image tools', href: '/image-tools/' };
+  const categoryLabels: Record<string, { label: string; href: string }> = {
+    pdf: { label: 'All PDF tools', href: '/pdf-tools/' },
+    image: { label: 'All image tools', href: '/image-tools/' },
+    files: { label: 'All file & archive tools', href: '/files-tools/' },
+    security: { label: 'All security tools', href: '/security-tools/' },
+    text: { label: 'All text tools', href: '/text-tools/' },
+    data: { label: 'All data tools', href: '/data-tools/' },
+    developer: { label: 'All developer tools', href: '/developer-tools/' },
+    utilities: { label: 'All utility tools', href: '/utilities-tools/' },
+    design: { label: 'All design tools', href: '/design-tools/' },
+    business: { label: 'All business tools', href: '/business-tools/' },
+    social: { label: 'All social tools', href: '/social-tools/' },
+    media: { label: 'All media tools', href: '/media-tools/' },
+    career: { label: 'All career tools', href: '/career-tools/' },
+  };
+  const siblingLink = categoryLabels[tool.category] ?? categoryLabels.pdf;
 
   return {
     subtitle: `${copy.description} Free to use without installing desktop software or creating an account.`,

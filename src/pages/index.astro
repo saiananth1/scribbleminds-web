@@ -1,10 +1,7 @@
 ---
-import GuideCardsSection from '../components/GuideCardsSection.astro';
 import Icon from '../components/Icon.astro';
 import ToolCard from '../components/ToolCard.astro';
-import ToolDirectoryIndex from '../components/ToolDirectoryIndex.astro';
 import SiteLayout from '../layouts/SiteLayout.astro';
-import { guideArticles } from '../data/guides';
 import { defaultLocale, messages } from '../i18n';
 import { categoryPath, listTools } from '../tools/catalog';
 import { toolCategories } from '../tools/types';
@@ -12,12 +9,6 @@ import '../styles/catalog-pages.css';
 
 const { homepage: text, categories } = messages();
 const tools = listTools();
-const featuredSlugs = ['pdf-converter', 'compress-pdf', 'merge-pdf', 'png-to-jpg', 'heic-to-jpg', 'sign-pdf'];
-const featuredSet = new Set(featuredSlugs);
-const sortedTools = [
-  ...featuredSlugs.map((slug) => tools.find((t) => t.slug === slug)).filter((t): t is NonNullable<typeof t> => Boolean(t)),
-  ...tools.filter((t) => !featuredSet.has(t.slug)),
-];
 ---
 <SiteLayout title={text.title} description={text.description} path="/">
   <div class="container catalog-page">
@@ -25,26 +16,6 @@ const sortedTools = [
       <h1>{text.heading}</h1>
       <p class="catalog-lead">{text.description}</p>
     </header>
-    <div class="catalog-launch" aria-label="Get started">
-      <a class="button launch-cta" href="/pdf-tools/pdf-converter/">Open PDF Converter</a>
-      <p class="launch-hint">or search and browse tools below</p>
-    </div>
-    <div class="catalog-trust" aria-label="Why Scribbleminds">
-      <ul>
-        <li>
-          <span class="trust-check" aria-hidden="true"><Icon name="check" size={16} /></span>
-          <span>PDF and image tools run in your browser—your files stay on your device during processing.</span>
-        </li>
-        <li>
-          <span class="trust-check" aria-hidden="true"><Icon name="check" size={16} /></span>
-          <span>Works on desktop and mobile without installs, plugins, or mandatory sign-in.</span>
-        </li>
-        <li>
-          <span class="trust-check" aria-hidden="true"><Icon name="check" size={16} /></span>
-          <span>Optional sharing uses expiring links restricted to one verified recipient email.</span>
-        </li>
-      </ul>
-    </div>
     <form class="catalog-search-wrap" role="search" data-catalog-search hidden>
       <label for="catalog-search">{text.search}</label>
       <div class="search-field">
@@ -72,34 +43,14 @@ const sortedTools = [
       <p role="status" class="visually-hidden" data-search-status data-locale={defaultLocale}></p>
       <p data-no-results hidden>{text.noResults}</p>
       <ul class="catalog-tool-grid" aria-labelledby="search-results-title">
-        {sortedTools.map((tool, index) => (
-          <li data-search-item={[tool.copy.en.title, tool.copy.en.description, ...tool.copy.en.searchTerms, categories[tool.category].title].join(' ')}
-            data-featured={index < 6 ? 'true' : undefined} hidden={index >= 6}>
+        {tools.map((tool) => (
+          <li data-search-item={[tool.copy.en.title, tool.copy.en.description, ...tool.copy.en.searchTerms, categories[tool.category].title].join(' ')}>
             <ToolCard tool={tool} />
           </li>
         ))}
       </ul>
     </section>
-    <section class="catalog-pillars" aria-label="How we build tools">
-      <div class="catalog-pillar">
-        <span class="catalog-pillar-icon"><Icon name="shield" size={22} /></span>
-        <h3>On-device privacy by default</h3>
-        <p>Every PDF and image tool runs locally in your browser. Zero file bytes leave your device during conversion or editing.</p>
-      </div>
-      <div class="catalog-pillar">
-        <span class="catalog-pillar-icon"><Icon name="devices" size={22} /></span>
-        <h3>Built for desktop and mobile</h3>
-        <p>Works cleanly from 320px phones to wide monitors without software installs, plugins, or account walls.</p>
-      </div>
-      <div class="catalog-pillar">
-        <span class="catalog-pillar-icon"><Icon name="share" size={22} /></span>
-        <h3>Explicit recipient-only sharing</h3>
-        <p>Need to send a finished PDF or image? Generate an expiring link restricted strictly to one verified email address.</p>
-      </div>
-    </section>
-    <GuideCardsSection articles={guideArticles.slice(0, 3)} heading="Document & Image Guides" />
   </div>
-  <ToolDirectoryIndex />
 </SiteLayout>
 <script>
   import { messages, type Locale } from '../i18n';
@@ -122,7 +73,7 @@ const sortedTools = [
     heading.textContent = terms.length ? heading.dataset.resultHeading! : heading.dataset.defaultHeading!;
     let matches = 0;
     for (const { item, search } of cards) {
-      item.hidden = terms.length ? !terms.every((term) => search.includes(term)) : !item.hasAttribute('data-featured');
+      item.hidden = terms.length ? !terms.every((term) => search.includes(term)) : false;
       if (!item.hidden) matches += 1;
     }
     status.textContent = terms.length ? text.matchCount(matches) : '';

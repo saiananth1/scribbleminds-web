@@ -1,0 +1,119 @@
+---
+import type { Locale } from '../../i18n';
+import type { CustomTool } from '../../tools/types';
+
+interface Props { tool: CustomTool; locale: Locale }
+const { tool } = Astro.props;
+const slug = tool.slug;
+---
+<section class="studio" id={`studio-${slug}`}>
+  <div class="studio-bar">
+    <h2>{tool.copy.en.title}</h2>
+    <span class="studio-status" data-status role="status">Uses the browser BarcodeDetector where available (Chrome/Edge); otherwise use the image upload below.</span>
+  </div>
+  <video data-video playsinline muted class="studio-video"></video>
+  <div class="studio-actions">
+    <button type="button" class="button primary" data-action="camera">Start Camera Scan</button>
+    <button type="button" class="button secondary" data-action="stop" disabled>Stop</button>
+    <label class="button secondary studio-file">Decode QR image <input type="file" data-file accept="image/*" hidden /></label>
+  </div>
+  <label>Decoded text <textarea data-output rows="5" readonly placeholder="QR contents will appear here…"></textarea></label>
+  <div class="studio-actions">
+    <button type="button" class="button secondary" data-action="copy">Copy Result</button>
+  </div>
+  <slot name="after-hero" />
+</section>
+
+<style>
+  .studio { display: grid; gap: 12px; }
+  .studio-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; }
+  .studio-bar h2 { margin: 0; }
+  .studio-status { color: #475569; font-size: 0.92rem; max-width: 620px; }
+  .studio-video { width: 100%; max-height: 380px; background: #0f172a; border-radius: 12px; }
+  .studio-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .studio label { display: grid; gap: 6px; font-weight: 600; }
+  .studio textarea { padding: 10px; border: 1px solid #cbd5e1; border-radius: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .studio-file { cursor: pointer; }
+</style>
+
+<script define:vars={{ slug }}>
+  const root = document.getElementById(`studio-${slug}`);
+  if (root) {
+    const videoEl = root.querySelector('[data-video]');
+    const outEl = root.querySelector('[data-output]');
+    const statusEl = root.querySelector('[data-status]');
+    const startBtn = root.querySelector('[data-action="start"]');
+    const stopBtn = root.querySelector('[data-action="stop"]');
+    const fileEl = root.querySelector('[data-file]');
+    const setStatus = (t) => { if (statusEl) statusEl.textContent = t; };
+    let stream = null;
+    let raf = 0;
+    let scanning = false;
+    const stopScan = () => {
+      scanning = false;
+      cancelAnimationFrame(raf);
+      stream?.getTracks().forEach((t) => t.stop());
+      stream = null;
+      if (videoEl) videoEl.srcObject = null;
+      if (startBtn) startBtn.disabled = false;
+      if (stopBtn) stopBtn.disabled = true;
+    };
+    const detectorReady = async () => {
+      if (!('BarcodeDetector' in window)) return null;
+      try {
+        const supported = await BarcodeDetector.getSupportedFormats();
+        return supported.includes('qr_code') ? new BarcodeDetector({ formats: ['qr_code'] }) : null;
+      } catch { return null; }
+    };
+    startBtn?.addEventListener('click', async () => {
+      const detector = await detectorReady();
+      if (!detector) { setStatus('This browser has no QR BarcodeDetector — decode a QR from an image file instead (button below).'); return; }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        videoEl.srcObject = stream;
+        await videoEl.play();
+        scanning = true;
+        startBtn.disabled = true;
+        stopBtn.disabled = false;
+        setStatus('Scanning… point the camera at a QR code.');
+        const loop = async () => {
+          if (!scanning) return;
+          try {
+            const codes = await detector.detect(videoEl);
+            if (codes.length) {
+              const value = codes[0].rawValue || '';
+              if (outEl) outEl.value = value;
+              setStatus(`Decoded: ${value.slice(0, 80)}`);
+              stopScan();
+              return;
+            }
+          } catch { /* keep scanning */ }
+          raf = requestAnimationFrame(loop);
+        };
+        loop();
+      } catch (e) {
+        setStatus(`Camera unavailable: ${e.message}`);
+      }
+    });
+    stopBtn?.addEventListener('click', () => { stopScan(); setStatus('Scan stopped.'); });
+    fileEl?.addEventListener('change', async () => {
+      const file = fileEl.files?.[0];
+      if (!file) return;
+      const detector = await detectorReady();
+      if (!detector) { setStatus('This browser has no QR BarcodeDetector, so image decoding is unavailable here.'); return; }
+      try {
+        const bitmap = await createImageBitmap(file);
+        const codes = await detector.detect(bitmap);
+        bitmap.close();
+        if (codes.length) {
+          if (outEl) outEl.value = codes[0].rawValue || '';
+          setStatus('QR decoded from image.');
+        } else setStatus('No QR code found in that image — try a sharper, straight-on capture.');
+      } catch (e) { setStatus(`Decode failed: ${e.message}`); }
+    });
+    root.querySelector('[data-action="copy"]')?.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(outEl?.value || ''); setStatus('Copied to clipboard.'); } catch { setStatus('Copy failed — select the text manually.'); }
+    });
+    window.addEventListener('pagehide', stopScan, { once: true });
+  }
+</script>

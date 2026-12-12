@@ -1,21 +1,14 @@
 ---
-import GuideCardsSection from './GuideCardsSection.astro';
 import HowToIllustration from './HowToIllustration.astro';
 import Icon from './Icon.astro';
-import ToolCard from './ToolCard.astro';
-import type { GuideArticle } from '../data/guides';
 import type { ToolMarketingContent } from '../tools/types';
-import type { ToolDefinition } from '../tools/types'; // relatedTools only
 
 interface Props {
   marketing: ToolMarketingContent;
   description: string;
-  guides: readonly GuideArticle[];
-  relatedTools: readonly ToolDefinition[];
-  relatedHeading: string;
 }
 
-const { marketing, description, guides, relatedTools, relatedHeading } = Astro.props;
+const { marketing, description } = Astro.props;
 ---
 <div class="tool-marketing-stack">
   <section class="sub-hero" aria-label="Tool overview">
@@ -40,16 +33,6 @@ const { marketing, description, guides, relatedTools, relatedHeading } = Astro.p
             <h3>{feature.title}</h3>
           </div>
           <p>{feature.body}</p>
-          {feature.links && feature.links.length > 0 && (
-            <p class="feature-links">
-              {feature.links.map((link, index) => (
-                <>
-                  {index > 0 && ' · '}
-                  <a href={link.href}>{link.label}</a>
-                </>
-              ))}
-            </p>
-          )}
         </li>
       ))}
     </ul>
@@ -85,15 +68,4 @@ const { marketing, description, guides, relatedTools, relatedHeading } = Astro.p
       ))}
     </div>
   </section>
-  <GuideCardsSection articles={guides} heading="Guides & Helpful Articles" />
-  {relatedTools.length > 0 && (
-    <section class="related-section" aria-labelledby="related-tools-title">
-      <h2 id="related-tools-title">{relatedHeading}</h2>
-      <ul class="related-grid">
-        {relatedTools.map((item) => (
-          <li><ToolCard tool={item} /></li>
-        ))}
-      </ul>
-    </section>
-  )}
 </div>

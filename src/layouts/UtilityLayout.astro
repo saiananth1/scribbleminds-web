@@ -1,14 +1,13 @@
 ---
 import BrowserWorkflow from '../components/BrowserWorkflow.astro';
-import ToolDirectoryIndex from '../components/ToolDirectoryIndex.astro';
 import ToolMarketingSections from '../components/ToolMarketingSections.astro';
+import WorkbenchWorkflow from '../components/WorkbenchWorkflow.astro';
 import WorkspaceRail from '../components/WorkspaceRail.astro';
-import { getGuidesForTool } from '../data/guides';
 import { defaultLocale, localizedPath, messages, type Locale } from '../i18n';
-import { listTools, toolPath } from '../tools/catalog';
+import { toolPath } from '../tools/catalog';
 import { resolveToolMarketing } from '../tools/marketing-defaults';
 import type { AstroComponentFactory } from 'astro/runtime/server/index.js';
-import type { BrowserTool, CustomTool, ToolDefinition } from '../tools/types';
+import type { BrowserTool, CustomTool, ToolDefinition, WorkbenchTool } from '../tools/types';
 import SiteLayout from './SiteLayout.astro';
 import '../styles/tool-marketing.css';
 import '../styles/tool-hero.css';
@@ -26,13 +25,6 @@ const copy = tool.copy[locale];
 const text = messages(locale);
 const path = appMode ? localizedPath(`/app/${tool.slug}/`, locale) : toolPath(tool, locale);
 const marketing = resolveToolMarketing(tool, locale);
-const guides = getGuidesForTool(tool.slug, tool.category).slice(0, 3);
-
-const catalogMap = new Map(listTools(locale).map((item) => [item.slug, item]));
-const relatedTools = (marketing.relatedSlugs ?? [])
-  .map((slug) => catalogMap.get(slug))
-  .filter((item): item is ToolDefinition => Boolean(item && item.slug !== tool.slug))
-  .slice(0, 3);
 
 const workspaces = import.meta.glob('../tools/definitions/*/workspace.astro', { import: 'default' });
 const loadWorkspace = workspaces[`../tools/definitions/${tool.slug}/workspace.astro`];
@@ -90,13 +82,21 @@ const structuredData = {
           <ToolMarketingSections
             marketing={marketing}
             description={copy.description}
-            guides={guides}
-            relatedTools={relatedTools}
-            relatedHeading={text.tool.related}
             slot="after-hero"
           />
         )}
       </BrowserWorkflow>
+    )}
+    {tool.workflow === 'workbench' && (
+      <WorkbenchWorkflow tool={tool as WorkbenchTool} locale={locale}>
+        {!appMode && (
+          <ToolMarketingSections
+            marketing={marketing}
+            description={copy.description}
+            slot="after-hero"
+          />
+        )}
+      </WorkbenchWorkflow>
     )}
     {Workspace && (
       <Workspace tool={tool as CustomTool} locale={locale}>
@@ -104,18 +104,13 @@ const structuredData = {
           <ToolMarketingSections
             marketing={marketing}
             description={copy.description}
-            guides={guides}
-            relatedTools={relatedTools}
-            relatedHeading={text.tool.related}
             slot="after-hero"
           />
         )}
       </Workspace>
     )}
-    {!appMode && <slot name="related" />}
   </div>
   <WorkspaceRail slug={tool.slug} category={tool.category} locale={locale} />
-  {!appMode && <ToolDirectoryIndex activeSlug={tool.slug} />}
 </SiteLayout>
 <style>
   .utility { padding-block: 16px 64px; min-inline-size: 0; }

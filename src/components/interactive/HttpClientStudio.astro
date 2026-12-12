@@ -1,0 +1,110 @@
+---
+import type { Locale } from '../../i18n';
+import type { CustomTool } from '../../tools/types';
+
+interface Props { tool: CustomTool; locale: Locale }
+const { tool } = Astro.props;
+const slug = tool.slug;
+---
+<section class="studio" id={`studio-${slug}`}>
+  <div class="studio-bar">
+    <h2>{tool.copy.en.title}</h2>
+    <span class="studio-status" data-status role="status">The request runs from your browser — many APIs block cross-origin calls (CORS), in which case you get a ready-to-paste curl command instead.</span>
+  </div>
+  <div class="studio-row">
+    <label>Method
+      <select data-method>
+        <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option>
+      </select>
+    </label>
+    <label class="studio-grow">URL <input type="url" data-url value="https://example.com/" /></label>
+    <button type="button" class="button primary" data-action="send">Send Request</button>
+  </div>
+  <div class="studio-grid">
+    <label>Headers (one per line, “Name: value”) <textarea data-headers rows="4" placeholder="Accept: application/json"></textarea></label>
+    <label>Body (POST/PUT/PATCH) <textarea data-body rows="4" placeholder='{"hello":"world"}'></textarea></label>
+  </div>
+  <div class="studio-actions">
+    <button type="button" class="button secondary" data-action="curl">Copy as cURL</button>
+    <span data-meta class="studio-meta"></span>
+  </div>
+  <pre data-output class="studio-output" aria-live="polite">(No response yet — press “Send Request”.)</pre>
+  <slot name="after-hero" />
+</section>
+
+<style>
+  .studio { display: grid; gap: 12px; }
+  .studio-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; }
+  .studio-bar h2 { margin: 0; }
+  .studio-status { color: #475569; font-size: 0.92rem; max-width: 640px; }
+  .studio-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+  .studio-row label, .studio-grid label { display: grid; gap: 5px; font-weight: 600; }
+  .studio-grow { flex: 1 1 280px; }
+  .studio input, .studio select, .studio textarea { padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; }
+  .studio-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+  .studio-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .studio-meta { color: #475569; font-size: 0.92rem; }
+  .studio-output { margin: 0; padding: 14px; border-radius: 12px; background: #0b1220; color: #e2e8f0; overflow: auto; max-height: 420px; white-space: pre-wrap; word-break: break-word; }
+</style>
+
+<script define:vars={{ slug }}>
+  const root = document.getElementById(`studio-${slug}`);
+  if (root) {
+    const methodEl = root.querySelector('[data-method]');
+    const urlEl = root.querySelector('[data-url]');
+    const headersEl = root.querySelector('[data-headers]');
+    const bodyEl = root.querySelector('[data-body]');
+    const outEl = root.querySelector('[data-output]');
+    const metaEl = root.querySelector('[data-meta]');
+    const statusEl = root.querySelector('[data-status]');
+    const parseHeaders = () => {
+      const headers = {};
+      for (const line of (headersEl?.value || '').split(/\r?\n/)) {
+        const idx = line.indexOf(':');
+        if (idx > 0) headers[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
+      }
+      return headers;
+    };
+    const buildCurl = () => {
+      const method = methodEl?.value || 'GET';
+      const url = urlEl?.value.trim() || '';
+      const parts = [`curl -X ${method} ${JSON.stringify(url)}`];
+      for (const [k, v] of Object.entries(parseHeaders())) parts.push(`-H ${JSON.stringify(`${k}: ${v}`)}`);
+      const body = bodyEl?.value.trim();
+      if (body && !['GET', 'DELETE'].includes(method)) parts.push(`-d ${JSON.stringify(body)}`);
+      return parts.join(' \\\n  ');
+    };
+    root.querySelector('[data-action="send"]')?.addEventListener('click', async () => {
+      const url = urlEl?.value.trim();
+      if (!url) { if (statusEl) statusEl.textContent = 'Enter a URL first.'; return; }
+      const method = methodEl?.value || 'GET';
+      const headers = parseHeaders();
+      const bodyText = bodyEl?.value.trim();
+      const init = { method, headers };
+      if (bodyText && !['GET', 'DELETE'].includes(method)) init.body = bodyText;
+      if (statusEl) statusEl.textContent = `Sending ${method} ${url}…`;
+      if (metaEl) metaEl.textContent = '';
+      const started = performance.now();
+      try {
+        const res = await fetch(url, init);
+        const elapsed = Math.round(performance.now() - started);
+        const text = await res.text();
+        const headerLines = [];
+        res.headers.forEach((v, k) => headerLines.push(`${k}: ${v}`));
+        if (metaEl) metaEl.textContent = `${res.status} ${res.statusText} · ${elapsed} ms · ${text.length.toLocaleString()} chars`;
+        if (statusEl) statusEl.textContent = 'Response received.';
+        let pretty = text;
+        try { pretty = JSON.stringify(JSON.parse(text), null, 2); } catch { /* keep raw */ }
+        if (outEl) outEl.textContent = `${res.status} ${res.statusText}\n${headerLines.join('\n')}\n\n${pretty}`;
+      } catch (err) {
+        if (statusEl) statusEl.textContent = 'Request blocked (usually CORS). The equivalent cURL command is shown below — run it in a terminal instead.';
+        if (outEl) outEl.textContent = `Fetch failed: ${err.message}\n\nThe server likely blocks cross-origin browser requests (CORS) or requires authentication.\n\nEquivalent cURL:\n${buildCurl()}`;
+      }
+    });
+    root.querySelector('[data-action="curl"]')?.addEventListener('click', async () => {
+      const curl = buildCurl();
+      try { await navigator.clipboard.writeText(curl); if (statusEl) statusEl.textContent = 'cURL command copied to clipboard.'; }
+      catch { if (outEl) outEl.textContent = curl; if (statusEl) statusEl.textContent = 'Copy failed — the command is shown in the output box.'; }
+    });
+  }
+</script>

@@ -1,0 +1,252 @@
+---
+import type { Locale } from '../../i18n';
+import type { CustomTool } from '../../tools/types';
+
+interface Props { tool: CustomTool; locale: Locale }
+const { tool } = Astro.props;
+const slug = tool.slug;
+---
+<section class="studio" id={`studio-${slug}`}>
+  <div class="studio-bar">
+    <h2>{tool.copy.en.title}</h2>
+    <span class="studio-status" data-status role="status">Ready.</span>
+  </div>
+  <p class="studio-clock" data-clock>00:00.0</p>
+  <div class="studio-controls">
+    {slug === 'timer' && (
+      <>
+        <label>Minutes <input type="number" data-minutes value="5" min="0" max="999" /></label>
+        <label>Seconds <input type="number" data-seconds value="0" min="0" max="59" /></label>
+      </>
+    )}
+    {slug === 'pomodoro-timer' && (
+      <>
+        <label>Focus (min) <input type="number" data-focus value="25" min="1" max="180" /></label>
+        <label>Break (min) <input type="number" data-break value="5" min="1" max="60" /></label>
+      </>
+    )}
+    {slug === 'countdown-timer' && (
+      <label>Ends at <input type="datetime-local" data-target /></label>
+    )}
+    {slug === 'metronome' && (
+      <>
+        <label>BPM <input type="range" data-bpm min="30" max="240" value="100" /> <output data-bpm-out>100</output></label>
+        <label>Beats per bar <input type="number" data-beats value="4" min="1" max="12" /></label>
+      </>
+    )}
+    <button type="button" class="button primary" data-action="start">
+      {slug === 'stopwatch' ? 'Start' : slug === 'metronome' ? 'Start Metronome' : 'Start Timer'}
+    </button>
+    <button type="button" class="button secondary" data-action="pause">Pause</button>
+    <button type="button" class="button secondary" data-action="reset">Reset</button>
+    {slug === 'stopwatch' && <button type="button" class="button secondary" data-action="lap">Lap</button>}
+  </div>
+  <ol data-laps class="studio-laps"></ol>
+  <slot name="after-hero" />
+</section>
+
+<style>
+  .studio { display: grid; gap: 14px; }
+  .studio-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; }
+  .studio-bar h2 { margin: 0; }
+  .studio-status { color: #475569; font-size: 0.92rem; }
+  .studio-clock { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: clamp(2.4rem, 8vw, 4.5rem); margin: 6px 0; text-align: center; }
+  .studio-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; justify-content: center; }
+  .studio-controls label { display: grid; gap: 4px; font-size: 0.9rem; }
+  .studio-controls input[type='number'], .studio-controls input[type='datetime-local'] { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; }
+  .studio-laps { margin: 0 auto; padding-left: 1.4rem; max-width: 420px; }
+</style>
+
+<script define:vars={{ slug }}>
+  const root = document.getElementById(`studio-${slug}`);
+  if (root) {
+    const clock = root.querySelector('[data-clock]');
+    const statusEl = root.querySelector('[data-status]');
+    const lapsEl = root.querySelector('[data-laps]');
+    const setStatus = (t) => { if (statusEl) statusEl.textContent = t; };
+    const fmtMs = (ms) => {
+      const totalSec = ms / 1000;
+      const m = Math.floor(totalSec / 60);
+      const s = totalSec - m * 60;
+      return `${String(m).padStart(2, '0')}:${s.toFixed(1).padStart(4, '0')}`;
+    };
+    const fmtDur = (ms) => {
+      const totalSec = Math.max(0, Math.ceil(ms / 1000));
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    };
+    let audioCtx = null;
+    const beep = (freq = 880, dur = 0.15) => {
+      try {
+        audioCtx ??= new AudioContext();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + dur);
+      } catch { /* sound optional */ }
+    };
+
+    let raf = 0;
+    let running = false;
+    let startStamp = 0;
+    let accumulated = 0;
+    let remainingMs = 0;
+    let phase = 'focus';
+    let cycles = 0;
+    let metroTimer = null;
+    let beatIndex = 0;
+
+    const stopLoop = () => { cancelAnimationFrame(raf); running = false; };
+    const finish = () => {
+      stopLoop();
+      beep(880, 0.4);
+      setTimeout(() => beep(880, 0.4), 450);
+      setStatus('Time is up!');
+      if (clock) clock.textContent = '00:00';
+    };
+
+    const tickStopwatch = () => {
+      if (!running) return;
+      const elapsed = accumulated + (performance.now() - startStamp);
+      if (clock) clock.textContent = fmtMs(elapsed);
+      raf = requestAnimationFrame(tickStopwatch);
+    };
+    const tickCountdown = (endStamp) => {
+      if (!running) return;
+      remainingMs = endStamp - performance.now();
+      if (remainingMs <= 0) { finish(); return; }
+      if (clock) clock.textContent = fmtDur(remainingMs);
+      raf = requestAnimationFrame(() => tickCountdown(endStamp));
+    };
+
+    const startBtn = root.querySelector('[data-action="start"]');
+    const pauseBtn = root.querySelector('[data-action="pause"]');
+    const resetBtn = root.querySelector('[data-action="reset"]');
+    const lapBtn = root.querySelector('[data-action="lap"]');
+    const bpmInput = root.querySelector('[data-bpm]');
+    const bpmOut = root.querySelector('[data-bpm-out]');
+    bpmInput?.addEventListener('input', () => { if (bpmOut) bpmOut.textContent = bpmInput.value; });
+
+    startBtn?.addEventListener('click', () => {
+      if (slug === 'stopwatch') {
+        if (running) return;
+        running = true;
+        startStamp = performance.now();
+        setStatus('Running — elapsed time.');
+        tickStopwatch();
+      } else if (slug === 'metronome') {
+        if (metroTimer) return;
+        audioCtx ??= new AudioContext();
+        audioCtx.resume().catch(() => {});
+        beatIndex = 0;
+        const bpm = Math.max(30, Math.min(240, Number(bpmInput?.value || 100)));
+        const beats = Math.max(1, Math.min(12, Number(root.querySelector('[data-beats]')?.value || 4)));
+        setStatus(`${bpm} BPM`);
+        const beat = () => {
+          const accent = beatIndex % beats === 0;
+          beep(accent ? 1568 : 880, 0.07);
+          beatIndex += 1;
+          if (clock) clock.textContent = `Beat ${(beatIndex - 1) % beats + 1} / ${beats}`;
+        };
+        beat();
+        metroTimer = setInterval(beat, 60000 / bpm);
+      } else if (slug === 'countdown-timer') {
+        const targetVal = root.querySelector('[data-target]')?.value;
+        if (!targetVal) { setStatus('Pick a date and time first.'); return; }
+        const endStamp = new Date(targetVal).getTime();
+        if (!Number.isFinite(endStamp) || endStamp <= Date.now()) { setStatus('That time is already past — choose a future time.'); return; }
+        running = true;
+        setStatus(`Counting down to ${new Date(endStamp).toLocaleString()}.`);
+        tickCountdown(endStamp);
+      } else if (slug === 'pomodoro-timer') {
+        const focusMin = Math.max(1, Number(root.querySelector('[data-focus]')?.value || 25));
+        const breakMin = Math.max(1, Number(root.querySelector('[data-break]')?.value || 5));
+        if (!running) {
+          running = true;
+          phase = 'focus';
+          cycles = 0;
+          remainingMs = focusMin * 60000;
+          startStamp = performance.now();
+        }
+        const endGuess = performance.now() + remainingMs;
+        setStatus(`${phase === 'focus' ? 'Focus' : 'Break'} session — cycle ${cycles + 1}.`);
+        const tickPomodoro = () => {
+          if (!running) return;
+          remainingMs = endGuess - performance.now();
+          if (remainingMs <= 0) {
+            beep(880, 0.4);
+            if (phase === 'focus') { cycles += 1; phase = 'break'; remainingMs = breakMin * 60000; }
+            else { phase = 'focus'; remainingMs = focusMin * 60000; }
+            setStatus(`${phase === 'focus' ? 'Focus' : 'Break'} — cycle ${cycles + 1}.`);
+            const end2 = performance.now() + remainingMs;
+            const again = () => {
+              if (!running) return;
+              remainingMs = end2 - performance.now();
+              if (remainingMs <= 0) { finish(); return; }
+              if (clock) clock.textContent = fmtDur(remainingMs);
+              raf = requestAnimationFrame(again);
+            };
+            again();
+            return;
+          }
+          if (clock) clock.textContent = fmtDur(remainingMs);
+          raf = requestAnimationFrame(tickPomodoro);
+        };
+        tickPomodoro();
+      } else {
+        // plain timer
+        if (!running) {
+          const mins = Math.max(0, Number(root.querySelector('[data-minutes]')?.value || 0));
+          const secs = Math.max(0, Number(root.querySelector('[data-seconds]')?.value || 0));
+          remainingMs = (mins * 60 + secs) * 1000;
+          if (remainingMs <= 0) { setStatus('Set a duration first.'); return; }
+          startStamp = performance.now();
+        }
+        running = true;
+        const endStamp = performance.now() + remainingMs;
+        setStatus('Timer running.');
+        tickCountdown(endStamp);
+      }
+    });
+
+    pauseBtn?.addEventListener('click', () => {
+      if (slug === 'metronome') {
+        clearInterval(metroTimer);
+        metroTimer = null;
+        setStatus('Metronome stopped.');
+        return;
+      }
+      if (slug === 'stopwatch' && running) accumulated += performance.now() - startStamp;
+      stopLoop();
+      setStatus('Paused.');
+    });
+
+    resetBtn?.addEventListener('click', () => {
+      stopLoop();
+      clearInterval(metroTimer);
+      metroTimer = null;
+      accumulated = 0;
+      remainingMs = 0;
+      phase = 'focus';
+      cycles = 0;
+      if (clock) clock.textContent = slug === 'metronome' ? '— BPM' : '00:00.0';
+      lapsEl?.replaceChildren();
+      setStatus('Reset.');
+    });
+
+    lapBtn?.addEventListener('click', () => {
+      const elapsed = accumulated + (running ? performance.now() - startStamp : 0);
+      const li = document.createElement('li');
+      li.textContent = `Lap ${lapsEl.children.length + 1} — ${fmtMs(elapsed)}`;
+      lapsEl.append(li);
+    });
+
+    window.addEventListener('pagehide', () => { stopLoop(); clearInterval(metroTimer); }, { once: true });
+  }
+</script>

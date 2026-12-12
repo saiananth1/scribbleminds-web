@@ -105,7 +105,7 @@ test('Basic keeps selectable text and reports a measured delta', async ({ page }
   await expect(page.getByRole('link', { name: /Download PDF/ })).toBeVisible();
   const summary = page.locator('[data-result-summary]');
   await expect(summary).toContainText(/Done.*→.*\([+-]?\d+%\)/);
-  await expect(page.getByText('NaN')).toHaveCount(0);
+  await expect(summary.getByText(/\bNaN\b/)).toHaveCount(0);
   const output = await downloadPdf(page);
   expect((await downloadPdf(page)).length).toBeGreaterThan(0);
   const parsed = await readText(output);

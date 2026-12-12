@@ -1,0 +1,526 @@
+import { degrees as pdfDegrees, PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFString } from 'pdf-lib';
+import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
+import { openLocalPdf } from '../pdf/local-pdf';
+import { runQpdf } from '../pdf/qpdf-client';
+import { createZipArchive } from '../zip';
+import type { WorkbenchOutput } from '../types';
+import type { QpdfRequest } from '../pdf/qpdf-worker';
+
+async function runQpdfStandalone(request: QpdfRequest): Promise<ArrayBuffer> {
+  let cleanup: (() => void) | undefined;
+  const job = {
+    signal: new AbortController().signal,
+    onDispose: (cb: () => void) => { cleanup = cb; },
+  } as Parameters<typeof runQpdf>[1];
+  try {
+    return await runQpdf(request, job);
+  } finally {
+    cleanup?.();
+  }
+}
+
+async function loadPdfDoc(file: File): Promise<PDFDocument> {
+  try {
+    return await PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: true, updateMetadata: false });
+  } catch {
+    throw new Error(`Could not read "${file.name}" as an unlocked PDF.`);
+  }
+}
+
+async function extractPdfTextPages(file: File): Promise<string[]> {
+  GlobalWorkerOptions.workerSrc = workerUrl;
+  const assets = new URL(`${import.meta.env.BASE_URL.replace(/\/?$/, '/')}pdf-assets/`, window.location.origin);
+  const task = getDocument({
+    data: new Uint8Array(await file.arrayBuffer()),
+    cMapUrl: new URL('cmaps/', assets).href,
+    iccUrl: new URL('iccs/', assets).href,
+    standardFontDataUrl: new URL('standard_fonts/', assets).href,
+    wasmUrl: new URL('wasm/', assets).href,
+    disableWorkerRendering: true,
+    stopAtErrors: true,
+  });
+  const doc = await task.promise;
+  try {
+    const pages: string[] = [];
+    for (let i = 1; i <= doc.numPages; i += 1) {
+      const content = await (await doc.getPage(i)).getTextContent();
+      pages.push(content.items.map((item) => ('str' in item ? item.str : '')).join(' ').replace(/\s+/g, ' ').trim());
+    }
+    return pages;
+  } finally {
+    await task.destroy();
+  }
+}
+
+function parsePageRanges(text: string, total: number): number[] {
+  const out = new Set<number>();
+  for (const part of String(text || '').split(/[,，]/)) {
+    const t = part.trim();
+    if (!t) continue;
+    const range = /^(\d+)\s*-\s*(\d+)$/.exec(t);
+    if (range) {
+      const a = Number(range[1]);
+      const b = Number(range[2]);
+      for (let i = Math.min(a, b); i <= Math.max(a, b); i += 1) if (i >= 1 && i <= total) out.add(i - 1);
+    } else if (/^\d+$/.test(t)) {
+      const n = Number(t);
+      if (n >= 1 && n <= total) out.add(n - 1);
+    }
+  }
+  return [...out].sort((a, b) => a - b);
+}
+
+function paperName(w: number, h: number): string {
+  const key = `${Math.round(w)}x${Math.round(h)}`;
+  const table: Record<string, string> = {
+    '595x842': 'A4', '420x595': 'A5', '842x1191': 'A3', '612x792': 'Letter', '612x1008': 'Legal',
+    '842x595': 'A4 landscape', '1191x842': 'A3 landscape', '792x612': 'Letter landscape',
+  };
+  return table[key] ?? `${Math.round(w)} × ${Math.round(h)} pt`;
+}
+
+async function copyPagesToNew(source: PDFDocument, indices: number[]): Promise<Uint8Array> {
+  const out = await PDFDocument.create();
+  for (const page of await out.copyPages(source, indices)) out.addPage(page);
+  return out.save();
+}
+
+export async function processPdfExtras(
+  slug: string,
+  values: Record<string, unknown>,
+  files: readonly File[],
+): Promise<WorkbenchOutput | null> {
+  const num = (k: string, fallback = 0) => {
+    const v = Number(values[k]);
+    return Number.isFinite(v) ? v : fallback;
+  };
+  const file = files[0];
+  if (!file && slug !== 'pdf-to-html') { /* fallthrough throws below where relevant */ }
+
+  const requireFile = () => {
+    if (!file) throw new Error('Choose an unlocked PDF file first.');
+    return file;
+  };
+
+  if (slug === 'pdf-change-password') {
+    requireFile();
+    const oldPassword = String(values.oldPassword || '');
+    const newPassword = String(values.newPassword || '');
+    if (!oldPassword) throw new Error('Enter the current password.');
+    if (!newPassword) throw new Error('Enter the new password.');
+    if (oldPassword === newPassword) throw new Error('New password must differ from the current password.');
+    const bytes = (await file!.arrayBuffer()) as ArrayBuffer;
+    const out = await runQpdfStandalone({ operation: 'change-password', bytes, oldPassword, newPassword });
+    return {
+      meta: 'Password changed. The old password no longer opens this file.',
+      downloads: [{ filename: `${file!.name.replace(/\.pdf$/i, '')}-new-password.pdf`, blob: new Blob([out], { type: 'application/pdf' }) }],
+    };
+  }
+
+  if (slug === 'pdf-restrict') {
+    requireFile();
+    const password = String(values.password || '');
+    const bytes = (await file!.arrayBuffer()) as ArrayBuffer;
+    const permissions = {
+      print: values.allowPrint === false ? 'none' as const : values.allowPrint ? 'full' as const : 'none' as const,
+      modify: values.allowModify ? 'all' as const : 'none' as const,
+      extract: values.allowCopy === true,
+      annotate: values.allowModify === true,
+      form: values.allowModify === true,
+      assemble: values.allowModify === true,
+      modifyOther: values.allowModify === true,
+    };
+    const out = await runQpdfStandalone({ operation: 'restrict', bytes, password, permissions });
+    return {
+      meta: `Permissions restricted (print ${permissions.print}, modify ${permissions.modify}, copy ${permissions.extract ? 'allowed' : 'blocked'}). Open password protects the file.`,
+      downloads: [{ filename: `${file!.name.replace(/\.pdf$/i, '')}-restricted.pdf`, blob: new Blob([out], { type: 'application/pdf' }) }],
+    };
+  }
+
+  if (slug === 'pdf-to-html') {
+    // Accepts a PDF file; converts its text layer into simple semantic HTML.
+    if (!file) throw new Error('Choose an unlocked PDF file first.');
+    const pages = await extractPdfTextPages(file);
+    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const body = pages.map((text, i) => `<section>\n<h2>Page ${i + 1}</h2>\n<p>${esc(text) || '<em>(no extractable text)</em>'}</p>\n</section>`).join('\n');
+    const html = `<!doctype html>\n<html lang="en">\n<head><meta charset="utf-8"><title>${esc(file.name.replace(/\.pdf$/i, ''))}</title></head>\n<body>\n${body}\n</body>\n</html>`;
+    return {
+      meta: `Converted ${pages.length} page(s) of PDF text to HTML. Layout, images, and styling are not carried over.`,
+      text: html,
+      format: 'code',
+      downloads: [{ filename: `${file.name.replace(/\.pdf$/i, '')}.html`, blob: new Blob([html], { type: 'text/html' }) }],
+    };
+  }
+
+  if (!file) return null;
+  const stem = file.name.replace(/\.pdf$/i, '') || 'document';
+
+  if (slug === 'pdf-version') {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const head = new TextDecoder().decode(bytes.subarray(0, 1024));
+    const version = /%PDF-(\d+\.\d+)/.exec(head)?.[1] ?? '(unknown header)';
+    const doc = await loadPdfDoc(file);
+    const tail = new TextDecoder('latin1').decode(bytes.subarray(Math.max(0, bytes.length - 2048)));
+    return {
+      meta: `PDF ${version}${doc.isEncrypted ? ' · encrypted' : ''}${head.includes('Linearized') || tail.includes('Linearized') ? ' · linearized (fast web view)' : ''}`,
+      rows: [
+        ['Property', 'Value'],
+        ['PDF version (header)', version],
+        ['Pages', String(doc.getPageCount())],
+        ['Encrypted', doc.isEncrypted ? 'yes' : 'no'],
+        ['Linearized / fast web view', /Linearized/.test(head) ? 'yes' : 'not detected in header'],
+        ['Has EOF marker', tail.includes('%%EOF') ? 'yes' : 'missing — file may be truncated'],
+        ['Title', doc.getTitle() || '(unset)'],
+        ['Producer', doc.getProducer() || '(unset)'],
+        ['File size', `${(file.size / 1024).toFixed(1)} KB`],
+      ],
+    };
+  }
+
+  if (slug === 'pdf-page-counter' || slug === 'pdf-page-dimensions') {
+    const doc = await loadPdfDoc(file);
+    const pages = doc.getPages();
+    if (slug === 'pdf-page-counter') {
+      return {
+        meta: `${pages.length} page(s).`,
+        rows: [
+          ['Metric', 'Count'],
+          ['Pages', String(pages.length)],
+          ['Portrait', String(pages.filter((p) => { const s = p.getSize(); return s.height >= s.width; }).length)],
+          ['Landscape', String(pages.filter((p) => { const s = p.getSize(); return s.width > s.height; }).length)],
+          ['First page size', `${paperName(...Object.values(pages[0].getSize()) as [number, number])}`],
+        ],
+      };
+    }
+    const rows: string[][] = [['Page', 'Width (pt)', 'Height (pt)', 'Width (mm)', 'Height (mm)', 'Paper', 'Orientation', 'Rotation']];
+    pages.forEach((p, i) => {
+      const { width, height } = p.getSize();
+      rows.push([String(i + 1), width.toFixed(1), height.toFixed(1), ((width * 25.4) / 72).toFixed(1), ((height * 25.4) / 72).toFixed(1), paperName(width, height), width > height ? 'landscape' : 'portrait', `${p.getRotation().angle}°`]);
+    });
+    return { meta: `${pages.length} page dimension(s).`, rows };
+  }
+
+  if (slug === 'pdf-structure') {
+    const doc = await loadPdfDoc(file);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const raw = new TextDecoder('latin1').decode(bytes);
+    const catalogKeys = doc.catalog.entries().map(([k]) => k.toString().replace(/^\//, ''));
+    const fonts = [...new Set(raw.match(/\/BaseFont\s*\/([^\s/<>\[\]]+)/g) ?? [])].map((s) => s.replace('/BaseFont', '').trim());
+    const annotTypes = [...new Set(raw.match(/\/Subtype\s*\/([A-Za-z]+)/g) ?? [])].map((s) => s.replace('/Subtype', '').trim());
+    let attachmentCount = 0;
+    try {
+      const names = doc.catalog.lookup(PDFName.of('Names')) as PDFDict | undefined;
+      const embedded = names?.lookup(PDFName.of('EmbeddedFiles')) as PDFDict | undefined;
+      const namesArr = embedded?.lookup(PDFName.of('Names')) as PDFArray | undefined;
+      if (namesArr) attachmentCount = Math.floor(namesArr.size() / 2);
+    } catch { /* structural scan only */ }
+    return {
+      meta: `${file.name} · ${doc.getPageCount()} page(s)`,
+      rows: [
+        ['Property', 'Value'],
+        ['Pages', String(doc.getPageCount())],
+        ['Encrypted', doc.isEncrypted ? 'yes' : 'no'],
+        ['Catalog keys', catalogKeys.join(', ') || '—'],
+        ['Fonts found', fonts.length ? fonts.join(', ') : '(none scanned)'],
+        ['Object subtypes seen', annotTypes.slice(0, 12).join(', ') || '—'],
+        ['Attachments', String(attachmentCount)],
+        ['Metadata title', doc.getTitle() || '(unset)'],
+        ['Creator / Producer', `${doc.getCreator() || '—'} / ${doc.getProducer() || '—'}`],
+      ],
+    };
+  }
+
+  if (slug === 'pdf-size-analyzer') {
+    const doc = await loadPdfDoc(file);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const raw = new TextDecoder('latin1').decode(bytes);
+    const streamCount = (raw.match(/\bstream\r?\n/g) ?? []).length;
+    const imageCount = (raw.match(/\/Subtype\s*\/Image\b/g) ?? []).length;
+    const fontCount = new Set(raw.match(/\/BaseFont\s*\/([^\s/<>\[\]]+)/g) ?? []).size;
+    const pages = doc.getPageCount();
+    return {
+      meta: `${(file.size / 1024).toFixed(1)} KB across ${pages} page(s) (~${(file.size / Math.max(1, pages) / 1024).toFixed(1)} KB/page).`,
+      rows: [
+        ['What drives this file', 'Value'],
+        ['Total size', `${file.size.toLocaleString()} bytes`],
+        ['Pages', String(pages)],
+        ['Average per page', `${(file.size / Math.max(1, pages) / 1024).toFixed(1)} KB`],
+        ['Content streams (approx.)', String(streamCount)],
+        ['Embedded image XObjects', String(imageCount)],
+        ['Distinct fonts', String(fontCount)],
+        ['Tip', imageCount > 0 ? 'Large image XObjects usually dominate size — Compress PDF re-samples them.' : 'No large images detected; size is mostly text/vector structure.'],
+      ],
+    };
+  }
+
+  if (slug === 'pdf-fonts') {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const raw = new TextDecoder('latin1').decode(bytes);
+    const found = new Map<string, { embedded: boolean; count: number }>();
+    for (const m of raw.matchAll(/\/BaseFont\s*\/([^\s/<>\[\]()]+)/g)) {
+      const name = m[1].replace(/^[A-Z]{6}\+/, '');
+      const around = raw.slice(Math.max(0, (m.index ?? 0) - 400), (m.index ?? 0) + 800);
+      const embedded = /FontFile|FontFile2|FontDescriptor/.test(around);
+      const cur = found.get(name) ?? { embedded: false, count: 0 };
+      cur.count += 1;
+      cur.embedded = cur.embedded || embedded;
+      found.set(name, cur);
+    }
+    const rows: string[][] = [['Font', 'Subset?', 'Embedded descriptor nearby', 'References']];
+    for (const [name, info] of found) {
+      const rawMatch = raw.match(new RegExp(`/BaseFont\\s*/([A-Z]{6}\\+${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`));
+      rows.push([name, rawMatch ? 'yes (ABCDEF+)' : 'no', info.embedded ? 'yes' : 'no / not detected', String(info.count)]);
+    }
+    return {
+      meta: found.size ? `${found.size} distinct font(s).` : 'No /BaseFont entries found by scanning.',
+      rows: rows.length > 1 ? rows : [['Result', 'No fonts detected']],
+    };
+  }
+
+  if (slug === 'pdf-color-space') {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const raw = new TextDecoder('latin1').decode(bytes);
+    const counts = new Map<string, number>();
+    for (const m of raw.matchAll(/\/ColorSpace\s*(?:\/([A-Za-z]+)|\[([^\]]+)\])/g)) {
+      const key = (m[1] ?? m[2] ?? '').trim().split(/\s+/)[0].replace(/^\//, '');
+      if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    for (const name of ['DeviceRGB', 'DeviceCMYK', 'DeviceGray', 'ICCBased', 'CalRGB', 'Lab', 'Indexed', 'Pattern', 'Separation']) {
+      const n = (raw.match(new RegExp(`/${name}\\b`, 'g')) ?? []).length;
+      if (n && !counts.has(name)) counts.set(name, n);
+    }
+    const annots = (raw.match(/\/Subtype\s*\/(\w+)/g) ?? []).length;
+    const rows: string[][] = [['Color space', 'Occurrences'], ...[...counts.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, String(v)])];
+    return {
+      meta: counts.size ? `${counts.size} color space(s) scanned · ${annots} subtype markers total.` : 'No color spaces detected by scanning.',
+      rows: rows.length > 1 ? rows : [['Result', 'No color spaces detected']],
+    };
+  }
+
+  if (slug === 'pdf-attachments') {
+    const doc = await loadPdfDoc(file);
+    const downloads: { filename: string; blob: Blob }[] = [];
+    const rows: string[][] = [['Attachment', 'Size']];
+    try {
+      const names = doc.catalog.lookup(PDFName.of('Names')) as PDFDict | undefined;
+      const embedded = names?.lookup(PDFName.of('EmbeddedFiles')) as PDFDict | undefined;
+      const namesArr = embedded?.lookup(PDFName.of('Names')) as PDFArray | undefined;
+      if (namesArr) {
+        for (let i = 0; i + 1 < namesArr.size(); i += 2) {
+          const nameObj = namesArr.lookup(i);
+          const displayName = nameObj instanceof PDFString ? nameObj.decodeText() : `attachment-${downloads.length + 1}`;
+          const spec = doc.context.lookup(namesArr.get(i + 1)) as PDFDict | undefined;
+          const ef = spec?.lookup(PDFName.of('EF')) as PDFDict | undefined;
+          const streamRef = ef?.lookup(PDFName.of('F')) ?? ef?.lookup(PDFName.of('UF'));
+          const stream = streamRef ? doc.context.lookup(streamRef) : undefined;
+          if (stream instanceof PDFRawStream) {
+            const data = stream.getContents();
+            downloads.push({ filename: displayName.replace(/[\\/:*?"<>|]/g, '_'), blob: new Blob([new Uint8Array(data)]) });
+            rows.push([displayName, `${data.length.toLocaleString()} bytes`]);
+          } else {
+            rows.push([displayName, '(stream not readable)']);
+          }
+        }
+      }
+    } catch { /* fall through to scan summary */ }
+    if (!downloads.length) {
+      const raw = new TextDecoder('latin1').decode(new Uint8Array(await file.arrayBuffer()));
+      const namesFound = [...new Set(raw.match(/\/Filespec[\s\S]{0,200}?\/F\s*\(([^)]+)\)/g) ?? [])];
+      return {
+        meta: 'No extractable embedded files found via the name tree. Scanned /Filespec hints below.',
+        rows: [['Scan hint', namesFound.length ? namesFound.join(' · ').slice(0, 300) : 'No /Filespec entries detected']],
+      };
+    }
+    return { meta: `Extracted ${downloads.length} embedded attachment(s).`, rows, downloads };
+  }
+
+  if (slug === 'pdf-delete-blank') {
+    const doc = await loadPdfDoc(file);
+    const mode = String(values.mode || 'blank');
+    let indices: number[];
+    if (mode === 'ranges') {
+      const drop = new Set(parsePageRanges(String(values.pages || ''), doc.getPageCount()));
+      indices = doc.getPageIndices().filter((i) => !drop.has(i));
+    } else {
+      const pages = await extractPdfTextPages(file);
+      indices = doc.getPageIndices().filter((i) => (pages[i] ?? '').trim().length > 0);
+      if (!indices.length) indices = doc.getPageIndices();
+    }
+    if (!indices.length) throw new Error('That would delete every page — refusing to produce an empty PDF.');
+    const out = await copyPagesToNew(doc, indices);
+    return {
+      meta: `${doc.getPageCount()} → ${indices.length} page(s) kept.`,
+      downloads: [{ filename: `${stem}-cleaned.pdf`, blob: new Blob([new Uint8Array(out)], { type: 'application/pdf' }) }],
+    };
+  }
+
+  if (slug === 'pdf-studio') {
+    const doc = await loadPdfDoc(file);
+    const mode = String(values.mode || 'rotate');
+    const total = doc.getPageCount();
+    let indices = doc.getPageIndices();
+    if (mode === 'delete') {
+      const drop = new Set(parsePageRanges(String(values.pages || ''), total));
+      indices = indices.filter((i) => !drop.has(i));
+    } else if (mode === 'extract') {
+      const picked = parsePageRanges(String(values.pages || ''), total);
+      indices = picked.length ? picked : indices;
+    } else if (mode === 'reverse') {
+      indices = [...indices].reverse();
+    }
+    if (!indices.length) throw new Error('No pages left after applying that operation.');
+    const degrees = Math.round(num('degrees', 90));
+    const outDoc = await PDFDocument.create();
+    const copied = await outDoc.copyPages(doc, indices);
+    if (mode === 'rotate') {
+      for (const page of copied) {
+        const current = page.getRotation().angle;
+        page.setRotation(pdfDegrees(((current + degrees) % 360 + 360) % 360));
+      }
+    }
+    for (const page of copied) outDoc.addPage(page);
+    const out = await outDoc.save();
+    return {
+      meta: `Studio operation “${mode}” produced ${outDoc.getPageCount()} page(s).`,
+      downloads: [{ filename: `${stem}-studio.pdf`, blob: new Blob([new Uint8Array(out)], { type: 'application/pdf' }) }],
+    };
+  }
+
+  if (slug === 'pdf-compare') {
+    if (files.length < 2) throw new Error('Choose two PDFs to compare.');
+    const a = await extractPdfTextPages(files[0]);
+    const b = await extractPdfTextPages(files[1]);
+    const rows: string[][] = [['Page', `A words`, `B words`, 'Similarity', 'Status']];
+    const max = Math.max(a.length, b.length);
+    let changed = 0;
+    for (let i = 0; i < max; i += 1) {
+      const ta = a[i] ?? '';
+      const tb = b[i] ?? '';
+      const setA = new Set(ta.toLowerCase().split(/\s+/).filter(Boolean));
+      const setB = new Set(tb.toLowerCase().split(/\s+/).filter(Boolean));
+      const inter = [...setA].filter((w) => setB.has(w)).length;
+      const union = new Set([...setA, ...setB]).size || 1;
+      const sim = Math.round((inter / union) * 100);
+      const status = ta === tb ? 'same text' : i >= a.length ? 'only in B' : i >= b.length ? 'only in A' : 'different text';
+      if (status !== 'same text') changed += 1;
+      rows.push([String(i + 1), String(ta ? ta.split(/\s+/).length : 0), String(tb ? tb.split(/\s+/).length : 0), `${sim}%`, status]);
+    }
+    return {
+      meta: `${files[0].name} (${a.length}p) vs ${files[1].name} (${b.length}p) — ${changed} page(s) differ by text.`,
+      rows,
+    };
+  }
+
+  if (slug === 'pdf-screenshot') {
+    const session = await openLocalPdf(file, { maxPages: 100 });
+    try {
+      const pageNumber = Math.max(1, Math.min(session.pageCount, Math.round(num('page', 1))));
+      const rendered = await session.renderPage(pageNumber, { scale: Math.max(0.5, Math.min(4, num('scale', 2))), maxSide: 3000, maxPixels: 24_000_000 });
+      try {
+        const src = rendered.canvas;
+        const xPct = Math.max(0, Math.min(95, num('x', 0))) / 100;
+        const yPct = Math.max(0, Math.min(95, num('y', 0))) / 100;
+        const wPct = Math.max(1, Math.min(100 - xPct * 100, num('width', 100 - xPct * 100))) / 100;
+        const hPct = Math.max(1, Math.min(100 - yPct * 100, num('height', 100 - yPct * 100))) / 100;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(src.width * wPct));
+        canvas.height = Math.max(1, Math.round(src.height * hPct));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Canvas unavailable.');
+        ctx.drawImage(src, src.width * xPct, src.height * yPct, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG export failed.'))), 'image/png'));
+        return {
+          meta: `Screenshot of page ${pageNumber} (${canvas.width} × ${canvas.height}).`,
+          downloads: [{ filename: `${stem}-page-${pageNumber}.png`, blob, previewKind: 'img' }],
+        };
+      } finally { rendered.release(); }
+    } finally { await session.close(); }
+  }
+
+  if (slug === 'pdf-to-webp') {
+    const session = await openLocalPdf(file, { maxPages: 100 });
+    try {
+      const maxPages = Math.max(1, Math.min(30, Math.round(num('maxPages', Math.min(10, session.pageCount)))));
+      const scale = Math.max(0.5, Math.min(3, num('scale', 1.5)));
+      const downloads: { filename: string; blob: Blob; previewKind: 'img' }[] = [];
+      const zipEntries: { filename: string; data: Uint8Array<ArrayBuffer> }[] = [];
+      for (let p = 1; p <= maxPages; p += 1) {
+        const rendered = await session.renderPage(p, { scale, maxSide: 2600, maxPixels: 16_000_000 });
+        try {
+          const blob = await new Promise<Blob>((resolve, reject) => rendered.canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('WebP export failed in this browser — try PNG via PDF to PNG.'))), 'image/webp', 0.9));
+          const filename = `${stem}-page-${String(p).padStart(2, '0')}.webp`;
+          if (maxPages === 1) downloads.push({ filename, blob, previewKind: 'img' });
+          else zipEntries.push({ filename, data: new Uint8Array(await blob.arrayBuffer()) });
+        } finally { rendered.release(); }
+      }
+      if (zipEntries.length) return { meta: `Rendered ${maxPages} page(s) to WebP. Delivered as ZIP.`, downloads: [{ filename: `${stem}-webp.zip`, blob: createZipArchive(zipEntries), previewKind: 'img' }] };
+      return { meta: `Rendered page 1 to WebP.`, downloads };
+    } finally { await session.close(); }
+  }
+
+  if (slug === 'pdf-resize' || slug === 'pdf-margins') {
+    const doc = await loadPdfDoc(file);
+    const outDoc = await PDFDocument.create();
+    const papers: Record<string, [number, number]> = {
+      a4: [595, 842], a5: [420, 595], a3: [842, 1191], letter: [612, 792], legal: [612, 1008],
+    };
+    if (slug === 'pdf-resize') {
+      const name = String(values.paper || 'a4');
+      const [pw, ph] = papers[name] ?? papers.a4;
+      for (const page of doc.getPages()) {
+        const embedded = await outDoc.embedPage(page);
+        const landscape = embedded.width > embedded.height;
+        const targetW = landscape ? ph : pw;
+        const targetH = landscape ? pw : ph;
+        const sheet = outDoc.addPage([targetW, targetH]);
+        const scale = Math.min(targetW / embedded.width, targetH / embedded.height);
+        const w = embedded.width * scale;
+        const h = embedded.height * scale;
+        sheet.drawPage(embedded, { x: (targetW - w) / 2, y: (targetH - h) / 2, width: w, height: h });
+      }
+      const out = await outDoc.save();
+      return {
+        meta: `Resized ${doc.getPageCount()} page(s) to ${name.toUpperCase()} (content scaled to fit, centered).`,
+        downloads: [{ filename: `${stem}-resized.pdf`, blob: new Blob([new Uint8Array(out)], { type: 'application/pdf' }) }],
+      };
+    }
+    const marginPt = (Math.max(0, Math.min(50, num('margin', 10))) * 72) / 25.4;
+    for (const page of doc.getPages()) {
+      const embedded = await outDoc.embedPage(page);
+      const sheet = outDoc.addPage([embedded.width + marginPt * 2, embedded.height + marginPt * 2]);
+      sheet.drawPage(embedded, { x: marginPt, y: marginPt, width: embedded.width, height: embedded.height });
+    }
+    const out = await outDoc.save();
+    return {
+      meta: `Added ${Math.round(marginPt)} pt margins around ${doc.getPageCount()} page(s).`,
+      downloads: [{ filename: `${stem}-margined.pdf`, blob: new Blob([new Uint8Array(out)], { type: 'application/pdf' }) }],
+    };
+  }
+
+  if (slug === 'pdf-interleave') {
+    if (files.length < 2) throw new Error('Choose two PDFs: the front/back scans to interleave.');
+    const firstDoc = await loadPdfDoc(files[0]);
+    const secondDoc = await loadPdfDoc(files[1]);
+    const startWithSecond = String(values.startWith || 'first') === 'second';
+    const outDoc = await PDFDocument.create();
+    const firstPages = firstDoc.getPages();
+    const secondPages = secondDoc.getPages();
+    const a = await outDoc.copyPages(firstDoc, firstDoc.getPageIndices());
+    const b = await outDoc.copyPages(secondDoc, secondDoc.getPageIndices());
+    const seqA = startWithSecond ? b : a;
+    const seqB = startWithSecond ? a : b;
+    const max = Math.max(seqA.length, seqB.length);
+    for (let i = 0; i < max; i += 1) {
+      if (seqA[i]) outDoc.addPage(seqA[i]);
+      if (seqB[i]) outDoc.addPage(seqB[i]);
+    }
+    const out = await outDoc.save();
+    return {
+      meta: `Interleaved ${firstPages.length} + ${secondPages.length} pages into ${outDoc.getPageCount()} pages.`,
+      downloads: [{ filename: `${stem}-interleaved.pdf`, blob: new Blob([new Uint8Array(out)], { type: 'application/pdf' }) }],
+    };
+  }
+
+  return null;
+}

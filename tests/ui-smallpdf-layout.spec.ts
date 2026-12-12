@@ -343,7 +343,7 @@ test('tool page options move into the workspace screen after upload', async ({ p
   await expect(page.locator('[data-generic-workspace] [data-option] input').first()).toBeVisible();
 });
 
-test('tool pages render all Smallpdf-style sections, FAQ accordion, JSON-LD, and tool directory', async ({ page, isMobile }) => {
+test('tool pages render only this-tool sections and FAQ accordion + JSON-LD, with no cross-sell', async ({ page, isMobile }) => {
   for (const path of ['/pdf-tools/pdf-converter/', '/pdf-tools/merge-pdf/', '/image-tools/png-to-jpg/', '/image-tools/compress-image/']) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -370,8 +370,10 @@ test('tool pages render all Smallpdf-style sections, FAQ accordion, JSON-LD, and
     await expect(page.locator('.howto-steps > li')).toHaveCount(4);
     await expect(page.locator('.howto-art')).toBeVisible();
     await expect(page.locator('.faq-item')).toHaveCount(6);
-    await expect(page.locator('.guides-grid > li')).toHaveCount(3);
-    await expect(page.locator('.tool-directory a.active')).toHaveAttribute('aria-current', 'page');
+    // One tool per landing page: no guides cards, related tools, or directory cross-sell.
+    await expect(page.locator('.guides-section')).toHaveCount(0);
+    await expect(page.locator('.related-section')).toHaveCount(0);
+    await expect(page.locator('.tool-directory')).toHaveCount(0);
 
     const jsonLd = await page.locator('script[type="application/ld+json"]').textContent();
     expect(jsonLd).toContain('FAQPage');
@@ -396,7 +398,13 @@ test('tool pages render all Smallpdf-style sections, FAQ accordion, JSON-LD, and
 test('guides index and articles render and link to working tools without 320px overflow', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'The right tool for your files.', level: 1 })).toBeVisible();
-  await expect(page.locator('.catalog-trust .trust-check')).toHaveCount(3);
+  // Homepage is a tool finder only: no smart dropzone, launch CTA, trust/pillars, guides, or directory.
+  await expect(page.locator('[data-smart-dropzone]')).toHaveCount(0);
+  await expect(page.locator('.catalog-launch')).toHaveCount(0);
+  await expect(page.locator('.catalog-trust')).toHaveCount(0);
+  await expect(page.locator('.catalog-pillars')).toHaveCount(0);
+  await expect(page.locator('.guides-section')).toHaveCount(0);
+  await expect(page.locator('.tool-directory')).toHaveCount(0);
   await page.goto('/guides/');
   await expect(page.getByRole('heading', { name: 'File preparation guides', level: 1 })).toBeVisible();
   await page.getByRole('link', { name: 'How to Shrink a PDF Under Portal Upload Limits' }).click();

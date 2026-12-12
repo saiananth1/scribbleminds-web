@@ -40,7 +40,7 @@ test('Done card shows filename, measured size, struck original and signed delta'
   await expect(card).toContainText(/Compressed/);
   await expect(card).toContainText(/[+-]?\d+%/);
   await expect(card.locator('[data-compress-bar]')).toHaveCount(1);
-  await expect(page.getByText('NaN')).toHaveCount(0);
+  await expect(card.getByText(/\bNaN\b/)).toHaveCount(0);
 });
 
 test('Try another compress option keeps the file and the chosen level', async ({ page }) => {

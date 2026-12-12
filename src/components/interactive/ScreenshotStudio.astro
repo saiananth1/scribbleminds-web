@@ -1,0 +1,87 @@
+---
+import type { Locale } from '../../i18n';
+import type { CustomTool } from '../../tools/types';
+
+interface Props { tool: CustomTool; locale: Locale }
+const { tool } = Astro.props;
+const slug = tool.slug;
+---
+<section class="studio" id={`studio-${slug}`}>
+  <div class="studio-bar">
+    <h2>{tool.copy.en.title}</h2>
+    <span class="studio-status" data-status role="status">Capture a window or screen tab right in the browser, then download or copy it.</span>
+  </div>
+  <video data-video playsinline muted class="studio-video"></video>
+  <div class="studio-actions">
+    <button type="button" class="button primary" data-action="capture">Capture Screen</button>
+    <button type="button" class="button secondary" data-action="stop" disabled>Stop Sharing</button>
+  </div>
+  <div data-result class="studio-result"></div>
+  <p class="studio-note">Screen sharing is requested only when you press “Capture Screen”. The video track stops as soon as you stop sharing or leave the page.</p>
+  <slot name="after-hero" />
+</section>
+
+<style>
+  .studio { display: grid; gap: 12px; }
+  .studio-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; }
+  .studio-bar h2 { margin: 0; }
+  .studio-status { color: #475569; font-size: 0.92rem; }
+  .studio-video { width: 100%; max-height: 400px; background: #0f172a; border-radius: 12px; }
+  .studio-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .studio-result img { max-width: 100%; border-radius: 12px; border: 1px solid #e2e8f0; }
+  .studio-note { color: #64748b; font-size: 0.9rem; margin: 0; }
+</style>
+
+<script define:vars={{ slug }}>
+  const root = document.getElementById(`studio-${slug}`);
+  if (root) {
+    const videoEl = root.querySelector('[data-video]');
+    const statusEl = root.querySelector('[data-status]');
+    const resultEl = root.querySelector('[data-result]');
+    const captureBtn = root.querySelector('[data-action="capture"]');
+    const stopBtn = root.querySelector('[data-action="stop"]');
+    let stream = null;
+    const setStatus = (t) => { if (statusEl) statusEl.textContent = t; };
+    const stopSharing = () => {
+      stream?.getTracks().forEach((t) => t.stop());
+      stream = null;
+      if (videoEl) videoEl.srcObject = null;
+      if (captureBtn) captureBtn.disabled = false;
+      if (stopBtn) stopBtn.disabled = true;
+    };
+    captureBtn?.addEventListener('click', async () => {
+      try {
+        if (!navigator.mediaDevices?.getDisplayMedia) throw new Error('Screen capture is not supported in this browser.');
+        if (!stream) {
+          stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+          if (videoEl) { videoEl.srcObject = stream; await videoEl.play().catch(() => {}); }
+          stream.getVideoTracks()[0]?.addEventListener('ended', () => { setStatus('Screen sharing ended by the browser.'); stopSharing(); });
+          if (stopBtn) stopBtn.disabled = false;
+        }
+        // Wait for a fresh frame.
+        await new Promise((r) => requestAnimationFrame(r));
+        if (!videoEl || !videoEl.videoWidth) throw new Error('No screen frame is available yet.');
+        const canvas = document.createElement('canvas');
+        canvas.width = videoEl.videoWidth;
+        canvas.height = videoEl.videoHeight;
+        canvas.getContext('2d').drawImage(videoEl, 0, 0);
+        const blob = await new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('Screenshot encode failed.'))), 'image/png'));
+        const url = URL.createObjectURL(blob);
+        resultEl.replaceChildren();
+        const img = document.createElement('img'); img.src = url; img.alt = 'Captured screenshot';
+        const a = document.createElement('a'); a.href = url; a.download = `screenshot-${Date.now()}.png`; a.textContent = 'Download PNG'; a.className = 'button primary';
+        const copyBtn = document.createElement('button'); copyBtn.type = 'button'; copyBtn.className = 'button secondary'; copyBtn.textContent = 'Copy Image';
+        copyBtn.addEventListener('click', async () => {
+          try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); setStatus('Screenshot copied to clipboard.'); }
+          catch { setStatus('Clipboard image copy is not available here — use Download PNG.'); }
+        });
+        resultEl.append(img, a, copyBtn);
+        setStatus(`Captured ${canvas.width}×${canvas.height}. Capture again or stop sharing when done.`);
+      } catch (e) {
+        setStatus(`Screenshot failed: ${e.message}`);
+      }
+    });
+    stopBtn?.addEventListener('click', () => { stopSharing(); setStatus('Screen sharing stopped.'); });
+    window.addEventListener('pagehide', stopSharing, { once: true });
+  }
+</script>
