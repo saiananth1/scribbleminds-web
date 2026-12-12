@@ -15,6 +15,22 @@ interface WorkbenchSpec {
   limitations?: readonly string[];
 }
 
+const processingNoteByCategory: Record<ToolCategory, string> = {
+  pdf: 'PDF pages are processed in this tab — your file stays on your device.',
+  image: 'Images are decoded and encoded in your browser — no image bytes are uploaded.',
+  files: 'Files are inspected locally in your browser — their contents are not uploaded.',
+  security: 'Keys, passwords, and ciphers are handled in this tab only — nothing reaches a server.',
+  text: 'Your text stays in this tab — paste it here and it is never uploaded.',
+  data: 'Your data is processed in this tab — nothing is sent to a server.',
+  developer: 'Code runs locally in your browser — nothing is executed on a server.',
+  utilities: 'This utility runs in your browser tab — no file leaves your device.',
+  design: 'Design work happens in your browser tab — your files stay on your device.',
+  business: 'Figures are calculated in your browser — your numbers are not uploaded.',
+  social: 'Your text is processed in this tab — nothing is posted anywhere.',
+  media: 'Media is processed in your browser tab — recordings stay on your device.',
+  career: 'Your text is processed locally in this tab — nothing is sent anywhere.',
+};
+
 function makeTool(spec: WorkbenchSpec): WorkbenchTool {
   return defineTool({
     slug: spec.slug,
@@ -30,7 +46,7 @@ function makeTool(spec: WorkbenchSpec): WorkbenchTool {
         description: spec.description,
         searchTerms: spec.searchTerms,
         action: spec.action,
-        processingNote: 'Runs 100% locally in your browser — zero bytes uploaded.',
+        processingNote: processingNoteByCategory[spec.category],
         limitations: spec.limitations ?? ['Runs inside your browser tab memory with zero server uploads.'],
         instructions: spec.instructions,
         fields: spec.fieldCopy,
@@ -104,8 +120,8 @@ function makeJellyTool(spec: JellyToolSpec) {
     fieldCopy: jellyFieldCopy(spec.fields),
     limitations: spec.limitations,
     instructions: [
-      'Provide your input or load a sample.',
-      'Adjust any options shown.',
+      `Open ${spec.title} and provide your input, or load a sample to see it work.`,
+      `Adjust any ${spec.title.toLowerCase()} options shown.`,
       `${spec.action} — the result appears instantly, entirely on your device.`,
     ],
   });

@@ -252,7 +252,7 @@ const outputProfiles: Record<OutputFormat, OutputProfile> = {
       `JPG applies lossy compression (quality 92) tuned to cut byte size while keeping photographic detail crisp. ${
         from === 'svg' || from === 'png' || from === 'psd'
           ? `Photos shrink significantly compared to ${fromLabel}, though razor-sharp vector text or thin UI lines can show slight JPEG softening—keep ${from === 'png' ? 'the original PNG' : 'a lossless PNG'} if pixel-exact edges matter.`
-          : `It works well for sharing and strict upload portals.`
+          : `Converting ${fromLabel} to JPG works well for sharing and strict upload portals. Keep the original ${fromLabel} file if you need an untouched copy later.`
       }${isPngToJpg ? ' Need a stricter byte cap? Run Compress image afterward.' : ''}`,
   },
   png: {
@@ -579,10 +579,11 @@ export function conversionMarketing(from: InputFormat, to: OutputFormat): ToolMa
 
   return {
     subtitle: buildSubtitle(from, to),
+    limitationsHeading: `Limits for ${src.label} to ${dst.label} conversion`,
     trustBullets: [
       from === 'svg'
         ? '100% browser-local conversion — zero uploads or external asset fetches'
-        : '100% browser-local conversion — image bytes never leave your device',
+        : `${src.label} to ${dst.label} runs in your browser — image bytes never leave your device`,
       buildTrustMiddleBullet(from, to),
       `Supports ${src.extensions} up to ${maxFileText}, ${maxDimText} across desktop & mobile`,
     ],
@@ -594,7 +595,7 @@ export function conversionMarketing(from: InputFormat, to: OutputFormat): ToolMa
       },
       {
         icon: 'layers',
-        title: 'Transparency, Color & Pixel Fidelity',
+        title: `Transparency and color when converting ${src.label} to ${dst.label}`,
         body: `${buildAlphaNote(from, to)} ${src.pixelAndColorBehavior}`,
       },
       {
@@ -605,20 +606,20 @@ export function conversionMarketing(from: InputFormat, to: OutputFormat): ToolMa
       },
       {
         icon: 'shield',
-        title: 'Private On-Device Processing & Metadata Removal',
+        title: `Private on-device ${src.label} to ${dst.label} conversion`,
         body: `All ${src.label}-to-${dst.label} decoding and encoding executes inside your browser tab using ${
           pngToJpg ? 'native browser Canvas APIs' : from === 'svg' ? 'local DOM vector rasterization and WebAssembly' : 'local WebAssembly codecs'
         }. Embedded GPS coordinates, camera serial numbers, ICC profiles, and auxiliary metadata are stripped automatically.`,
       },
       {
         icon: 'wand',
-        title: 'Companion Editing & Sibling Formats',
+        title: `After ${src.label} to ${dst.label}: editing and next steps`,
         body: workflowFeatureBody,
         links: buildWorkflowLinks(from, to),
       },
       {
         icon: 'share',
-        title: 'Works Everywhere, With Optional Private Sharing',
+        title: `Opening your ${dst.label} converted from ${src.label}`,
         body: `Convert ${src.label} to ${dst.label} in Chrome, Safari, Firefox, or Edge on Windows, Mac, Linux, iOS, and Android. Download straight to your device or choose Share privately to generate an expiring link locked to one verified email.`,
         links: [{ label: 'Shared files', href: '/shared-files/' }],
       },
@@ -646,11 +647,11 @@ export function conversionMarketing(from: InputFormat, to: OutputFormat): ToolMa
         question: `What are the file size, pixel dimension, and frame limits for ${src.label} to ${dst.label}?`,
         answer: `You can convert ${src.label} files up to ${maxFileText} and ${maxDimText}.${
           src.isAnimated ? ' Animated files support up to 48 frames and 12 million pixels across all full-size frames.' : ''
-        } Outputs keep the source display width and height; if a file exceeds these ceilings, shrink it first with Resize image or Compress image.`,
+        } Your ${dst.label} output keeps the source display width and height; if a file exceeds these ceilings, shrink it first with Resize image or Compress image.`,
       },
       {
         question: `Does converting ${src.label} to ${dst.label} upload my files or keep EXIF location data?`,
-        answer: `No file bytes leave your browser during conversion—decoding and encoding run locally in your active tab, and embedded metadata such as GPS location, camera details, and ICC profiles are removed. Nothing is uploaded unless you explicitly click Share privately on a finished result.`,
+        answer: `No file bytes leave your browser during ${src.label} to ${dst.label} conversion — decoding and encoding run locally in your active tab, and embedded metadata such as GPS location, camera details, and ICC profiles are removed. Nothing is uploaded unless you explicitly click Share privately on a finished result.`,
       },
       {
         question: `Is ${src.label} to ${dst.label} free on iPhone, Android, Mac, and Windows?`,

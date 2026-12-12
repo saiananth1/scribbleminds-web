@@ -91,6 +91,7 @@ export interface ToolMarketingContent {
     rows: readonly (readonly [string, string, string])[];
   };
   limitations?: readonly string[];
+  limitationsHeading?: string;
   features: readonly ToolFeatureBlock[];
   howToHeading: string;
   howToSteps: readonly string[];

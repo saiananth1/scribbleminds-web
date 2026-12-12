@@ -85,7 +85,7 @@ export const en = {
     search: 'Search tools',
     searchPlaceholder: 'Try PNG to JPG, ZIP, JSON, SHA-256',
     directories: 'Browse by category',
-    popular: 'Available tools',
+    popular: 'Popular tools',
     results: 'Search results',
     noResults: 'No tools match your search.',
     matchCount: (count: number) => `${count} ${count === 1 ? 'tool matches' : 'tools match'} your search.`,
