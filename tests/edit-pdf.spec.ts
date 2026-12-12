@@ -131,6 +131,8 @@ test('cover plus retype discloses its limits and the export keeps both layers ho
   const edited = await downloadPdf(page);
   const { text } = await readText(edited);
   expect(text[0]).toContain('Corrected heading');
+  // The cover only hides the original heading: its glyphs stay in the file.
+  expect(text[0]).toContain('Original report line one');
   const paints = await paintTypes(edited, 1);
   expect(paints).toContain(OPS.fill);
 });
@@ -238,6 +240,74 @@ test('invalid inputs fail with guidance and nothing uploads', async ({ page }) =
   await (await imagePicker).setFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
   await expect(page.locator('[data-error]')).toContainText('PNG or JPEG');
   expect(privateRequests).toEqual([]);
+});
+
+test('public landing renders distinct SEO metadata, verified example, comparison and FAQs at 320px', async ({ page }) => {
+  const uploads: string[] = [];
+  await page.goto('/pdf-tools/edit-pdf/');
+  const origin = new URL(page.url()).origin;
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (!['http:', 'https:'].includes(url.protocol)) return;
+    if (request.method() !== 'GET' || url.origin !== origin || request.postDataBuffer()) {
+      uploads.push(`${request.method()} ${request.url()}`);
+    }
+  });
+
+  await expect(page).toHaveTitle('Edit PDF — Add Text, Images, Covers & Shapes | Scribbleminds');
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+    'content',
+    /Add text, images, rectangles and lines to an unlocked PDF.*Cover old wording/s,
+  );
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/edit-pdf\/$/);
+  await expect(page.getByRole('heading', { name: 'Add text and images to a PDF', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+  await expect(page.locator('.tool-marketing-stack .trust-list > li')).toHaveCount(3);
+
+  // Worked example matches the synthetic cover-plus-retype export verified above.
+  const example = page.getByRole('region', { name: 'Correct a heading with a cover box and new text' });
+  await expect(example).toBeVisible();
+  await expect(example.locator('pre').first()).toContainText('Original report line one');
+  await expect(example.locator('pre').last()).toContainText('report-edited.pdf — 2 pages');
+  await expect(example.locator('pre').last()).toContainText('Still in the file: “Original report line one”');
+  await expect(example).toContainText('use Redact PDF to remove it permanently');
+
+  const comparison = page.getByRole('table');
+  await expect(comparison.getByRole('row', { name: /^Add a note/ })).toContainText('drawn on the page');
+  await expect(comparison.getByRole('row', { name: /^Correct a word/ })).toContainText('can still be found');
+  await expect(comparison.getByRole('row', { name: /^Remove wording/ })).toContainText('Cover boxes do not do this');
+
+  // Visible FAQs and structured data align 1:1 without ratings.
+  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
+  const [appNode, faqNode] = jsonLd['@graph'];
+  expect(appNode).toMatchObject({
+    '@type': 'WebApplication',
+    name: 'Add text and images to a PDF',
+    isAccessibleForFree: true,
+    offers: { '@type': 'Offer', price: 0 },
+  });
+  expect(appNode).not.toHaveProperty('aggregateRating');
+  expect(appNode).not.toHaveProperty('review');
+  expect(faqNode['@type']).toBe('FAQPage');
+  expect(faqNode.mainEntity).toHaveLength(6);
+  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
+    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
+  );
+  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
+    await page.locator('.faq-answer p').allTextContents(),
+  );
+
+  await page.setViewportSize({ width: 320, height: 568 });
+  const noOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  expect(noOverflow).toBe(true);
+  expect(uploads).toEqual([]);
+});
+
+test('app workspace for edit-pdf stays noindex and preserves its short title', async ({ page }) => {
+  await page.goto('/app/edit-pdf/');
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');
+  await expect(page.locator('main h1')).toHaveText('Edit PDF');
+  await expect(page.locator('.tool-marketing-stack')).toHaveCount(0);
 });
 
 test('a guest completes the app edit flow with placement and download', async ({ page }) => {

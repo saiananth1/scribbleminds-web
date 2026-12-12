@@ -25,12 +25,15 @@ One agent owns one tool. The first wave used Gemini 4 Hydrogen on Antigravity. T
 | JSON Formatter | [Improve JSON Formatter](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Adeb501ba-a464-4541-a3ee-1a70e2694dae) | Integrated |
 | Word Counter | [Improve Word Counter](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3A7e534078-673a-4024-9cde-1b9111e7f417) | Integrated |
 | HEIC to JPG | [Improve HEIC to JPG](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Ad7700238-9be9-49f9-b8f5-636faf20fc9b) | Assigned to Muse Ember 1.1 Free |
-| Crop PDF Pages | [Improve Crop PDF Pages](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3A97cc62db-62b8-4200-a3a2-3f5edbd4fdcb) | Assigned to Muse Ember 1.1 Free |
+| Crop PDF Pages | [Improve Crop PDF Pages](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3A97cc62db-62b8-4200-a3a2-3f5edbd4fdcb) | Integrated |
 | PDF to JPG | [Improve PDF to JPG](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3A9f259add-694a-455a-b187-c247b8bcb758) | Integrated |
-| Edit PDF | [Improve Edit PDF](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Ab4b915c7-ab81-42a1-8244-d289cad96219) | Assigned to Muse Ember 1.1 Free |
-| Resize Image | [Improve Resize Image](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3A47c37cab-5a91-4866-bd6b-9a356e12893d) | Assigned to Muse Ember 1.1 Free |
+| Edit PDF | [Improve Edit PDF](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Ab4b915c7-ab81-42a1-8244-d289cad96219) | Integrated |
+| Resize Image | [Improve Resize Image](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3A47c37cab-5a91-4866-bd6b-9a356e12893d) | Integrated |
 | CSV to JSON | [Improve CSV to JSON](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Acbfca776-fdab-41fa-a74b-e19e0eaf8aaf) | Assigned to Muse Ember 1.1 Free |
 | Extract Images from PDF | [Improve Extract Images from PDF](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Ab1819b84-1c1c-4b6d-b094-c3bed09ce6b3) | Assigned to Muse Ember 1.1 Free |
+| Redact PDF | [Improve Redact PDF](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Af2674cfa-b5dd-4fae-a811-9b5440f6e30b) | Assigned to Muse Ember 1.1 Free |
+| PDF to PNG | [Improve PDF to PNG](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Aeb2c2411-2d5b-4372-a1ca-00744d32668b) | Assigned to Muse Ember 1.1 Free |
+| Compress Image | [Improve Compress Image](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Aa2cc3be0-efd8-4865-887f-fcee11f8799d) | Assigned to Muse Ember 1.1 Free |
 
 ### Word Counter
 
@@ -70,3 +73,17 @@ The PNG to JPG, Split PDF, and JSON Formatter integration passed the production 
 The agent searched for PDF page rendering versus embedded image extraction and how 2× rendering relates to 144 dpi. Its search adapter did not identify a Google backend. The integration review opened PDF24, Smallpdf, and Google Search Central. The page now helps users choose between a whole-page JPG and extracting a supported embedded JPEG. It explains the 30-page export limit, gives a range example that preserves original page numbers, and reflects the renderer’s 4,000 px and 16 MP caps. The same cap is corrected in the PDF to PNG copy. [PDF24 feature comparison](https://help.pdf24.org/en/images-and-pdf-which-feature/) · [Smallpdf PDF to JPG](https://smallpdf.com/pdf-to-jpg) · [Google’s guidance on title links](https://developers.google.com/search/docs/appearance/title-link)
 
 The production build and type checks passed. All 76 Playwright tests passed across Chromium and mobile WebKit. Browser fixtures produced a 1,190 × 1,684 px page and a 4,000 × 3,000 px page in both formats. The JPG range-only download matched its ZIP entry byte for byte.
+
+### Crop PDF Pages
+
+The agent searched for cropping PDFs, trimming margins, and what a CropBox hides. Its adapter did not identify a Google backend. A direct Google request returned a consent page. The integration review opened Adobe’s crop documentation. The landing page now explains the shared trim percentages, the edge guide, and why text can still be recovered from the cropped output. A two-page fixture independently verifies that trimming 20% from the first page changes its visible height from 360 pt to 288 pt and keeps the second page full size. [Adobe Acrobat crop documentation](https://helpx.adobe.com/acrobat/desktop/edit-documents/organize-pages/crop-pages.html)
+
+### Edit PDF
+
+Searches covered adding a text box, correcting existing wording, and the difference between covering text and redacting it. The page explains what the editor can add, where those items appear in the PDF, and the types and sizes it accepts. The test reads the saved file and finds both the new and covered headings. [PDF24 editing and redaction guide](https://help.pdf24.org/en/edit-pdf-with-pdf24/) · [Smallpdf text box guide](https://smallpdf.com/blog/add-text-box-to-pdf)
+
+### Resize Image
+
+An OpenSEO US English Google result search returned pages for `resize image to specific dimensions pixels online`. The next two Google queries reached the credit limit. The agent used web search for aspect ratio and fit-versus-fill results. The published example shows a 120 × 80 px image fitting within 60 × 60 px as a 60 × 40 px PNG. The page explains when Exact changes proportions, when a crop should come first, and how Percentage can enlarge the result. [ResizePixel image resizer](https://www.resizepixel.com/resize-image/) · [MDN on sizing and cropping behavior](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/object-fit)
+
+The integration passed the production build, type checks, and 90 tests across desktop Chromium and mobile WebKit. The browser tests verified crop and cover recovery, PNG dimensions and transparency, mobile layout, and consistent page metadata.

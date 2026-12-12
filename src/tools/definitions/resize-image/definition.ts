@@ -9,94 +9,88 @@ export default defineTool({
     ...base.copy,
     en: {
       ...base.copy.en,
+      seo: {
+        title: 'Resize Image by Pixels — Fit, Exact, or Percentage',
+        description: 'Resize an image to exact pixels, fit within a maximum size without distortion, or scale by 1%–400%. Download a PNG processed on your device.',
+        heading: 'Resize Image by Pixels',
+      },
       marketing: {
-        subtitle:
-          'Resize JPG, PNG, HEIC, WebP, AVIF, GIF, or TIFF images by proportional fit, exact pixel width and height, or percentage scale—fast, free, and exported locally in your browser as a crisp lossless PNG.',
+        subtitle: 'Set exact pixel dimensions, fit an image inside a size limit, or scale it by percentage. Every mode saves a PNG.',
         trustBullets: [
-          'Three sizing modes: Fit within dimensions, Exact dimensions, or 1%–400% Scale',
-          'Sharp Lanczos resampling inside your browser with zero server uploads',
-          'Exports lossless 8-bit sRGB PNG files with transparency preserved',
+          'One image up to 16 MiB and 12.5 megapixels',
+          'Fit, Exact, or Percentage (1%–400%) sizing modes',
+          'PNG download with transparency kept and metadata removed',
         ],
+        comparison: {
+          title: 'Which sizing mode matches the size you were given?',
+          columns: ['Mode', 'Result for a 120 × 80 px image', 'Use it when'],
+          rows: [
+            ['Fit within dimensions', 'A 60 × 60 px box gives 60 × 40 px. The whole image stays in proportion; nothing is cropped or padded.', 'A form or template sets a maximum width, a maximum height, or both.'],
+            ['Exact dimensions (both sides)', 'A 60 × 60 px box gives exactly 60 × 60 px, stretching the 3:2 image into a square.', 'Both pixel sides must match exactly, even if proportions change.'],
+            ['Exact dimensions (one side)', 'Width 60 px alone gives 60 × 40 px. The blank side follows the original proportions.', 'You know only one required dimension for this mode.'],
+            ['Percentage of original', '50% gives 60 × 40 px; 200% gives 240 × 160 px. Width and Height fields do not apply.', 'You want a smaller or larger copy based on the original size.'],
+            ['Fill-and-crop (cover)', 'For a square that fills every pixel, crop to a square first and then set the final size.', 'You can trim edges to change the shape.'],
+          ],
+        },
+        example: {
+          title: 'Fit a 120 × 80 px image inside 60 × 60 px',
+          input: 'scene.png — 120 × 80 px\nResize method: Fit within dimensions\nWidth (px): 60\nHeight (px): 60',
+          output: 'scene-resize.png — 60 × 40 px, PNG\nProportions: 3:2 before and after\nCropped or padded: neither',
+          note: 'The width reaches its 60 px limit first. The height scales by the same amount to 40 px.',
+        },
         features: [
           {
             icon: 'sliders',
-            title: 'Fit, Exact, or Percentage Resize Modes',
-            body: 'Choose Fit within dimensions to stay under target pixel bounds without distortion, Exact dimensions to lock both width and height to exact values, or Percentage of original to scale uniformly from 1% up to 400%.',
-          },
-          {
-            icon: 'zap',
-            title: 'Crisp Lanczos Pixel Resampling',
-            body: 'Resizing runs through Lanczos filtering in local WebAssembly to keep edges clean and textures detailed whether you are shrinking a large phone snapshot or enlarging graphics within the 4,096 px per-side ceiling.',
+            title: 'Choose a maximum size or a fixed size',
+            body: 'In Fit mode, one side can end up smaller than the width or height you typed because the original proportions are kept. Exact dimensions forces both typed sides at once, so check which kind of requirement you were given before choosing.',
+            links: [
+              { label: 'Crop Image', href: '/image-tools/crop-image/' },
+              { label: 'Bulk Resize Images', href: '/image-tools/bulk-resize-images/' },
+            ],
           },
           {
             icon: 'image',
-            title: 'Lossless PNG Export & Transparency Support',
-            body: 'Resized graphics save as lossless PNGs so UI screenshots, logos, and transparent alpha backgrounds stay sharp. Need to hit a strict KB ceiling afterward? Send your resized PNG straight into Compress image.',
-            links: [
-              { label: 'Compress Image', href: '/image-tools/compress-image/' },
-              { label: 'Crop Image', href: '/image-tools/crop-image/' },
-            ],
+            title: 'Check sharpness after enlarging',
+            body: 'Fit and Exact can set dimensions larger than the original, and Percentage runs from 1% to 400%. Lanczos resampling estimates the new pixels from the ones already there, so a large enlargement can look soft. The result must still fit within 4,096 px per side and 12.5 megapixels.',
           },
           {
             icon: 'shield',
-            title: 'Browser-Local Privacy & Metadata Removal',
-            body: 'Your pictures stay inside your browser memory from upload through download. EXIF orientation is normalized before resizing, and embedded camera or location details are removed from the exported PNG.',
-          },
-          {
-            icon: 'layers',
-            title: 'Single Photo Preview or 10-Image Batch Mode',
-            body: 'Preview your original photo right alongside the dimension controls here, or switch to Bulk resize images when you want one uniform pixel size or scale applied across up to 10 files at once.',
-            links: [
-              { label: 'Bulk Resize Images', href: '/image-tools/bulk-resize-images/' },
-              { label: 'Upscale Image', href: '/image-tools/upscale-image/' },
-            ],
-          },
-          {
-            icon: 'devices',
-            title: 'Works Across Desktop & Mobile Browsers',
-            body: 'Change pixel dimensions from Chrome, Safari, Firefox, or Edge on Windows, Mac, Linux, iOS, or Android—then download straight away or generate an expiring recipient-only link with Share privately.',
-            links: [{ label: 'Shared files', href: '/shared-files/' }],
+            title: 'Export a still PNG with transparency',
+            body: 'Every download is an 8-bit sRGB PNG, so transparent areas stay transparent and embedded camera or location metadata is removed. An animated GIF or WebP exports its first displayed frame as a still, and a multi-page TIFF exports its first page.',
           },
         ],
-        howToHeading: 'How to Resize an Image Online for Free',
+        howToHeading: 'Resize an image by pixels or percentage',
         howToSteps: [
-          'Click Choose image or drag a supported JPG, PNG, WebP, AVIF, GIF, TIFF, or HEIC file (up to 16 MiB) into the workspace.',
-          'Pick a Resize method: Fit within dimensions, Exact dimensions, or Percentage of original.',
-          'Type Width (px), Height (px), or both—or enter a Scale (%) value from 1 to 400 in percentage mode.',
-          'Click Resize image to process locally, verify the final pixel dimensions, and download your PNG.',
+          'Choose one JPG, PNG, WebP, AVIF, GIF, TIFF, HEIC, BMP, or TGA image up to 16 MiB, or drag it into the workspace.',
+          'Pick Fit within dimensions, Exact dimensions, or Percentage of original. For a dimension mode, enter a width, a height, or both; in Percentage mode, enter 1%–400%.',
+          'Select Resize image, check the downloaded dimensions, and download the PNG. Use Compress Image afterwards if you also need a byte limit.',
         ],
         artworkVariant: 'image-edit',
-        faqsHeading: 'Resize Image FAQs',
+        faqsHeading: 'Resize Image',
         faqs: [
           {
-            question: 'How do Fit within dimensions, Exact dimensions, and Percentage of original differ?',
-            answer:
-              'Fit within dimensions preserves your aspect ratio and scales proportionally so the image stays inside both entered Width (px) and Height (px) limits (or matches whichever single side you provide). Exact dimensions forces both pixel sides to your exact numbers when both fields are filled, which stretches or squashes the image if the aspect ratio differs. Percentage of original scales width and height equally from 1% to 400%.',
+            question: 'How do I resize to exact pixels without stretching the image?',
+            answer: 'Use Fit within dimensions and enter the pixel width, the pixel height, or both. Proportions are kept, so the side you did not set — or the less restrictive side of a pair — is calculated from the original. Exact dimensions only keeps proportions when just one side is filled; filling both sides forces both numbers even when the shape changes.',
           },
           {
-            question: 'Can I specify only a width or only a height?',
-            answer:
-              'Yes. In both Fit within dimensions and Exact dimensions, leaving either Width (px) or Height (px) blank automatically scales the missing side proportionally to keep your original aspect ratio intact.',
+            question: 'What is the difference between fit and fill when resizing?',
+            answer: 'The words are used inconsistently elsewhere, so check what this tool does rather than the label. Fit scales the whole image inside your width and height without cropping or padding. Exact dimensions with both sides fills the pixel grid by stretching or squeezing. There is no fill-and-crop (cover) mode and no padding mode here: crop first with Crop Image if edges may be removed to reach a shape.',
           },
           {
-            question: 'What are the file-size, pixel, and animation limits?',
-            answer:
-              'Source files may be up to 16 MiB, and both input and resized output images must stay within 4,096 pixels per side and 12.5 million total pixels (12.5 megapixels). Animated GIF/WebP inputs (up to 48 frames / 12 million combined frame pixels) and multi-page 8-bit RGB TIFFs resize and export their first displayed frame or page.',
+            question: 'Can I enlarge an image with Resize Image, and will it look sharper?',
+            answer: 'Yes, within the output limits. Fit and Exact can request dimensions larger than the original, and Percentage goes up to 400%. Enlarging only estimates new pixels from existing ones, so detail is not recovered and the result can look soft, especially after a large increase. Outputs are capped at 4,096 px per side and 12.5 megapixels.',
           },
           {
-            question: 'Which format does Resize image export, and does it preserve transparency?',
-            answer:
-              'Every resized image downloads as an 8-bit sRGB PNG using lossless compression with alpha transparency intact. If you need a JPG or a specific KB file size after resizing, drop the PNG into PNG to JPG or Compress image.',
+            question: 'What happens when I enter only a width or only a height?',
+            answer: 'In Fit and in Exact, one filled side is enough: the blank side is scaled by the same factor and rounded to whole pixels, with a minimum of 1 px. Percentage mode scales both sides by the same percentage instead. Leaving both dimension fields blank in Fit or Exact gives a settings error asking you to check the image settings.',
           },
           {
-            question: 'How can I resize several photos to the same dimensions together?',
-            answer:
-              'Use Bulk resize images to apply any of the three resize modes across up to 10 images in a single batch and download each resized PNG individually.',
+            question: 'What output format and limits should I expect?',
+            answer: 'The download is always an 8-bit sRGB PNG named from your file, such as scene-resize.png, and transparency is preserved. The input must be at most 16 MiB. Both input and output have a 4,096 px limit per side and a 12.5 megapixel limit. Animated GIF and WebP inputs are limited to 48 frames and 12 million frame pixels and export the first displayed frame; multi-page TIFFs export the first page.',
           },
           {
-            question: 'Is my photo sent to an external server when resizing?',
-            answer:
-              'No. Image decoding and Lanczos scaling happen completely inside a local browser Web Worker, with camera and location metadata removed from the output. Only clicking Share privately on a result uploads that file to create a recipient-restricted link.',
+            question: 'Does Resize Image upload my photo or keep its metadata?',
+            answer: 'Resizing runs on your device and the download stays local. EXIF orientation is applied before resizing, then embedded metadata such as camera and location details is removed from the PNG. If you need a JPG or a file-size ceiling after resizing, send the PNG to PNG to JPG or Compress Image. Creating a private share link is a separate action.',
           },
         ],
         relatedSlugs: ['bulk-resize-images', 'compress-image', 'crop-image', 'upscale-image', 'rotate-image', 'png-to-jpg'],

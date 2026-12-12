@@ -287,6 +287,33 @@ test('crop controls reflow on a small phone and trim the visible edges of a rota
   expect(await readPages(result.bytes)).toEqual([{ text: [], rotation: 90, box: [24, 90, 240, 360] }]);
 });
 
+test('cropping a selected page leaves its hidden text recoverable', async ({ page }) => {
+  const pdf = await PDFDocument.create();
+  const first = pdf.addPage([240, 360]);
+  first.drawText('Hidden header', { x: 24, y: 325, size: 14 });
+  first.drawText('Kept text', { x: 24, y: 180, size: 14 });
+  pdf.addPage([240, 360]);
+
+  await page.goto('/pdf-tools/crop-pdf-pages/');
+  await expect(page).toHaveTitle('Crop PDF Pages — Trim Margins on Selected Pages | Scribbleminds');
+  const example = page.getByRole('region', { name: 'Trim the top off one page only' });
+  await expect(example.locator('pre').last()).toContainText('240 × 288 pt');
+  await pick(page, 'Choose PDF', [{ name: 'synthetic.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) }]);
+  await page.getByRole('checkbox', { name: 'Select page 1' }).check();
+  await page.getByRole('spinbutton', { name: 'Top (%)' }).fill('20');
+  await page.getByRole('button', { name: 'Crop selected pages' }).click();
+  const result = await download(page, page.getByRole('link', { name: /Download PDF/ }));
+  expect(result.name).toBe('synthetic-cropped.pdf');
+  const pages = await readPages(result.bytes);
+  expect(pages.map(({ box }) => box)).toEqual([[0, 0, 240, 288], [0, 0, 240, 360]]);
+  expect(pages[0].text).toEqual(['Kept text']);
+
+  const restored = await PDFDocument.load(result.bytes);
+  restored.getPage(0).setCropBox(0, 0, 240, 360);
+  const [restoredPage] = await readPages(Buffer.from(await restored.save()));
+  expect(restoredPage.text).toContain('Hidden header');
+});
+
 test('crop handles work from the keyboard and warn before over-constrained runs', async ({ page, isMobile }) => {
   const pdf = await PDFDocument.create();
   pdf.addPage([240, 360]);

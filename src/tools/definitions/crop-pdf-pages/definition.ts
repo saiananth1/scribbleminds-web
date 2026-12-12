@@ -4,9 +4,9 @@ import { copiesNote, pdfWorkspace, unlockedNote } from '../../pdf/tool-definitio
 
 const base = pdfWorkspace('crop', {
   title: 'Crop PDF Pages',
-  description: 'Trim the visible borders of selected PDF pages with a live crop guide.',
-  searchTerms: ['crop pdf', 'trim pdf margins', 'change pdf crop box'],
-  limitations: [singlePdfLimits, unlockedNote, 'Cropping hides content outside the new visible area. Hidden content remains in the PDF.', 'Margins are measured as a percentage of each page’s visible width or height.', copiesNote, 'The output PDF can be up to 80 MB.'],
+  description: 'Trim margins on selected PDF pages. The saved file keeps content outside the visible area.',
+  searchTerms: ['crop pdf', 'crop pdf pages', 'trim pdf margins', 'change pdf crop box'],
+  limitations: [singlePdfLimits, unlockedNote, 'The same percentages apply to every checked page. Unchecked pages keep their original size, and different amounts per page need separate runs.', 'The saved PDF keeps text and images outside the CropBox. Use Redact PDF to remove sensitive content.', copiesNote, 'The output PDF can be up to 80 MB.'],
   instructions: ['Choose a PDF and select the pages to crop.', 'Enter the percentage to trim from each edge and inspect the crop guide.', 'Crop the selected pages and download the PDF.'],
 });
 
@@ -15,88 +15,86 @@ export default defineTool({
   copy: {
     en: {
       ...base.copy.en,
+      seo: {
+        title: 'Crop PDF Pages — Trim Margins on Selected Pages',
+        description: 'Trim the top, bottom, or sides of selected PDF pages by percentage. See the new page area before exporting. The saved PDF keeps the hidden content.',
+        heading: 'Crop PDF Pages',
+      },
       marketing: {
-        subtitle: 'Trim excess white margins or frame specific areas on selected PDF pages using percentage controls and a live crop guide—free for guests directly in your browser without installing software.',
+        subtitle: 'Trim scan borders or page margins. The same percentages apply to every checked page.',
         trustBullets: [
-          'Browser-local PDF cropping—zero file bytes leave your device',
-          'Live dashed crop-guide overlay updates as you type percentages',
-          'Works across Windows, Mac, Linux, iOS, and Android browsers',
+          'One unlocked PDF, up to 20 MB and 100 pages',
+          'Same percentage trim on every checked page',
+          'Crop and download on your device',
         ],
+        example: {
+          title: 'Trim the top off one page only',
+          input: 'synthetic.pdf — 2 pages, each 240 × 360 pt\nPage 1 checked · Top 20% · other edges 0%',
+          output: 'synthetic-cropped.pdf\nPage 1 visible area: 240 × 288 pt (top fifth hidden)\nPage 2 visible area: 240 × 360 pt (unchanged)',
+          note: 'The hidden top strip is still in the file. Resetting page 1’s CropBox to its full 240 × 360 pt MediaBox makes the hidden text visible again.',
+        },
+        comparison: {
+          title: 'Crop or redact?',
+          columns: ['Result', 'Crop PDF Pages', 'Redact PDF'],
+          rows: [
+            ['Visible page', 'Shrinks to the area inside the new CropBox.', 'Contains only the visible, redacted page images.'],
+            ['Content outside or marked', 'Stays in the file and can return if the box is reset.', 'Marked areas are removed from the exported images.'],
+            ['Use it when', 'Margins or scan borders need trimming.', 'Names, numbers, or other private content must be removed.'],
+          ],
+        },
         features: [
           {
             icon: 'crop',
-            title: 'Trim Margins With a Live Visual Guide',
-            body: 'Select any pages you want to frame, dial in top, right, bottom, and left percentages (up to 95%, keeping at least 5% width and height), and watch the dimmed crop mask adjust instantly.',
-          },
-          {
-            icon: 'shield',
-            title: 'Local Cropping Without Server Uploads',
-            body: 'Preview rendering, live crop-box math, and final PDF generation happen inside your own browser tab via PDF.js and pdf-lib—your documents never travel to a remote server.',
-          },
-          {
-            icon: 'devices',
-            title: 'Crop PDFs on Desktop or Mobile Browsers',
-            body: 'Adjust page borders right in Chrome, Safari, Firefox, or Edge on Windows, Mac, Linux, iOS, and Android without installing heavy desktop publishing software.',
+            title: 'Percentages first, with a live guide',
+            body: 'Type decimal percentages for top, right, bottom, and left, or drag the dashed box and its handles. Arrow keys adjust a focused handle by 1% (Shift for 5%). The guide appears on a checked page with a margin above 0%, and preview zoom runs from 50% to 500%.',
           },
           {
             icon: 'layers',
-            title: 'Transparent Limits & PDF Companion Tools',
-            body: 'Accepts unlocked PDFs up to 20 MB and 100 pages (saved files up to 80 MB). Need to turn a sideways page before trimming, or export cropped pages as images?',
-            links: [
-              { label: 'Rotate PDF Pages', href: '/pdf-tools/rotate-pdf-pages/' },
-              { label: 'Reorder PDF Pages', href: '/pdf-tools/organize-pdf/' },
-              { label: 'PDF to JPG', href: '/pdf-tools/pdf-to-jpg/' },
-              { label: 'Compress PDF', href: '/pdf-tools/compress-pdf/' },
-            ],
+            title: 'One trim for every checked page',
+            body: 'The same percentages apply to each checked page, including rotated pages, where top and left follow the page as displayed. Unchecked pages keep their original size. For a different trim, crop one subset, download it, then run the tool again — further percentages apply to the smaller visible area.',
           },
           {
             icon: 'sliders',
-            title: 'Decimal Precision & Rotation-Aware Framing',
-            body: 'Accepts whole or decimal percentages relative to each selected page’s displayed width and height, handles pre-rotated pages cleanly, and supports 50%–500% zoom for tight inspection.',
-          },
-          {
-            icon: 'share',
-            title: 'Fast Download or Recipient-Only Sharing',
-            body: 'Save your cropped PDF immediately, or click Share privately on eligible files up to 10 MB to create an expiring link locked to one verified email address.',
-            links: [{ label: 'Shared files', href: '/shared-files/' }],
+            title: 'Margin rules before you run',
+            body: 'Each margin is 0% to 95%, and top plus bottom or left plus right must stay at 95% or less, leaving at least 5% of the height and width. At least one margin must be above 0% and one page checked. A file over 20 MB, over 100 pages, or password-protected needs a smaller or unlocked copy first.',
+            links: [{ label: 'Unlock PDF', href: '/pdf-tools/unlock-pdf/' }],
           },
         ],
-        howToHeading: 'How to Crop PDF Pages for Free',
+        howToHeading: 'Trim margins on selected pages',
         howToSteps: [
-          'Drag an unlocked PDF onto the upload zone or click Choose PDF to load your document.',
-          'Check the pages you want to trim (or use Select all), and preview a selected page to inspect its layout.',
-          'Enter percentages to trim from the top, right, bottom, and left edges while checking the dashed live crop guide.',
-          'Click Crop selected pages, then download your trimmed PDF or share it privately.',
+          'Choose one unlocked PDF up to 20 MB and 100 pages, then check the pages you want to trim. Use Select all when every page needs the same trim.',
+          'Preview a checked page and enter top, right, bottom, and left percentages, or drag the dashed guide. Opposite margins must total 95% or less.',
+          'Select Crop selected pages and download the result. Open it and confirm the visible area before you share it.',
         ],
         artworkVariant: 'pdf-pages',
-        faqsHeading: 'Crop PDF Pages FAQs',
+        faqsHeading: 'Crop PDF Pages',
         faqs: [
           {
-            question: 'How are crop margins calculated?',
-            answer: 'Each top, right, bottom, and left number trims that percentage from the displayed width or height of every checked page (from 0% to 95%, leaving at least 5% vertically and horizontally).',
+            question: 'How are the percentages calculated?',
+            answer: 'Each percentage trims from the displayed width or height of every checked page. Top and bottom must total 95% or less, as must left and right, so at least 5% of the width and height remains. Decimals such as 12.5% are accepted.',
           },
           {
-            question: 'Does cropping permanently delete hidden content outside the frame?',
-            answer: 'No. PDF cropping updates each page’s CropBox so viewers only display the selected area, while underlying text or graphics outside the frame stay stored inside the PDF structure. Do not rely on PDF cropping alone to redact sensitive data.',
+            question: 'Does cropping delete what is outside the frame?',
+            answer: 'Cropping sets a smaller CropBox. Text and images outside it remain in the file and can reappear when the box is reset. Use Redact PDF when content must be removed.',
           },
           {
-            question: 'Can I crop only specific pages instead of the whole file?',
-            answer: 'Yes. Only the pages whose checkboxes are ticked receive the new crop margins; unchecked pages keep their original dimensions.',
+            question: 'Can I crop one page differently from the others?',
+            answer: 'Each run uses the same percentages on every checked page. For different amounts, run the tool separately on each subset.',
           },
           {
-            question: 'Why does the live crop guide only appear on checked pages?',
-            answer: 'Because margins only apply to selected pages, the dashed preview mask activates when you are viewing a page that is checked and at least one margin is above 0%.',
+            question: 'Will cropping make the file much smaller?',
+            answer: 'File size usually changes little because the hidden content remains in the PDF. Use Compress PDF if you need a smaller file.',
           },
           {
-            question: 'Does Crop PDF Pages upload my document to the cloud?',
-            answer: 'No. Both the live canvas preview and the final PDF crop-box update execute locally in your browser without uploading any bytes during editing.',
+            question: 'What happens to a rotated page?',
+            answer: 'Margins follow the page as displayed: top, right, bottom, and left mean the edges you see in the preview, and the page keeps its rotation in the output.',
           },
           {
-            question: 'What file limits apply when cropping PDFs?',
-            answer: 'Input files must be unlocked PDFs up to 20 MB and 100 pages, with exported files up to 80 MB. Decrypt protected documents with Unlock PDF first, and note that interactive forms, bookmarks, and digital signatures are not guaranteed to transfer.',
+            question: 'What file limits apply, and is my PDF uploaded?',
+            answer: 'Choose one unlocked PDF up to 20 MB and 100 pages; the output can be up to 80 MB. Password-protected files need Unlock PDF first, and bookmarks, form fields, and signatures may not carry over. Previewing, cropping, and downloading run on your device. Creating a private share for a result up to 10 MB is the separate step that uploads the finished PDF.',
           },
         ],
-        relatedSlugs: ['rotate-pdf-pages', 'organize-pdf', 'extract-pdf-pages', 'delete-pdf-pages', 'pdf-viewer', 'compress-pdf'],
+        relatedSlugs: ['rotate-pdf-pages', 'organize-pdf', 'extract-pdf-pages', 'delete-pdf-pages', 'redact-pdf', 'compress-pdf'],
       },
     },
   },
