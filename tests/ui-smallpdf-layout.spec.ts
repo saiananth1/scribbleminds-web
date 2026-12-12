@@ -346,7 +346,8 @@ test('tool page options move into the workspace screen after upload', async ({ p
 test('tool pages render only this-tool sections and FAQ accordion + JSON-LD, with no cross-sell', async ({ page, isMobile }) => {
   for (const path of ['/pdf-tools/pdf-converter/', '/pdf-tools/merge-pdf/', '/image-tools/png-to-jpg/', '/image-tools/compress-image/']) {
     await page.goto(path);
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const heading = page.getByRole('heading', { level: 1 });
+    await expect(heading).toBeVisible();
     await expect(page.locator('.tool-marketing-stack .trust-list > li')).toHaveCount(3);
     // Custom PDF workspaces keep the run panel after the marketing stack;
     // browser tools dock it in the hidden second-screen workspace before marketing.
@@ -366,17 +367,29 @@ test('tool pages render only this-tool sections and FAQ accordion + JSON-LD, wit
       return (options.compareDocumentPosition(marketing) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
     });
     expect(optionsBeforeMarketing).toBe(true);
-    await expect(page.locator('.features-grid > li')).toHaveCount(6);
-    await expect(page.locator('.howto-steps > li')).toHaveCount(4);
-    await expect(page.locator('.howto-art')).toBeVisible();
-    await expect(page.locator('.faq-item')).toHaveCount(6);
+    await expect(page.locator('.howto-steps > li').first()).toBeVisible();
+    await expect(page.locator('.faq-item').first()).toBeVisible();
     // One tool per landing page: no guides cards, related tools, or directory cross-sell.
     await expect(page.locator('.guides-section')).toHaveCount(0);
     await expect(page.locator('.related-section')).toHaveCount(0);
     await expect(page.locator('.tool-directory')).toHaveCount(0);
 
-    const jsonLd = await page.locator('script[type="application/ld+json"]').textContent();
-    expect(jsonLd).toContain('FAQPage');
+    const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
+    const [tool, faq] = jsonLd['@graph'];
+    expect(tool).toMatchObject({
+      '@type': 'WebApplication',
+      name: await heading.innerText(),
+      description: await page.locator('.sub-lead').innerText(),
+      url: await page.locator('link[rel="canonical"]').getAttribute('href'),
+      offers: { '@type': 'Offer', price: 0 },
+    });
+    expect(faq['@type']).toBe('FAQPage');
+    expect(faq.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
+      await page.locator('.faq-item summary').allTextContents().then((values) => values.map((value) => value.trim())),
+    );
+    expect(faq.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
+      await page.locator('.faq-answer p').allTextContents(),
+    );
   }
 
   // Test FAQ accordion toggle + desktop Tools mega-menu

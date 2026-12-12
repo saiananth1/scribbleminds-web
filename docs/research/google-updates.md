@@ -175,6 +175,14 @@ personal-data removals can demote a whole site. Policy circumvention
    whole domain's presumption ("individual pages match the overall quality
    of other pages on the domain").
 
+## Search appearance and tool pages
+
+- Write a specific title, prominent H1, and useful meta description for the job the page actually performs. Google can generate the title link and snippet from other visible content. [Title links](https://developers.google.com/search/docs/appearance/title-link) · [Snippets](https://developers.google.com/search/docs/appearance/snippet)
+- Google ended FAQ rich results on May 7, 2026. Keep FAQs for questions that help someone use the tool, and keep any `FAQPage` markup aligned with the visible answers. [Google Search documentation updates](https://developers.google.com/search/updates) · [Structured data policies](https://developers.google.com/search/docs/appearance/structured-data/sd-policies)
+- Use `WebApplication` to describe available tools. Google's software-app rich result requires a genuine review or aggregate rating in addition to the name and price. A page without eligible reviews can describe the app without claiming rich-result eligibility. [Software app structured data](https://developers.google.com/search/docs/appearance/structured-data/software-app)
+- Keep sitemap entries limited to canonical public pages. App workspaces, private files, and Office exports that lack provider configuration stay out of the sitemap and carry `noindex`. The sitemap uses the configured production origin. [Build a sitemap](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap)
+- Use search results to learn what users ask and where existing answers fall short. Verify facts, examples, limits, and upload behavior against the actual tool. A shared layout can be useful across a family. The concern is large-scale content that adds little value and primarily targets rankings. [People-first content](https://developers.google.com/search/docs/fundamentals/creating-helpful-content) · [Spam policies](https://developers.google.com/search/docs/essentials/spam-policies)
+
 ## Our monthly response routine
 
 1. Check the [status dashboard](https://status.search.google.com/products/rGHU1u87FJnkP6W2GwMi/history)

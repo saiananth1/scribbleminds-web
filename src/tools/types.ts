@@ -84,6 +84,7 @@ export interface ToolFaqItem {
 export interface ToolMarketingContent {
   subtitle?: string;
   trustBullets: readonly [string, string, string];
+  example?: { title: string; input: string; output: string; note?: string };
   features: readonly ToolFeatureBlock[];
   howToHeading: string;
   howToSteps: readonly string[];
@@ -115,6 +116,12 @@ export type FieldValue = string | number | boolean | null;
 export interface ToolCopy {
   title: string;
   description: string;
+  /** Public landing overrides. The catalog and app keep the tool's short name. */
+  seo?: {
+    title?: string;
+    description?: string;
+    heading?: string;
+  };
   searchTerms: readonly string[];
   processingNote: string;
   limitations: readonly string[];

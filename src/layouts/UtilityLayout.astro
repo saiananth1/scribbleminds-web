@@ -3,9 +3,11 @@ import BrowserWorkflow from '../components/BrowserWorkflow.astro';
 import ToolMarketingSections from '../components/ToolMarketingSections.astro';
 import WorkbenchWorkflow from '../components/WorkbenchWorkflow.astro';
 import WorkspaceRail from '../components/WorkspaceRail.astro';
-import { defaultLocale, localizedPath, messages, type Locale } from '../i18n';
+import { defaultLocale, localizedPath, type Locale } from '../i18n';
 import { toolPath } from '../tools/catalog';
+import { toolLandingEditorial } from '../tools/landing-editorial';
 import { resolveToolMarketing } from '../tools/marketing-defaults';
+import { isPublicToolIndexable, toolStructuredData } from '../tools/tool-seo';
 import type { AstroComponentFactory } from 'astro/runtime/server/index.js';
 import type { BrowserTool, CustomTool, ToolDefinition, WorkbenchTool } from '../tools/types';
 import SiteLayout from './SiteLayout.astro';
@@ -22,58 +24,41 @@ interface Props {
 
 const { tool, locale = defaultLocale, alternates, appMode = false } = Astro.props;
 const copy = tool.copy[locale];
-const text = messages(locale);
 const path = appMode ? localizedPath(`/app/${tool.slug}/`, locale) : toolPath(tool, locale);
-const marketing = resolveToolMarketing(tool, locale);
+const editorial = appMode ? undefined : toolLandingEditorial(tool.slug, locale);
+const marketing = editorial?.marketing ?? resolveToolMarketing(tool, locale);
+const seo = editorial?.seo ?? copy.seo;
+const indexable = !appMode && isPublicToolIndexable(tool);
+const title = appMode ? copy.title : seo?.title ?? copy.title;
+const description = appMode ? copy.description : seo?.description ?? copy.description;
+const heading = seo?.heading ?? copy.title;
+const canonical = Astro.site ? new URL(path, Astro.site).href : path;
 
 const workspaces = import.meta.glob('../tools/definitions/*/workspace.astro', { import: 'default' });
 const loadWorkspace = workspaces[`../tools/definitions/${tool.slug}/workspace.astro`];
 if (tool.workflow === 'custom' && !loadWorkspace) throw new Error(`Missing workspace for ${tool.slug}`);
 const Workspace = (tool.workflow === 'custom' ? await loadWorkspace!() : undefined) as AstroComponentFactory | undefined;
 
-const structuredData = {
-  '@context': 'https://schema.org',
-  '@graph': [
-    {
-      '@type': 'WebApplication',
-      name: `${copy.title} | ${text.brand}`,
-      description: copy.description,
-      applicationCategory: 'UtilitiesApplication',
-      operatingSystem: 'Any',
-      isAccessibleForFree: true,
-    },
-    {
-      '@type': 'FAQPage',
-      mainEntity: marketing.faqs.map((faq) => ({
-        '@type': 'Question',
-        name: faq.question,
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: faq.answer,
-        },
-      })),
-    },
-  ],
-};
+const structuredData = indexable ? toolStructuredData(heading, marketing.subtitle ?? copy.description, canonical, marketing.faqs) : undefined;
 ---
 <SiteLayout
-  title={copy.title}
-  description={copy.description}
+  title={title}
+  description={description}
   path={path}
   locale={locale}
-  noindex={appMode}
-  alternates={appMode ? [] : alternates}
+  noindex={!indexable}
+  alternates={indexable ? alternates : []}
   appShell={appMode}
   appEmpty={appMode}
   appTitle={copy.title}
 >
-  {!appMode && <script slot="head" type="application/ld+json" set:html={JSON.stringify(structuredData)} />}
+  {structuredData && <script slot="head" type="application/ld+json" set:html={structuredData} />}
   <div class="container workspace utility">
     {appMode ? (
       <h1 class="visually-hidden">{copy.title}</h1>
     ) : (
       <header class="utility-heading">
-        <h1>{copy.title}</h1>
+        <h1>{heading}</h1>
       </header>
     )}
     {tool.workflow === 'browser' && (

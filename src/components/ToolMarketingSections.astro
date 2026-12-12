@@ -24,6 +24,22 @@ const { marketing, description } = Astro.props;
       ))}
     </ul>
   </section>
+  {marketing.example && (
+    <section class="tool-example" aria-labelledby="tool-example-title">
+      <h2 id="tool-example-title">{marketing.example.title}</h2>
+      <div class="example-pair">
+        <div>
+          <h3>Input</h3>
+          <pre>{marketing.example.input}</pre>
+        </div>
+        <div>
+          <h3>Output</h3>
+          <pre>{marketing.example.output}</pre>
+        </div>
+      </div>
+      {marketing.example.note && <p>{marketing.example.note}</p>}
+    </section>
+  )}
   <section class="features-section" aria-label="Key features">
     <ul class="features-grid">
       {marketing.features.map((feature) => (
@@ -69,3 +85,11 @@ const { marketing, description } = Astro.props;
     </div>
   </section>
 </div>
+<style>
+  .tool-example { display: grid; gap: 12px; padding: 24px; background: var(--hover); border: 1px solid var(--line-strong); }
+  .tool-example h2, .tool-example h3, .tool-example p, .tool-example pre { margin: 0; }
+  .example-pair { display: grid; gap: 16px; }
+  .example-pair > div { min-inline-size: 0; display: grid; gap: 8px; }
+  .example-pair pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  @media (min-width: 640px) { .example-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>

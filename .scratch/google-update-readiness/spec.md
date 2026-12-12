@@ -57,8 +57,9 @@ Publish a living Google-updates document covering update types, the confirmed 20
 - Every indexable page runs a real tool and states its real inputs, outputs, defaults, limits, and failure modes before the user runs anything.
 - Marketing/guidance copy is built from the tool's own configuration and verified behaviour (fields, formats, caps, examples), never from generic filler about browsers or privacy alone.
 - Page composition varies by tool family and job: feature counts, section order, table/checklist/gallery/sample elements, how-to step counts, and FAQ sets differ measurably between tools.
-- Capability honesty: unsupported variants, unconfigured providers, and lossy consequences are named on-page; no setting is offered that the engine cannot honour.
+- Explain unsupported variants, missing providers, and lossy output on the page. Keep provider-dependent tools available for direct visits while excluding them from indexing until a provider is configured.
 - App pages and private sharing surfaces stay noindex and out of public navigation; public catalog pages are the only indexable tool surfaces.
+- Use tool-specific titles, H1s, and descriptions. Keep FAQ markup tied to visible answers, and use `WebApplication` for available tools. Google's FAQ rich result ended in 2026. Software-app rich results require reviews or ratings that actually exist. See the [Search appearance guidance](../../docs/research/google-updates.md#search-appearance-and-tool-pages).
 - Performance is a content decision: indexable landing surfaces stay small (featured subsets, lazy below-fold media, reserved icon space); full-catalog browsing lives on category and app pages.
 
 ### De-templatisation layers
