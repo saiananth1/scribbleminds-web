@@ -6,7 +6,7 @@ The shared fallback previously showed the same private-sharing feature on 490 of
 
 ## Assignment and acceptance
 
-One Gemini 4 Hydrogen agent owns one tool. Start with `ananth.gedela` and use `gls.ananth` after the primary account reports a usage limit. Use independent tool files or `src/tools/editorial/<slug>.ts` for tools defined in shared registries.
+One agent owns one tool. The first wave used Gemini 4 Hydrogen on Antigravity. The current wave uses Muse Ember 1.1 Free on OpenCode Go. Use independent tool files or `src/tools/editorial/<slug>.ts` for tools defined in shared registries.
 
 - Record the Google queries, observed results, and the pages opened. Keep a short note on what the results leave unanswered. Search observations are time- and locale-dependent.
 - Verify formats, defaults, output and error behavior against the real tool. Use a reproducible input and output for the example. State when uploads, authentication, a provider, or guest limits apply.
@@ -20,13 +20,16 @@ One Gemini 4 Hydrogen agent owns one tool. Start with `ananth.gedela` and use `g
 | --- | --- | --- |
 | Merge PDFs | [Improve Merge PDFs](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Aed759aec-7fa3-445d-ba8f-fa2e77808311) | Integrated |
 | Compress PDF | [Improve Compress PDF](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Aa507c447-a38d-4944-9c85-8e221766c854) | Integrated |
-| PNG to JPG | [Improve PNG to JPG](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3A584a8451-379c-4b1b-94fa-1459d86b4f74) | Assigned |
-| Split PDF | [Improve Split PDF](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Ae4145e98-379f-4fe0-9c90-c854ea77be1d) | Assigned |
-| JSON Formatter | [Improve JSON Formatter](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Adeb501ba-a464-4541-a3ee-1a70e2694dae) | Assigned |
+| PNG to JPG | [Improve PNG to JPG](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3A584a8451-379c-4b1b-94fa-1459d86b4f74) | Integrated |
+| Split PDF | [Improve Split PDF](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Ae4145e98-379f-4fe0-9c90-c854ea77be1d) | Integrated |
+| JSON Formatter | [Improve JSON Formatter](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Adeb501ba-a464-4541-a3ee-1a70e2694dae) | Integrated |
 | Word Counter | [Improve Word Counter](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3A7e534078-673a-4024-9cde-1b9111e7f417) | Integrated |
-| HEIC to JPG | [Improve HEIC to JPG](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Aeba3960e-0b26-45ff-804f-569b567f8021) | Assigned |
-| Crop PDF Pages | [Improve Crop PDF Pages](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Aa88a76d5-a4f8-4e6e-8a13-15b7348d667e) | Assigned |
-| PDF to JPG | [Improve PDF to JPG](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3A170d2224-e559-472d-aea9-60163d025fe6) | Assigned |
+| HEIC to JPG | [Improve HEIC to JPG](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Ad7700238-9be9-49f9-b8f5-636faf20fc9b) | Assigned to Muse Ember 1.1 Free |
+| Crop PDF Pages | [Improve Crop PDF Pages](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3A97cc62db-62b8-4200-a3a2-3f5edbd4fdcb) | Assigned to Muse Ember 1.1 Free |
+| PDF to JPG | [Improve PDF to JPG](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3A9f259add-694a-455a-b187-c247b8bcb758) | Assigned to Muse Ember 1.1 Free |
+| Edit PDF | [Improve Edit PDF](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Ab4b915c7-ab81-42a1-8244-d289cad96219) | Assigned to Muse Ember 1.1 Free |
+| Resize Image | [Improve Resize Image](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3A47c37cab-5a91-4866-bd6b-9a356e12893d) | Assigned to Muse Ember 1.1 Free |
+| CSV to JSON | [Improve CSV to JSON](t3-thread://v2/d5a79ec9-76b4-4b3a-b4e4-c1e71c112b4b/thread:delegated-task:command%3Amcp%3Aecba6d21-0fad-4097-83de-5a8a48edc736%3Adelegate-task%3Acbfca776-fdab-41fa-a74b-e19e0eaf8aaf) | Assigned to Muse Ember 1.1 Free |
 
 ### Word Counter
 
@@ -41,3 +44,22 @@ English Google-grounded searches on December 12, 2026 included `merge pdf online
 English Google-grounded searches on December 12, 2026 included `compress PDF online` and `compress PDF to specific KB size choose compression level`. The reviewed pages often give generic quality labels or exact-size goals. Our comparison gives each level's actual effect on selectable text, scan resolution, and final file size. The page tells users to check the finished size for portal limits and inspect small print before submitting. [Smallpdf](https://smallpdf.com/compress-pdf) · [PDF24](https://tools.pdf24.org/en/compress-pdf) · [Sejda](https://www.sejda.com/compress-pdf) · [11zon](https://bigpdf.11zon.com/en/compress-pdf/compress-pdf-to-chosen-size.php)
 
 The integration build passed type checks and 84 Playwright tests across Chromium and mobile WebKit. The tests covered the downloaded page order, selectable text in Basic mode, scan sizes at all three levels, FAQ markup, and 320 px layout.
+
+
+### PNG to JPG
+
+English Google searches on December 12, 2026 included `convert PNG to JPG` and `PNG transparency alpha channel vs JPEG file size MDN W3C`. The landing page shows what white compositing does to transparent edges, why some small graphics get larger, and how a 48 × 24 input fits into a 24 × 24 limit as a 24 × 12 JPG. An animated PNG receives a still-frame recovery message. [iLoveIMG](https://www.iloveimg.com/convert-to-jpg/png-to-jpg) · [CloudConvert](https://cloudconvert.com/png-to-jpg) · [W3C PNG specification](https://www.w3.org/TR/png/) · [MDN image format guide](https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Formats/Image_types)
+
+### Split PDF
+
+English Google searches on December 12, 2026 included `split PDF` and queries for splitting by range and page interval. The landing page compares the three modes and visual breaks. A 12-page example shows how commas keep pages together and semicolons make separate files. The example uses the same filename and page groups verified in the browser. [iLovePDF](https://www.ilovepdf.com/split_pdf) · [Smallpdf](https://smallpdf.com/split-pdf) · [Sejda](https://www.sejda.com/split-pdf)
+
+### JSON Formatter
+
+Google-grounded searches covered formatting, validation, syntax errors, and the JSON specification. The tool page demonstrates sorting and indentation with a runnable sample, explains preview and export behavior, and documents how duplicate keys and large integer IDs are handled. [JSON Formatter research and verification](../../docs/research/workflow-audits/json-formatter.md)
+
+### Antigravity availability
+
+Both connected accounts reported an individual quota limit on December 12, 2026. The catalog exposed Gemini 4 Hydrogen on each account. The interrupted assignments were restarted on Muse Ember 1.1 Free through OpenCode Go.
+
+The PNG to JPG, Split PDF, and JSON Formatter integration passed the production build and type checks. Playwright passed 82 tests across Chromium and mobile WebKit. Two desktop-only tests were skipped on mobile.

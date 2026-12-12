@@ -8,7 +8,7 @@ const fixture = fileURLToPath(new URL('./fixtures/red-and-transparent.png', impo
 test('a guest downloads a JPEG with the original dimensions and a white background', async ({ page }) => {
   const binaryRequests: string[] = [];
   await page.goto('/image-tools/png-to-jpg/');
-  await expect(page).toHaveTitle('Convert PNG to JPG | Scribbleminds');
+  await expect(page).toHaveTitle('PNG to JPG Converter — Resize and Set Quality | Scribbleminds');
 
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const origin = new URL(page.url()).origin;
@@ -31,7 +31,7 @@ test('a guest downloads a JPEG with the original dimensions and a white backgrou
   await (await picker).setFiles(fixture);
   await expect(page.locator('[data-generic-workspace]')).toBeVisible();
   await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
-  await expect(page.getByText('Transparent areas become white.')).toBeVisible();
+  await expect(page.getByText('Transparent areas become white.', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Convert PNG to JPG' }).click();
   const downloadLink = page.getByRole('link', { name: 'Download JPG' });
   await expect(page.getByRole('status')).toHaveText('Your JPG is ready to download.');
@@ -107,6 +107,33 @@ test('a desktop guest can reach the picker and download with the keyboard', asyn
   await expect(downloadLink).toBeFocused();
   const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')]);
   expect(download.suggestedFilename()).toBe('red-and-transparent.jpg');
+});
+
+test('PNG to JPG rejects animation and fits the documented example inside both dimensions', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/image-tools/png-to-jpg/');
+  const example = page.getByRole('region', { name: 'Fit a wide image inside a square size limit' });
+  await expect(example.locator('pre').first()).toContainText('48 × 24 px');
+  await expect(example.locator('pre').last()).toContainText('24 × 12 px');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+  const input = page.locator('input[type=file]');
+  const apng = fileURLToPath(new URL('./fixtures/image-tools/motion-apng.png', import.meta.url));
+  await input.setInputFiles(apng);
+  await page.getByRole('button', { name: 'Convert PNG to JPG' }).click();
+  await expect(page.getByRole('alert')).toContainText('This PNG is animated.');
+
+  await page.goto('/image-tools/png-to-jpg/');
+  await input.setInputFiles(fixture);
+  await page.getByLabel('Width (px)').fill('24');
+  await page.getByLabel('Height (px)').fill('24');
+  await page.getByRole('button', { name: 'Convert PNG to JPG' }).click();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('link', { name: 'Download JPG' }).click(),
+  ]);
+  const artifact = jpeg.decode(await readFile((await download.path())!), { useTArray: true });
+  expect([artifact.width, artifact.height]).toEqual([24, 12]);
 });
 
 test('a desktop guest can drop a PNG into the workspace', async ({ page, isMobile }) => {

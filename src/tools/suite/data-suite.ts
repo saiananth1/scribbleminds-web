@@ -80,7 +80,7 @@ function toCsv(rows: string[][], delimiter = ','): string {
 function sortJsonKeys(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sortJsonKeys);
   if (value && typeof value === 'object') {
-    const sorted: Record<string, unknown> = {};
+    const sorted: Record<string, unknown> = Object.create(null);
     for (const key of Object.keys(value as Record<string, unknown>).sort()) {
       sorted[key] = sortJsonKeys((value as Record<string, unknown>)[key]);
     }

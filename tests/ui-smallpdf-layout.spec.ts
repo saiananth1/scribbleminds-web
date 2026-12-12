@@ -344,7 +344,7 @@ test('tool page options move into the workspace screen after upload', async ({ p
 });
 
 test('tool pages render only this-tool sections and FAQ accordion + JSON-LD, with no cross-sell', async ({ page, isMobile }) => {
-  for (const path of ['/pdf-tools/pdf-converter/', '/pdf-tools/merge-pdf/', '/pdf-tools/compress-pdf/', '/image-tools/png-to-jpg/', '/image-tools/compress-image/']) {
+  for (const path of ['/pdf-tools/pdf-converter/', '/pdf-tools/merge-pdf/', '/pdf-tools/compress-pdf/', '/pdf-tools/split-pdf/', '/image-tools/png-to-jpg/', '/image-tools/compress-image/']) {
     await page.goto(path);
     const heading = page.getByRole('heading', { level: 1 });
     await expect(heading).toBeVisible();

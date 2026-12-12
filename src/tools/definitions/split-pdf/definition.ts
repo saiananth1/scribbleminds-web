@@ -4,7 +4,7 @@ import { copiesNote, pdfForm, unlockedNote } from '../../pdf/tool-definitions';
 
 const base = pdfForm('split-pdf', {
   title: 'Split PDF',
-  description: 'Separate a PDF into individual pages or save multiple page ranges as separate PDFs.',
+  description: 'Separate every page, split at regular intervals or visual breaks, or save custom page ranges as separate PDFs.',
   action: 'Split PDF',
   searchTerms: ['separate pdf pages', 'divide pdf', 'split pdf into files'],
   limitations: [singlePdfLimits, unlockedNote, 'Create up to 30 output PDFs and 80 MB of downloads per run.', copiesNote],
@@ -36,88 +36,74 @@ export default defineTool({
   copy: {
     en: {
       ...base.copy.en,
+      seo: {
+        title: 'Split PDF by Page, Interval, or Custom Range',
+        description: 'Split an unlocked PDF locally by page, interval, visual break, or custom range. Use files up to 20 MB and 100 pages, and download PDF parts or a ZIP.',
+        heading: 'Split PDF',
+      },
       marketing: {
-        subtitle: 'Break a multi-page PDF into single-page files or custom page-range documents right inside your browser—free for guests with no software downloads or sign-up needed.',
+        subtitle: 'Separate a packet into chapters, pull out several groups of pages, or save one file per page. Preview the groups before you split.',
         trustBullets: [
-          'Browser-local splitting—zero file bytes leave your device',
-          'Split every page or group custom ranges using semicolons',
-          'Works on Windows, Mac, Linux, iOS, and Android browsers',
+          'Open one unlocked PDF up to 20 MB and 100 pages',
+          'Export up to 30 PDFs totaling 80 MB',
+          'Split and download on your device',
         ],
+        comparison: {
+          title: 'Choose how to break up the PDF',
+          columns: ['Mode', 'What to enter', 'What you get'],
+          rows: [
+            ['Every page', 'Choose the mode.', 'One PDF for each page, up to 30 files.'],
+            ['Every N pages', 'Enter a number in Pages per file.', 'Groups of that size, with a shorter last file if pages are left over.'],
+            ['Custom ranges', 'Enter one group per output. Separate groups with semicolons.', 'One PDF for each group, including groups of nonadjacent pages.'],
+            ['Visual breaks', 'Select Break after page below the thumbnail on a 2–30 page PDF.', 'A new part starts after each marked page.'],
+          ],
+        },
+        example: {
+          title: 'Split a 12-page packet into three files',
+          input: 'q3-board-packet.pdf · 12 pages\nCustom ranges: 1, 3–6; 7–10; 12',
+          output: 'q3-board-packet-part-1.pdf · Pages 1 and 3–6\nq3-board-packet-part-2.pdf · Pages 7–10\nq3-board-packet-part-3.pdf · Page 12',
+          note: 'A comma keeps pages in the same file. A semicolon starts a new file. Use Download all (.zip) to save all three together.',
+        },
         features: [
           {
-            icon: 'scissors',
-            title: 'Two Flexible Ways to Split a PDF',
-            body: 'Choose Every page to break a document into individual one-page PDFs, or switch to Custom ranges to carve out chapters, invoices, or appendices exactly as you need.',
-          },
-          {
-            icon: 'shield',
-            title: 'Local Splitting With Zero File Uploads',
-            body: 'Your PDF stays in browser memory while local pdf-lib processing copies your requested page groups into separate downloads—nothing is transmitted over the network.',
-          },
-          {
-            icon: 'devices',
-            title: 'Split Documents on Desktop or Phone',
-            body: 'Works cleanly in modern browsers across Windows, macOS, Linux, iOS, and Android. Separate multi-page packets on the go without installing desktop PDF utilities.',
-          },
-          {
             icon: 'layers',
-            title: 'Multi-File Export Limits & Companion Tools',
-            body: 'Accepts unlocked PDFs up to 20 MB and 100 pages, generating up to 30 separate PDF files totaling up to 80 MB per batch. Need visual page previews or merging instead?',
-            links: [
-              { label: 'Extract PDF Pages', href: '/pdf-tools/extract-pdf-pages/' },
-              { label: 'Delete PDF Pages', href: '/pdf-tools/delete-pdf-pages/' },
-              { label: 'Merge PDFs', href: '/pdf-tools/merge-pdf/' },
-              { label: 'PDF Viewer', href: '/pdf-tools/pdf-viewer/' },
-            ],
-          },
-          {
-            icon: 'sliders',
-            title: 'Simple Range Syntax & Clear Validation',
-            body: 'Enter groups like 1–3; 6; 8–10 to create three files, or combine non-adjacent pages within one output using commas like 1, 4–6; 9. Helpful inline errors catch typos before exporting.',
-          },
-          {
-            icon: 'share',
-            title: 'Download Individual Parts or Share Privately',
-            body: 'Download each split PDF right away, or click Share privately on any output up to 10 MB to send an expiring link locked to one verified email address.',
-            links: [{ label: 'Shared files', href: '/shared-files/' }],
+            title: 'Preview each part before exporting',
+            body: 'Check the Outputs line for the file count and which pages go into each file. Count pages from the beginning of the PDF, including the cover sheet, even if the printed page numbers begin later.',
           },
         ],
-        howToHeading: 'How to Split a PDF for Free',
+        howToHeading: 'Split and save the parts',
         howToSteps: [
-          'Select or drag an unlocked PDF (up to 20 MB and 100 pages) into the blue dropzone.',
-          'Under Split by, pick Every page for individual pages or Custom ranges for grouped sections.',
-          'For custom groups, separate each output file with a semicolon (for example, 1–3; 6; 8–10) and use commas inside a group to combine pages.',
-          'Click Split PDF, then download the generated files individually or share eligible outputs privately.',
+          'Choose an unlocked PDF.',
+          'Choose a mode. Enter a group size, type ranges, or set breaks on the page previews as needed.',
+          'Check the Outputs preview, select Split PDF, then download the parts separately or as a ZIP.',
         ],
-        artworkVariant: 'pdf-pages',
-        faqsHeading: 'Split PDF FAQs',
+        faqsHeading: 'Split PDF',
         faqs: [
           {
-            question: 'How do custom page ranges work in Split PDF?',
-            answer: 'Use semicolons (;) to define separate output PDFs and hyphens or commas within each group. For instance, entering 1–3; 5, 7–9 produces two files: one with pages 1 through 3 and another combining pages 5, 7, 8, and 9.',
+            question: 'Why does Every page hit the file limit?',
+            answer: 'It creates one file per input page. For a PDF with more than 30 pages, choose Every N pages for larger groups or use Custom ranges in batches of up to 30 output groups.',
           },
           {
-            question: 'How many split files can I generate at once?',
-            answer: 'Each run can export as many as 30 separate PDF files totaling up to 80 MB across all downloads. If your PDF has more than 30 pages and you want every page separated, run it in custom range batches.',
+            question: 'Why is a custom range marked invalid?',
+            answer: 'Use numbers from 1 to the last page. Write ranges in ascending order, such as 3–6. Use a comma between pages in a group and a semicolon between groups.',
           },
           {
-            question: 'Does Split PDF upload my PDF to an external server?',
-            answer: 'No. Page selection and PDF rebuilding happen locally in your browser using pdf-lib, so source file bytes never leave your computer or mobile device.',
+            question: 'Why are visual break buttons missing?',
+            answer: 'Break after page is available for PDFs with 2–30 pages. For a longer PDF, enter the groups directly with Custom ranges.',
           },
           {
-            question: 'What is the difference between Split PDF and Extract PDF Pages?',
-            answer: 'Split PDF creates multiple output files at once—one per page or one per semicolon-separated range. Extract PDF Pages lets you preview pages visually with checkboxes and export all selected pages into a single new PDF.',
-          },
-          {
-            question: 'Will form fields, bookmarks, or signatures carry into split outputs?',
-            answer: 'Because each split PDF is assembled as a clean copy of the chosen pages, interactive forms, document outlines, and existing digital signatures are not guaranteed to transfer.',
+            question: 'How can I save several selected pages into one new PDF?',
+            answer: 'Enter those pages in one Custom ranges group using commas. Extract PDF Pages also lets you select pages visually.',
           },
           {
             question: 'Can I split a password-protected PDF?',
-            answer: 'Encrypted PDFs must be decrypted before splitting. Open the file in Unlock PDF first, save the unlocked document, and then split it here.',
+            answer: 'Open the file with Unlock PDF and enter its password. Choose the unlocked copy for splitting.',
+          },
+          {
+            question: 'What happens when I share a split part privately?',
+            answer: 'Splitting and downloading happen in your browser. Creating a private link uploads only the output you choose, up to 10 MB, for the verified recipient you specify.',
           },
         ],
-        relatedSlugs: ['extract-pdf-pages', 'delete-pdf-pages', 'merge-pdf', 'organize-pdf', 'compress-pdf', 'pdf-viewer'],
       },
     },
   },
