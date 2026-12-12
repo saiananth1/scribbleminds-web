@@ -28,6 +28,8 @@ test('crop-pdf-pages landing has distinct SEO metadata, crop-vs-redact compariso
   await expect(example.locator('pre').last()).toContainText('240 × 288 pt');
 
   await expect(page.getByText('Why doesn’t the dashed crop guide appear after I type a margin?')).toBeVisible();
+  await expect(page.locator('.features-section')).toContainText('nearest 0.1%');
+  await expect(page.locator('.faq-section')).toContainText('Delete PDF Pages when whole pages should be dropped instead');
 
   const app = await page.goto('/app/crop-pdf-pages/');
   expect(app?.status()).toBe(200);

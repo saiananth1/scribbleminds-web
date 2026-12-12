@@ -46,7 +46,7 @@ export default defineTool({
           {
             icon: 'crop',
             title: 'Percentages first, with a live guide',
-            body: 'Type decimal percentages for top, right, bottom, and left, or drag the dashed box and its handles. Arrow keys adjust a focused handle by 1% (Shift for 5%). The guide appears on a checked page with a margin above 0%, and preview zoom runs from 50% to 500%.',
+            body: 'Type decimal percentages for top, right, bottom, and left, or drag the dashed box and its handles — pointer drags land on the nearest 0.1%. Arrow keys adjust a focused handle by 1% (Shift for 5%). The guide appears on a checked page with a margin above 0%, and preview zoom runs from 50% to 500%.',
           },
           {
             icon: 'layers',
@@ -79,7 +79,7 @@ export default defineTool({
           },
           {
             question: 'Does cropping delete what is outside the frame?',
-            answer: 'Cropping sets a smaller CropBox. Text and images outside it remain in the file and can reappear when the box is reset. Use Redact PDF when content must be removed.',
+            answer: 'Cropping sets a smaller CropBox. Text and images outside it remain in the file and can reappear when the box is reset. Use Redact PDF when content must be removed, and Delete PDF Pages when whole pages should be dropped instead.',
           },
           {
             question: 'Can I crop one page differently from the others?',
