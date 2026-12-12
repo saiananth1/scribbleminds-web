@@ -17,10 +17,10 @@ export default defineTool({
     searchTerms: ['edit pdf', 'add text to pdf', 'add image to pdf', 'cover text in pdf', 'pdf editor'],
     processingNote: 'This tool processes files on your device.',
     limitations: [
-      'One unlocked PDF up to 10 MB and 100 pages, with up to 100 added items. Added images must be PNG or JPEG up to 5 MB each.',
+      'One unlocked PDF up to 10 MB and 100 pages, with up to 100 added items and a saved file up to 80 MB. Added images must be PNG or JPEG up to 5 MB each.',
       'The editor draws new content over the existing page and leaves its layout in place. To reword visible text, cover it with a white cover box and type the replacement on top.',
       'Cover boxes leave the original text in the file. Use Redact PDF to remove sensitive content.',
-      'Added text uses built-in Latin fonts from 8 to 72 points, up to 200 characters per text box. Some characters outside Latin text and common punctuation are unavailable.',
+      'Added text draws a single line up to 200 characters without automatic wrapping, in built-in Latin fonts from 8 to 72 points. Emoji and non-Latin scripts are rejected before saving — split multi-line notes into separate text boxes.',
     ],
     instructions: ['Choose an unlocked PDF up to 10 MB and 100 pages.', 'Pick text, cover, image, rectangle, or line, then select the preview to place it. To correct visible wording, cover it first and add the replacement text on top.', 'Drag or use the arrow keys to move each item, resize it with the handle or +/− keys, then save and download the edited PDF.'],
     marketing: {
@@ -82,7 +82,7 @@ export default defineTool({
         },
         {
           question: 'What can I add, and what are the limits?',
-          answer: 'Up to 100 items in total across the document: text boxes (Helvetica, Helvetica bold, Times or Typewriter, 8–72 pt, up to 200 characters, Latin letters and common punctuation), PNG or JPEG images up to 5 MB each, rectangles (outline or filled) and horizontal or vertical lines. The PDF itself must be unlocked, up to 10 MB and 100 pages.',
+          answer: 'Up to 100 items in total across the document: text boxes (Helvetica, Helvetica bold, Times or Typewriter, 8–72 pt, up to 200 characters on a single line without auto-wrap, Latin letters and common punctuation only — emoji and non-Latin scripts are rejected before saving), PNG or JPEG images up to 5 MB each, rectangles (outline or filled) and horizontal or vertical lines. The PDF itself must be unlocked, up to 10 MB and 100 pages, and the saved file up to 80 MB.',
         },
         {
           question: 'Can I edit a scanned PDF?',

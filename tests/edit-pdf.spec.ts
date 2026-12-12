@@ -276,6 +276,9 @@ test('public landing renders distinct SEO metadata, verified example, comparison
   await expect(comparison.getByRole('row', { name: /^Add a note/ })).toContainText('drawn on the page');
   await expect(comparison.getByRole('row', { name: /^Correct a word/ })).toContainText('can still be found');
   await expect(comparison.getByRole('row', { name: /^Remove wording/ })).toContainText('Cover boxes do not do this');
+  await expect(page.locator('.tool-limitations')).toContainText('saved file up to 80 MB');
+  await expect(page.locator('.tool-limitations')).toContainText('single line up to 200 characters');
+  await expect(page.locator('.tool-limitations')).toContainText('Emoji and non-Latin scripts are rejected');
 
   // Visible FAQs and structured data align 1:1 without ratings.
   const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);

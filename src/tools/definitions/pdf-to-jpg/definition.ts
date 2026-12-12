@@ -26,6 +26,7 @@ export default {
           rows: [
             ['Save a page with its text and layout', 'PDF to JPG', 'One rendered JPG per page. The text becomes pixels.'],
             ['Save a photo stored inside the PDF', 'Extract Images from PDF', 'Supported embedded JPEGs at their stored size.'],
+            ['Keep text and diagrams perfectly sharp', 'PDF to PNG', 'One lossless PNG per page on white. Larger files, no JPEG artifacts.'],
           ],
         },
         example: {
@@ -44,7 +45,7 @@ export default {
         howToHeading: 'Save selected pages as images',
         howToSteps: [
           'Choose an unlocked PDF up to 20 MB and 100 pages.',
-          'Enter page numbers or ranges, such as 1, 3–5. You can leave the field blank for a PDF of up to 30 pages.',
+          'Enter page numbers or ranges, such as 1, 3–5. You can leave the field blank for a PDF of up to 30 pages. Repeated pages are exported once, in the order you enter them.',
           'Select Convert to JPG, then download an individual image or all the results as a ZIP.',
         ],
         faqsHeading: 'PDF to JPG',

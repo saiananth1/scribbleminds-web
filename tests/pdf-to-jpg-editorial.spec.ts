@@ -32,6 +32,9 @@ test('pdf-to-jpg landing has distinct SEO metadata, page-image comparison, verif
   const comparison = page.locator('.tool-comparison table');
   await expect(comparison).toContainText('Extract Images from PDF');
   await expect(comparison).toContainText('at their stored size');
+  await expect(comparison).toContainText('PDF to PNG');
+  await expect(comparison).toContainText('no JPEG artifacts');
+  await expect(page.locator('.howto-steps')).toContainText('Repeated pages are exported once, in the order you enter them.');
 
   const example = page.locator('.tool-example');
   await expect(example).toContainText('slides-page-5.jpg');
