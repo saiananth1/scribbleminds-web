@@ -202,8 +202,10 @@ export async function processCalcExtras(
   if (slug === 'ratio-calculator') {
     const a = Math.max(0, num('a', 16));
     const b = Math.max(0, num('b', 9));
-    const g = gcd(Math.round(a * 10000), Math.round(b * 10000)) || 1;
-    const simplified = `${Math.round((a * 10000) / g) / 10000}:${Math.round((b * 10000) / g) / 10000}`;
+    const scaledA = Math.round(a * 10000);
+    const scaledB = Math.round(b * 10000);
+    const g = gcd(scaledA, scaledB) || 1;
+    const simplified = `${scaledA / g}:${scaledB / g}`;
     const target = num('scaleTo', 0);
     let scaled = '';
     if (target > 0 && a + b > 0) {

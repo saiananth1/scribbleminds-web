@@ -228,15 +228,15 @@ export function encodeQr(text: string): QrMatrix {
     for (let i = 0; i < 10; i += 1) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
     const formatBits = ((data << 10) | rem) ^ 0x5412;
     const bitAt = (i: number) => ((formatBits >>> i) & 1) === 1; // i: 0 = LSB
-    // Copy 1 (around top-left finder), MSB first along the path.
+    // Copy 1 (around top-left finder): bit 0 (LSB) at (8,0), increasing along the path.
     const pos1: [number, number][] = [
       [8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 7], [8, 8],
       [7, 8], [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8],
     ];
-    pos1.forEach(([x, y], idx) => { modules[y][x] = bitAt(14 - idx); });
-    // Copy 2 (split between top-right row and bottom-left column).
-    for (let i = 0; i < 8; i += 1) modules[8][size - 1 - i] = bitAt(14 - i);
-    for (let i = 0; i < 7; i += 1) modules[size - 7 + i][8] = bitAt(6 - i);
+    pos1.forEach(([x, y], idx) => { modules[y][x] = bitAt(idx); });
+    // Copy 2 (split between top-right row and bottom-left column), LSB first.
+    for (let i = 0; i < 8; i += 1) modules[8][size - 1 - i] = bitAt(i);
+    for (let i = 8; i < 15; i += 1) modules[size - 15 + i][8] = bitAt(i);
     modules[size - 8][8] = true; // dark module
   }
 

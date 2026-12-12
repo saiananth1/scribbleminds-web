@@ -47,6 +47,23 @@ function bufferChannels(buf: AudioBuffer): Float32Array[] {
   return Array.from({ length: buf.numberOfChannels }, (_, c) => new Float32Array(buf.getChannelData(c)));
 }
 
+async function resolveVideoDuration(video: HTMLVideoElement): Promise<number> {
+  if (Number.isFinite(video.duration)) return video.duration;
+  // MediaRecorder-produced WebMs report Infinity until a seek past the end
+  // forces the browser to compute the real duration (durationchange event).
+  return new Promise((resolve) => {
+    const done = () => {
+      video.removeEventListener('durationchange', onChange);
+      video.currentTime = 0;
+      resolve(Number.isFinite(video.duration) ? video.duration : 0);
+    };
+    const onChange = () => { if (Number.isFinite(video.duration)) done(); };
+    video.addEventListener('durationchange', onChange);
+    setTimeout(done, 3000);
+    try { video.currentTime = Number.MAX_SAFE_INTEGER; } catch { done(); }
+  });
+}
+
 function loadVideo(file: File): Promise<{ video: HTMLVideoElement; url: string }> {
   return new Promise((resolve, reject) => {
     const video = document.createElement('video');
@@ -54,7 +71,7 @@ function loadVideo(file: File): Promise<{ video: HTMLVideoElement; url: string }
     video.muted = true;
     video.playsInline = true;
     const url = URL.createObjectURL(file);
-    video.onloadeddata = () => resolve({ video, url });
+    video.onloadeddata = () => { void resolveVideoDuration(video).then(() => resolve({ video, url })); };
     video.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not decode this media file in the current browser.')); };
     video.src = url;
   });
@@ -217,6 +234,37 @@ export async function processMediaExtras(
   };
   const file = files[0];
   const stem = (file?.name.replace(/\.[^.]+$/, '') || 'media');
+
+  if (slug === 'gif-maker-media') {
+    if (!files.length) throw new Error('Choose two or more images to animate into a GIF.');
+    const width = Math.max(64, Math.min(640, Math.round(num('width', 360))));
+    const delayCs = Math.max(2, Math.min(300, Math.round(num('delayMs', 400) / 10)));
+    const bitmaps = await Promise.all(files.slice(0, 24).map((f) => createImageBitmap(f)));
+    try {
+      const ratio = bitmaps[0].height / Math.max(1, bitmaps[0].width);
+      const height = Math.max(32, Math.min(640, Math.round(width * ratio)));
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Canvas unavailable.');
+      const frames: Uint8ClampedArray[] = [];
+      for (const bmp of bitmaps) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(bmp, 0, 0, width, height);
+        frames.push(ctx.getImageData(0, 0, width, height).data);
+      }
+      const gif = encodeGif89a(frames, width, height, delayCs);
+      const blob = new Blob([gif], { type: 'image/gif' });
+      return {
+        meta: `Encoded ${frames.length}-frame GIF89a (${width} × ${height}, ${(blob.size / 1024).toFixed(1)} KB).`,
+        downloads: [{ filename: 'animated.gif', blob, previewKind: 'img' }],
+      };
+    } finally {
+      bitmaps.forEach((b) => b.close());
+    }
+  }
 
   if (slug === 'audio-inspector') {
     if (!file) throw new Error('Choose an audio or video file first.');

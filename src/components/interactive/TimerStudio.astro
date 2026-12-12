@@ -117,12 +117,12 @@ const slug = tool.slug;
       if (clock) clock.textContent = fmtMs(elapsed);
       raf = requestAnimationFrame(tickStopwatch);
     };
-    const tickCountdown = (endStamp) => {
+    const tickCountdown = (endStamp, useEpoch = false) => {
       if (!running) return;
-      remainingMs = endStamp - performance.now();
+      remainingMs = endStamp - (useEpoch ? Date.now() : performance.now());
       if (remainingMs <= 0) { finish(); return; }
       if (clock) clock.textContent = fmtDur(remainingMs);
-      raf = requestAnimationFrame(() => tickCountdown(endStamp));
+      raf = requestAnimationFrame(() => tickCountdown(endStamp, useEpoch));
     };
 
     const startBtn = root.querySelector('[data-action="start"]');
@@ -163,7 +163,7 @@ const slug = tool.slug;
         if (!Number.isFinite(endStamp) || endStamp <= Date.now()) { setStatus('That time is already past — choose a future time.'); return; }
         running = true;
         setStatus(`Counting down to ${new Date(endStamp).toLocaleString()}.`);
-        tickCountdown(endStamp);
+        tickCountdown(endStamp, true);
       } else if (slug === 'pomodoro-timer') {
         const focusMin = Math.max(1, Number(root.querySelector('[data-focus]')?.value || 25));
         const breakMin = Math.max(1, Number(root.querySelector('[data-break]')?.value || 5));

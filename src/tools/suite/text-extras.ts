@@ -104,6 +104,24 @@ export async function processTextExtras(
     return { meta: `Found ${matches.length} phone-number-like match(es).`, text: matches.join('\n') || '(No phone numbers found)' };
   }
 
+  if (slug === 'extract-mentions') {
+    const raw = input.match(/@[\p{L}\p{N}_][\p{L}\p{N}_.-]*/gu) ?? [];
+    const seen = new Set<string>();
+    const mentions: string[] = [];
+    for (const m of raw) {
+      const cleaned = m.replace(/\.+$/u, '');
+      const key = cleaned.toLowerCase();
+      if (cleaned.length > 1 && !seen.has(key)) {
+        seen.add(key);
+        mentions.push(cleaned);
+      }
+    }
+    return {
+      meta: `Found ${mentions.length} unique mention(s).`,
+      text: mentions.join('\n') || '(No @mentions found)',
+    };
+  }
+
   if (slug === 'repeated-phrase-finder') {
     const n = Math.max(2, Math.min(6, Math.round(Number(values.phraseSize) || 3)));
     const words = input.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? [];

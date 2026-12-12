@@ -483,12 +483,34 @@ export const processDevSuite: WorkbenchSuiteProcessor = async (slug, values, fil
 
   if (slug === 'chmod-calculator') {
     const raw = input.trim();
-    if (!/^[0-7]{3}$/.test(raw)) throw new Error('Enter a 3-digit octal mode like 755 or 644.');
     const rwx = (d: number) => `${d & 4 ? 'r' : '-'}${d & 2 ? 'w' : '-'}${d & 1 ? 'x' : '-'}`;
-    const [u, g, o] = raw.split('').map(Number);
+    let digits: number[];
+    let octalText: string;
+    if (/^[0-7]{3}$/.test(raw)) {
+      digits = raw.split('').map(Number);
+      octalText = raw;
+    } else if (/^[r-][w-][x-][r-][w-][x-][r-][w-][x-]$/.test(raw)) {
+      const triad = (s: string) => (s[0] === 'r' ? 4 : 0) + (s[1] === 'w' ? 2 : 0) + (s[2] === 'x' ? 1 : 0);
+      digits = [triad(raw.slice(0, 3)), triad(raw.slice(3, 6)), triad(raw.slice(6, 9))];
+      octalText = digits.join('');
+    } else if (/^([ugo]+=[rwx-]*(,\s*)?)+$/.test(raw.replace(/\s+/g, ''))) {
+      const acc = [0, 0, 0];
+      for (const clause of raw.replace(/\s+/g, '').split(',')) {
+        const m = /^([ugo]+)=([rwx-]*)$/.exec(clause);
+        if (!m) throw new Error('Enter a 3-digit octal mode like 755 or a 9-char symbolic string like rwxr-xr-x.');
+        const value = (m[2].includes('r') ? 4 : 0) + (m[2].includes('w') ? 2 : 0) + (m[2].includes('x') ? 1 : 0);
+        const targets = m[1] === 'a' ? [0, 1, 2] : [...m[1]].map((c) => (c === 'u' ? 0 : c === 'g' ? 1 : 2));
+        for (const idx of targets) acc[idx] = value;
+      }
+      digits = acc;
+      octalText = acc.join('');
+    } else {
+      throw new Error('Enter a 3-digit octal mode like 755 or a 9-char symbolic string like rwxr-xr-x.');
+    }
+    const [u, g, o] = digits;
     const sym = `${rwx(u)}${rwx(g)}${rwx(o)}`;
     return {
-      meta: `chmod ${raw} · ${sym}`,
+      meta: `chmod ${octalText} · ${sym}`,
       rows: [
         ['Scope', 'Octal', 'Symbolic', 'Permissions'],
         ['Owner (u)', String(u), rwx(u), `${u & 4 ? 'Read ' : ''}${u & 2 ? 'Write ' : ''}${u & 1 ? 'Execute' : ''}`.trim() || 'None'],
@@ -531,11 +553,13 @@ export const processDevSuite: WorkbenchSuiteProcessor = async (slug, values, fil
     const len = Math.max(4, Math.min(128, Number(values.length) || 21));
     const count = Math.max(1, Math.min(50, Number(values.count) || 5));
     const mode = String(values.alphabet || 'standard');
-    const alph = mode === 'alnum'
-      ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
-      : mode === 'lower'
-        ? 'abcdefghijklmnopqrstuvwxyz0123456789'
-        : 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
+    const alph = mode === 'hex'
+      ? '0123456789abcdef'
+      : mode === 'alnum' || mode === 'alphanumeric'
+        ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
+        : mode === 'lower'
+          ? 'abcdefghijklmnopqrstuvwxyz0123456789'
+          : 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
     const out = Array.from({ length: count }, () => {
       const rand = new Uint32Array(len);
       crypto.getRandomValues(rand);

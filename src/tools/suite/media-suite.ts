@@ -60,7 +60,21 @@ function loadVideoMetadata(file: File): Promise<{ video: HTMLVideoElement; url: 
     video.preload = 'metadata';
     video.muted = true;
     const url = URL.createObjectURL(file);
-    video.onloadeddata = () => resolve({ video, url });
+    video.onloadeddata = () => {
+      // MediaRecorder WebMs report Infinity duration until a seek past the
+      // end forces the browser to compute the real duration.
+      if (Number.isFinite(video.duration)) { resolve({ video, url }); return; }
+      const done = () => resolve({ video, url });
+      video.addEventListener('durationchange', function onChange() {
+        if (Number.isFinite(video.duration)) {
+          video.removeEventListener('durationchange', onChange);
+          video.currentTime = 0;
+          done();
+        }
+      });
+      setTimeout(done, 3000);
+      try { video.currentTime = Number.MAX_SAFE_INTEGER; } catch { done(); }
+    };
     video.onerror = () => {
       URL.revokeObjectURL(url);
       reject(new Error('Could not decode this media file in the current browser.'));
