@@ -279,6 +279,7 @@ test('public landing renders distinct SEO metadata, verified example, comparison
   await expect(page.locator('.tool-limitations')).toContainText('saved file up to 80 MB');
   await expect(page.locator('.tool-limitations')).toContainText('single line up to 200 characters');
   await expect(page.locator('.tool-limitations')).toContainText('Emoji and non-Latin scripts are rejected');
+  await expect(page.locator('.howto-steps')).toContainText('clicking the placed cover selects it instead of placing a new item');
 
   // Visible FAQs and structured data align 1:1 without ratings.
   const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);

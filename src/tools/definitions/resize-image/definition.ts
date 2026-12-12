@@ -17,7 +17,7 @@ export default defineTool({
       marketing: {
         subtitle: 'Set exact pixel dimensions, fit an image inside a size limit, or scale it by percentage. Every mode saves a PNG.',
         trustBullets: [
-          'One image up to 16 MiB and 12.5 megapixels',
+          'JPG, PNG, WebP, AVIF, GIF, TIFF, HEIC, BMP, or TGA — one image up to 16 MiB and 12.5 megapixels',
           'Fit, Exact, or Percentage (1%–400%) sizing modes',
           'PNG download with transparency kept and metadata removed',
         ],
@@ -86,7 +86,7 @@ export default defineTool({
           },
           {
             question: 'What output format and limits should I expect?',
-            answer: 'The download is always an 8-bit sRGB PNG named from your file, such as scene-resize.png, and transparency is preserved. The input must be at most 16 MiB. Both input and output have a 4,096 px limit per side and a 12.5 megapixel limit. Animated GIF and WebP inputs are limited to 48 frames and 12 million frame pixels and export the first displayed frame; multi-page TIFFs export the first page.',
+            answer: 'The download is always an 8-bit sRGB PNG named from your file, such as scene-resize.png, and transparency is preserved. The input must be at most 16 MiB. Both input and output have a 4,096 px limit per side and a 12.5 megapixel limit. Animated GIF and WebP inputs are limited to 48 frames and 12 million frame pixels and export the first displayed frame; multi-page TIFFs export the first page. Animated PNG (APNG) and AVIF/HEIC sequences are rejected rather than silently truncated to one frame, and SVG, PSD, CR2, DNG, and ICO files are not accepted here — convert those with their dedicated tools first.',
           },
           {
             question: 'Does Resize Image upload my photo or keep its metadata?',

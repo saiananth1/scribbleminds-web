@@ -66,7 +66,7 @@ export default defineTool({
       howToSteps: [
         'Choose one unlocked PDF up to 10 MB and 100 pages. Encrypted PDFs need an unlocked copy first.',
         'Pick Text box, Cover box, Image, Rectangle or Line. For an image, choose a PNG or JPEG up to 5 MB first; for text, type up to 200 characters.',
-        'Select the preview to place the item, or focus it and press Enter. To correct visible wording, place a cover box over it first, then add the replacement text box on top.',
+        'Select the preview to place the item, or focus it and press Enter. To correct visible wording, place a cover box over it first, then add the replacement text box on top — place the text on an open spot nearby first (clicking the placed cover selects it instead of placing a new item there), then drag or arrow-key it onto the cover.',
         'Drag items to move them, or use the arrow keys, the resize handle and +/−. Check Placed items, select Save PDF, and download the -edited PDF.',
       ],
       artworkVariant: 'pdf-pages',

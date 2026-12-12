@@ -46,6 +46,8 @@ test('resize-image landing has distinct SEO metadata, a fit-vs-fill comparison, 
   await expect(comparison).toContainText('60 × 60 px box gives 60 × 40 px');
   await expect(comparison).toContainText('Fill-and-crop (cover)');
   await expect(comparison).toContainText('crop to a square first');
+  await expect(page.locator('.tool-marketing-stack .trust-list')).toContainText('BMP, or TGA');
+  await expect(page.locator('.faq-section')).toContainText('Animated PNG (APNG) and AVIF/HEIC sequences are rejected');
 
   // The worked example input is replayed through the real controls.
   const example = page.locator('.tool-example');
