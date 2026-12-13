@@ -1,4 +1,5 @@
 ---
+import ToolFilter from '../../components/ToolFilter.astro';
 import Icon from '../../components/Icon.astro';
 import ToolCard from '../../components/ToolCard.astro';
 import SiteLayout from '../../layouts/SiteLayout.astro';
@@ -28,15 +29,28 @@ const path = categoryPath(category);
       <Icon name="chevron" size={12} />
       <span aria-current="page">{copy.title}</span>
     </nav>
-    <header class="catalog-heading">
-      <h1>{copy.title}</h1>
-      <p class="catalog-lead">{copy.description}</p>
+    <header class="catalog-heading category-heading">
+      <div>
+        <h1 class="display">{copy.title}</h1>
+        <p class="catalog-lead">{copy.description}</p>
+      </div>
+      {tools.length > 0 && (
+        <ToolFilter label="Search this category" count={tools.length} controls="category-grid" />
+      )}
     </header>
     {tools.length ? (
       <section class="catalog-section" aria-labelledby="category-tools">
-        <h2 id="category-tools">{text.homepage.popular}</h2>
-        <ul class="catalog-tool-grid">
-          {tools.map((tool) => <li><ToolCard tool={tool} showCategory={false} /></li>)}
+        <div class="results-heading">
+          <h2 id="category-tools" data-filter-heading>All tools</h2>
+          <p role="status" data-filter-status></p>
+        </div>
+        <p data-no-results hidden>{text.homepage.noResults}</p>
+        <ul class="catalog-tool-grid" id="category-grid">
+          {tools.map((tool) => (
+            <li data-keywords={tool.copy.en.searchTerms.join(' ')}>
+              <ToolCard tool={tool} showCategory={false} />
+            </li>
+          ))}
         </ul>
       </section>
     ) : (
@@ -44,6 +58,3 @@ const path = categoryPath(category);
     )}
   </div>
 </SiteLayout>
-<style>
-  .empty { margin-block-start: 24px; padding: 16px; background: var(--canvas-soft); text-align: center; }
-</style>

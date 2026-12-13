@@ -7,14 +7,14 @@ export default defineTool({
   copy: {
     en: {
       title: 'Pomodoro Timer',
-      description: 'Focus and break rounds (25/5/15) with sound.',
+      description: 'Time a focus session followed by a break. Start with 25 minutes of work and 5 minutes of rest.',
       searchTerms: ['pomodoro timer', 'pomodoro timer'],
-      processingNote: 'Runs 100% locally in your browser — zero bytes uploaded.',
-      limitations: ['Runs entirely in your browser tab. Camera, microphone, and screen access are only ever requested when you press the start button.'],
+      processingNote: 'Keep this tab open to hear the transition between work and rest.',
+      limitations: [],
       instructions: [
-        'Press the start button and grant any browser permission prompt.',
-        'Use the on-screen controls to work with the tool.',
-        'Your media and output never leave this device.',
+        'Enter the length of each period in minutes.',
+        'Select Start Timer to begin the focus period.',
+        'The break starts automatically after the first tone. Start another session when the break ends.',
       ],
     },
   },

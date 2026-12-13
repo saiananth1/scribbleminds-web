@@ -7,14 +7,14 @@ export default defineTool({
   copy: {
     en: {
       title: 'Webcam Photo',
-      description: 'Take photos with your camera, with a countdown.',
+      description: 'Take a photo with your camera and save it as a PNG.',
       searchTerms: ['webcam photo', 'webcam photo'],
-      processingNote: 'Runs 100% locally in your browser — zero bytes uploaded.',
-      limitations: ['Runs entirely in your browser tab. Camera, microphone, and screen access are only ever requested when you press the start button.'],
+      processingNote: 'Camera access is requested when you open the camera or take a photo.',
+      limitations: [],
       instructions: [
-        'Press the start button and grant any browser permission prompt.',
-        'Use the on-screen controls to work with the tool.',
-        'Your media and output never leave this device.',
+        'Use Open Camera to check the framing.',
+        'Choose an optional three- or five-second countdown and select Take Photo.',
+        'Download the PNG before taking another photo.',
       ],
     },
   },

@@ -47,7 +47,7 @@ function makeTool(spec: WorkbenchSpec): WorkbenchTool {
         searchTerms: spec.searchTerms,
         action: spec.action,
         processingNote: processingNoteByCategory[spec.category],
-        limitations: spec.limitations ?? ['Runs inside your browser tab memory with zero server uploads.'],
+        limitations: spec.limitations ?? [],
         instructions: spec.instructions,
         fields: spec.fieldCopy,
       },

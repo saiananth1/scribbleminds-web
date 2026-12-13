@@ -7,14 +7,14 @@ export default defineTool({
   copy: {
     en: {
       title: 'PDF Presentation',
-      description: 'PDF Presentation Mode — Full-screen slides with keyboard navigation.',
+      description: 'Present a PDF one page at a time using the keyboard or onscreen controls.',
       searchTerms: ['pdf presentation', 'pdf presentation'],
-      processingNote: 'Runs 100% locally in your browser — zero bytes uploaded.',
-      limitations: ['Runs entirely in your browser tab. Camera, microphone, and screen access are only ever requested when you press the start button.'],
+      processingNote: 'PDF pages render on your device.',
+      limitations: ['Presentations can contain up to 500 pages. Fullscreen availability depends on the browser.'],
       instructions: [
-        'Press the start button and grant any browser permission prompt.',
-        'Use the on-screen controls to work with the tool.',
-        'Your media and output never leave this device.',
+        'Choose a PDF and check the first slide.',
+        'Select Present Fullscreen. Use the arrow keys to move between slides.',
+        'Press Escape to return to the page.',
       ],
     },
   },

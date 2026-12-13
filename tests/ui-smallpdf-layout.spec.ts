@@ -349,16 +349,14 @@ test('tool pages render only this-tool sections and FAQ accordion + JSON-LD, wit
     const heading = page.getByRole('heading', { level: 1 });
     await expect(heading).toBeVisible();
     await expect(page.locator('.tool-marketing-stack .trust-list > li')).toHaveCount(3);
-    // Custom PDF workspaces keep the run panel after the marketing stack;
-    // browser tools dock it in the hidden second-screen workspace before marketing.
+    // Keep controls and validation beside the picker, before the reading section.
     const panelPosition = await page.evaluate(() => {
       const marketing = document.querySelector('.tool-marketing-stack');
       const panel = document.querySelector('.tool-workflow-panel, .pdf-drawer.tool-workflow-panel');
       if (!marketing || !panel) return 'missing';
       return (marketing.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 ? 'after' : 'before';
     });
-    const expectedPosition =
-      path === '/pdf-tools/merge-pdf/' ? 'after' : path === '/pdf-tools/pdf-converter/' ? 'missing' : 'before';
+    const expectedPosition = path === '/pdf-tools/pdf-converter/' ? 'missing' : 'before';
     expect(panelPosition).toBe(expectedPosition);
     const optionsBeforeMarketing = await page.evaluate(() => {
       const options = document.querySelector('.tool-hero-options');

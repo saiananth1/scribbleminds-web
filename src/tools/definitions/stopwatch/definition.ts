@@ -7,14 +7,14 @@ export default defineTool({
   copy: {
     en: {
       title: 'Stopwatch',
-      description: 'Precise stopwatch with lap times.',
+      description: 'Time an activity and record each lap to a tenth of a second.',
       searchTerms: ['stopwatch', 'stopwatch'],
-      processingNote: 'Runs 100% locally in your browser — zero bytes uploaded.',
-      limitations: ['Runs entirely in your browser tab. Camera, microphone, and screen access are only ever requested when you press the start button.'],
+      processingNote: 'Lap times stay in this tab until you reset or reload.',
+      limitations: [],
       instructions: [
-        'Press the start button and grant any browser permission prompt.',
-        'Use the on-screen controls to work with the tool.',
-        'Your media and output never leave this device.',
+        'Select Start, then Lap each time you reach a checkpoint.',
+        'Use Pause to stop timing and Start to continue.',
+        'Each lap shows total elapsed time. Reset clears the clock and the lap list.',
       ],
     },
   },

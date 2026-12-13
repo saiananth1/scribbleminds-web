@@ -7,14 +7,14 @@ export default defineTool({
   copy: {
     en: {
       title: 'Markdown Editor',
-      description: 'Markdown Editor running locally in your browser with zero uploads.',
+      description: 'Write Markdown with a live preview and save a Markdown or HTML file.',
       searchTerms: ['markdown editor', 'markdown editor'],
-      processingNote: 'Runs 100% locally in your browser — zero bytes uploaded.',
-      limitations: ['Runs entirely in your browser tab. Camera, microphone, and screen access are only ever requested when you press the start button.'],
+      processingNote: 'Download your draft before you close the tab.',
+      limitations: [],
       instructions: [
-        'Press the start button and grant any browser permission prompt.',
-        'Use the on-screen controls to work with the tool.',
-        'Your media and output never leave this device.',
+        'Edit the sample or use Clear to start a blank document.',
+        'Compare the source with the preview and check the word count.',
+        'Select Download Markdown for an editable .md file or Download HTML to save the formatted version.',
       ],
     },
   },

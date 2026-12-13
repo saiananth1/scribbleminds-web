@@ -7,14 +7,14 @@ export default defineTool({
   copy: {
     en: {
       title: 'CSS Playground',
-      description: 'Try CSS against live HTML.',
+      description: 'Style a sample of HTML and inspect the result as you change the CSS.',
       searchTerms: ['css playground', 'css playground'],
-      processingNote: 'Runs 100% locally in your browser — zero bytes uploaded.',
-      limitations: ['Runs entirely in your browser tab. Camera, microphone, and screen access are only ever requested when you press the start button.'],
+      processingNote: 'External images and fonts in your code may make network requests.',
+      limitations: [],
       instructions: [
-        'Press the start button and grant any browser permission prompt.',
-        'Use the on-screen controls to work with the tool.',
-        'Your media and output never leave this device.',
+        'Enter the markup in HTML and the matching selectors in CSS.',
+        'Adjust your rules and check the live preview.',
+        'Download HTML saves the styles and markup together.',
       ],
     },
   },

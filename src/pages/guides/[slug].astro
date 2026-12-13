@@ -2,6 +2,7 @@
 import Icon from '../../components/Icon.astro';
 import { guideArticles, type GuideArticle } from '../../data/guides';
 import SiteLayout from '../../layouts/SiteLayout.astro';
+import '../../styles/catalog-pages.css';
 
 export function getStaticPaths() {
   return guideArticles.map((article) => ({
@@ -16,7 +17,7 @@ interface Props {
 const { article } = Astro.props;
 ---
 <SiteLayout title={article.title} description={article.summary} path={`/guides/${article.slug}/`}>
-  <div class="container guide-article">
+  <div class="container catalog-page">
     <nav class="breadcrumbs" aria-label="Breadcrumb">
       <a href="/">Home</a>
       <Icon name="chevron" size={12} />
@@ -24,35 +25,78 @@ const { article } = Astro.props;
       <Icon name="chevron" size={12} />
       <span aria-current="page">{article.title}</span>
     </nav>
-    <article class="reading article-body">
-      <p class="eyebrow">{article.eyebrow} · {article.readTime}</p>
-      <h1 class="display">{article.title}</h1>
-      <p class="lead">{article.summary}</p>
-      {article.sections.map((section) => (
-        <section>
-          <h2>{section.heading}</h2>
-          {section.paragraphs.map((p) => <p>{p}</p>)}
-          {section.bullets && <ul>{section.bullets.map((b) => <li>{b}</li>)}</ul>}
-        </section>
-      ))}
+    <article>
+      <header class="catalog-heading">
+        <p class="guide-meta">
+          <span class="guide-topic">{article.eyebrow}</span>
+          <span class="read-time">{article.readTime}</span>
+        </p>
+        <h1 class="display">{article.title}</h1>
+        <p class="catalog-lead">{article.summary}</p>
+      </header>
+      <div class="reading article-body">
+        {article.sections.map((section) => (
+          <section>
+            <h2>{section.heading}</h2>
+            {section.paragraphs.map((p) => <p>{p}</p>)}
+            {section.bullets && <ul>{section.bullets.map((b) => <li>{b}</li>)}</ul>}
+          </section>
+        ))}
+      </div>
       <section class="tools-box" aria-labelledby="guide-tools-title">
         <h2 id="guide-tools-title">Tools for this task</h2>
         <div class="tool-links">
-          {article.relatedTools.map((tool) => <a class="button secondary" href={tool.href}>{tool.label}</a>)}
+          {article.relatedTools.map((tool) => (
+            <a href={tool.href}>{tool.label}<Icon name="arrow" size={20} /></a>
+          ))}
         </div>
       </section>
     </article>
   </div>
 </SiteLayout>
 <style>
-  .guide-article { padding-block: 16px 64px; }
-  .breadcrumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.875rem; }
-  .breadcrumbs a { display: inline-flex; align-items: center; min-block-size: var(--touch); }
-  .article-body { margin-block-start: 24px; display: grid; gap: 24px; }
-  .eyebrow { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; color: var(--primary); }
-  .lead { font-size: 1.125rem; color: var(--text); line-height: 1.55; }
-  section { display: grid; gap: 12px; }
-  section ul { padding-inline-start: 20px; display: grid; gap: 6px; }
-  .tools-box { padding: 24px; background: var(--hover); border: 1px solid var(--line); }
-  .tool-links { display: flex; flex-wrap: wrap; gap: 12px; }
+  article {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+    align-items: start;
+  }
+  .catalog-heading {
+    grid-column: 1 / -1;
+    padding-block-end: 32px;
+    border-block-end: 1px solid var(--line);
+  }
+  h1 { margin-block-start: 16px; max-inline-size: 30ch; }
+  .catalog-lead { max-inline-size: var(--reading); }
+  .article-body { display: grid; gap: 32px; line-height: 1.7; }
+  .article-body section { display: grid; gap: 16px; }
+  .article-body h2 { font-size: clamp(1.375rem, 2.1vw, 1.75rem); }
+  .article-body ul { padding-inline-start: 24px; display: grid; gap: 8px; }
+  .article-body li::marker { color: var(--primary); }
+  .tools-box {
+    --focus-color: var(--canvas);
+    background: var(--deep-blue);
+    padding: 24px;
+  }
+  .tools-box h2 { font-size: 1.25rem; color: var(--canvas); margin-block-end: 16px; }
+  .tool-links a {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: center;
+    min-block-size: var(--touch);
+    padding-block: 12px;
+    border-block-start: 1px solid var(--control);
+    color: var(--primary-tint);
+    transition: color var(--ease);
+  }
+  .tool-links a:is(:hover, :focus-visible) { color: var(--canvas); text-decoration-thickness: 2px; }
+  @media (min-width: 768px) {
+    article {
+      grid-template-columns: minmax(0, 2fr) minmax(15rem, 1fr);
+      column-gap: var(--section-gap);
+      max-inline-size: 72rem;
+    }
+    .article-body { font-size: 1.0625rem; }
+  }
 </style>

@@ -37,6 +37,9 @@ const config = {
       <legend class="visually-hidden">{text.limits}</legend>
       {inputs.map((group) => {
         const { label, choose, formats } = copy.files[group.id];
+        const size = fileSize(group.maxFileBytes, locale);
+        // Some PDF tools supply a complete sentence including the size and page cap.
+        const limits = formats.includes(size) ? formats : text.groupLimits(formats, group.minFiles, group.maxFiles, size);
         const hint = `file-${group.id}-hint`;
         const error = `file-${group.id}-error`;
         return (
@@ -48,11 +51,14 @@ const config = {
               </div>
               <div class="pick-actions">
                 <input type="file" data-file accept={group.accept.join(',')} multiple={group.maxFiles > 1} hidden />
-                <button id={`choose-${group.id}`} type="button" class="button hero-choose" data-choose aria-describedby={`${hint} ${error}`} disabled>{choose}</button>
+                <button id={`choose-${group.id}`} type="button" class="button hero-choose" data-choose aria-describedby={`${hint} ${error}`} disabled>
+                  <Icon name="upload" size={22} />
+                  {choose}
+                </button>
               </div>
               <span class="drag-hint">{text.drag}</span>
             </div>
-            <p id={hint} class="tool-hero-formats">{text.groupLimits(formats, group.minFiles, group.maxFiles, fileSize(group.maxFileBytes, locale))}</p>
+            <p id={hint} class="tool-hero-formats">{limits}</p>
             <p id={error} class="group-error" data-group-error aria-live="polite"></p>
             <div class="selection" data-selection hidden>
               <ul data-files></ul>
@@ -273,15 +279,14 @@ const config = {
   .converter-scope { font-size: 0.875rem; color: var(--text); }
   .converter-scope a { color: var(--primary); }
   .converter-margin { display: grid; gap: 4px; margin-block-start: 10px; font-weight: 500; }
-  .converter-margin select { min-height: var(--touch); border: 1px solid var(--control); padding: 6px 8px; }
   .results :global(.result-continue) { font-size: 0.875rem; color: var(--text); margin-block: 8px; }
   .results :global(.result-continue a) { color: var(--primary); }
   .workflow { min-inline-size: 0; overflow-x: clip; border: 0; background: transparent; }
   .noscript-note { padding: 16px; color: var(--error); }
   fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
   legend { color: var(--ink); font-weight: 500; padding: 0; margin-block-end: 8px; }
-  .hero-controls { display: grid; gap: 0; min-inline-size: 0; }
-  .total-hint { color: var(--muted); font-size: 0.875rem; margin-block-start: 8px; }
+  .hero-controls { display: grid; gap: 16px; min-inline-size: 0; }
+  .total-hint { grid-column: 1 / -1; color: var(--muted); font-size: 0.875rem; text-align: center; }
   .group-error:empty, .status:empty { margin: 0; }
   .group-error:not(:empty) {
     color: var(--error);
@@ -295,7 +300,7 @@ const config = {
   .selection li + li { margin-block-start: 4px; }
   .selection button { margin-block-start: 10px; }
   .selection :global(small), .results :global(small) { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .tool-workflow-panel { border: 1px solid var(--line-strong); background: var(--canvas); }
+  .converter-panel-actions .tool-workflow-panel { border: 0; margin-block-start: 12px; }
   .results :global(.result-image) {
     display: block;
     width: auto;
@@ -311,12 +316,12 @@ const config = {
   .stamp-extras { display: grid; gap: 8px; margin-block-start: 12px; }
   .stamp-counter { font-size: 0.875rem; color: var(--muted); font-variant-numeric: tabular-nums; margin: 0; }
   .stamp-note { font-size: 0.875rem; color: var(--text); margin: 0; }
-  .workspace-meta { padding: 20px; display: grid; gap: 16px; border-block-start: 1px solid var(--line); background: var(--canvas-softer); }
+  .workspace-meta { padding-block-start: 16px; display: grid; gap: 12px; border-block-start: 1px solid var(--line); }
   .local-note { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; color: var(--ink); font-weight: 500; }
-  .local-note svg { color: var(--primary); }
-  .limitations { padding-inline-start: 20px; color: var(--text); font-size: 0.9375rem; }
+  .local-note :global(svg) { color: var(--primary); }
+  .limitations { padding-inline-start: 20px; color: var(--text); font-size: 0.875rem; }
   .limitations li + li { margin-block-start: 4px; }
-  .action-row .button { width: 100%; min-block-size: 48px; }
+  .action-row .button { inline-size: 100%; min-block-size: 48px; }
   .split-assist { display: grid; gap: 8px; padding: 16px 20px; border-block-start: 1px solid var(--line); }
   .split-assist .hint { font-size: 0.875rem; color: var(--muted); margin: 0; }
   .split-break-list { display: flex; flex-wrap: wrap; gap: 8px; max-block-size: 12rem; overflow: auto; padding-block: 4px; }
@@ -459,18 +464,13 @@ const config = {
   .results :global(.compress-continue-name) { font-weight: 500; }
   .results :global(.compress-continue-chevron) { margin-inline-start: auto; color: var(--muted); font-size: 1.25rem; line-height: 1; }
   .results :global(.compress-continue-toggle) { min-block-size: var(--touch); justify-self: start; }
-  @media (min-width: 1024px) {
-    .tool-hero-options.with-preview:has(image-preview:not([hidden])) {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      gap: 24px;
-      align-items: start;
-    }
+  @container (min-width: 34rem) {
+    .tool-hero-options .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .settings-grid > :global(.field:only-child) { grid-column: 1 / -1; }
   }
   @media (min-width: 768px) {
-    .tool-hero-options { padding: 20px 24px; }
-    .workspace-meta { padding: 24px 32px; }
+    .hero-controls:has(.file-group + .file-group) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .selection { padding: 16px 32px; }
-    .action-row .button, .results :global(.result-actions), .results :global(.result-actions > .button) { inline-size: auto; }
-    .tool-hero-options .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .results :global(.result-actions), .results :global(.result-actions > .button) { inline-size: auto; }
   }
 </style>

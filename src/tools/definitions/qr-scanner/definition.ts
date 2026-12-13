@@ -7,14 +7,13 @@ export default defineTool({
   copy: {
     en: {
       title: 'QR Scanner',
-      description: 'QR Code Scanner — Read QR codes from images, screenshots or your camera.',
+      description: 'Read a QR code from a picture or scan it with your camera.',
       searchTerms: ['qr scanner', 'qr scanner'],
-      processingNote: 'Runs 100% locally in your browser — zero bytes uploaded.',
-      limitations: ['Runs entirely in your browser tab. Camera, microphone, and screen access are only ever requested when you press the start button.'],
+      processingNote: 'QR recognition runs in your browser. Only camera scanning asks for camera access.',
+      limitations: ['Both methods require a browser with QR support in BarcodeDetector.'],
       instructions: [
-        'Press the start button and grant any browser permission prompt.',
-        'Use the on-screen controls to work with the tool.',
-        'Your media and output never leave this device.',
+        'Select Decode QR image and choose a picture, or use Start Camera Scan and allow camera access.',
+        'Check the decoded text before copying the result or opening a link.',
       ],
     },
   },

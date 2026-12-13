@@ -126,19 +126,28 @@ export function conversionDefinition(from: InputFormat, to: OutputFormat) {
     height: { label: 'Height (px)', hint: 'Leave blank to keep the original height.' },
     ...(lossy ? { quality: { label: `${output} quality`, hint: qualityDefaultHint[to as 'jpg' | 'webp' | 'avif'] } } : {}),
   };
+  const requirements = [
+    { label: 'Input', value: inputNotes[from] },
+    { label: 'Output', value: outputNotes[to] },
+    ...(animatedInput ? [
+      { label: 'Animation', value: animation },
+      { label: 'Frame limit', value: frameNote },
+    ] : []),
+    { label: 'Resize', value: 'Set an optional width and height to resize before export. Leave both blank for the original size.' },
+    ...(lossy ? [{ label: 'Quality', value: qualityDefaultHint[to] }] : []),
+    { label: 'Dimensions', value: limitsNote },
+    { label: 'Metadata', value: colorNote },
+  ];
   return imageDefinition(`${from}-to-${to}`, {
     inputs: [from],
     title: `Convert ${source} to ${output}`,
     description: `Convert ${source} to ${output} on your device. Leave the size fields blank to keep the original display dimensions. ${outputNotes[to]}`,
-    limits: [inputNotes[from], outputNotes[to], ...(animatedInput ? [animation, frameNote] : []),
-      'Set an optional width and height to resize before export; blank keeps the original size.',
-      ...(lossy ? [`Set an optional ${output} quality from 1 to 100; blank keeps the default.`] : []),
-      limitsNote, colorNote],
+    limits: requirements.map(({ value }) => value),
     instructions: [`Choose a ${source} file.`, `Adjust the size and quality options, or leave them blank for the defaults.`, `Select Convert ${source} to ${output}.`, `Download the ${output} image.`],
     searchTerms: [`${source} to ${output}`, (from === 'dng' || from === 'cr2') ? 'camera raw photo converter' : 'image converter',
       from === 'jpg' || to === 'jpg' ? 'jpeg' : ''],
     fields,
     fieldLabels,
-    marketing: conversionMarketing(from, to),
+    marketing: { ...conversionMarketing(from, to), limitations: requirements },
   });
 }

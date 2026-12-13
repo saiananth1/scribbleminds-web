@@ -7,14 +7,13 @@ export default defineTool({
   copy: {
     en: {
       title: 'Countdown Timer',
-      description: 'Minutes-and-seconds timer with an alarm.',
+      description: 'Set a duration in minutes and seconds and hear a tone when time runs out.',
       searchTerms: ['timer', 'countdown timer'],
-      processingNote: 'Runs 100% locally in your browser — zero bytes uploaded.',
-      limitations: ['Runs entirely in your browser tab. Camera, microphone, and screen access are only ever requested when you press the start button.'],
+      processingNote: 'Keep this tab open and your sound on for the alarm.',
+      limitations: [],
       instructions: [
-        'Press the start button and grant any browser permission prompt.',
-        'Use the on-screen controls to work with the tool.',
-        'Your media and output never leave this device.',
+        'Enter the minutes and seconds you need.',
+        'Select Start Timer. Pause stops the countdown and Reset clears the clock.',
       ],
     },
   },

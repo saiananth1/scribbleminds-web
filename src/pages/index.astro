@@ -1,4 +1,5 @@
 ---
+import CatalogArtwork from '../components/CatalogArtwork.astro';
 import Icon from '../components/Icon.astro';
 import ToolCard from '../components/ToolCard.astro';
 import SiteLayout from '../layouts/SiteLayout.astro';
@@ -26,29 +27,36 @@ const searchIndex = tools.map((tool) => ({
   description: tool.copy.en.description,
   href: toolPath(tool, defaultLocale),
   category: categories[tool.category].title,
-  terms: [tool.copy.en.title, tool.copy.en.description, ...tool.copy.en.searchTerms, categories[tool.category].title].join(' '),
+  terms: tool.copy.en.searchTerms.join(' '),
 }));
 const searchIndexJson = JSON.stringify(searchIndex);
 ---
 <SiteLayout title={text.title} description={text.description} path="/">
   <div class="container catalog-page">
-    <header class="catalog-heading">
-      <h1>{text.heading}</h1>
-      <p class="catalog-lead">{text.description}</p>
-    </header>
-    <form class="catalog-search-wrap" role="search" data-catalog-search hidden>
-      <label for="catalog-search">{text.search}</label>
-      <div class="search-field">
-        <Icon name="search" size={22} />
-        <input id="catalog-search" type="search" placeholder={text.searchPlaceholder} autocomplete="off" />
+    <header class="catalog-heading catalog-hero">
+      <div>
+        <h1 class="display">{text.heading}</h1>
+        <p class="catalog-lead">{text.description}</p>
+        <form class="catalog-search-wrap" role="search" data-catalog-search hidden>
+          <div class="search-label">
+            <label for="catalog-search">{text.search}</label>
+            <span>{tools.length} tools</span>
+          </div>
+          <div class="search-field">
+            <Icon name="search" />
+            <input id="catalog-search" type="search" placeholder={text.searchPlaceholder} autocomplete="off" aria-controls="search-grid" />
+            <button type="reset" hidden>Clear</button>
+          </div>
+        </form>
       </div>
-    </form>
-    <section class="catalog-section" aria-labelledby="categories-title">
+      <CatalogArtwork />
+    </header>
+    <section class="catalog-section" aria-labelledby="categories-title" data-directories>
       <h2 id="categories-title">{text.directories}</h2>
       <div class="catalog-directories">
         {toolCategories.map((category) => (
           <a class="catalog-directory" href={categoryPath(category)}>
-            <span class="catalog-directory-icon"><Icon name={category} /></span>
+            <Icon name={category} />
             <div>
               <h3>{categories[category].title}</h3>
               <p>{categories[category].description}</p>
@@ -59,16 +67,19 @@ const searchIndexJson = JSON.stringify(searchIndex);
       </div>
     </section>
     <section class="catalog-section tool-results" aria-labelledby="search-results-title">
-      <h2 id="search-results-title" data-default-heading={text.popular} data-result-heading={text.results}>{text.popular}</h2>
-      <p role="status" class="visually-hidden" data-search-status data-locale={defaultLocale}></p>
+      <div class="results-heading">
+        <h2 id="search-results-title" data-default-heading={text.popular} data-result-heading={text.results}>{text.popular}</h2>
+        <p role="status" data-search-status data-locale={defaultLocale}></p>
+      </div>
       <p data-no-results hidden>{text.noResults}</p>
-      <ul class="catalog-tool-grid" aria-labelledby="search-results-title">
+      <ul class="catalog-tool-grid" id="search-grid" aria-labelledby="search-results-title">
         {featured.map((tool) => (
           <li>
             <ToolCard tool={tool} />
           </li>
         ))}
       </ul>
+      <button type="button" class="button secondary more-results" hidden>Show more tools</button>
     </section>
   </div>
 </SiteLayout>
@@ -82,53 +93,50 @@ const searchIndexJson = JSON.stringify(searchIndex);
   const status = document.querySelector<HTMLElement>('[data-search-status]')!;
   const empty = document.querySelector<HTMLElement>('[data-no-results]')!;
   const grid = document.querySelector<HTMLUListElement>('.catalog-tool-grid')!;
+  const directories = document.querySelector<HTMLElement>('[data-directories]')!;
+  const clear = form.querySelector<HTMLButtonElement>('button')!;
+  const more = document.querySelector<HTMLButtonElement>('.more-results')!;
   const locale = status.dataset.locale as Locale;
   const text = messages(locale).homepage;
   const normalize = (value: string) => value.toLocaleLowerCase(locale).normalize('NFKD').replace(/\p{M}+/gu, '');
   const index = JSON.parse(document.querySelector<HTMLScriptElement>('#catalog-search-index')!.textContent!) as
     { slug: string; title: string; description: string; href: string; category: string; terms: string }[];
-  const entries = index.map((entry) => ({ ...entry, search: normalize(entry.terms) }));
+  const entries = index.map((entry) => ({
+    ...entry,
+    search: normalize([entry.title, entry.description, entry.terms, entry.category].join(' ')),
+  }));
   const featuredNodes = [...grid.children];
-  const maxResults = 24;
+  const pageSize = 24;
   let currentMatches: typeof entries = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   function buildCard(entry: (typeof entries)[number]) {
-    const item = document.createElement('li');
-    const card = document.createElement('article');
-    card.className = 'tool-card';
-    const icon = document.createElement('img');
-    icon.src = `/icons/tools/${entry.slug}.svg`;
-    icon.alt = '';
-    icon.setAttribute('aria-hidden', 'true');
-    icon.width = 40;
-    icon.height = 40;
+    // Reuse the server-rendered card so search and curated results stay in sync.
+    const item = featuredNodes[0].cloneNode(true) as HTMLLIElement;
+    const icon = item.querySelector('img')!;
     icon.loading = 'lazy';
-    icon.decoding = 'async';
-    icon.className = 'tool-glyph file-icon';
-    const body = document.createElement('div');
-    const category = document.createElement('p');
-    category.textContent = entry.category;
-    const title = document.createElement('h3');
-    const link = document.createElement('a');
+    icon.src = `/icons/tools/${entry.slug}.svg`;
+    item.querySelector('.tool-category')!.textContent = entry.category;
+    const link = item.querySelector('a')!;
     link.href = entry.href;
     link.textContent = entry.title;
-    title.append(link);
-    const description = document.createElement('p');
-    description.className = 'description';
-    description.textContent = entry.description;
-    body.append(category, title, description);
-    const arrow = document.createElement('span');
-    arrow.className = 'arrow';
-    arrow.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" /></svg>';
-    card.append(icon, body, arrow);
-    item.append(card);
+    item.querySelector('.description')!.textContent = entry.description;
     return item;
+  }
+
+  function showPage() {
+    const start = grid.childElementCount;
+    grid.append(...currentMatches.slice(start, start + pageSize).map(buildCard));
+    more.hidden = grid.childElementCount >= currentMatches.length;
+    if (start) grid.children[start].querySelector('a')!.focus();
   }
 
   function filter() {
     const terms = normalize(input.value).match(/[\p{L}\p{N}]+/gu) ?? [];
+    clear.hidden = !input.value;
+    directories.hidden = terms.length > 0;
     if (!terms.length) {
+      more.hidden = true;
       currentMatches = [];
       heading.textContent = heading.dataset.defaultHeading!;
       status.textContent = '';
@@ -140,15 +148,25 @@ const searchIndexJson = JSON.stringify(searchIndex);
     heading.textContent = heading.dataset.resultHeading!;
     status.textContent = text.matchCount(currentMatches.length);
     empty.hidden = currentMatches.length > 0;
-    grid.replaceChildren(...currentMatches.slice(0, maxResults).map(buildCard));
+    grid.replaceChildren();
+    showPage();
   }
 
+  more.addEventListener('click', showPage);
+  form.addEventListener('reset', (event) => {
+    event.preventDefault();
+    input.value = '';
+    input.focus();
+    clearTimeout(timer);
+    filter();
+  });
   input.addEventListener('input', () => {
     clearTimeout(timer);
     timer = setTimeout(filter, 120);
   });
   form.addEventListener('submit', (event) => {
     event.preventDefault();
+    clearTimeout(timer);
     filter();
     if (currentMatches[0]) window.location.href = currentMatches[0].href;
   });

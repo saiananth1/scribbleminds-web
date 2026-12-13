@@ -7,14 +7,14 @@ export default defineTool({
   copy: {
     en: {
       title: 'Screen Recorder',
-      description: 'Record your screen, a window or a tab, with mic and system audio.',
+      description: 'Record a browser tab, a window or your screen and download the video.',
       searchTerms: ['screen recorder', 'screen recorder'],
-      processingNote: 'Runs 100% locally in your browser — zero bytes uploaded.',
-      limitations: ['Runs entirely in your browser tab. Camera, microphone, and screen access are only ever requested when you press the start button.'],
+      processingNote: 'Only the source you select in the browser prompt is captured.',
+      limitations: [],
       instructions: [
-        'Press the start button and grant any browser permission prompt.',
-        'Use the on-screen controls to work with the tool.',
-        'Your media and output never leave this device.',
+        'Choose Start Recording and select the screen, tab or window.',
+        'Include audio if the browser offers it for your selected source.',
+        'Select Stop, review the recording and download it.',
       ],
     },
   },

@@ -10,23 +10,11 @@ body:is(.tool-workspace-active, .app-shell):not(.app-empty) .tool-hero-shell .he
   background: transparent;
   padding: 0;
 }
-[data-generic-workspace] .tool-workflow-panel {
-  border: 0;
-  background: transparent;
-}
-[data-generic-workspace] .workspace-meta {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  gap: 12px;
-}
-[data-generic-workspace] .results:not([hidden]) {
-  margin-block-start: 16px;
-}
 
 .converter-workspace {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   min-inline-size: 0;
 }
@@ -58,13 +46,13 @@ body.tool-workspace-active .converter-workspace {
   background: var(--canvas-soft);
   border-block-end: 1px solid var(--line);
   min-block-size: calc(100dvh - 64px);
-  padding: 24px var(--gutter) 40px;
+  padding: var(--gutter) var(--gutter) 40px;
+  align-content: start;
 }
 
 /* App screen empty state after clicking Reset or on /app/<tool>/: stay inside the app shell with a clean upload canvas. */
 body.tool-workspace-active.app-empty :is(.workflow, .pdf-workspace) {
-  min-block-size: calc(100dvh - 64px);
-  padding: 24px var(--gutter) 32px;
+  padding: var(--gutter);
   background: var(--canvas);
   display: grid;
   align-content: start;
@@ -72,7 +60,7 @@ body.tool-workspace-active.app-empty :is(.workflow, .pdf-workspace) {
 
 body.tool-workspace-active.app-empty :is(.workflow form, .workflow .hero-controls, .pdf-workspace > .hero-controls) {
   display: grid;
-  min-block-size: 100%;
+  min-inline-size: 0;
   margin: 0;
 }
 
@@ -99,71 +87,19 @@ body.tool-workspace-active:not(.app-empty) .pdf-drawer {
   margin-block-end: 16px;
 }
 
-body.tool-workspace-active.app-empty .file-group {
-  display: grid;
-  align-content: center;
-  min-block-size: calc(100dvh - 120px);
-  margin: 0;
-  padding: 40px 24px;
-  background: var(--hover);
-  border: 1px solid var(--line-strong);
-  transition: background-color var(--ease), border-color var(--ease);
-}
-
-body.tool-workspace-active.app-empty .file-group:has(.tool-hero-drop[data-over]) {
-  background: var(--primary-tint);
-  border-color: var(--primary);
-}
-
 body.tool-workspace-active.app-empty .tool-hero-drop {
-  min-block-size: 220px;
-  padding: 32px 24px 12px;
-  background: transparent;
-  color: var(--deep-blue);
-  border: 0;
-  outline: none;
+  min-block-size: clamp(18rem, calc(100svh - 12rem), 40rem);
 }
 
-body.tool-workspace-active.app-empty .tool-hero-drop[data-over] {
-  background: transparent;
-}
-
-body.tool-workspace-active.app-empty .tool-hero-drop .hero-drop-icon {
-  color: var(--deep-blue);
-}
-
-body.tool-workspace-active.app-empty .tool-hero-drop .hero-choose {
-  background: var(--primary);
-  color: var(--canvas);
-  border-color: var(--primary);
-  text-transform: none;
-  letter-spacing: 0;
-}
-
-body.tool-workspace-active.app-empty .tool-hero-drop .hero-choose:hover {
-  background: var(--primary-pressed);
-  border-color: var(--primary-pressed);
-  color: var(--canvas);
-}
-
-body.tool-workspace-active.app-empty .tool-hero-drop .drag-hint {
-  display: block;
-  color: var(--text);
-}
-
-body.tool-workspace-active.app-empty .tool-hero-formats {
-  background: transparent;
-  border: 0;
-  margin-block-start: 0;
-  padding: 0 24px 36px;
-  color: var(--muted);
+body.tool-workspace-active.app-empty .hero-controls:has(.file-group + .file-group) .tool-hero-drop {
+  min-block-size: clamp(14rem, 38svh, 28rem);
 }
 
 .converter-workspace-grid {
   display: grid;
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
   align-items: start;
-  min-block-size: min(68vh, 40rem);
 }
 
 .converter-preview {
@@ -171,10 +107,11 @@ body.tool-workspace-active.app-empty .tool-hero-formats {
   gap: 12px;
   align-content: start;
   justify-items: center;
-  padding: 24px 16px;
-  background: var(--canvas-soft);
-  border: 1px solid var(--line);
-  min-block-size: 320px;
+  min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 12px;
+  background: color-mix(in srgb, var(--hover) 60%, var(--canvas-soft));
+  border: 1px solid var(--line-strong);
 }
 
 .converter-preview-stage {
@@ -184,25 +121,29 @@ body.tool-workspace-active.app-empty .tool-hero-formats {
   justify-items: stretch;
   inline-size: 100%;
   min-block-size: 240px;
-  max-block-size: min(74vh, 48rem);
+  max-block-size: clamp(240px, 45svh, 30rem);
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
   overflow: auto;
 }
 
 .preview-toolbar {
   position: sticky;
-  top: 0;
+  inset: 0 auto auto 0;
   z-index: 2;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 8px 12px;
+  gap: 4px 12px;
+  padding: 8px;
   background: var(--canvas);
   border: 1px solid var(--line);
 }
 
 .preview-zoom {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
@@ -249,8 +190,9 @@ body.tool-workspace-active.app-empty .tool-hero-formats {
 .preview-pages {
   display: grid;
   gap: 16px;
-  justify-items: center;
+  justify-items: safe center;
   inline-size: 100%;
+  min-inline-size: 0;
   padding: 4px;
 }
 
@@ -318,19 +260,29 @@ body.tool-workspace-active.app-empty .tool-hero-formats {
 .converter-panel {
   position: relative;
   display: grid;
+  min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: 16px;
-  padding: 20px;
+  padding: clamp(16px, 2vw, 24px);
   background: var(--canvas);
   border: 1px solid var(--line-strong);
   align-content: start;
 }
 
+.converter-panel .tool-hero-options { container-type: inline-size; }
+
 .converter-panel h3 {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 1.0625rem;
-  font-weight: 600;
+  padding-block-end: 16px;
+  border-block-end: 1px solid var(--line);
+  font-size: 1.25rem;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  font-weight: 500;
+  color: var(--deep-blue);
 }
 
 .converter-panel h3 svg {
@@ -345,9 +297,12 @@ body.tool-workspace-active.app-empty .tool-hero-formats {
   margin: 0;
 }
 
+.converter-tiles + .converter-tiles, .converter-panel-note { margin-block-start: 16px; }
+
 .converter-tile {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  inline-size: 100%;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   min-block-size: 56px;
@@ -404,10 +359,12 @@ body.tool-workspace-active.app-empty .tool-hero-formats {
 
 .converter-panel-actions {
   display: grid;
-  gap: 12px;
-  margin-block-start: 8px;
-  padding-block-start: 16px;
-  border-block-start: 1px solid var(--line);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.converter-panel-actions > :is(.status:not(:empty), .form-error[data-visible], .results, .tool-workflow-panel),
+.converter-panel-actions > .local-note + .button {
+  margin-block-start: 12px;
 }
 
 .converter-panel-actions .button {
@@ -416,7 +373,7 @@ body.tool-workspace-active.app-empty .tool-hero-formats {
 }
 
 .converter-panel .local-note {
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
 }
 
 .converter-panel .status:not(:empty) {
@@ -426,12 +383,15 @@ body.tool-workspace-active.app-empty .tool-hero-formats {
 
 @media (min-width: 900px) {
   .converter-workspace-grid {
-    grid-template-columns: minmax(0, 1.25fr) minmax(18rem, 0.75fr);
+    min-block-size: min(72svh, 44rem);
+    grid-template-columns: minmax(0, 1fr) clamp(22rem, 35vw, 34rem);
     gap: 0;
     border: 1px solid var(--line-strong);
   }
 
+  .converter-preview-stage { max-block-size: min(74svh, 48rem); }
   .converter-preview {
+    padding: 20px;
     border: 0;
     border-inline-end: 1px solid var(--line);
     min-block-size: 100%;
@@ -446,6 +406,7 @@ body.tool-workspace-active.app-empty .tool-hero-formats {
 /* App Studio & Grid Workspaces (Smallpdf-style post-upload experience on /app/*) */
 body.tool-workspace-active:not(.app-empty) [data-app-mode='true'] .pdf-drawer {
   padding: 0;
+  margin: 0;
   min-block-size: calc(100dvh - 64px);
   background: var(--canvas-soft);
   border: 0;
@@ -531,6 +492,7 @@ body.tool-workspace-active:not(.app-empty) [data-app-mode='true'] .pdf-drawer {
 
 .pdf-crop-studio {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0;
   min-block-size: calc(100dvh - 64px);
 }
@@ -547,7 +509,7 @@ body.tool-workspace-active:not(.app-empty) [data-app-mode='true'] .pdf-drawer {
 .pdf-thumb-selects {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
 }
 
 .pdf-thumb-selects .button {
@@ -555,16 +517,18 @@ body.tool-workspace-active:not(.app-empty) [data-app-mode='true'] .pdf-drawer {
   font-size: 0.75rem;
 }
 
-.pdf-thumb-rail {
-  max-block-size: 16rem;
+.pdf-studio-thumbs .pdf-thumb-rail {
+  max-block-size: none;
+  overflow: visible;
   display: grid;
   gap: 10px;
   background: transparent;
   border: 0;
 }
 
-.pdf-thumb-rail > li {
+.pdf-list.pdf-thumb-rail > li {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding: 8px;
   background: var(--canvas);
@@ -609,8 +573,9 @@ body.tool-workspace-active:not(.app-empty) [data-app-mode='true'] .pdf-drawer {
   display: block;
 }
 
-.pdf-studio-canvas {
+.pdf-preview.pdf-studio-canvas {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto auto;
   gap: 10px;
   padding: 16px;
@@ -626,10 +591,12 @@ body.tool-workspace-active:not(.app-empty) [data-app-mode='true'] .pdf-drawer {
   place-items: safe center;
 }
 
-.pdf-floating-toolbar {
+.pdf-toolbar.pdf-floating-toolbar {
   justify-self: center;
+  justify-content: center;
   display: inline-flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  max-inline-size: 100%;
   align-items: center;
   gap: 8px;
   background: var(--canvas);
@@ -639,8 +606,8 @@ body.tool-workspace-active:not(.app-empty) [data-app-mode='true'] .pdf-drawer {
 }
 
 .pdf-floating-toolbar .pdf-actions {
-  flex-wrap: nowrap;
-  gap: 4px;
+  justify-content: center;
+  gap: 8px;
 }
 
 .pdf-floating-icon {
@@ -667,7 +634,8 @@ body.tool-workspace-active:not(.app-empty) [data-app-mode='true'] .pdf-drawer {
 
 .pdf-floating-page input {
   width: 3.25rem;
-  min-height: 36px;
+  min-height: var(--touch);
+  font-size: 1rem;
   padding: 2px 6px;
   text-align: center;
 }
@@ -703,8 +671,8 @@ body.tool-workspace-active:not(.app-empty) [data-app-mode='true'] .pdf-drawer {
 }
 
 .pdf-studio-head h2 {
-  font-size: 1.0625rem;
-  font-weight: 700;
+  font-size: 1.25rem;
+  font-weight: 500;
 }
 
 .pdf-crop-controls {
@@ -720,7 +688,7 @@ body.tool-workspace-active:not(.app-empty) [data-app-mode='true'] .pdf-drawer {
   gap: 8px;
 }
 
-.pdf-crop-scope legend {
+.pdf-studio-sidebar .pdf-crop-scope legend {
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.05em;
@@ -795,12 +763,12 @@ body.tool-workspace-active:not(.app-empty) [data-app-mode='true'] .pdf-drawer {
   border-block-end: 1px solid var(--line-strong);
 }
 
-.pdf-paper-inline {
+.pdf-studio-toolbar .pdf-paper-inline {
   display: inline-flex;
-  flex-direction: row;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  max-width: none;
+  max-width: 100%;
   font-weight: 500;
 }
 
@@ -818,7 +786,7 @@ body.tool-workspace-active:not(.app-empty) [data-app-mode='true'] .pdf-drawer {
 
 [data-app-mode='true'] .pdf-thumb-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(176px, 210px));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
   gap: 16px;
   max-block-size: none;
   overflow: visible;
@@ -827,15 +795,29 @@ body.tool-workspace-active:not(.app-empty) [data-app-mode='true'] .pdf-drawer {
   padding: 0;
 }
 
-.pdf-thumb-grid > li {
+.pdf-list.pdf-thumb-grid > li {
+  position: relative;
   display: grid;
-  grid-template-rows: auto auto 1fr;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
   align-content: start;
   gap: 8px;
   padding: 12px;
   background: var(--canvas);
   border: 1px solid var(--line-strong);
   border-block-start-width: 1px !important;
+}
+
+.pdf-thumb-grid [data-grip] {
+  position: absolute;
+  inset: 16px auto auto 16px;
+  padding: 2px 8px;
+  color: var(--deep-blue);
+  background: var(--canvas);
+  font-size: 1.25rem;
+  cursor: grab;
 }
 
 .pdf-thumb-grid > li .pdf-card-thumb {
@@ -864,14 +846,14 @@ body.tool-workspace-active:not(.app-empty) [data-app-mode='true'] .pdf-drawer {
 .pdf-thumb-grid > li .pdf-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
   margin-block-start: auto;
 }
 
 .pdf-thumb-grid > li .pdf-actions .button {
   flex: 1 1 auto;
-  padding: 6px 10px;
-  font-size: 0.75rem;
+  padding: 6px 8px;
+  font-size: 0.8125rem;
 }
 
 .pdf-add-card-item {
@@ -884,9 +866,10 @@ body.tool-workspace-active:not(.app-empty) [data-app-mode='true'] .pdf-drawer {
   display: grid;
   place-items: center;
   inline-size: 100%;
-  min-block-size: 260px;
+  min-block-size: 200px;
+  aspect-ratio: 3 / 4;
   padding: 20px;
-  border: 2px dashed var(--primary);
+  border: 1px dashed var(--primary);
   border-radius: 0;
   background: var(--hover);
   color: var(--primary);
@@ -968,10 +951,40 @@ body.tool-workspace-active:not(.app-empty) [data-app-mode='true'] .pdf-drawer {
   }
 }
 
+@media (max-width: 767px) {
+  .pdf-studio-toolbar > .pdf-actions { inline-size: 100%; }
+  .pdf-studio-toolbar .button { flex: 1 1 auto; }
+  .pdf-studio-toolbar .pdf-paper-inline {
+    inline-size: 100%;
+    justify-content: space-between;
+    font-size: 0.875rem;
+  }
+  .pdf-paper-inline select { font-size: 1rem; }
+}
+
+@media (max-width: 1023px) {
+  /* Keep the sheet fit calculation independent of the rendered page height. */
+  .pdf-studio-canvas .pdf-stage { block-size: clamp(260px, 48svh, 32rem); }
+  .pdf-studio-thumbs { min-inline-size: 0; gap: 8px; }
+  .pdf-studio-thumbs .pdf-thumb-rail {
+    grid-auto-flow: column;
+    grid-auto-columns: 8rem;
+    overflow-x: auto;
+    padding-block: 4px;
+  }
+  .pdf-thumb-rail .pdf-thumb-button { min-block-size: 72px; }
+  .pdf-thumb-rail .pdf-thumb-button canvas { max-block-size: 72px; }
+  .pdf-list.pdf-thumb-rail > li { gap: 0; font-size: 0.875rem; padding: 6px; }
+}
+
+@media (max-width: 519px), (min-width: 1024px) and (max-width: 1099px) {
+  .pdf-floating-divider { display: none; }
+}
+
 @media (min-width: 1024px) {
   .pdf-crop-studio {
     grid-template-columns: 176px minmax(0, 1fr) 304px;
-    block-size: calc(100dvh - 76px);
+    block-size: calc(100dvh - 65px);
     min-block-size: 520px;
   }
 
@@ -981,10 +994,6 @@ body.tool-workspace-active:not(.app-empty) [data-app-mode='true'] .pdf-drawer {
     block-size: 100%;
     max-block-size: none;
     overflow-y: auto;
-  }
-
-  .pdf-thumb-rail {
-    max-block-size: none;
   }
 
   .pdf-studio-canvas {

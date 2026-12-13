@@ -2,26 +2,45 @@
 import type { ArtworkVariant } from '../tools/types';
 
 interface Props {
-  variant?: ArtworkVariant;
+  variant: ArtworkVariant;
+  slug: string;
 }
-const { variant = 'convert-pdf' } = Astro.props;
+const { variant, slug } = Astro.props;
+const labels: Record<string, string> = {
+  scan: 'Scan', pdfa: 'PDF/A', webp: 'WebP', images: 'IMG', word: 'Word', powerpoint: 'PPT', excel: 'XLS',
+};
+const [source, destination] = slug.split('-to-');
+const formats = destination
+  ? [source, destination].map((key) => labels[key] ?? key.toUpperCase())
+  : slug === 'extract-pdf-images' ? ['PDF', 'JPG'] : ['File', 'PDF'];
 ---
 <div class="howto-art" data-variant={variant} aria-hidden="true">
-  {variant === 'convert-pdf' && (
-    <div class="scene convert">
-      <div class="doc-card source">
-        <span class="badge blue">PDF</span>
-        <i></i><i></i><i></i><i></i>
-      </div>
-      <div class="connector">
-        <span class="arrow-line"></span>
-      </div>
-      <div class="stack">
-        <div class="mini-card back-a"><span>PNG</span></div>
-        <div class="mini-card back-b"><span>JPG</span></div>
-        <div class="mini-card front"><span>DOC</span><i></i><i></i></div>
-      </div>
-    </div>
+  {(variant === 'convert-pdf' || variant === 'image-convert') && (
+    <svg class="conversion-art" viewBox="0 0 440 228" fill="none" aria-hidden="true">
+      {formats.map((format, index) => (
+        <g transform={index === 0 ? 'translate(18 20)' : 'translate(270 20)'}>
+          <path d="M0 0H120L152 32V188H0Z" fill="var(--canvas)" stroke="currentColor" stroke-width="2"/>
+          <path d="M120 0V32H152" fill="var(--primary-tint)" stroke="currentColor" stroke-width="2"/>
+          <rect x="-10" y="26" width="76" height="32" fill={index ? 'var(--primary)' : 'var(--deep-blue)'} />
+          <text x="28" y="48" fill="var(--canvas)" font-size="17" font-weight="650" text-anchor="middle">{format}</text>
+          {variant === 'image-convert' ? (
+            <g transform="translate(14 78)">
+              <path fill="var(--primary-tint)" d="M0 0h124v94H0z"/>
+              <circle cx="88" cy="27" r="16" fill="var(--accent-pink)"/>
+              <path fill="var(--cyan)" d="M0 66 26 36 50 62 75 42 124 83V94H0Z"/>
+              <path fill="var(--primary)" d="M0 78 34 46 80 94H0Z"/>
+              <path fill="var(--deep-blue)" d="M24 94 68 58 87 70 124 37V94Z"/>
+            </g>
+          ) : (
+            <g transform="translate(18 80)">
+              <path stroke="var(--primary)" stroke-width="7" d="M0 0H64"/>
+              <path stroke="var(--control)" stroke-width="3" d="M0 22H116M0 38H104M0 54H116M0 70H88"/>
+            </g>
+          )}
+        </g>
+      ))}
+      <path d="M191 114H247M229 96L247 114 229 132" stroke="var(--primary)" stroke-width="3"/>
+    </svg>
   )}
   {variant === 'pdf-pages' && (
     <div class="scene pages">
@@ -70,19 +89,6 @@ const { variant = 'convert-pdf' } = Astro.props;
       </div>
     </div>
   )}
-  {variant === 'image-convert' && (
-    <div class="scene img-convert">
-      <div class="pic-card left">
-        <span class="badge navy">RAW</span>
-        <div class="sky"><i class="orb"></i><i class="peak"></i></div>
-      </div>
-      <span class="arrow-line"></span>
-      <div class="pic-card right">
-        <span class="badge blue">JPG</span>
-        <div class="sky alt"><i class="orb alt"></i><i class="peak alt"></i></div>
-      </div>
-    </div>
-  )}
   {variant === 'image-edit' && (
     <div class="scene img-edit">
       <div class="pic-card framed">
@@ -101,9 +107,9 @@ const { variant = 'convert-pdf' } = Astro.props;
     min-block-size: 240px;
     padding: 24px 16px;
     background: var(--hover);
-    background-image: radial-gradient(circle, var(--line-strong) 1px, transparent 1px);
-    background-size: 20px 20px;
+    color: var(--deep-blue);
   }
+  .conversion-art { inline-size: min(90%, 24rem); block-size: auto; }
   .scene { display: flex; align-items: center; justify-content: center; gap: 16px; position: relative; max-inline-size: 100%; }
   @media (max-width: 420px) { .scene { transform: scale(0.8); } }
   .doc-card {
@@ -121,7 +127,7 @@ const { variant = 'convert-pdf' } = Astro.props;
   .doc-card.wide { inline-size: 168px; min-block-size: 176px; }
   .doc-card.big { inline-size: 108px; min-block-size: 148px; }
   .doc-card.compact { inline-size: 86px; min-block-size: 112px; background: var(--primary-tint); }
-  .doc-card i, .page-sheet i, .mini-card i { display: block; block-size: 2px; background: var(--line-strong); }
+  .doc-card i, .page-sheet i { display: block; block-size: 2px; background: var(--line-strong); }
   .doc-card i:last-child { inline-size: 62%; }
   .badge {
     display: inline-block;
@@ -132,40 +138,8 @@ const { variant = 'convert-pdf' } = Astro.props;
     letter-spacing: 0.06em;
     color: var(--canvas);
   }
-  .badge.blue { background: var(--primary); }
   .badge.navy { background: var(--deep-blue); }
-  .arrow-line {
-    position: relative;
-    display: block;
-    inline-size: 32px;
-    block-size: 2px;
-    background: var(--primary);
-  }
-  .arrow-line::after {
-    content: '';
-    position: absolute;
-    inset-inline-end: 0;
-    inset-block-start: -4px;
-    inline-size: 10px;
-    block-size: 10px;
-    border-top: 2px solid var(--primary);
-    border-right: 2px solid var(--primary);
-    transform: rotate(45deg);
-  }
-  .stack { display: grid; grid-template-columns: repeat(2, 74px); gap: 10px; }
-  .mini-card {
-    display: grid;
-    align-content: start;
-    gap: 8px;
-    padding: 10px;
-    min-block-size: 72px;
-    background: var(--canvas);
-    border: 1px solid var(--deep-blue);
-  }
-  .mini-card.back-a { background: var(--accent-pale-blue); }
-  .mini-card.back-b { background: var(--primary-tint); }
-  .mini-card.front { grid-column: span 2; min-block-size: 68px; box-shadow: 4px 4px 0 var(--primary); }
-  .mini-card span { font-size: 0.7rem; font-weight: 700; color: var(--deep-blue); letter-spacing: 0.05em; }
+  .badge.blue { background: var(--primary); }
   .scene.pages { gap: 12px; }
   .page-sheet {
     display: grid;
@@ -202,15 +176,11 @@ const { variant = 'convert-pdf' } = Astro.props;
     background: var(--canvas);
     border: 1px solid var(--deep-blue);
   }
-  .pic-card.right { box-shadow: 5px 5px 0 var(--primary); }
   .pic-card.framed { position: relative; inline-size: 184px; padding: 14px; box-shadow: 6px 6px 0 var(--primary-tint); }
   .sky { position: relative; block-size: 82px; overflow: hidden; background: var(--accent-pale-blue); border: 1px solid var(--deep-blue); }
   .pic-card.framed .sky { block-size: 124px; }
-  .sky.alt { background: var(--primary-tint); }
   .orb { position: absolute; inset-block-start: 12px; inset-inline-end: 12px; inline-size: 18px; block-size: 18px; border-radius: 50%; background: var(--accent-pink); }
-  .orb.alt { background: var(--primary); }
   .peak { position: absolute; inset: 42% 20% -40% -18%; background: var(--primary); transform: rotate(45deg); }
-  .peak.alt { background: var(--deep-blue); }
   .crop-guide {
     position: absolute;
     inset: 24px;

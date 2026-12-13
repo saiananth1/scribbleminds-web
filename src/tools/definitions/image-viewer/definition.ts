@@ -7,14 +7,14 @@ export default defineTool({
   copy: {
     en: {
       title: 'Image Viewer',
-      description: 'Image Viewer — Zoom, pan and flip through images with the keyboard.',
+      description: 'Browse images, compare details, and rotate or flip the view.',
       searchTerms: ['image viewer', 'image viewer'],
-      processingNote: 'Runs 100% locally in your browser — zero bytes uploaded.',
-      limitations: ['Runs entirely in your browser tab. Camera, microphone, and screen access are only ever requested when you press the start button.'],
+      processingNote: 'Viewing an image leaves the original file unchanged.',
+      limitations: [],
       instructions: [
-        'Press the start button and grant any browser permission prompt.',
-        'Use the on-screen controls to work with the tool.',
-        'Your media and output never leave this device.',
+        'Choose one or more pictures or drop them into the viewer.',
+        'Select a thumbnail or use Prev and Next to switch images.',
+        'Use Zoom to inspect details, or rotate and flip the preview.',
       ],
     },
   },

@@ -7,14 +7,14 @@ export default defineTool({
   copy: {
     en: {
       title: 'Markdown Preview',
-      description: 'Convert Markdown syntax into clean sanitized HTML ready to copy or export.',
+      description: 'See formatted headings, lists and links as you edit Markdown.',
       searchTerms: ['markdown preview', 'markdown preview'],
-      processingNote: 'Runs 100% locally in your browser — zero bytes uploaded.',
-      limitations: ['Runs entirely in your browser tab. Camera, microphone, and screen access are only ever requested when you press the start button.'],
+      processingNote: 'The preview updates in this tab as you type.',
+      limitations: [],
       instructions: [
-        'Press the start button and grant any browser permission prompt.',
-        'Use the on-screen controls to work with the tool.',
-        'Your media and output never leave this device.',
+        'Replace the sample text with your Markdown.',
+        'Check the Preview pane for heading levels, list spacing and links.',
+        'Choose Download HTML for the rendered document or Download Markdown for the source.',
       ],
     },
   },

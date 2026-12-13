@@ -581,7 +581,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
   function refreshMergeRows() {
     if (!merge || !list) return;
     for (const [index, current] of files.entries()) {
-      const caption = list.children[index]?.querySelector(':scope > span');
+      const caption = list.children[index]?.querySelector('[data-merge-caption]');
       if (caption) caption.textContent = mergeCaption(index, current);
     }
     // Do not clobber a fresher announcement (for example a move or removal);
@@ -735,6 +735,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
       actions.className = 'pdf-actions';
       if (entry instanceof File) {
         const caption = document.createElement('span');
+        caption.dataset.mergeCaption = '';
         caption.textContent = mergeCaption(index, entry);
         const grip = document.createElement('span');
         grip.dataset.grip = '';

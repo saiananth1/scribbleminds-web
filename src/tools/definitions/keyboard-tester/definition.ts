@@ -7,14 +7,14 @@ export default defineTool({
   copy: {
     en: {
       title: 'Keyboard Inspector',
-      description: 'See key, code and modifiers for any keypress, plus app shortcuts.',
+      description: 'Check the key name, physical code and active modifiers for a keyboard shortcut.',
       searchTerms: ['keyboard tester', 'keyboard inspector'],
-      processingNote: 'Runs 100% locally in your browser — zero bytes uploaded.',
-      limitations: ['Runs entirely in your browser tab. Camera, microphone, and screen access are only ever requested when you press the start button.'],
+      processingNote: 'Use test keys only. Recent keystrokes are visible in the history.',
+      limitations: [],
       instructions: [
-        'Press the start button and grant any browser permission prompt.',
-        'Use the on-screen controls to work with the tool.',
-        'Your media and output never leave this device.',
+        'Focus the keyboard test area and press a key or combination.',
+        'Compare the key value with the physical code. Check Modifiers for Shift, Ctrl, Alt or Meta.',
+        'Select Clear History to remove the list of previous keys.',
       ],
     },
   },

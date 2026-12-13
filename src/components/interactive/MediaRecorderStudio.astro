@@ -1,4 +1,5 @@
 ---
+import '../../styles/interactive.css';
 import type { Locale } from '../../i18n';
 import type { CustomTool } from '../../tools/types';
 
@@ -6,10 +7,9 @@ interface Props { tool: CustomTool; locale: Locale }
 const { tool } = Astro.props;
 const slug = tool.slug;
 ---
-<section class="studio" id={`studio-${slug}`}>
+<section class="studio" id={`studio-${slug}`} aria-label={tool.copy.en.title}>
   <div class="studio-bar">
-    <h2>{tool.copy.en.title}</h2>
-    <span class="studio-status" data-status role="status">Idle — nothing is recorded until you press Start.</span>
+    <span class="studio-status" data-status role="status">{slug === 'webcam-photo' ? 'Open the camera to preview your photo or take one directly.' : 'Start recording to request permission from your browser.'}</span>
   </div>
   {slug !== 'voice-recorder' && <video data-preview playsinline muted class="studio-video"></video>}
   <div class="studio-actions">
@@ -27,21 +27,9 @@ const slug = tool.slug;
     <button type="button" class="button secondary" data-action="camera" hidden>Open Camera</button>
   </div>
   <div data-result class="studio-result"></div>
-  <p class="studio-note">Media is captured and encoded locally in this tab. Permissions are requested only when you press a start/take button.</p>
-  <slot name="after-hero" />
+  <p class="studio-note">Your media stays in this tab. Download a copy before leaving the page.</p>
 </section>
-
-<style>
-  .studio { display: grid; gap: 14px; }
-  .studio-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; }
-  .studio-bar h2 { margin: 0; }
-  .studio-status { color: #475569; font-size: 0.92rem; }
-  .studio-video { width: 100%; max-height: 420px; background: #0f172a; border-radius: 12px; }
-  .studio-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  .studio-result audio, .studio-result video { width: 100%; max-height: 420px; }
-  .studio-result img { max-width: 100%; border-radius: 12px; }
-  .studio-note { color: #64748b; font-size: 0.9rem; margin: 0; }
-</style>
+<slot name="after-hero" />
 
 <script define:vars={{ slug }}>
   const root = document.getElementById(`studio-${slug}`);

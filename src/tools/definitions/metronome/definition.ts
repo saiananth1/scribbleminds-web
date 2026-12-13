@@ -7,14 +7,14 @@ export default defineTool({
   copy: {
     en: {
       title: 'Metronome',
-      description: 'Accurate clicks with accents, 30–260 BPM.',
+      description: 'Practice at 30–240 beats per minute with an accent on the first beat of each bar.',
       searchTerms: ['metronome', 'metronome'],
-      processingNote: 'Runs 100% locally in your browser — zero bytes uploaded.',
-      limitations: ['Runs entirely in your browser tab. Camera, microphone, and screen access are only ever requested when you press the start button.'],
+      processingNote: 'The beat plays through your device speakers or headphones.',
+      limitations: [],
       instructions: [
-        'Press the start button and grant any browser permission prompt.',
-        'Use the on-screen controls to work with the tool.',
-        'Your media and output never leave this device.',
+        'Set the tempo with the BPM slider and choose 1 to 12 beats per bar.',
+        'Select Start Metronome and listen for the higher first beat.',
+        'Pause before changing the settings, then start again to hear the new rhythm.',
       ],
     },
   },

@@ -66,6 +66,9 @@ test('merge lists per-file page counts and combined totals before merging', asyn
     await sourcePdf('one.pdf', ['Gamma']),
   ]);
   const list = page.getByRole('list', { name: 'File order' });
+  await expect(page.locator('.tool-marketing-stack')).toBeHidden();
+  await expect(list.locator('[data-grip]').first()).toHaveText('⠿');
+  await expect(list.locator('[data-merge-caption]').first()).toHaveText(/two\.pdf.*2 pages/);
   await expect(list.getByText(/two\.pdf.*2 pages/)).toBeVisible();
   await expect(list.getByText(/one\.pdf.*1 page(?!s)/)).toBeVisible();
   await expect(page.locator('[data-status]')).toContainText('2 files · 3 of 100 pages');

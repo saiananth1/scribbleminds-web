@@ -7,14 +7,14 @@ export default defineTool({
   copy: {
     en: {
       title: 'Voice Recorder',
-      description: 'Record audio from your microphone, save as WebM/M4A or WAV.',
+      description: 'Record your microphone, play back the audio and download the recording.',
       searchTerms: ['voice recorder', 'voice recorder'],
-      processingNote: 'Runs 100% locally in your browser — zero bytes uploaded.',
-      limitations: ['Runs entirely in your browser tab. Camera, microphone, and screen access are only ever requested when you press the start button.'],
+      processingNote: 'Choose Start Recording to request microphone access.',
+      limitations: [],
       instructions: [
-        'Press the start button and grant any browser permission prompt.',
-        'Use the on-screen controls to work with the tool.',
-        'Your media and output never leave this device.',
+        'Allow the browser to use your microphone when prompted.',
+        'Select Stop to end the take, then play it back.',
+        'Use Download recording to keep a copy. The audio format depends on your browser.',
       ],
     },
   },

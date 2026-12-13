@@ -38,7 +38,11 @@ const appDocuments = localizedPath('/app/documents/', locale);
 const appSignIn = localizedPath('/app/sign-in/', locale);
 const canonical = Astro.site ? new URL(path, Astro.site).href : path;
 const pageTitle = `${title} | ${text.brand}`;
-const categoryLinks = toolCategories.map((category) => ({ label: text.categories[category].title, href: categoryPath(category, locale) }));
+const categoryLinks = toolCategories.map((category) => ({
+  category,
+  label: text.categories[category].title,
+  href: categoryPath(category, locale),
+}));
 const allTools = new Map(listTools(locale).map((t) => [t.slug, t]));
 
 const pickLinks = (slugs: readonly string[]) =>
@@ -54,10 +58,8 @@ const megaGroups = [
   { title: 'Documents & Image Edit', items: pickLinks(['txt-to-pdf', 'csv-to-pdf', 'html-to-pdf', 'compress-image', 'resize-image', 'crop-image', 'remove-image-background']) },
 ];
 
-const quickNav = [
-  ...pickLinks(['compress-pdf', 'pdf-converter', 'merge-pdf', 'pdf-viewer', 'sign-pdf']),
-  { label: text.guides, href: '/guides/' },
-];
+const guideLink = { label: text.guides, href: localizedPath('/guides/', locale) };
+const quickNav = [...categoryLinks.filter(({ category }) => category === 'pdf' || category === 'image'), guideLink];
 
 const rightLinks = accountLinks ?? (appShell
   ? [
@@ -69,12 +71,8 @@ const rightLinks = accountLinks ?? (appShell
       { label: 'Sign in', href: '/sign-in/' },
     ]);
 
-const mobileLinks = [
-  ...categoryLinks,
-  ...pickLinks(['pdf-converter', 'compress-pdf', 'merge-pdf']),
-  { label: text.guides, href: '/guides/' },
-  ...(accountLinks ?? [{ label: text.sharedFiles, href: '/shared-files/' }]),
-];
+const mobileLinks = [guideLink, { label: 'Open app workspace', href: appHome }, ...rightLinks];
+const mobileShortcuts = pickLinks(['pdf-converter', 'compress-pdf', 'merge-pdf']);
 
 const current = (href: string) => href === path ? 'page' : (href !== '/' && path.startsWith(href)) ? 'location' : undefined;
 ---
@@ -104,7 +102,7 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
       <div class="container header-inner">
         <div class="header-left">
           <a href={home} class="wordmark" aria-current={path === home ? 'page' : undefined}>
-            <span class="brand-mark"><Icon name="mark" size={20} /></span>
+            <span class="brand-mark"><Icon name="mark" size={24} /></span>
             {text.brand}
           </a>
           <a href={appHome} class="app-mobile-brand" aria-label={text.brand}>
@@ -122,11 +120,19 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
           <span class="app-header-title">{appTitle ?? title}</span>
           <details class="tools-menu" data-tools-menu>
             <summary class="tools-trigger">
-              <Icon name="grid" size={16} />
+              <Icon name="grid" size={18} />
               <span>{text.toolsMenu}</span>
-              <Icon name="chevron" size={12} />
+              <Icon name="chevron" size={16} />
             </summary>
             <div class="mega-panel" role="region" aria-label="Quick tools menu">
+              <div class="category-grid">
+                {categoryLinks.map(({ category, href, label }) => (
+                  <a href={href} aria-current={current(href)}>
+                    <Icon name={category} size={18} />
+                    {category === 'pdf' || category === 'image' ? `Browse all ${label}` : label}
+                  </a>
+                ))}
+              </div>
               <div class="mega-grid">
                 {megaGroups.map((group) => (
                   <div class="mega-col">
@@ -140,21 +146,8 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
                 ))}
               </div>
               <div class="mega-footer">
-                <a href="/app/">Open app workspace</a>
-                <a href="/pdf-tools/">Browse all PDF tools</a>
-                <a href="/image-tools/">Browse all Image tools</a>
-                <a href="/files-tools/">File &amp; Archive tools</a>
-                <a href="/security-tools/">Security tools</a>
-                <a href="/text-tools/">Text tools</a>
-                <a href="/data-tools/">Data tools</a>
-                <a href="/developer-tools/">Developer tools</a>
-                <a href="/utilities-tools/">Utilities</a>
-                <a href="/design-tools/">Design &amp; CSS</a>
-                <a href="/business-tools/">Business</a>
-                <a href="/social-tools/">Social</a>
-                <a href="/media-tools/">Audio &amp; Video</a>
-                <a href="/career-tools/">Career</a>
-                <a href="/guides/">Read preparation guides</a>
+                <a href={appHome}>Open app workspace <Icon name="arrow" size={18} /></a>
+                <a href={guideLink.href}>Read preparation guides <Icon name="arrow" size={18} /></a>
               </div>
             </div>
           </details>
@@ -164,7 +157,8 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
         </div>
         <div class="header-right">
           {rightLinks.map(({ href, label }, idx) => (
-            <a href={href} class:list={['header-action', idx === rightLinks.length - 1 ? 'button' : 'button secondary']} aria-current={current(href)}>
+            <a href={href} class:list={['header-action', idx === rightLinks.length - 1 ? 'button' : 'account-link']} aria-current={current(href)}>
+              {label === text.sharedFiles && <Icon name="files" size={18} />}
               {label}
             </a>
           ))}
@@ -175,9 +169,19 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
           )}
         </div>
         <details class="mobile-nav">
-          <summary><Icon name="menu" size={18} />{text.menu}</summary>
+          <summary><Icon name="menu" size={20} />{text.menu}</summary>
           <nav aria-label={text.navigation}>
-            {mobileLinks.map(({ href, label }) => <a href={href} aria-current={current(href)}>{label}</a>)}
+            <div class="mobile-links">
+              {mobileLinks.map(({ href, label }) => <a href={href} aria-current={current(href)}>{label}</a>)}
+            </div>
+            <div class="category-grid">
+              {categoryLinks.map(({ category, href, label }) => (
+                <a href={href} aria-current={current(href)}><Icon name={category} size={18} />{label}</a>
+              ))}
+            </div>
+            <div class="mobile-links">
+              {mobileShortcuts.map(({ href, label }) => <a href={href} aria-current={current(href)}>{label}</a>)}
+            </div>
           </nav>
         </details>
       </div>
@@ -187,14 +191,15 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
       <div class="container footer-top">
         <div class="footer-brand">
           <a href={home} class="wordmark">
-            <span class="brand-mark"><Icon name="mark" size={20} /></span>
+            <span class="brand-mark"><Icon name="mark" size={24} /></span>
             {text.brand}
           </a>
-          <p>{text.tagline}</p>
+          <p>Tools for working with files, images, and data in your browser.</p>
+          <a class="footer-workspace" href={appHome}>Open app workspace <Icon name="arrow" size={18} /></a>
         </div>
         <div class="footer-columns">
           <div>
-            <h3>PDF Tools</h3>
+            <h2>PDF tools</h2>
             <ul>
               <li><a href="/pdf-tools/">All PDF tools</a></li>
               <li><a href="/pdf-tools/pdf-converter/">PDF Converter</a></li>
@@ -204,7 +209,7 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
             </ul>
           </div>
           <div>
-            <h3>Image &amp; Docs</h3>
+            <h2>Images &amp; docs</h2>
             <ul>
               <li><a href="/image-tools/">All Image tools</a></li>
               <li><a href="/image-tools/png-to-jpg/">PNG to JPG</a></li>
@@ -214,7 +219,7 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
             </ul>
           </div>
           <div>
-            <h3>Guides</h3>
+            <h2>{text.guides}</h2>
             <ul>
               <li><a href="/guides/">All Guides</a></li>
               <li><a href="/guides/compress-pdf-for-portal-limits/">Portal Upload Limits</a></li>
@@ -223,7 +228,7 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
             </ul>
           </div>
           <div>
-            <h3>Workspace</h3>
+            <h2>Workspace</h2>
             <ul>
               <li><a href="/shared-files/">Shared files</a></li>
               <li><a href="/sign-in/">Sign in</a></li>
@@ -233,27 +238,27 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
         </div>
       </div>
       <div class="container footer-bottom">
-        <p>© {new Date().getFullYear()} {text.brand} — Browser-first PDF and image utilities.</p>
+        <h2>{text.homepage.directories}</h2>
         <nav aria-label={text.footerNavigation}>
           {categoryLinks.map(({ href, label }) => <a href={href}>{label}</a>)}
-          <a href="/guides/">{text.guides}</a>
-          <a href="/shared-files/">{text.sharedFiles}</a>
         </nav>
+        <p>© {new Date().getFullYear()} {text.brand}</p>
       </div>
     </footer>
     <script>
-      const toolsMenu = document.querySelector<HTMLDetailsElement>('[data-tools-menu]');
-      if (toolsMenu) {
-        document.addEventListener('click', (event) => {
-          if (toolsMenu.open && !toolsMenu.contains(event.target as Node)) toolsMenu.open = false;
-        });
+      document.querySelectorAll<HTMLDetailsElement>('.site-header details').forEach((menu) => {
+        const closeOutside = (event: Event) => {
+          if (menu.open && !menu.contains(event.target as Node)) menu.open = false;
+        };
+        document.addEventListener('click', closeOutside);
+        document.addEventListener('focusin', closeOutside);
         document.addEventListener('keydown', (event) => {
-          if (event.key === 'Escape' && toolsMenu.open) {
-            toolsMenu.open = false;
-            toolsMenu.querySelector('summary')?.focus();
+          if (event.key === 'Escape' && menu.open) {
+            menu.open = false;
+            menu.querySelector('summary')?.focus();
           }
         });
-      }
+      });
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
           navigator.serviceWorker.register('/sw.js').catch(() => undefined);
@@ -272,132 +277,161 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
     border-block-end: 1px solid var(--line);
   }
   .header-inner {
+    position: relative;
+    container-type: inline-size;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 8px 16px;
-    min-block-size: 56px;
-    padding-block: 6px;
+    gap: 12px;
+    min-block-size: 64px;
+    padding-block: 8px;
+    color: var(--ink);
   }
-  .header-left { display: flex; align-items: center; gap: 20px; }
+  .header-left, .desktop-nav, .header-right {
+    display: flex;
+    align-items: center;
+    gap: clamp(16px, 2vw, 32px);
+  }
   .wordmark {
     display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-block-size: var(--touch);
+    color: inherit;
+    text-decoration: none;
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -0.045em;
+  }
+  .brand-mark { display: grid; place-items: center; inline-size: 32px; block-size: 32px; background: var(--primary); color: var(--canvas); }
+  .app-mobile-brand, .app-reset-btn, .app-header-title, .app-signin-link,
+  .tools-menu, .desktop-nav, .header-right { display: none; }
+  .site-header summary, .desktop-nav a, .account-link, .mega-panel a, .mobile-nav a, .footer-workspace {
+    display: flex;
     align-items: center;
     gap: 8px;
     min-block-size: var(--touch);
     color: inherit;
     text-decoration: none;
-    font-size: 1.125rem;
-    font-weight: 800;
-    letter-spacing: -0.04em;
-  }
-  .brand-mark { display: grid; place-items: center; inline-size: 28px; block-size: 28px; background: var(--primary); color: var(--canvas); }
-  .app-mobile-brand,
-  .app-reset-btn,
-  .app-header-title,
-  .app-signin-link {
-    display: none;
-  }
-  .tools-menu, .desktop-nav, .header-right { display: none; }
-  .tools-menu { position: relative; }
-  .tools-trigger {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    block-size: var(--touch);
-    min-block-size: var(--touch);
-    padding: 0 14px;
-    border: 1px solid var(--line-strong);
-    background: var(--canvas);
-    color: var(--ink);
-    font-weight: 500;
     font-size: 0.9375rem;
-    list-style: none;
+    font-weight: 500;
+    transition: background-color var(--ease), color var(--ease);
   }
-  .tools-trigger::-webkit-details-marker { display: none; }
-  .tools-trigger svg:last-child { transform: rotate(90deg); transition: transform var(--ease); }
-  .tools-menu[open] .tools-trigger { border-color: var(--primary); background: var(--hover); color: var(--primary); }
-  .tools-menu[open] .tools-trigger svg:last-child { transform: rotate(-90deg); }
-  .mega-panel {
+  .site-header summary { list-style: none; }
+  .site-header summary::-webkit-details-marker { display: none; }
+  .site-header summary:hover, .site-header details[open] summary,
+  .desktop-nav a:hover, .account-link:hover { color: var(--primary); }
+  .desktop-nav a[aria-current], .account-link[aria-current], .mega-panel a[aria-current], .mobile-nav a[aria-current] {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 0.45em;
+    text-decoration-thickness: 2px;
+  }
+  .header-action.button { padding-inline: 22px; font-size: 0.9375rem; }
+  .header-action.button[aria-current] { background: var(--deep-blue); border-color: var(--deep-blue); text-decoration: underline; }
+  .tools-trigger {
+    padding-inline: 12px;
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+  }
+  .tools-trigger :global(svg:last-child) { transform: rotate(90deg); transition: transform var(--ease); }
+  .tools-trigger:hover, .tools-menu[open] .tools-trigger { border-color: var(--primary); background: var(--hover); }
+  .tools-menu[open] .tools-trigger :global(svg:last-child) { transform: rotate(-90deg); }
+  .mega-panel, .mobile-nav nav {
     position: absolute;
-    inset-block-start: calc(100% + 8px);
-    inset-inline-start: 0;
-    inline-size: min(840px, calc(100vw - 2 * var(--gutter)));
-    padding: 24px;
+    inset-block-start: 100%;
+    inset-inline: 0;
+    max-block-size: calc(100dvh - 100% - 8px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     background: var(--canvas);
     border: 1px solid var(--line-strong);
-    box-shadow: 0 12px 32px rgb(5 28 44 / 12%);
-    z-index: 30;
+    padding: 16px 24px;
   }
-  .mega-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
-  .mega-heading { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-block-end: 8px; }
-  .mega-col ul { list-style: none; padding: 0; display: grid; gap: 2px; }
-  .mega-col a { display: flex; align-items: center; min-block-size: var(--touch); padding-block: 4px; font-size: 0.875rem; color: var(--text); text-decoration: none; }
-  .mega-col a:hover, .mega-col a[aria-current] { color: var(--primary); text-decoration: underline; }
-  .mega-footer {
-    margin-block-start: 16px;
-    padding-block-start: 14px;
-    border-block-start: 1px solid var(--line);
-    display: flex;
-    flex-wrap: wrap;
-    gap: 16px 24px;
+  .mega-grid, .category-grid, .mobile-links, .footer-columns, .footer-bottom nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    column-gap: 24px;
+  }
+  .category-grid a, .mega-col a, .mobile-links a {
+    padding: 4px 8px;
     font-size: 0.875rem;
-    font-weight: 500;
+    overflow-wrap: anywhere;
   }
-  .desktop-nav { align-items: center; gap: 20px; }
-  .desktop-nav a { min-block-size: var(--touch); display: inline-flex; align-items: center; color: var(--text); text-decoration: none; font-size: 0.9375rem; font-weight: 500; white-space: nowrap; }
-  .desktop-nav a:hover, .desktop-nav a[aria-current] { color: var(--primary); text-decoration: underline; }
-  .header-right { align-items: center; gap: 10px; }
-  .header-action { block-size: var(--touch); padding: 0 16px; font-size: 0.9375rem; white-space: nowrap; }
-  .mobile-nav summary { min-block-size: var(--touch); display: flex; align-items: center; justify-content: flex-end; gap: 8px; font-weight: 500; list-style: none; }
-  .mobile-nav summary::-webkit-details-marker { display: none; }
-  .mobile-nav[open] { display: grid; flex-basis: 100%; padding-block-end: 8px; }
-  .mobile-nav nav { border-block-start: 1px solid var(--line); }
-  .mobile-nav nav a { min-block-size: var(--touch); display: flex; align-items: center; padding-inline: 8px; color: inherit; text-decoration: none; }
-  .mobile-nav nav a:hover, .mobile-nav nav a[aria-current] { color: var(--primary); text-decoration: underline; }
+  .category-grid :global(svg) { color: var(--primary); }
+  .mega-panel a:hover, .mobile-nav a:hover { background: var(--hover); color: var(--primary); }
+  .mega-grid {
+    margin-block: 16px 8px;
+    padding-block: 20px 12px;
+    border-block: 1px solid var(--line);
+  }
+  .mega-heading, .site-footer h2 {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .mega-heading { color: var(--muted); padding-inline: 8px; margin-block-end: 8px; }
+  .mega-col ul, .footer-columns ul { list-style: none; padding: 0; }
+  .mega-col a { font-weight: 400; }
+  .mega-footer { display: flex; gap: 24px; }
+  .mega-footer a { padding-inline: 8px; color: var(--primary); }
+  .mobile-nav nav { inset-inline: calc(-1 * var(--gutter)); padding: 8px var(--gutter); border-inline: 0; }
+  .mobile-nav .category-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); padding-block: 12px; }
+  .mobile-links { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; padding-block: 4px; }
+  .mobile-links:first-child { border-block-end: 1px solid var(--line); }
+  .mobile-links:last-child { border-block-start: 1px solid var(--line); }
+  .mobile-links a { color: var(--primary); }
   .site-footer {
     background: var(--deep-blue);
     color: var(--canvas);
     --focus-color: var(--accent-pale-blue);
+    --footer-rule: 1px solid rgb(255 255 255 / 18%);
+    overflow-wrap: anywhere;
   }
-  .footer-top {
+  .footer-top, .footer-bottom {
     display: grid;
-    gap: 32px;
-    padding-block: 48px 36px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    padding-block: 32px;
   }
-  .footer-brand p { margin-block-start: 12px; color: var(--primary-tint); max-inline-size: 28ch; font-size: 0.9375rem; }
-  .footer-columns {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 24px 32px;
-  }
-  .footer-columns h3 { color: var(--canvas); font-size: 0.875rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; margin-block-end: 12px; }
-  .footer-columns ul { list-style: none; padding: 0; display: grid; gap: 4px; }
-  .footer-columns a { display: inline-flex; align-items: center; min-block-size: 36px; color: var(--primary-tint); text-decoration: none; font-size: 0.9375rem; }
-  .footer-columns a:hover { color: var(--canvas); text-decoration: underline; }
-  .footer-bottom {
-    display: flex;
-    flex-wrap: wrap;
+  .footer-brand p { margin-block: 12px; color: var(--primary-tint); max-inline-size: 32ch; font-size: 0.9375rem; }
+  .footer-workspace { inline-size: fit-content; text-decoration: underline; }
+  .site-footer h2 { color: var(--canvas); margin-block-end: 8px; }
+  .footer-columns, .footer-bottom nav { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
+  .footer-columns { row-gap: 24px; }
+  .footer-columns a, .footer-bottom a {
+    display: inline-flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px 24px;
-    padding-block: 20px;
-    border-block-start: 1px solid rgb(255 255 255 / 16%);
-    font-size: 0.875rem;
+    min-block-size: var(--touch);
+    padding-block: 4px;
     color: var(--primary-tint);
+    text-decoration: none;
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
   }
-  .footer-bottom nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
-  .footer-bottom nav a { color: var(--primary-tint); min-block-size: var(--touch); display: inline-flex; align-items: center; }
-  @media (min-width: 768px) {
-    .footer-columns { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .footer-bottom { border-block-start: var(--footer-rule); gap: 0; padding-block: 24px; }
+  .footer-bottom p { margin-block-start: 24px; padding-block-start: 24px; border-block-start: var(--footer-rule); color: var(--primary-tint); font-size: 0.8125rem; }
+  .site-footer a:hover { color: var(--canvas); text-decoration: underline; }
+  @media (min-width: 48rem) {
+    .mobile-links, .footer-columns, .footer-bottom nav { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 24px; }
+    .footer-top { padding-block: 48px; }
   }
-  @media (min-width: 1024px) {
-    .header-inner { min-block-size: 72px; }
+  @container (max-width: 16rem) {
+    .wordmark { font-size: 1rem; overflow-wrap: anywhere; }
+    .wordmark .brand-mark { display: none; }
+    .mobile-nav summary :global(svg) { display: none; }
+  }
+  @container (min-width: 60rem) {
     .tools-menu { display: block; }
     .desktop-nav, .header-right { display: flex; }
-    .mobile-nav, .mobile-nav[open] { display: none; }
-    .footer-top { grid-template-columns: minmax(0, 1.1fr) minmax(0, 2.5fr); gap: 48px; }
+    .mobile-nav { display: none; }
+  }
+  @media (min-width: 64rem) {
+    .header-inner { min-block-size: 72px; }
+    .footer-top, .footer-bottom { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); column-gap: 48px; }
+    .footer-bottom h2 { padding-block-start: 14px; }
+    .footer-bottom p { grid-column: 1 / -1; }
   }
 
   /* App & second screen: Smallpdf app shell — full-height left rail on >=768px, clean top bar, no Tools menu. */

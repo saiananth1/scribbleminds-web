@@ -1,4 +1,5 @@
 ---
+import '../../styles/interactive.css';
 import type { Locale } from '../../i18n';
 import type { CustomTool } from '../../tools/types';
 
@@ -6,42 +7,25 @@ interface Props { tool: CustomTool; locale: Locale }
 const { tool } = Astro.props;
 const slug = tool.slug;
 ---
-<section class="studio" id={`studio-${slug}`}>
+<section class="studio" id={`studio-${slug}`} aria-label={tool.copy.en.title}>
   <div class="studio-bar">
-    <h2>{tool.copy.en.title}</h2>
-    <span class="studio-status" data-status role="status">Choose a PDF to present it page-by-page, full-screen, with keyboard navigation.</span>
+    <span class="studio-status" data-status role="status">Choose a PDF with up to 500 pages.</span>
   </div>
-  <label class="studio-drop">Drop a PDF here or <span class="button secondary">Choose PDF</span>
-    <input type="file" data-file accept="application/pdf,.pdf" hidden />
+  <label class="studio-drop">Drop a PDF here or <span class="button primary">Choose PDF</span>
+    <input type="file" data-file accept="application/pdf,.pdf" />
   </label>
-  <div data-stage class="studio-stage" hidden tabindex="0">
+  <div data-stage role="group" aria-label="Presentation slides" class="studio-stage" hidden tabindex="0">
     <div data-slide class="studio-slide"></div>
   </div>
   <div class="studio-actions" data-controls hidden>
     <button type="button" class="button secondary" data-action="prev">← Previous</button>
     <button type="button" class="button secondary" data-action="next">Next →</button>
     <button type="button" class="button primary" data-action="fullscreen">Present Fullscreen</button>
-    <span data-counter class="studio-count"></span>
+    <span data-counter aria-live="polite" class="studio-count"></span>
   </div>
   <p class="studio-note">Arrow keys, Space, and PageUp/PageDown move between slides. Pages render locally with PDF.js — the file never leaves this device.</p>
-  <slot name="after-hero" />
 </section>
-
-<style>
-  .studio { display: grid; gap: 12px; }
-  .studio-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; }
-  .studio-bar h2 { margin: 0; }
-  .studio-status { color: #475569; font-size: 0.92rem; }
-  .studio-drop { display: grid; gap: 8px; justify-items: start; border: 2px dashed #94a3b8; border-radius: 14px; padding: 18px; cursor: pointer; }
-  .studio-stage { background: #0f172a; border-radius: 14px; padding: 18px; }
-  .studio-stage:fullscreen { padding: 0; display: grid; place-items: center; }
-  .studio-slide { display: grid; place-items: center; }
-  .studio-slide canvas { max-width: 100%; max-height: calc(100vh - 150px); box-shadow: 0 18px 50px rgba(0,0,0,0.45); }
-  .studio-stage:fullscreen .studio-slide canvas { max-height: 100vh; }
-  .studio-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  .studio-count { color: #475569; margin-left: auto; }
-  .studio-note { color: #64748b; font-size: 0.9rem; margin: 0; }
-</style>
+<slot name="after-hero" />
 
 <script>
   import { openLocalPdf, type LocalPdf, type RenderedPdfPage } from '../../tools/pdf/local-pdf';
@@ -98,8 +82,12 @@ const slug = tool.slug;
       }
     };
     fileInput?.addEventListener('change', () => { void loadFile(fileInput.files?.[0]); });
-    dropEl?.addEventListener('dragover', (e: DragEvent) => e.preventDefault());
-    dropEl?.addEventListener('drop', (e: DragEvent) => { e.preventDefault(); void loadFile(e.dataTransfer?.files?.[0]); });
+    dropEl?.addEventListener('dragover', (e: DragEvent) => {
+      e.preventDefault();
+      dropEl.classList.add('is-dragging');
+    });
+    dropEl?.addEventListener('dragleave', () => dropEl.classList.remove('is-dragging'));
+    dropEl?.addEventListener('drop', (e: DragEvent) => { e.preventDefault(); dropEl.classList.remove('is-dragging'); void loadFile(e.dataTransfer?.files?.[0]); });
     prevBtn?.addEventListener('click', () => { void showPage(current - 1); });
     nextBtn?.addEventListener('click', () => { void showPage(current + 1); });
     root.querySelector('[data-action="fullscreen"]')?.addEventListener('click', async () => {
@@ -109,7 +97,7 @@ const slug = tool.slug;
     });
     document.addEventListener('fullscreenchange', () => { if (session) void showPage(current); });
     root.addEventListener('keydown', (e: KeyboardEvent) => {
-      if (!session) return;
+      if (!session || (e.key === ' ' && e.target instanceof HTMLElement && e.target.closest('input, button'))) return;
       if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); void showPage(current + 1); }
       if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); void showPage(current - 1); }
       if (e.key === 'Home') void showPage(1);

@@ -7,14 +7,14 @@ export default defineTool({
   copy: {
     en: {
       title: 'HTTP Client',
-      description: 'Send GET, POST, PUT, PATCH and DELETE requests from your browser.',
+      description: 'Send an HTTP request and inspect the response status, headers and body.',
       searchTerms: ['http client', 'http client'],
-      processingNote: 'Runs 100% locally in your browser — zero bytes uploaded.',
-      limitations: ['Runs entirely in your browser tab. Camera, microphone, and screen access are only ever requested when you press the start button.'],
+      processingNote: 'Send Request contacts the URL you enter. Check the destination before including private data.',
+      limitations: ['Some servers block cross-origin browser requests. If the browser cannot show a response, check the server policy before retrying.'],
       instructions: [
-        'Press the start button and grant any browser permission prompt.',
-        'Use the on-screen controls to work with the tool.',
-        'Your media and output never leave this device.',
+        'Choose an HTTP method and enter the full URL.',
+        'Add headers on separate lines. Use the body field for POST, PUT or PATCH.',
+        'Select Send Request to see the response, or Copy as cURL to copy the command without sending it.',
       ],
     },
   },

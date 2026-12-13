@@ -1,4 +1,5 @@
 ---
+import '../../styles/interactive.css';
 import type { Locale } from '../../i18n';
 import type { CustomTool } from '../../tools/types';
 
@@ -7,9 +8,8 @@ const { tool } = Astro.props;
 const slug = tool.slug;
 const isHtml = slug === 'html-playground';
 ---
-<section class="studio" id={`studio-${slug}`}>
+<section class="studio" id={`studio-${slug}`} aria-label={tool.copy.en.title}>
   <div class="studio-bar">
-    <h2>{tool.copy.en.title}</h2>
     <span class="studio-status" data-status role="status">Live preview below — scripts run in a sandboxed frame with no access to this page.</span>
   </div>
   <div class="studio-grid">
@@ -27,26 +27,12 @@ const isHtml = slug === 'html-playground';
         <button type="button" class="button secondary" data-action="download">Download HTML</button>
       </div>
     </div>
-    <label class="studio-preview-wrap">Preview
+    <div class="studio-preview-wrap"><span class="studio-preview-label">Preview</span>
       <iframe data-preview sandbox="allow-scripts allow-modals" title="Playground preview" class="studio-preview"></iframe>
-    </label>
+    </div>
   </div>
-  <slot name="after-hero" />
 </section>
-
-<style>
-  .studio { display: grid; gap: 14px; }
-  .studio-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; }
-  .studio-bar h2 { margin: 0; }
-  .studio-status { color: #475569; font-size: 0.92rem; }
-  .studio-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 16px; }
-  .studio-editors { display: grid; gap: 12px; align-content: start; }
-  .studio label { display: grid; gap: 6px; font-weight: 600; }
-  .studio textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; padding: 10px; border: 1px solid #cbd5e1; border-radius: 10px; resize: vertical; }
-  .studio-preview { width: 100%; min-height: 340px; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; }
-  .studio-preview-wrap { display: grid; gap: 6px; font-weight: 600; }
-  .studio-actions { display: flex; gap: 10px; flex-wrap: wrap; }
-</style>
+<slot name="after-hero" />
 
 <script define:vars={{ slug }}>
   const root = document.getElementById(`studio-${slug}`);
@@ -55,11 +41,11 @@ const isHtml = slug === 'html-playground';
     const cssEl = root.querySelector('[data-css]');
     if (htmlEl && !htmlEl.value) {
       htmlEl.value = slug === 'css-playground'
-        ? '<div class="card">\n  <h2>Styled locally</h2>\n  <p>Change the CSS on the right.</p>\n</div>'
+        ? '<div class="card">\n  <h2>Styled locally</h2>\n  <p>Try changing the background color.</p>\n</div>'
         : '<h1>Hello, local preview</h1>\n<p>Edit the markup — the preview updates as you type.</p>\n<button onclick="this.textContent = \'Clicked locally!\'">Click me</button>';
     }
     if (cssEl && !cssEl.value) {
-      cssEl.value = 'body { font-family: system-ui, sans-serif; padding: 24px; }\n.card { background: #2251ff; color: #fff; padding: 24px; border-radius: 16px; max-width: 360px; }';
+      cssEl.value = 'body { font-family: system-ui, sans-serif; padding: 24px; }\n.card { background: #2251ff; color: #fff; padding: 24px; max-width: 360px; }';
     }
     const frame = root.querySelector('[data-preview]');
     const statusEl = root.querySelector('[data-status]');

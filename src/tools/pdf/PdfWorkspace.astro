@@ -51,7 +51,6 @@ const pickerAccept = merge || (!images && !viewer) ? pdfAccept : extendedImages 
       <p class="tool-hero-formats">{images ? 'Choose or drop images here to add pages.' : merge ? 'Choose or drop PDFs here to add files.' : 'Choose or drop a PDF here.'}</p>
     </div>
   </div>
-  <slot name="after-hero" />
   <noscript><p class="noscript-note">Enable JavaScript to use this tool.</p></noscript>
   <div class="pdf-drawer tool-workflow-panel">
     {appMode ? (
@@ -249,8 +248,6 @@ const pickerAccept = merge || (!images && !viewer) ? pdfAccept : extendedImages 
       </>
     ) : (
       <>
-        <p class="pdf-note"><Icon name="lock" size={18} />{copy.processingNote}</p>
-        <ul class="pdf-limits">{copy.limitations.map((limit) => <li>{limit}</li>)}</ul>
         <fieldset class="pdf-controls" data-controls hidden>
           <legend>{viewer ? 'Document preview' : merge ? 'File order' : 'Pages and preview'}</legend>
           <div class:list={['pdf-editor', { 'with-sidebar': !viewer && !merge }]}>
@@ -351,6 +348,7 @@ const pickerAccept = merge || (!images && !viewer) ? pdfAccept : extendedImages 
       </>
     )}
   </div>
+  <slot name="after-hero" />
   {!viewer && <ShareResultDialog />}
 </section>
 <script>
@@ -362,7 +360,14 @@ const pickerAccept = merge || (!images && !viewer) ? pdfAccept : extendedImages 
   .pdf-result-continue a { color: var(--primary); }
   .pdf-scale-badge { display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 2px 8px; border: 1px solid var(--line-strong); background: var(--tag-bg); border-radius: var(--rounded-xs); color: var(--text); }
   .pdf-workspace { min-inline-size: 0; border: 0; background: transparent; }
-  .pdf-drawer { padding: 20px; border-block-start: 0; }
+  .pdf-drawer { padding: 20px; }
+  /* Keep validation beside the picker, with no empty panel before the first file. */
+  .pdf-workspace:not([data-app-mode]) .pdf-drawer:has(.pdf-controls[hidden]) {
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+  .pdf-workspace .pdf-drawer:has(.pdf-controls:not([hidden])) + .tool-marketing-stack { display: none; }
   .pdf-note, .pdf-hint, .pdf-limits { font-size: 0.875rem; }
   .pdf-note { display: flex; align-items: center; gap: 8px; color: var(--ink); font-weight: 500; }
   .pdf-note svg { color: var(--primary); }

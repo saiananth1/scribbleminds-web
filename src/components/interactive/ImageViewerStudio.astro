@@ -1,4 +1,5 @@
 ---
+import '../../styles/interactive.css';
 import type { Locale } from '../../i18n';
 import type { CustomTool } from '../../tools/types';
 
@@ -6,48 +7,30 @@ interface Props { tool: CustomTool; locale: Locale }
 const { tool } = Astro.props;
 const slug = tool.slug;
 ---
-<section class="studio" id={`studio-${slug}`}>
+<section class="studio" id={`studio-${slug}`} aria-label={tool.copy.en.title}>
   <div class="studio-bar">
-    <h2>{tool.copy.en.title}</h2>
-    <span class="studio-status" data-status role="status">Drop or choose images, then zoom, flip, and step through them — nothing is uploaded.</span>
+    <span class="studio-status" data-status role="status">Choose one or more images. They stay on your device.</span>
   </div>
-  <label class="studio-drop">Drop images here or <span class="button secondary">Choose images</span>
-    <input type="file" data-files accept="image/*" multiple hidden />
+  <label class="studio-drop">Drop images here or <span class="button primary">Choose images</span>
+    <input type="file" data-files accept="image/*" multiple />
   </label>
-  <div class="studio-stage">
+  <div class="studio-stage" hidden>
     <img data-image alt="Viewer image" hidden />
     <p data-empty class="studio-empty">No image loaded yet.</p>
   </div>
-  <div class="studio-actions">
-    <button type="button" class="button secondary" data-action="prev">← Prev</button>
+  <div class="studio-actions" hidden>
+    <button type="button" class="button secondary" data-action="prev">← Previous</button>
     <button type="button" class="button secondary" data-action="next">Next →</button>
     <button type="button" class="button secondary" data-action="zoom-out">Zoom −</button>
     <button type="button" class="button secondary" data-action="zoom-in">Zoom +</button>
-    <button type="button" class="button secondary" data-action="flip-h">Flip ↔</button>
-    <button type="button" class="button secondary" data-action="flip-v">Flip ↕</button>
+    <button type="button" class="button secondary" data-action="flip-h">Flip horizontal</button>
+    <button type="button" class="button secondary" data-action="flip-v">Flip vertical</button>
     <button type="button" class="button secondary" data-action="rotate">Rotate 90°</button>
-    <span data-counter class="studio-count"></span>
+    <span data-counter aria-live="polite" class="studio-count"></span>
   </div>
   <div data-thumbs class="studio-thumbs"></div>
-  <slot name="after-hero" />
 </section>
-
-<style>
-  .studio { display: grid; gap: 12px; }
-  .studio-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; }
-  .studio-bar h2 { margin: 0; }
-  .studio-status { color: #475569; font-size: 0.92rem; }
-  .studio-drop { display: grid; gap: 8px; justify-items: start; border: 2px dashed #94a3b8; border-radius: 14px; padding: 18px; cursor: pointer; }
-  .studio-stage { min-height: 280px; display: grid; place-items: center; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden; padding: 12px; }
-  .studio-stage img { max-width: 100%; max-height: 560px; transition: transform 0.15s ease; }
-  .studio-empty { color: #64748b; margin: 0; }
-  .studio-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .studio-count { color: #475569; margin-left: auto; }
-  .studio-thumbs { display: flex; flex-wrap: wrap; gap: 8px; }
-  .studio-thumbs button { padding: 3px; border: 2px solid transparent; border-radius: 8px; background: none; cursor: pointer; }
-  .studio-thumbs button[aria-current='true'] { border-color: #2251ff; }
-  .studio-thumbs img { width: 64px; height: 48px; object-fit: cover; border-radius: 5px; display: block; }
-</style>
+<slot name="after-hero" />
 
 <script define:vars={{ slug }}>
   const root = document.getElementById(`studio-${slug}`);
@@ -78,8 +61,14 @@ const slug = tool.slug;
       applyTransform();
     };
     const loadFiles = (fileList) => {
-      urls.forEach((u) => URL.revokeObjectURL(u));
       const files = [...fileList].filter((f) => f.type.startsWith('image/'));
+      if (!files.length) {
+        if (statusEl) statusEl.textContent = 'No images found. Choose an image file to try again.';
+        return;
+      }
+      urls.forEach((u) => URL.revokeObjectURL(u));
+      root.querySelector('.studio-stage').hidden = false;
+      root.querySelector('.studio-actions').hidden = false;
       urls = files.map((f) => URL.createObjectURL(f));
       names = files.map((f) => f.name);
       index = 0;
@@ -96,12 +85,16 @@ const slug = tool.slug;
         btn.addEventListener('click', () => { index = i; resetView(); show(); });
         thumbsEl.append(btn);
       });
-      if (statusEl) statusEl.textContent = files.length ? `Loaded ${files.length} image(s). Use arrow keys to step through.` : 'No image files found in that selection.';
+      if (statusEl) statusEl.textContent = files.length === 1 ? 'Image loaded.' : `Loaded ${files.length} images. Use arrow keys to step through.`;
       show();
     };
     fileInput?.addEventListener('change', () => loadFiles(fileInput.files));
-    dropEl?.addEventListener('dragover', (e) => e.preventDefault());
-    dropEl?.addEventListener('drop', (e) => { e.preventDefault(); loadFiles(e.dataTransfer.files); });
+    dropEl?.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropEl.classList.add('is-dragging');
+    });
+    dropEl?.addEventListener('dragleave', () => dropEl.classList.remove('is-dragging'));
+    dropEl?.addEventListener('drop', (e) => { e.preventDefault(); dropEl.classList.remove('is-dragging'); loadFiles(e.dataTransfer.files); });
     root.querySelector('[data-action="prev"]')?.addEventListener('click', () => { if (urls.length) { index = (index - 1 + urls.length) % urls.length; resetView(); show(); } });
     root.querySelector('[data-action="next"]')?.addEventListener('click', () => { if (urls.length) { index = (index + 1) % urls.length; resetView(); show(); } });
     root.querySelector('[data-action="zoom-in"]')?.addEventListener('click', () => { zoom = Math.min(6, zoom * 1.25); applyTransform(); });

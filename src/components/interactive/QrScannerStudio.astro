@@ -1,4 +1,5 @@
 ---
+import '../../styles/interactive.css';
 import type { Locale } from '../../i18n';
 import type { CustomTool } from '../../tools/types';
 
@@ -6,35 +7,22 @@ interface Props { tool: CustomTool; locale: Locale }
 const { tool } = Astro.props;
 const slug = tool.slug;
 ---
-<section class="studio" id={`studio-${slug}`}>
+<section class="studio" id={`studio-${slug}`} aria-label={tool.copy.en.title}>
   <div class="studio-bar">
-    <h2>{tool.copy.en.title}</h2>
-    <span class="studio-status" data-status role="status">Uses the browser BarcodeDetector where available (Chrome/Edge); otherwise use the image upload below.</span>
+    <span class="studio-status" data-status role="status">Camera and image scans both require a browser with QR detection.</span>
   </div>
   <video data-video playsinline muted class="studio-video"></video>
   <div class="studio-actions">
     <button type="button" class="button primary" data-action="camera">Start Camera Scan</button>
     <button type="button" class="button secondary" data-action="stop" disabled>Stop</button>
-    <label class="button secondary studio-file">Decode QR image <input type="file" data-file accept="image/*" hidden /></label>
+    <label class="button secondary studio-file">Decode QR image <input type="file" data-file accept="image/*" /></label>
   </div>
   <label>Decoded text <textarea data-output rows="5" readonly placeholder="QR contents will appear here…"></textarea></label>
   <div class="studio-actions">
     <button type="button" class="button secondary" data-action="copy">Copy Result</button>
   </div>
-  <slot name="after-hero" />
 </section>
-
-<style>
-  .studio { display: grid; gap: 12px; }
-  .studio-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; }
-  .studio-bar h2 { margin: 0; }
-  .studio-status { color: #475569; font-size: 0.92rem; max-width: 620px; }
-  .studio-video { width: 100%; max-height: 380px; background: #0f172a; border-radius: 12px; }
-  .studio-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  .studio label { display: grid; gap: 6px; font-weight: 600; }
-  .studio textarea { padding: 10px; border: 1px solid #cbd5e1; border-radius: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-  .studio-file { cursor: pointer; }
-</style>
+<slot name="after-hero" />
 
 <script define:vars={{ slug }}>
   const root = document.getElementById(`studio-${slug}`);
@@ -58,6 +46,7 @@ const slug = tool.slug;
       if (startBtn) startBtn.disabled = false;
       if (stopBtn) stopBtn.disabled = true;
     };
+    const unsupported = 'This browser cannot read QR codes from a camera or an image. Try a browser with QR support for BarcodeDetector.';
     const detectorReady = async () => {
       if (!('BarcodeDetector' in window)) return null;
       try {
@@ -67,7 +56,7 @@ const slug = tool.slug;
     };
     startBtn?.addEventListener('click', async () => {
       const detector = await detectorReady();
-      if (!detector) { setStatus('This browser has no QR BarcodeDetector — decode a QR from an image file instead (button below).'); return; }
+      if (!detector) { setStatus(unsupported); return; }
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
         videoEl.srcObject = stream;
@@ -100,7 +89,7 @@ const slug = tool.slug;
       const file = fileEl.files?.[0];
       if (!file) return;
       const detector = await detectorReady();
-      if (!detector) { setStatus('This browser has no QR BarcodeDetector, so image decoding is unavailable here.'); return; }
+      if (!detector) { setStatus(unsupported); return; }
       try {
         const bitmap = await createImageBitmap(file);
         const codes = await detector.detect(bitmap);

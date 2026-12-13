@@ -7,14 +7,14 @@ export default defineTool({
   copy: {
     en: {
       title: 'HTML / CSS / JS Playground',
-      description: 'Write code and see it run in a locked-down sandbox.',
+      description: 'Edit HTML and see the rendered page in a sandboxed preview.',
       searchTerms: ['html playground', 'html / css / js playground'],
-      processingNote: 'Runs 100% locally in your browser — zero bytes uploaded.',
-      limitations: ['Runs entirely in your browser tab. Camera, microphone, and screen access are only ever requested when you press the start button.'],
+      processingNote: 'The preview can load external resources referenced by your code.',
+      limitations: [],
       instructions: [
-        'Press the start button and grant any browser permission prompt.',
-        'Use the on-screen controls to work with the tool.',
-        'Your media and output never leave this device.',
+        'Replace the sample HTML with your markup.',
+        'The preview updates as you type. Select Run Preview to reload it immediately.',
+        'Use Download HTML to save the current source.',
       ],
     },
   },

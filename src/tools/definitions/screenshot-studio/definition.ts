@@ -7,14 +7,14 @@ export default defineTool({
   copy: {
     en: {
       title: 'Screenshot Studio',
-      description: 'Screenshot Studio running locally in your browser with zero uploads.',
+      description: 'Capture a tab, window or screen as a PNG image.',
       searchTerms: ['screenshot studio', 'screenshot studio'],
-      processingNote: 'Runs 100% locally in your browser — zero bytes uploaded.',
-      limitations: ['Runs entirely in your browser tab. Camera, microphone, and screen access are only ever requested when you press the start button.'],
+      processingNote: 'You choose what to share in the browser prompt.',
+      limitations: [],
       instructions: [
-        'Press the start button and grant any browser permission prompt.',
-        'Use the on-screen controls to work with the tool.',
-        'Your media and output never leave this device.',
+        'Select Capture Screen and choose a source.',
+        'Review the captured image, then select Download PNG or Copy Image.',
+        'Select Stop Sharing when you finish.',
       ],
     },
   },

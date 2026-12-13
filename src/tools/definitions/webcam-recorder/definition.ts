@@ -7,14 +7,14 @@ export default defineTool({
   copy: {
     en: {
       title: 'Webcam Recorder',
-      description: 'Record video from your camera and microphone.',
+      description: 'Record a video with your camera and microphone and save it to your device.',
       searchTerms: ['webcam recorder', 'webcam recorder'],
-      processingNote: 'Runs 100% locally in your browser — zero bytes uploaded.',
-      limitations: ['Runs entirely in your browser tab. Camera, microphone, and screen access are only ever requested when you press the start button.'],
+      processingNote: 'The browser asks for camera and microphone access when recording starts.',
+      limitations: [],
       instructions: [
-        'Press the start button and grant any browser permission prompt.',
-        'Use the on-screen controls to work with the tool.',
-        'Your media and output never leave this device.',
+        'Select Start Recording and allow both devices.',
+        'Watch the preview and timer, then select Stop.',
+        'Play the clip and download the recording before starting another take.',
       ],
     },
   },

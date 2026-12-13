@@ -1,14 +1,17 @@
 ---
+import ToolFilter from '../components/ToolFilter.astro';
 import ToolGlyph from '../components/ToolGlyph.astro';
 import WorkspaceRail from '../components/WorkspaceRail.astro';
 import SiteLayout from '../layouts/SiteLayout.astro';
-import { defaultLocale, localizedPath } from '../i18n';
+import { defaultLocale, localizedPath, messages } from '../i18n';
 import { listTools } from '../tools/catalog';
 import type { ToolDefinition } from '../tools/types';
 import '../styles/tool-workspace.css';
+import '../styles/catalog-pages.css';
 
 const locale = defaultLocale;
 const tools = listTools(locale);
+const text = messages(locale);
 const bySlug = new Map(tools.map((tool) => [tool.slug, tool]));
 
 const popularSlugs = [
@@ -44,32 +47,27 @@ const more = tools
 >
   <div class="container workspace utility app-home">
     <h1 class="visually-hidden">Scribbleminds app workspace</h1>
-    <section aria-labelledby="app-popular-heading">
-      <h2 id="app-popular-heading">Most Popular PDF Tools</h2>
-      <ul class="app-grid" role="list">
-        {popular.map((tool) => (
-          <li>
-            <a class="app-card" href={localizedPath(`/app/${tool.slug}/`, locale)}>
-              <ToolGlyph slug={tool.slug} size={40} />
-              <span>{tool.copy[locale].title}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </section>
-    <section aria-labelledby="app-more-heading">
-      <h2 id="app-more-heading">More tools</h2>
-      <ul class="app-grid" role="list">
-        {more.map((tool) => (
-          <li>
-            <a class="app-card" href={localizedPath(`/app/${tool.slug}/`, locale)}>
-              <ToolGlyph slug={tool.slug} size={40} />
-              <span>{tool.copy[locale].title}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <ToolFilter label={text.homepage.search} count={tools.length} controls="popular-grid more-grid" />
+    <p role="status" data-filter-status></p>
+    <p data-no-results hidden>{text.homepage.noResults}</p>
+    {[
+      { id: 'popular', heading: 'Most Popular PDF Tools', items: popular },
+      { id: 'more', heading: 'More tools', items: more },
+    ].map(({ id, heading, items }) => (
+      <section aria-labelledby={`app-${id}-heading`} data-filter-section>
+        <h2 id={`app-${id}-heading`}>{heading}</h2>
+        <ul class="app-grid" id={`${id}-grid`} role="list">
+          {items.map((tool) => (
+            <li data-keywords={`${tool.category} ${tool.copy[locale].searchTerms.join(' ')}`}>
+              <a class="app-card" href={localizedPath(`/app/${tool.slug}/`, locale)}>
+                <ToolGlyph slug={tool.slug} size={40} />
+                <span>{tool.copy[locale].title}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
   </div>
   <WorkspaceRail slug="" category="pdf" locale={locale} active={null} />
 </SiteLayout>
@@ -77,14 +75,16 @@ const more = tools
   .app-home {
     max-inline-size: 1080px;
     padding-block: 32px 64px;
-    padding-inline: var(--gutter);
+    overflow-wrap: anywhere;
   }
-  .app-home section + section {
-    margin-block-start: 40px;
-  }
+  .app-home :global(.catalog-search-wrap) { margin: 0; }
+  .app-home :global(.search-field) { background: var(--canvas); }
+  .app-home [data-filter-status]:not(:empty) { margin-block-start: 12px; color: var(--muted); }
+  .app-home section, .app-home [data-no-results] { margin-block-start: 32px; }
+  .app-home :is([data-filter-status]:not(:empty)) ~ section h2 { font-size: 1.125rem; }
   .app-home h2 {
     font-size: 1.375rem;
-    font-weight: 700;
+    font-weight: 500;
     letter-spacing: -0.02em;
     margin-block-end: 16px;
   }
@@ -93,29 +93,27 @@ const more = tools
     margin: 0;
     padding: 0;
     display: grid;
-    gap: 14px;
-    grid-template-columns: 1fr;
+    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
   }
-  @media (min-width: 768px) {
-    .app-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
+
   .app-card {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 18px;
+    padding: 16px;
+    block-size: 100%;
     min-block-size: 72px;
     background: var(--canvas);
     border: 1px solid var(--line);
     border-radius: 0;
     color: var(--ink);
     text-decoration: none;
-    font-weight: 600;
+    font-weight: 500;
+    transition: border-color var(--ease), background-color var(--ease);
     font-size: 0.9375rem;
   }
-  .app-card:hover {
+  .app-card:is(:hover, :focus-visible) {
     border-color: var(--primary);
     background: var(--hover);
   }

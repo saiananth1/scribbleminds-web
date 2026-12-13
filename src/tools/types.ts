@@ -90,7 +90,7 @@ export interface ToolMarketingContent {
     columns: readonly [string, string, string];
     rows: readonly (readonly [string, string, string])[];
   };
-  limitations?: readonly string[];
+  limitations?: readonly (string | { label: string; value: string })[];
   limitationsHeading?: string;
   features: readonly ToolFeatureBlock[];
   howToHeading: string;
