@@ -1,0 +1,401 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+// Measured with a Node probe using pdf-lib's copyPages — the same approach as
+// copyPdfPages in src/tools/pdf/edit-pdf.ts — on a synthetic 4-page PDF
+// (one Helvetica word per 240 × 360 pt page). Reading the saved file back
+// gave the page texts below; sizes are that probe's, not a promise for
+// other files. See .scratch/organize-pdf-probe/probe.mjs.
+const beforeOrder = ['Alpha', 'Beta', 'Appendix', 'Cover'];
+const afterOrder = ['Cover', 'Alpha', 'Beta', 'Appendix'];
+---
+
+<ToolLandingGuide
+  {marketing}
+  sections={[
+    { id: 'worked-example', label: 'Worked example' },
+    { id: 'reorder-steps', label: 'Steps' },
+    { id: 'file-requirements', label: 'File requirements' },
+    { id: 'check-the-download', label: 'Check the download' },
+    { id: 'if-it-fails', label: 'If it fails' },
+  ]}
+>
+  <section class="org-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Move the last page to the front, and the rest follow in order</h2>
+    <p class="org-lede">
+      In the example file the cover landed last — after the appendix. Moving that one page from position 4 to
+      position 1 puts it first and shifts Alpha, Beta and Appendix down one place, each keeping its place relative
+      to the others. No page is added, removed or redrawn in the move.
+    </p>
+
+    <div class="org-example">
+      <figure class="org-stage">
+        <h3>Before — as opened</h3>
+        <ol class="org-order org-order-before">
+          {beforeOrder.map((label, index) => (
+            <li>
+              <span class="org-num" aria-hidden="true">{index + 1}</span>
+              <span class="org-page">
+                <strong>{label}</strong>
+                <span>Source page {index + 1}</span>
+              </span>
+              {index === beforeOrder.length - 1 && <span class="org-chip">Move up ×3</span>}
+            </li>
+          ))}
+        </ol>
+        <figcaption>1,424 bytes in the probe file. The page numbers here are positions in the file, not numbers printed on the pages.</figcaption>
+      </figure>
+
+      <span class="org-arrow" aria-hidden="true">→</span>
+
+      <figure class="org-stage">
+        <h3>After — the downloaded file</h3>
+        <ol class="org-order org-order-after">
+          {afterOrder.map((label, index) => {
+            const sourceIndex = beforeOrder.indexOf(label);
+            return (
+              <li>
+                <span class="org-num" aria-hidden="true">{index + 1}</span>
+                <span class="org-page">
+                  <strong>{label}</strong>
+                  <span>{sourceIndex === index ? `Source page ${sourceIndex + 1}` : `Was source page ${sourceIndex + 1}`}</span>
+                </span>
+                {index === 0 && <span class="org-chip org-chip-first">Position 1</span>}
+              </li>
+            );
+          })}
+        </ol>
+        <figcaption>1,426 bytes in the probe file (+2 bytes) — reading the saved PDF back gave Cover, Alpha, Beta, Appendix in that order.</figcaption>
+      </figure>
+    </div>
+
+    <ul class="org-facts">
+      <li>
+        <strong>How the probe built it:</strong> a 4-page PDF (240 × 360 pt pages) with one word per page — Alpha, Beta, Appendix, Cover —
+        then the pages copied into a new document in the order 4, 1, 2, 3 with pdf-lib, the same <code>copyPages</code>
+        approach this tool uses when it saves. Page size was not the point; the words identify each page after the move.
+      </li>
+      <li>
+        <strong>With the buttons:</strong> select <strong>Move up</strong> on the Cover row three times. The status line
+        confirms each step — “Page 4 moved to position 3.”, then position 2, then “Page 4 moved to position 1.”
+      </li>
+      <li>
+        <strong>With a drag:</strong> each row can also be dragged by its grip into its new place. The buttons do the
+        same job one position at a time, without dragging.
+      </li>
+    </ul>
+    <a class="back-to-tool org-back" href="#tool-start">Back to tool</a>
+  </section>
+
+  <section class="org-section" aria-labelledby="reorder-steps">
+    <h2 id="reorder-steps" tabindex="-1">Reorder the pages</h2>
+    <ol class="org-steps">
+      <li>
+        <h3>Choose PDF</h3>
+        <p>
+          Select <strong>Choose PDF</strong> or drag one unlocked <code>.pdf</code> into the area above. The status line
+          then shows the file name and its page count — for the example, “packet.pdf · 4 pages” if your file is called
+          packet.pdf. <strong>Preview</strong> on any row shows that page beside the list; zoom steps between 50% and 500%.
+        </p>
+      </li>
+      <li>
+        <h3>Move a page up or down — or drag it</h3>
+        <p>
+          Use the <strong>Move up</strong> and <strong>Move down</strong> buttons on the row, or drag the row by its grip.
+          Each button press moves the page one position, and the status line names the result, such as
+          “Page 4 moved to position 1.” Move up is unavailable on the first row and Move down on the last.
+          Changed your mind before saving? <strong>Reset order</strong> restores the original sequence and the status line
+          reads “Page order reset to the original sequence.”
+        </p>
+      </li>
+      <li>
+        <h3>Save page order, then download</h3>
+        <p>
+          Select <strong>Save page order</strong>. The download is named after your file with <code>-reordered.pdf</code> added —
+          <code>packet-reordered.pdf</code> for packet.pdf — and its pages are in the order shown in the list.
+          Open it and check the first and last pages before you rely on it; see the check below.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="org-section" aria-labelledby="file-requirements">
+    <h2 id="file-requirements" tabindex="-1">File requirements</h2>
+    <dl class="org-rows">
+      <div>
+        <dt>Input file</dt>
+        <dd>One unlocked PDF (<code>.pdf</code>) up to <strong>20 MB</strong> and <strong>100 pages</strong>. Choosing more than one file is refused with “Choose one PDF.”</dd>
+      </div>
+      <div>
+        <dt>Saved file</dt>
+        <dd>The reordered PDF can be up to <strong>80 MB</strong>. Past that, saving stops with “The output exceeds 80 MB. Try fewer pages or smaller files.”</dd>
+      </div>
+      <div>
+        <dt>What saving does</dt>
+        <dd>Pages are copied into a new PDF in the order in the list. Page content moves with the page — a heading or a number already printed on a page keeps saying the same thing, so check printed page numbers after a big move. Document-level features such as bookmarks, interactive forms and digital signatures may not carry over into the copy.</dd>
+      </div>
+      <div>
+        <dt>Other page changes</dt>
+        <dd>This tool only resequences pages. To drop a page, use <a href="/pdf-tools/delete-pdf-pages/">Delete PDF Pages</a>; to turn a page sideways, use <a href="/pdf-tools/rotate-pdf-pages/">Rotate PDF Pages</a>; to keep only some pages, use <a href="/pdf-tools/extract-pdf-pages/">Extract PDF Pages</a>.</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="org-section" aria-labelledby="check-the-download">
+    <h2 id="check-the-download" tabindex="-1">Check the download, not just the list</h2>
+    <div class="org-cards">
+      <div class="org-card">
+        <h3>Same pages, new order</h3>
+        <p>
+          In the probe the file went in with 4 pages and the download came out with 4 pages, each appearing once —
+          Cover, Alpha, Beta, Appendix. Moving a page in the list only swaps its position; it never adds or drops one.
+          If the download’s page count differs from the status line you saw before saving, keep the original and redo the move.
+        </p>
+      </div>
+      <div class="org-card">
+        <h3>Only the moved page changes place</h3>
+        <p>
+          Moving Cover up three times left Alpha before Beta before Appendix, as they were. The same holds for a drag:
+          the other pages keep their relative order and just shift to fill the gap. Use <strong>Reset order</strong> to
+          return to the file’s original sequence at any point before you save.
+        </p>
+      </div>
+      <div class="org-card">
+        <h3>Keep the original until you have checked</h3>
+        <p>
+          Saving writes a new file — <code>packet.pdf</code> stays as it was. Because bookmarks, fillable forms and
+          signatures may not carry over, open the <code>-reordered.pdf</code> copy and check the opening page, the moved
+          page and a printed page number or two before sending it on.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="org-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If it stops, read the message literally</h2>
+    <dl class="org-rows org-rows-failures">
+      <div>
+        <dt>“This PDF is password-protected. Unlock it first, then try again.”</dt>
+        <dd>
+          The file is locked, so no page list is built. Unlock a copy first with <a href="/pdf-tools/unlock-pdf/">Unlock PDF</a>,
+          using a password you know, then choose that unlocked copy here. There is no password field in this tool.
+        </dd>
+      </div>
+      <div>
+        <dt>“This file is not a readable PDF. Choose a valid PDF and try again.”</dt>
+        <dd>The contents are not a PDF — often a damaged download, or another file renamed to <code>.pdf</code>. Save a fresh copy from your PDF reader and check the contents, not just the extension.</dd>
+      </div>
+      <div>
+        <dt>“Use a PDF or selection with no more than 100 pages.”</dt>
+        <dd>The file is over the 100-page limit above. Shorten it first — for example <a href="/pdf-tools/split-pdf/">Split PDF</a> — then reorder the part you need.</dd>
+      </div>
+      <div>
+        <dt>“The output exceeds 80 MB. Try fewer pages or smaller files.”</dt>
+        <dd>The reordered copy would pass the 80 MB saved-file limit. Reorder a shorter document, or <a href="/pdf-tools/compress-pdf/">Compress PDF</a> first and reorder the smaller file.</dd>
+      </div>
+    </dl>
+    <a class="back-to-tool org-back" href="#tool-start">Back to tool</a>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .org-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--ink);
+    line-height: 1.6;
+    border-radius: 0;
+  }
+  .org-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--ink);
+    text-wrap: balance;
+    border-radius: 0;
+  }
+  .org-section h2:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; }
+  .org-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--ink); border-radius: 0; }
+  .org-lede { max-inline-size: 72ch; margin: 0; }
+  .org-section p { max-inline-size: 72ch; margin: 0; }
+  .org-section a { color: var(--primary); text-underline-offset: 3px; border-radius: 0; }
+  .org-section a:hover, .org-section a:focus-visible { text-decoration-thickness: 2px; }
+  .org-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .org-back {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+    justify-self: start;
+  }
+
+  /* --- before / after order --- */
+  .org-example {
+    display: grid;
+    gap: 16px;
+    align-items: center;
+    min-inline-size: 0;
+  }
+  .org-stage { display: grid; gap: 12px; min-inline-size: 0; margin: 0; border-radius: 0; }
+  .org-stage h3 {
+    font-size: 0.8125rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-weight: 650;
+    color: var(--ink);
+  }
+  .org-stage figcaption { max-inline-size: 72ch; font-size: 0.9375rem; color: var(--muted); }
+  .org-order {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-block-start: 2px solid var(--line-strong);
+    background: var(--canvas);
+    border-radius: 0;
+  }
+  .org-order > li {
+    display: grid;
+    grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+    min-block-size: 44px;
+    padding-block: 8px;
+    padding-inline-end: 12px;
+    border-block-end: 1px solid var(--line-strong);
+    border-radius: 0;
+  }
+  .org-order-after > li:first-child { background: var(--hover); }
+  .org-num {
+    display: grid;
+    place-items: center;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    min-block-size: 44px;
+    color: var(--primary);
+    background: var(--hover);
+    font-size: 0.875rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    border-radius: 0;
+  }
+  .org-order-after > li:first-child .org-num { background: var(--primary); color: var(--canvas); }
+  .org-page { display: grid; gap: 2px; min-inline-size: 0; }
+  .org-page strong { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+  .org-page span { color: var(--muted); font-size: 0.875rem; line-height: 1.45; }
+  .org-chip {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+    padding: 6px 10px;
+    border: 1px solid var(--line-strong);
+    color: var(--ink);
+    background: var(--canvas);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+    border-radius: 0;
+  }
+  .org-chip-first { background: var(--primary); border-color: var(--primary); color: var(--canvas); }
+  .org-arrow { justify-self: center; font-size: 1.5rem; line-height: 1; color: var(--primary); rotate: 90deg; }
+  .org-facts { display: grid; gap: 10px; margin: 0; padding-inline-start: 1.25rem; max-inline-size: 74ch; }
+  .org-facts li::marker { color: var(--primary); }
+
+  /* --- steps --- */
+  .org-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: org-step;
+  }
+  .org-steps li {
+    counter-increment: org-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line-strong);
+    border-block-start: 3px solid var(--primary);
+    background: var(--canvas);
+    border-radius: 0;
+  }
+  .org-steps li::before {
+    content: counter(org-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    min-block-size: 44px;
+    background: var(--primary);
+    color: var(--canvas);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    border-radius: 0;
+  }
+
+  /* --- labelled rows --- */
+  .org-rows { display: grid; margin: 0; }
+  .org-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line-strong);
+    min-block-size: 44px;
+    border-radius: 0;
+  }
+  .org-rows > div:last-child { border-block-end: 1px solid var(--line-strong); }
+  .org-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  .org-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .org-rows dd { margin: 0; max-inline-size: 76ch; }
+
+  /* --- check cards --- */
+  .org-cards { display: grid; gap: 16px; min-inline-size: 0; }
+  .org-card {
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line-strong);
+    background: var(--hover);
+    border-radius: 0;
+  }
+
+  @media (min-width: 640px) {
+    .org-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .org-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (min-width: 768px) {
+    .org-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .org-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .org-example { grid-template-columns: minmax(0, 1fr) 2.5rem minmax(0, 1fr); }
+    .org-arrow { rotate: 0deg; }
+  }
+  @media (max-width: 400px) {
+    .org-order > li { grid-template-columns: 2.75rem minmax(0, 1fr); padding-inline-end: 8px; }
+    .org-chip { grid-column: 2; justify-self: start; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .org-section * { transition: none; }
+  }
+</style>

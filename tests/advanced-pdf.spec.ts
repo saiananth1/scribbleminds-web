@@ -75,12 +75,12 @@ test('protect requires a matching password confirmation', async ({ page }) => {
   await openField.fill('first-secret-1');
   await confirmField.fill('different-secret-2');
   await page.getByRole('button', { name: 'Protect PDF', exact: true }).click();
-  await expect(page.getByText('Passwords do not match')).toBeVisible();
+  await expect(page.locator('#field-confirm-password-error')).toBeVisible();
   await expect(page.getByRole('link', { name: /Download PDF/ })).toHaveCount(0);
 
   // Correcting the confirmation clears the mismatch without losing the file.
   await confirmField.fill('first-secret-1');
-  await expect(page.getByText('Passwords do not match')).toBeHidden();
+  await expect(page.locator('#field-confirm-password-error')).toBeHidden();
 
   // Keyboard order reaches the confirmation field from the first password field.
   await openField.focus();

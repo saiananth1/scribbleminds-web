@@ -1,0 +1,427 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const cropHref = localizedPath('/image-tools/crop-image/', locale);
+const rotateHref = localizedPath('/image-tools/rotate-image/', locale);
+const flipHref = localizedPath('/image-tools/flip-image/', locale);
+const resizeHref = localizedPath('/image-tools/resize-image/', locale);
+const compressHref = localizedPath('/image-tools/compress-image/', locale);
+const exampleBefore = '/examples/photo-editor/scene.png';
+const exampleAfter = '/examples/photo-editor/scene-photo.png';
+---
+
+<ToolLandingGuide
+  {marketing}
+  sections={[
+    { id: 'worked-example', label: 'Worked example' },
+    { id: 'controls', label: 'Controls' },
+    { id: 'edit-steps', label: 'Steps' },
+    { id: 'limits-output', label: 'Limits & output' },
+    { id: 'if-it-fails', label: 'If it fails' },
+  ]}
+>
+  <section class="pe-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Brightness 10, contrast 10, saturation 0 — colour out, mean up about 18 points</h2>
+    <p class="pe-lede">
+      This editor has no crop, rotate, flip or resize controls. It changes tone and colour, and can draw one caption.
+      The example below is the 120 × 80 px test image <code>scene.png</code> edited with
+      <strong>Brightness 10</strong>, <strong>Contrast 10</strong> and <strong>Saturation (%) 0</strong>, with the
+      caption left blank.
+    </p>
+
+    <figure class="pe-figure">
+      <div class="pe-pair">
+        <div class="pe-shot">
+          <span class="pe-tag">Before</span>
+          <span class="pe-image">
+            <img
+              src={exampleBefore}
+              width="120"
+              height="80"
+              loading="lazy"
+              decoding="async"
+              alt="Before: a blue border around vertical yellow stripes on a pale background, with a red rectangle in the centre"
+            />
+          </span>
+          <span class="pe-label"><code>scene.png</code> — 120 × 80 px, mean RGB 181.76</span>
+        </div>
+        <span class="pe-arrow" aria-hidden="true">→</span>
+        <div class="pe-shot">
+          <span class="pe-tag">After — <code>scene-photo.png</code></span>
+          <span class="pe-image">
+            <img
+              src={exampleAfter}
+              width="120"
+              height="80"
+              loading="lazy"
+              decoding="async"
+              alt="After the same edit in greyscale: the stripes and border are grey, the centre rectangle is mid-grey, and the palest areas are white"
+            />
+          </span>
+          <span class="pe-label">120 × 80 px, mean RGB 199.75 — dimensions unchanged</span>
+        </div>
+      </div>
+      <figcaption>
+        Saturation 0 removes colour, so every pixel ends with equal red, green and blue values. The small positive
+        brightness and contrast still lift the picture: the overall mean RGB rises from 181.76 to 199.75 (about
+        18 points, measured from the pixels).
+      </figcaption>
+    </figure>
+
+    <ul class="pe-facts">
+      <li>
+        <strong>Source:</strong> <code>scene.png</code> — 120 × 80 px. Its red centre pixel at (50, 35) is
+        [207, 23, 23] and its pale pixel at (10, 10) is [233, 236, 239].
+        <a class="pe-download" href={exampleBefore} download>Download the example PNG</a> and drop it into the tool
+        above to replay this.
+      </li>
+      <li>
+        <strong>Result:</strong> a 120 × 80 px PNG, 205 bytes for this flat-colour example. The same pixels after the
+        edit are [142, 142, 142] at (50, 35) — mid-grey, channels equal — and [255, 255, 255] at (10, 10).
+      </li>
+      <li>
+        <strong>Watch the highlights:</strong> even Brightness 10 pushes the palest pixel here all the way to white.
+        Near-white detail can clip sooner than you expect, so check the download, not just the small preview.
+      </li>
+      <li>
+        <strong>Filename:</strong> the download is named from your file with <code>-photo</code> added before the
+        extension — <code>scene.png</code> downloads as <code>scene-photo.png</code>.
+      </li>
+    </ul>
+    <a class="back-to-tool" href="#tool-start">Back to tool</a>
+  </section>
+
+  <section class="pe-section" aria-labelledby="controls">
+    <h2 id="controls" tabindex="-1">What each control actually does</h2>
+    <dl class="pe-rows">
+      <div>
+        <dt>Brightness — −100 to 100, default 0</dt>
+        <dd>
+          Positive values lighten the picture and negative values darken it; 0 is neutral. Brightness and contrast
+          are applied together to the red, green and blue channels only, so an existing transparent area keeps its
+          transparency. In the worked example, +10 helped raise the mean (181.76 → 199.75) alongside contrast +10.
+        </dd>
+      </div>
+      <div>
+        <dt>Contrast — −100 to 100, default 0</dt>
+        <dd>
+          Positive values widen the gap between light and dark areas; negative values compress that gap for a flatter
+          look; 0 is neutral. Combined with brightness, strong positive settings can push pale areas to pure white and
+          dark areas to pure black, discarding detail there.
+        </dd>
+      </div>
+      <div>
+        <dt>Saturation (%) — 0 to 200, default 100</dt>
+        <dd>
+          100% is neutral and leaves colour as it is. Lower values mute colour: 0% makes the photo greyscale, with
+          equal red, green and blue in every pixel (the example above). Higher values up to 200% intensify colour.
+          Colours already clipped at white or black stay clipped — saturation cannot restore them.
+        </dd>
+      </div>
+      <div>
+        <dt>Caption text — optional, up to 100 characters</dt>
+        <dd>
+          Leave it blank for a tone-only edit. Typed text is drawn onto the picture as bold sans-serif lettering at
+          full opacity — there is no opacity slider for captions — and becomes part of the downloaded pixels, not a
+          separate layer. A long caption is squeezed onto one line to fit the width; it never wraps.
+          For a 120 × 80 px image at the default size, the lettering is about 9 px tall: the size below is a
+          percentage of the shorter side (80 px here), so small images get small captions.
+        </dd>
+      </div>
+      <div>
+        <dt>Text placement — Top, Center or Bottom (default Bottom)</dt>
+        <dd>
+          Where the caption sits: near the top, in the middle, or along the bottom edge, centred horizontally either
+          way, with a small margin from the edge.
+        </dd>
+      </div>
+      <div>
+        <dt>Text color — White (default) or Black</dt>
+        <dd>
+          The fill colour of the letters. The outline always uses the opposite colour — black around white text, white
+          around black text — so the caption stays readable on busy or pale backgrounds. Pick black letters on a pale
+          sky, white letters on a dark one; the outline does the separating work.
+        </dd>
+      </div>
+      <div>
+        <dt>Text size (%) — 3 to 40, default 12</dt>
+        <dd>
+          Letter height as a percentage of the shorter image side, measured before the long text is fitted to the
+          width. On a 4000 × 3000 px photo the default 12% gives roughly 360 px lettering; on the 120 × 80 example it
+          gives about 9 px. These caption fields only matter when Caption text is not blank.
+        </dd>
+      </div>
+      <div>
+        <dt>Not in this tool</dt>
+        <dd>
+          There is no crop box, rotation, flip, resize, filter presets, blur, sharpening or format choice here.
+          Frame the picture with <a href={cropHref}>Crop Image</a>, turn it with <a href={rotateHref}>Rotate Image</a>,
+          mirror it with <a href={flipHref}>Flip Image</a>, change its size with
+          <a href={resizeHref}>Resize Image</a>, or make the file smaller with
+          <a href={compressHref}>Compress Image</a>. The download is always a PNG.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="pe-section" aria-labelledby="edit-steps">
+    <h2 id="edit-steps" tabindex="-1">Edit a photo</h2>
+    <ol class="pe-steps">
+      <li>
+        <h3>Choose an image</h3>
+        <p>
+          Under <strong>Source image</strong>, select <strong>Choose image</strong> or drag one file into the area
+          above. JPG, PNG, WebP, AVIF, GIF, TIFF, HEIC, BMP and TGA files are accepted, subject to the limits below.
+        </p>
+      </li>
+      <li>
+        <h3>Set Brightness, Contrast and Saturation (%)</h3>
+        <p>
+          The neutral starting point is Brightness 0, Contrast 0 and Saturation (%) 100. Move one control at a time:
+          lift a dark photo with brightness, flatten a harsh one with lower contrast, remove colour with saturation
+          0, or push colour toward 200 for a vivid look.
+        </p>
+      </li>
+      <li>
+        <h3>Add a caption, or leave it blank</h3>
+        <p>
+          Type up to 100 characters in <strong>Caption text</strong> only if you want lettering on the picture, then
+          set <strong>Text placement</strong>, <strong>Text color</strong> and <strong>Text size (%)</strong>. Leave
+          the text blank to skip the caption entirely — the other text fields then change nothing.
+        </p>
+      </li>
+      <li>
+        <h3>Edit photo, then download</h3>
+        <p>
+          Select <strong>Edit photo</strong> and download the result shown as <strong>Download image</strong>
+          <code>name-photo.png</code>. Tone and caption edits do not resize the picture, so a 120 × 80 px source
+          downloads at 120 × 80 px — check the downloaded file for clipped whites before sharing it.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="pe-section" aria-labelledby="limits-output">
+    <h2 id="limits-output" tabindex="-1">Limits, formats and what the download keeps</h2>
+    <dl class="pe-rows">
+      <div>
+        <dt>Input file</dt>
+        <dd>
+          One image up to 16 MiB: JPG, PNG, WebP, AVIF, GIF, TIFF, HEIC, BMP or TGA. Animated PNG (APNG) and
+          AVIF or HEIC sequences are refused rather than reduced to one frame.
+        </dd>
+      </div>
+      <div>
+        <dt>Dimensions</dt>
+        <dd>
+          At most 4,096 px on either side and 12.5 megapixels in total. An animated GIF or WebP can have up to
+          48 frames and 12 million pixels summed over all full-size frames; larger animations are refused.
+        </dd>
+      </div>
+      <div>
+        <dt>First frame or first page</dt>
+        <dd>
+          An animated GIF or WebP is edited as its first displayed frame, and a multi-page TIFF as its first page —
+          later frames and pages are dropped, not carried along. TIFFs must be 8-bit RGB or RGBA.
+        </dd>
+      </div>
+      <div>
+        <dt>Output</dt>
+        <dd>
+          Always an 8-bit PNG named <code>your-file-photo.png</code>, at the edited picture&rsquo;s width and height:
+          tone and caption edits never crop or resize. The one exception is a sideways phone photo whose stored
+          orientation is applied when the file is read, which can swap width and height. Existing transparency is
+          kept — tone controls work on the colour channels, not the alpha channel.
+        </dd>
+      </div>
+      <div>
+        <dt>Metadata and colour</dt>
+        <dd>
+          Embedded metadata such as location, camera settings and colour profiles is removed before export, and
+          pixels are written at 8-bit depth. Editing runs on your device in the browser; your photo bytes are not
+          sent anywhere to be edited.
+        </dd>
+      </div>
+      <div>
+        <dt>Defaults are a re-encode, not a copy</dt>
+        <dd>
+          Brightness 0, Contrast 0, Saturation (%) 100 and a blank caption change no pixel values, but the download is
+          still a newly written PNG rebuilt from the decoded picture — not a byte-for-byte copy of your source file,
+          and any metadata it carried is gone.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="pe-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If editing stops, read the message literally</h2>
+    <dl class="pe-rows pe-rows-failures">
+      <div>
+        <dt>“This file could not be read as a supported image. Choose a valid file in one of the listed formats.”</dt>
+        <dd>
+          The bytes are not a readable supported image — commonly a damaged download, or a file renamed to an image
+          extension whose contents are something else. Re-export it in one of the listed formats and check the
+          contents, not just the extension.
+        </dd>
+      </div>
+      <div>
+        <dt>“This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.”</dt>
+        <dd>
+          The picture is over 4,096 px on a side, over 12.5 megapixels, or the animation passes the frame limits
+          above. Resize or trim a copy first, then edit that copy — this tool never shrinks a picture to fit.
+        </dd>
+      </div>
+      <div>
+        <dt>“Choose a still PNG, AVIF or HEIC image. Image sequences in these formats are unsupported.”</dt>
+        <dd>
+          The file is an animated PNG or an AVIF/HEIC sequence. Export a still frame from it in a supported format,
+          then edit the still; the sequence itself is not shortened for you.
+        </dd>
+      </div>
+      <div>
+        <dt>“Processing took too long on this device. Try a smaller image or fewer frames.”</dt>
+        <dd>
+          The edit ran out of time on this device. A smaller image is the reliable fix; retrying the same large file
+          usually reaches the same stop.
+        </dd>
+      </div>
+    </dl>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .pe-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .pe-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .pe-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .pe-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .pe-lede { max-inline-size: 72ch; margin: 0; }
+  .pe-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .pe-section a:hover, .pe-section a:focus-visible { text-decoration-thickness: 2px; }
+  .pe-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .pe-section p { overflow-wrap: break-word; }
+
+  /* --- before / after --- */
+  .pe-figure { display: grid; gap: 12px; min-inline-size: 0; margin: 0; }
+  .pe-figure figcaption { max-inline-size: 72ch; font-size: 0.9375rem; color: var(--text-muted, #666); }
+  .pe-pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+    min-inline-size: 0;
+    padding: clamp(16px, 3vw, 28px);
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+  }
+  .pe-shot { display: grid; gap: 8px; min-inline-size: 0; align-content: start; }
+  .pe-tag {
+    justify-self: start;
+    padding: 2px 8px;
+    background: var(--primary, #2251ff);
+    color: var(--on-primary, #fff);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1.35;
+  }
+  .pe-image { display: block; border: 1px solid var(--hairline-strong, #d0d0d0); background: var(--canvas, #fff); }
+  .pe-image img { display: block; inline-size: 100%; block-size: auto; }
+  .pe-label { font-size: 0.8125rem; line-height: 1.4; color: var(--on-dark, #fff); overflow-wrap: anywhere; }
+  .pe-label code { color: inherit; }
+  .pe-arrow { font-size: 1.5rem; font-weight: 500; line-height: 1; color: var(--primary-tint, #d9e8fc); }
+  .pe-facts { display: grid; gap: 10px; margin: 0; padding-inline-start: 1.25rem; max-inline-size: 74ch; }
+  .pe-facts li::marker { color: var(--primary-pressed, #1c44dc); }
+  .pe-download {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+    padding-inline: 4px;
+    font-weight: 600;
+  }
+
+  /* --- steps --- */
+  .pe-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: pe-step;
+  }
+  .pe-steps li {
+    counter-increment: pe-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .pe-steps li::before {
+    content: counter(pe-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .pe-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .pe-rows { display: grid; margin: 0; }
+  .pe-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .pe-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .pe-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .pe-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .pe-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
+
+  @media (min-width: 640px) {
+    .pe-rows > div { grid-template-columns: 13rem minmax(0, 1fr); gap: 8px 24px; }
+    .pe-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (min-width: 768px) {
+    .pe-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pe-section * { transition: none; }
+  }
+</style>

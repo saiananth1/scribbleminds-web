@@ -1,0 +1,449 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const jpgHref = localizedPath('/image-tools/heic-to-jpg/', locale);
+const resizeHref = localizedPath('/image-tools/resize-image/', locale);
+
+// Verified numbers. Small pair: the suite fixture still.heic (48 × 24 px,
+// 514 bytes, no alpha, no ICC profile per sharp) converted with this tool's
+// decoder logic in Node using the repo's @imagemagick/magick-wasm x86 build
+// (the browser variant) and the x64 build gave byte-identical output:
+// still.png is 48 × 24 px, 126 bytes, hasAlpha false, pixel (8,12) =
+// 219, 35, 35 and (40,12) = white. Full-size row: phone-size.heic
+// (4032 × 3024 px, 1,033,000 bytes, EXIF+ICC present) through the same
+// repo-exact steps including the ICC-to-sRGB profile transform gave a
+// 4032 × 3024 px PNG of 6,905,398 bytes, hasAlpha false. The JPG comparison
+// figure (1,548,491 bytes at quality 92) is the browser-measured download
+// published in the HEIC to JPG guide and its replay test.
+const phoneRows = [
+  { settings: 'Width and Height blank', output: '4032 × 3024 px · 6,905,398 bytes', note: 'About 6.7 times the HEIC bytes. Exact pixels on a detailed photo cost storage.' },
+  { settings: 'Width 2016 only', output: '2016 × 1512 px', note: 'Half the width, height follows in proportion. Fewer pixels, so a smaller PNG than the full-size row — check the actual download bytes.' },
+] as const;
+---
+
+<ToolLandingGuide
+  {marketing}
+  sections={[
+    { id: 'lossless-choice', label: 'When PNG wins' },
+    { id: 'convert-steps', label: 'Steps' },
+    { id: 'file-requirements', label: 'File requirements' },
+    { id: 'png-or-jpg', label: 'PNG or JPG?' },
+    { id: 'if-it-fails', label: 'If it fails' },
+  ]}
+>
+  <section class="hp-section" aria-labelledby="lossless-choice">
+    <h2 id="lossless-choice" tabindex="-1">PNG keeps every decoded pixel. That is the whole trade.</h2>
+    <p class="hp-lede">
+      HEIC packs a photo with HEVC, a lossy video codec. Once this tool has decoded the primary photo, the PNG step
+      stores those decoded pixels without throwing any away — no quality setting, no compression artefacts added.
+      What PNG cannot do is restore detail the HEIC encoder already discarded when the photo was taken, and it
+      cannot bring back the HDR gain map or depth map stored beside the photo (see File requirements). Browsers
+      such as Chrome cannot draw a HEIC preview, so the source side below is shown as measured facts; the PNG side
+      is the actual file this conversion produced from the fixture, enlarged.
+    </p>
+
+    <div class="hp-pair">
+      <figure class="hp-frame">
+        <div class="hp-stored" aria-hidden="true">
+          <span class="hp-stored-tag">Stored HEIC</span>
+          <span class="hp-stored-box"><span class="hp-stored-red"></span></span>
+          <span class="hp-stored-dims">48 px × 24 px · displayed 48 × 24 px</span>
+        </div>
+        <figcaption>
+          <strong>Source still.heic — 48 × 24 px · 514 bytes.</strong>
+          <span>
+            One still HEVC photo with no alpha channel and no ICC profile, so nothing rotates and no colour profile
+            is transformed in this example. The red-left, white-right artwork is the flat colour swatch the suite
+            generated — flat areas are exactly where PNG compression shines, which is why this tiny file shrinks.
+          </span>
+        </figcaption>
+      </figure>
+
+      <figure class="hp-frame hp-frame-out">
+        <div class="hp-stage">
+          <img
+            src="/examples/heic-to-png/still.png"
+            width="48"
+            height="24"
+            alt="The PNG produced from still.heic: a solid red block at the left half and white at the right half, same width and height as the source, fully opaque"
+          />
+        </div>
+        <figcaption>
+          <strong>Resulting still.png — 48 × 24 px · 126 bytes, no alpha.</strong>
+          <span>
+            Dimensions unchanged. The decoded red reads 219, 35, 35 on the left and white on the right, through to
+            an opaque PNG with no EXIF or ICC metadata carried over. For this flat swatch the PNG (126 bytes) is
+            smaller than both the HEIC (514 bytes) and the 324-byte JPG the sibling tool made from the same fixture.
+            A detailed photo reverses that direction — see PNG or JPG below.
+          </span>
+        </figcaption>
+      </figure>
+    </div>
+
+    <p class="hp-downloads">
+      <a href="/examples/heic-to-png/still.heic" download>Download the fixture HEIC (514 bytes)</a>
+      <a href="/examples/heic-to-png/still.png" download>Download its PNG from this tool (126 bytes)</a>
+    </p>
+    <a class="back-to-tool" href="#tool-start">Back to tool</a>
+  </section>
+
+  <section class="hp-section" aria-labelledby="convert-steps">
+    <h2 id="convert-steps" tabindex="-1">Convert a HEIC to PNG</h2>
+    <ol class="hp-steps">
+      <li>
+        <h3>Choose HEIC</h3>
+        <p>
+          Under <strong>Source image</strong>, select <strong>Choose HEIC</strong>, or drag one
+          <code>.heic</code> or <code>.heif</code> still photo into the area above. Your original file is never
+          altered — this tool writes a new PNG beside nothing, it only downloads one.
+        </p>
+      </li>
+      <li>
+        <h3>Leave the size blank, or set one side</h3>
+        <p>
+          <strong>Width (px)</strong> and <strong>Height (px)</strong> blank keep the photo&rsquo;s display size.
+          Set only the width of the example above to 24 and the 48 × 24 px photo comes out 24 × 12 px — the other
+          side follows the proportions, with no padding added. There is no quality field to set: PNG here is
+          lossless, so only pixels (by resizing) or format (by choosing JPG instead) change the byte size.
+        </p>
+      </li>
+      <li>
+        <h3>Convert HEIC to PNG, then download</h3>
+        <p>
+          Select <strong>Convert HEIC to PNG</strong> and download the result shown as
+          <strong>Download image</strong> <code>name.png</code>. Decoding and encoding run in this browser tab;
+          your photo is not uploaded to make the PNG. Read the downloaded file&rsquo;s byte size before you send
+          it anywhere with a limit.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="hp-section" aria-labelledby="file-requirements">
+    <h2 id="file-requirements" tabindex="-1">HEIC to PNG file requirements</h2>
+    <dl class="hp-rows">
+      <div>
+        <dt>Input file</dt>
+        <dd>One still HEIC or HEIF photo up to 16 MB (<code>.heic</code>, <code>.heif</code>). The primary photo is what converts; a multi-frame HEVC sequence is refused rather than reduced to one frame.</dd>
+      </div>
+      <div>
+        <dt>Dimensions</dt>
+        <dd>Up to 4,096 px on either side and 12.5 megapixels in total, checked before any resizing. The optional Width and Height fields accept 1–4,096 px per side and fit the photo inside them without changing its shape. A photo over the caps is refused even if you set a smaller Width — export a smaller copy from Photos first, or reduce dimensions with <a href={resizeHref}>Resize Image</a> on a converted copy.</dd>
+      </div>
+      <div>
+        <dt>Primary image only</dt>
+        <dd>Only the primary still image becomes the PNG. Portrait depth maps, HDR gain maps, semantic mattes and the motion part of a Live Photo stored in the same HEIC file are discarded, because a PNG of the photo has nowhere to put them. Keep the HEIC original when you still need those extras.</dd>
+      </div>
+      <div>
+        <dt>Orientation, colour and metadata</dt>
+        <dd>Recorded orientation is applied to the pixels while the HEIC is decoded, so a portrait phone shot downloads upright. Colour is normalised to 8-bit sRGB (an embedded ICC profile is transformed to sRGB; otherwise the sRGB space is set), bit depth is reduced to 8 bits, and embedded metadata such as location, camera details and colour profiles is then stripped from the PNG.</dd>
+      </div>
+      <div>
+        <dt>Output and transparency</dt>
+        <dd>A single still PNG in 8-bit sRGB, encoded losslessly from the decoded pixels. A normal camera photo has no alpha channel, so the PNG opens fully opaque — converting does not cut out a background for you. When the decoded primary image does carry an alpha channel, PNG export keeps it instead of flattening it onto white, which is where PNG beats the JPG sibling.</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="hp-section" aria-labelledby="png-or-jpg">
+    <h2 id="png-or-jpg" tabindex="-1">PNG or JPG? Decide on exactness, then check the bytes</h2>
+    <p class="hp-lede">
+      The sibling <a href={jpgHref}>HEIC to JPG</a> tool re-encodes at a lossy quality (92 by default, adjustable
+      1–100) and flattens any transparency onto white. This PNG tool adds no second lossy step but offers no
+      quality lever either. Pick by what the destination needs, then verify with the actual download.
+    </p>
+
+    <div class="hp-cards">
+      <div class="hp-card">
+        <h3>Choose PNG when</h3>
+        <p>
+          You are keeping an editing master (re-saving later will not pile up JPEG artefacts), the receiving
+          software accepts PNG but not HEIC, sharp text or fine detail must stay exact, or the decoded image
+          carries transparency you need preserved. Accept that a detailed full-size photo PNG can be several
+          times the HEIC size — resize with Width or Height before converting if storage or a byte limit matters.
+        </p>
+      </div>
+      <div class="hp-card">
+        <h3>Choose JPG when</h3>
+        <p>
+          A form, portal or email imposes a byte limit, the destination lists JPG/JPEG only, or you simply need
+          the smallest shareable copy. <a href={jpgHref}>HEIC to JPG</a> still re-encodes lossily, so keep the
+          HEIC original — and a PNG master if you made one — for any later exact work.
+        </p>
+      </div>
+    </div>
+
+    <h3 class="hp-subhead">Measured on a full-size photo (4032 × 3024 px, HEIC 1,033,000 bytes)</h3>
+    <div class="hp-scroll" role="region" aria-labelledby="png-or-jpg" tabindex="0">
+      <table>
+        <caption class="visually-hidden">Downloaded PNG size for the 4032 by 3024 pixel fixture photo</caption>
+        <thead>
+          <tr><th scope="col">Settings</th><th scope="col">Downloaded PNG</th><th scope="col">What to notice</th></tr>
+        </thead>
+        <tbody>
+          {phoneRows.map((row) => (
+            <tr>
+              <th scope="row">{row.settings}</th>
+              <td>{row.output}</td>
+              <td>{row.note}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p>
+      The same photo through <a href={jpgHref}>HEIC to JPG</a> at its default quality of 92 downloaded as
+      1,548,491 bytes — larger than the HEIC, but far smaller than the 6,905,398-byte PNG. Neither direction is
+      promised for your photo: the flat 48 × 24 px fixture shrank to 126 bytes as PNG while this detailed photo
+      grew about 6.7 times. Compare every download with your destination&rsquo;s limit, and remember the input
+      caps above are enforced before resizing: the 4032 × 3024 px photo (about 12.2 megapixels) passes at full
+      size, while a 48 MP shot would be refused at 4,096 px per side regardless of the Width field.
+    </p>
+  </section>
+
+  <section class="hp-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
+    <dl class="hp-rows hp-rows-failures">
+      <div>
+        <dt>&ldquo;Choose a still PNG, AVIF or HEIC image. Image sequences in these formats are unsupported.&rdquo;</dt>
+        <dd>
+          The file&rsquo;s container brands mark it as an image sequence (<code>avis</code>, <code>hevc</code>,
+          <code>hevx</code> or <code>msf1</code>) rather than a still photo. Export a single still photo from
+          Photos — or save the frame you want as a still HEIC — and convert that instead. A Live Photo&rsquo;s
+          still image is fine; its video part simply does not come across.
+        </dd>
+      </div>
+      <div>
+        <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
+        <dd>
+          The photo is over 4,096 px on a side or 12.5 megapixels in total. Export a smaller copy from Photos and
+          retry; setting Width or Height here cannot rescue an input that is already over the caps, because they
+          are checked first.
+        </dd>
+      </div>
+      <div>
+        <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
+        <dd>
+          The bytes are not a readable still HEIC — commonly a damaged download, or a JPG or PNG renamed to
+          <code>.heic</code>. Re-export the photo and check the contents, not just the extension.
+        </dd>
+      </div>
+      <div>
+        <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
+        <dd>
+          A Width or Height value was not a whole number between 1 and 4,096. Clear the field to keep the
+          original side, or type a valid size and convert again.
+        </dd>
+      </div>
+      <div>
+        <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
+        <dd>
+          Decoding ran out of time on this device. A photo closer to the caps — or a resized copy exported from
+          Photos at a smaller pixel size — is the reliable fix; retrying the same large file usually reaches the
+          same stop.
+        </dd>
+      </div>
+      <div>
+        <dt>No photo preview after choosing</dt>
+        <dd>
+          Chrome, Edge and Firefox cannot display HEIC in a standard preview, so the workspace shows a neutral
+          file card. Conversion is unaffected, and the finished PNG is previewed with the result; in Safari you
+          may see the photo before converting.
+        </dd>
+      </div>
+    </dl>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .hp-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .hp-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .hp-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .hp-subhead {
+    font-size: 1.1875rem;
+    font-weight: 550;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue, #051c2c);
+  }
+  .hp-lede { max-inline-size: 74ch; margin: 0; }
+  .hp-section p { max-inline-size: 74ch; }
+  .hp-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .hp-section a:hover, .hp-section a:focus-visible { text-decoration-thickness: 2px; }
+  .hp-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- stored facts vs downloaded PNG pair --- */
+  .hp-pair { display: grid; gap: 16px; min-inline-size: 0; }
+  .hp-frame {
+    display: grid;
+    gap: 12px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 2px solid var(--control-border, #737c87);
+    background: var(--canvas, #fff);
+  }
+  .hp-frame-out { border-block-start-color: var(--primary, #2251ff); }
+  .hp-frame figcaption { display: grid; gap: 4px; font-size: 0.9375rem; line-height: 1.55; }
+  .hp-frame figcaption strong { color: var(--deep-blue, #051c2c); font-weight: 600; }
+  .hp-stored {
+    display: grid;
+    gap: 8px;
+    justify-items: center;
+    padding-block: 8px;
+    border: 1px solid var(--line-strong, #d0d0d0);
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .hp-stored-tag {
+    font-size: 0.8125rem;
+    font-weight: 650;
+    letter-spacing: 0.04em;
+    color: var(--text-muted, #666);
+  }
+  .hp-stored-box {
+    position: relative;
+    display: block;
+    inline-size: min(15rem, 80%);
+    aspect-ratio: 2 / 1;
+    border: 1.5px dashed var(--primary-pressed, #1c44dc);
+    background: var(--canvas, #fff);
+  }
+  .hp-stored-red {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block: 0;
+    inline-size: 50%;
+    background: rgb(219 35 35);
+    opacity: 0.35;
+  }
+  .hp-stored-dims { font-size: 0.8125rem; font-variant-numeric: tabular-nums; color: var(--text-muted, #666); }
+  .hp-stage { border: 1px solid var(--line-strong, #d0d0d0); line-height: 0; background: var(--canvas, #fff); }
+  .hp-stage img { display: block; inline-size: 100%; block-size: auto; image-rendering: pixelated; }
+  .hp-downloads { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
+  .hp-downloads a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+    font-weight: 550;
+  }
+
+  /* --- steps --- */
+  .hp-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: hp-step;
+  }
+  .hp-steps li {
+    counter-increment: hp-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .hp-steps li::before {
+    content: counter(hp-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .hp-steps p { margin: 0; }
+  .hp-steps h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+
+  /* --- labelled rows --- */
+  .hp-rows { display: grid; margin: 0; }
+  .hp-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .hp-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .hp-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .hp-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .hp-rows dd { margin: 0; max-inline-size: 76ch; }
+
+  /* --- decision cards --- */
+  .hp-cards { display: grid; gap: 16px; min-inline-size: 0; }
+  .hp-card {
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .hp-card h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .hp-card p { margin: 0; }
+
+  /* --- measured table --- */
+  .hp-scroll { overflow-x: auto; min-inline-size: 0; }
+  .hp-scroll:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
+  .hp-section table { inline-size: 100%; min-inline-size: 34rem; border-collapse: collapse; }
+  .hp-section :is(td, th) {
+    text-align: start;
+    vertical-align: top;
+    padding: 16px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    line-height: 1.55;
+    font-weight: 400;
+  }
+  .hp-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
+  .hp-section thead { background: var(--hover-gray, #f1f3fd); }
+  .hp-section tbody th { inline-size: 24%; }
+  .hp-section tbody td:nth-child(2) { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  @media (min-width: 640px) {
+    .hp-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .hp-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (min-width: 768px) {
+    .hp-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .hp-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .hp-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hp-section * { transition: none; }
+  }
+</style>
