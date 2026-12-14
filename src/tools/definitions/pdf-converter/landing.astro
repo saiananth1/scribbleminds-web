@@ -1,0 +1,502 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+// Worked-example files are genuine tool output: notes.pdf and ledger.pdf were
+// produced from notes.txt / ledger.csv by the hub's own text and CSV processors
+// (pdf-lib, Node probe). Byte counts below are the published files' exact sizes.
+const txtSource = 'PDF Converter check\nThis note travelled from TXT to PDF.\nThe words stay selectable; the page is US Letter.';
+const csvSource = 'Item,Quantity,Price,Status\nNotebooks,12,4.50,Packed\nPens,40,1.25,Packed\nFolders,8,2.75,Waiting';
+---
+
+<ToolLandingGuide
+  {marketing}
+  sections={[
+    { id: 'route-by-type', label: 'Routing' },
+    { id: 'worked-example', label: 'Worked example' },
+    { id: 'page-choices', label: 'Page choices' },
+    { id: 'not-in-this-hub', label: 'Not in this hub' },
+    { id: 'limits-errors', label: 'Limits & errors' },
+    { id: 'convert-steps', label: 'Steps' },
+  ]}
+>
+  <section class="pc-section" aria-labelledby="route-by-type">
+    <h2 id="route-by-type" tabindex="-1">One dropzone, four routes — picked by file type, not by a menu</h2>
+    <p class="pc-lede">
+      There is no “convert to…” dropdown to set first. When you choose a file, the converter reads its
+      extension or MIME type and routes it in this order: <strong>PDF → TXT → CSV → HTML → image</strong>.
+      The options panel then shows only the choices that route uses — JPG/PNG for a PDF, paper size for an
+      image, nothing extra for a text document. Everything below runs in your browser; choosing a file
+      never uploads it.
+    </p>
+
+    <div class="pc-scroll">
+      <table class="pc-table">
+        <caption>What each accepted input becomes in this hub</caption>
+        <thead>
+          <tr>
+            <th scope="col">Input you choose</th>
+            <th scope="col">Route</th>
+            <th scope="col">You get</th>
+            <th scope="col">Download name</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">PDF <span class="pc-note">(.pdf)</span></th>
+            <td data-label="Route">Pages rendered as pictures; pick JPG or PNG under “Output format when converting a PDF”</td>
+            <td data-label="You get">One image per page — a picture of the page, not selectable text. Up to 30 pages.</td>
+            <td data-label="Download name"><code>name-page-1.jpg</code> (or <code>.png</code>), one file per page</td>
+          </tr>
+          <tr>
+            <th scope="row">TXT <span class="pc-note">(.txt)</span></th>
+            <td data-label="Route">Plain-text typesetting on a US Letter page</td>
+            <td data-label="You get">One PDF with selectable text, 612 × 792 pt pages</td>
+            <td data-label="Download name"><code>name.pdf</code></td>
+          </tr>
+          <tr>
+            <th scope="row">CSV <span class="pc-note">(.csv)</span></th>
+            <td data-label="Route">Table typesetting; first row drawn bold as the header</td>
+            <td data-label="You get">One PDF table on US Letter pages, up to 12 columns and 200 rows</td>
+            <td data-label="Download name"><code>name.pdf</code></td>
+          </tr>
+          <tr>
+            <th scope="row">HTML <span class="pc-note">(.html / .htm)</span></th>
+            <td data-label="Route">Visible text extracted from the saved file, then the TXT route</td>
+            <td data-label="You get">One text PDF; the page title comes first, then the body text</td>
+            <td data-label="Download name"><code>name.pdf</code></td>
+          </tr>
+          <tr>
+            <th scope="row">Image — JPG or PNG <span class="pc-note">(.jpg / .jpeg / .png)</span></th>
+            <td data-label="Route">Placed directly on one page at your paper size</td>
+            <td data-label="You get">One 1-page PDF with the picture on a white page background</td>
+            <td data-label="Download name"><code>name.pdf</code></td>
+          </tr>
+          <tr>
+            <th scope="row">Image — other <span class="pc-note">BMP, WebP, AVIF, GIF, TIFF, HEIC/HEIF, SVG, PSD, CR2, DNG</span></th>
+            <td data-label="Route">Converted to JPEG by the image engine first, then placed like above</td>
+            <td data-label="You get">One 1-page PDF, same paper choices as JPG/PNG</td>
+            <td data-label="Download name"><code>name.pdf</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Output names come from your file name: the extension is replaced with <code>.pdf</code> (path separators
+      and control characters become dashes, names are capped at 120 characters, and an empty stem falls back
+      to <code>document.pdf</code>). Anything that is none of the types above — a Word, Excel, PowerPoint,
+      OpenDocument, RTF or ZIP file — matches no route and is refused; see
+      <a href="#not-in-this-hub">what is not in this hub</a>.
+    </p>
+    <a class="back-to-tool" href="#tool-start">Back to tool</a>
+  </section>
+
+  <section class="pc-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">A worked example you can replay: TXT and CSV to PDF</h2>
+    <p class="pc-lede">
+      Both pairs below are real files from this tool’s own text and CSV processors. Drop
+      <code>notes.txt</code> into the converter above, leave the document options as they are, select
+      <strong>Convert file</strong>, and the download is <code>notes.pdf</code> — one US Letter page
+      (612 × 792 pt) whose three lines stay selectable. The CSV pair shows the table route: the header row
+      is drawn bold and every cell stays readable text.
+    </p>
+
+    <div class="pc-example-grid">
+      <article class="pc-example">
+        <h3>TXT → PDF</h3>
+        <p class="pc-fileline"><code>notes.txt</code> — 106 bytes</p>
+        <pre class="pc-source">{txtSource}</pre>
+        <span class="pc-arrow" aria-hidden="true">↓</span>
+        <p class="pc-fileline"><code>notes.pdf</code> — 1,006 bytes · 1 page · 612 × 792 pt</p>
+        <p class="pc-page">
+          <span>PDF Converter check</span>
+          <span>This note travelled from TXT to PDF.</span>
+          <span>The words stay selectable; the page is US Letter.</span>
+        </p>
+        <div class="pc-downloads">
+          <a class="pc-download" href="/examples/pdf-converter/notes.txt" download>Download notes.txt</a>
+          <a class="pc-download" href="/examples/pdf-converter/notes.pdf" download>Download notes.pdf</a>
+        </div>
+      </article>
+
+      <article class="pc-example">
+        <h3>CSV → PDF</h3>
+        <p class="pc-fileline"><code>ledger.csv</code> — 94 bytes</p>
+        <pre class="pc-source">{csvSource}</pre>
+        <span class="pc-arrow" aria-hidden="true">↓</span>
+        <p class="pc-fileline"><code>ledger.pdf</code> — 1,401 bytes · 1 page · 612 × 792 pt</p>
+        <table class="pc-mini-table">
+          <thead>
+            <tr><th>Item</th><th>Quantity</th><th>Price</th><th>Status</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Notebooks</td><td>12</td><td>4.50</td><td>Packed</td></tr>
+            <tr><td>Pens</td><td>40</td><td>1.25</td><td>Packed</td></tr>
+            <tr><td>Folders</td><td>8</td><td>2.75</td><td>Waiting</td></tr>
+          </tbody>
+        </table>
+        <div class="pc-downloads">
+          <a class="pc-download" href="/examples/pdf-converter/ledger.csv" download>Download ledger.csv</a>
+          <a class="pc-download" href="/examples/pdf-converter/ledger.pdf" download>Download ledger.pdf</a>
+        </div>
+      </article>
+    </div>
+    <p>
+      Byte counts are checked against the published files above, not promised for your own documents —
+      longer text makes longer PDFs. The fixed facts are the page size (US Letter, 612 × 792 pt) and the
+      caps in <a href="#limits-errors">Limits &amp; errors</a>: a TXT, CSV or HTML file over 256 KiB, or one
+      whose text runs past the page limit, is refused rather than cut short.
+    </p>
+  </section>
+
+  <section class="pc-section" aria-labelledby="page-choices">
+    <h2 id="page-choices" tabindex="-1">The two routes that do take options</h2>
+    <div class="pc-cards">
+      <article class="pc-card">
+        <h3>PDF → JPG or PNG</h3>
+        <p>
+          Each page is rendered on a white background at up to twice its printed size, capped at a 4,000 px
+          long edge and 16 megapixels, then saved as one image per page. JPG is encoded at 92% quality;
+          PNG carries no quality setting. The export is a picture only — text you could select in the PDF
+          does not stay selectable in the image, and a scanned page stays a scan (no OCR here).
+        </p>
+        <p>
+          Exports are capped at 30 pages: a longer PDF is refused whole rather than partly exported, so
+          split it first with <a href="/pdf-tools/split-pdf/">Split PDF</a> when you only need part of it.
+          If you need a single format’s full controls, the dedicated
+          <a href="/pdf-tools/pdf-to-jpg/">PDF to JPG</a> and <a href="/pdf-tools/pdf-to-png/">PDF to PNG</a>
+          pages export the same way.
+        </p>
+      </article>
+      <article class="pc-card">
+        <h3>Image → PDF: paper size, orientation, margins</h3>
+        <p>
+          <strong>Page size when converting an image to PDF</strong> offers A4 (595.28 × 841.89 pt),
+          US Letter (612 × 792 pt), or <strong>Fit to image dimensions</strong>, which sizes the page to the
+          picture itself. Fixed paper keeps an 18 pt inset on every side; Landscape swaps the A4/Letter
+          width and height. The picture is scaled to fit inside the page, embedded as a 92%-quality JPEG,
+          and blank areas — including image transparency — are filled white.
+        </p>
+        <p>
+          <strong>Margins when converting an image to PDF</strong> (None, Small 18 pt, Large 36 pt per side)
+          apply only to Fit pages. One image makes one page here; for a bundle of photos use
+          <a href="/pdf-tools/images-to-pdf/">Images to PDF</a> instead.
+        </p>
+      </article>
+    </div>
+    <p>
+      The HTML route takes no options and keeps text only: the saved file’s title is printed first, then
+      the body’s visible text with paragraph breaks. Scripts, styles and templates are removed before
+      extraction, nothing is fetched from the network, and page layout, colours and images do not carry
+      over — for a designed page, print it to PDF from your browser instead.
+    </p>
+  </section>
+
+  <section class="pc-section" aria-labelledby="not-in-this-hub">
+    <h2 id="not-in-this-hub" tabindex="-1">Not in this hub: editable Office files, OCR and PDF/A</h2>
+    <p class="pc-lede">
+      Other “universal” converters advertise PDF → Word, Excel and PowerPoint in the same dropzone. This hub
+      does not offer those exports, and it does not accept Office files as input either. Editable exports
+      rebuild document structure, which no browser engine here does — they live on dedicated server pages
+      that upload only when you explicitly choose <strong>Upload and convert</strong>:
+    </p>
+    <ul class="pc-facts">
+      <li><a href="/pdf-tools/pdf-to-word/">Convert PDF to Word</a> — editable <code>.docx</code></li>
+      <li><a href="/pdf-tools/pdf-to-excel/">Convert PDF to Excel</a> — editable <code>.xlsx</code></li>
+      <li><a href="/pdf-tools/pdf-to-powerpoint/">Convert PDF to PowerPoint</a> — editable <code>.pptx</code></li>
+      <li><a href="/pdf-tools/pdf-to-pdfa/">Convert PDF to PDF/A</a> — archival copy, on its dedicated page</li>
+      <li>Going the other way — Word, Excel, PowerPoint, OpenDocument, RTF or ZIP into PDF — also runs on
+        dedicated pages, not in this dropzone.</li>
+    </ul>
+    <p>
+      Those server exports need a configured conversion provider. Until one is set, the dedicated pages say
+      so plainly and produce no file — for Word, verbatim:
+    </p>
+    <blockquote class="pc-quote">
+      <p>“PDF to Word conversion is not configured on this server yet. Your upload is kept temporarily so you can retry later, and no file was produced.”</p>
+    </blockquote>
+    <p>
+      The Excel and PowerPoint pages carry the same message with their own name substituted. OCR is likewise
+      absent here: scanned pages exported above stay pictures, so make text searchable first with the OCR
+      tool if you need selectable text from a scan.
+    </p>
+  </section>
+
+  <section class="pc-section" aria-labelledby="limits-errors">
+    <h2 id="limits-errors" tabindex="-1">Limits, and the exact messages when a file is refused</h2>
+    <dl class="pc-rows">
+      <div>
+        <dt>Any file</dt>
+        <dd>One file per conversion, up to 10 MB. Choose a second file and the first is replaced — there is no queue in this hub.</dd>
+      </div>
+      <div>
+        <dt>PDF input</dt>
+        <dd>Unlocked PDFs only, up to 30 exported pages. Pages render at up to 2×, 4,000 px on the long edge and 16 megapixels.</dd>
+      </div>
+      <div>
+        <dt>TXT / CSV / HTML input</dt>
+        <dd>Valid UTF-8, non-empty, up to 256 KiB (262,144 bytes), producing at most 50 pages. CSV additionally allows 1–12 columns and 200 rows; a cell longer than 48 characters is drawn as its first 47 characters plus “…”.</dd>
+      </div>
+      <div>
+        <dt>Image input</dt>
+        <dd>Placed pictures are refused over 24 megapixels or 8,192 px on one side, and the embedded copy is scaled to at most 2,400 px on the long edge and 5 megapixels. An animated PNG stops with “Choose a still PNG. Animated PNGs are unsupported.”</dd>
+      </div>
+    </dl>
+
+    <dl class="pc-rows pc-rows-failures">
+      <div>
+        <dt>“This file could not be converted. Check that it is an unlocked PDF, valid UTF-8 TXT/CSV/HTML, or supported image.”</dt>
+        <dd>The file matched no route — unsupported type (for example a .docx dropped here), invalid UTF-8, an empty document, or a CSV outside 1–12 columns. Check the contents, not just the name.</dd>
+      </div>
+      <div>
+        <dt>“The text document contains characters outside the supported Western European PDF font.”</dt>
+        <dd>TXT, CSV and HTML in this hub are typeset in a built-in Western European font set. Emoji, CJK and similar characters stop the whole conversion; remove them or typeset the file elsewhere.</dd>
+      </div>
+      <div>
+        <dt>“The document exceeds the browser page or row limit (50 pages or 200 CSV rows). Split it into smaller files.”</dt>
+        <dd>Your text ran past 50 pages, or your CSV past 200 rows. Split the source and convert the parts.</dd>
+      </div>
+      <div>
+        <dt>“Export up to 30 pages at a time. Enter a smaller page range.”</dt>
+        <dd>The PDF has more than 30 pages and this hub exports all pages at once. Split the PDF and export the part you need.</dd>
+      </div>
+      <div>
+        <dt>“This PDF is encrypted. Choose an unlocked copy and try again.”</dt>
+        <dd>Password-protected PDFs are refused. Open the file with its password elsewhere, save an unlocked copy, then convert that.</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="pc-section" aria-labelledby="convert-steps">
+    <h2 id="convert-steps" tabindex="-1">Convert a file</h2>
+    <ol class="pc-steps">
+      <li>
+        <h3>Choose one file</h3>
+        <p>
+          Under the converter above, select <strong>Choose file</strong> or drag one PDF, image, TXT, CSV or
+          HTML file in. The panel that opens is chosen for you by the file type — check it shows the route
+          you expected from the table at the top.
+        </p>
+      </li>
+      <li>
+        <h3>Set only the options that route uses</h3>
+        <p>
+          PDF in: pick JPG or PNG. Image in: pick paper size, orientation and (for Fit pages) margins.
+          TXT, CSV and HTML in: there is nothing to set — the page is always US Letter.
+        </p>
+      </li>
+      <li>
+        <h3>Convert file, then download</h3>
+        <p>
+          Select <strong>Convert file</strong> and download the result shown as
+          <strong>Download converted file</strong> <code>name.pdf</code> — or one
+          <code>name-page-N.jpg/.png</code> per PDF page. Sharing a finished result privately is a separate,
+          optional step after the download exists.
+        </p>
+      </li>
+    </ol>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .pc-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .pc-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .pc-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .pc-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .pc-lede { max-inline-size: 72ch; margin: 0; }
+  .pc-section p { max-inline-size: 72ch; margin: 0; }
+  .pc-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .pc-section a:hover, .pc-section a:focus-visible { text-decoration-thickness: 2px; }
+  .pc-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .pc-note { font-weight: 400; font-size: 0.875em; color: var(--text-muted, #666); }
+
+  /* --- routing table --- */
+  .pc-scroll { min-inline-size: 0; margin-block-start: 4px; }
+  .pc-table { inline-size: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .pc-table caption { text-align: start; font-weight: 600; color: var(--deep-blue, #051c2c); padding-block-end: 10px; }
+  .pc-table :is(th, td) { text-align: start; vertical-align: top; padding: 14px 16px; border-block-end: 1px solid var(--line, #e6e6e6); }
+  .pc-table thead th { background: var(--hover, #f1f3fd); color: var(--deep-blue, #051c2c); }
+  .pc-table tbody th { color: var(--deep-blue, #051c2c); font-weight: 650; }
+  @media (max-width: 767px) {
+    .pc-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .pc-table, .pc-table tbody, .pc-table tr, .pc-table td { display: block; inline-size: 100%; }
+    .pc-table tr { padding-block: 8px; border-block-end: 2px solid var(--line-strong, #d0d0d0); }
+    .pc-table tbody th { border-block-end: 0; padding-block-end: 4px; }
+    .pc-table td { border-block-end: 0; padding-block: 6px 10px; }
+    .pc-table td::before {
+      content: attr(data-label);
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--primary-pressed, #1c44dc);
+      margin-block-end: 2px;
+    }
+  }
+
+  /* --- worked example --- */
+  .pc-example-grid { display: grid; gap: 16px; min-inline-size: 0; }
+  .pc-example {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: clamp(16px, 2vw, 24px);
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .pc-fileline { margin: 0; font-size: 0.9375rem; }
+  .pc-source {
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--line, #e6e6e6);
+    background: var(--canvas-soft, #f7f7f7);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .pc-arrow { font-size: 1.25rem; line-height: 1; color: var(--primary-pressed, #1c44dc); }
+  .pc-page {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--line-strong, #d0d0d0);
+    background: var(--canvas, #fff);
+    aspect-ratio: 612 / 792;
+    align-content: start;
+    font-size: 0.9375rem;
+  }
+  .pc-mini-table { inline-size: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 0.9375rem; }
+  .pc-mini-table :is(th, td) { text-align: start; padding: 8px 10px; border: 1px solid var(--line, #e6e6e6); overflow-wrap: anywhere; }
+  .pc-mini-table thead th { background: var(--hover, #f1f3fd); color: var(--deep-blue, #051c2c); }
+  .pc-downloads { display: flex; flex-wrap: wrap; gap: 10px; margin-block-start: 4px; }
+  .pc-download {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+    padding: 8px 16px;
+    border: 1px solid var(--line-strong, #d0d0d0);
+    background: var(--canvas, #fff);
+    color: var(--primary-pressed, #1c44dc);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .pc-download:hover, .pc-download:focus-visible { border-color: var(--primary, #2251ff); text-decoration: none; }
+
+  /* --- cards, facts, quote --- */
+  .pc-cards { display: grid; gap: 16px; min-inline-size: 0; }
+  .pc-card {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: clamp(16px, 2vw, 24px);
+    border: 1px solid var(--line, #e6e6e6);
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .pc-card p { margin: 0; }
+  .pc-facts { display: grid; gap: 8px; margin: 0; padding-inline-start: 1.25rem; max-inline-size: 72ch; }
+  .pc-facts li::marker { color: var(--primary-pressed, #1c44dc); }
+  .pc-quote {
+    margin: 0;
+    padding: 16px 20px;
+    border-inline-start: 3px solid var(--line-strong, #d0d0d0);
+    background: var(--canvas-soft, #f7f7f7);
+    max-inline-size: 72ch;
+  }
+  .pc-quote p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .pc-rows { display: grid; margin: 0; }
+  .pc-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .pc-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .pc-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .pc-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .pc-rows dd { margin: 0; max-inline-size: 76ch; }
+
+  /* --- steps --- */
+  .pc-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: pc-step;
+  }
+  .pc-steps li {
+    counter-increment: pc-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .pc-steps li::before {
+    content: counter(pc-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .pc-steps p { margin: 0; }
+
+  @media (min-width: 640px) {
+    .pc-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .pc-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (min-width: 768px) {
+    .pc-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pc-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (min-width: 1024px) {
+    .pc-example-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pc-section * { transition: none; }
+  }
+</style>
