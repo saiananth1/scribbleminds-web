@@ -1,0 +1,52 @@
+---
+import Icon from './Icon.astro';
+import type { ToolCategory } from '../tools/types';
+
+interface Props { kind: ToolCategory; accept?: readonly string[] }
+const { kind: category, accept = [] } = Astro.props;
+
+// Illustrate the file being picked, even when the category describes the output.
+function sourceKind(): ToolCategory {
+  if (accept.includes('.pdf')) {
+    return accept.every(type => type === '.pdf' || type === 'application/pdf') ? 'pdf' : 'files';
+  }
+  if (accept.some(type => type.startsWith('image/') || type === '.png')) return 'image';
+  if (category !== 'pdf' || !accept.length) return category;
+  if (accept.some(type => ['.csv', '.xlsx', '.ods'].includes(type))) return 'data';
+  if (accept.includes('.html')) return 'developer';
+  if (accept.some(type => ['.txt', '.doc', '.docx', '.odt', '.rtf'].includes(type))) return 'text';
+  return 'files';
+}
+const kind = sourceKind();
+---
+<svg class="pick-art" width="128" height="84" viewBox="0 0 128 84" fill="none" stroke="#173267" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+  <ellipse cx="65" cy="77" rx="40" ry="3.5" fill="#CFDCFF" stroke="none"/>
+  <path d="M34 68 25 25q-1-4 3-5l35-7q4-1 5 3l9 44Z" fill="#B7A3FC"/>
+  <path d="m56 61 10-46q1-4 5-3l29 7q4 1 3 5L93 69Z" fill="#99C2FF"/>
+  <g transform="rotate(-4 64 36)">
+    <path d="M43 58V10q0-5 5-5h25l12 12v41Z" fill="#fff"/>
+    <path d="M73 5v9q0 3 3 3h9" fill="#CDDEFF"/>
+    {kind === 'image' ? (
+      <g>
+        <rect x="48" y="21" width="32" height="24" rx="2" fill="#C8EDFF"/>
+        <circle cx="71" cy="28" r="4" fill="#FFC845" stroke="none"/>
+        <path d="m48 40 10-11 10 10 6-6 6 6v6H48Z" fill="#48CBA0"/>
+      </g>
+    ) : kind === 'pdf' ? (
+      <g>
+        <rect x="35" y="15" width="31" height="16" rx="3" fill="#FF695F"/>
+        <path d="M40 26v-6h2.2a1.8 1.8 0 1 1 0 3.6H40m7-3.6v6h1.7a3 3 0 0 0 0-6Zm8 6v-6h5m-5 3h3" stroke-width="1.5"/>
+        <path d="M50 36h26m-26 5h20" stroke="#99ABD0"/>
+      </g>
+    ) : (
+      <svg x="51" y="16" width="26" height="26" viewBox="0 0 24 24" color="#2953C8">
+        <Icon name={kind} />
+      </svg>
+    )}
+  </g>
+  <path d="M24 42q-1-4 4-4h18l7 7h46q5 0 4 5l-6 22q-1 4-6 4H36q-5 0-6-5Z" fill="#376BFA"/>
+  <path d="M28 42h16l7 7h47" stroke="#9ABFFF"/>
+  <path d="M64 68V53m-6 6 6-6 6 6" stroke="white" stroke-width="3"/>
+  <path d="M16 9q1 7 7 8-6 1-7 8-1-7-7-8 6-1 7-8Zm96 42q1 6 6 7-5 1-6 7-1-6-6-7 5-1 6-7Z" fill="#FFCF42"/>
+  <path stroke="#4275ED" d="m108 28 4-6m-1 11 7-2M14 48h7m-3.5-3.5v7"/>
+</svg>
