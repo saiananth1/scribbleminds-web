@@ -59,13 +59,20 @@ test('resize-image landing has distinct SEO metadata, a fit-vs-fill comparison, 
   expect(exampleInput).toContain('Height (px): 60');
   expect(exampleOutput).toContain('scene-resize.png — 60 × 40 px, PNG');
 
-  await page.locator('input[type=file]').setInputFiles(scene);
-  await page.getByLabel('Resize method', { exact: true }).selectOption('fit');
-  await page.getByLabel('Width (px)').fill('60');
-  await page.getByLabel('Height (px)').fill('60');
-  const fitted = await downloadResized(page, 'scene-resize.png');
-  expect(await sharp(fitted).metadata()).toMatchObject({ format: 'png', width: 60, height: 40 });
-  expect(exampleOutput).toContain('60 × 40 px');
+  // The sizing diagram annotates the same 120 × 80 fixture at a shared scale.
+  const diagram = page.locator('.rz-diagram');
+  await expect(diagram).toBeVisible();
+  await expect(diagram.locator('figure')).toHaveCount(4);
+  await expect(diagram).toContainText('Original — 120 × 80 px');
+  await expect(diagram).toContainText('Fit within 60 × 60 → 60 × 40 px');
+  await expect(diagram).toContainText('Exact 60 × 60 → 60 × 60 px');
+  await expect(diagram).toContainText('240 × 160 px');
+  for (const id of ['sizing-diagram', 'which-mode', 'limits-and-output']) {
+    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
+  }
+  await expect(page.locator('#limits-and-output')).toBeVisible();
+  await expect(page.locator('.rz-limitlist')).toContainText('first displayed frame');
+  await expect(page.locator('.rz-limitlist')).toContainText('adds padding');
 
   // Visible FAQs and structured data align 1:1 without ratings.
   const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
@@ -88,6 +95,14 @@ test('resize-image landing has distinct SEO metadata, a fit-vs-fill comparison, 
   );
 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.locator('input[type=file]').setInputFiles(scene);
+  await page.getByLabel('Resize method', { exact: true }).selectOption('fit');
+  await page.getByLabel('Width (px)').fill('60');
+  await page.getByLabel('Height (px)').fill('60');
+  const fitted = await downloadResized(page, 'scene-resize.png');
+  expect(await sharp(fitted).metadata()).toMatchObject({ format: 'png', width: 60, height: 40 });
+  expect(exampleOutput).toContain('60 × 40 px');
+  await expect(diagram).toBeHidden();
   expect(uploads).toEqual([]);
 });
 
@@ -101,6 +116,18 @@ test('resize-image keeps proportions with one exact side, rejects two blank side
   await page.getByLabel('Width (px)').fill('60');
   const exactOneSide = await downloadResized(page, 'scene-resize.png');
   expect(await sharp(exactOneSide).metadata()).toMatchObject({ format: 'png', width: 60, height: 40 });
+
+  // Exact with both sides forces a square, stretching the 3:2 original.
+  await page.getByLabel('Height (px)').fill('60');
+  const exactBothSides = await downloadResized(page, 'scene-resize.png');
+  expect(await sharp(exactBothSides).metadata()).toMatchObject({ format: 'png', width: 60, height: 60 });
+
+  // Fit can also enlarge proportionally: a 240 × 240 box gives 240 × 160.
+  await page.getByLabel('Resize method', { exact: true }).selectOption('fit');
+  await page.getByLabel('Width (px)').fill('240');
+  await page.getByLabel('Height (px)').fill('240');
+  const fittedLarger = await downloadResized(page, 'scene-resize.png');
+  expect(await sharp(fittedLarger).metadata()).toMatchObject({ format: 'png', width: 240, height: 160 });
 
   // Percentage mode can enlarge beyond the original dimensions.
   await page.getByLabel('Resize method', { exact: true }).selectOption('scale');
@@ -124,6 +151,15 @@ test('resize-image keeps proportions with one exact side, rejects two blank side
   expect(await sharp(enlargedAlpha).metadata()).toMatchObject({ format: 'png', width: 96, height: 48 });
   expect((await pixel(enlargedAlpha, 24, 24))[3]).toBe(255);
   expect((await pixel(enlargedAlpha, 72, 24))[3]).toBe(0);
+});
+
+test('resize-image sizing diagram reflows at tablet and desktop widths without horizontal scroll', async ({ page }) => {
+  for (const width of [768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/image-tools/resize-image/');
+    await expect(page.locator('.rz-diagram')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
 });
 
 test('app workspace for resize-image stays noindex and preserves its short title', async ({ page }) => {

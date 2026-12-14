@@ -33,7 +33,7 @@ test('PNG to WebP exports a real image with its alpha and dimensions intact', as
 
 test('compression respects the actual byte ceiling and reports an unreachable limit', async ({ page }) => {
   await page.goto('/image-tools/compress-image/');
-  await expect(page.getByRole('heading', { name: 'Compress image' })).toBeVisible({ timeout: 2000 });
+  await expect(page.getByRole('heading', { name: 'Compress image', level: 1 })).toBeVisible({ timeout: 2000 });
   await page.locator('input[type=file]').setInputFiles(fixture);
   await page.getByLabel('Maximum bytes').fill('750');
   const bytes = await downloadImage(page, 'Compress image', 'red-and-transparent-compress.jpg');
@@ -170,9 +170,10 @@ test('file selection, processing and SVG retry make no file upload or external r
   page.on('request', (request) => {
     const url = new URL(request.url());
     if (!['http:', 'https:'].includes(url.protocol)) return;
+    const appAsset = url.pathname === '/sw.js'
+      || (/^\/(?:_astro|src\/tools|node_modules)\//.test(url.pathname) && /\.(?:ts|m?js|wasm)$/.test(url.pathname));
     const builds = new URL(baseURL!).origin === url.origin
-      && /^\/(?:_astro|src\/tools|node_modules)\//.test(url.pathname)
-      && /\.(?:ts|m?js|wasm)$/.test(url.pathname)
+      && appAsset
       && [...url.searchParams].every(([key, value]) => ['', '1', 'module'].includes(value)
         || ((key === 'v' || key === 't') && /^[a-f0-9]+$/.test(value)));
     if (!builds || request.method() !== 'GET' || request.postDataBuffer()) unexpected.push(request.url());
@@ -463,8 +464,10 @@ test('image previews, editing and downloads make no file or derived-data request
   page.on('request', (request) => {
     const url = new URL(request.url());
     if (!['http:', 'https:'].includes(url.protocol)) return;
+    const appAsset = url.pathname === '/sw.js'
+      || /^\/(?:_astro|src\/tools|node_modules)\/.+\.(?:ts|m?js|wasm)$/.test(url.pathname);
     if (url.origin !== new URL(baseURL!).origin || request.method() !== 'GET' || request.postDataBuffer()
-      || !/^\/(?:_astro|src\/tools|node_modules)\/.+\.(?:ts|m?js|wasm)$/.test(url.pathname)
+      || !appAsset
       || /private-caption|source-file\.png/.test(url.href)) unexpected.push(request.url());
   });
   await page.locator('input[type=file]').setInputFiles({

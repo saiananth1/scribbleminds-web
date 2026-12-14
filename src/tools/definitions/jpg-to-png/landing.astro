@@ -1,0 +1,417 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const removeBgHref = localizedPath('/image-tools/remove-image-background/', locale);
+const jpgToWebpHref = localizedPath('/image-tools/jpg-to-webp/', locale);
+
+const example = marketing.example ?? {
+  title: 'A photo JPG becomes a much larger PNG',
+  input: 'photo-noise.jpg · JPG · stored 800 × 600 px, EXIF orientation 6 · 398,234 bytes',
+  output: 'photo-noise.png · PNG · 600 × 800 px · 1,425,625 bytes\nWith Width 400: 400 × 533 px · 582,280 bytes',
+  note: 'The PNG is about 3.6× the JPG’s size: lossless storage keeps every decoded pixel, including photographic grain that JPG compression smoothed away.',
+};
+
+const comparison = marketing.comparison ?? {
+  title: 'What changes — and what does not',
+  columns: ['', 'JPG original', 'PNG copy'] as const,
+  rows: [
+    ['Stored pixels', 'The decoded photo after lossy compression.', 'Exactly those decoded pixels, stored losslessly.'],
+    ['Detail', 'Whatever survived the original JPG compression.', 'No new detail appears; later re-saves lose none.'],
+    ['File size', 'Compact — often several times smaller for photos.', 'Usually larger for photos; smaller only for very flat graphics.'],
+    ['Transparency', 'None — JPG has no alpha channel.', 'Still none. Conversion does not cut out a background.'],
+  ] as const,
+};
+
+// Pixel samples from the measured pair below, read back from the actual files:
+// the decoded JPG (EXIF orientation applied) and the PNG this tool downloaded
+// from it agree at every sampled coordinate — and at all 1,440,000 channels.
+const pixelSamples = [
+  { xy: '0, 0', rgb: '250, 219, 164' },
+  { xy: '100, 200', rgb: '99, 142, 112' },
+  { xy: '300, 400', rgb: '90, 91, 77' },
+  { xy: '599, 799', rgb: '164, 218, 202' },
+] as const;
+---
+
+<ToolLandingGuide
+  {marketing}
+  sections={[
+    { id: 'measured-pair', label: 'Measured pair' },
+    { id: 'what-changes', label: 'What changes' },
+    { id: 'should-you-convert', label: 'Should you convert?' },
+    { id: 'limits-and-output', label: 'Limits & output' },
+  ]}
+>
+  <section class="j2p-section" aria-labelledby="measured-pair">
+    <h2 id="measured-pair" tabindex="-1">One decoded JPG, one PNG: same pixels, 3.6× the bytes</h2>
+    <p class="j2p-lede">
+      The pair below is a single synthetic photo-noise JPG put through this tool. It is deliberately hard to
+      compress and stored sideways (EXIF orientation&nbsp;6), so it settles the three questions people actually
+      have: <strong>do the pixels change, do the artifacts change, and does a background appear?</strong> The
+      answers are in the captions — and you can download both files and check them yourself.
+    </p>
+
+    <div class="j2p-pair">
+      <figure class="j2p-frame">
+        <div class="j2p-stage">
+          <img
+            src="/examples/jpg-to-png/photo-noise.jpg"
+            width="600"
+            height="800"
+            loading="lazy"
+            decoding="async"
+            alt="Synthetic photo-noise JPG displayed upright: dense multicoloured grain filling the whole portrait frame, with no distinction between subject and background"
+          />
+        </div>
+        <figcaption>
+          <strong>Source JPG — stored 800 × 600 px, displayed 600 × 800 px · 398,234 bytes.</strong>
+          <span>
+            Stored sideways with EXIF orientation&nbsp;6. Browsers show it upright (600&nbsp;×&nbsp;800), and this
+            tool applies that rotation to the exported pixels rather than carrying the tag along.
+          </span>
+        </figcaption>
+      </figure>
+
+      <figure class="j2p-frame j2p-frame-out">
+        <div class="j2p-stage">
+          <img
+            src="/examples/jpg-to-png/photo-noise.png"
+            width="600"
+            height="800"
+            loading="lazy"
+            decoding="async"
+            alt="The PNG downloaded from this tool for the JPG on the left: the same multicoloured grain, upright, indistinguishable from the JPG"
+          />
+        </div>
+        <figcaption>
+          <strong>Resulting PNG — 600 × 800 px · 1,425,625 bytes (about 3.6× the JPG).</strong>
+          <span>
+            The actual download this tool produced from the JPG on the left. No alpha channel, no EXIF: both
+            checkerboard stages stay hidden behind the picture because each file is fully opaque.
+          </span>
+        </figcaption>
+      </figure>
+    </div>
+
+    <p class="j2p-downloads">
+      <a href="/examples/jpg-to-png/photo-noise.jpg" download>Download the synthetic JPG (398,234 bytes)</a>
+      <a href="/examples/jpg-to-png/photo-noise.png" download>Download its PNG from this tool (1,425,625 bytes)</a>
+    </p>
+
+    <h3 class="j2p-subhead">Pixel check: decoded JPG versus PNG</h3>
+    <p>
+      Decoding the JPG (orientation applied) and reading back the PNG gives identical RGB values at every sampled
+      coordinate — in fact all 1,440,000 channel values match, so <strong>0 differ</strong>. JPEG blockiness and
+      grain are part of those decoded pixels, so they are preserved exactly: not cleaned up, and not made worse
+      by a second lossy pass at this step.
+    </p>
+    <ul class="j2p-samples" aria-label="RGB values read from the decoded JPG and from its PNG at four coordinates; the values are the same in both files">
+      {pixelSamples.map((sample) => (
+        <li>
+          <span class="j2p-sample-xy">x&nbsp;{sample.xy.split(', ')[0]} · y&nbsp;{sample.xy.split(', ')[1]}</span>
+          <code>JPG and PNG both {sample.rgb}</code>
+        </li>
+      ))}
+    </ul>
+    <a class="back-to-tool" href="#tool-start">Back to tool</a>
+
+    <div class="tool-example j2p-example">
+      <h3>{example.title}</h3>
+      <div class="example-pair">
+        <div>
+          <h4>Input</h4>
+          <pre>{example.input}</pre>
+        </div>
+        <div>
+          <h4>Output</h4>
+          <pre>{example.output}</pre>
+        </div>
+      </div>
+      {example.note && <p>{example.note}</p>}
+      <p>
+        The 3.6× growth is the photo case, not a rule for every file: the repository’s flat 48&nbsp;×&nbsp;24&nbsp;px
+        JPG fixture is 721&nbsp;bytes and converts to a 142-byte PNG. Grain forces PNG to store far more
+        information; flat colour stores almost none. Check your own download&rsquo;s byte size before replacing
+        the JPG.
+      </p>
+    </div>
+  </section>
+
+  <section class="j2p-section tool-comparison" aria-labelledby="what-changes">
+    <h2 id="what-changes" tabindex="-1">{comparison.title}</h2>
+    <div class="comparison-scroll j2p-scroll" role="region" aria-labelledby="what-changes" tabindex="0">
+      <table>
+        <caption class="visually-hidden">What converting JPG to PNG changes and what it leaves alone, using the measured pair above</caption>
+        <thead>
+          <tr>{comparison.columns.map((label) => <th scope="col">{label || 'Aspect'}</th>)}</tr>
+        </thead>
+        <tbody>
+          {comparison.rows.map(([label, ...cells]) => (
+            <tr><th scope="row">{label}</th>{cells.map((cell) => <td>{cell}</td>)}</tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p>
+      <strong>Why PNG stops the damage from here on.</strong> JPEG compression is lossy every time a file is
+      re-saved as JPG: each pass re-quantises the picture and discards a little more. PNG storage is lossless, so
+      once the decoded pixels are written as PNG, saving and editing them no longer reduces quality. That is the
+      whole benefit — it is forward-looking. Detail the original JPG already discarded stays discarded, its
+      compression artifacts are stored faithfully in the PNG, and because a JPG has no alpha channel to preserve,
+      the PNG is fully opaque: conversion <strong>never invents transparency or removes a background</strong>. If
+      you need the background gone, that is a separate step with{' '}
+      <a href={removeBgHref}>Remove Image Background</a>.
+    </p>
+  </section>
+
+  <section class="j2p-section" aria-labelledby="should-you-convert">
+    <h2 id="should-you-convert" tabindex="-1">Should you convert? Decide in this order</h2>
+    <ol class="j2p-checks">
+      <li>
+        <strong>Does the destination require PNG?</strong>
+        <span>
+          A form, editor, API or print workflow that only accepts .png is the clearest reason to convert here.
+          The PNG keeps the display dimensions (600&nbsp;×&nbsp;800&nbsp;px in the measured pair) with orientation
+          already applied.
+        </span>
+      </li>
+      <li>
+        <strong>Will the picture be edited or re-saved more than once?</strong>
+        <span>
+          Convert now and make the PNG your master. Every later save stays lossless instead of running another
+          JPEG pass. Keep the JPG only as the final export for a destination that asks for JPG.
+        </span>
+      </li>
+      <li>
+        <strong>Are you hoping PNG will look sharper, or show a transparent background?</strong>
+        <span>
+          Then don&rsquo;t convert for that reason: the measured pair is pixel-identical after decoding, artifacts
+          included, and the PNG has no alpha channel. Sharpening and background removal are different jobs.
+        </span>
+      </li>
+      <li>
+        <strong>Is there a tight byte-size limit?</strong>
+        <span>
+          Photo PNGs are usually several times larger (3.6× above), so check the download before you rely on it.
+          Setting Width&nbsp;400 on the same JPG gives a 400&nbsp;×&nbsp;533&nbsp;px, 582,280-byte PNG — that
+          saving comes from resizing (resampled pixels), not from the format. For web delivery where a smaller
+          file matters more than PNG specifically, also weigh <a href={jpgToWebpHref}>JPG to WebP</a>.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="j2p-section" aria-labelledby="limits-and-output">
+    <h2 id="limits-and-output" tabindex="-1">Limits and output</h2>
+    <dl class="j2p-limitlist">
+      <div>
+        <dt>Input</dt>
+        <dd>
+          One JPG file (.jpg, .jpeg, .jfif or .jpe) up to 16&nbsp;MB, at most 4,096&nbsp;px on either side and
+          12.5&nbsp;megapixels. A larger file is refused rather than shrunk silently.
+        </dd>
+      </div>
+      <div>
+        <dt>Dimensions</dt>
+        <dd>
+          Width and Height blank keeps the display dimensions, with recorded EXIF orientation applied to the
+          pixels (stored 800&nbsp;×&nbsp;600 with orientation&nbsp;6 exports as 600&nbsp;×&nbsp;800). Set one or
+          both sides to fit proportionally inside smaller dimensions; there is no quality field because PNG has
+          no quality setting to set.
+        </dd>
+      </div>
+      <div>
+        <dt>Output</dt>
+        <dd>
+          An 8-bit sRGB PNG named from your file (for example <code>photo-noise.png</code>), fully opaque, with
+          no EXIF or ICC metadata carried over — camera details and GPS location are dropped after orientation
+          is applied. The measured PNG above carries neither.
+        </dd>
+      </div>
+      <div>
+        <dt>On your device</dt>
+        <dd>
+          Decoding, optional resizing and PNG encoding run in this browser tab; your JPG is not uploaded to make
+          the PNG. Only the finished PNG leaves the device if you explicitly choose Share privately.
+        </dd>
+      </div>
+    </dl>
+    <a class="back-to-tool" href="#tool-start">Back to tool</a>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .j2p-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .j2p-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .j2p-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .j2p-subhead {
+    font-size: 1.1875rem;
+    font-weight: 550;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue, #051c2c);
+  }
+  .j2p-lede, .j2p-section p { max-inline-size: 74ch; }
+  .j2p-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .j2p-section a:hover, .j2p-section a:focus-visible { text-decoration-thickness: 2px; }
+  .j2p-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- measured pair --- */
+  .j2p-pair { display: grid; gap: 16px; min-inline-size: 0; }
+  .j2p-frame {
+    display: grid;
+    gap: 12px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 2px solid var(--control-border, #737c87);
+    background: var(--canvas, #fff);
+  }
+  .j2p-frame-out { border-block-start-color: var(--primary, #2251ff); }
+  .j2p-frame figcaption { display: grid; gap: 4px; font-size: 0.9375rem; line-height: 1.55; }
+  .j2p-frame figcaption strong { color: var(--deep-blue, #051c2c); font-weight: 600; }
+  .j2p-stage {
+    border: 1px solid var(--line-strong, #d0d0d0);
+    background: repeating-conic-gradient(var(--hairline-strong, #d0d0d0) 0% 25%, var(--canvas, #fff) 0% 50%) 0 0 / 24px 24px;
+    line-height: 0;
+  }
+  .j2p-stage img { display: block; inline-size: 100%; block-size: auto; }
+  .j2p-downloads { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
+  .j2p-downloads a { font-weight: 550; }
+
+  /* --- pixel samples --- */
+  .j2p-samples {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .j2p-samples li {
+    display: grid;
+    gap: 2px;
+    min-inline-size: 0;
+    padding-block-start: 12px;
+    border-block-start: 2px solid var(--line-strong, #d0d0d0);
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  .j2p-sample-xy { font-weight: 600; color: var(--deep-blue, #051c2c); font-variant-numeric: tabular-nums; }
+  .j2p-samples code { color: var(--deep-blue, #051c2c); font-variant-numeric: tabular-nums; }
+
+  /* --- worked example --- */
+  .j2p-example { display: grid; gap: 12px; min-inline-size: 0; }
+  .j2p-example h3 {
+    font-size: 1.1875rem;
+    font-weight: 500;
+    color: var(--deep-blue, #051c2c);
+  }
+  .j2p-example h4 {
+    font-size: 0.8125rem;
+    font-weight: 650;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .j2p-example .example-pair { display: grid; gap: 16px; }
+  .j2p-example .example-pair > div {
+    border-block-start: 2px solid var(--control-border, #737c87);
+    background: var(--canvas-soft, #f7f7f7);
+    padding: clamp(16px, 2vw, 24px);
+    min-inline-size: 0;
+  }
+  .j2p-example .example-pair > div + div {
+    border-block-start-color: var(--primary, #2251ff);
+    background: var(--hover-gray, #f1f3fd);
+  }
+  .j2p-example pre {
+    margin: 12px 0 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font: inherit;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    color: var(--deep-blue, #051c2c);
+  }
+
+  /* --- comparison --- */
+  .j2p-scroll { overflow-x: auto; min-inline-size: 0; }
+  .j2p-scroll:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
+  .j2p-section table { inline-size: 100%; min-inline-size: 34rem; border-collapse: collapse; }
+  .j2p-section :is(td, th) {
+    text-align: start;
+    vertical-align: top;
+    padding: 16px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    line-height: 1.55;
+  }
+  .j2p-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
+  .j2p-section thead { background: var(--hover-gray, #f1f3fd); }
+  .j2p-section tbody th { inline-size: 24%; }
+
+  /* --- decision checks --- */
+  .j2p-checks { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; counter-reset: j2pcheck; }
+  .j2p-checks li {
+    display: grid;
+    gap: 4px;
+    padding-block: 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    counter-increment: j2pcheck;
+  }
+  .j2p-checks li:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .j2p-checks strong { color: var(--deep-blue, #051c2c); font-weight: 600; }
+  .j2p-checks strong::before {
+    content: counter(j2pcheck) '. ';
+    color: var(--primary-pressed, #1c44dc);
+    font-variant-numeric: tabular-nums;
+  }
+  .j2p-checks span { max-inline-size: 74ch; }
+
+  /* --- limits --- */
+  .j2p-limitlist { display: grid; margin: 0; }
+  .j2p-limitlist > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .j2p-limitlist > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .j2p-limitlist dt { font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .j2p-limitlist dd { margin: 0; max-inline-size: 76ch; }
+
+  @media (min-width: 640px) {
+    .j2p-samples { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .j2p-example .example-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .j2p-limitlist > div { grid-template-columns: 11rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (min-width: 768px) {
+    .j2p-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .j2p-section * { transition: none; }
+  }
+</style>

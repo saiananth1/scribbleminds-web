@@ -1,0 +1,421 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const jpgHref = localizedPath('/pdf-tools/pdf-to-jpg/', locale);
+const pngHref = localizedPath('/pdf-tools/pdf-to-png/', locale);
+const unlockHref = localizedPath('/pdf-tools/unlock-pdf/', locale);
+const splitHref = localizedPath('/pdf-tools/split-pdf/', locale);
+const exampleTitle = marketing.example?.title ?? 'One shared JPEG logo on two pages downloads once';
+
+// Verified through the live tool in Chromium (Playwright) on macOS (arm64)
+// against the published synthetic deck in public/examples/extract-pdf-images/:
+// report.pdf is 6,704 bytes, 2 pages of 360 × 480 pt. Each page carries the
+// heading "Harbour at dawn", the caption "Caption: staff photograph stored
+// as a JPEG.", the same embedded 240 × 160 px JPEG drawn on both pages,
+// and a PNG-style graphic stored with FlateDecode. One run produced exactly
+// one download, report-image-1.jpg (4,504 bytes), byte-for-byte equal to the
+// JPEG embedded in the PDF. Text-only and PNG-only PDFs both failed with
+// "No supported JPEG images were found." and offered no download.
+const facts = {
+  pdfBytes: '6,704 bytes',
+  jpgDims: '240 × 160 px',
+  jpgBytes: '4,504 bytes',
+} as const;
+---
+
+<ToolLandingGuide
+  {marketing}
+  sections={[
+    { id: 'embedded-not-rendered', label: 'Embedded example' },
+    { id: 'supported-jpegs', label: 'Supported JPEGs' },
+    { id: 'whole-page-instead', label: 'Need the whole page?' },
+    { id: 'limits-and-run', label: 'Limits & run' },
+  ]}
+>
+  <section class="epi-section" aria-labelledby="embedded-not-rendered">
+    <h2 id="embedded-not-rendered" tabindex="-1">{exampleTitle}</h2>
+    <p class="epi-lede">
+      This tool does not redraw the page. It looks inside the PDF&rsquo;s page resources for image objects that
+      are already stored as JPEGs and copies those bytes out unchanged. The synthetic file below,
+      <code>report.pdf</code> ({facts.pdfBytes}, two pages), shows the difference on one sheet: a heading and
+      caption drawn as page text, a photograph stored as a JPEG, and a smaller PNG-style graphic stored a
+      different way. Only the middle one comes back as a download.
+    </p>
+
+    <div class="epi-worked">
+      <div class="epi-pages" aria-label="The two pages of the synthetic report.pdf. Both pages draw the same embedded JPEG and a PNG-style graphic under the same caption.">
+        {[1, 2].map((n) => (
+          <div class="epi-sheet">
+            <p class="epi-sheet-head">Harbour at dawn - page {n}</p>
+            <p class="epi-sheet-cap">Caption: staff photograph stored as a JPEG.</p>
+            <img
+              src="/examples/extract-pdf-images/report-image-1.jpg"
+              width="240"
+              height="160"
+              loading="lazy"
+              decoding="async"
+              alt={`The embedded JPEG on page ${n} of the synthetic report.pdf: a warm sky gradient with a pale sun over a dark blue harbour band and a red hull stripe`}
+            />
+            <p class="epi-sheet-tag epi-tag-kept">Stored JPEG — extracted once as report-image-1.jpg</p>
+            <p class="epi-sheet-png" aria-hidden="true"><span>PNG-style graphic</span></p>
+            <p class="epi-sheet-tag epi-tag-skipped">FlateDecode graphic — skipped, no download</p>
+            <p class="epi-sheet-tag epi-tag-text">Heading &amp; caption — page text, left behind</p>
+          </div>
+        ))}
+      </div>
+
+      <figure class="epi-fig">
+        <div class="epi-thumb">
+          <img
+            src="/examples/extract-pdf-images/report-image-1.jpg"
+            width="240"
+            height="160"
+            loading="lazy"
+            decoding="async"
+            alt="The actual extracted JPEG at its stored size: a warm sky gradient with a pale sun disc over a dark blue harbour band, a pale mast and a red hull stripe. No heading or caption appears in this file"
+          />
+        </div>
+        <figcaption>
+          <strong>Actual download — <code>report-image-1.jpg</code> · {facts.jpgDims} · {facts.jpgBytes}.</strong>
+          <span>
+            We ran <code>report.pdf</code> through the tool above and compared the download with the JPEG
+            embedded in the file: every byte matched, and the size stayed at its stored {facts.jpgDims} instead
+            of being redrawn at page-render size. The heading and caption are absent — they were never part of
+            the JPEG.
+          </span>
+        </figcaption>
+      </figure>
+    </div>
+
+    <ul class="epi-facts">
+      <li>
+        <strong>One shared resource, one file.</strong> Both pages draw the same JPEG resource, so the run
+        saves it once as <code>report-image-1.jpg</code> — not once per page. A JPEG stored as a separate
+        resource gets its own sequential name, <code>&lt;your-stem&gt;-image-2.jpg</code> and so on.
+      </li>
+      <li>
+        <strong>The PNG-style graphic stays out.</strong> It is drawn on both pages too, but it is stored with
+        FlateDecode rather than as a JPEG, so this tool skips it entirely. Nothing in the result warns per
+        graphic — a missing picture is the only sign (see the exact gate below).
+      </li>
+      <li>
+        <strong>Replay it:</strong> <a href="/examples/extract-pdf-images/report.pdf" download>download the synthetic report.pdf ({facts.pdfBytes})</a>,
+        choose it above, select <strong>Extract JPEGs</strong>, and compare the single JPG download with
+        <a href="/examples/extract-pdf-images/report-image-1.jpg" download>report-image-1.jpg ({facts.jpgBytes})</a>.
+      </li>
+    </ul>
+    {marketing.example?.note && <p class="epi-note">{marketing.example.note}</p>}
+    <a class="back-to-tool" href="#tool-start">Back to tool</a>
+  </section>
+
+  <section class="epi-section" aria-labelledby="supported-jpegs">
+    <h2 id="supported-jpegs" tabindex="-1">Only some stored images pass — the exact gate</h2>
+    <p class="epi-lede">
+      “Stored in the PDF” is not enough. A picture is copied only when its image object passes every check
+      below, which is exactly how the tool above decides. Fail any one check and that resource is passed
+      over silently.
+    </p>
+    <dl class="epi-gate" aria-label="Which embedded images Extract Images from PDF copies, and which it skips">
+      <div>
+        <dt>Compression filter</dt>
+        <dd><span class="epi-pass">Copied only if:</span> <code>DCTDecode</code> — alone, or as the only entry in a one-item filter list.</dd>
+        <dd><span class="epi-skip">Skipped:</span> PNG-style <code>FlateDecode</code> pictures, JPXDecode (JPEG 2000), CCITT fax scans, JBIG2, or a multi-filter chain.</dd>
+      </div>
+      <div>
+        <dt>Colour space</dt>
+        <dd><span class="epi-pass">Copied only if:</span> <code>DeviceRGB</code> colour JPEG, or a <code>DeviceGray</code> grayscale JPEG.</dd>
+        <dd><span class="epi-skip">Skipped:</span> CMYK JPEG (<code>DeviceCMYK</code>), <code>ICCBased</code>, Lab or Indexed colour spaces.</dd>
+      </div>
+      <div>
+        <dt>Bits per component</dt>
+        <dd><span class="epi-pass">Copied only if:</span> exactly <strong>8</strong>.</dd>
+        <dd><span class="epi-skip">Skipped:</span> 1-bit line art, 4-bit or 12/16-bit images.</dd>
+      </div>
+      <div>
+        <dt>Extra entries</dt>
+        <dd><span class="epi-pass">Copied only if:</span> none of <code>Decode</code>, <code>DecodeParms</code>, <code>Mask</code>, <code>SMask</code> or <code>ImageMask</code> is present.</dd>
+        <dd><span class="epi-skip">Skipped:</span> images with a transparency mask or soft mask, or a colour-remapping Decode entry.</dd>
+      </div>
+      <div>
+        <dt>Stored bytes</dt>
+        <dd><span class="epi-pass">Copied only if:</span> the stream begins with the JPEG start markers <code>FF D8 FF</code> and ends with the end marker <code>FF D9</code>.</dd>
+        <dd><span class="epi-skip">Skipped:</span> truncated or otherwise non-JPEG byte streams behind a DCTDecode label.</dd>
+      </div>
+      <div>
+        <dt>Where it is found</dt>
+        <dd><span class="epi-pass">Copied only if:</span> an <code>Image</code> XObject in a page&rsquo;s resources, including inside nested Form XObjects.</dd>
+        <dd><span class="epi-skip">Skipped:</span> inline images drawn directly in the content stream, vector drawings, shading patterns and text — none of these are image objects to copy.</dd>
+      </div>
+    </dl>
+    <p>
+      Because the gate is on the stored resource rather than on what the page looks like, a photograph that
+      prints perfectly can still be skipped, and a small stored JPEG can come out larger than it appears on the
+      page. Judge the result by its downloads: if a graphic you can see is missing, it failed one of these
+      checks rather than being lost in processing.
+    </p>
+    {marketing.features.length > 0 && (
+      <div class="features-section epi-features">
+        <h3 class="visually-hidden">Key features</h3>
+        <ul class="features-grid">
+          {marketing.features.map((feature) => (
+            <li class="feature-item">
+              <div>
+                <h3>{feature.title}</h3>
+                <p>{feature.body}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
+  </section>
+
+  <section class="epi-section" aria-labelledby="whole-page-instead">
+    <h2 id="whole-page-instead" tabindex="-1">Need the caption and layout? Render the complete page</h2>
+    <p class="epi-lede">
+      Extraction answers “give me the stored photo”. When that is not the job — when the caption, chart labels or
+      page furniture must stay attached to the picture — switch tools instead of extracting harder:
+    </p>
+    <ol class="epi-checks">
+      <li>
+        <strong>Must the words around the picture survive?</strong>
+        <span>Export the rendered page with <a href={jpgHref}>PDF to JPG</a> or <a href={pngHref}>PDF to PNG</a>. The caption becomes pixels alongside the photograph, so nothing is separated.</span>
+      </li>
+      <li>
+        <strong>Do you need the photo alone, at its stored resolution?</strong>
+        <span>Stay here. A supported JPEG keeps its original bytes and pixel dimensions, even when the page renders it smaller than stored — rendering would cap and resample it.</span>
+      </li>
+      <li>
+        <strong>Did the run end with no downloads at all?</strong>
+        <span>That is the expected outcome for a text-only or vector-only PDF, and for a PDF whose pictures are all PNG-style, masked, CMYK or otherwise outside the gate above. We confirmed both a text-only PDF and a PNG-only PDF here: each ended with “No supported JPEG images were found. Use PDF to JPG or PDF to PNG to export whole pages.” — recover by rendering the page, not by re-running extraction.</span>
+      </li>
+    </ol>
+    {marketing.comparison && (
+      <div class="epi-scroll" role="region" aria-labelledby="whole-page-instead" tabindex="0">
+        <table>
+          <caption>{marketing.comparison.title}</caption>
+          <thead>
+            <tr>{marketing.comparison.columns.map((label) => <th scope="col">{label || 'Feature'}</th>)}</tr>
+          </thead>
+          <tbody>
+            {marketing.comparison.rows.map(([label, ...cells]) => (
+              <tr><th scope="row">{label}</th>{cells.map((cell) => <td>{cell}</td>)}</tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+    <p>
+      Keep the source PDF as the master whenever the page&rsquo;s text still matters: an extracted JPG contains
+      no caption to search, and a rendered page JPG/PNG turns searchable text into pixels. Extraction and
+      rendering are two different copies for two different jobs.
+    </p>
+  </section>
+
+  <section class="epi-section" aria-labelledby="limits-and-run">
+    <h2 id="limits-and-run" tabindex="-1">{marketing.howToHeading}</h2>
+    <ol class="howto-steps epi-steps">
+      {(marketing.howToSteps.length ? marketing.howToSteps : [
+        'Choose an unlocked PDF up to 20 MB and 100 pages.',
+        'Select Extract JPEGs to scan page and nested-form resources locally.',
+        'Download the extracted JPGs. Check the result for the images you need.',
+      ]).map((step, index) => (
+        <li>
+          <span class="step-num" aria-hidden="true">{index + 1}</span>
+          <span>{step}</span>
+        </li>
+      ))}
+    </ol>
+    {marketing.limitations?.length ? (
+      <div class="tool-limitations epi-limits">
+        <ul class="limit-list">
+          {marketing.limitations.map((limit) => (
+            typeof limit === 'string' ? <li>{limit}</li> : (
+              <li class="limit-row"><strong>{limit.label}</strong><span>{limit.value}</span></li>
+            )
+          ))}
+        </ul>
+      </div>
+    ) : null}
+    <dl class="epi-limitlist">
+      <div>
+        <dt>Input ceiling</dt>
+        <dd>One unlocked PDF (<code>.pdf</code>) of up to 20 MB and 100 pages. A password-protected file is rejected — open an unlocked copy first, for example with <a href={unlockHref}>Unlock PDF</a>, then choose it here.</dd>
+      </div>
+      <div>
+        <dt>Per-run output ceiling</dt>
+        <dd>Up to 30 distinct supported JPEGs and 80 MB of output per run. A 31st supported image stops the run with “This document has more than 30 supported images. Extract a smaller set of pages first.” — split the PDF into smaller page sets first, for example with <a href={splitHref}>Split PDF</a>, and extract each part separately.</dd>
+      </div>
+      <div>
+        <dt>Shared images download once</dt>
+        <dd>Each distinct image resource is exported a single time, however many pages or forms draw it, and named <code>&lt;your-stem&gt;-image-1.jpg</code>, <code>-image-2.jpg</code> and so on in scan order. Two drawings of one stored JPEG are one download — place that one file wherever both pages used it.</dd>
+      </div>
+      <div>
+        <dt>Nothing found</dt>
+        <dd>If no resource passes the gate, there is no partial result to download: the run fails with “No supported JPEG images were found. Use PDF to JPG or PDF to PNG to export whole pages.” Pick the visible page up with a page-rendering tool instead of looking for a settings fix — this tool has no format or quality field to change.</dd>
+      </div>
+      <div>
+        <dt>On your device</dt>
+        <dd>Scanning and downloading run locally in this browser tab, and the source PDF is never modified. The separate, optional private-share action is the only upload: it sends the selected JPG (up to 10 MB) to the verified recipient you name.</dd>
+      </div>
+    </dl>
+    <a class="back-to-tool" href="#tool-start">Back to tool</a>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .epi-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .epi-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .epi-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .epi-lede, .epi-section p { max-inline-size: 74ch; margin: 0; }
+  .epi-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .epi-section a:hover, .epi-section a:focus-visible { text-decoration-thickness: 2px; }
+  .epi-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- worked example: source sheets + actual download --- */
+  .epi-worked { display: grid; gap: 20px; min-inline-size: 0; align-items: start; }
+  .epi-pages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-inline-size: 0; }
+  .epi-sheet {
+    display: grid;
+    gap: 6px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 12px;
+    border: 1px solid var(--line-strong, #d0d0d0);
+    border-block-start: 3px solid var(--control-border, #737c87);
+    background: var(--canvas, #fff);
+  }
+  .epi-sheet-head { margin: 0; font-size: 0.8125rem; font-weight: 700; color: var(--deep-blue, #051c2c); overflow-wrap: anywhere; }
+  .epi-sheet-cap { margin: 0; font-size: 0.6875rem; color: var(--text-muted, #666); overflow-wrap: anywhere; }
+  .epi-sheet img { display: block; inline-size: 100%; block-size: auto; border: 1px solid var(--line-strong, #d0d0d0); }
+  .epi-sheet-tag { margin: 0; font-size: 0.6875rem; font-weight: 650; line-height: 1.4; letter-spacing: 0.02em; overflow-wrap: anywhere; }
+  .epi-tag-kept { color: var(--primary-pressed, #1c44dc); }
+  .epi-tag-skipped { color: var(--error, #d51f31); }
+  .epi-tag-text { color: var(--text-muted, #666); }
+  .epi-sheet-png {
+    display: grid;
+    place-items: center;
+    min-block-size: 3.25rem;
+    margin: 0;
+    border: 1px dashed var(--line-strong, #d0d0d0);
+    background: repeating-linear-gradient(45deg, var(--hairline, #e6e6e6) 0 6px, var(--canvas, #fff) 6px 12px);
+    color: var(--text-muted, #666);
+    font-size: 0.6875rem;
+    font-weight: 650;
+    text-align: center;
+    padding: 8px;
+  }
+  .epi-sheet-png span { background: var(--canvas, #fff); padding: 1px 6px; }
+  .epi-fig {
+    display: grid;
+    gap: 12px;
+    align-content: start;
+    min-inline-size: 0;
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 2px solid var(--primary, #2251ff);
+    background: var(--canvas, #fff);
+  }
+  .epi-fig figcaption { display: grid; gap: 4px; font-size: 0.9375rem; line-height: 1.55; }
+  .epi-fig figcaption strong { color: var(--deep-blue, #051c2c); font-weight: 600; }
+  .epi-thumb { line-height: 0; border: 1px solid var(--line-strong, #d0d0d0); background: var(--canvas, #fff); }
+  .epi-thumb img { display: block; inline-size: 100%; block-size: auto; }
+  .epi-facts { display: grid; gap: 10px; margin: 0; padding-inline-start: 1.25rem; max-inline-size: 76ch; }
+  .epi-facts li::marker { color: var(--primary-pressed, #1c44dc); }
+  .epi-note { max-inline-size: 74ch; }
+
+  /* --- supported-format gate --- */
+  .epi-gate { display: grid; margin: 0; min-inline-size: 0; }
+  .epi-gate > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line-strong, #d0d0d0);
+    min-inline-size: 0;
+  }
+  .epi-gate > div:last-child { border-block-end: 1px solid var(--line-strong, #d0d0d0); }
+  .epi-gate dt { font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .epi-gate dd { margin: 0; max-inline-size: 76ch; }
+  .epi-pass { font-weight: 650; color: var(--primary-pressed, #1c44dc); }
+  .epi-skip { font-weight: 650; color: var(--error, #d51f31); }
+
+  /* --- tables --- */
+  .epi-scroll { overflow-x: auto; min-inline-size: 0; }
+  .epi-scroll:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
+  .epi-section table { inline-size: 100%; min-inline-size: 34rem; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .epi-section table caption { text-align: start; font-weight: 600; color: var(--deep-blue, #051c2c); padding-block-end: 10px; }
+  .epi-section :is(td, th) {
+    text-align: start;
+    vertical-align: top;
+    padding: 14px 16px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    line-height: 1.55;
+    font-weight: 400;
+  }
+  .epi-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
+  .epi-section thead { background: var(--hover-gray, #f1f3fd); }
+  .epi-section tbody th { inline-size: 22%; }
+
+  /* --- checks --- */
+  .epi-checks { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; counter-reset: epicheck; }
+  .epi-checks li {
+    display: grid;
+    gap: 4px;
+    padding-block: 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    counter-increment: epicheck;
+  }
+  .epi-checks li:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .epi-checks strong { color: var(--deep-blue, #051c2c); font-weight: 600; }
+  .epi-checks strong::before { content: counter(epicheck) '. '; color: var(--primary-pressed, #1c44dc); font-variant-numeric: tabular-nums; }
+  .epi-checks span { max-inline-size: 74ch; }
+
+  /* --- limits --- */
+  .epi-limitlist { display: grid; margin: 0; }
+  .epi-limitlist > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line-strong, #d0d0d0);
+    min-inline-size: 0;
+  }
+  .epi-limitlist > div:last-child { border-block-end: 1px solid var(--line-strong, #d0d0d0); }
+  .epi-limitlist dt { font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .epi-limitlist dd { margin: 0; max-inline-size: 76ch; }
+  .epi-features, .epi-limits { min-inline-size: 0; }
+  .epi-steps li a { color: var(--primary-pressed, #1c44dc); font-weight: 550; }
+
+  @media (min-width: 640px) {
+    .epi-gate > div { grid-template-columns: 10rem minmax(0, 1fr) minmax(0, 1fr); gap: 8px 20px; align-items: start; }
+    .epi-limitlist > div { grid-template-columns: 11rem minmax(0, 1fr); gap: 8px 24px; }
+    .epi-sheet { padding: 16px; }
+    .epi-sheet-head { font-size: 0.9375rem; }
+    .epi-sheet-cap, .epi-sheet-tag, .epi-sheet-png span { font-size: 0.75rem; }
+  }
+  @media (min-width: 900px) {
+    .epi-worked { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 32px; }
+  }
+</style>

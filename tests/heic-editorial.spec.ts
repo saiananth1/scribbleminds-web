@@ -4,6 +4,9 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
 const phoneSize = fileURLToPath(new URL('./fixtures/image-tools/phone-size.heic', import.meta.url)); // 4032 × 3024, 1,033,000 bytes
+const stillHeic = fileURLToPath(new URL('./fixtures/image-tools/still.heic', import.meta.url)); // 48 × 24, 514 bytes
+const publishedHeic = fileURLToPath(new URL('../public/examples/heic-to-jpg/still.heic', import.meta.url));
+const publishedJpg = fileURLToPath(new URL('../public/examples/heic-to-jpg/still.jpg', import.meta.url));
 
 async function convertHeic(page: Page) {
   await page.getByRole('button', { name: 'Convert HEIC to JPG', exact: true }).click();
@@ -26,10 +29,42 @@ test('heic-to-jpg landing has distinct SEO metadata, a measured worked example, 
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/heic-to-jpg\/$/);
   await expect(page.getByRole('heading', { name: 'Convert HEIC to JPG', level: 1 })).toBeVisible();
 
-  const example = page.locator('.tool-example');
-  await expect(example).toContainText('1,548,491');
-  await expect(example).toContainText('551,943');
-  await expect(example).toContainText('413,959');
+  // Bespoke landing sections: focusable headings wired into the jump nav.
+  for (const [id, label] of [
+    ['upright-jpg-check', 'Upright & real JPEG'],
+    ['still-photo-only', 'Still photos only'],
+    ['size-controls', 'Size controls'],
+    ['form-still-rejects', 'Form still rejects it'],
+  ] as const) {
+    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
+    await expect(page.getByRole('link', { name: label, exact: true }).first()).toBeVisible();
+  }
+  // The published pair: a fixture HEIC shown as measured facts (browsers
+  // cannot preview HEIC) beside the JPG this tool produced from it.
+  const result = page.getByRole('img', { name: /produced from still\.heic/ });
+  await expect(result).toHaveAttribute('src', '/examples/heic-to-jpg/still.jpg');
+  await expect.poll(() => result.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(48);
+  await expect(page.getByRole('link', { name: 'Download the fixture HEIC (514 bytes)' })).toHaveAttribute('href', '/examples/heic-to-jpg/still.heic');
+  await expect(page.getByRole('link', { name: 'Download its JPG from this tool (324 bytes)' })).toHaveAttribute('href', '/examples/heic-to-jpg/still.jpg');
+  await expect(page.locator('section[aria-labelledby="upright-jpg-check"]')).toContainText('48 × 24 px · 514 bytes');
+  await expect(page.locator('section[aria-labelledby="upright-jpg-check"]')).toContainText('219, 35, 35');
+
+  // Measured full-size example now lives in the size-controls table.
+  const sizes = page.locator('section[aria-labelledby="size-controls"]');
+  await expect(sizes).toContainText('1,548,491');
+  await expect(sizes).toContainText('551,943');
+  await expect(sizes).toContainText('413,959');
+  await expect(sizes).toContainText('2016 × 1512 px');
+
+  // Upload-form troubleshooting quotes the real refusal wording.
+  const trouble = page.locator('section[aria-labelledby="form-still-rejects"]');
+  await expect(trouble).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
+  await expect(page.locator('section[aria-labelledby="still-photo-only"]')).toContainText(
+    'Choose a still PNG, AVIF or HEIC image. Image sequences in these formats are unsupported.',
+  );
+
+  // FAQ parity with the definition marketing copy (8 questions).
+  await expect(page.locator('.faq-item')).toHaveCount(8);
 
   const app = await page.goto('/app/heic-to-jpg/');
   expect(app?.status()).toBe(200);
@@ -57,8 +92,53 @@ test('heic-to-jpg worked example replays through the real controls', async ({ pa
 
   // Width 2016 fits proportionally inside the box at 2016 × 1512.
   await page.getByLabel(/JPG quality/).fill('');
-  await page.getByLabel(/Width/).fill('2016');
+  await page.getByLabel(/^Width \(px\)$/).fill('2016');
   const fitted = await convertHeic(page);
   expect(fitted.length).toBe(413_959);
   await expect(sharp(fitted).metadata()).resolves.toMatchObject({ width: 2016, height: 1512 });
+});
+
+test('published still pair is the fixture HEIC and the JPG this tool produces from it', async ({ page }) => {
+  const heicBytes = await readFile(publishedHeic);
+  const jpgBytes = await readFile(publishedJpg);
+  expect(heicBytes.equals(await readFile(stillHeic))).toBe(true);
+  expect(heicBytes.length).toBe(514);
+  expect(jpgBytes.length).toBe(324);
+  expect([...jpgBytes.slice(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
+  expect([...jpgBytes.slice(-2)]).toEqual([0xff, 0xd9]);
+  const meta = await sharp(jpgBytes).metadata();
+  expect(meta).toMatchObject({ format: 'jpeg', width: 48, height: 24, hasAlpha: false });
+  expect(meta.exif).toBeFalsy();
+  expect(meta.icc).toBeFalsy();
+  const { data, info } = await sharp(jpgBytes).raw().toBuffer({ resolveWithObject: true });
+  const px = (x: number, y: number) => [...data.subarray((y * info.width + x) * info.channels, (y * info.width + x) * info.channels + 3)];
+  expect(px(8, 12)).toEqual([219, 35, 35]);
+  expect(px(40, 12)).toEqual([255, 255, 255]);
+
+  // Replaying the fixture through the real controls reproduces the published JPG.
+  await page.goto('/image-tools/heic-to-jpg/');
+  await page.locator('input[type=file]').setInputFiles(stillHeic);
+  await page.getByRole('button', { name: 'Convert HEIC to JPG', exact: true }).click();
+  const link = page.getByRole('link', { name: 'Download image still.jpg', exact: true });
+  await expect(link).toBeVisible({ timeout: 60000 });
+  const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
+  expect(download.suggestedFilename()).toBe('still.jpg');
+  const produced = await readFile((await download.path())!);
+  expect(produced.equals(jpgBytes)).toBe(true);
+});
+
+test('a HEVC sequence brand is refused with the still-only message and no download', async ({ page }) => {
+  const sequence = Buffer.from(await readFile(stillHeic));
+  sequence.write('avis', 8, 'ascii'); // major brand in the ftyp box read by the identifier
+  await page.goto('/image-tools/heic-to-jpg/');
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'sequence.heic',
+    mimeType: 'image/heic',
+    buffer: sequence,
+  });
+  await page.getByRole('button', { name: 'Convert HEIC to JPG', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveText(
+    'Choose a still PNG, AVIF or HEIC image. Image sequences in these formats are unsupported.',
+  );
+  await expect(page.getByRole('link', { name: /Download image/ })).toBeHidden();
 });

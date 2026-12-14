@@ -1,0 +1,250 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'repair-invalid-json', label: 'Repair invalid JSON' },
+  { id: 'formatting-vs-data', label: 'Formatting vs. data' },
+  { id: 'modes-and-limits', label: 'Modes and limits' },
+];
+
+// Same one-line document the tool loads with “Try sample”.
+const sampleInput = '{"site":"Scribbleminds","offline":true,"categories":["pdf","image","developer"]}';
+
+// JSON.stringify(..., null, 2) after recursive key sorting: 111 characters.
+const sampleSortedOutput = `{
+  "categories": [
+    "pdf",
+    "image",
+    "developer"
+  ],
+  "offline": true,
+  "site": "Scribbleminds"
+}`;
+
+// One trailing-comma fault, and the single-character repair.
+const invalidInput = '{"site":"Scribbleminds","offline":true,}';
+const repairedInput = '{"site":"Scribbleminds","offline":true}';
+const repairedOutput = `{
+  "site": "Scribbleminds",
+  "offline": true
+}`;
+---
+
+<ToolLandingGuide {marketing} {sections}>
+  <section class="jf-guide" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Paste this, sort the keys, get this output</h2>
+    <p>
+      Paste the one-line document below into <strong>JSON input</strong> (or select
+      <strong>Try sample</strong>, which loads the same text). Leave <strong>Indentation</strong> on
+      <strong>2 spaces</strong>, turn on <strong>Sort object keys A–Z</strong>, and select
+      <strong>Format JSON</strong>. The status line reads “Valid JSON (111 chars).”:
+    </p>
+    <div class="tool-example example-pair jf-example">
+      <div>
+        <h3>Input — paste this</h3>
+        <pre>{sampleInput}</pre>
+      </div>
+      <div>
+        <h3>Output — 2 spaces, keys sorted</h3>
+        <pre>{sampleSortedOutput}</pre>
+      </div>
+    </div>
+    <p>
+      Sorting reorders <em>object keys</em> — <code>categories</code>, <code>offline</code>,
+      <code>site</code> — including keys in nested objects. It does not reorder arrays:
+      <code>["pdf", "image", "developer"]</code> keeps that exact item order, so a list whose order
+      carries meaning (a ranking, a route, steps) is not shuffled by the sort. With
+      <strong>Indentation</strong> set to <strong>Minified (0)</strong> instead, the same sorted
+      document comes back on one line:
+      <code>{'{"categories":["pdf","image","developer"],"offline":true,"site":"Scribbleminds"}'}</code>.
+    </p>
+  </section>
+
+  <section class="jf-guide" aria-labelledby="repair-invalid-json">
+    <h2 id="repair-invalid-json" tabindex="-1">Repair one invalid document, character by character</h2>
+    <p>
+      The formatter parses with the browser’s JSON parser; it does not guess at fixes. Paste this
+      and select <strong>Format JSON</strong>:
+    </p>
+    <pre class="jf-code jf-invalid">{invalidInput}</pre>
+    <p>
+      JSON allows no trailing comma before <code>{'}'}</code>, so the parser rejects the whole
+      document. The tool shows an “Invalid JSON: …” alert naming the browser’s reason and position,
+      and your pasted text stays in the field for correction. The repair is one character — delete
+      the comma after <code>true</code>:
+    </p>
+    <pre class="jf-code">{repairedInput}</pre>
+    <p>Format the repaired text at 2 spaces and the output is:</p>
+    <pre class="jf-code">{repairedOutput}</pre>
+    <p>
+      The same rule covers the other faults the parser reports: string keys and values need double
+      quotes, and comments are not JSON. Fix the named fault, then format again — a document with a
+      trailing comma, single-quoted strings, or a comment cannot be pretty-printed until it parses.
+    </p>
+  </section>
+
+  <section class="jf-guide" aria-labelledby="formatting-vs-data">
+    <h2 id="formatting-vs-data" tabindex="-1">Formatting changes layout; parsing can change data</h2>
+    <p>
+      Pretty-printing and minifying only rewrite whitespace, and sorting only rewrites key order —
+      but both start by parsing the text into JavaScript values, and that parse is where some data
+      is already gone. Two losses to check before you rely on the output:
+    </p>
+    <dl class="jf-cases">
+      <div>
+        <dt>Duplicate keys — earlier values are dropped</dt>
+        <dd>
+          <code>{'{"plan":"free","plan":"pro"}'}</code> formats (minified) to
+          <code>{'{"plan":"pro"}'}</code>. The parser keeps the last value for a repeated key and
+          reports no warning, so there is no second <code>plan</code> left to restore. If an export
+          may repeat a key, resolve the duplicates in the source first.
+        </dd>
+      </div>
+      <div>
+        <dt>Large integers — digits beyond the safe range round</dt>
+        <dd>
+          <code>{'{"id":9007199254740993}'}</code> comes back as
+          <code>{'{"id":9007199254740992}'}</code>. Integers outside
+          −9,007,199,254,740,991 to 9,007,199,254,740,991 cannot all be represented exactly as
+          JavaScript numbers. Store long IDs as strings — <code>"9007199254740993"</code> — in the
+          source JSON if every digit must survive.
+        </dd>
+      </div>
+      <div>
+        <dt>Array order and values survive formatting and sorting</dt>
+        <dd>
+          Array items keep their sequence, and strings, booleans, <code>null</code>, and nested
+          structure parse back unchanged. Respelling a number is still possible — for example
+          <code>1e2</code> is written back as <code>100</code> — because output is serialized from
+          the parsed value, not copied from your text.
+        </dd>
+      </div>
+    </dl>
+    <p>
+      One ordering detail when sorting: integer-like keys serialize in numeric order before other
+      keys, so <code>{'{"10":"ten","2":"two"}'}</code> sorts to <code>2</code> before <code>10</code>,
+      not alphabetically between them. Keep the original file if you need a byte-for-byte round trip.
+    </p>
+  </section>
+
+  <section class="jf-guide" aria-labelledby="modes-and-limits">
+    <h2 id="modes-and-limits" tabindex="-1">The four controls, and the preview limit</h2>
+    <dl class="jf-cases">
+      <div>
+        <dt>Indentation: 2 spaces, 4 spaces, or Minified (0)</dt>
+        <dd>
+          There is no tab or custom-width option. “2 spaces” is the default; “Minified (0)” removes
+          insignificant whitespace for export or transport.
+        </dd>
+      </div>
+      <div>
+        <dt>Sort object keys A–Z (off by default)</dt>
+        <dd>
+          Sorts keys recursively in objects, including objects inside arrays. It never sorts array
+          items themselves.
+        </dd>
+      </div>
+      <div>
+        <dt>Input: paste, sample, or import</dt>
+        <dd>
+          Paste into <strong>JSON input</strong>, load <strong>Try sample</strong>, or import a
+          <code>.json</code> or <code>.txt</code> file. Formatting runs in this tab — the JSON is
+          not uploaded to be formatted.
+        </dd>
+      </div>
+      <div>
+        <dt>Output: copy, download, and a shortened preview</dt>
+        <dd>
+          The on-screen preview shows up to 600 lines or 120,000 characters and says so when it
+          truncates. <strong>Copy output</strong> and <strong>Download formatted.json</strong>
+          always contain the full formatted result.
+        </dd>
+      </div>
+    </dl>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .jf-guide {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  .jf-guide p {
+    max-inline-size: 68ch;
+  }
+  .jf-guide a {
+    color: var(--primary-pressed, #1c44dc);
+    font-weight: 550;
+  }
+  .jf-example {
+    display: grid;
+    gap: 16px;
+    min-inline-size: 0;
+  }
+  .jf-example > div {
+    min-inline-size: 0;
+  }
+  .jf-guide pre {
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 2px solid var(--control-border, #737c87);
+    background: var(--canvas-soft, #f7f7f7);
+    font-size: 0.875rem;
+    line-height: 1.55;
+    overflow-x: auto;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    min-inline-size: 0;
+  }
+  .jf-guide pre.jf-invalid {
+    border-block-start-color: var(--error, #d51f31);
+  }
+  .jf-guide code {
+    font-size: 0.92em;
+    overflow-wrap: anywhere;
+  }
+  .jf-cases {
+    display: grid;
+    margin: 0;
+  }
+  .jf-cases > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .jf-cases > div:last-child {
+    border-block-end: 1px solid var(--line, #e6e6e6);
+  }
+  .jf-cases dt {
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+  }
+  .jf-cases dd {
+    margin: 0;
+    max-inline-size: 76ch;
+  }
+  @media (min-width: 768px) {
+    .jf-example {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .jf-cases > div {
+      grid-template-columns: 13rem minmax(0, 1fr);
+      gap: 8px 24px;
+    }
+  }
+</style>

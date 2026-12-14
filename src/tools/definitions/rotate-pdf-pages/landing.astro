@@ -1,0 +1,311 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug?: string;
+  locale?: string;
+}
+
+// Verified against a synthetic browser download through the public tool:
+// a 3-page file (stored rotations 0°, 0°, 90°) saved as
+// synthetic-scan-rotated.pdf reads back 0°, 90°, 270° (see
+// tests/rotate-pdf-pages-editorial.spec.ts).
+const { marketing } = Astro.props;
+const example = marketing.example;
+const comparison = marketing.comparison;
+---
+
+<ToolLandingGuide
+  {marketing}
+  sections={[
+    { id: 'orientation-fix', label: 'Fix the orientation' },
+    { id: 'three-page-example', label: 'Three-page example' },
+    { id: 'permanent-or-temporary', label: 'Permanent or temporary?' },
+    { id: 'how-to-rotate', label: 'How to rotate' },
+    { id: 'limits-before-you-run', label: 'Limits' },
+  ]}
+>
+  <section class="orientation-fix" aria-labelledby="orientation-fix">
+    <h2 id="orientation-fix" tabindex="-1">Fix an upside-down or sideways page without turning the rest</h2>
+    <p class="orientation-lead">
+      One scan in a stack often lands upside down or sideways while the pages around it are fine.
+      This tool turns only the pages you check — no page is checked when a file opens, on this page
+      or in the app — and writes the new rotation into each changed page, so the downloaded file
+      opens upright for whoever receives it.
+    </p>
+    <ul class="orientation-decisions">
+      <li>
+        <strong>Upside down (top edge at the bottom, two quarter turns):</strong> check just that page,
+        then select <strong>Rotate right</strong> or <strong>Rotate left</strong> twice. The row badge
+        reads <strong>+180°</strong> and the preview should read upright before you save.
+      </li>
+      <li>
+        <strong>Sideways (text running up or down the page, one quarter turn):</strong> check the page
+        and turn it once in the direction that brings the text horizontal in the preview. One click
+        right turns the stored rotation 90° clockwise; one click left turns it 90° counter-clockwise.
+      </li>
+      <li>
+        <strong>The whole file is turned:</strong> use <strong>Select all</strong>, then turn once or
+        twice. Every page gets the same added turn, on top of whatever rotation it already stored.
+      </li>
+      <li>
+        <strong>Already upright, including a wide landscape page:</strong> leave it unchecked. Rotation
+        keeps the page size and turns the content with it, so a wide page whose text already reads
+        left to right would end up with sideways text if you turned it.
+      </li>
+    </ul>
+
+    <figure class="turn-map">
+      <div class="turn-map-cards" aria-hidden="true">
+        <div class="turn-card">
+          <p class="turn-card-title">Page 1 · upright · leave unchecked</p>
+          <div class="turn-page">
+            <div class="turn-content turn-0">
+              <span class="turn-top">Top</span>
+              <div class="turn-lines"></div>
+            </div>
+          </div>
+          <p class="turn-math">Stored <strong>0°</strong> + <strong>0°</strong> → output <strong>0°</strong></p>
+        </div>
+        <div class="turn-card">
+          <p class="turn-card-title">Page 2 · sideways · Rotate right once</p>
+          <div class="turn-page">
+            <div class="turn-content turn-90">
+              <span class="turn-top">Top</span>
+              <div class="turn-lines"></div>
+            </div>
+          </div>
+          <p class="turn-math">Stored <strong>0°</strong> + <strong>90°</strong> → output <strong>90°</strong></p>
+        </div>
+        <div class="turn-card">
+          <p class="turn-card-title">Page 3 · already stored rotated · Rotate right twice</p>
+          <div class="turn-page">
+            <div class="turn-content turn-270">
+              <span class="turn-top">Top</span>
+              <div class="turn-lines"></div>
+            </div>
+          </div>
+          <p class="turn-math">Stored <strong>90°</strong> + <strong>180°</strong> → output <strong>270°</strong></p>
+        </div>
+      </div>
+      <figcaption>
+        Where the “Top” bar lands at each page’s stored rotation in the downloaded file. Your turn is
+        added to the rotation a page already stores, wrapping at 360°, so page 3 ends at 270°
+        ((90° + 180°) mod 360) rather than being reset to 180°. These output rotations were checked on
+        an actual download: we ran this three-page file through the tool above, downloaded <strong>synthetic-scan-rotated.pdf</strong>, and read back rotations of <strong>0°, 90° and 270°</strong> with page 1 unchanged. In the live tool the number is not your cue — the preview is. Keep
+        turning until the text reads upright, then save.
+      </figcaption>
+    </figure>
+  </section>
+
+  {example && (
+    <section class="tool-example worked-example" aria-labelledby="three-page-example">
+      <h2 id="three-page-example" tabindex="-1">{example.title}</h2>
+      <p>
+        The map above is the worked example in pictures. Read it as three separate subset runs on one
+        file — first page 2 alone, then page 3 alone — because a turn applies to every page checked at
+        the moment you click. Page 1 is never checked, so it keeps the orientation it arrived with.
+      </p>
+      <div class="example-pair">
+        <div>
+          <h3>Input</h3>
+          <pre>{example.input}</pre>
+        </div>
+        <div>
+          <h3>Output</h3>
+          <pre>{example.output}</pre>
+        </div>
+      </div>
+      {example.note && <p>{example.note}</p>}
+      <p>
+        Reopen the downloaded file and confirm every page stayed turned before you send it on — that
+        reopening is also what tells a saved rotation apart from a reader’s temporary view, below.
+      </p>
+      <a class="back-to-tool" href="#tool-start">Back to tool</a>
+    </section>
+  )}
+
+  <section class="tool-comparison rotation-choice" aria-labelledby="permanent-or-temporary">
+    <h2 id="permanent-or-temporary" tabindex="-1">Permanent rotation, a temporary view, or a small-angle fix?</h2>
+    <p class="rotation-choice-lead">
+      Three different problems get called “rotate”, and only the first one is fixed here. Use the
+      permanent save when the file itself must arrive upright; a reader’s rotate-view is enough when
+      you only need to read a page yourself for a moment.
+    </p>
+    {comparison && (
+      <div class="comparison-scroll" role="region" aria-label={comparison.title} tabindex="0">
+        <table>
+          <thead>
+            <tr>{comparison.columns.map((label) => <th scope="col">{label || 'Feature'}</th>)}</tr>
+          </thead>
+          <tbody>
+            {comparison.rows.map(([label, ...cells]) => (
+              <tr><th scope="row">{label}</th>{cells.map((cell) => <td>{cell}</td>)}</tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+    <h3>A page tilted by a few degrees is not a quarter-turn problem</h3>
+    <p>
+      Each click here adds or subtracts a full 90°, wrapping at 360°. A scan skewed by, say, 3° is
+      still skewed by 3° after any number of clicks — 0°, 90°, 180° and 270° preserve the tilt, they
+      only change which edge is at the top. Straightening that page means deskewing the image itself
+      or rescanning it flatter, not rotating the PDF page. Deskewing and quarter-turn rotation are
+      different operations: deskew re-renders the pixels at a small angle, while this tool only
+      rewrites the page’s stored rotation and leaves its text and images otherwise untouched, so
+      selectable text stays selectable.
+    </p>
+    <p>
+      Rotation also does not resize a page. Turning a page changes how the page is displayed, not its
+      width and height, so do not use it to convert a landscape page to a portrait page size — if a
+      wide page’s text already reads upright, leave it alone and let a reader show it wide.
+    </p>
+  </section>
+
+  <section class="howto-card without-artwork rotate-steps" aria-labelledby="how-to-rotate">
+    <div class="howto-copy">
+      <h2 id="how-to-rotate" tabindex="-1">{marketing.howToHeading}</h2>
+      <ol class="howto-steps">
+        <li>
+          <span class="step-num" aria-hidden="true">1</span>
+          <span>
+            Choose one unlocked PDF up to 20 MB and 100 pages. Every page starts unchecked, and
+            <strong>Rotate left</strong> and <strong>Rotate right</strong> stay disabled until at
+            least one page is checked — check a page, several pages, or <strong>Select all</strong>
+            for the whole file. The status line reports how many of the total pages are selected.
+          </span>
+        </li>
+        <li>
+          <span class="step-num" aria-hidden="true">2</span>
+          <span>
+            Turn one subset at a time, because every click applies to all pages checked at that
+            moment. For the example above: check page 2 only and select <strong>Rotate right</strong>
+            once; then select <strong>Clear page selection</strong>, check page 3 only, and select
+            <strong>Rotate right</strong> twice. Leaving page 2 checked during the second run would
+            turn it again. The preview and thumbnails combine the rotation already stored in the
+            file with your added turn, and the row badge shows only the turn you added
+            (+90°, +180°, +270°).
+          </span>
+        </li>
+        <li>
+          <span class="step-num" aria-hidden="true">3</span>
+          <span>
+            Check the preview after each click — step between pages with Previous/Next or the page
+            number, and zoom in if the text direction is hard to judge. Two clicks in the same
+            direction turn a page 180°; four clicks bring your added turn back to 0°, the badge
+            clears, and there is nothing new to save for that page. Clicking
+            <strong>Save rotations</strong> with no page turned reports “Select one or more pages
+            and choose Rotate left or Rotate right.”
+          </span>
+        </li>
+        <li>
+          <span class="step-num" aria-hidden="true">4</span>
+          <span>
+            Select <strong>Save rotations</strong>, then download the result
+            (<em>name</em>-rotated.pdf). Reopen the downloaded file to confirm the pages stayed
+            turned before you send it on.
+          </span>
+        </li>
+      </ol>
+    </div>
+    <aside class="public-controls" aria-label="Controls on this page">
+      <h3>What this page actually offers</h3>
+      <ul>
+        <li>One PDF at a time, up to 20 MB and 100 pages. Pages start unchecked.</li>
+        <li>
+          Page checkboxes with <strong>Select all</strong> and <strong>Clear page selection</strong> —
+          the selection at the moment of a click decides which pages turn.
+        </li>
+        <li>
+          Two quarter-turn buttons, <strong>Rotate left</strong> and <strong>Rotate right</strong>,
+          disabled until at least one page is checked. There is no degree field and no small-angle
+          (deskew) control.
+        </li>
+        <li>
+          A preview with page stepping and zoom, thumbnail and preview rendering of stored rotation
+          plus your turn, and one run button: <strong>Save rotations</strong>.
+        </li>
+      </ul>
+      <p>
+        The app workspace offers the same selection, turn buttons and save step, so a sequence that
+        works here — one subset at a time — transfers unchanged.
+      </p>
+    </aside>
+  </section>
+
+  <section class="tool-limitations rotate-limits" aria-labelledby="limits-before-you-run">
+    <h2 id="limits-before-you-run" tabindex="-1">Limits before you run</h2>
+    <div>
+      <ul class="limit-list">
+        {marketing.limitations?.map((limit) => (
+          typeof limit === 'string' ? <li>{limit}</li> : (
+            <li class="limit-row"><strong>{limit.label}</strong><span>{limit.value}</span></li>
+          )
+        ))}
+      </ul>
+      <p>
+        Files over those limits are refused before they load: “Choose a PDF no larger than 20 MB.”
+        and “Use a PDF or selection with no more than 100 pages.” An encrypted file reports “This PDF
+        is encrypted. Choose an unlocked copy and try again.” — open it first with
+        <a href="/pdf-tools/unlock-pdf/">Unlock PDF</a> if you know the password. The finished file
+        can be up to 80 MB; beyond that you see “The output exceeds 80 MB. Try fewer pages or smaller
+        files.” Bookmarks, form fields and signatures may not carry over, so keep the original.
+        Previewing, rotating and downloading run on your device; creating a private share of the
+        result (up to 10 MB) is the separate step that uploads the finished PDF. To move a page
+        instead of turning it, use <a href="/pdf-tools/organize-pdf/">Reorder PDF Pages</a>, and to
+        drop a page entirely use <a href="/pdf-tools/delete-pdf-pages/">Delete PDF Pages</a>.
+      </p>
+    </div>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .orientation-lead, .rotation-choice-lead { max-inline-size: 80ch; }
+  .orientation-decisions { display: grid; gap: 12px; max-inline-size: 80ch; }
+  .orientation-decisions li { border-inline-start: 3px solid var(--primary); padding-inline-start: 14px; }
+  .turn-map { margin: 24px 0 0; border-block-start: 2px solid var(--deep-blue); background: var(--canvas-softer); padding: 16px; }
+  .turn-map-cards { display: grid; gap: 16px; }
+  .turn-card { display: grid; gap: 8px; text-align: center; min-inline-size: 0; }
+  .turn-card-title, .turn-math { margin: 0; font-size: 0.8125rem; font-weight: 600; color: var(--deep-blue); overflow-wrap: anywhere; }
+  .turn-math { font-weight: 500; font-variant-numeric: tabular-nums; }
+  .turn-page { position: relative; inline-size: 100%; aspect-ratio: 1 / 1; border: 2px solid var(--control); background: #fff; overflow: hidden; }
+  .turn-content {
+    position: absolute;
+    left: 50%; top: 50%;
+    inline-size: 58%; block-size: 88%;
+    border: 1px solid var(--hairline-strong);
+    background: #fff;
+    display: grid; gap: 10%; align-content: start;
+    padding: 10% 12%;
+    transform: translate(-50%, -50%) rotate(var(--turn, 0deg));
+  }
+  .turn-0 { --turn: 0deg; }
+  .turn-90 { --turn: 90deg; }
+  .turn-270 { --turn: 270deg; }
+  .turn-top {
+    justify-self: center;
+    background: var(--primary-tint);
+    color: var(--deep-blue);
+    font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+    padding: 3px 8px;
+    white-space: nowrap;
+  }
+  .turn-lines {
+    inline-size: 100%; block-size: 3.5rem;
+    background-image: repeating-linear-gradient(to bottom, var(--control) 0 2px, transparent 2px 11px);
+    opacity: 0.55;
+  }
+  .turn-map figcaption { margin-block-start: 12px; font-size: 0.875rem; line-height: 1.5; max-inline-size: 80ch; }
+  .rotate-steps { align-items: start; }
+  .public-controls { border-block-start: 2px solid var(--control); background: var(--canvas-soft); padding: 20px; display: grid; gap: 12px; }
+  .public-controls ul { display: grid; gap: 10px; }
+  .public-controls li { position: relative; padding-inline-start: 20px; }
+  .public-controls li::before { content: ''; position: absolute; inset-block-start: 0.65em; inset-inline-start: 0; inline-size: 6px; block-size: 6px; background: var(--primary); }
+  .rotate-limits p { margin-block-start: 16px; max-inline-size: var(--reading); }
+  @media (min-width: 40rem) {
+    .turn-map-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+</style>

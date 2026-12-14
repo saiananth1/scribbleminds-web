@@ -1,0 +1,398 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+
+const example = marketing.example ?? {
+  title: 'Fit a 120 × 80 px image inside 60 × 60 px',
+  input: 'scene.png — 120 × 80 px\nResize method: Fit within dimensions\nWidth (px): 60\nHeight (px): 60',
+  output: 'scene-resize.png — 60 × 40 px, PNG\nProportions: 3:2 before and after\nCropped or padded: neither',
+  note: 'The width reaches its 60 px limit first. The height scales by the same amount to 40 px.',
+};
+
+const comparison = marketing.comparison ?? {
+  title: 'Which sizing mode matches the size you were given?',
+  columns: ['Mode', 'Result for a 120 × 80 px image', 'Use it when'] as const,
+  rows: [
+    ['Fit within dimensions', 'A 60 × 60 px box gives 60 × 40 px. The whole image stays in proportion; nothing is cropped or padded.', 'A form or template sets a maximum width, a maximum height, or both.'],
+    ['Exact dimensions (both sides)', 'A 60 × 60 px box gives exactly 60 × 60 px, stretching the 3:2 image into a square.', 'Both pixel sides must match exactly, even if proportions change.'],
+    ['Exact dimensions (one side)', 'Width 60 px alone gives 60 × 40 px. The blank side follows the original proportions.', 'You know only one required dimension for this mode.'],
+    ['Percentage of original', '50% gives 60 × 40 px; 200% gives 240 × 160 px. Width and Height fields do not apply.', 'You want a smaller or larger copy based on the original size.'],
+    ['Fill-and-crop (cover)', 'For a square that fills every pixel, crop to a square first and then set the final size.', 'You can trim edges to change the shape.'],
+  ] as const,
+};
+
+const cropHref = localizedPath('/image-tools/crop-image/', locale);
+const bulkHref = localizedPath('/image-tools/bulk-resize-images/', locale);
+---
+
+<ToolLandingGuide
+  {marketing}
+  sections={[
+    { id: 'sizing-diagram', label: 'See the sizes' },
+    { id: 'which-mode', label: 'Which mode' },
+    { id: 'limits-and-output', label: 'Limits & output' },
+  ]}
+>
+  <section class="rz-section" aria-labelledby="sizing-diagram">
+    <h2 id="sizing-diagram" tabindex="-1">One 120 × 80 image, three resize choices</h2>
+    <p class="rz-lede">
+      Every drawing below uses the same starting file, <code>scene.png</code> at 120 × 80 px (a 3:2 shape), and the
+      rectangles are drawn to scale against each other: 240 px across fills the width of a stage. What changes is only
+      the resize method and the numbers you type.
+    </p>
+
+    <div class="rz-diagram">
+      <figure class="rz-fig">
+        <div class="rz-stage" aria-hidden="true">
+          <span class="rz-dim rz-dim-w rz-w50"><span>120 px</span></span>
+          <span class="rz-rect rz-rect-original rz-w50"></span>
+          <span class="rz-dimlabel">3 : 2</span>
+        </div>
+        <figcaption>
+          <strong>Original — 120 × 80 px.</strong>
+          <span>The starting point. A 120-wide image is half the width of the 240 × 160 result at the bottom.</span>
+        </figcaption>
+      </figure>
+
+      <figure class="rz-fig">
+        <div class="rz-stage" aria-hidden="true">
+          <span class="rz-dim rz-dim-w rz-boxdim"><span>60 px limit</span></span>
+          <span class="rz-box">
+            <span class="rz-rect rz-rect-fit"></span>
+          </span>
+          <span class="rz-dimlabel">fits inside, height follows</span>
+        </div>
+        <figcaption>
+          <strong>Fit within 60 × 60 → 60 × 40 px.</strong>
+          <span>
+            Width reaches its limit first (120 → 60, ×0.5), so height scales by the same amount: 80 × 0.5 = 40. The
+            dashed square is the box you typed; the empty space above and below is not padding added to the file — the
+            download is exactly 60 × 40 px, with nothing cropped.
+          </span>
+        </figcaption>
+      </figure>
+
+      <figure class="rz-fig">
+        <div class="rz-stage" aria-hidden="true">
+          <span class="rz-dim rz-dim-w rz-w25"><span>60 px</span></span>
+          <span class="rz-rect rz-rect-exact rz-w25"></span>
+          <span class="rz-dimlabel">stretched to square</span>
+        </div>
+        <figcaption>
+          <strong>Exact 60 × 60 → 60 × 60 px.</strong>
+          <span>
+            With both sides filled, Exact forces both numbers, so the 3:2 image is stretched into a square (striped
+            here to mark the distortion). Choose this only when a form truly requires both pixel sides.
+          </span>
+        </figcaption>
+      </figure>
+
+      <figure class="rz-fig rz-fig-wide">
+        <div class="rz-stage rz-stage-tall" aria-hidden="true">
+          <span class="rz-dim rz-dim-w rz-w100"><span>240 px</span></span>
+          <span class="rz-rect rz-rect-original rz-w100"></span>
+          <span class="rz-dimlabel">3 : 2, each side doubled</span>
+        </div>
+        <figcaption>
+          <strong>Proportional enlargement — 240 × 160 px.</strong>
+          <span>
+            Percentage at 200%, or Fit inside 240 × 240, doubles both sides and keeps 3:2. The new pixels are estimated
+            from the originals (Lanczos), so fine detail can look soft — resizing up cannot recover detail that was
+            never captured. Outputs are still capped at 4,096 px per side and 12.5 megapixels.
+          </span>
+        </figcaption>
+      </figure>
+    </div>
+
+    <div class="tool-example rz-example">
+      <h3>{example.title}</h3>
+      <div class="example-pair">
+        <div>
+          <h4>Input</h4>
+          <pre>{example.input}</pre>
+        </div>
+        <div>
+          <h4>Output</h4>
+          <pre>{example.output}</pre>
+        </div>
+      </div>
+      {example.note && <p>{example.note}</p>}
+      <p>
+        The Fit drawing above is this example: the dashed 60 × 60 box is your typed limit, and the solid rectangle
+        inside it is the 60 × 40 px PNG that downloads. Several files at the same size?{' '}
+        <a href={bulkHref}>Bulk Resize Images</a> applies one setting to up to 10 images.
+      </p>
+      <a class="back-to-tool" href="#tool-start">Back to tool</a>
+    </div>
+  </section>
+
+  <section class="rz-section tool-comparison" aria-labelledby="which-mode">
+    <h2 id="which-mode" tabindex="-1">{comparison.title}</h2>
+    <div class="comparison-scroll rz-scroll" role="region" aria-labelledby="which-mode" tabindex="0">
+      <table>
+        <caption class="visually-hidden">What each Resize Image mode does to a 120 × 80 px image</caption>
+        <thead>
+          <tr>{comparison.columns.map((label) => <th scope="col">{label || 'Mode'}</th>)}</tr>
+        </thead>
+        <tbody>
+          {comparison.rows.map(([label, ...cells]) => (
+            <tr><th scope="row">{label}</th>{cells.map((cell) => <td>{cell}</td>)}</tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p class="rz-note">
+      There is no fill-and-crop (cover) mode and no padding mode in this tool: Fit never crops or pads, and Exact with
+      both sides stretches instead. If a destination needs a filled square, crop the image to that shape first with{' '}
+      <a href={cropHref}>Crop Image</a>, then resize the cropped result.
+    </p>
+  </section>
+
+  <section class="rz-section rz-limits" aria-labelledby="limits-and-output">
+    <h2 id="limits-and-output" tabindex="-1">Limits and output, by task</h2>
+    <dl class="rz-limitlist">
+      <div>
+        <dt>Starting file</dt>
+        <dd>
+          One JPG, PNG, WebP, AVIF, GIF, TIFF, HEIC, BMP, or TGA up to 16 MiB, at most 4,096 px on either side and
+          12.5 megapixels. SVG, PSD, CR2, DNG, and ICO are not accepted here — convert those with their dedicated
+          tools first.
+        </dd>
+      </div>
+      <div>
+        <dt>Download</dt>
+        <dd>
+          Always an 8-bit sRGB PNG named from your file (for example <code>scene-resize.png</code>). Transparent areas
+          stay transparent, and embedded camera or location metadata is removed. Resizing runs on your device; only a
+          share link you explicitly create sends the file anywhere.
+        </dd>
+      </div>
+      <div>
+        <dt>Animation &amp; multi-page</dt>
+        <dd>
+          An animated GIF or WebP (up to 48 frames and 12 million frame pixels) exports its first displayed frame as a
+          still, and a multi-page TIFF exports its first page. Animated PNG (APNG) and AVIF/HEIC sequences are rejected
+          rather than silently truncated to one frame.
+        </dd>
+      </div>
+      <div>
+        <dt>Settings that stop you</dt>
+        <dd>
+          In Fit and Exact, leaving both Width and Height blank gives a settings error — fill at least one side.
+          Percentage accepts 1%–400% and ignores the dimension fields. Any result over 4,096 px per side or
+          12.5 megapixels is refused, including very large enlargements.
+        </dd>
+      </div>
+      <div>
+        <dt>Changing shape</dt>
+        <dd>
+          Fit keeps the whole image at its original proportions; Exact with both sides stretches to force them. Neither
+          crops edges nor adds padding, so to change an image&rsquo;s shape without distortion,{' '}
+          <a href={cropHref}>crop it first</a> and then resize.
+        </dd>
+      </div>
+    </dl>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .rz-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .rz-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .rz-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .rz-lede, .rz-note, .rz-example p { max-inline-size: 72ch; }
+  .rz-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .rz-section a:hover, .rz-section a:focus-visible { text-decoration-thickness: 2px; }
+  .rz-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- sizing diagram --- */
+  .rz-diagram {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .rz-fig {
+    display: grid;
+    gap: 12px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 2px solid var(--line-strong, #d0d0d0);
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .rz-fig figcaption { display: grid; gap: 4px; font-size: 0.9375rem; line-height: 1.55; color: var(--text, #333); min-inline-size: 0; }
+  .rz-fig figcaption strong { color: var(--deep-blue, #051c2c); font-weight: 600; }
+  .rz-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-block-size: 9.5rem;
+    padding: 10px 4px 2px;
+  }
+  .rz-stage-tall { min-block-size: clamp(12rem, 58vw, 17rem); }
+  .rz-rect { display: block; flex: none; border: 1.5px solid var(--deep-blue, #051c2c); }
+  .rz-rect-original { aspect-ratio: 3 / 2; background: var(--accent-pale-blue, #aae6f0); }
+  .rz-rect-exact {
+    aspect-ratio: 1 / 1;
+    background: repeating-linear-gradient(
+      -45deg,
+      var(--accent-pink, #e6a0c8) 0 6px,
+      var(--canvas, #fff) 6px 12px
+    );
+  }
+  .rz-box {
+    position: relative;
+    display: block;
+    flex: none;
+    inline-size: 25%;
+    aspect-ratio: 1 / 1;
+    border: 1.5px dashed var(--primary-pressed, #1c44dc);
+  }
+  .rz-rect-fit {
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    translate: 0 -50%;
+    aspect-ratio: 3 / 2;
+    background: var(--primary-tint, #d9e8fc);
+  }
+  .rz-w25 { inline-size: 25%; }
+  .rz-w50 { inline-size: 50%; }
+  .rz-w100 { inline-size: 100%; }
+  .rz-dim {
+    position: relative;
+    display: block;
+    flex: none;
+    border-block-start: 1.5px solid var(--control-border, #737c87);
+    text-align: center;
+  }
+  .rz-dim::before, .rz-dim::after {
+    content: '';
+    position: absolute;
+    inset-block-start: -4px;
+    inline-size: 1.5px;
+    block-size: 8px;
+    background: var(--control-border, #737c87);
+  }
+  .rz-dim::before { inset-inline-start: 0; }
+  .rz-dim::after { inset-inline-end: 0; }
+  .rz-dim span {
+    display: inline-block;
+    padding-block-end: 4px;
+    translate: 0 -1.15em;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--deep-blue, #051c2c);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .rz-boxdim { inline-size: 25%; }
+  .rz-dimlabel {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted, #666);
+    text-align: center;
+  }
+
+  /* --- worked example --- */
+  .rz-example { display: grid; gap: 12px; min-inline-size: 0; }
+  .rz-example h3 {
+    font-size: 1.1875rem;
+    font-weight: 500;
+    color: var(--deep-blue, #051c2c);
+  }
+  .rz-example h4 {
+    font-size: 0.8125rem;
+    font-weight: 650;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .rz-example .example-pair { display: grid; gap: 16px; }
+  .rz-example .example-pair > div {
+    border-block-start: 2px solid var(--control-border, #737c87);
+    background: var(--canvas-soft, #f7f7f7);
+    padding: clamp(16px, 2vw, 24px);
+    min-inline-size: 0;
+  }
+  .rz-example .example-pair > div + div {
+    border-block-start-color: var(--primary, #2251ff);
+    background: var(--hover-gray, #f1f3fd);
+  }
+  .rz-example pre {
+    margin: 12px 0 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font: inherit;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    color: var(--deep-blue, #051c2c);
+  }
+
+  /* --- comparison --- */
+  .rz-scroll { overflow-x: auto; min-inline-size: 0; }
+  .rz-scroll:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
+  .rz-section table { inline-size: 100%; min-inline-size: 34rem; border-collapse: collapse; }
+  .rz-section :is(td, th) {
+    text-align: start;
+    vertical-align: top;
+    padding: 16px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    line-height: 1.55;
+  }
+  .rz-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
+  .rz-section thead { background: var(--hover-gray, #f1f3fd); }
+  .rz-section tbody th { inline-size: 25%; }
+
+  /* --- limits --- */
+  .rz-limitlist { display: grid; margin: 0; }
+  .rz-limitlist > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line-strong, #d0d0d0);
+    min-inline-size: 0;
+  }
+  .rz-limitlist > div:last-child { border-block-end: 1px solid var(--line-strong, #d0d0d0); }
+  .rz-limitlist dt { font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .rz-limitlist dd { margin: 0; max-inline-size: 76ch; }
+
+  @media (min-width: 640px) {
+    .rz-example .example-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .rz-limitlist > div { grid-template-columns: 11rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (min-width: 768px) {
+    .rz-diagram { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .rz-fig-wide { grid-column: 1 / -1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rz-section * { transition: none; }
+  }
+</style>

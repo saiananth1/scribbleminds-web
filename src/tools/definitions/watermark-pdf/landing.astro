@@ -1,0 +1,347 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug?: string;
+  locale?: string;
+}
+
+const { marketing } = Astro.props;
+---
+
+<ToolLandingGuide
+  {marketing}
+  sections={[
+    { id: 'sample-readability', label: 'Before & after' },
+    { id: 'label-not-lock', label: 'Label, redaction or lock?' },
+    { id: 'how-to-stamp', label: 'How to stamp' },
+    { id: 'limits-before-you-run', label: 'Limits' },
+  ]}
+>
+  <section class="wm-section" aria-labelledby="sample-readability">
+    <h2 id="sample-readability" tabindex="-1">Two pages, one short stamp: read the difference</h2>
+    <p class="wm-lede">
+      The only setting you type here is the label, so judge it the way a reader will: does the page
+      still read through the mark? The sample below is a fictional two-page timetable stamped with <strong>DRAFT</strong> — once on an upright page, once on a page stored rotated 90°. The panels
+      are schematics drawn at the same marked size; the evidence underneath is from the real download.
+    </p>
+
+    <figure class="wm-sample">
+      <div class="wm-pages">
+        <div class="wm-panel">
+          <h3>Page 1 before — upright, 340 × 480 pt</h3>
+          <div class="wm-page wm-portrait" aria-label="Schematic excerpt: Harbour ferry timetable, First sailing 07:40, Last sailing 19:10, with no stamp">
+            <span class="wm-heading">Harbour ferry timetable</span>
+            <span class="wm-line">First sailing 07:40.</span>
+            <span class="wm-line">Last sailing 19:10.</span>
+            <span class="wm-foot">Fictional sample page 1 of 2.</span>
+          </div>
+        </div>
+        <div class="wm-panel">
+          <h3>Page 1 after — DRAFT across the centre</h3>
+          <div class="wm-page wm-portrait" aria-label="Schematic excerpt: the same timetable with a translucent grey DRAFT stamp diagonally across the centre, rising left to right">
+            <span class="wm-heading">Harbour ferry timetable</span>
+            <span class="wm-line">First sailing 07:40.</span>
+            <span class="wm-line">Last sailing 19:10.</span>
+            <span class="wm-stamp" aria-hidden="true">DRAFT</span>
+            <span class="wm-foot">Fictional sample page 1 of 2.</span>
+          </div>
+          <p class="wm-panel-note">
+            The stamp sits on top of the lines, drawn after them. At 30% opacity the heading and
+            sailing times stay readable; the letters of DRAFT cross the middle of the page, so dense
+            centre text is where a long label would contend with your content.
+          </p>
+        </div>
+      </div>
+
+      <div class="wm-pages">
+        <div class="wm-panel">
+          <h3>Page 2 before — stored rotation 90°, shown as displayed</h3>
+          <div class="wm-page wm-landscape" aria-label="Schematic excerpt: Ticket prices, Adult return 12, Child return 6, running sideways because the page is stored rotated 90 degrees">
+            <span class="wm-rot-sheet">
+              <span class="wm-heading">Ticket prices</span>
+              <span class="wm-line">Adult return 12.</span>
+              <span class="wm-line">Child return 6.</span>
+            </span>
+          </div>
+          <p class="wm-panel-note">
+            Page 2 arrives sideways. The stamp has to follow the page as displayed, not the
+            unrotated sheet underneath.
+          </p>
+        </div>
+        <div class="wm-panel">
+          <h3>Page 2 after — DRAFT stays 30° to the displayed text</h3>
+          <div class="wm-page wm-landscape" aria-label="Schematic excerpt: the sideways ticket prices with a translucent DRAFT stamp running 30 degrees across the displayed text">
+            <span class="wm-rot-sheet">
+              <span class="wm-heading">Ticket prices</span>
+              <span class="wm-line">Adult return 12.</span>
+              <span class="wm-line">Child return 6.</span>
+              <span class="wm-stamp wm-stamp-rot" aria-hidden="true">DRAFT</span>
+            </span>
+          </div>
+          <p class="wm-panel-note">
+            On this page the stamp is drawn at 120° in page coordinates (90° stored rotation + 30°),
+            which leaves it the same 30° to the text you actually read — centred on the visible page.
+          </p>
+        </div>
+      </div>
+
+      <figcaption>
+        <span class="wm-evidence">
+          <strong>Checked on the downloaded file:</strong> we ran a synthetic
+          <code>sample-draft.pdf</code> (2 pages, 340 × 480 pt, page 2 stored at 90°) through the tool
+          above with the text <code>DRAFT</code> and downloaded <code>sample-draft-watermarked.pdf</code>
+          (2,122 bytes, from 1,422 bytes). Reading it back: both pages carry <code>DRAFT</code> as the
+          last text item; every original line is still there in the same order with the same positions,
+          so it remains selectable and searchable underneath the stamp. Page 1&rsquo;s stamp reads back
+          at 30° and page 2&rsquo;s at 120°, each 54 pt high on this page size. Page sizes and stored
+          rotations (0°, 90°) are unchanged, and the document title and author survived the round trip.
+        </span>
+      </figcaption>
+    </figure>
+
+    <ul class="wm-readability">
+      <li>
+        <strong>Short labels stay large; long labels shrink.</strong>
+        <span>
+          The size fits the visible page and is capped at 54 pt, so DRAFT hits that cap on the sample
+          page. On the same 340 × 480 pt page, CONFIDENTIAL (12 characters) came back at 35.6 pt and
+          an 80-character label at 5.0 pt — verified downloads, not estimates. If your label needs a
+          full sentence, no setting here stops it shrinking; shorten the label instead.
+        </span>
+      </li>
+      <li>
+        <strong>Translucent is not invisible.</strong>
+        <span>
+          The stamp is bold Helvetica in slate grey at 30% opacity, centred on every page. It crosses
+          whatever is in the middle of the page. Use the live preview above — it shows the placement
+          on every page before you run — and keep footers and headings clear of the centre band.
+        </span>
+      </li>
+      <li>
+        <strong>Every page gets the same mark.</strong>
+        <span>
+          There is no page picker: page 2 of the sample is stamped exactly because page 1 is. If only
+          part of a file should carry the label, split or extract those pages first, stamp that file,
+          then merge — stamp after assembling, not before.
+        </span>
+      </li>
+    </ul>
+    <a class="back-to-tool" href="#tool-start">Back to tool</a>
+  </section>
+
+  <section class="wm-section" aria-labelledby="label-not-lock">
+    <h2 id="label-not-lock" tabindex="-1">A label is not a redaction — and not a lock</h2>
+    <p class="wm-lede">
+      “Stamped DRAFT” describes a visible mark, nothing stronger. The stamp is ordinary page text
+      drawn on top of your content; the download check above shows the original wording extractable
+      underneath it, in place. Choose the stronger tool when the job is stronger than labelling:
+    </p>
+    <table class="wm-table">
+      <caption>What a watermark does and does not do</caption>
+      <thead>
+        <tr><th scope="col">Job</th><th scope="col">Watermark PDF (this page)</th><th scope="col">Use instead</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">Mark a draft or review copy</th>
+          <td>Yes — a diagonal translucent label on every page, readable through the content.</td>
+          <td>Stay here. That is the whole job.</td>
+        </tr>
+        <tr>
+          <th scope="row">Hide or remove words</th>
+          <td>No. The stamp sits over the text; it does not remove, cover-out or alter the wording beneath, which stays selectable and searchable in the download.</td>
+          <td><a href="/pdf-tools/redact-pdf/">Redact PDF</a> when wording must be removed before sharing (its own limits: up to 10 MB and 30 pages).</td>
+        </tr>
+        <tr>
+          <th scope="row">Stop copying, printing or opening</th>
+          <td>No. No password or permissions are added, and the stamp itself is plain text — it shows up in text extraction as “DRAFT”.</td>
+          <td><a href="/pdf-tools/protect-pdf/">Password Protect PDF</a> for an AES-256 open password (up to 10 MB and 100 pages).</td>
+        </tr>
+        <tr>
+          <th scope="row">Prove who received a copy</th>
+          <td>No. One fixed label for every page carries no name, date or recipient.</td>
+          <td>Stamp after <a href="/pdf-tools/sign-pdf/">Sign PDF</a> if a signature is the proof you need; this page adds no signature.</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>
+      Because the mark is added content rather than an annotation layer, re-running the tool on an
+      already-stamped file adds a second stamp instead of moving the first. Keep the unstamped
+      original; it is the only copy guaranteed free of the label.
+    </p>
+  </section>
+
+  <section class="wm-section" aria-labelledby="how-to-stamp">
+    <h2 id="how-to-stamp" tabindex="-1">{marketing.howToHeading}</h2>
+    <ol class="howto-steps">
+      <li>
+        <span class="step-num" aria-hidden="true">1</span>
+        <span>
+          Choose one unlocked PDF up to 20 MB and 100 pages. The workspace previews every page and
+          the scope line under the field reads “Applied to all N pages” for the file you loaded.
+        </span>
+      </li>
+      <li>
+        <span class="step-num" aria-hidden="true">2</span>
+        <span>
+          Type the label in <strong>Watermark text</strong> — one line, up to 80 characters, such as
+          DRAFT or CONFIDENTIAL. A counter tracks the count against the 80-character limit, and a translucent
+          preview of the stamp appears centred on each preview page as you type.
+        </span>
+      </li>
+      <li>
+        <span class="step-num" aria-hidden="true">3</span>
+        <span>
+          Select <strong>Add watermark</strong>. It stays disabled until a file is loaded and the text
+          is non-blank. The result line confirms the label and the scope, for example
+          “Stamped with ‘DRAFT’ on all 2 pages.”
+        </span>
+      </li>
+      <li>
+        <span class="step-num" aria-hidden="true">4</span>
+        <span>
+          Download the copy (your filename with <code>-watermarked.pdf</code> appended), reopen it,
+          and read a centre-crossed line on a stamped page before sending it on.
+        </span>
+      </li>
+    </ol>
+
+    <aside class="wm-controls" aria-label="Controls on this page">
+      <h3>What this page actually offers</h3>
+      <ul>
+        <li><strong>Watermark text</strong> — the only setting. One line, up to 80 characters, Latin text and common punctuation.</li>
+        <li>A character counter, validation messages, and a live translucent preview over each page preview.</li>
+        <li>One run button, <strong>Add watermark</strong>, then <strong>Download PDF</strong> or the separate <strong>Share privately</strong> step.</li>
+      </ul>
+      <p>
+        There is no control for angle, size, opacity, colour, position or page choice, and no image
+        stamp here: the mark is always centred, diagonal, slate grey at 30% opacity, auto-sized to
+        fit each page&rsquo;s visible area — including pages stored rotated. The preview note under
+        the field states the same appearance and sizing. The app workspace offers the same single
+        field and run step.
+      </p>
+    </aside>
+  </section>
+
+  <section class="wm-section tool-limitations" aria-labelledby="limits-before-you-run">
+    <h2 id="limits-before-you-run" tabindex="-1">Limits before you run</h2>
+    <div>
+      <ul class="limit-list wm-limit-list">
+        <li>Single unlocked PDF per run, up to 20 MB and 100 pages; the finished file can be up to 80 MB.</li>
+        <li>Every page in that file receives the same stamp — there is no per-page selection.</li>
+        <li>Label text: one line of Latin characters and common punctuation, at most 80 characters.</li>
+        <li>Bookmarks, interactive forms and digital signatures may not carry over.</li>
+      </ul>
+      <ul class="wm-errors">
+        <li>
+          <strong>File refused before it loads:</strong> over 20 MB reports “Choose a PDF no larger
+          than 20 MB.”, over 100 pages reports “Use a PDF or selection with no more than 100 pages.”,
+          and a non-PDF reports “This file is not a readable PDF. Choose a valid PDF and try again.”
+        </li>
+        <li>
+          <strong>Encrypted files are not opened:</strong> “This PDF is encrypted. Choose an unlocked
+          copy and try again.” — use <a href="/pdf-tools/unlock-pdf/">Unlock PDF</a> first if you hold
+          the password.
+        </li>
+        <li>
+          <strong>Text refused:</strong> empty, over 80 characters, or containing control characters
+          reports “Enter one line of watermark text, up to 80 characters.” Characters the stamp font
+          cannot draw reports “Some characters are unavailable in the watermark font. Use Latin text
+          and common punctuation.” The field flags the same errors inline before you run.
+        </li>
+        <li>
+          <strong>Output ceiling:</strong> a finished file over 80 MB reports “The output exceeds
+          80 MB. Try fewer pages or smaller files.”
+        </li>
+        <li>
+          <strong>Not guaranteed to carry over:</strong> bookmarks, interactive forms and digital
+          signatures may not survive the rewrite — keep the original. Page content, page sizes and
+          stored rotations are written through unchanged, as the sample download above shows.
+        </li>
+        <li>
+          <strong>On your device:</strong> previewing, stamping and downloading run in this browser
+          tab. Only the optional Share privately step uploads anything, and only for a finished PDF
+          up to 10 MB.
+        </li>
+      </ul>
+    </div>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .wm-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .wm-section h2 { font-size: clamp(1.5rem, 2.5vw, 2rem); font-weight: 500; letter-spacing: -0.025em; line-height: 1.24; color: var(--deep-blue, #051c2c); text-wrap: balance; }
+  .wm-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .wm-lede, .wm-section p { max-inline-size: 74ch; }
+  .wm-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .wm-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .wm-sample { display: grid; gap: 16px; margin: 0; min-inline-size: 0; }
+  .wm-pages { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+  .wm-panel { display: grid; gap: 10px; min-inline-size: 0; }
+  .wm-panel h3 { margin: 0; font-size: 1rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .wm-page {
+    position: relative; inline-size: 100%; border: 2px solid var(--control-border, #737c87);
+    background: var(--canvas, #fff); overflow: hidden; color: var(--deep-blue, #051c2c);
+    font-size: clamp(0.8125rem, 3.2vw, 1rem); line-height: 1.4;
+  }
+  .wm-portrait { aspect-ratio: 340 / 480; }
+  .wm-landscape { aspect-ratio: 480 / 340; }
+  .wm-heading { position: absolute; left: 9%; top: 34%; font-weight: 700; overflow-wrap: anywhere; }
+  .wm-line { position: absolute; left: 9%; overflow-wrap: anywhere; }
+  .wm-portrait .wm-line:nth-of-type(2) { top: 41%; }
+  .wm-portrait .wm-line:nth-of-type(3) { top: 45.5%; }
+  .wm-foot { position: absolute; left: 9%; bottom: 6%; font-size: 0.78em; color: var(--text-muted, #666); }
+  .wm-stamp {
+    position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%) rotate(-30deg);
+    font-size: clamp(2rem, 11vw, 3.4rem); font-weight: 700; letter-spacing: 0.04em;
+    color: rgba(61, 71, 84, 0.3); white-space: nowrap; pointer-events: none;
+  }
+  .wm-rot-sheet {
+    position: absolute; left: 50%; top: 50%; inline-size: 66%; block-size: 134%;
+    transform: translate(-50%, -50%) rotate(90deg); color: var(--deep-blue, #051c2c);
+  }
+  .wm-rot-sheet .wm-heading { left: 8%; top: 33%; }
+  .wm-rot-sheet .wm-line { left: 8%; }
+  .wm-rot-sheet .wm-line:nth-of-type(2) { top: 41%; }
+  .wm-rot-sheet .wm-line:nth-of-type(3) { top: 45.5%; }
+  .wm-stamp-rot { left: 50%; top: 52%; font-size: clamp(1.6rem, 9vw, 2.8rem); transform: translate(-50%, -50%) rotate(-30deg); }
+  .wm-panel-note { margin: 0; font-size: 0.9375rem; max-inline-size: 46ch; }
+  .wm-sample figcaption { margin: 0; }
+  .wm-evidence {
+    display: block; border-block-start: 2px solid var(--primary, #2251ff);
+    background: var(--hover-gray, #f1f3fd); padding: 12px 16px; overflow-wrap: anywhere;
+  }
+  .wm-evidence code { background: var(--canvas, #fff); border: 1px solid var(--hairline-strong, #d0d0d0); padding: 1px 6px; }
+  .wm-readability { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; max-inline-size: 80ch; }
+  .wm-readability li { border-inline-start: 3px solid var(--primary, #2251ff); padding-inline-start: 14px; display: grid; gap: 2px; }
+
+  .wm-table { inline-size: 100%; border-collapse: collapse; min-inline-size: 0; }
+  .wm-table caption { text-align: start; font-weight: 600; color: var(--deep-blue, #051c2c); padding-block-end: 10px; }
+  .wm-section .wm-table :is(td, th) { text-align: start; vertical-align: top; padding: 14px; border-block-end: 1px solid var(--line, #e6e6e6); line-height: 1.55; overflow-wrap: anywhere; }
+  .wm-table tbody th { color: var(--deep-blue, #051c2c); font-weight: 600; inline-size: 22%; }
+  .wm-table thead { background: var(--hover-gray, #f1f3fd); }
+
+  .wm-controls { border-block-start: 2px solid var(--control-border, #737c87); background: var(--canvas-soft, #f7f7f7); padding: clamp(16px, 2vw, 24px); display: grid; gap: 12px; min-inline-size: 0; }
+  .wm-controls h3 { margin: 0; font-size: 1.125rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .wm-controls ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+  .wm-controls li { position: relative; padding-inline-start: 20px; }
+  .wm-controls li::before { content: ''; position: absolute; inset-block-start: 0.65em; inset-inline-start: 0; inline-size: 6px; block-size: 6px; background: var(--primary, #2251ff); }
+  .wm-controls p { margin: 0; }
+  .wm-errors { display: grid; gap: 12px; margin-block-start: 20px; padding-inline-start: 20px; max-inline-size: 78ch; }
+  .wm-errors li { display: grid; gap: 2px; }
+
+  @media (min-width: 768px) {
+    .wm-pages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 767px) {
+    .wm-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .wm-table, .wm-table tbody, .wm-table tr, .wm-table td { display: block; inline-size: 100%; }
+    .wm-table tbody th { border-block-end: 0; padding-block-end: 6px; }
+    .wm-table td { border-block-end: 0; padding-block: 6px 10px; }
+    .wm-table tr { border-block-end: 2px solid var(--line, #e6e6e6); }
+  }
+</style>

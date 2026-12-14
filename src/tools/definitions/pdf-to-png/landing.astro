@@ -1,0 +1,508 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const jpgHref = localizedPath('/pdf-tools/pdf-to-jpg/', locale);
+const cropHref = localizedPath('/pdf-tools/crop-pdf-pages/', locale);
+
+// Greyscale values decoded from the downloaded PNG published below, read
+// left to right along row y = 260 (x = 168 to 183) where the black diagonal
+// crosses that row. 255 is page white, 0 is the line core; the values in
+// between are the antialiased edge pixels sampled when the page rendered.
+const edgeRow = [255, 255, 255, 232, 117, 12, 0, 0, 0, 0, 0, 0, 35, 157, 250, 255] as const;
+---
+
+<ToolLandingGuide
+  {marketing}
+  sections={[
+    { id: 'insert-a-diagram', label: 'Insert a diagram' },
+    { id: 'lossless-pixels', label: 'Lossless, not vector' },
+    { id: 'sizing-for-placement', label: 'Size for placement' },
+    { id: 'export-the-sheet', label: 'Export steps' },
+    { id: 'limits-and-text', label: 'Limits & text' },
+  ]}
+>
+  <section class="pp-section" aria-labelledby="insert-a-diagram">
+    <h2 id="insert-a-diagram" tabindex="-1">Export one diagram sheet for a document</h2>
+    <p class="pp-lede">
+      When a drawing, plan or chart lives on its own PDF page and you need it inside a report, slide or
+      handout, this tool saves that whole page as a PNG picture. The example below is a small synthetic
+      two-page PDF run through the tool above: page&nbsp;1 is a notes page, page&nbsp;2 is the diagram, and
+      only page&nbsp;2 was requested — exactly the run you would make before placing a sheet in another file.
+    </p>
+
+    <div class="pp-figures">
+      <figure class="pp-frame">
+        <div class="pp-stage">
+          <img
+            src="/examples/pdf-to-png/diagram-page-2.png"
+            width="600"
+            height="400"
+            loading="lazy"
+            decoding="async"
+            alt="The PNG the tool downloaded for page 2 of the example PDF: a black-framed line diagram with a diagonal, a blue circle, and the labels DIAGRAM - SHEET 2 and 228 mm, all on white"
+          />
+        </div>
+        <figcaption>
+          <strong>Actual download — <code>diagram-sheet-page-2.png</code> · 600 × 400 px · 23,587 bytes.</strong>
+          <span>
+            The source pages are 300 × 200 pt, rendered at twice that size. It is shown here on a checkerboard
+            stage with padding around it: the white inside the image edge is the file&rsquo;s own opaque page,
+            covering the checkerboard — there is no transparency to show through.
+          </span>
+        </figcaption>
+      </figure>
+
+      <figure class="pp-frame pp-frame-close">
+        <div class="pp-stage pp-stage-close">
+          <img
+            src="/examples/pdf-to-png/diagram-closeup.png"
+            width="480"
+            height="480"
+            loading="lazy"
+            decoding="async"
+            alt="A 120 by 120 pixel crop of the same PNG enlarged four times with nearest-neighbour scaling: the black diagonal and the blue circle edge step visibly from pixel to pixel"
+          />
+          <span class="pp-close-tag" aria-hidden="true">Crop ×4</span>
+        </div>
+        <figcaption>
+          <strong>Close-up of the same file — 120 × 120 px crop (from x&nbsp;150, y&nbsp;200), enlarged ×4.</strong>
+          <span>
+            Nothing was redrawn or smoothed for this enlargement. The diagonal&rsquo;s staircase and the
+            grey pixels along its edge are the rendered pixels, stored exactly — see the measured row below.
+          </span>
+        </figcaption>
+      </figure>
+    </div>
+
+    <ul class="pp-facts">
+      <li>
+        <strong>Selected page keeps its number.</strong> The fixture has two pages; exporting page&nbsp;2 produced
+        <code>diagram-sheet-page-2.png</code>, not a renumbered page-1 file. Ask for sheet&nbsp;7 of a set and the
+        download is named for sheet&nbsp;7.
+      </li>
+      <li>
+        <strong>Background is opaque white.</strong> Decoded corners of this download read RGB&nbsp;255,&nbsp;255,&nbsp;255
+        and the file carries no alpha channel at all (8-bit RGB). Place it on a white page, or expect a white
+        rectangle around the drawing on any other background.
+      </li>
+      <li>
+        <strong>The diagram&rsquo;s labels are now pixels.</strong> &ldquo;DIAGRAM - SHEET&nbsp;2&rdquo; and
+        &ldquo;228&nbsp;mm&rdquo; are selectable text in the source PDF. In the PNG they are part of the picture:
+        they cannot be selected, searched, copied or retyped by the file itself. Keep the source PDF for the words.
+      </li>
+      <li>
+        <strong>Replay it:</strong> <a href="/examples/pdf-to-png/diagram-sheet.pdf" download>download the synthetic two-page PDF (1,613 bytes)</a>,
+        enter <code>2</code> under Pages to export, and compare your download with the PNG above.
+      </li>
+    </ul>
+
+    <h3 class="pp-subhead">One row across the diagonal, pixel by pixel</h3>
+    <p>
+      Decoded values along row y&nbsp;=&nbsp;260 of the downloaded PNG, where the black diagonal crosses —
+      white page, grey edge pixels, black line core, then the edge again:
+    </p>
+    <ul class="pp-edge" aria-label="Decoded greyscale values across the diagonal on row 260 of the example PNG">
+      {edgeRow.map((value, index) => (
+        <li>
+          <span class="pp-swatch" style={`background:rgb(${value} ${value} ${value})`} aria-hidden="true"></span>
+          <span class="pp-edge-x">x&nbsp;=&nbsp;{168 + index}</span>
+          <code>{value}</code>
+        </li>
+      ))}
+    </ul>
+    <p>
+      The 232, 117 and 12 on the way in — and 35, 157 and 250 on the way out — are where the sloping line fell
+      between pixel centres when the page was sampled. PNG keeps those in-between greys exactly as rendered;
+      enlarging the picture in your document will make the steps bigger, not straighter.
+    </p>
+    <a class="back-to-tool" href="#tool-start">Back to tool</a>
+  </section>
+
+  <section class="pp-section" aria-labelledby="lossless-pixels">
+    <h2 id="lossless-pixels" tabindex="-1">Lossless encoding of sampled pixels — not the vector drawing</h2>
+    <p class="pp-lede">
+      &ldquo;Lossless&rdquo; describes what PNG does with the picture after rendering. It is not a promise that
+      the PDF&rsquo;s lines, colours or transparency survive as editable data.
+    </p>
+    <ol class="pp-chain">
+      <li>
+        <strong>The page is rendered, not traced.</strong>
+        <span>
+          PDF.js draws the selected page — vector lines, text and any embedded images together — onto a canvas
+          filled white, at up to twice the page&rsquo;s point size. The vector instructions are consumed at this
+          step; the canvas holds only sampled pixels.
+        </span>
+      </li>
+      <li>
+        <strong>Those pixels are PNG-encoded losslessly.</strong>
+        <span>
+          PNG compression stores the canvas&rsquo;s RGB pixels so that decoding returns them unchanged, however
+          often the file is re-saved. There is no equivalent of JPEG&rsquo;s quality-92 quantisation in
+          <a href={jpgHref}>PDF to JPG</a> rounding colours toward nearby values and softening a 1-pixel rule
+          into its neighbouring blocks.
+        </span>
+      </li>
+      <li>
+        <strong>What was sampled is what you place.</strong>
+        <span>
+          A diagonal becomes the staircase and grey edge pixels measured above; small text becomes shaped pixels.
+          The PNG cannot hand back movable paths, snap points or a text layer, and no alpha survives either:
+          the canvas was opaque white before encoding, so the encoding has nothing transparent to preserve.
+        </span>
+      </li>
+    </ol>
+    <p>
+      For a line drawing that means the right trade is made at render size: sharp at the size you place it,
+      honest about its limits when you enlarge it past the sampled grid. If the drawing must stay editable or
+      must sit transparently on a coloured page, keep the PDF (or the drawing&rsquo;s source file) as the master
+      and treat this PNG as a placed copy.
+    </p>
+  </section>
+
+  <section class="pp-section" aria-labelledby="sizing-for-placement">
+    <h2 id="sizing-for-placement" tabindex="-1">Size the PNG for the page it lands on</h2>
+    <p class="pp-lede">
+      A placed PNG looks sharp or soft according to how many of its pixels cover the printed or displayed
+      width — not according to the PDF page it came from. Check the download&rsquo;s pixel dimensions before
+      you insert it.
+    </p>
+
+    <div class="pp-scroll" role="region" aria-label="Rendered pixel sizes for common page sizes" tabindex="0">
+      <table>
+        <caption class="visually-hidden">Pixel dimensions produced at the converter&rsquo;s render scale, by source page size</caption>
+        <thead>
+          <tr><th scope="col">Source page</th><th scope="col">PNG pixels</th><th scope="col">Placed width check</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">300 × 200 pt — the example sheet above</th>
+            <td>600 × 400 px</td>
+            <td>At 3&nbsp;in wide on the page, that is 600 ÷ 3 = 200 pixels per inch; stretched to 6&nbsp;in it falls to about 100.</td>
+          </tr>
+          <tr>
+            <th scope="row">595 × 842 pt — a standard A4 page</th>
+            <td>1,190 × 1,684 px</td>
+            <td>The standard figure quoted in the limits below. A half-page-wide placement effectively doubles the pixels per inch.</td>
+          </tr>
+          <tr>
+            <th scope="row">612 × 792 pt — US Letter</th>
+            <td>1,224 × 1,584 px</td>
+            <td>Same twice-the-points arithmetic (612 × 2 and 792 × 2).</td>
+          </tr>
+          <tr>
+            <th scope="row">Very large page</th>
+            <td>Reduced to fit the caps below</td>
+            <td>Rendering is scaled down to a 4,000 px maximum side and 16 megapixels per page, so read the finished file&rsquo;s dimensions rather than assuming ×2.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Effective sharpness is simply PNG width ÷ placed width. A diagram exported from a small sheet and placed
+      small usually has pixels to spare; the same file stretched across a full page is where the sampled edge —
+      the greys in the row above — starts to show. If a line looks faint at placement size, exporting the page
+      again will not add detail: the render scale is fixed, so place it no larger than its pixels support.
+    </p>
+
+    {marketing.features.length > 0 && (
+      <div class="features-section pp-features">
+        <h3 class="visually-hidden">Key features</h3>
+        <ul class="features-grid">
+          {marketing.features.map((feature) => (
+            <li class="feature-item">
+              <span class="feature-icon" aria-hidden="true"><Icon name={feature.icon} size={24} /></span>
+              <div>
+                <h3>{feature.title}</h3>
+                <p>{feature.body}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
+
+    {marketing.example && (
+      <div class="tool-example pp-example">
+        <h3>{marketing.example.title}</h3>
+        <div class="example-pair">
+          <div>
+            <h3>Input</h3>
+            <pre>{marketing.example.input}</pre>
+          </div>
+          <div>
+            <h3>Output</h3>
+            <pre>{marketing.example.output}</pre>
+          </div>
+        </div>
+        {marketing.example.note && <p>{marketing.example.note}</p>}
+        <p>
+          The same numbering you saw in the worked example above: sheet&nbsp;4 downloads as a page-4 file and
+          sheet&nbsp;7 as a page-7 file, so they slot straight into a project folder in order.
+        </p>
+      </div>
+    )}
+
+    {marketing.comparison && (
+      <div class="tool-comparison pp-compare">
+        <h3>{marketing.comparison.title}</h3>
+        <div class="comparison-scroll" role="region" aria-label={marketing.comparison.title} tabindex="0">
+          <table>
+            <thead>
+              <tr>{marketing.comparison.columns.map((label) => <th scope="col">{label || 'Feature'}</th>)}</tr>
+            </thead>
+            <tbody>
+              {marketing.comparison.rows.map(([label, ...cells]) => (
+                <tr><th scope="row">{label}</th>{cells.map((cell) => <td>{cell}</td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    )}
+  </section>
+
+  <section class="pp-section" aria-labelledby="export-the-sheet">
+    <h2 id="export-the-sheet" tabindex="-1">{marketing.howToHeading}</h2>
+    <div class="howto-card without-artwork pp-howto">
+      <div class="howto-copy">
+        <ol class="howto-steps">
+          {marketing.howToSteps.map((step, index) => (
+            <li>
+              <span class="step-num" aria-hidden="true">{index + 1}</span>
+              <span>{step}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>
+    <ul class="pp-notes">
+      <li>
+        <strong>Ask only for the drawing sheet.</strong> Enter its number alone — <code>2</code> in the example
+        above — when one diagram is all the document needs. Leave the field blank and every page up to the
+        per-run limit renders instead.
+      </li>
+      <li>
+        <strong>The export is the whole page.</strong> There is no crop or region field here, so a diagram that
+        shares its page with notes arrives with the notes attached. Tighten the page first by cropping it with
+        <a href={cropHref}>Crop PDF Pages</a>, or crop the PNG afterwards in your editor.
+      </li>
+      <li>
+        <strong>Open the download before you place it.</strong> Confirm the sheet number in the filename, the
+        pixel dimensions against your placed width, and that the white page edge is acceptable on its background.
+      </li>
+    </ul>
+    <a class="back-to-tool" href="#tool-start">Back to tool</a>
+  </section>
+
+  <section class="pp-section" aria-labelledby="limits-and-text">
+    <h2 id="limits-and-text" tabindex="-1">Limits before you run, and life without a text layer</h2>
+    {marketing.limitations?.length ? (
+      <div class="tool-limitations pp-limits">
+        <ul class="limit-list">
+          {marketing.limitations.map((limit) => (
+            typeof limit === 'string' ? <li>{limit}</li> : (
+              <li class="limit-row"><strong>{limit.label}</strong><span>{limit.value}</span></li>
+            )
+          ))}
+        </ul>
+      </div>
+    ) : null}
+    <dl class="pp-limitlist">
+      <div>
+        <dt>Text becomes pixels</dt>
+        <dd>
+          Nothing in the PNG can be selected, searched or copied, and titles or dimensions in the drawing cannot
+          be retyped by editing the image. Keep the source PDF alongside any report that quotes the drawing&rsquo;s
+          labels, and reach for OCR only when a scanned page needs a new, separate text layer.
+        </dd>
+      </div>
+      <div>
+        <dt>White is baked in</dt>
+        <dd>
+          Every page renders on opaque white, so the PNG has no transparent background to preserve. On a white
+          report page the seam disappears; on a coloured or dark page the drawing arrives in a white box — crop
+          the PNG in an editor if that box must go, knowing the crop is yours, not the converter&rsquo;s.
+        </dd>
+      </div>
+      <div>
+        <dt>More than 30 sheets</dt>
+        <dd>
+          Each run saves up to 30 pages and 80&nbsp;MB of PNGs. Export a long set in batches by range —
+          1–30, then 31–60 — from a source PDF of up to 100 pages and 20&nbsp;MB.
+        </dd>
+      </div>
+      <div>
+        <dt>On your device</dt>
+        <dd>
+          Rendering and downloads happen in this browser tab and the source file is not uploaded to make the PNG.
+          Only creating a private share uploads the selected PNG, for the verified recipient you specify.
+        </dd>
+      </div>
+    </dl>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .pp-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .pp-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .pp-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .pp-section h3 { font-size: 1.1875rem; font-weight: 550; letter-spacing: -0.015em; color: var(--deep-blue, #051c2c); }
+  .pp-lede, .pp-section p { max-inline-size: 74ch; margin: 0; }
+  .pp-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .pp-section a:hover, .pp-section a:focus-visible { text-decoration-thickness: 2px; }
+  .pp-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- downloaded PNG on a checkerboard + close-up --- */
+  .pp-figures { display: grid; gap: 16px; min-inline-size: 0; }
+  .pp-frame {
+    display: grid;
+    gap: 12px;
+    align-content: start;
+    min-inline-size: 0;
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 2px solid var(--control-border, #737c87);
+    background: var(--canvas, #fff);
+  }
+  .pp-frame-close { border-block-start-color: var(--primary, #2251ff); }
+  .pp-frame figcaption { display: grid; gap: 4px; font-size: 0.9375rem; line-height: 1.55; }
+  .pp-frame figcaption strong { color: var(--deep-blue, #051c2c); font-weight: 600; }
+  .pp-stage {
+    padding: clamp(12px, 3vw, 24px);
+    border: 1px solid var(--control-border, #737c87);
+    background: repeating-conic-gradient(var(--hairline-strong, #d0d0d0) 0% 25%, var(--canvas, #fff) 0% 50%) 0 0 / 20px 20px;
+    line-height: 0;
+  }
+  .pp-stage img {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    border: 1px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .pp-stage-close { position: relative; padding: 12px; background: var(--deep-blue, #051c2c); }
+  .pp-stage-close img { image-rendering: pixelated; border-color: var(--primary-tint, #d9e8fc); }
+  .pp-close-tag {
+    position: absolute;
+    inset-block-start: 12px;
+    inset-inline-start: 12px;
+    padding: 2px 8px;
+    background: var(--primary, #2251ff);
+    color: var(--on-primary, #fff);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1.35;
+    text-transform: uppercase;
+  }
+
+  .pp-facts { display: grid; gap: 10px; margin: 0; padding-inline-start: 1.25rem; max-inline-size: 76ch; }
+  .pp-facts li::marker { color: var(--primary-pressed, #1c44dc); }
+
+  /* --- measured edge row --- */
+  .pp-edge {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .pp-edge li { display: grid; gap: 2px; min-inline-size: 0; font-size: 0.8125rem; line-height: 1.45; }
+  .pp-swatch {
+    display: block;
+    inline-size: 100%;
+    block-size: 1.75rem;
+    border: 1px solid var(--control-border, #737c87);
+  }
+  .pp-edge-x { font-weight: 600; color: var(--deep-blue, #051c2c); font-variant-numeric: tabular-nums; }
+  .pp-edge code { font-variant-numeric: tabular-nums; color: var(--text-muted, #666); }
+
+  /* --- render -> encode -> place chain --- */
+  .pp-chain { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; counter-reset: ppchain; }
+  .pp-chain li {
+    display: grid;
+    gap: 4px;
+    padding-block: 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    counter-increment: ppchain;
+  }
+  .pp-chain li:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .pp-chain strong { color: var(--deep-blue, #051c2c); font-weight: 600; }
+  .pp-chain strong::before {
+    content: counter(ppchain) '. ';
+    color: var(--primary-pressed, #1c44dc);
+    font-variant-numeric: tabular-nums;
+  }
+  .pp-chain span { max-inline-size: 74ch; }
+
+  /* --- placement sizing table --- */
+  .pp-scroll { overflow-x: auto; min-inline-size: 0; }
+  .pp-scroll:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
+  .pp-section table { inline-size: 100%; min-inline-size: 32rem; border-collapse: collapse; }
+  .pp-section :is(td, th) {
+    text-align: start;
+    vertical-align: top;
+    padding: 16px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    line-height: 1.55;
+    font-weight: 400;
+  }
+  .pp-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
+  .pp-section thead { background: var(--hover-gray, #f1f3fd); }
+  .pp-section tbody th { inline-size: 28%; }
+  .pp-section td { font-variant-numeric: tabular-nums; }
+  .pp-features, .pp-example, .pp-compare, .pp-howto, .pp-limits { min-inline-size: 0; }
+  .pp-compare h3, .pp-example h3 { margin-block: 0 12px; }
+
+  .pp-notes { display: grid; gap: 10px; margin: 0; padding-inline-start: 1.25rem; max-inline-size: 76ch; }
+  .pp-notes li::marker { color: var(--primary-pressed, #1c44dc); }
+
+  /* --- limits --- */
+  .pp-limitlist { display: grid; margin: 0; }
+  .pp-limitlist > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line-strong, #d0d0d0);
+    min-inline-size: 0;
+  }
+  .pp-limitlist > div:last-child { border-block-end: 1px solid var(--line-strong, #d0d0d0); }
+  .pp-limitlist dt { font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .pp-limitlist dd { margin: 0; max-inline-size: 76ch; }
+
+  @media (min-width: 480px) {
+    .pp-edge { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  }
+  @media (min-width: 640px) {
+    .pp-limitlist > div { grid-template-columns: 11rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (min-width: 768px) {
+    .pp-figures { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; }
+    .pp-edge { grid-template-columns: repeat(16, minmax(0, 1fr)); }
+  }
+</style>

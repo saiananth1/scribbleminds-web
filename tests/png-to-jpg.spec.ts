@@ -80,9 +80,12 @@ test('a guest can replace an unsupported or broken file and retry', async ({ pag
 test('a desktop guest can reach the picker and download with the keyboard', async ({ page, isMobile }) => {
   test.skip(isMobile, 'Uses desktop keyboard navigation.');
   await page.goto('/image-tools/png-to-jpg/');
+  await expect(page.getByRole('button', { name: 'Choose PNG' })).toBeEnabled();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused();
   await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('main').getByRole('link', { name: 'Image tools', exact: true })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Choose PNG' })).toBeFocused();
 
@@ -112,9 +115,9 @@ test('a desktop guest can reach the picker and download with the keyboard', asyn
 test('PNG to JPG rejects animation and fits the documented example inside both dimensions', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/image-tools/png-to-jpg/');
-  const example = page.getByRole('region', { name: 'Fit a wide image inside a square size limit' });
-  await expect(example.locator('pre').first()).toContainText('48 × 24 px');
-  await expect(example.locator('pre').last()).toContainText('24 × 12 px');
+  const sizing = page.getByRole('region', { name: /bounding box/ });
+  await expect(sizing).toContainText('48 × 24 px in, 24 × 12 px out');
+  await expect(sizing).toContainText('24 ÷ 48 = ×0.5');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 
   const input = page.locator('input[type=file]');
@@ -134,6 +137,50 @@ test('PNG to JPG rejects animation and fits the documented example inside both d
   ]);
   const artifact = jpeg.decode(await readFile((await download.path())!), { useTArray: true });
   expect([artifact.width, artifact.height]).toEqual([24, 12]);
+});
+
+test('the published example pair is the tool output: checkerboard PNG beside its white JPG', async ({ page }) => {
+  // Assets on disk: the synthetic PNG and the JPG this tool produced from it.
+  const pngPath = fileURLToPath(new URL('../public/examples/png-to-jpg/red-fringe-transparent.png', import.meta.url));
+  const jpgPath = fileURLToPath(new URL('../public/examples/png-to-jpg/red-fringe-on-white.jpg', import.meta.url));
+  const pngBytes = await readFile(pngPath);
+  const jpgBytes = await readFile(jpgPath);
+  expect(pngBytes.length).toBe(200);
+  expect([...pngBytes.slice(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+  expect(pngBytes.readUInt32BE(16)).toBe(96);
+  expect(pngBytes.readUInt32BE(20)).toBe(48);
+  expect(jpgBytes.length).toBe(903);
+  expect([...jpgBytes.slice(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
+  expect([...jpgBytes.slice(-2)]).toEqual([0xff, 0xd9]);
+  const artifact = jpeg.decode(jpgBytes, { useTArray: true });
+  expect([artifact.width, artifact.height]).toEqual([96, 48]);
+  const pixel = (x: number, y: number) => [...artifact.data.slice((y * artifact.width + x) * 4, (y * artifact.width + x) * 4 + 4)];
+  expect(pixel(80, 24)).toEqual([255, 255, 255, 255]);
+  expect(pixel(57, 24)).toEqual([255, 137, 137, 255]);
+
+  await page.goto('/image-tools/png-to-jpg/');
+  await expect(page).toHaveTitle('PNG to JPG Converter — Resize and Set Quality | Scribbleminds');
+  await expect(page.getByRole('heading', { level: 1, name: 'Convert PNG to JPG' })).toBeVisible();
+  for (const [id, label] of [
+    ['white-already-decided', 'Transparency becomes white'],
+    ['choose-the-format', 'Keep PNG, JPG or WebP?'],
+    ['dimensions-and-quality', 'Dimensions & quality'],
+    ['still-png-inputs', 'APNG & input limits'],
+  ] as const) {
+    const heading = page.locator(`#${id}`);
+    await expect(heading).toBeVisible();
+    await expect(heading).toHaveAttribute('tabindex', '-1');
+    await expect(page.getByRole('link', { name: label, exact: true }).first()).toBeVisible();
+  }
+  const source = page.getByRole('img', { name: /Synthetic PNG/ });
+  const result = page.getByRole('img', { name: /corresponding JPG/ });
+  await expect(source).toHaveAttribute('src', '/examples/png-to-jpg/red-fringe-transparent.png');
+  await expect(result).toHaveAttribute('src', '/examples/png-to-jpg/red-fringe-on-white.jpg');
+  await expect.poll(() => source.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(96);
+  await expect.poll(() => result.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(96);
+  await expect(page.getByRole('link', { name: 'Download the synthetic PNG (200 bytes)' })).toHaveAttribute('href', '/examples/png-to-jpg/red-fringe-transparent.png');
+  await expect(page.getByRole('link', { name: 'Download its JPG from this tool (903 bytes)' })).toHaveAttribute('href', '/examples/png-to-jpg/red-fringe-on-white.jpg');
+  await expect(page.getByText(/903.bytes at the default quality 92/)).toBeVisible();
 });
 
 test('a desktop guest can drop a PNG into the workspace', async ({ page, isMobile }) => {

@@ -1,0 +1,265 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug?: string;
+  locale?: string;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'page-size-storyboard-title', label: 'Page-size storyboard' },
+  { id: 'paper-size-choice-title', label: 'Fit, A4 or Letter' },
+  { id: 'margins-orientation-title', label: 'Margins & orientation' },
+  { id: 'source-size-title', label: 'Source-size tradeoff' },
+];
+---
+
+<ToolLandingGuide {marketing} {sections}>
+  <section class="tool-example storyboard" aria-labelledby="page-size-storyboard-title">
+    <h2 id="page-size-storyboard-title" tabindex="-1">One export, two page sizes: portrait first, landscape second</h2>
+    <p class="lede">
+      The settings below are this tool&rsquo;s defaults, left untouched: <strong>Paper size — Fit each
+      image</strong>, <strong>Orientation — Portrait</strong>, <strong>Margins — None</strong>. Two synthetic
+      images were added in the order shown and exported with <strong>Create PDF</strong>. The downloaded{' '}
+      <code>images.pdf</code> was opened and its page boxes measured — they differ, because in Fit mode the
+      page follows the image instead of the other way round.
+    </p>
+
+    <div class="board">
+      <article class="frame-row">
+        <figure class="shot shot-source">
+          <span class="shot-label">Added 1st · portrait source</span>
+          <span class="synthetic synthetic-portrait" aria-hidden="true"></span>
+          <figcaption><strong>portrait-synthetic.png — 80 × 120 px</strong><span>Portrait, 2∶3. Blue band</span><span>over pale cyan over orange.</span></figcaption>
+        </figure>
+        <span class="arrow" aria-hidden="true">→</span>
+        <figure class="shot shot-page">
+          <span class="shot-label">images.pdf · page 1</span>
+          <span class="page page-portrait" aria-hidden="true"><span class="page-fill fill-portrait"></span></span>
+          <figcaption><strong>528 × 792 pt</strong><span>80 × 120 px scaled ×6.6 into the 612 × 792 pt frame: the smaller ratio wins (792 ÷ 120&nbsp;=&nbsp;6.6, not 612 ÷ 80&nbsp;=&nbsp;7.65). Margins None adds 0&nbsp;pt.</span></figcaption>
+        </figure>
+      </article>
+
+      <article class="frame-row">
+        <figure class="shot shot-source">
+          <span class="shot-label">Added 2nd · landscape source</span>
+          <span class="synthetic synthetic-landscape" aria-hidden="true"></span>
+          <figcaption><strong>landscape-synthetic.png — 120 × 80 px</strong><span>Landscape, 3∶2. Navy, blue</span><span>and pink vertical bands.</span></figcaption>
+        </figure>
+        <span class="arrow" aria-hidden="true">→</span>
+        <figure class="shot shot-page">
+          <span class="shot-label">images.pdf · page 2</span>
+          <span class="page page-landscape" aria-hidden="true"><span class="page-fill fill-landscape"></span></span>
+          <figcaption><strong>612 × 408 pt</strong><span>120 × 80 px scaled ×5.1 (612 ÷ 120) to fill the frame width. Same settings, shorter page — order in the file is the order in the list.</span></figcaption>
+        </figure>
+      </article>
+    </div>
+
+    <p class="replay">
+      Replay check with the repository fixtures, same Fit&nbsp;/&nbsp;Portrait&nbsp;/&nbsp;None settings:{' '}
+      <code>scene.png</code> 120 × 80 px → <strong>612 × 408 pt</strong>;{' '}
+      <code>red-and-transparent.png</code> 48 × 24 px → <strong>612 × 306 pt</strong>. Both are scaled{' '}
+      <em>up</em> to the Letter-width frame, so a 48&nbsp;px-wide image produces a 612&nbsp;pt-wide page box —
+      page points are not pixels, and no detail is added.
+    </p>
+    <a class="back-to-tool" href="#tool-start">Back to tool</a>
+  </section>
+
+  <section class="tool-comparison paper-choice" aria-labelledby="paper-size-choice-title">
+    <h2 id="paper-size-choice-title" tabindex="-1">Fit follows the image; A4 and US Letter fix the sheet</h2>
+    <p class="lede">
+      <strong>Paper size</strong> is the one decision that changes what a &ldquo;page&rdquo; means. Pick it after
+      ordering (and, if an image is sideways, rotating it with <strong>Rotate right</strong> in 90° steps — a
+      rotated image is fitted at its rotated dimensions).
+    </p>
+    <div class="comparison-scroll" role="region" aria-labelledby="paper-size-choice-title" tabindex="0">
+      <table>
+        <caption class="visually-hidden">Fit each image compared with fixed A4 and US Letter sheets</caption>
+        <thead>
+          <tr><th scope="col">Feature</th><th scope="col">Fit each image (default)</th><th scope="col">A4 / US Letter</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Page size</th>
+            <td>Each page is sized to its own image, scaled proportionally into a 612 × 792 pt Letter frame (792 × 612 pt in Landscape). Pages in one PDF can have different sizes.</td>
+            <td>Every page is the exact sheet: A4 595 × 842 pt or US Letter 612 × 792 pt (swapped in landscape — 842 × 595 pt and 792 × 612 pt). Measured: the storyboard pair as A4 landscape gave 842 × 595 pt on <em>both</em> pages.</td>
+          </tr>
+          <tr>
+            <th scope="row">Margins</th>
+            <td>None (0 pt), Small (18 pt), or Large (36 pt) added around the image — measured: Small turned the storyboard pages into 564 × 828 pt and 648 × 444 pt.</td>
+            <td>Fixed 18 pt inset. The image is fitted inside the sheet and centred; the Margins select does not change fixed sheets.</td>
+          </tr>
+          <tr>
+            <th scope="row">Orientation</th>
+            <td>Portrait or Landscape swaps the frame the image is scaled into. The same pair in Landscape measured 408 × 612 pt and 792 × 528 pt.</td>
+            <td>Portrait or Landscape swaps the sheet itself (width and height exchange), for every page alike.</td>
+          </tr>
+          <tr>
+            <th scope="row">Use it when</th>
+            <td>The PDF is read on screen, archived, or sent to a portal that accepts any page size — and mixed portrait/landscape images should keep their own shapes.</td>
+            <td>You will print it, or a form expects standard A4 or US Letter sheets of one size.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="margins-orientation-title">
+    <h2 id="margins-orientation-title" tabindex="-1">The three selects, exactly as they behave</h2>
+    <p class="lede">
+      Once images are listed, three selects sit beside the thumbnails. Their labels and defaults are{' '}
+      <strong>Paper size: Fit each image</strong>, <strong>Orientation: Portrait</strong>, and{' '}
+      <strong>Margins: None</strong>. What each one can and cannot do:
+    </p>
+    <dl class="controls">
+      <div>
+        <dt>Paper size — Fit each image · A4 · US Letter</dt>
+        <dd>
+          <strong>Fit each image</strong> (the default here) scales each image, preserving its proportions, until
+          it fills a US Letter frame — 612 × 792 pt in Portrait, 792 × 612 pt in Landscape — then sizes the page
+          to that scaled image plus the margin below. <strong>A4</strong> is 595 × 842 pt and <strong>US
+          Letter</strong> is 612 × 792 pt (595.28 × 841.89 pt and 612 × 792 pt before rounding), portrait as
+          listed, swapped in Landscape. In both fixed modes the image, aspect ratio intact, is scaled to fit
+          inside an 18 pt inset and centred — so a portrait photo on a landscape sheet gains empty bands at the
+          sides of the image area, and vice versa. There is no &ldquo;fill and crop&rdquo; option.
+        </dd>
+      </div>
+      <div>
+        <dt>Orientation — Portrait · Landscape</dt>
+        <dd>
+          <strong>Portrait</strong> (default) or <strong>Landscape</strong>. With a fixed sheet it simply swaps
+          width and height. With Fit it swaps the frame (612 × 792 pt ↔ 792 × 612 pt), which changes the scale
+          factor and therefore the resulting page size — the storyboard pair measured 528 × 792 pt and
+          612 × 408 pt in Portrait, but 408 × 612 pt and 792 × 528 pt in Landscape. Orientation does not rotate
+          your images; use <strong>Rotate right</strong> on a thumbnail for that, before fitting.
+        </dd>
+      </div>
+      <div>
+        <dt>Margins — None · Small · Large (Fit mode only)</dt>
+        <dd>
+          <strong>None</strong> is 0 pt, <strong>Small</strong> is 18 pt, and <strong>Large</strong> is 36 pt —
+          added on every side of the scaled image, so the page grows by twice the chosen amount in each
+          dimension (Small: +36 pt wide and +36 pt tall, as measured above). Do not expect this select to pad a
+          fixed A4 or US Letter sheet: outside Fit mode the inset is always 18 pt and the Margins choice is
+          ignored.
+        </dd>
+      </div>
+    </dl>
+    <p>
+      Order of work: add up to 30 images, move them into page order, rotate any sideways thumbnail, then set
+      these three selects and choose <strong>Create PDF</strong>. The download is <code>images.pdf</code>, one
+      image per page, in list order.
+    </p>
+  </section>
+
+  <section aria-labelledby="source-size-title">
+    <h2 id="source-size-title" tabindex="-1">Fit matches proportions, not pixel dimensions</h2>
+    <div class="tradeoff">
+      <div>
+        <h3>Choose Fit when the page may follow the picture</h3>
+        <p>
+          Each page keeps its image&rsquo;s proportions and no sheet-sized empty bands are introduced. The price
+          is unpredictability: page sizes in points are derived from the Letter frame, not from your pixels.
+          The 80 × 120 px storyboard portrait became a 528 × 792 pt page and the 48 × 24 px fixture a
+          612 × 306 pt page — small sources are scaled up, large page boxes notwithstanding, without gaining
+          detail. A printer or portal expecting one standard sheet will rescale or reject such mixed sizes.
+        </p>
+      </div>
+      <div>
+        <h3>Choose A4 or US Letter when the sheet is specified</h3>
+        <p>
+          Every page is the same standard rectangle (595 × 842 pt for A4, 612 × 792 pt for US Letter, each
+          swapped in Landscape), so printing and form submission behave predictably. The price is the centred
+          image inside a fixed 18 pt inset: images whose proportions differ from the sheet — or from each
+          other — are scaled to fit and leave white space, and in Fit&rsquo;s terms nothing about the page
+          follows the source shape.
+        </p>
+      </div>
+    </div>
+    <p class="no-pixel-match">
+      <strong>No pixel-for-pixel page size is offered.</strong> No combination of the three selects leaves a
+      page at its source pixel dimensions (there is no 120 × 80 pt page for a 120 × 80 px image): Fit always
+      scales into the 612 × 792 pt Letter frame first. If a destination demands exactly that, this tool cannot
+      produce it — keep the original image file for that destination instead.
+    </p>
+    <p>
+      Two further processor facts shape the numbers above. Images above 2,400 px on either side or
+      5 megapixels are scaled down before fitting (the workspace badges them &ldquo;Scaled for PDF&rdquo;), and
+      every page is drawn as a quality-92 JPEG on white, so transparency becomes white and BMP, GIF, WebP, HEIC,
+      and TIFF inputs are converted to JPEG pages on your device first. Limits before you start: 1–30 still
+      images, up to 10 MB each and 50 MB combined, at most 24 megapixels and 8,192 px per side; animated GIF
+      and WebP inputs export their opening frame (animated PNGs are rejected), and the finished PDF can be up
+      to 80 MB.
+    </p>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .storyboard, .paper-choice { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .storyboard h2, .paper-choice h2, section[aria-labelledby='margins-orientation-title'] h2, section[aria-labelledby='source-size-title'] h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem); font-weight: 500; letter-spacing: -0.025em; line-height: 1.24; color: var(--deep-blue, #051c2c); text-wrap: balance;
+  }
+  section[aria-labelledby='margins-orientation-title'], section[aria-labelledby='source-size-title'] { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  :is(.storyboard, .paper-choice) h2:focus-visible, section[aria-labelledby='margins-orientation-title'] h2:focus-visible, section[aria-labelledby='source-size-title'] h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .lede, .storyboard p, .paper-choice p, section[aria-labelledby='margins-orientation-title'] p, section[aria-labelledby='source-size-title'] p { max-inline-size: 74ch; margin: 0; }
+  .storyboard code, .paper-choice code, section[aria-labelledby='margins-orientation-title'] code, section[aria-labelledby='source-size-title'] code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- storyboard board --- */
+  .board { display: grid; gap: 16px; min-inline-size: 0; }
+  .frame-row {
+    display: grid; gap: 16px; align-items: center; min-inline-size: 0;
+    padding: 20px 16px; border: 1px solid var(--line, #e6e6e6); border-block-start: 2px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .shot { display: grid; gap: 10px; justify-items: center; min-inline-size: 0; margin: 0; text-align: center; }
+  .shot-label { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--primary-pressed, #1c44dc); }
+  .shot figcaption { display: grid; gap: 2px; font-size: 0.9375rem; line-height: 1.5; max-inline-size: 38ch; }
+  .shot figcaption strong { color: var(--deep-blue, #051c2c); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .shot figcaption span { color: var(--text-muted, #666); }
+  .synthetic { display: block; border: 1px solid var(--line-strong, #d0d0d0); }
+  .synthetic-portrait { inline-size: 96px; aspect-ratio: 2 / 3; background: linear-gradient(to bottom, #1951ff 0 25%, #aae6f0 25% 75%, #ffa03c 75% 100%); }
+  .synthetic-landscape { inline-size: 180px; max-inline-size: 100%; aspect-ratio: 3 / 2; background: linear-gradient(to right, #051c2c 0 33%, #00a9f4 33% 75%, #e6a0c8 75% 100%); }
+  .arrow { justify-self: center; font-size: 1.5rem; line-height: 1; color: var(--primary-pressed, #1c44dc); }
+  .page { display: block; border: 1.5px solid var(--deep-blue, #051c2c); background: var(--canvas, #fff); padding: 6px; }
+  .page-portrait { inline-size: 128px; aspect-ratio: 528 / 792; }
+  .page-landscape { inline-size: 220px; max-inline-size: 100%; aspect-ratio: 612 / 408; }
+  .page-fill { display: block; inline-size: 100%; block-size: 100%; }
+  .fill-portrait { background: linear-gradient(to bottom, #1951ff 0 25%, #aae6f0 25% 75%, #ffa03c 75% 100%); }
+  .fill-landscape { background: linear-gradient(to right, #051c2c 0 33%, #00a9f4 33% 75%, #e6a0c8 75% 100%); }
+  .replay { padding: 16px; border-inline-start: 3px solid var(--primary, #2251ff); background: var(--canvas-softer, #fafafa); }
+
+  /* --- comparison table --- */
+  .comparison-scroll { overflow-x: auto; min-inline-size: 0; }
+  .comparison-scroll:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
+  .paper-choice table { inline-size: 100%; min-inline-size: 36rem; border-collapse: collapse; }
+  .paper-choice :is(td, th) { text-align: start; vertical-align: top; padding: 16px; border-block-end: 1px solid var(--line, #e6e6e6); line-height: 1.55; }
+  .paper-choice th { color: var(--deep-blue, #051c2c); font-weight: 550; }
+  .paper-choice thead { background: var(--hover-gray, #f1f3fd); }
+  .paper-choice tbody th { inline-size: 18%; }
+
+  /* --- controls & tradeoff --- */
+  .controls { display: grid; margin: 0; }
+  .controls > div { display: grid; gap: 4px; padding-block: 14px; border-block-start: 1px solid var(--line-strong, #d0d0d0); }
+  .controls > div:first-child { border-block-start: 0; padding-block-start: 0; }
+  .controls dt { color: var(--deep-blue, #051c2c); font-weight: 600; }
+  .controls dd { margin: 0; max-inline-size: 76ch; }
+  .tradeoff { display: grid; gap: 24px; }
+  .tradeoff > div { border-block-start: 2px solid var(--deep-blue, #051c2c); padding-block-start: 16px; min-inline-size: 0; }
+  .tradeoff h3 { margin-block-end: 10px; font-size: 1.1875rem; font-weight: 550; letter-spacing: -0.015em; color: var(--deep-blue, #051c2c); }
+  .no-pixel-match { padding: 16px; border: 1px solid var(--line-strong, #d0d0d0); background: var(--canvas-soft, #f7f7f7); }
+
+  @media (min-width: 640px) {
+    .controls > div { grid-template-columns: 14rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (min-width: 768px) {
+    .frame-row { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); padding: 24px; }
+    .tradeoff { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 47.99rem) {
+    .arrow { rotate: 90deg; }
+  }
+</style>

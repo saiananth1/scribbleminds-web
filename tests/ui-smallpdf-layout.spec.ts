@@ -264,6 +264,15 @@ test('app workspace lists every tool in card grids inside the app shell', async 
   await expect(page.locator('.site-footer')).toBeHidden();
   await expect(page.getByRole('heading', { name: 'Most Popular PDF Tools', level: 2 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'More tools', level: 2 })).toBeVisible();
+  await page.getByRole('link', { name: 'Browse by category' }).click();
+  await page.getByRole('navigation', { name: 'More tools' }).getByRole('link', { name: 'Image tools' }).click();
+  await expect(page).toHaveURL(/#app-image-heading$/);
+  const search = page.getByRole('searchbox', { name: 'Search tools' });
+  await search.fill('resize image');
+  await expect(page.locator('#image-grid').getByRole('link', { name: 'Resize image', exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'More tools' })).toBeHidden();
+  await page.getByRole('button', { name: 'Clear', exact: true }).click();
+  await expect(page.getByRole('navigation', { name: 'More tools' })).toBeVisible();
   const cards = page.locator('.app-grid .app-card');
   expect(await cards.count()).toBeGreaterThan(100);
   await expect(page.locator('.app-glyph').first()).toHaveCSS('border-radius', '0px');
@@ -271,6 +280,8 @@ test('app workspace lists every tool in card grids inside the app shell', async 
     const wait = (img: HTMLImageElement) => (img.complete ? Promise.resolve() : new Promise((r) => {
       img.addEventListener('load', r, { once: true });
       img.addEventListener('error', r, { once: true });
+      // Verify every asset, including icons the browser defers until scrolling.
+      img.loading = 'eager';
     }));
     await Promise.all((imgs as HTMLImageElement[]).map(wait));
     return (imgs as HTMLImageElement[])
@@ -280,6 +291,17 @@ test('app workspace lists every tool in card grids inside the app shell', async 
   expect(brokenIcons).toEqual([]);
   if (isMobile) {
     await expect(page.locator('.workspace-rail')).toBeHidden();
+    await page.getByLabel('Workspace menu').click();
+    const navigation = page.getByRole('navigation', { name: 'Workspace navigation' });
+    await navigation.getByRole('link', { name: 'Documents' }).click();
+    await expect(page).toHaveURL(/\/app\/documents\/$/);
+    await page.waitForLoadState('load');
+    await expect(page.getByRole('heading', { name: 'Shared files', level: 1 })).toBeVisible();
+    await page.getByLabel('Workspace menu').click();
+    await expect(navigation.getByRole('link', { name: 'Documents' })).toHaveAttribute('aria-current', 'page');
+    await page.getByLabel('Workspace menu').press('Escape');
+    await expect(navigation).toBeHidden();
+    await page.goto('/app/');
   } else {
     const rail = page.locator('.workspace-rail');
     await expect(rail).toBeVisible();
@@ -365,7 +387,8 @@ test('tool pages render only this-tool sections and FAQ accordion + JSON-LD, wit
       return (options.compareDocumentPosition(marketing) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
     });
     expect(optionsBeforeMarketing).toBe(true);
-    await expect(page.locator('.howto-steps > li').first()).toBeVisible();
+    await expect(page.locator('.tool-guide-content > section').first()).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'On this tool page' }).getByRole('link', { name: 'FAQs' })).toBeVisible();
     await expect(page.locator('.faq-item').first()).toBeVisible();
     // One tool per landing page: no guides cards, related tools, or directory cross-sell.
     await expect(page.locator('.guides-section')).toHaveCount(0);
@@ -406,21 +429,42 @@ test('tool pages render only this-tool sections and FAQ accordion + JSON-LD, wit
   }
 });
 
+test('tool guide links reach their sections and return to the working tool', async ({ page, isMobile }) => {
+  await page.setViewportSize({ width: isMobile ? 320 : 1280, height: 720 });
+  await page.goto('/image-tools/jpg-to-png/');
+  const nav = page.getByRole('navigation', { name: 'On this tool page' });
+  const guide = page.locator('.tool-guide-content');
+  await expect(nav).toHaveCSS('position', isMobile ? 'static' : 'sticky');
+  await nav.getByRole('link', { name: 'FAQs', exact: true }).press('Enter');
+  await expect(page).toHaveURL(/#faq-title$/);
+  await expect(page.locator('#faq-title')).toBeInViewport();
+  const headerBottom = (await page.locator('.site-header').boundingBox())!.height;
+  expect((await page.locator('#faq-title').boundingBox())!.y).toBeGreaterThanOrEqual(headerBottom);
+  await guide.getByRole('link', { name: 'Back to tool', exact: true }).last().press('Enter');
+  await expect(page).toHaveURL(/#tool-start$/);
+  await expect(page.getByRole('heading', { level: 1 })).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(isMobile ? 320 : 1280);
+});
+
 test('merge and compression landing pages explain their actual outputs', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
 
   await page.goto('/pdf-tools/merge-pdf/');
   await expect(page).toHaveTitle('Merge PDFs in the Order You Choose | Scribbleminds');
-  const example = page.getByRole('region', { name: 'Put a cover sheet first' });
-  await expect(example.locator('pre').last()).toHaveText(/1\. Gamma\s+2\. Alpha\s+3\. Beta/);
+  const example = page.getByRole('region', { name: 'Put the cover sheet first' });
+  await expect(example.locator('.page-order li')).toHaveText([
+    /Cover sheet.*cover\.pdf/,
+    /Report page 1.*report\.pdf/,
+    /Report page 2.*report\.pdf/,
+  ]);
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
 
   await page.goto('/pdf-tools/compress-pdf/');
   await expect(page).toHaveTitle('Compress PDF — Compare Three Compression Levels | Scribbleminds');
-  const levels = page.getByRole('table');
-  await expect(levels.getByRole('row', { name: /^Basic/ })).toContainText('selectable text');
-  await expect(levels.getByRole('row', { name: /^Moderate/ })).toContainText('1,700 pixels');
-  await expect(levels.getByRole('row', { name: /^Strong/ })).toContainText('1,100 pixels');
+  const levels = page.locator('#choose-level').locator('..').getByRole('article');
+  await expect(levels.filter({ has: page.getByRole('heading', { name: 'Basic', exact: true }) })).toContainText(/selectable text/i);
+  await expect(levels.filter({ has: page.getByRole('heading', { name: 'Moderate', exact: true }) })).toContainText('1,700 px');
+  await expect(levels.filter({ has: page.getByRole('heading', { name: 'Strong', exact: true }) })).toContainText('1,100 px');
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 
@@ -455,10 +499,12 @@ test('guides index and articles render and link to working tools without 320px o
   await expect(page.getByRole('heading', { name: 'File preparation guides', level: 1 })).toBeVisible();
   await page.getByRole('link', { name: 'How to Shrink a PDF Under Portal Upload Limits' }).click();
   await expect(page).toHaveURL(/\/guides\/compress-pdf-for-portal-limits\/$/);
+  await page.getByRole('navigation', { name: 'On this page' }).getByRole('link', { name: 'Tools for this task' }).click();
+  await expect(page).toHaveURL(/#guide-tools-title$/);
   await expect(page.getByRole('link', { name: 'Compress PDF' }).first()).toBeVisible();
 
   await page.setViewportSize({ width: 320, height: 568 });
-  for (const path of ['/', '/app/', '/app/merge-pdf/', '/app/png-to-jpg/', '/pdf-tools/', '/image-tools/', '/pdf-tools/pdf-converter/', '/pdf-tools/merge-pdf/', '/guides/']) {
+  for (const path of ['/', '/app/', '/app/merge-pdf/', '/app/png-to-jpg/', '/app/documents/', '/app/sign-in/', '/pdf-tools/', '/image-tools/', '/pdf-tools/pdf-converter/', '/pdf-tools/merge-pdf/', '/guides/', '/guides/compress-pdf-for-portal-limits/']) {
     await page.goto(path);
     const noOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
     expect(noOverflow, `horizontal overflow for ${path} at 320px`).toBe(true);

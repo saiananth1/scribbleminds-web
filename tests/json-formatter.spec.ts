@@ -113,6 +113,74 @@ test('sorting preserves literal property names and serializes array-index keys i
   );
 });
 
+test('json-formatter landing guide matches focusable headings, FAQ, and worked example', async ({ page }) => {
+  await page.goto('/developer-tools/json-formatter/');
+
+  for (const id of ['worked-example', 'repair-invalid-json', 'formatting-vs-data', 'modes-and-limits', 'faq-title']) {
+    const heading = page.locator(`#${id}`);
+    await expect(heading, id).toHaveCount(1);
+    await expect(heading).toHaveAttribute('tabindex', '-1');
+  }
+  const nav = page.getByRole('navigation', { name: 'On this tool page' });
+  for (const label of ['Worked example', 'Repair invalid JSON', 'Formatting vs. data', 'Modes and limits', 'FAQs']) {
+    await expect(nav.getByRole('link', { name: label })).toBeVisible();
+  }
+
+  // Worked example on the page is the result the tool itself produces.
+  const exampleInput = (await page.locator('.tool-example pre').nth(0).textContent())!.trim();
+  const exampleOutput = (await page.locator('.tool-example pre').nth(1).textContent())!.trim();
+  expect(exampleInput).toBe('{"site":"Scribbleminds","offline":true,"categories":["pdf","image","developer"]}');
+  await page.getByLabel('JSON input').fill(exampleInput);
+  await page.getByLabel('Indentation').selectOption('2');
+  await page.getByRole('checkbox', { name: 'Sort object keys A–Z' }).check();
+  await page.getByRole('button', { name: 'Format JSON' }).click();
+  await expect(page.locator('[data-wb-output] pre')).toHaveText(exampleOutput);
+  await expect(page.locator('[data-wb-meta]')).toHaveText('Valid JSON (111 chars).');
+
+  // The documented repair: dropping the trailing comma makes the input parse.
+  await page.getByRole('checkbox', { name: 'Sort object keys A–Z' }).uncheck();
+  await page.getByLabel('JSON input').fill('{"site":"Scribbleminds","offline":true,}');
+  await page.getByRole('button', { name: 'Format JSON' }).click();
+  await expect(page.getByRole('alert')).toContainText('Invalid JSON:');
+  await page.getByLabel('JSON input').fill('{"site":"Scribbleminds","offline":true}');
+  await page.getByRole('button', { name: 'Format JSON' }).click();
+  await expect(page.locator('[data-wb-output] pre')).toHaveText('{\n  "site": "Scribbleminds",\n  "offline": true\n}');
+
+  // FAQ parity is covered by the metadata test above; the guide renders the same items.
+  await expect(page.locator('.faq-item')).toHaveCount(4);
+});
+
+test('json-formatter edge cases: duplicate keys keep last, big integers round, arrays keep order', async ({ page }) => {
+  await page.goto('/developer-tools/json-formatter/');
+  const output = page.locator('[data-wb-output] pre');
+
+  await page.getByLabel('JSON input').fill('{"plan":"free","plan":"pro"}');
+  await page.getByLabel('Indentation').selectOption('0');
+  await expect(output).toHaveText('{"plan":"pro"}');
+
+  await page.getByLabel('JSON input').fill('{"id":9007199254740993}');
+  await expect(output).toHaveText('{"id":9007199254740992}');
+
+  await page.getByLabel('JSON input').fill('{"b":[3,1,2],"a":1}');
+  await page.getByLabel('Indentation').selectOption('2');
+  await page.getByRole('checkbox', { name: 'Sort object keys A–Z' }).check();
+  await expect(output).toHaveText('{\n  "a": 1,\n  "b": [\n    3,\n    1,\n    2\n  ]\n}');
+});
+
+test('json-formatter landing has no horizontal overflow at 320px or desktop widths', async ({ page }) => {
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/developer-tools/json-formatter/');
+    await expect(page.locator('#worked-example')).toBeVisible();
+    await expect(page.locator('#modes-and-limits')).toBeVisible();
+    const overflow = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    expect(overflow.scrollWidth, `${width}px`).toBeLessThanOrEqual(overflow.innerWidth);
+  }
+});
+
 test('json-formatter supports keyboard operation and 320px reflow without overflow', async ({ page, isMobile }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/developer-tools/json-formatter/');

@@ -1,0 +1,482 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const pngHref = localizedPath('/pdf-tools/pdf-to-png/', locale);
+const extractHref = localizedPath('/pdf-tools/extract-pdf-images/', locale);
+const unlockHref = localizedPath('/pdf-tools/unlock-pdf/', locale);
+
+// Measured through the live tool in Chromium 159.0.8154.6 (Playwright) on
+// macOS (arm64), 14 Dec 2026. Synthetic deck: 12 US Letter pages
+// (612 × 792 pt), blue rectangle, "Page N" heading, one caption line each.
+// Filenames, dimensions and ZIP contents are deterministic; byte counts are
+// specific to this deck and this browser's JPEG encoder.
+const deckPages = Array.from({ length: 12 }, (_, index) => ({
+  number: index + 1,
+  selected: index + 1 === 2 || index + 1 === 5,
+}));
+const downloads = [
+  { filename: 'slides-page-2.jpg', dimensions: '1,224 × 1,584 px', bytes: '23,382 bytes' },
+  { filename: 'slides-page-5.jpg', dimensions: '1,224 × 1,584 px', bytes: '23,510 bytes' },
+];
+const sizeCases = [
+  { page: 'US Letter, 612 × 792 pt', scale: '2×', output: '1,224 × 1,584 px', note: 'Both downloads above.' },
+  { page: 'A4-style, 595 × 842 pt', scale: '2×', output: '1,190 × 1,684 px', note: '2 × each pt dimension.' },
+  { page: 'Large page, 3,000 × 2,000 pt', scale: '1.333× (4,000 px side cap)', output: '4,000 × 2,666 px', note: 'Measured: large-page-page-1.jpg.' },
+];
+---
+
+<ToolLandingGuide
+  {marketing}
+  sections={[
+    { id: 'selected-pages', label: 'Selected pages & files' },
+    { id: 'page-size-ceiling', label: 'Dimensions & ceiling' },
+    { id: 'jpg-png-extract', label: 'JPG, PNG or Extract?' },
+    { id: 'runs-and-recovery', label: 'Limits & recovery' },
+  ]}
+>
+  <section class="tool-example pj-section" aria-labelledby="selected-pages">
+    <h2 id="selected-pages" tabindex="-1">Type page numbers; filenames keep those numbers</h2>
+    <p class="pj-lede">
+      This tool draws each chosen page as a picture — text, layout and graphics together on white — and encodes
+      that drawing as a JPG. It does <strong>not</strong> pull a photo out of the page: if you want the stored
+      picture alone, that is <a href={extractHref}>Extract Images from PDF</a>, covered below. The synthetic
+      example here is a 12-page deck (<code>slides.pdf</code>, US Letter) where pages 2 and 5 are selected.
+    </p>
+
+    <div class="pj-deckwrap">
+      <div>
+        <p class="pj-io-label">Input — <code>slides.pdf</code> · 12 pages · Pages to export: <code>2, 5</code></p>
+        <ul class="pj-deck" aria-label="Synthetic 12-page deck. Pages 2 and 5 are selected for export; the other ten pages are not exported.">
+          {deckPages.map((page) => (
+            <li class:list={['pj-tile', { selected: page.selected }]}>
+              <span class="pj-tile-bar" aria-hidden="true"></span>
+              <span class="pj-tile-num">{page.number}</span>
+              <span class="pj-tile-status">{page.selected ? 'Exported' : 'Skipped'}</span>
+            </li>
+          ))}
+        </ul>
+        <p class="pj-deck-note">
+          Only pages 2 and 5 leave the deck. Typing <code>5, 2, 2, 3–4</code> instead exports four files in that
+          entry order — <code>slides-page-5.jpg</code>, then pages 2, 3 and 4 — because repeated pages are
+          exported once, in the order you enter them. We verified that exact duplicate-and-order case in the
+          browser; ascending ranges such as <code>3–4</code> expand in page order.
+        </p>
+      </div>
+
+      <figure class="pj-figpair">
+        <div class="pj-thumb">
+          <img
+            src="/examples/pdf-to-jpg/slides-page-2.jpg"
+            width="1224"
+            height="1584"
+            loading="lazy"
+            decoding="async"
+            alt="Actual JPG this tool produced from synthetic page 2: a blue rectangle above the heading 'Page 2' and the caption 'Neutral synthetic deck page 2 of 12', all on white"
+          />
+        </div>
+        <figcaption>
+          <strong>Actual download — <code>slides-page-2.jpg</code>, 1,224 × 1,584 px · 23,382 bytes.</strong>
+          <span>Full rendered page, scaled down to fit here. Download it to inspect the real pixel dimensions.</span>
+        </figcaption>
+      </figure>
+    </div>
+
+    <div class="pj-scroll" role="region" aria-labelledby="selected-pages" tabindex="0">
+      <table class="pj-outtable">
+        <caption>What pages 2 and 5 produce, measured from the deck above</caption>
+        <thead>
+          <tr><th scope="col">Download</th><th scope="col">Image</th><th scope="col">File size in this test</th></tr>
+        </thead>
+        <tbody>
+          {downloads.map((file) => (
+            <tr>
+              <th scope="row"><code>{file.filename}</code></th>
+              <td>{file.dimensions}</td>
+              <td>{file.bytes}</td>
+            </tr>
+          ))}
+          <tr>
+            <th scope="row"><code>slides-pages.zip</code> — Download all (.zip)</th>
+            <td>Contains exactly the two JPGs above, under the same names</td>
+            <td>47,134 bytes</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      The ZIP is built from the same rendered files as the individual buttons, so the JPGs inside are byte-for-byte
+      the downloads you would get one at a time — we checked that hashes match. The Download all (.zip) bundle
+      appears from two pages upward; a single-page export shows only that page&rsquo;s Download JPG button and no
+      ZIP row. Byte counts will differ for your pages — content and your browser&rsquo;s JPEG encoder decide them —
+      but the names, dimensions and ZIP contents above are the stable pattern: <code>&lt;your-file-stem&gt;-page-&lt;original-page-number&gt;.jpg</code>,
+      bundled as <code>&lt;your-file-stem&gt;-pages.zip</code>.
+    </p>
+    <p class="pj-downloads">
+      <a href="/examples/pdf-to-jpg/slides-page-2.jpg" download>Download the actual slides-page-2.jpg (23,382 bytes)</a>
+      <a href="/examples/pdf-to-jpg/slides-page-5.jpg" download>Download the actual slides-page-5.jpg (23,510 bytes)</a>
+    </p>
+    <a class="back-to-tool" href="#tool-start">Back to tool</a>
+  </section>
+
+  <section class="features-section pj-section" aria-labelledby="page-size-ceiling">
+    <h2 id="page-size-ceiling" tabindex="-1">Pages render at up to 2×, capped at 4,000 pixels per side</h2>
+    <p class="pj-lede">
+      Every page is rendered on opaque white and encoded as JPEG at a fixed quality of 92 — there is no quality
+      slider and no pixel-size field. The scale is the smallest of three limits, then each side is floored to a
+      whole pixel:
+    </p>
+    <p class="pj-formula" aria-label="Output scale is the minimum of 2, 4000 divided by the longest page side in points, and the square root of 16000000 divided by the page area in square points">
+      scale = min(2, 4,000 ÷ longest side, √(16,000,000 ÷ area)) — page size in points
+    </p>
+    <div class="pj-scroll" role="region" aria-labelledby="page-size-ceiling" tabindex="0">
+      <table class="pj-outtable">
+        <caption>Checked page sizes and the JPG dimensions they produce</caption>
+        <thead>
+          <tr><th scope="col">Page</th><th scope="col">Scale applied</th><th scope="col">JPG output</th><th scope="col">Note</th></tr>
+        </thead>
+        <tbody>
+          {sizeCases.map((row) => (
+            <tr>
+              <th scope="row">{row.page}</th>
+              <td>{row.scale}</td>
+              <td><strong>{row.output}</strong></td>
+              <td>{row.note}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Ordinary office pages sit under both caps, so they export at 2× — about 144 dpi at the usual 72 points per
+      inch. US Letter is the case above: 612 × 792 pt becomes <strong>1,224 × 1,584 px</strong>. Once a page&rsquo;s
+      longest side passes 2,000 pt, the 4,000 px side limit binds instead and the effective resolution drops below
+      144 dpi — the 3,000 × 2,000 pt page measured above came out at 4,000 × 2,666 px, and no setting on this tool
+      raises that ceiling. A page stored rotated 90° exports in its displayed orientation, with width and height
+      swapped. Open one JPG at full size before sending it: if the smallest text is already soft at the ceiling,
+      keep the PDF itself for reading and use the JPG only where a picture is required.
+    </p>
+  </section>
+
+  <section class="tool-comparison pj-section" aria-labelledby="jpg-png-extract">
+    <h2 id="jpg-png-extract" tabindex="-1">Whole page as JPG, whole page as PNG, or the stored photo?</h2>
+    <p class="pj-lede">
+      Three different artifacts are hiding behind similar names. Decide by what must survive, in this order:
+    </p>
+    <ol class="pj-checks">
+      <li>
+        <strong>Do you need the page&rsquo;s text, captions or chart furniture around the picture?</strong>
+        <span>
+          Then you need a rendered page, not extraction. Choose between JPG and PNG by the destination&rsquo;s
+          tolerance for softness and file size (next check).
+        </span>
+      </li>
+      <li>
+        <strong>Must small text, table rules and linework stay pixel-sharp, whatever the file size?</strong>
+        <span>
+          Export the same pages with <a href={pngHref}>PDF to PNG</a>: same rendered size and white background,
+          lossless encoding, no JPEG artifacts — and usually a larger file.
+        </span>
+      </li>
+      <li>
+        <strong>Do you need the photo itself, at its stored resolution, without the page around it?</strong>
+        <span>
+          Use <a href={extractHref}>Extract Images from PDF</a>, which copies supported embedded JPEGs at their
+          stored size. Captions, headlines and layout are not part of that download.
+        </span>
+      </li>
+    </ol>
+    <div class="pj-scroll" role="region" aria-labelledby="jpg-png-extract" tabindex="0">
+      <table>
+        <caption class="visually-hidden">PDF to JPG compared with PDF to PNG and Extract Images from PDF</caption>
+        <thead>
+          <tr><th scope="col">Your goal</th><th scope="col">Use</th><th scope="col">Result</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Save a page with its text and layout</th>
+            <td>PDF to JPG (this tool)</td>
+            <td>One rendered JPG per selected page on white, fixed quality 92. The text becomes pixels — it can no longer be searched or copied.</td>
+          </tr>
+          <tr>
+            <th scope="row">Keep text and diagrams perfectly sharp</th>
+            <td><a href={pngHref}>PDF to PNG</a></td>
+            <td>One lossless PNG per page on white, at the same rendered dimensions as the JPG. Larger files, no JPEG artifacts around letter edges.</td>
+          </tr>
+          <tr>
+            <th scope="row">Save a photo stored inside the PDF</th>
+            <td><a href={extractHref}>Extract Images from PDF</a></td>
+            <td>Supported embedded JPEGs, copied without re-encoding and at their stored size. Page text and captions are left behind.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <h3 class="pj-subhead">Tool-specific recoveries when the first choice is wrong</h3>
+    <dl class="pj-limitlist">
+      <div>
+        <dt>Extractor returned nothing, or missed a graphic you can see</dt>
+        <dd>
+          Extraction only copies 8-bit DeviceRGB or DeviceGray JPEGs stored with DCTDecode on pages and nested
+          forms; inline images, masks, CMYK and other encodings (including PNG-style FlateDecode artwork and many
+          scans) are skipped. Recovery: render that page here, or with PDF to PNG if it carries text — the visible
+          page is redrawn, so the skipped encoding stops mattering.
+        </dd>
+      </div>
+      <div>
+        <dt>JPG text looks fuzzy, or table edges carry halos</dt>
+        <dd>
+          That is the fixed quality-92 lossy step, not a setting you missed — there is no quality field.
+          Recovery: re-export the same page selection with PDF to PNG for lossless pixels at identical dimensions,
+          and check whether the destination accepts PNG before switching.
+        </dd>
+      </div>
+      <div>
+        <dt>You need the original photo, larger than the 4,000 px render ceiling</dt>
+        <dd>
+          Rendering caps every side at 4,000 px. Recovery: if the photo is a supported embedded JPEG, Extract
+          Images from PDF keeps its stored dimensions instead of redrawing the page.
+        </dd>
+      </div>
+      <div>
+        <dt>You need a transparent background</dt>
+        <dd>
+          Neither whole-page tool offers one: JPG and PNG here both render on opaque white, like printed paper.
+          Recovery: place the export on white, or keep working from the source PDF — do not expect a cut-out.
+        </dd>
+      </div>
+      <div>
+        <dt>JPG still too large for the destination</dt>
+        <dd>
+          Quality 92 is fixed and PNG would be larger still. Recovery within this tool: send fewer pages per
+          upload — each selected page is its own JPG, and the ZIP appears only from two pages upward — rather than
+          re-exporting with a setting that does not exist.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="pj-section" aria-labelledby="runs-and-recovery">
+    <h2 id="runs-and-recovery" tabindex="-1">Run limits, and what to change when a run fails</h2>
+    <ol class="howto-steps pj-steps">
+      <li>
+        <span class="step-num" aria-hidden="true">1</span>
+        <span>Choose one unlocked PDF up to 20 MB and 100 pages. A password-protected file is rejected — open an unlocked copy first, for example with <a href={unlockHref}>Unlock PDF</a>, then re-choose it here.</span>
+      </li>
+      <li>
+        <span class="step-num" aria-hidden="true">2</span>
+        <span>Enter pages as numbers and ascending ranges separated by commas, such as <code>1, 3–5</code> (hyphens work too). Repeated pages are exported once, in the order you enter them. Leave the field blank only for PDFs of up to 30 pages — blank means “all pages”, and a longer PDF then fails the 30-page run limit below.</span>
+      </li>
+      <li>
+        <span class="step-num" aria-hidden="true">3</span>
+        <span>Select <strong>Convert to JPG</strong>, then download each JPG on its own or use Download all (.zip) from two pages upward.</span>
+      </li>
+    </ol>
+    <dl class="pj-limitlist">
+      <div>
+        <dt>Per-run ceilings</dt>
+        <dd>
+          Up to 30 pages and 80 MB of JPG output per run, from the one source PDF. For a longer document, run
+          batches — <code>1–30</code>, then <code>31–60</code> — and keep each batch under the output ceiling by
+          selecting fewer pages when photo-heavy pages push the total up.
+        </dd>
+      </div>
+      <div>
+        <dt>“Use page numbers from 1 to N”</dt>
+        <dd>
+          Page 0, a number past the end, or a descending range such as <code>4–3</code> is rejected with the
+          document&rsquo;s actual page count in the message. Recovery: read the count from that message (the file
+          status shows it too after opening), fix the range, and convert again — your PDF stays chosen.
+        </dd>
+      </div>
+      <div>
+        <dt>“Export up to 30 pages at a time”</dt>
+        <dd>
+          The selection — or a blank field on a PDF longer than 30 pages — exceeds one run. Recovery: enter an
+          explicit first batch such as <code>1–30</code>, convert, then repeat with the next range.
+        </dd>
+      </div>
+      <div>
+        <dt>A page could not be rendered</dt>
+        <dd>
+          Pages carrying images over the renderer&rsquo;s 24-megapixel limit, or a browser that cannot encode the
+          canvas, fail with a message naming the fix. Recovery: export a simpler copy of the PDF (re-save it from
+          your PDF reader), try the failing page on its own to isolate it, or switch browser — then keep the
+          pages that did render by re-running the batches around the problem page.
+        </dd>
+      </div>
+      <div>
+        <dt>On your device</dt>
+        <dd>
+          The PDF is opened and rendered locally in this tab, and the JPGs and ZIP are generated on your device;
+          converting sends no file to a server. The one exception is the separate, optional Share action after a
+          run, which uploads the selected JPG for the verified recipient you name. Your source PDF is never modified.
+        </dd>
+      </div>
+    </dl>
+    <a class="back-to-tool" href="#tool-start">Back to tool</a>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .pj-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .pj-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .pj-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .pj-subhead {
+    font-size: 1.1875rem;
+    font-weight: 550;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue, #051c2c);
+  }
+  .pj-lede, .pj-section p { max-inline-size: 74ch; }
+  .pj-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .pj-section a:hover, .pj-section a:focus-visible { text-decoration-thickness: 2px; }
+  .pj-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- synthetic deck + rendered example --- */
+  .pj-deckwrap { display: grid; gap: 20px; min-inline-size: 0; align-items: start; }
+  .pj-io-label {
+    margin: 0 0 12px;
+    font-size: 0.9375rem;
+    font-weight: 550;
+    color: var(--deep-blue, #051c2c);
+  }
+  .pj-deck {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .pj-tile {
+    display: grid;
+    gap: 2px;
+    align-content: start;
+    min-inline-size: 0;
+    aspect-ratio: 3 / 4;
+    padding: 10px;
+    border: 1px solid var(--line-strong, #d0d0d0);
+    border-block-start: 3px solid var(--line-strong, #d0d0d0);
+    background: var(--canvas, #fff);
+    color: var(--text-muted, #666);
+  }
+  .pj-tile.selected {
+    border-color: var(--primary-pressed, #1c44dc);
+    border-block-start-color: var(--primary, #2251ff);
+    background: var(--hover-gray, #f1f3fd);
+    color: var(--deep-blue, #051c2c);
+    box-shadow: inset 0 0 0 1px var(--primary-tint, #d9e8fc);
+  }
+  .pj-tile-bar { display: block; inline-size: 55%; block-size: 0.45rem; margin-block-end: 4px; background: var(--hairline-strong, #d0d0d0); }
+  .pj-tile.selected .pj-tile-bar { background: var(--primary, #2251ff); }
+  .pj-tile-num { font-size: 1.25rem; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .pj-tile-status { font-size: 0.6875rem; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; overflow-wrap: normal; white-space: nowrap; }
+  .pj-tile.selected .pj-tile-status { color: var(--primary-pressed, #1c44dc); }
+  .pj-deck-note { margin-block-start: 14px; font-size: 0.9375rem; }
+  .pj-figpair {
+    display: grid;
+    gap: 12px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 2px solid var(--primary, #2251ff);
+    background: var(--canvas, #fff);
+  }
+  .pj-figpair figcaption { display: grid; gap: 4px; font-size: 0.9375rem; line-height: 1.55; }
+  .pj-figpair figcaption strong { color: var(--deep-blue, #051c2c); font-weight: 600; }
+  .pj-thumb { line-height: 0; border: 1px solid var(--line-strong, #d0d0d0); background: var(--canvas, #fff); }
+  .pj-thumb img { display: block; inline-size: 100%; block-size: auto; }
+  .pj-downloads { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
+  .pj-downloads a { font-weight: 550; }
+
+  /* --- tables --- */
+  .pj-scroll { overflow-x: auto; min-inline-size: 0; }
+  .pj-scroll:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
+  .pj-section table { inline-size: 100%; min-inline-size: 34rem; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .pj-outtable caption, .pj-section table caption { text-align: start; font-weight: 600; color: var(--deep-blue, #051c2c); padding-block-end: 10px; }
+  .pj-section :is(td, th) {
+    text-align: start;
+    vertical-align: top;
+    padding: 14px 16px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    line-height: 1.55;
+  }
+  .pj-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
+  .pj-section thead { background: var(--hover-gray, #f1f3fd); }
+  .pj-section tbody th { inline-size: 24%; }
+
+  /* --- ceiling formula --- */
+  .pj-formula {
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 2px solid var(--control-border, #737c87);
+    background: var(--canvas-soft, #f7f7f7);
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  /* --- checks --- */
+  .pj-checks { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; counter-reset: pjcheck; }
+  .pj-checks li {
+    display: grid;
+    gap: 4px;
+    padding-block: 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    counter-increment: pjcheck;
+  }
+  .pj-checks li:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .pj-checks strong { color: var(--deep-blue, #051c2c); font-weight: 600; }
+  .pj-checks strong::before { content: counter(pjcheck) '. '; color: var(--primary-pressed, #1c44dc); font-variant-numeric: tabular-nums; }
+  .pj-checks span { max-inline-size: 74ch; }
+
+  /* --- limits --- */
+  .pj-limitlist { display: grid; margin: 0; }
+  .pj-limitlist > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line-strong, #d0d0d0);
+    min-inline-size: 0;
+  }
+  .pj-limitlist > div:last-child { border-block-end: 1px solid var(--line-strong, #d0d0d0); }
+  .pj-limitlist dt { font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .pj-limitlist dd { margin: 0; max-inline-size: 76ch; }
+  .pj-steps li a { color: var(--primary-pressed, #1c44dc); font-weight: 550; }
+
+  @media (min-width: 480px) {
+    .pj-deck { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  @media (min-width: 640px) {
+    .pj-deck { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .pj-limitlist > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (min-width: 900px) {
+    .pj-deckwrap { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 32px; }
+    .pj-deck { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+</style>

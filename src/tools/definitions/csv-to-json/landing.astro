@@ -1,0 +1,310 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+// The same messy rows pasted straight from a spreadsheet arrive
+// tab-separated instead of comma-separated. Verified through the tool
+// above: Auto-detect reads the tabs on the first line, reports
+// `Parsed 1 record(s) using Tab delimiter.`, and the comma inside the
+// name needs no quotes because it is not the delimiter.
+const tsvInput = 'id\tname\tscore\n00123\tAlice, A.\t98';
+const tsvOutput = [
+  '[',
+  '  {',
+  '    "id": "00123",',
+  '    "name": "Alice, A.",',
+  '    "score": 98',
+  '  }',
+  ']',
+].join('\n');
+---
+
+<ToolLandingGuide
+  {marketing}
+  sections={[
+    { id: 'messy-example-title', label: 'Messy example' },
+    { id: 'convert-steps-title', label: 'Convert & check' },
+    { id: 'fix-the-paste-title', label: 'Fix the paste' },
+    { id: 'settings-shapes-title', label: 'Header & typing shapes' },
+    { id: 'tool-limitations-title', label: 'Limits' },
+  ]}
+>
+  <section class="tool-example cj-section" aria-labelledby="messy-example-title">
+    <h2 id="messy-example-title" tabindex="-1">Start from a messy table like this one</h2>
+    <p>
+      Paste these three lines into <strong>CSV / TSV input</strong> and leave every setting on its default —
+      <strong>Delimiter: Auto-detect</strong>, <strong>First row: Header row</strong>,
+      <strong>Type inference: Parse numbers &amp; booleans</strong>, <strong>JSON formatting: Pretty (2 spaces)</strong> — then
+      select <strong>Convert to JSON</strong>. This is the exact JSON the tool above produces, and the status line
+      reads <code>Parsed 2 record(s) using "," delimiter.</code>
+    </p>
+
+    {marketing.example && (
+      <div class="example-pair">
+        <div>
+          <h3>Input — as pasted</h3>
+          <pre>{marketing.example.input}</pre>
+        </div>
+        <div>
+          <h3>Output — data.json</h3>
+          <pre>{marketing.example.output}</pre>
+        </div>
+      </div>
+    )}
+    {marketing.example?.note && <p>{marketing.example.note}</p>}
+
+    <ul class="cj-traps">
+      <li>
+        <strong>Quoted comma:</strong> <code>"Alice, A."</code> stays one <code>name</code> value because the quotes
+        protect the comma inside from acting as the delimiter. Without quotes it would split into two fields.
+      </li>
+      <li>
+        <strong>Leading-zero IDs:</strong> <code>00123</code> and <code>0456</code> stay JSON strings
+        (<code>"id": "00123"</code>), so the zeros are not stripped. That protection is narrow — see the
+        <a href="#fix-the-paste-title">fix list below</a> for <code>0</code> and <code>0.5</code>.
+      </li>
+      <li>
+        <strong>Typed cells:</strong> <code>98</code> becomes the number <code>98</code> and lowercase
+        <code>true</code>/<code>false</code> become booleans.
+      </li>
+      <li>
+        <strong>Empty cell:</strong> Bob has no score, and the empty cell becomes <code>"score": ""</code> —
+        an empty string, never <code>null</code>. There is no setting that emits <code>null</code> for missing cells.
+      </li>
+    </ul>
+    <a class="back-to-tool" href="#tool-start">Back to tool</a>
+  </section>
+
+  <section class="cj-section" aria-labelledby="convert-steps-title">
+    <h2 id="convert-steps-title" tabindex="-1">Convert, then read the status line before you trust it</h2>
+    <ol class="cj-steps">
+      <li>
+        <span>
+          <strong>Paste or import.</strong> Paste rows into <strong>CSV / TSV input</strong>, paste cells copied from a
+          spreadsheet, or use <strong>Import .csv / .tsv file (optional)</strong> for a <code>.csv</code>,
+          <code>.tsv</code> or <code>.txt</code> file.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Convert and check the delimiter it actually used.</strong> The line above the output names it, for
+          example <code>Parsed 2 record(s) using "," delimiter.</code> or <code>using Tab delimiter</code>. If that
+          does not match your table, change <strong>Delimiter</strong> yourself and convert again — do not just accept
+          the first result.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set the shape.</strong> <strong>First row</strong> decides objects versus arrays, and
+          <strong>Type inference</strong> decides typed versus all-text values. Decide both from what the receiving
+          code expects, not from the default — the comparison below spells out each combination.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Spot-check one record, then copy or download.</strong> Check a leading-zero code, an empty cell and
+          a quoted value in the first object before using the JSON. <strong>Copy output</strong> and
+          <strong>Download data.json</strong> always contain the full JSON; only the on-screen preview is truncated.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="cj-section" aria-labelledby="fix-the-paste-title">
+    <h2 id="fix-the-paste-title" tabindex="-1">If the paste lands wrong, fix one setting at a time</h2>
+    <p>
+      Each symptom below points at a single control. Change only that control, convert again, and re-check the
+      status line and the first record — changing two settings at once makes the cause hard to see.
+    </p>
+
+    <dl class="cj-fixes">
+      <div>
+        <dt>Everything lands in one column, or keys look like <code>"a,b;name"</code></dt>
+        <dd>
+          The delimiter is wrong. Auto-detect counts commas, tabs, semicolons and pipes in the <strong>first line
+          only</strong> — including characters inside quotes — and a tie goes to the comma. So the header
+          <code>"a,b";name</code> is auto-detected as comma-separated and collapses to one key,
+          <code>"a,b;name"</code>. Set <strong>Delimiter</strong> to Semicolon for that table and the same rows
+          convert correctly to <code>{'{'}&quot;a,b&quot;: &quot;x,y&quot;, &quot;name&quot;: &quot;Bob&quot;{'}'}</code>. Rows copied
+          from Excel or Google Sheets are tab-separated: leave Auto-detect and it usually picks Tab, or choose
+          <strong>Tab (TSV / Excel)</strong> yourself when a pasted table arrives as one column.
+        </dd>
+      </div>
+      <div>
+        <dt>The header names appear as the first record, or keys are <code>col_1</code>, <code>col_2</code>…</dt>
+        <dd>
+          <strong>First row</strong> is set the wrong way for your data. <strong>Header row → Array of objects</strong>
+          uses line one as keys and starts records at line two. <strong>Data row → 2D array</strong> keeps every row,
+          including the first, as a plain array. Pick the shape your downstream code expects; there is no mode that
+          both keeps arrays and uses headers as keys.
+        </dd>
+      </div>
+      <div>
+        <dt>A code became a number: <code>12345</code> → <code>12345</code>, <code>1e3</code> → <code>1000</code>, <code>"42"</code> → <code>42</code></dt>
+        <dd>
+          With Type inference on, plain finite numbers shorter than 16 characters convert — and quoting a value does
+          <strong>not</strong> protect it, because quotes only change how fields are split. The exceptions are narrow:
+          a cell that is only digits and starts with <code>0</code> followed by more digits (<code>00123</code>,
+          <code>02138</code>, <code>00</code>, <code>01</code>) stays text, and numeric text 16 or more characters
+          long stays text so long IDs are not rounded. There is no per-column typing: if codes must all stay
+          strings, turn <strong>Type inference</strong> to <strong>Keep all values as strings</strong> for the whole
+          table — scores and booleans then stay <code>"98"</code> and <code>"true"</code> too.
+        </dd>
+      </div>
+      <div>
+        <dt>Numbers and booleans stayed text: <code>"98"</code>, <code>"true"</code></dt>
+        <dd>
+          Type inference is off. Turn it on, then expect only exact lowercase <code>true</code>/<code>false</code> to
+          become booleans: <code>True</code>, <code>TRUE</code>, <code>yes</code> and the word <code>null</code> stay
+          text, as do dates such as <code>2026-01-15</code>. And do not assume every value starting with
+          <code>0</code> is protected — standalone <code>0</code> becomes <code>0</code> and <code>0.5</code> becomes
+          <code>0.5</code> (even <code>00.5</code> becomes <code>0.5</code>); only digit-only codes with a leading
+          zero stay quoted.
+        </dd>
+      </div>
+      <div>
+        <dt>A missing value shows as <code>""</code> where you wanted <code>null</code></dt>
+        <dd>
+          That is the tool&rsquo;s fixed behaviour, not a setting you missed: empty and missing trailing cells become
+          <code>""</code>, blank rows are skipped entirely, and the literal text <code>null</code> stays
+          <code>"null"</code>. If your schema needs real <code>null</code>, fix the source table or post-process the
+          JSON — this converter has no null option.
+        </dd>
+      </div>
+      <div>
+        <dt>A whole column vanished, or values sit under the wrong key</dt>
+        <dd>
+          Check the header line before converting. Headers are used exactly as written, including case and spaces;
+          an empty header cell is named <code>col_1</code>, <code>col_2</code> and so on by position; and if a header
+          name repeats, only the <strong>last</strong> column with that name survives in each object. In header mode,
+          cells beyond the header count are dropped and short rows are padded with <code>""</code>. Rename duplicate
+          headers in the source, then convert again.
+        </dd>
+      </div>
+    </dl>
+
+    <h3 class="cj-subhead">The same table pasted from a spreadsheet</h3>
+    <p>
+      Copied spreadsheet cells separate fields with tabs, not commas. Auto-detect reads the first line and picks Tab,
+      so the comma inside <code>Alice, A.</code> needs no quotes — it is not the delimiter in this paste. The ID
+      still keeps its leading zero as text, and the score at <code>98</code> still becomes a number:
+    </p>
+    <div class="example-pair cj-tsv-pair">
+      <div>
+        <h3>Input — tab-separated paste</h3>
+        <pre>{tsvInput}</pre>
+      </div>
+      <div>
+        <h3>Output — Header row, Type inference on</h3>
+        <pre>{tsvOutput}</pre>
+      </div>
+    </div>
+    <p>
+      If a spreadsheet paste instead arrives as one column, choose <strong>Tab (TSV / Excel)</strong> under
+      Delimiter rather than editing the paste. And when a value genuinely contains the delimiter — a comma in a
+      comma-separated file, a semicolon in a semicolon file — wrap it in double quotes; double an internal quote
+      (<code>"Say ""hi"""</code>) to keep a quote character inside the value.
+    </p>
+    <a class="back-to-tool" href="#tool-start">Back to tool</a>
+  </section>
+
+  {marketing.comparison && (
+    <section class="tool-comparison cj-section" aria-labelledby="settings-shapes-title">
+      <h2 id="settings-shapes-title" tabindex="-1">{marketing.comparison.title}</h2>
+      <p>
+        First row and Type inference are independent switches, so there are three useful shapes — pick by what the
+        JSON consumer expects, then check the first record against the table before downloading.
+      </p>
+      <div class="comparison-scroll" role="region" aria-labelledby="settings-shapes-title" tabindex="0">
+        <table>
+          <caption class="visually-hidden">{marketing.comparison.title}</caption>
+          <thead>
+            <tr>{marketing.comparison.columns.map((label) => <th scope="col">{label || 'Feature'}</th>)}</tr>
+          </thead>
+          <tbody>
+            {marketing.comparison.rows.map(([label, ...cells]) => (
+              <tr><th scope="row">{label}</th>{cells.map((cell) => <td>{cell}</td>)}</tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )}
+
+  {marketing.limitations?.length ? (
+    <section class="tool-limitations cj-section" aria-labelledby="tool-limitations-title">
+      <h2 id="tool-limitations-title" tabindex="-1">{marketing.limitationsHeading ?? 'Limits and requirements'}</h2>
+      <ul class="limit-list">
+        {marketing.limitations.map((limit) => (
+          typeof limit === 'string' ? <li>{limit}</li> : (
+            <li class="limit-row"><strong>{limit.label}</strong><span>{limit.value}</span></li>
+          )
+        ))}
+      </ul>
+    </section>
+  ) : null}
+</ToolLandingGuide>
+
+<style>
+  .cj-section { min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .cj-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .cj-section p { max-inline-size: 74ch; }
+  .cj-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .cj-subhead { font-size: 1.1875rem; }
+
+  .cj-traps { display: grid; gap: 10px; margin: 0; padding-inline-start: 1.25rem; max-inline-size: 80ch; }
+  .cj-traps li::marker { color: var(--primary-pressed, #1c44dc); }
+
+  .cj-steps { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; counter-reset: cjstep; }
+  .cj-steps li {
+    display: grid;
+    gap: 4px;
+    padding-block: 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    counter-increment: cjstep;
+    min-inline-size: 0;
+  }
+  .cj-steps li:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .cj-steps li::before {
+    content: counter(cjstep);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .cj-steps p { margin: 0; }
+
+  .cj-fixes { display: grid; margin: 0; }
+  .cj-fixes > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .cj-fixes > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .cj-fixes dt { font-weight: 600; color: var(--deep-blue, #051c2c); overflow-wrap: anywhere; }
+  .cj-fixes dd { margin: 0; max-inline-size: 78ch; }
+
+  .cj-tsv-pair pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .cj-fixes > div { grid-template-columns: 16rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cj-section * { transition: none; }
+  }
+</style>

@@ -1,0 +1,457 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const resizeHref = localizedPath('/image-tools/resize-image/', locale);
+
+// Every size and dimension below was measured by driving the live
+// /image-tools/compress-image/ tool in Chromium 159.0.8154.6 (Playwright)
+// on macOS 27.2.1 (arm64), 14 Dec 2026, and inspecting the downloads with
+// sharp. The two JPG budget runs download as photo-noise-compress.jpg from
+// the tool; on this page they are saved under distinct example names so the
+// preserved and smaller results are not confused with each other.
+const budgetRuns = [
+  {
+    ceiling: '100,000 bytes',
+    smaller: 'Off',
+    output: 'photo-noise-compress.jpg — 98,863 bytes',
+    dimensions: '800 × 600 px',
+    ending: 'Kept the original dimensions. Lowering quality alone got under the ceiling.',
+  },
+  {
+    ceiling: '1,000 bytes',
+    smaller: 'Off',
+    output: 'No download',
+    dimensions: '800 × 600 px (unchanged)',
+    ending: 'Stopped with an error: “The encoder could not reach this byte ceiling. Increase the ceiling or allow smaller dimensions.”',
+  },
+  {
+    ceiling: '1,000 bytes',
+    smaller: 'On',
+    output: 'photo-noise-compress.jpg — 987 bytes',
+    dimensions: '274 × 206 px',
+    ending: 'Fitted only after three 70% shrink passes: 800 → 560 → 392 → 274 px wide.',
+  },
+] as const;
+---
+
+<ToolLandingGuide
+  {marketing}
+  sections={[
+    { id: 'byte-budget', label: 'Byte budget, measured' },
+    { id: 'jpg-or-webp', label: 'JPG or WebP?' },
+    { id: 'budget-limits', label: 'Limits & failures' },
+  ]}
+>
+  <section class="ci-section" aria-labelledby="byte-budget">
+    <h2 id="byte-budget" tabindex="-1">One photo, one budget field: preserved, shrunk, or refused</h2>
+    <p class="ci-lede">
+      This tool does not promise to hit an arbitrary size. It searches for the highest quality that fits under your
+      <strong>Maximum bytes</strong>, and if even the lowest quality is still over, it either shrinks the dimensions
+      (only when you allow it) or stops with an error and no download. The catches below are the same synthetic
+      photo-noise PNG at three settings — download it and replay them above.
+    </p>
+
+    <div class="ci-trio">
+      <figure class="ci-frame">
+        <div class="ci-stage">
+          <img
+            src="/examples/compress-image/photo-noise.png"
+            width="800"
+            height="600"
+            loading="lazy"
+            decoding="async"
+            alt="Synthetic noisy gradient photo used for the budget measurement, shown at 800 by 600 pixels"
+          />
+        </div>
+        <figcaption>
+          <strong>Source — photo-noise.png · 800 × 600 px · 1,561,924 bytes.</strong>
+          <span>A noisy gradient, so it stays expensive to encode at any quality. That is what makes the 1,000-byte runs below fail first.</span>
+        </figcaption>
+      </figure>
+
+      <figure class="ci-frame ci-frame-out">
+        <div class="ci-stage">
+          <img
+            src="/examples/compress-image/photo-noise-100000.jpg"
+            width="800"
+            height="600"
+            loading="lazy"
+            decoding="async"
+            alt="The same noisy gradient after compression at a 100,000-byte ceiling with smaller dimensions off: still 800 by 600 pixels"
+          />
+        </div>
+        <figcaption>
+          <strong>Budget 100,000, smaller dimensions off — 98,863 bytes · 800 × 600 px.</strong>
+          <span>Quality alone met this ceiling, so the width and height did not move. The download lands 1,137 bytes under the ceiling, not exactly on it.</span>
+        </figcaption>
+      </figure>
+
+      <figure class="ci-frame ci-frame-out">
+        <div class="ci-stage ci-stage-smaller">
+          <img
+            src="/examples/compress-image/photo-noise-1000-smaller.jpg"
+            width="274"
+            height="206"
+            loading="lazy"
+            decoding="async"
+            alt="The same noisy gradient after compression at a 1,000-byte ceiling with smaller dimensions on: a visibly smaller 274 by 206 pixel image"
+          />
+        </div>
+        <figcaption>
+          <strong>Budget 1,000, smaller dimensions on — 987 bytes · 274 × 206 px.</strong>
+          <span>Three 70% passes (800 → 560 → 392 → 274 px wide; height 600 → 420 → 294 → 206 px), re-searching quality after each pass. Detail is gone for good — check the result dimensions before uploading.</span>
+        </figcaption>
+      </figure>
+    </div>
+
+    <p class="ci-downloads">
+      <a href="/examples/compress-image/photo-noise.png" download>Download photo-noise.png (1,561,924 bytes)</a>
+      <a href="/examples/compress-image/photo-noise-100000.jpg" download>Download the 100,000-byte-ceiling JPG (98,863 bytes)</a>
+      <a href="/examples/compress-image/photo-noise-1000-smaller.jpg" download>Download the 1,000-byte-ceiling JPG (987 bytes)</a>
+    </p>
+    <a class="back-to-tool" href="#tool-start">Back to tool</a>
+
+    <div class="ci-scroll" role="region" aria-labelledby="byte-budget" tabindex="0">
+      <table class="ci-table">
+        <caption class="visually-hidden">Compress Image budget runs on photo-noise.png: ceiling, smaller-dimensions setting, downloaded size, dimensions, and ending</caption>
+        <thead>
+          <tr>
+            <th scope="col">Maximum bytes</th>
+            <th scope="col">Allow smaller dimensions</th>
+            <th scope="col">Downloaded output</th>
+            <th scope="col">Dimensions</th>
+            <th scope="col">What happened</th>
+          </tr>
+        </thead>
+        <tbody>
+          {budgetRuns.map((run) => (
+            <tr>
+              <th scope="row">{run.ceiling}</th>
+              <td data-label="Allow smaller dimensions">{run.smaller}</td>
+              <td data-label="Downloaded output">{run.output}</td>
+              <td data-label="Dimensions">{run.dimensions}</td>
+              <td data-label="What happened">{run.ending}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      Read the middle row as the honest limit of the feature: at 1,000 bytes with dimensions locked, the smallest
+      quality the encoder tries (5) is still too big for this picture, so the tool downloads <em>nothing</em> rather
+      than handing you an oversized file. Raising the ceiling, ticking <strong>Allow smaller dimensions</strong>, or
+      switching output format are the three recoveries it offers — and the third row shows the cost of the second one.
+    </p>
+  </section>
+
+  <section class="ci-section" aria-labelledby="jpg-or-webp">
+    <h2 id="jpg-or-webp" tabindex="-1">Transparent picture? JPG paints white behind it; WebP leaves it clear</h2>
+    <p class="ci-lede">
+      Both outputs here are lossy and were run at the same 10,000-byte ceiling with smaller dimensions off, so both
+      keep 480 × 240 px. Only the format differs. The source is a red block on the left with an eight-pixel
+      semi-transparent fringe, then fully transparent on the right.
+    </p>
+
+    <div class="ci-trio">
+      <figure class="ci-frame">
+        <div class="ci-stage ci-stage-checker">
+          <img
+            src="/examples/compress-image/transparent-block.png"
+            width="480"
+            height="240"
+            loading="lazy"
+            decoding="async"
+            alt="Synthetic source with transparency: a solid red block on the left half and a fully transparent right half shown over a checkerboard"
+          />
+        </div>
+        <figcaption>
+          <strong>Source PNG — 480 × 240 px · 3,448 bytes.</strong>
+          <span>The checkerboard marks the transparent right side. It is a page backdrop for viewing, not part of the file.</span>
+        </figcaption>
+      </figure>
+
+      <figure class="ci-frame">
+        <div class="ci-stage">
+          <img
+            src="/examples/compress-image/transparent-block.jpg"
+            width="480"
+            height="240"
+            loading="lazy"
+            decoding="async"
+            alt="The JPG made by this tool from the transparent source: the red block on the left, the right side now solid white"
+          />
+        </div>
+        <figcaption>
+          <strong>JPG at a 10,000-byte ceiling — 2,570 bytes · 480 × 240 px.</strong>
+          <span>Decoded, the transparent side reads 255, 255, 255 — white baked in. The red side still decodes to its source colour, 214, 38, 38.</span>
+        </figcaption>
+      </figure>
+
+      <figure class="ci-frame ci-frame-out">
+        <div class="ci-stage ci-stage-checker">
+          <img
+            src="/examples/compress-image/transparent-block.webp"
+            width="480"
+            height="240"
+            loading="lazy"
+            decoding="async"
+            alt="The WebP made by this tool from the same source: the red block on the left, the right side still transparent over the checkerboard"
+          />
+        </div>
+        <figcaption>
+          <strong>WebP at the same ceiling — 478 bytes · 480 × 240 px.</strong>
+          <span>Decoded, the right side carries alpha 0: still see-through. On this flat graphic the WebP is also the smaller file, but treat that as this image&rsquo;s result, not a rule.</span>
+        </figcaption>
+      </figure>
+    </div>
+
+    <p class="ci-downloads">
+      <a href="/examples/compress-image/transparent-block.png" download>Download transparent-block.png (3,448 bytes)</a>
+      <a href="/examples/compress-image/transparent-block.jpg" download>Download its JPG (2,570 bytes)</a>
+      <a href="/examples/compress-image/transparent-block.webp" download>Download its WebP (478 bytes)</a>
+    </p>
+
+    <ol class="ci-decision">
+      <li>
+        <strong>The destination lists JPG or JPEG only — or rejects .webp?</strong>
+        <span>Choose JPG and accept the white matte shown above. Preview the download, because white baked into a JPG cannot be undone later.</span>
+      </li>
+      <li>
+        <strong>Must the background show through (logo, cut-out, overlay on a coloured page)?</strong>
+        <span>Choose WebP when the destination accepts it. It stays lossy like JPG, but its alpha channel survives, so nothing is painted behind your picture.</span>
+      </li>
+      <li>
+        <strong>Fully opaque photo, and the destination accepts either?</strong>
+        <span>Run both at your ceiling and compare the byte counts the tool shows before downloading. No format wins on every image, and a tight ceiling may only fit one of them.</span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="ci-section" aria-labelledby="budget-limits">
+    <h2 id="budget-limits" tabindex="-1">What the budget changes, what it refuses, and what to check</h2>
+
+    <h3 class="ci-subhead">How the search spends your budget</h3>
+    <dl class="ci-rows">
+      <div>
+        <dt>Maximum bytes</dt>
+        <dd>
+          Any whole number from 1 to 16,777,216; the starting value is 250,000. It is a ceiling in bytes, not a
+          quality setting and not a dimensions field. If a form states its limit in KB, convert first and enter the
+          smaller byte count when you are unsure whether it counts 1 KB as 1,000 or 1,024 bytes.
+        </dd>
+      </div>
+      <div>
+        <dt>Quality first</dt>
+        <dd>
+          With smaller dimensions off, the encoder tries qualities from 5 to 94 at your original width and height and
+          keeps the highest one at or under the ceiling. There is no quality slider to guess — the trade-off is made
+          for you, and it is spent on quality loss before it ever spends pixels.
+        </dd>
+      </div>
+      <div>
+        <dt>Smaller dimensions second</dt>
+        <dd>
+          Tick <strong>Allow smaller dimensions</strong> only if a smaller picture is acceptable for the destination.
+          It is used solely after quality 5 still misses the ceiling: the image is scaled to 70% per pass and the
+          quality search runs again, down to 1 × 1 px if needed. The finished dimensions are printed with the result.
+        </dd>
+      </div>
+      <div>
+        <dt>Replay the catches</dt>
+        <dd>
+          Choose <code>photo-noise.png</code> above, set Maximum bytes to 100000 with JPG and the box unticked, and
+          download — 98,863 bytes at 800 × 600 px in our run. Repeat at 1000 unticked to see the refusal, then tick
+          the box for the 274 × 206 px result. Your byte counts will differ slightly with your image; the sequence
+          of endings is the point.
+        </dd>
+      </div>
+    </dl>
+
+    <h3 class="ci-subhead">When nothing downloads</h3>
+    <dl class="ci-rows ci-rows-failures">
+      <div>
+        <dt>“The encoder could not reach this byte ceiling. Increase the ceiling or allow smaller dimensions.”</dt>
+        <dd>Quality 5 at the current dimensions is still over your ceiling and the box is unticked. Raise Maximum bytes, allow smaller dimensions, or try the other output format.</dd>
+      </div>
+      <div>
+        <dt>“The encoder could not reach this byte ceiling with smaller dimensions. Increase the ceiling or try a different output format.”</dt>
+        <dd>Even shrinking toward 1 × 1 px could not fit. The ceiling is below what this image can be encoded into — raise it, switch format, or first crop empty background or resize with <a href={resizeHref}>Resize Image</a> so there is less picture to encode.</dd>
+      </div>
+      <div>
+        <dt>“Check the image settings and try again.”</dt>
+        <dd>Maximum bytes was blank, not a whole number, or outside 1 to 16,777,216. Enter an integer ceiling and run again; your chosen file stays loaded.</dd>
+      </div>
+    </dl>
+
+    <h3 class="ci-subhead">Accepted files and what the download contains</h3>
+    <dl class="ci-rows">
+      <div>
+        <dt>One input image</dt>
+        <dd>
+          A JPG, PNG, WebP, AVIF, GIF, TIFF, HEIC, BMP, or TGA still up to 16 MiB, at most 4,096 px on either side
+          and 12.5 megapixels. Animated GIF and WebP files (up to 48 frames and 12 million frame pixels) and
+          multi-page TIFFs export their first displayed frame or page; animated PNG, AVIF, and HEIC sequences are
+          rejected instead of silently truncated.
+        </dd>
+      </div>
+      <div>
+        <dt>Download</dt>
+        <dd>
+          A lossy JPG or WebP named from your file (for example <code>photo-noise-compress.jpg</code>), with its exact
+          byte count and pixel dimensions shown before you download. EXIF orientation is applied before encoding, and
+          camera and location metadata are removed from the 8-bit sRGB output.
+        </dd>
+      </div>
+      <div>
+        <dt>On your device</dt>
+        <dd>
+          Decoding, the quality search, and any shrinking run in a browser worker on this device; your source image
+          is not uploaded to be compressed. Only the finished result leaves the device if you explicitly choose to
+          share it privately afterwards.
+        </dd>
+      </div>
+    </dl>
+    <a class="back-to-tool" href="#tool-start">Back to tool</a>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .ci-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .ci-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ci-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ci-subhead {
+    font-size: 1.1875rem;
+    font-weight: 550;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue, #051c2c);
+    margin-block-start: 8px;
+  }
+  .ci-lede, .ci-section p { max-inline-size: 74ch; }
+  .ci-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .ci-section a:hover, .ci-section a:focus-visible { text-decoration-thickness: 2px; }
+  .ci-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- measured trio --- */
+  .ci-trio { display: grid; gap: 16px; min-inline-size: 0; }
+  .ci-frame {
+    display: grid;
+    gap: 12px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 2px solid var(--control-border, #737c87);
+    background: var(--canvas, #fff);
+  }
+  .ci-frame-out { border-block-start-color: var(--primary, #2251ff); }
+  .ci-frame figcaption { display: grid; gap: 4px; font-size: 0.9375rem; line-height: 1.55; }
+  .ci-frame figcaption strong { color: var(--deep-blue, #051c2c); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .ci-stage { border: 1px solid var(--line-strong, #d0d0d0); line-height: 0; background: var(--canvas-soft, #f7f7f7); }
+  .ci-stage img { display: block; inline-size: 100%; block-size: auto; }
+  .ci-stage-smaller { padding: clamp(12px, 4vw, 32px); background: var(--canvas, #fff); }
+  .ci-stage-checker {
+    background: repeating-conic-gradient(var(--hairline-strong, #d0d0d0) 0% 25%, var(--canvas, #fff) 0% 50%) 0 0 / 24px 24px;
+  }
+  .ci-downloads { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
+  .ci-downloads a { font-weight: 550; }
+
+  /* --- budget table --- */
+  .ci-scroll { overflow-x: auto; min-inline-size: 0; }
+  .ci-scroll:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
+  .ci-table { inline-size: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .ci-table caption { text-align: start; font-weight: 600; color: var(--deep-blue, #051c2c); padding-block-end: 10px; }
+  .ci-table :is(th, td) {
+    text-align: start;
+    vertical-align: top;
+    padding: 14px 16px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    line-height: 1.55;
+  }
+  .ci-table thead th { background: var(--hover-gray, #f1f3fd); color: var(--deep-blue, #051c2c); font-weight: 550; }
+  .ci-table tbody th { color: var(--deep-blue, #051c2c); font-weight: 650; white-space: nowrap; }
+  @media (max-width: 767px) {
+    .ci-table .visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .ci-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .ci-table, .ci-table tbody, .ci-table tr, .ci-table td { display: block; inline-size: 100%; }
+    .ci-table tr { padding-block: 8px; border-block-end: 2px solid var(--line-strong, #d0d0d0); }
+    .ci-table tbody th { border-block-end: 0; padding-block-end: 4px; white-space: normal; }
+    .ci-table td { border-block-end: 0; padding-block: 6px 10px; }
+    .ci-table td::before {
+      content: attr(data-label);
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--primary-pressed, #1c44dc);
+      margin-block-end: 2px;
+    }
+  }
+
+  /* --- format decision --- */
+  .ci-decision { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; counter-reset: ci-decision; }
+  .ci-decision li {
+    display: grid;
+    gap: 4px;
+    padding-block: 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    counter-increment: ci-decision;
+    min-inline-size: 0;
+  }
+  .ci-decision li:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ci-decision strong { color: var(--deep-blue, #051c2c); }
+  .ci-decision strong::before {
+    content: counter(ci-decision) '. ';
+    color: var(--primary-pressed, #1c44dc);
+    font-variant-numeric: tabular-nums;
+  }
+  .ci-decision span { max-inline-size: 74ch; }
+
+  /* --- labelled rows --- */
+  .ci-rows { display: grid; margin: 0; }
+  .ci-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ci-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ci-rows dt { font-weight: 600; color: var(--deep-blue, #051c2c); font-variant-numeric: tabular-nums; }
+  .ci-rows dd { margin: 0; max-inline-size: 76ch; }
+  .ci-rows-failures dt { font-size: 1rem; }
+
+  @media (min-width: 640px) {
+    .ci-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .ci-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (min-width: 768px) {
+    .ci-trio { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ci-section * { transition: none; }
+  }
+</style>

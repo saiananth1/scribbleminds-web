@@ -1,0 +1,388 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const resizeHref = localizedPath('/image-tools/resize-image/', locale);
+const compressHref = localizedPath('/image-tools/compress-image/', locale);
+
+// Every dimension and pixel below was measured by driving the live
+// /image-tools/crop-image/ tool in Chromium (Playwright) on macOS (arm64),
+// 14 Dec 2026: the shipped edge-marked.png at Left 20 / Top 20 / Area 50 × 50
+// downloaded as the shipped edge-marked-crop.png, and a 101 × 53 px probe
+// measured the floor/ceil rounding and the 100% boundary behaviour.
+const spotChecks = [
+  ['First kept pixel', 'Output (0, 0)', 'Navy (30, 58, 138)', 'Source (40, 24) — identical. The left and top edges are kept.'],
+  ['Last kept pixel', 'Output (99, 59)', 'Green (22, 101, 52)', 'Source (139, 83) — identical. Kept columns run 40–139, rows 24–83.'],
+  ['Just outside the frame', 'Not in the download', 'Magenta (219, 39, 119)', 'Source (39, 24) and (140, 83) sit one pixel beyond the kept edges.'],
+  ['Transparent hole', 'Output (60, 30)', 'Alpha 0', 'Source (100, 54) is also alpha 0; its neighbour at output (54, 26) keeps the orange (234, 88, 12).'],
+] as const;
+---
+
+<ToolLandingGuide
+  {marketing}
+  sections={[
+    { id: 'frame-and-crop', label: 'Frame & crop, measured' },
+    { id: 'crop-or-resize', label: 'Crop or resize?' },
+    { id: 'limits-and-output', label: 'Limits & output' },
+  ]}
+>
+  <section class="cr-section" aria-labelledby="frame-and-crop">
+    <h2 id="frame-and-crop" tabindex="-1">Mark the frame, keep exactly those pixels</h2>
+    <p class="cr-lede">
+      The synthetic <code>edge-marked.png</code> is built so every edge can be checked by eye: magenta bands sit
+      immediately <em>outside</em> the rectangle to keep, a navy block marks its first kept corner, a green block its
+      last, and a fully transparent hole sits in the orange centre square. Set <strong>Left edge (%)</strong> to 20,
+      <strong> Top edge (%)</strong> to 20, <strong>Area width (%)</strong> to 50 and <strong>Area height (%)</strong>
+      to 50, click <strong>Crop image</strong>, and the download is <code>edge-marked-crop.png</code> at 100 × 60 px —
+      20% of 200 px is column 40, 50% keeps 100 columns, and the same arithmetic on 120 px keeps rows 24–83.
+    </p>
+
+    <div class="cr-pair">
+      <figure class="cr-frame">
+        <div class="cr-stage cr-stage-checker">
+          <img
+            src="/examples/crop-image/edge-marked.png"
+            width="200"
+            height="120"
+            loading="lazy"
+            decoding="async"
+            alt="Synthetic 200 by 120 test image: magenta bands immediately outside a central rectangle, navy and green corner blocks inside it, and an orange square with a transparent hole"
+          />
+          <span class="cr-cropbox" aria-hidden="true"></span>
+        </div>
+        <figcaption>
+          <strong>Source — edge-marked.png · 200 × 120 px · 1,057 bytes.</strong>
+          <span>
+            The dashed blue frame is the crop rectangle at Left 20%, Top 20%, Area 50% × 50% (columns 40–139, rows
+            24–83). The magenta bands are the first pixels <em>outside</em> it. The checkerboard is a page backdrop
+            that shows through the transparent hole; it is not part of the file.
+          </span>
+        </figcaption>
+      </figure>
+
+      <figure class="cr-frame cr-frame-out">
+        <div class="cr-stage cr-stage-checker">
+          <img
+            src="/examples/crop-image/edge-marked-crop.png"
+            width="100"
+            height="60"
+            loading="lazy"
+            decoding="async"
+            alt="The 100 by 60 pixel PNG this tool downloaded from the marked rectangle: navy corner, orange square with a transparent hole showing the checkerboard, and the green corner block"
+          />
+        </div>
+        <figcaption>
+          <strong>Result — edge-marked-crop.png · 100 × 60 px PNG · 176 bytes.</strong>
+          <span>
+            The actual download from the tool above, at its natural 100 × 60 size. The navy block has moved to the
+            corner (output pixel 0, 0), the green block ends at the last pixel (99, 59), and the transparent hole
+            still shows the checkerboard — transparency survived the crop.
+          </span>
+        </figcaption>
+      </figure>
+    </div>
+
+    <p class="cr-downloads">
+      <a href="/examples/crop-image/edge-marked.png" download>Download edge-marked.png (1,057 bytes)</a>
+      <a href="/examples/crop-image/edge-marked-crop.png" download>Download its cropped result (176 bytes)</a>
+    </p>
+    <a class="back-to-tool" href="#tool-start">Back to tool</a>
+
+    <div class="cr-scroll" role="region" aria-labelledby="frame-and-crop" tabindex="0">
+      <table class="cr-table">
+        <caption class="visually-hidden">Pixel spot-checks comparing edge-marked.png with the PNG Crop Image downloaded from it</caption>
+        <thead>
+          <tr>
+            <th scope="col">Spot-check</th>
+            <th scope="col">In the download</th>
+            <th scope="col">Colour</th>
+            <th scope="col">In the source</th>
+          </tr>
+        </thead>
+        <tbody>
+          {spotChecks.map(([check, place, colour, source]) => (
+            <tr>
+              <th scope="row">{check}</th>
+              <td data-label="In the download">{place}</td>
+              <td data-label="Colour">{colour}</td>
+              <td data-label="In the source">{source}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      Replay it above: choose <code>edge-marked.png</code>, set the four percentages as in the first paragraph, and
+      click <strong>Crop image</strong> — the result block shows “100 × 60 px” before you download. The fields start
+      at Left 0, Top 0, Area width 50 and Area height 50, so in this example only the two edges need changing.
+      Clicking the preview instead centres the frame on the click (a click at 60% across and down sets Left and Top
+      to 35 at the starting Area size), clamped so the frame stays inside the image.
+    </p>
+
+    <h3 class="cr-subhead">Odd sizes: left and top round down, right and bottom round up</h3>
+    <p>
+      Percentages rarely land on whole pixels. In a measured probe on a 101 × 53 px image with Left 10, Top 10 and
+      Area 33% × 33%, the download kept <strong>34 × 18 px</strong> — not the 33 × 17 px a naive percentage suggests.
+      The left edge is floored (10% of 101 = 10.1 → column 10) and the right edge is ceiled (43% of 101 = 43.43 →
+      column 44), so 44 − 10 = 34 columns; vertically, floor(5.3) = 5 to ceil(22.79) = 23 gives 18 rows. Output
+      pixel (0, 0) matched source (10, 5) and the last pixel matched source (43, 22), so nothing is resampled — the
+      extra pixel is a rounding choice at the far edges. Practical consequence: percentage fields cannot promise an
+      exact pixel count on odd-sized originals. If a destination demands an exact width or height, crop for the
+      framing first and then set the pixels with <a href={resizeHref}>Resize Image</a>.
+    </p>
+  </section>
+
+  <section class="cr-section" aria-labelledby="crop-or-resize">
+    <h2 id="crop-or-resize" tabindex="-1">Crop to change the framing; resize to change the pixel count</h2>
+    <p class="cr-lede">
+      Cropping and resizing fix different problems. Crop <em>removes</em> pixels at the edges and keeps the rest
+      untouched; resize <em>resamples the whole picture</em> to new dimensions. Pick by what is wrong with the image:
+    </p>
+
+    <div class="cr-scroll" role="region" aria-labelledby="crop-or-resize" tabindex="0">
+      <table class="cr-table">
+        <caption class="visually-hidden">Crop Image versus Resize Image: what each changes, what happens to pixels and proportions, and how they combine</caption>
+        <thead>
+          <tr>
+            <th scope="col">Question</th>
+            <th scope="col">Crop Image</th>
+            <th scope="col">Resize Image</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">When it is the right tool</th>
+            <td data-label="Crop Image">The picture contains too much around the subject — sky, desk, margins — or the shape is wrong and trimming edges fixes it.</td>
+            <td data-label="Resize Image">The framing is right but the pixel dimensions are wrong for the destination, smaller or larger.</td>
+          </tr>
+          <tr>
+            <th scope="row">What happens to kept pixels</th>
+            <td data-label="Crop Image">Nothing. Every kept pixel is an original pixel, copied exactly — as the navy and green corners above show.</td>
+            <td data-label="Resize Image">New pixels are estimated from the originals, so a large reduction discards detail and an enlargement cannot invent it.</td>
+          </tr>
+          <tr>
+            <th scope="row">Shape (aspect ratio)</th>
+            <td data-label="Crop Image">Changes by trimming unequal amounts — 50% × 50% of a 3:2 photo above stays 3:2, but 50% × 100% would make a tall slice.</td>
+            <td data-label="Resize Image">“Fit within dimensions” keeps the shape and cannot fill a new shape; it never adds or removes edges.</td>
+          </tr>
+          <tr>
+            <th scope="row">Exact pixel request</th>
+            <td data-label="Crop Image">Only on sizes where the percentages land exactly; rounding can differ by a pixel, as the 101 px probe shows.</td>
+            <td data-label="Resize Image">Set Width (px), Height (px) or Scale (%) directly for the requested count.</td>
+          </tr>
+          <tr>
+            <th scope="row">Both shape and size needed</th>
+            <td data-label="Crop Image" colspan="2">
+              Crop first to the intended shape, then open the cropped PNG in <a href={resizeHref}>Resize Image</a>
+              and set the final pixels. Cropping afterwards to hit a pixel count would fight the rounding above.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <ol class="cr-decision">
+      <li>
+        <strong>Is unwanted content or empty margin the problem?</strong>
+        <span>
+          Crop. Removing the edges also reduces the pixel count, but that is a side effect — a 90% crop of a 4,000 px
+          photo is still 3,600 px wide and may still need resizing for the destination.
+        </span>
+      </li>
+      <li>
+        <strong>Does the destination state a maximum or exact width and height?</strong>
+        <span>
+          Resize. State the limit in <a href={resizeHref}>Resize Image</a> (“Fit within dimensions” for a maximum,
+          an exact side for a required count) instead of backing into pixels with percentages.
+        </span>
+      </li>
+      <li>
+        <strong>Is the limit a file size in KB or bytes?</strong>
+        <span>
+          Neither tool promises bytes. Crop or resize for framing and dimensions first, then fit under the byte
+          ceiling with <a href={compressHref}>Compress Image</a>.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="cr-section" aria-labelledby="limits-and-output">
+    <h2 id="limits-and-output" tabindex="-1">Limits, boundaries, and what the download contains</h2>
+
+    <dl class="cr-rows">
+      <div>
+        <dt>Four percentage fields</dt>
+        <dd>
+          <strong>Left edge (%)</strong> and <strong>Top edge (%)</strong> run from 0 to 99 and start at 0;
+          <strong> Area width (%)</strong> and <strong>Area height (%)</strong> run from 1 to 100 and start at 50.
+          Each pair must stay inside the image: Left + Area width and Top + Area height can equal 100 exactly, but
+          past 100 the frame outline hides and <strong>Crop image</strong> stops with “The selected area must fit
+          within the image. Update its position and size.” — no download is produced until the numbers fit.
+        </dd>
+      </div>
+      <div>
+        <dt>One starting image</dt>
+        <dd>
+          A JPG, PNG, WebP, AVIF, GIF, TIFF, HEIC, BMP, or TGA still up to 16 MiB, at most 4,096 px on either side
+          and 12.5 megapixels. Animated GIF and WebP files (up to 48 frames and 12 million frame pixels) crop their
+          first displayed frame, and a multi-page TIFF crops its first page; choose 8-bit RGB TIFFs.
+        </dd>
+      </div>
+      <div>
+        <dt>Download</dt>
+        <dd>
+          Always a PNG named from your file with a <code>-crop</code> suffix (<code>edge-marked-crop.png</code> above),
+          showing its exact width × height before you download. Kept pixels are copied without resampling, transparent
+          areas stay transparent, EXIF orientation is applied before the preview, and embedded camera or location
+          metadata is removed from the sRGB output.
+        </dd>
+      </div>
+      <div>
+        <dt>On your device</dt>
+        <dd>
+          The preview and the crop run in your browser; your picture is not uploaded to be cropped. Files leave your
+          device only if you explicitly choose to share the finished result privately afterwards.
+        </dd>
+      </div>
+    </dl>
+    <a class="back-to-tool" href="#tool-start">Back to tool</a>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .cr-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .cr-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .cr-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .cr-subhead {
+    font-size: 1.1875rem;
+    font-weight: 550;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue, #051c2c);
+    margin-block-start: 8px;
+  }
+  .cr-lede, .cr-section p { max-inline-size: 74ch; }
+  .cr-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .cr-section a:hover, .cr-section a:focus-visible { text-decoration-thickness: 2px; }
+  .cr-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- measured frame + result --- */
+  .cr-pair { display: grid; gap: 16px; min-inline-size: 0; }
+  .cr-frame {
+    display: grid;
+    gap: 12px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 2px solid var(--control-border, #737c87);
+    background: var(--canvas, #fff);
+  }
+  .cr-frame-out { border-block-start-color: var(--primary, #2251ff); }
+  .cr-frame figcaption { display: grid; gap: 4px; font-size: 0.9375rem; line-height: 1.55; }
+  .cr-frame figcaption strong { color: var(--deep-blue, #051c2c); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .cr-stage {
+    position: relative;
+    border: 1px solid var(--line-strong, #d0d0d0);
+    line-height: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .cr-stage-checker {
+    background: repeating-conic-gradient(var(--hairline-strong, #d0d0d0) 0% 25%, var(--canvas, #fff) 0% 50%) 0 0 / 24px 24px;
+  }
+  .cr-stage img {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    image-rendering: pixelated;
+  }
+  .cr-cropbox {
+    position: absolute;
+    inset-inline-start: 20%;
+    inset-block-start: 20%;
+    inline-size: 50%;
+    block-size: 50%;
+    border: 2px dashed var(--primary-pressed, #1c44dc);
+    box-sizing: border-box;
+  }
+  .cr-downloads { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
+  .cr-downloads a { font-weight: 550; }
+
+  /* --- tables --- */
+  .cr-scroll { overflow-x: auto; min-inline-size: 0; }
+  .cr-scroll:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
+  .cr-table { inline-size: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .cr-table caption { text-align: start; font-weight: 600; color: var(--deep-blue, #051c2c); padding-block-end: 10px; }
+  .cr-table :is(th, td) {
+    text-align: start;
+    vertical-align: top;
+    padding: 14px 16px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    line-height: 1.55;
+  }
+  .cr-table thead th { background: var(--hover-gray, #f1f3fd); color: var(--deep-blue, #051c2c); font-weight: 550; }
+  .cr-table tbody th { color: var(--deep-blue, #051c2c); font-weight: 650; }
+
+  /* --- decision list --- */
+  .cr-decision { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; counter-reset: cr-decision; }
+  .cr-decision li {
+    display: grid;
+    gap: 4px;
+    padding-block: 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    counter-increment: cr-decision;
+    min-inline-size: 0;
+  }
+  .cr-decision li:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .cr-decision strong { color: var(--deep-blue, #051c2c); }
+  .cr-decision strong::before {
+    content: counter(cr-decision) '. ';
+    color: var(--primary-pressed, #1c44dc);
+    font-variant-numeric: tabular-nums;
+  }
+  .cr-decision span { max-inline-size: 74ch; }
+
+  /* --- labelled rows --- */
+  .cr-rows { display: grid; margin: 0; }
+  .cr-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .cr-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .cr-rows dt { font-weight: 600; color: var(--deep-blue, #051c2c); font-variant-numeric: tabular-nums; }
+  .cr-rows dd { margin: 0; max-inline-size: 76ch; }
+
+  @media (min-width: 640px) {
+    .cr-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (min-width: 768px) {
+    .cr-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cr-section * { transition: none; }
+  }
+</style>

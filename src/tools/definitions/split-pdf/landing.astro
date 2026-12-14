@@ -1,0 +1,320 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+const example = marketing.example;
+
+// Every grouping below is what processor.ts + browser-workflow.ts produce
+// for the same source: meeting-notes.pdf, six pages numbered 1–6 in order.
+const routes = [
+  {
+    name: 'Every page',
+    enter: 'Split by: Every page. Nothing else to type.',
+    files: [
+      ['meeting-notes-page-1.pdf', 'Page 1'],
+      ['meeting-notes-page-2.pdf', 'Page 2'],
+      ['meeting-notes-page-3.pdf', 'Page 3'],
+      ['meeting-notes-page-4.pdf', 'Page 4'],
+      ['meeting-notes-page-5.pdf', 'Page 5'],
+      ['meeting-notes-page-6.pdf', 'Page 6'],
+    ],
+    groups: [[1], [2], [3], [4], [5], [6]],
+  },
+  {
+    name: 'Every N pages',
+    enter: 'Split by: Every N pages, Pages per file: 2.',
+    files: [
+      ['meeting-notes-part-1.pdf', 'Pages 1–2'],
+      ['meeting-notes-part-2.pdf', 'Pages 3–4'],
+      ['meeting-notes-part-3.pdf', 'Pages 5–6'],
+    ],
+    groups: [[1, 2], [3, 4], [5, 6]],
+  },
+  {
+    name: 'Custom ranges',
+    enter: 'Split by: Custom ranges, then type 1, 3–4; 6.',
+    files: [
+      ['meeting-notes-part-1.pdf', 'Pages 1, 3–4'],
+      ['meeting-notes-part-2.pdf', 'Page 6'],
+    ],
+    groups: [[1, 3, 4], [6]],
+    omitted: 'Pages 2 and 5 are in neither output.',
+  },
+  {
+    name: 'Visual breaks',
+    enter: 'Press Break after page 2 and Break after page 4 beside the previews.',
+    files: [
+      ['meeting-notes-part-1.pdf', 'Pages 1–2'],
+      ['meeting-notes-part-2.pdf', 'Pages 3–4'],
+      ['meeting-notes-part-3.pdf', 'Pages 5–6'],
+    ],
+    groups: [[1, 2], [3, 4], [5, 6]],
+    note: 'On this file it lands on the same parts as Every N pages: 2, but the breaks are chosen by eye. Pressing a break switches Split by to Custom ranges and fills the field with 1–2; 3–4; 5–6 — visual breaks are a shortcut into custom ranges, not a fourth export mode.',
+  },
+];
+---
+
+<ToolLandingGuide
+  {marketing}
+  sections={[
+    { id: 'route-six-pages', label: 'Six-page routing' },
+    { id: 'verified-twelve', label: 'Verified example' },
+    { id: 'names-and-order', label: 'Names & order' },
+    { id: 'selection-vs-original', label: 'Selection vs original' },
+    { id: 'limits-and-errors', label: 'Limits & errors' },
+    { id: 'split-steps', label: 'Steps' },
+  ]}
+>
+  <section aria-labelledby="route-six-pages">
+    <h2 id="route-six-pages" tabindex="-1">Route the same six pages four ways</h2>
+    <p>
+      One source file throughout: <strong>meeting-notes.pdf</strong>, six pages in order 1–6.
+      Count from the first page of the PDF, cover sheet included, even if the printed page
+      numbers start later. Pick the row whose input you can describe before you open the file:
+      a count, a number, typed groups, or breaks you can see.
+    </p>
+    <div class="source-strip" aria-label="Source pages in order: 1, 2, 3, 4, 5, 6">
+      {[1, 2, 3, 4, 5, 6].map((page) => (
+        <span class="page-chip" aria-hidden="true">{page}</span>
+      ))}
+    </div>
+    <div class="route-scroll">
+      <table class="route-table">
+        <caption>What to enter, and the files that come back, for meeting-notes.pdf</caption>
+        <thead>
+          <tr><th scope="col">Route</th><th scope="col">What you enter or press</th><th scope="col">Files you get, in order</th></tr>
+        </thead>
+        <tbody>
+          {routes.map((route) => (
+            <tr>
+              <th scope="row">{route.name}</th>
+              <td data-label="What you enter or press">
+                {route.enter}
+                <span class="route-groups" aria-label={`Page groups: ${route.groups.map((g) => g.join(', ')).join('; ')}`}>
+                  {route.groups.map((group, gi) => (
+                    <span class="group-unit">
+                      {gi > 0 && <span class="group-cut" aria-hidden="true">✂</span>}
+                      <span class="group-pages">{group.map((p) => <span class="page-chip small" aria-hidden="true">{p}</span>)}</span>
+                    </span>
+                  ))}
+                </span>
+                {'omitted' in route && route.omitted && <span class="route-note">{route.omitted}</span>}
+                {'note' in route && route.note && <span class="route-note">{route.note}</span>}
+              </td>
+              <td data-label="Files you get, in order">
+                <ol class="file-list">
+                  {route.files.map(([name, pages]) => (
+                    <li><strong>{name}</strong> <span>· {pages}</span></li>
+                  ))}
+                </ol>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Read the punctuation in Custom ranges literally: a <strong>comma</strong> keeps pages in the
+      same file, a <strong>semicolon</strong> starts the next file, and a dash covers the pages
+      between its ends. So <code>1, 3–4; 6</code> is two files, not four — page 1 is grouped
+      with 3–4 because the comma binds it there.
+    </p>
+  </section>
+
+  {example && (
+    <section class="tool-example" aria-labelledby="verified-twelve">
+      <h2 id="verified-twelve" tabindex="-1">{example.title}</h2>
+      <div class="example-pair">
+        <div>
+          <h3>Input</h3>
+          <pre>{example.input}</pre>
+        </div>
+        <div>
+          <h3>Output</h3>
+          <pre>{example.output}</pre>
+        </div>
+      </div>
+      {example.note && <p>{example.note}</p>}
+      <a class="back-to-tool" href="#tool-start">Back to tool</a>
+    </section>
+  )}
+
+  <section aria-labelledby="names-and-order">
+    <h2 id="names-and-order" tabindex="-1">The filenames tell you which pages are inside</h2>
+    <dl class="name-list">
+      <div>
+        <dt>Every page</dt>
+        <dd><code>&lt;name&gt;-page-&lt;page number&gt;.pdf</code> — for meeting-notes.pdf that is
+          <code>meeting-notes-page-1.pdf</code> through <code>meeting-notes-page-6.pdf</code>, in page order.</dd>
+      </div>
+      <div>
+        <dt>Every N pages, Custom ranges, Visual breaks</dt>
+        <dd><code>&lt;name&gt;-part-&lt;group number&gt;.pdf</code> — <code>meeting-notes-part-1.pdf</code>,
+          <code>part-2</code>, and so on, numbered in the order the groups are formed or typed.</dd>
+      </div>
+      <div>
+        <dt>On each result row</dt>
+        <dd>A note such as “Pages 1, 3–4 · 3 pages” or “Page 6 · 1 page” states the group before you download it.</dd>
+      </div>
+      <div>
+        <dt>Download all (.zip)</dt>
+        <dd>Appears when a run makes more than one file. The bundle is
+          <code>meeting-notes-split.zip</code> and holds the same PDFs under the same names, in the same order.</dd>
+      </div>
+    </dl>
+    <p>
+      There is no rename box: the original filename&rsquo;s stem is reused, so rename the downloads
+      yourself if a recipient needs chapter titles instead of part numbers.
+    </p>
+  </section>
+
+  <section aria-labelledby="selection-vs-original">
+    <h2 id="selection-vs-original" tabindex="-1">Choosing pages is not deleting them from the original</h2>
+    <div class="keep-grid">
+      <div>
+        <h3>What a split writes</h3>
+        <p>
+          New PDFs, each holding copies of the pages in one group. Pages left out of a custom
+          group — 2 and 5 in the six-page example above — are simply absent from that output.
+        </p>
+      </div>
+      <div>
+        <h3>What it does not touch</h3>
+        <p>
+          The file you chose is not edited, trimmed, or replaced by splitting. Your original
+          <code>meeting-notes.pdf</code> still has all six pages afterwards; keep it if you may
+          need a different grouping later. Splitting and downloading run on your device — a
+          private share link is a separate, optional step that uploads only the one output you pick.
+        </p>
+      </div>
+    </div>
+    <p>
+      Outputs are rebuilt page by page, so document-level features such as bookmarks, interactive
+      forms, and digital signatures may not carry over — open a downloaded part before sending it.
+      If one combined file of picked pages is all you need, <a href="/pdf-tools/extract-pdf-pages/">Extract PDF Pages</a>
+      ticks pages visually and saves them together (or one file per page). If you need a single file
+      with pages removed from it, that is <a href="/pdf-tools/delete-pdf-pages/">Delete PDF Pages</a>, not a split.
+    </p>
+  </section>
+
+  <section aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits that stop a run, and the wording they produce</h2>
+    <dl class="name-list">
+      <div>
+        <dt>Input</dt>
+        <dd>One unlocked PDF, up to 20 MB and 100 pages. A password-protected file needs an unlocked
+          copy first — use <a href="/pdf-tools/unlock-pdf/">Unlock PDF</a> with the password you know.</dd>
+      </div>
+      <div>
+        <dt>Per run</dt>
+        <dd>Up to 30 output PDFs and 80 MB of downloads. Every page on a 40-page PDF therefore fails
+          the count before it starts; make larger groups with Every N pages or Custom ranges.</dd>
+      </div>
+      <div>
+        <dt>Visual breaks</dt>
+        <dd>Break after page buttons appear only for PDFs of 2–30 pages. Over 30 pages the note reads
+          “This PDF has more than 30 previewed pages — type custom ranges instead.”</dd>
+      </div>
+      <div>
+        <dt>Custom ranges</dt>
+        <dd>Numbers from 1 to the last page, ranges written in ascending order, commas within a group,
+          semicolons between groups, up to 600 characters. Anything else is marked invalid with
+          “Use page numbers from 1 to &lt;last page&gt; and ascending ranges, such as 1 or 2–4.”</dd>
+      </div>
+      <div>
+        <dt>Pages per file</dt>
+        <dd>A whole number of 1 or more. Below that the preview shows
+          “Enter pages per file as a whole number of 1 or more.”</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section aria-labelledby="split-steps">
+    <h2 id="split-steps" tabindex="-1">Check the Outputs line, then split</h2>
+    <ol class="howto-steps">
+      <li>
+        <span class="step-num" aria-hidden="true">1</span>
+        <span>Choose one unlocked PDF with <strong>Choose PDF</strong> — up to 20 MB and 100 pages.</span>
+      </li>
+      <li>
+        <span class="step-num" aria-hidden="true">2</span>
+        <span>Set <strong>Split by</strong>. <strong>Pages per file</strong> appears only for Every N pages and
+          <strong>Page ranges</strong> only for Custom ranges; visual break buttons appear under the page previews on 2–30 page files.</span>
+      </li>
+      <li>
+        <span class="step-num" aria-hidden="true">3</span>
+        <span>Read the <strong>Outputs</strong> preview. It lists the first six groups with their pages
+          (for example “File 1: Pages 1, 3–4 · 3 pages”) and says how many more follow, so a typing
+          error is visible before anything is written.</span>
+      </li>
+      <li>
+        <span class="step-num" aria-hidden="true">4</span>
+        <span>Select <strong>Split PDF</strong>, then take each part with its <strong>Download PDF</strong> button
+          or every part at once with <strong>Download all (.zip)</strong>. Open one part and check its first and last pages.</span>
+      </li>
+    </ol>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  section p { max-inline-size: 68ch; }
+  section a { color: var(--primary-pressed, #1c44dc); font-weight: 550; }
+  code { font-size: 0.9em; overflow-wrap: anywhere; }
+
+  .source-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 16px 20px; }
+  .page-chip {
+    display: inline-grid; place-items: center;
+    min-inline-size: 36px; block-size: 36px; padding-inline: 6px;
+    border: 1px solid var(--line-strong, #d0d0d0); background: var(--canvas, #fff);
+    color: var(--deep-blue, #051c2c); font-weight: 650; font-variant-numeric: tabular-nums;
+  }
+  .page-chip.small { min-inline-size: 26px; block-size: 26px; font-size: 0.8125rem; font-weight: 600; }
+
+  .route-scroll { min-inline-size: 0; margin-block-start: 4px; }
+  .route-table { inline-size: 100%; border-collapse: collapse; table-layout: fixed; }
+  .route-table thead th:nth-child(1) { inline-size: 16%; }
+  .route-table thead th:nth-child(2) { inline-size: 42%; }
+  .route-table thead th:nth-child(3) { inline-size: 42%; }
+  .route-table caption { text-align: start; font-weight: 600; color: var(--deep-blue, #051c2c); padding-block-end: 10px; }
+  .route-table :is(th, td) { text-align: start; vertical-align: top; padding: 14px 16px; border-block-end: 1px solid var(--line, #e6e6e6); }
+  .route-table thead th { background: var(--hover, #f1f3fd); color: var(--deep-blue, #051c2c); }
+  .route-table tbody th { color: var(--deep-blue, #051c2c); font-weight: 650; }
+  .route-groups { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-block-start: 10px; }
+  .group-unit { display: inline-flex; align-items: center; gap: 6px; }
+  .group-pages { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+  .group-cut { color: var(--primary-pressed, #1c44dc); font-size: 0.8125rem; }
+  .route-note { display: block; margin-block-start: 8px; font-size: 0.9375rem; }
+  .file-list { display: grid; gap: 4px; margin: 0; padding-inline-start: 20px; }
+  .file-list strong { font-weight: 600; overflow-wrap: anywhere; }
+
+  @media (max-width: 767px) {
+    .route-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .route-table, .route-table tbody, .route-table tr, .route-table td { display: block; inline-size: 100%; }
+    .route-table tr { padding-block: 8px; border-block-end: 2px solid var(--line-strong, #d0d0d0); }
+    .route-table tbody th { border-block-end: 0; padding-block-end: 4px; inline-size: auto; }
+    .route-table td { border-block-end: 0; padding-block: 6px 10px; }
+    .route-table td::before {
+      content: attr(data-label); display: block;
+      font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+      color: var(--primary-pressed, #1c44dc); margin-block-end: 4px;
+    }
+  }
+
+  .name-list { display: grid; margin: 0; }
+  .name-list > div { display: grid; gap: 4px 20px; padding-block: 14px; border-block-start: 1px solid var(--line, #e6e6e6); }
+  .name-list > div:first-child { border-block-start: 0; padding-block-start: 0; }
+  .name-list dt { color: var(--deep-blue, #051c2c); font-weight: 550; }
+  .name-list dd { margin: 0; max-inline-size: 68ch; }
+  @media (min-width: 640px) { .name-list > div { grid-template-columns: 11rem minmax(0, 1fr); } }
+
+  .keep-grid { display: grid; gap: 20px; margin-block-end: 16px; }
+  @media (min-width: 768px) { .keep-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; } }
+</style>
