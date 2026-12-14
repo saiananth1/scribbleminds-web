@@ -22,6 +22,7 @@ const inputFor = (name: string): OfficeInput | undefined => {
 };
 
 const zipMagic = [0x50, 0x4b, 0x03, 0x04];
+const oleMagic = [0xd0, 0xcf, 0x11, 0xe0]; // legacy .doc (OLE compound file) signature
 const rtfMagic = [0x7b, 0x5c, 0x72, 0x74, 0x66]; // "{\rtf"
 
 /** Map a filename to the conversion engine's input format, if supported.
@@ -40,6 +41,9 @@ function hasExpectedMagic(input: OfficeInput, bytes: Uint8Array): boolean {
     if (!rtfMagic.every((byte, index) => bytes[index] === byte)) return false;
     // Reject digit-substitution lookalikes such as "{rtX" early.
     return bytes.length > rtfMagic.length;
+  }
+  if (input === 'doc') {
+    return bytes.length >= 4 && oleMagic.every((byte, index) => bytes[index] === byte);
   }
   return bytes.length >= 4 && zipMagic.every((byte, index) => bytes[index] === byte);
 }

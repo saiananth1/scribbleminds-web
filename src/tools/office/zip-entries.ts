@@ -49,22 +49,33 @@ async function inflate(raw: Uint8Array, expected: number, label: string): Promis
     throw new ZipReadError('invalid', `“${label}” uses compression this browser cannot read.`);
   }
   const writer = stream.writable.getWriter();
-  await writer.write(raw as unknown as Uint8Array<ArrayBuffer>);
-  await writer.close().catch(() => {});
   const reader = stream.readable.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    // Enforce the cap on ACTUAL inflated bytes too: declared sizes can lie.
-    if (total > Math.min(expected > 0 ? expected : zipEntryBytes, zipEntryBytes)) {
-      await reader.cancel().catch(() => {});
-      throw new ZipReadError('too-large', `“${label}” inflates past the 10 MB per-file limit.`);
+  // Read concurrently with writing: Chromium's DecompressionStream can
+  // deadlock (writer.write never settles) if the readable side is not being
+  // drained while the compressed bytes are written.
+  const reading = (async () => {
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      // Enforce the cap on ACTUAL inflated bytes too: declared sizes can lie.
+      if (total > Math.min(expected > 0 ? expected : zipEntryBytes, zipEntryBytes)) {
+        await reader.cancel().catch(() => {});
+        throw new ZipReadError('too-large', `“${label}” inflates past the 10 MB per-file limit.`);
+      }
+      chunks.push(value);
     }
-    chunks.push(value);
+    return { chunks, total };
+  })();
+  try {
+    await writer.write(raw as unknown as Uint8Array<ArrayBuffer>);
+    await writer.close().catch(() => {});
+  } catch {
+    // A failed write surfaces through the read side (done or rejection).
   }
+  const { chunks, total } = await reading;
   const out = new Uint8Array(total);
   let at = 0;
   for (const chunk of chunks) {
