@@ -1,5 +1,14 @@
 import { expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
+// Installed Playwright types lag the runtime option; timers must keep
+// advancing or the workbench stage never opens.
+async function installFrozenClock(page: Page, time: string) {
+  await (page.clock.install as (options: { time: Date; shouldAdvanceTime: boolean }) => Promise<void>)({
+    time: new Date(time),
+    shouldAdvanceTime: true,
+  });
+}
+
 
 // The calculator has no reference-date field: it always counts up to the current
 // date (UTC components, src/tools/suite/calc-suite.ts age-calculator branch).
@@ -79,7 +88,7 @@ test('age-calculator landing presents the guide without example downloads or tru
 });
 
 test('age-calculator replay with today frozen at 2026-05-20: 1990-03-15 is 36y 2m 5d', async ({ page }) => {
-  await page.clock.install({ shouldAdvanceTime: true, time: new Date('2026-05-20T12:00:00Z') });
+  await installFrozenClock(page, '2026-05-20T12:00:00Z');
   await page.goto(ROUTE);
   await calculateFromLanding(page, '1990-03-15');
   await expect(page.locator('[data-wb-meta]')).toHaveText('36 years, 2 months, 5 days');
@@ -92,7 +101,7 @@ test('age-calculator replay with today frozen at 2026-05-20: 1990-03-15 is 36y 2
 });
 
 test('age-calculator replay with today frozen at 2026-03-10: birthday not yet reached borrows a month', async ({ page }) => {
-  await page.clock.install({ shouldAdvanceTime: true, time: new Date('2026-03-10T12:00:00Z') });
+  await installFrozenClock(page, '2026-03-10T12:00:00Z');
   await page.goto(ROUTE);
   await calculateFromLanding(page, '2006-11-15');
   await expect(page.locator('[data-wb-meta]')).toHaveText('19 years, 3 months, 23 days');
@@ -105,7 +114,7 @@ test('age-calculator replay with today frozen at 2026-03-10: birthday not yet re
 });
 
 test('age-calculator replay with today frozen in a non-leap year: 2000-02-29 completes a year on 1 March', async ({ page }) => {
-  await page.clock.install({ shouldAdvanceTime: true, time: new Date('2026-03-01T12:00:00Z') });
+  await installFrozenClock(page, '2026-03-01T12:00:00Z');
   await page.goto(ROUTE);
   await calculateFromLanding(page, '2000-02-29');
   await expect(page.locator('[data-wb-meta]')).toHaveText('26 years, 0 months, 0 days');
@@ -137,7 +146,7 @@ test('age-calculator refuses an empty birth date with the published message', as
 });
 
 test('age-calculator defines no future-date refusal: a birth date one day ahead yields negative years', async ({ page }) => {
-  await page.clock.install({ shouldAdvanceTime: true, time: new Date('2026-05-20T12:00:00Z') });
+  await installFrozenClock(page, '2026-05-20T12:00:00Z');
   await page.goto(ROUTE);
   await calculateFromLanding(page, '2026-05-21');
   await expect(page.locator('[data-wb-meta]')).toHaveText('-1 years, 11 months, 29 days');

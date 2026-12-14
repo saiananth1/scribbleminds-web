@@ -1,0 +1,300 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const sections = [
+  { id: 'label-position', label: 'Label position' },
+  { id: 'header-steps', label: 'Steps' },
+  { id: 'literal-text', label: 'Literal text' },
+  { id: 'collision-check', label: 'Collision check' },
+  { id: 'if-it-fails', label: 'Failures' },
+];
+const unlockHref = localizedPath('/pdf-tools/unlock-pdf/', locale);
+const numberHref = localizedPath('/pdf-tools/number-pdf-pages/', locale);
+---
+
+<ToolLandingGuide {marketing} {sections} singleColumn>
+
+  <section class="hf-section" aria-labelledby="label-position">
+    <h2 id="label-position" tabindex="-1">One label, top left, on every page</h2>
+    <p class="hf-lede">
+      Despite the name, this tool draws a single header line. It does not add a footer line, and it
+      does not add page numbers. The <strong>Header label</strong> text is stamped at the top left of
+      every page — 48 pt from the left edge, baseline 28 pt below the top edge — in 10 pt bold
+      Helvetica, grey on top of whatever the page already shows there.
+    </p>
+    <dl class="hf-rows">
+      <div>
+        <dt>Worked example</dt>
+        <dd>
+          A 3-page Letter PDF (612 × 792 pt, 1,527 bytes) stamped with the default label
+          <code>CONFIDENTIAL</code> produced a 2,313-byte <code>agreement-header-footer.pdf</code>.
+          The label read back at x = 48 pt, y = 764 pt on all three pages, and the result line read
+          “Stamped 3 page(s).” A longer label such as
+          <code>ACME Legal - Confidential Draft 2026</code> took the same spot and ran to about
+          x = 224 pt.
+        </dd>
+      </div>
+      <div>
+        <dt>Page numbers</dt>
+        <dd>
+          No numbers are added: page 1 and page 3 receive the identical label. For numbered pages,
+          use <a href={numberHref}>Number PDF Pages</a> instead, which picks the position and margin.
+        </dd>
+      </div>
+      <div>
+        <dt>First page and cover pages</dt>
+        <dd>
+          Every page receives the label, including the first. There is no skip-first-page or
+          page-range control, so a cover page gets the same top-left line as the rest.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="hf-section" aria-labelledby="header-steps">
+    <h2 id="header-steps" tabindex="-1">{marketing.howToHeading}</h2>
+    <ol class="hf-steps">
+      <li>
+        <h3>Choose PDF</h3>
+        <p>
+          Under <strong>Choose PDF</strong>, select <strong>Choose file</strong> or drop one PDF into
+          the drop zone. The selected filename and size appear under the picker.
+        </p>
+      </li>
+      <li>
+        <h3>Set the Header label</h3>
+        <p>
+          Type the line in <strong>Header label</strong>. It starts filled with
+          <code>CONFIDENTIAL</code> and accepts up to 64 characters. Keep it short: the stamp never
+          shrinks or wraps (see below).
+        </p>
+      </li>
+      <li>
+        <h3>Add Header/Footer, then download</h3>
+        <p>
+          Select <strong>Add Header/Footer</strong>. The result line reads “Stamped N page(s).” and a
+          download link offers your filename with <code>-header-footer.pdf</code> appended. Check the
+          top-left corner of a page in the downloaded file.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="hf-section" aria-labelledby="literal-text">
+    <h2 id="literal-text" tabindex="-1">The label prints exactly as typed</h2>
+    <dl class="hf-rows">
+      <div>
+        <dt>No page, date or total tokens</dt>
+        <dd>
+          There is no placeholder substitution. Text such as
+          <code>Page {'{page}'} of {'{total}'} {'{date}'}</code> prints with the brackets and words
+          unchanged, identical on every page. Write the visible label itself, not a template.
+        </dd>
+      </div>
+      <div>
+        <dt>Empty label</dt>
+        <dd>
+          If the field is cleared, the stamp falls back to <code>DOC</code>. The field starts as
+          <code>CONFIDENTIAL</code>, so an untouched run stamps that word.
+        </dd>
+      </div>
+      <div>
+        <dt>Printable ASCII only</dt>
+        <dd>
+          Characters outside printable ASCII are replaced with spaces rather than drawn. A label
+          typed as <code>Café — Draft</code> stamps as <code>Caf&nbsp;&nbsp;&nbsp;&nbsp;Draft</code>
+          with a gap where the accented letter and dash were. Use plain Latin letters, digits and
+          common punctuation.
+        </dd>
+      </div>
+      <div>
+        <dt>Long labels run off the page</dt>
+        <dd>
+          The size is fixed at 10 pt with no shrink-to-fit. Measured at that size on Letter,
+          64 wide characters starting at x = 48 pt reach past the 612 pt right edge and are clipped.
+          Shorten the label instead of filling the 64-character allowance.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="hf-section" aria-labelledby="collision-check">
+    <h2 id="collision-check" tabindex="-1">Check the top-left corner first</h2>
+    <p>
+      The stamp is drawn over the page content at a fixed spot: 48 pt from the left edge, baseline
+      28 pt below the top edge, on pages of any size. There is no position or margin field to move
+      it. If the document already carries a letterhead, running header or title block in that corner,
+      the label sits on top of it.
+    </p>
+    <p>
+      Before sending the download, open the first page and the densest page (a cover, contents page
+      or landscape sheet) and look at the top-left corner. If the existing header is busy there,
+      shorten the label or remove the page&rsquo;s own header first &mdash; this tool cannot place
+      the line anywhere else.
+    </p>
+    <details class="hf-technical">
+      <summary>Technical details <Icon name="chevron" size={20} /></summary>
+      <div>
+        <ul>
+          <li><strong>Position:</strong> x = 48 pt; y = page height &minus; 28 pt, taken from each page&rsquo;s stored size. No rotation adjustment is applied.</li>
+          <li><strong>Style:</strong> Helvetica Bold, 10 pt, grey (rgb 0.3, 0.3, 0.3), fully opaque. No size, font, colour, alignment or margin control exists.</li>
+          <li><strong>Scope:</strong> every page in the loaded PDF, same text. No page range, odd/even or skip-first-page option.</li>
+          <li><strong>Output:</strong> filename gains <code>-header-footer.pdf</code>; the result line is “Stamped N page(s).”</li>
+          <li><strong>Probe:</strong> 3-page 612 × 792 pt input (1,527 bytes) → 2,313 bytes with <code>CONFIDENTIAL</code> at (48, 764); token-looking text and the empty-label fallback were checked the same way.</li>
+        </ul>
+      </div>
+    </details>
+  </section>
+
+  <section class="hf-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If stamping stops, read the message literally</h2>
+    <dl class="hf-rows hf-rows-failures">
+      <div>
+        <dt>“Could not read &quot;notes.pdf&quot; as an unlocked PDF.”</dt>
+        <dd>
+          The loaded file could not be read as a PDF you can edit — commonly a non-PDF renamed
+          <code>.pdf</code>, a damaged download, or a file that still needs its password removed. If
+          you hold the password, open it with <a href={unlockHref}>Unlock PDF</a> and stamp the
+          unlocked copy here.
+        </dd>
+      </div>
+      <div>
+        <dt>“Choose an unlocked PDF file first.”</dt>
+        <dd>
+          <strong>Add Header/Footer</strong> was selected before any file was loaded. Choose a PDF
+          under <strong>Choose PDF</strong> first, then run again.
+        </dd>
+      </div>
+      <div>
+        <dt>Bookmarks, forms and signatures</dt>
+        <dd>
+          Stamping rewrites the file to draw the label, so document-level features such as outline
+          bookmarks, interactive form fields and digital signatures may not carry over. Keep the
+          unstamped copy as your reference file.
+        </dd>
+      </div>
+    </dl>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .hf-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .hf-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .hf-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .hf-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .hf-lede { max-inline-size: 72ch; margin: 0; }
+  .hf-section p { max-inline-size: 72ch; margin: 0; }
+  .hf-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .hf-section a:hover, .hf-section a:focus-visible { text-decoration-thickness: 2px; }
+  .hf-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- steps --- */
+  .hf-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: hf-step;
+  }
+  .hf-steps li {
+    counter-increment: hf-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .hf-steps li::before {
+    content: counter(hf-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .hf-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .hf-rows { display: grid; margin: 0; }
+  .hf-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .hf-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .hf-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .hf-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .hf-rows dd { margin: 0; max-inline-size: 76ch; }
+
+  /* --- technical details --- */
+  .hf-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-block-end: 1px solid var(--line, #e6e6e6); }
+  .hf-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .hf-technical summary::-webkit-details-marker { display: none; }
+  .hf-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .hf-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .hf-technical[open] :global(svg) { transform: rotate(90deg); }
+  .hf-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+  .hf-technical ul { display: grid; gap: 10px; margin: 0; padding-inline-start: 1.25rem; max-inline-size: 76ch; }
+  .hf-technical li::marker { color: var(--primary-pressed, #1c44dc); }
+
+  @media (min-width: 640px) {
+    .hf-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .hf-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (min-width: 768px) {
+    .hf-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hf-section * { transition: none; }
+  }
+</style>

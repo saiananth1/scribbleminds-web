@@ -1,0 +1,322 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'write-amount', label: 'Write the amount' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-words-are-built', label: 'How the words are built' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Outputs verified by replicating the amount-in-words branch in
+// src/tools/suite/calc-extras.ts in .scratch/amount-in-words-probe/probe.mjs.
+const examples = [
+  { amount: '0', currency: 'dollars', words: 'Zero dollars only' },
+  { amount: '101', currency: 'dollars', words: 'One hundred one dollars only' },
+  { amount: '1,100', currency: 'dollars', words: 'One thousand one hundred dollars only' },
+  { amount: '1,234.56', currency: 'dollars', words: 'One thousand two hundred thirty-four dollars and fifty-six cents only' },
+  { amount: '3,250.75', currency: 'pounds', words: 'Three thousand two hundred fifty pounds and seventy-five cents only' },
+  { amount: '1,234,567.89', currency: 'dollars', words: 'One million two hundred thirty-four thousand five hundred sixty-seven dollars and eighty-nine cents only' },
+  { amount: '-1,234.56', currency: 'dollars', words: 'Minus one thousand two hundred thirty-four dollars and fifty-six cents only' },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="aw-section" aria-labelledby="write-amount">
+    <h2 id="write-amount" tabindex="-1">Write the amount, then read the line</h2>
+    <ol class="aw-steps">
+      <li>
+        <span>
+          <strong>Set Amount.</strong> The number field starts at 1234.56. Decimals and a
+          leading minus are accepted; it is the primary field on this page.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Amount in Words (Cheque Writer).</strong> Read the capitalised
+          line in Output. It always ends in “only”, and the cents clause appears only when
+          the rounded cents are not zero.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Currency if “dollars” is not the word you need.</strong> It starts as
+          “dollars” and is inserted exactly as typed, between the whole amount and any cents.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="aw-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>Each row shows the Currency text typed for that amount and the exact Output line it produces.</p>
+    <div class="aw-table-wrap">
+      <table class="aw-table">
+        <thead>
+          <tr><th scope="col">Amount</th><th scope="col">Currency</th><th scope="col">Amount in words</th></tr>
+        </thead>
+        <tbody>
+          {examples.map((example) => (
+            <tr>
+              <td>{example.amount}</td>
+              <td>{example.currency}</td>
+              <td>{example.words}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p>
+      The tool never corrects the plural: 1.01 reads “One dollars and one cents only”.
+      Type a singular currency word yourself if your document needs one.
+    </p>
+  </section>
+
+  <section class="aw-section" aria-labelledby="how-words-are-built">
+    <h2 id="how-words-are-built" tabindex="-1">How the words are built</h2>
+    <p>
+      The whole part — the amount with its fraction dropped — is split into groups of three
+      digits from the right and named in order: thousand, million, billion, trillion. A group
+      of all zeros is skipped, so empty slots say nothing. Inside each group the pattern is
+      “one hundred” followed straight by the remainder: 101 is “one hundred one”, with no
+      “and” inserted. Compound tens from twenty-one to ninety-nine are hyphenated; twenty,
+      thirty and the other round tens are not.
+    </p>
+    <p>
+      Cents are worked out separately, rounded to a whole number, and added after the currency
+      word: “<strong>and</strong> fifty-six <strong>cents</strong>”. The only use of “and” inside
+      the line is that cents joiner. A negative amount takes “Minus” in front of the words for
+      its absolute value, so −0.5 reads “Minus zero dollars and fifty cents only”.
+    </p>
+  </section>
+
+  <section class="aw-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits and errors</h2>
+    <dl class="aw-rows">
+      <div>
+        <dt>Blank fields</dt>
+        <dd>
+          There is no error for a blank Amount: it reads as 0, giving “Zero dollars only” with
+          the current Currency text. A blank Currency falls back to “dollars”.
+        </dd>
+      </div>
+      <div>
+        <dt>Scales stop at trillion</dt>
+        <dd>
+          Trillion is the last named scale. At 1,000,000,000,000,000 the top group has no scale
+          word in the list and the line reads “One dollars only”, so check any amount that
+          large against the figures.
+        </dd>
+      </div>
+      <div>
+        <dt>Cents never carry</dt>
+        <dd>
+          Cents round separately and never increase the whole part: 0.999 reads “Zero dollars
+          and one hundred cents only”. Enter 1.00 if you mean one whole unit.
+        </dd>
+      </div>
+      <div>
+        <dt>Currency is a typed word only</dt>
+        <dd>
+          There is no currency selector, conversion or symbol handling, and no lakh or crore
+          grouping. The fraction is always called “cents”, even when the typed currency is
+          “pounds” — this tool does not switch to pence or paise.
+        </dd>
+      </div>
+    </dl>
+    <details class="aw-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="aw-rows">
+          <div>
+            <dt>Grouping is manual</dt>
+            <dd>
+              Groups are taken three digits at a time with the remainder operation, and named
+              from the scale list "", thousand, million, billion, trillion. No locale number
+              formatting is used in this branch, so the words do not follow the page language:
+              a group above the trillion slot gets no scale word (at
+              1,000,000,000,000,000 the line reads “One dollars only”), while
+              999,999,999,999,999 — nine hundred ninety-nine trillion … nine hundred
+              ninety-nine — is the largest amount whose every group is named.
+            </dd>
+          </div>
+          <div>
+            <dt>Hyphens and “and”</dt>
+            <dd>
+              A tens word gains a hyphen and the ones word only when the ones digit is present:
+              “twenty-one”, but “twenty”. “Hundred” is followed directly by the remainder
+              (“one hundred one”), and “and” appears only before the cents.
+            </dd>
+          </div>
+          <div>
+            <dt>Cents rounding</dt>
+            <dd>
+              Cents are the fraction of the absolute amount times 100, rounded with
+              <code>Math.round</code>: 10.124 gives twelve cents, 10.125 gives thirteen, and
+              1,234.567 gives fifty-seven. Because the fraction is a binary float, 1.005 rounds
+              to zero cents and reads “One dollars only”. A rounded value of 100 is written out
+              in full — “one hundred cents” — with no carry into the whole part.
+            </dd>
+          </div>
+          <div>
+            <dt>Currency text is verbatim</dt>
+            <dd>
+              The Currency field is not trimmed and its case is kept: “Pounds” stays capitalised
+              mid-line, and a trailing space produces a double space before “only”. An empty
+              or missing value uses “dollars”.
+            </dd>
+          </div>
+          <div>
+            <dt>Empty amount</dt>
+            <dd>
+              The workbench collects an empty number field as null, which the amount branch
+              reads as 0. No error message exists for this tool: any finite or blank number,
+              negative included, produces a line.
+            </dd>
+          </div>
+          <div>
+            <dt>Capitalisation</dt>
+            <dd>
+              The meta strip above Output keeps the words as built (lower-case start for
+              positive amounts); the Output text capitalises only the first letter. Negatives
+              start with “Minus” in both.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .aw-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .aw-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .aw-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .aw-section p { margin: 0; max-inline-size: 74ch; }
+  .aw-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .aw-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: aw-step;
+  }
+  .aw-steps li {
+    counter-increment: aw-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .aw-steps li::before {
+    content: counter(aw-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .aw-steps span { min-inline-size: 0; }
+
+  .aw-table-wrap { overflow-x: auto; min-inline-size: 0; }
+  .aw-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+    font-variant-numeric: tabular-nums;
+  }
+  .aw-table th,
+  .aw-table td {
+    padding: 10px 12px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+  .aw-table th { background: var(--canvas-soft, #f7f7f7); color: var(--deep-blue, #051c2c); font-weight: 700; }
+  .aw-table th:first-child, .aw-table td:first-child { inline-size: 26%; }
+  .aw-table th:nth-child(2), .aw-table td:nth-child(2) { inline-size: 20%; }
+  .aw-table tbody tr:last-child td { border-block-end: 0; }
+
+  .aw-rows { display: grid; margin: 0; }
+  .aw-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .aw-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .aw-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .aw-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .aw-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .aw-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .aw-technical summary::-webkit-details-marker { display: none; }
+  .aw-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .aw-technical[open] :global(svg) { transform: rotate(90deg); }
+  .aw-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .aw-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .aw-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .aw-section * { transition: none; }
+  }
+</style>

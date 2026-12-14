@@ -1,0 +1,316 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'calculate-a-grid', label: 'Calculate a grid' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-column-width-is-counted', label: 'How column width is counted' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Outputs verified against the processor code with the node probe in
+// .scratch/grid-calculator-probe/probe.mjs (same arithmetic as
+// src/tools/suite/dev-extras.ts, grid-calculator branch).
+const examples = [
+  {
+    title: '1200px container, 12 columns, 24px gap — the defaults',
+    calculation: '11 gaps of 24px take 264px, leaving 936px: (1200 − 264) ÷ 12 = 78px per column.',
+    result: '78.00px',
+    meta: 'Column width 78.00px at 1200px container.',
+  },
+  {
+    title: '960px container, 12 columns, 20px gap',
+    calculation: '11 gaps of 20px take 220px, leaving 740px: (960 − 220) ÷ 12 = 61.666…px per column.',
+    result: '61.67px',
+    meta: 'Column width 61.67px at 960px container.',
+  },
+  {
+    title: '800px container, 4 columns, 16px gap',
+    calculation: '3 gaps of 16px take 48px, leaving 752px: (800 − 48) ÷ 4 = 188px per column.',
+    result: '188.00px',
+    meta: 'Column width 188.00px at 800px container.',
+  },
+] as const;
+
+const defaultCss = `.grid {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 24px;
+  max-width: 1200px;
+}
+/* column width at 1200px: 78.00px */`;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="gc-section" aria-labelledby="calculate-a-grid">
+    <h2 id="calculate-a-grid" tabindex="-1">Set container, columns and gap, then read the column width</h2>
+    <ol class="gc-steps">
+      <li>
+        <span>
+          <strong>Set Container width (px).</strong> It starts at 1200. The generated CSS uses it
+          as <code>max-width</code>, so the grid can shrink below it on narrower screens.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Columns and Gap (px).</strong> Columns starts at 12 and Gap at 24. On the
+          landing stage only the container field shows — select
+          <strong>8px Grid Calculator</strong> once to open the workspace, where Columns and Gap appear.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Read Column width and copy the CSS.</strong> The table lists Container, Columns,
+          Gap and Column width. The CSS block repeats them as <code>repeat(N, 1fr)</code>,
+          <code>gap</code> and <code>max-width</code>, with the column width in a comment.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="gc-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <ul class="gc-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p>{example.calculation}</p>
+          <p><strong>Column width {example.result}</strong>.</p>
+          <p class="gc-meta">{example.meta}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      With the defaults left unchanged, the CSS block reads exactly:
+    </p>
+    <figure class="gc-example">
+      <pre>{defaultCss}</pre>
+      <figcaption>
+        The selector is always <code>.grid</code>. The <code>1fr</code> tracks share whatever width
+        remains after the gaps, so the pixel comment describes the stated container width only.
+      </figcaption>
+    </figure>
+  </section>
+
+  <section class="gc-section" aria-labelledby="how-column-width-is-counted">
+    <h2 id="how-column-width-is-counted" tabindex="-1">How the column width is counted</h2>
+    <p>
+      N columns have N − 1 gaps between them, never one at each outer edge. The calculator subtracts
+      those gaps from the container and divides what is left by the column count:
+      <code>(container − gap × (columns − 1)) ÷ columns</code>. That quotient is shown in pixels to
+      two decimal places, with a trailing zero kept — 78 becomes <code>78.00px</code>, not
+      <code>78px</code>. The CSS itself stays fluid: <code>repeat(N, 1fr)</code> lets the browser
+      re-share the space at any actual width up to <code>max-width</code>.
+    </p>
+  </section>
+
+  <section class="gc-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, clamping and a gap that is too wide</h2>
+    <dl class="gc-rows">
+      <div>
+        <dt>Values are clamped, not refused</dt>
+        <dd>
+          Container width is raised to at least 100px, Columns is held between 1 and 24, and a
+          negative Gap is treated as 0px. There is no error message for out-of-range numbers.
+        </dd>
+      </div>
+      <div>
+        <dt>Outputs</dt>
+        <dd>
+          One equal column width and one <code>.grid</code> CSS block. There are no rows, margins,
+          percentages or unequal tracks to set.
+        </dd>
+      </div>
+    </dl>
+    <details class="gc-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="gc-rows">
+          <div>
+            <dt>Rounding</dt>
+            <dd>
+              Columns is rounded to the nearest whole number first, then clamped to 1–24: 12.6
+              becomes 13 columns (70.15px at 1200px with a 24px gap), and 0.4 becomes 1 column.
+              Container and Gap keep any decimals you type — 1200.5px with a 24.25px gap gives
+              77.81px columns — and those decimals pass into the CSS unchanged. Only the column
+              width display is formatted, always to two decimal places.
+            </dd>
+          </div>
+          <div>
+            <dt>Clamping, worked</dt>
+            <dd>
+              Container 80px, Columns 99 and Gap −5px produce a 100px container, 24 columns, a
+              0px gap and 4.17px columns. An empty field reads as 0 before clamping, so empty
+              fields give a 100px container, 1 column, a 0px gap and a 100.00px column.
+            </dd>
+          </div>
+          <div>
+            <dt>A gap wider than the container</dt>
+            <dd>
+              Nothing checks that the gaps fit. A 100px container with 24 columns and a 24px gap
+              reports a column width of −18.83px and still emits the CSS. Treat a negative width
+              as “reduce the gap or the column count”, not as a usable size.
+            </dd>
+          </div>
+          <div>
+            <dt>No 8px snapping</dt>
+            <dd>
+              Despite the 8px in the tool’s name, no input is rounded to a multiple of 8 and the
+              result is not snapped to a spacing scale. Any numbers within the clamps above are
+              used as typed.
+            </dd>
+          </div>
+          <div>
+            <dt>One gap for both axes</dt>
+            <dd>
+              The single Gap value is emitted as the <code>gap</code> shorthand, which sets the
+              spacing between columns and between rows. Separate row and column gaps, outer
+              margins and unequal column widths are outside this calculator.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .gc-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .gc-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .gc-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .gc-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .gc-section p { margin: 0; max-inline-size: 74ch; }
+  .gc-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .gc-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: gc-step;
+  }
+  .gc-steps li {
+    counter-increment: gc-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .gc-steps li::before {
+    content: counter(gc-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .gc-steps span { min-inline-size: 0; }
+
+  .gc-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .gc-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .gc-examples h3 { margin: 0; }
+  .gc-examples p { overflow-wrap: anywhere; }
+  .gc-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .gc-example { margin: 0; min-inline-size: 0; }
+  .gc-example pre {
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 2px solid var(--control-border, #737c87);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+  .gc-example figcaption { margin-block-start: 12px; max-inline-size: 74ch; }
+
+  .gc-rows { display: grid; margin: 0; }
+  .gc-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .gc-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .gc-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .gc-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .gc-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .gc-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .gc-technical summary::-webkit-details-marker { display: none; }
+  .gc-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .gc-technical[open] :global(svg) { transform: rotate(90deg); }
+  .gc-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .gc-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .gc-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .gc-section * { transition: none; }
+  }
+</style>

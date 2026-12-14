@@ -1,0 +1,288 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'add-subtract-days', label: 'Add or subtract days' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-days-are-counted', label: 'How days are counted' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Outputs verified against the calculator code in
+// .scratch/add-days-probe/probe.mjs (plain-JS replication of the branch).
+const examples = [
+  {
+    base: '15 January 2026',
+    move: '+30 days',
+    result: '2026-02-14 (Sat, 14 Feb 2026)',
+    meta: 'ISO 2026-02-14 · Saturday',
+  },
+  {
+    base: '20 December 2026',
+    move: '+30 days',
+    result: '2027-01-19 (Tue, 19 Jan 2027)',
+    meta: 'ISO 2027-01-19 · Tuesday',
+  },
+  {
+    base: '20 February 2024',
+    move: '+15 days',
+    result: '2024-03-06 (Wed, 06 Mar 2024)',
+    meta: 'ISO 2024-03-06 · Wednesday',
+  },
+  {
+    base: '1 March 2026',
+    move: '−10 days',
+    result: '2026-02-19 (Thu, 19 Feb 2026)',
+    meta: 'ISO 2026-02-19 · Thursday',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="ad-section" aria-labelledby="add-subtract-days">
+    <h2 id="add-subtract-days" tabindex="-1">Set a base date, then move it by whole days</h2>
+    <ol class="ad-steps">
+      <li>
+        <span>
+          <strong>Set Base date.</strong> Pick the calendar date to move from. The field
+          starts empty, so choose the date yourself.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Calculate Date</strong> to open the calculator. It runs once with
+          the starting value of <strong>Days to add (+/-)</strong>, which is 30.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Days to add (+/-).</strong> A positive number moves forward, a negative
+          number moves back, and 0 returns the base date itself. Change the value and the
+          result updates. Read the ISO date (YYYY-MM-DD) with its weekday below it, such as
+          “2026-02-14 (Sat, 14 Feb 2026)”.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="ad-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>Enter the base date and days value shown, then select Calculate Date:</p>
+    <ul class="ad-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.base} {example.move}</h3>
+          <p><strong>{example.result}</strong>.</p>
+          <p class="ad-meta">{example.meta}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      The first example crosses from January into February and lands on a Saturday. The third
+      crosses 29 February 2024, which exists because 2024 is a leap year. Adding 1 day to
+      Friday 15 May 2026 gives Saturday 16 May 2026, because weekends count like any other day.
+    </p>
+  </section>
+
+  <section class="ad-section" aria-labelledby="how-days-are-counted">
+    <h2 id="how-days-are-counted" tabindex="-1">How the days are counted</h2>
+    <p>
+      The base date is read at midnight UTC and the days value is added to that UTC calendar
+      date. Month ends, year ends and February lengths come from the calendar itself, so
+      28 February +1 day is 29 February in a leap year and 1 March in a common year. The base
+      date is day zero: +1 is the next day and 0 is the base date unchanged. Saturdays, Sundays
+      and public holidays count in the same way as any other day — there is no business-day
+      setting, and no time of day or daylight-saving shift is involved.
+    </p>
+  </section>
+
+  <section class="ad-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and calendar days only</h2>
+    <dl class="ad-rows">
+      <div>
+        <dt>Use a valid base date</dt>
+        <dd>
+          An empty or invalid Base date stops with “Select a valid start date.” The date field
+          sets no earliest or latest date, and the days field sets no minimum or maximum.
+        </dd>
+      </div>
+      <div>
+        <dt>Calendar days only</dt>
+        <dd>
+          Weekends and public holidays count. For a Monday–Friday count between two dates, use
+          the <a href="/utilities-tools/working-days/">Working Days Calculator</a> instead.
+        </dd>
+      </div>
+      <div>
+        <dt>Outputs</dt>
+        <dd>The ISO result date and its weekday line only. There is no weeks-and-days breakdown and no second date.</dd>
+      </div>
+    </dl>
+    <details class="ad-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="ad-rows">
+          <div>
+            <dt>Default and empty days</dt>
+            <dd>
+              Days to add (+/-) starts at 30. Clearing the field counts as 0, which returns the
+              base date unchanged.
+            </dd>
+          </div>
+          <div>
+            <dt>Fractions are dropped</dt>
+            <dd>
+              Any fraction is truncated toward zero before the move: 10.9 acts as 10 days and
+              −10.9 acts as −10 days.
+            </dd>
+          </div>
+          <div>
+            <dt>Leap years</dt>
+            <dd>
+              A leap year is divisible by 4, except century years not divisible by 400: 2000 is
+              a leap year, while 1900 and 2100 are not. So 28 February +1 day is 29 February in
+              2000 and 1 March in 1900 and 2100.
+            </dd>
+          </div>
+          <div>
+            <dt>Very large counts</dt>
+            <dd>
+              Very large day counts can overflow the supported date range and stop with
+              “Invalid time value” instead of showing a result.
+            </dd>
+          </div>
+          <div>
+            <dt>Empty or invalid base date</dt>
+            <dd>“Select a valid start date.”</dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .ad-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .ad-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ad-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ad-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .ad-section p { margin: 0; max-inline-size: 74ch; }
+  .ad-section a { color: var(--primary, #2251ff); }
+  .ad-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .ad-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: ad-step;
+  }
+  .ad-steps li {
+    counter-increment: ad-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .ad-steps li::before {
+    content: counter(ad-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .ad-steps span { min-inline-size: 0; }
+
+  .ad-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .ad-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .ad-examples h3 { margin: 0; }
+  .ad-examples p { overflow-wrap: anywhere; }
+  .ad-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .ad-rows { display: grid; margin: 0; }
+  .ad-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ad-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ad-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ad-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .ad-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .ad-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .ad-technical summary::-webkit-details-marker { display: none; }
+  .ad-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .ad-technical[open] :global(svg) { transform: rotate(90deg); }
+  .ad-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .ad-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .ad-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ad-section * { transition: none; }
+  }
+</style>

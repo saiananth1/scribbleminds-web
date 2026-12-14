@@ -1,0 +1,316 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const mediaMakerHref = localizedPath('/media-tools/gif-maker-media/', locale);
+const sections = [
+  { id: 'choose-frames', label: 'Choose frames and create the GIF' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'delay-floor', label: 'The 50 ms delay floor, sizing and loop' },
+  { id: 'file-requirements', label: 'File requirements' },
+  { id: 'if-it-fails', label: 'If the run stops' },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} singleColumn sections={sections}>
+
+  <section class="am-section" aria-labelledby="choose-frames">
+    <h2 id="choose-frames" tabindex="-1">Choose frames and create the GIF</h2>
+    <ol class="am-steps">
+      <li>
+        <h3>Choose frame images</h3>
+        <p>
+          Under <strong>Frame images (select 2+)</strong>, select several image files, or drop them into the same
+          area. The picker accepts any image type (<code>image/*</code>) and more than one file at a time. Frames
+          play in the order the files were chosen — choose them again in a different order to rearrange the
+          sequence.
+        </p>
+      </li>
+      <li>
+        <h3>Set Output width (px) and Frame delay (ms)</h3>
+        <p>
+          <strong>Output width (px)</strong> starts at 360 (range 64–640). <strong>Frame delay (ms)</strong> starts
+          at 400 (range 50–3,000) and becomes the delay for every frame. Height follows the first frame's shape.
+          Values typed outside the ranges in <a href="#file-requirements">File requirements</a> are clamped when
+          the GIF is made, not rejected.
+        </p>
+      </li>
+      <li>
+        <h3>Select Create GIF, then download animated.gif</h3>
+        <p>
+          Select <strong>Create GIF</strong>. The output line reports the frame count and dimensions — for
+          example, “Encoded 3-frame GIF89a (200 × 100, 1.8 KB)”. Download <code>animated.gif</code>; every run
+          uses that name, whatever the chosen files were called.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="am-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: a falling block</h2>
+    <p>
+      Three 200 × 100 PNG frames share a green ground; a magenta block sits at the top, in the middle, then at
+      the bottom. With <strong>Output width (px)</strong> 200 and <strong>Frame delay (ms)</strong> 300, the
+      result is:
+    </p>
+    <div class="am-strip" aria-hidden="true">
+      <span class="am-frame"><span class="am-block am-block-1"></span></span>
+      <span class="am-frame"><span class="am-block am-block-2"></span></span>
+      <span class="am-frame"><span class="am-block am-block-3"></span></span>
+    </div>
+    <dl class="am-rows">
+      <div>
+        <dt>Output canvas</dt>
+        <dd><code>animated.gif</code> at 200 × 100 px — the chosen width, with height taken from the first frame (200 × 100, so height 100).</dd>
+      </div>
+      <div>
+        <dt>Timing</dt>
+        <dd>3 frames × 300 ms = 0.9 seconds per loop. GIF stores the delay as 30 hundredths of a second per frame.</dd>
+      </div>
+      <div>
+        <dt>Loop</dt>
+        <dd>The NETSCAPE2.0 loop count is 0, which players read as <strong>loop forever</strong>. There is no play-once or repeat-count setting.</dd>
+      </div>
+      <div>
+        <dt>Measured file</dt>
+        <dd>This encoder produced a 1,894-byte GIF for the worked example at 200 × 100. Setting Output width (px) to 100 gives a 100 × 50 GIF with the same three frames and 300 ms delays.</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="am-section" aria-labelledby="delay-floor">
+    <h2 id="delay-floor" tabindex="-1">The 50 ms delay floor, sizing and loop</h2>
+    <ul class="am-points">
+      <li>
+        <strong>The fastest frame this tool writes is 50 ms.</strong> Frame delay (ms) is divided by 10, rounded,
+        and clamped to a stored delay of 5–300 hundredths of a second (50–3,000 ms). Typing 10 ms therefore
+        still plays at 50 ms per frame — 20 frames a second at most. Rounding is to the nearest 10 ms: 125 ms is
+        stored as 13 and plays as 130 ms. This floor is higher than the one in
+        <a href={mediaMakerHref}>GIF Maker Media</a>, whose encoder accepts a stored delay from 2 hundredths
+        (20 ms); the two tools also differ in their pickers and button — this one uses a generic
+        <code>image/*</code> picker, “Frame images (select 2+)” and “Create GIF”, while GIF Maker Media lists
+        specific extensions and its run button. Both write the same <code>animated.gif</code> shape described
+        below.
+      </li>
+      <li>
+        <strong>The first frame sets the shape.</strong> Height is Width × (first frame height ÷ first frame
+        width), clamped to 32–640 px. Every later frame is drawn stretched across the full canvas, so frames of
+        a different shape are distorted to fit — no padding or cropping is added to preserve them. Match the
+        shapes before choosing files.
+      </li>
+      <li>
+        <strong>One delay, looping forever.</strong> The same stored delay is written before every frame, and
+        the NETSCAPE2.0 loop count is always 0. There is no per-frame delay and no control to change the loop.
+      </li>
+      <li>
+        <strong>Size comes from frames, dimensions and detail.</strong> There is no size target or quality
+        control. Fewer frames and a smaller width are the ways to shrink the file; a longer delay changes how
+        long a loop takes, not how much image data it holds.
+      </li>
+    </ul>
+  </section>
+
+  <section class="am-section" aria-labelledby="file-requirements">
+    <h2 id="file-requirements" tabindex="-1">File requirements</h2>
+    <p>Only the first 24 chosen files are used. Transparent areas of a frame become white in the GIF.</p>
+    <details class="am-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="am-rows">
+          <div>
+            <dt>Frames used</dt>
+            <dd>The first 24 files in the chosen order become frames. Files after the 24th are ignored.</dd>
+          </div>
+          <div>
+            <dt>Width and height</dt>
+            <dd>Output width (px) is clamped to 64–640 px (default 360). Height follows the first frame's ratio and is then clamped to 32–640 px, so an extreme shape can end up off-ratio at the limits.</dd>
+          </div>
+          <div>
+            <dt>Delay</dt>
+            <dd>Frame delay (ms) (default 400) is clamped to a stored delay of 5–300 hundredths of a second — 50–3,000 ms per frame. The same stored delay is written before every frame.</dd>
+          </div>
+          <div>
+            <dt>Colour and transparency</dt>
+            <dd>Frames are reduced to a 256-colour table built from a 6 × 6 × 6 colour cube plus greys, so each colour channel snaps to the nearest step. There is no transparency in the output: each frame is drawn over white and written as a full, opaque canvas.</dd>
+          </div>
+          <div>
+            <dt>File written</dt>
+            <dd>A GIF89a file named <code>animated.gif</code> with full-canvas frames, the same delay before each frame, and a NETSCAPE2.0 loop count of 0.</dd>
+          </div>
+          <div>
+            <dt>Picker</dt>
+            <dd>This tool's picker is a generic <code>image/*</code> multi-file picker labelled “Frame images (select 2+)”. Whether a chosen file can be used is decided when it is decoded as an image, not by its name.</dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+
+  <section class="am-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If the run stops, read the message literally</h2>
+    <dl class="am-rows am-rows-failures">
+      <div>
+        <dt>“Choose 2 or more images to animate into a GIF.”</dt>
+        <dd>No file was chosen when the run started. Choose images, then select <strong>Create GIF</strong> again. The check is for an empty selection: a single image still encodes, as a one-frame GIF that does not move — add a second frame for animation.</dd>
+      </div>
+      <div>
+        <dt>A file cannot be decoded as an image</dt>
+        <dd>The run stops and shows a decoding error. The file may be damaged, or a format the decoding step cannot read. Replace or re-export that file, then choose the set again without it.</dd>
+      </div>
+      <div>
+        <dt>“Canvas 2D context is unavailable.”</dt>
+        <dd>The drawing surface for a frame could not provide a 2D context. Retry the same set; if the message repeats, use a browser with canvas 2D support.</dd>
+      </div>
+    </dl>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .am-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .am-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .am-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .am-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .am-section p { margin: 0; max-inline-size: 76ch; }
+  .am-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .am-section a:hover, .am-section a:focus-visible { text-decoration-thickness: 2px; }
+  .am-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- steps --- */
+  .am-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: am-step;
+  }
+  .am-steps li {
+    counter-increment: am-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .am-steps li::before {
+    content: counter(am-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .am-steps p { margin: 0; }
+
+  /* --- worked example strip --- */
+  .am-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    max-inline-size: 36rem;
+  }
+  .am-frame {
+    position: relative;
+    display: block;
+    aspect-ratio: 2 / 1;
+    border: 1px solid var(--line-strong, #d4d4d4);
+    border-radius: 0;
+    background: #339933;
+    overflow: hidden;
+  }
+  .am-block {
+    position: absolute;
+    inset-inline-start: 40%;
+    inline-size: 20%;
+    block-size: 40%;
+    background: #ff33cc;
+  }
+  .am-block-1 { top: 10%; }
+  .am-block-2 { top: 30%; }
+  .am-block-3 { top: 50%; }
+
+  /* --- points --- */
+  .am-points { display: grid; gap: 12px; margin: 0; padding-inline-start: 20px; max-inline-size: 76ch; }
+  .am-points li::marker { color: var(--primary, #2251ff); }
+
+  /* --- labelled rows --- */
+  .am-rows { display: grid; margin: 0; }
+  .am-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .am-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .am-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .am-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .am-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  /* --- technical details --- */
+  .am-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-block-end: 1px solid var(--line, #e6e6e6); }
+  .am-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    cursor: pointer;
+  }
+  .am-technical summary::-webkit-details-marker { display: none; }
+  .am-technical summary:hover, .am-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .am-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .am-technical[open] :global(svg) { transform: rotate(90deg); }
+  .am-technical > div { padding-block-end: 8px; }
+
+  @media (min-width: 640px) {
+    .am-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .am-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (min-width: 768px) {
+    .am-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .am-section * { transition: none; }
+  }
+</style>
