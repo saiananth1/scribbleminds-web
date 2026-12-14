@@ -25,7 +25,7 @@ function familyFor(toolSlug: string): Family {
     ['merge-pdf', 'split-pdf', 'organize-pdf', 'rotate-pdf-pages', 'crop-pdf-pages', 'extract-pdf-pages',
       'delete-pdf-pages', 'number-pdf-pages', 'watermark-pdf'].includes(toolSlug)
   ) return 'organize';
-  if (toolSlug === 'pdf-viewer') return 'edit';
+  if (['edit-pdf', 'pdf-viewer', 'redact-pdf'].includes(toolSlug)) return 'edit';
   if (['sign-pdf', 'protect-pdf', 'unlock-pdf'].includes(toolSlug)) return 'sign';
   return 'more';
 }
@@ -44,7 +44,7 @@ const primary: RailLink[] = [
   { family: 'compress', label: 'Compress', href: toolPath('compress-pdf'), icon: 'compress' },
   { family: 'convert', label: 'Convert', href: toolPath('pdf-converter'), icon: 'files-stack' },
   { family: 'organize', label: 'Organize', href: toolPath('organize-pdf'), icon: 'grid' },
-  { family: 'edit', label: 'Edit', href: toolPath('pdf-viewer'), icon: 'pen' },
+  { family: 'edit', label: 'Edit', href: toolPath('edit-pdf'), icon: 'pen' },
   { family: 'sign', label: 'Sign', href: toolPath('sign-pdf'), icon: 'check' },
   {
     family: 'more',
@@ -154,9 +154,11 @@ const secondary: RailLink[] = [
     min-block-size: var(--touch);
     color: rgb(255 255 255 / 72%);
     text-decoration: none;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     font-weight: 500;
     line-height: 1.2;
+    overflow-wrap: anywhere;
+    text-align: center;
     border-radius: 0;
   }
   .rail-group a:hover {

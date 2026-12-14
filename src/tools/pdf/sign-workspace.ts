@@ -127,6 +127,7 @@ export function attachSignPdf(root: HTMLElement) {
 
   function setBusy(value: boolean) {
     busy = value;
+    name.disabled = value;
     sign.disabled = value;
     replace.disabled = value;
     sign.textContent = value ? 'Signing…' : 'Sign PDF';

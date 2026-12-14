@@ -1,11 +1,12 @@
 ---
 import ToolFilter from '../components/ToolFilter.astro';
 import ToolGlyph from '../components/ToolGlyph.astro';
+import Icon from '../components/Icon.astro';
 import WorkspaceRail from '../components/WorkspaceRail.astro';
 import SiteLayout from '../layouts/SiteLayout.astro';
 import { defaultLocale, localizedPath, messages } from '../i18n';
 import { listTools } from '../tools/catalog';
-import type { ToolDefinition } from '../tools/types';
+import { toolCategories, type ToolDefinition } from '../tools/types';
 import '../styles/tool-workspace.css';
 import '../styles/catalog-pages.css';
 
@@ -35,6 +36,13 @@ const popularSet = new Set(popular.map((tool) => tool.slug));
 const more = tools
   .filter((tool) => !popularSet.has(tool.slug))
   .sort((a, b) => a.copy[locale].title.localeCompare(b.copy[locale].title, locale));
+const groups = toolCategories.map((category) => ({
+  id: category,
+  heading: text.categories[category].title,
+  items: more.filter((tool) => tool.category === category),
+})).filter(({ items }) => items.length);
+const directorySections = [{ id: 'popular', heading: 'Most Popular PDF Tools', items: popular }, ...groups];
+const searchableGrids = directorySections.map(({ id }) => `${id}-grid`).join(' ');
 ---
 <SiteLayout
   title="App workspace"
@@ -46,55 +54,108 @@ const more = tools
   appTitle="Home"
 >
   <div class="container workspace utility app-home">
-    <h1 class="visually-hidden">Scribbleminds app workspace</h1>
-    <ToolFilter label={text.homepage.search} count={tools.length} controls="popular-grid more-grid" />
+    <header class="app-directory-heading">
+      <h1>Tool workspace</h1>
+      <ToolFilter label={text.homepage.search} count={tools.length} controls={searchableGrids} />
+      <a class="app-category-jump" href="#app-more-heading">Browse by category <Icon name="arrow" size={18} /></a>
+    </header>
     <p role="status" data-filter-status></p>
     <p data-no-results hidden>{text.homepage.noResults}</p>
-    {[
-      { id: 'popular', heading: 'Most Popular PDF Tools', items: popular },
-      { id: 'more', heading: 'More tools', items: more },
-    ].map(({ id, heading, items }) => (
-      <section aria-labelledby={`app-${id}-heading`} data-filter-section>
-        <h2 id={`app-${id}-heading`}>{heading}</h2>
-        <ul class="app-grid" id={`${id}-grid`} role="list">
-          {items.map((tool) => (
-            <li data-keywords={`${tool.category} ${tool.copy[locale].searchTerms.join(' ')}`}>
-              <a class="app-card" href={localizedPath(`/app/${tool.slug}/`, locale)}>
-                <ToolGlyph slug={tool.slug} size={40} />
-                <span>{tool.copy[locale].title}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      </section>
+    {directorySections.map(({ id, heading, items }, index) => (
+      <>
+        {index === 1 && (
+          <nav class="app-directory-categories" aria-labelledby="app-more-heading">
+            <h2 id="app-more-heading" tabindex="-1">More tools</h2>
+            <ul>
+              {groups.map((group) => (
+                <li><a href={`#app-${group.id}-heading`}><Icon name={group.id} size={18} />{group.heading}</a></li>
+              ))}
+            </ul>
+          </nav>
+        )}
+        <section aria-labelledby={`app-${id}-heading`} data-filter-section>
+          <h2 id={`app-${id}-heading`} tabindex="-1">{heading}</h2>
+          <ul class="app-grid" id={`${id}-grid`} role="list">
+            {items.map((tool) => (
+              <li data-keywords={`${text.categories[tool.category].title} ${tool.copy[locale].searchTerms.join(' ')}`}>
+                <a class="app-card" href={localizedPath(`/app/${tool.slug}/`, locale)}>
+                  <ToolGlyph slug={tool.slug} size={40} loading={id === 'popular' ? 'eager' : 'lazy'} />
+                  <span>{tool.copy[locale].title}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </>
     ))}
   </div>
   <WorkspaceRail slug="" category="pdf" locale={locale} active={null} />
 </SiteLayout>
 <style>
   .app-home {
-    max-inline-size: 1080px;
-    padding-block: 32px 64px;
+    max-inline-size: 72rem;
+    padding-block: clamp(24px, 4vw, 56px) 64px;
     overflow-wrap: anywhere;
   }
+  .app-directory-heading {
+    display: grid;
+    align-items: end;
+    gap: 16px 32px;
+    padding-block-end: 12px;
+    border-block-end: 1px solid var(--line-strong);
+  }
+  .app-directory-heading h1 { font-size: var(--tool-title); font-weight: 350; line-height: 1.15; }
   .app-home :global(.catalog-search-wrap) { margin: 0; }
   .app-home :global(.search-field) { background: var(--canvas); }
+  .app-category-jump {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    gap: 8px;
+    min-block-size: var(--touch);
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+  .app-category-jump svg { transform: rotate(90deg); }
+  .app-home:has([data-filter-status]:not(:empty)) .app-category-jump { display: none; }
   .app-home [data-filter-status]:not(:empty) { margin-block-start: 12px; color: var(--muted); }
-  .app-home section, .app-home [data-no-results] { margin-block-start: 32px; }
-  .app-home :is([data-filter-status]:not(:empty)) ~ section h2 { font-size: 1.125rem; }
+  .app-home section, .app-directory-categories, .app-home [data-no-results] { margin-block-start: 32px; }
+  .app-home [data-filter-status]:not(:empty) ~ .app-directory-categories { display: none; }
+  .app-home [data-filter-status]:not(:empty) ~ section h2 { font-size: 1.125rem; }
   .app-home h2 {
     font-size: 1.375rem;
     font-weight: 500;
     letter-spacing: -0.02em;
     margin-block-end: 16px;
   }
+  .app-directory-categories ul {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .app-directory-categories a {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-block-size: var(--touch);
+    padding: 8px 12px;
+    border: 1px solid var(--line-strong);
+    background: var(--canvas);
+    text-decoration: none;
+    color: var(--ink);
+    font-size: 0.875rem;
+  }
+  .app-directory-categories a svg { color: var(--primary); }
+  .app-directory-categories a:hover { border-color: var(--primary); background: var(--hover); }
   .app-grid {
     list-style: none;
     margin: 0;
     padding: 0;
     display: grid;
     gap: 12px;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
   }
 
   .app-card {
@@ -116,5 +177,14 @@ const more = tools
   .app-card:is(:hover, :focus-visible) {
     border-color: var(--primary);
     background: var(--hover);
+  }
+  @media (min-width: 360px) and (max-width: 39.99rem) {
+    .app-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .app-card { padding: 12px; gap: 8px; font-size: 0.875rem; }
+    .app-card :global(.app-glyph) { inline-size: 28px; block-size: 28px; }
+  }
+  @media (min-width: 64rem) {
+    .app-directory-heading { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); row-gap: 4px; }
+    .app-category-jump { grid-column: 2; }
   }
 </style>

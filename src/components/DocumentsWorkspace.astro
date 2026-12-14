@@ -1,4 +1,5 @@
 ---
+import Icon from './Icon.astro';
 import ShareForm from './ShareForm.astro';
 import ShareLink from './ShareLink.astro';
 import '../styles/sharing.css';
@@ -23,7 +24,10 @@ interface Props {
 const { email, shares, next, created, time, basePath, signInHref, hasBefore, inApp = false } = Astro.props;
 ---
 <section class:list={['container', 'workspace', 'private-workspace', { 'app-private-panel': inApp }]}>
-  <h1 class:list={['private-title', { 'visually-hidden': inApp }]}>Shared files</h1>
+  <header class="private-heading">
+    <span class="private-heading-icon"><Icon name="files" size={24} /></span>
+    <h1 class="private-title">Shared files</h1>
+  </header>
   {email ? (
     <>
       <div class="private-actions private-intro">
@@ -84,7 +88,7 @@ const { email, shares, next, created, time, basePath, signInHref, hasBefore, inA
               );
             })}
           </ul>
-        ) : <p class="private-intro">No shared files yet.</p>}
+        ) : <p class="private-empty">No shared files yet. Use the form to create your first link.</p>}
         <div class="private-actions">
           {hasBefore && <a href={basePath}>Newest links</a>}
           {next && <a href={`${basePath}?before=${next}`}>Older links</a>}

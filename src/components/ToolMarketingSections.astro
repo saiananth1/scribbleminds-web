@@ -1,6 +1,7 @@
 ---
 import HowToIllustration from './HowToIllustration.astro';
 import Icon from './Icon.astro';
+import ToolLandingGuide from './ToolLandingGuide.astro';
 import type { ToolMarketingContent } from '../tools/types';
 
 interface Props {
@@ -9,22 +10,17 @@ interface Props {
 }
 
 const { marketing, slug } = Astro.props;
-const faqTitle = marketing.faqsHeading || 'Frequently asked questions';
+const sections = [
+  { id: 'instructions-title', label: 'How to use', show: marketing.howToSteps.length },
+  { id: 'tool-comparison-title', label: 'Comparison', show: marketing.comparison },
+  { id: 'tool-example-title', label: 'Example', show: marketing.example },
+  { id: 'tool-limitations-title', label: 'Limits', show: marketing.limitations?.length },
+].filter(({ show }) => show);
 ---
-<div class="tool-marketing-stack">
-  {marketing.trustBullets.length > 0 && (
-    <ul class="trust-list">
-      {marketing.trustBullets.map((bullet) => (
-        <li>
-          <Icon name={marketing.trustBullets.length === 1 ? 'shield' : 'check'} size={20} />
-          <span>{bullet}</span>
-        </li>
-      ))}
-    </ul>
-  )}
+<ToolLandingGuide {marketing} {sections}>
   {marketing.howToSteps.length > 0 && <section class:list={['howto-card', { 'without-artwork': !marketing.artworkVariant }]} aria-labelledby="instructions-title">
     <div class="howto-copy">
-      <h2 id="instructions-title">{marketing.howToHeading}</h2>
+      <h2 id="instructions-title" tabindex="-1">{marketing.howToHeading}</h2>
       <ol class="howto-steps">
         {marketing.howToSteps.map((step, index) => (
           <li>
@@ -38,7 +34,7 @@ const faqTitle = marketing.faqsHeading || 'Frequently asked questions';
   </section>}
   {marketing.comparison && (
     <section class="tool-comparison" aria-labelledby="tool-comparison-title">
-      <h2 id="tool-comparison-title">{marketing.comparison.title}</h2>
+      <h2 id="tool-comparison-title" tabindex="-1">{marketing.comparison.title}</h2>
       <div class="comparison-scroll" role="region" aria-labelledby="tool-comparison-title" tabindex="0">
         <table>
           <thead><tr>{marketing.comparison.columns.map((label) => <th scope="col">{label || 'Feature'}</th>)}</tr></thead>
@@ -53,7 +49,7 @@ const faqTitle = marketing.faqsHeading || 'Frequently asked questions';
   )}
   {marketing.example && (
     <section class="tool-example" aria-labelledby="tool-example-title">
-      <h2 id="tool-example-title">{marketing.example.title}</h2>
+      <h2 id="tool-example-title" tabindex="-1">{marketing.example.title}</h2>
       <div class="example-pair">
         <div>
           <h3>Input</h3>
@@ -65,11 +61,12 @@ const faqTitle = marketing.faqsHeading || 'Frequently asked questions';
         </div>
       </div>
       {marketing.example.note && <p>{marketing.example.note}</p>}
+      <a class="back-to-tool" href="#tool-start"><Icon name="arrow" size={16} />Back to tool</a>
     </section>
   )}
   {marketing.limitations?.length ? (
     <section class="tool-limitations" aria-labelledby="tool-limitations-title">
-      <h2 id="tool-limitations-title">{marketing.limitationsHeading ?? 'Limits and requirements'}</h2>
+      <h2 id="tool-limitations-title" tabindex="-1">{marketing.limitationsHeading ?? 'Limits and requirements'}</h2>
       <ul class="limit-list">
         {marketing.limitations.map((limit) => (
           typeof limit === 'string' ? <li>{limit}</li> : (
@@ -93,20 +90,4 @@ const faqTitle = marketing.faqsHeading || 'Frequently asked questions';
       ))}
     </ul>
   </section>}
-  {marketing.faqs.length > 0 && <section class="faq-section" aria-labelledby="faq-title">
-    <h2 id="faq-title">{faqTitle}{!/\b(?:faqs?|questions)\b/i.test(faqTitle) && ' FAQs'}</h2>
-    <div class="faq-list">
-      {marketing.faqs.map((faq, index) => (
-        <details class="faq-item" open={index === 0}>
-          <summary>
-            <span>{faq.question}</span>
-            <span class="faq-toggle" aria-hidden="true"></span>
-          </summary>
-          <div class="faq-answer">
-            <p>{faq.answer}</p>
-          </div>
-        </details>
-      ))}
-    </div>
-  </section>}
-</div>
+</ToolLandingGuide>

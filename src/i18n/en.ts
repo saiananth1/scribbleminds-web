@@ -81,7 +81,7 @@ export const en = {
   homepage: {
     title: 'Browser-First File, PDF, Image & Developer Tools',
     heading: 'The right tool for your files.',
-    description: 'Free browser-local tools for PDF, image, archive, security, text, data, and developer workflows—no uploads required.',
+    description: 'Convert PDFs, resize images, and work with text or data for free. Most tools run directly in your browser.',
     search: 'Search tools',
     searchPlaceholder: 'Try PNG to JPG, ZIP, JSON, SHA-256',
     directories: 'Browse by category',

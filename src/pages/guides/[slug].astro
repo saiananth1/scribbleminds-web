@@ -34,17 +34,28 @@ const { article } = Astro.props;
         <h1 class="display">{article.title}</h1>
         <p class="catalog-lead">{article.summary}</p>
       </header>
+      {article.sections.length > 1 && (
+        <nav class="article-contents" aria-label="On this page">
+          <h2>On this page</h2>
+          <ul>
+            {article.sections.map((section, index) => (
+              <li><a href={`#section-${index + 1}`}>{section.heading}</a></li>
+            ))}
+            <li><a href="#guide-tools-title">Tools for this task</a></li>
+          </ul>
+        </nav>
+      )}
       <div class="reading article-body">
-        {article.sections.map((section) => (
-          <section>
-            <h2>{section.heading}</h2>
+        {article.sections.map((section, index) => (
+          <section aria-labelledby={`section-${index + 1}`}>
+            <h2 id={`section-${index + 1}`} tabindex="-1">{section.heading}</h2>
             {section.paragraphs.map((p) => <p>{p}</p>)}
             {section.bullets && <ul>{section.bullets.map((b) => <li>{b}</li>)}</ul>}
           </section>
         ))}
       </div>
       <section class="tools-box" aria-labelledby="guide-tools-title">
-        <h2 id="guide-tools-title">Tools for this task</h2>
+        <h2 id="guide-tools-title" tabindex="-1">Tools for this task</h2>
         <div class="tool-links">
           {article.relatedTools.map((tool) => (
             <a href={tool.href}>{tool.label}<Icon name="arrow" size={20} /></a>
@@ -63,8 +74,9 @@ const { article } = Astro.props;
   }
   .catalog-heading {
     grid-column: 1 / -1;
-    padding-block-end: 32px;
-    border-block-end: 1px solid var(--line);
+    padding: clamp(20px, 3vw, 40px);
+    border-block-start: 2px solid var(--primary);
+    background: var(--canvas-softer);
   }
   h1 { margin-block-start: 16px; max-inline-size: 30ch; }
   .catalog-lead { max-inline-size: var(--reading); }
@@ -73,6 +85,20 @@ const { article } = Astro.props;
   .article-body h2 { font-size: clamp(1.375rem, 2.1vw, 1.75rem); }
   .article-body ul { padding-inline-start: 24px; display: grid; gap: 8px; }
   .article-body li::marker { color: var(--primary); }
+  .article-contents {
+    background: var(--canvas-soft);
+    padding: 16px;
+    border-inline-start: 2px solid var(--line-strong);
+  }
+  .article-contents h2 { font-size: 1.125rem; margin-block-end: 8px; }
+  .article-contents ul { list-style: none; padding: 0; }
+  .article-contents a {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--touch);
+    padding-block: 6px;
+    font-size: 0.9375rem;
+  }
   .tools-box {
     --focus-color: var(--canvas);
     background: var(--deep-blue);
@@ -93,10 +119,12 @@ const { article } = Astro.props;
   .tool-links a:is(:hover, :focus-visible) { color: var(--canvas); text-decoration-thickness: 2px; }
   @media (min-width: 768px) {
     article {
-      grid-template-columns: minmax(0, 2fr) minmax(15rem, 1fr);
+      grid-template-columns: minmax(12rem, 1fr) minmax(0, 3fr);
       column-gap: var(--section-gap);
       max-inline-size: 72rem;
     }
+    .article-contents { position: sticky; inset-block-start: 96px; }
+    .article-body, .tools-box { grid-column: 2; }
     .article-body { font-size: 1.0625rem; }
   }
 </style>

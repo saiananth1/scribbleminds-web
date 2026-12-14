@@ -30,10 +30,11 @@ const searchIndex = tools.map((tool) => ({
   terms: tool.copy.en.searchTerms.join(' '),
 }));
 const searchIndexJson = JSON.stringify(searchIndex);
+const directoryCounts = new Map(toolCategories.map((category) => [category, tools.filter((tool) => tool.category === category).length]));
 ---
 <SiteLayout title={text.title} description={text.description} path="/">
-  <div class="container catalog-page">
-    <header class="catalog-heading catalog-hero">
+  <div class="catalog-hero-band">
+    <header class="container catalog-heading catalog-hero">
       <div>
         <h1 class="display">{text.heading}</h1>
         <p class="catalog-lead">{text.description}</p>
@@ -51,15 +52,18 @@ const searchIndexJson = JSON.stringify(searchIndex);
       </div>
       <CatalogArtwork />
     </header>
+  </div>
+  <div class="container catalog-page catalog-home">
     <section class="catalog-section" aria-labelledby="categories-title" data-directories>
       <h2 id="categories-title">{text.directories}</h2>
       <div class="catalog-directories">
         {toolCategories.map((category) => (
           <a class="catalog-directory" href={categoryPath(category)}>
-            <Icon name={category} />
+            <span class="directory-icon"><Icon name={category} /></span>
             <div>
               <h3>{categories[category].title}</h3>
               <p>{categories[category].description}</p>
+              <span class="directory-count">{directoryCounts.get(category)} tools</span>
             </div>
             <Icon name="arrow" size={20} />
           </a>

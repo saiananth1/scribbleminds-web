@@ -433,7 +433,7 @@ export function conversionMarketing(from: InputFormat, to: OutputFormat): ToolMa
     trustBullets: [
       'Converted on your device',
       animatedBoth ? 'Keeps animation and looping' : animatedTruncated ? 'Saves the first frame only' : `Uses ${dst.compressionSummary} by default`,
-      `Up to ${maxFileText} per file`,
+      'Optional resize before download',
     ],
     features: [
       {

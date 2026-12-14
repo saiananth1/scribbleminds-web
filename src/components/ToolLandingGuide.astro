@@ -1,0 +1,54 @@
+---
+import Icon from './Icon.astro';
+import type { ToolMarketingContent } from '../tools/types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  sections: readonly { id: string; label: string }[];
+}
+
+const { marketing, sections } = Astro.props;
+const links = marketing.faqs.length ? [...sections, { id: 'faq-title', label: 'FAQs' }] : sections;
+const faqTitle = marketing.faqsHeading || 'Frequently asked questions';
+---
+<div class:list={['tool-marketing-stack', { 'with-guide-nav': links.length > 2 }]}>
+  {marketing.trustBullets.length > 0 && (
+    <ul class="trust-list">
+      {marketing.trustBullets.map((bullet) => (
+        <li>
+          <Icon name={marketing.trustBullets.length === 1 ? 'shield' : 'check'} size={20} />
+          <span>{bullet}</span>
+        </li>
+      ))}
+    </ul>
+  )}
+  {links.length > 2 && (
+    <nav class="tool-section-links" aria-label="On this tool page">
+      <p class="tool-section-links-title" aria-hidden="true">On this page</p>
+      <ul role="list">
+        {links.map(({ id, label }) => <li><a href={`#${id}`}>{label}</a></li>)}
+      </ul>
+      <a class="back-to-tool tool-rail-return" href="#tool-start"><Icon name="arrow" size={16} />Back to tool</a>
+    </nav>
+  )}
+  <div class="tool-guide-content">
+    <slot />
+    {marketing.faqs.length > 0 && (
+      <section class="faq-section" aria-labelledby="faq-title">
+        <h2 id="faq-title" tabindex="-1">{faqTitle}{!/\b(?:faqs?|questions)\b/i.test(faqTitle) && ' FAQs'}</h2>
+        <div class="faq-list">
+          {marketing.faqs.map((faq, index) => (
+            <details class="faq-item" open={index === 0}>
+              <summary>
+                <span>{faq.question}</span>
+                <span class="faq-toggle" aria-hidden="true"></span>
+              </summary>
+              <div class="faq-answer"><p>{faq.answer}</p></div>
+            </details>
+          ))}
+        </div>
+      </section>
+    )}
+    <a class="back-to-tool tool-guide-return" href="#tool-start"><Icon name="arrow" size={16} />Back to tool</a>
+  </div>
+</div>

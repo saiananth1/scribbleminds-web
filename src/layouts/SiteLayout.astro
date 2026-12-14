@@ -73,6 +73,12 @@ const rightLinks = accountLinks ?? (appShell
 
 const mobileLinks = [guideLink, { label: 'Open app workspace', href: appHome }, ...rightLinks];
 const mobileShortcuts = pickLinks(['pdf-converter', 'compress-pdf', 'merge-pdf']);
+const workspaceLinks = [
+  { label: 'All tools', href: appHome, icon: 'grid' },
+  { label: 'Documents', href: appDocuments, icon: 'files' },
+  { label: 'Account', href: appSignIn, icon: 'lock' },
+  { label: text.brand, href: home, icon: 'mark' },
+] as const;
 
 const current = (href: string) => href === path ? 'page' : (href !== '/' && path.startsWith(href)) ? 'location' : undefined;
 ---
@@ -94,6 +100,7 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
     {!noindex && Astro.site && <meta property="og:url" content={canonical} />}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <script is:inline src="/site-navigation.js" defer></script>
     <slot name="head" />
   </head>
   <body class:list={[{ 'app-shell': appShell, 'tool-workspace-active': appEmpty, 'app-empty': appEmpty }]}>
@@ -168,6 +175,16 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
             </a>
           )}
         </div>
+        <details class="app-nav">
+          <summary aria-label="Workspace menu"><Icon name="menu" size={20} /></summary>
+          <nav aria-label="Workspace navigation">
+            {workspaceLinks.map(({ label, href, icon }) => (
+              <a href={href} aria-current={path === href ? 'page' : undefined}>
+                <Icon name={icon} size={18} />{label}
+              </a>
+            ))}
+          </nav>
+        </details>
         <details class="mobile-nav">
           <summary><Icon name="menu" size={20} />{text.menu}</summary>
           <nav aria-label={text.navigation}>
@@ -246,19 +263,6 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
       </div>
     </footer>
     <script>
-      document.querySelectorAll<HTMLDetailsElement>('.site-header details').forEach((menu) => {
-        const closeOutside = (event: Event) => {
-          if (menu.open && !menu.contains(event.target as Node)) menu.open = false;
-        };
-        document.addEventListener('click', closeOutside);
-        document.addEventListener('focusin', closeOutside);
-        document.addEventListener('keydown', (event) => {
-          if (event.key === 'Escape' && menu.open) {
-            menu.open = false;
-            menu.querySelector('summary')?.focus();
-          }
-        });
-      });
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
           navigator.serviceWorker.register('/sw.js').catch(() => undefined);
@@ -305,7 +309,7 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
   }
   .brand-mark { display: grid; place-items: center; inline-size: 32px; block-size: 32px; background: var(--primary); color: var(--canvas); }
   .app-mobile-brand, .app-reset-btn, .app-header-title, .app-signin-link,
-  .tools-menu, .desktop-nav, .header-right { display: none; }
+  .tools-menu, .desktop-nav, .header-right, .app-nav { display: none; }
   .site-header summary, .desktop-nav a, .account-link, .mega-panel a, .mobile-nav a, .footer-workspace {
     display: flex;
     align-items: center;
@@ -337,7 +341,7 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
   .tools-trigger :global(svg:last-child) { transform: rotate(90deg); transition: transform var(--ease); }
   .tools-trigger:hover, .tools-menu[open] .tools-trigger { border-color: var(--primary); background: var(--hover); }
   .tools-menu[open] .tools-trigger :global(svg:last-child) { transform: rotate(-90deg); }
-  .mega-panel, .mobile-nav nav {
+  .mega-panel, .mobile-nav nav, .app-nav nav {
     position: absolute;
     inset-block-start: 100%;
     inset-inline: 0;
@@ -434,7 +438,7 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
     .footer-bottom p { grid-column: 1 / -1; }
   }
 
-  /* App & second screen: Smallpdf app shell — full-height left rail on >=768px, clean top bar, no Tools menu. */
+  /* The editing screen shares its header and rail with the app. */
   body.app-shell {
     background: var(--canvas-soft);
   }
@@ -448,7 +452,7 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
     min-block-size: 64px;
     flex-wrap: nowrap;
     padding-block: 6px;
-    gap: 12px;
+    gap: 8px;
   }
   body:is(.tool-workspace-active, .app-shell) .header-left {
     min-inline-size: 0;
@@ -483,6 +487,9 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
     background: var(--hover);
     color: var(--primary);
   }
+  body.app-shell .header-right:has(.header-action[aria-current='page']) {
+    display: none;
+  }
   body:is(.tool-workspace-active, .app-shell) .app-mobile-brand {
     display: inline-grid;
     place-items: center;
@@ -498,7 +505,7 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: 1.125rem;
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: -0.02em;
     color: var(--ink);
   }
@@ -522,6 +529,29 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
   }
   body.tool-workspace-active:not(.app-empty) .app-reset-btn svg {
     transform: scaleX(-1);
+  }
+  @media (max-width: 767.98px) {
+    body:is(.tool-workspace-active, .app-shell) .header-left { margin-inline-end: auto; gap: 6px; }
+    body:is(.tool-workspace-active, .app-shell) .header-action.button { padding-inline: 10px; }
+    body:is(.tool-workspace-active, .app-shell) .app-header-title { font-size: 1rem; }
+    body:is(.tool-workspace-active, .app-shell) .app-nav { display: block; flex-shrink: 0; }
+    .app-nav summary {
+      justify-content: center;
+      inline-size: var(--touch);
+      border: 1px solid var(--control);
+    }
+    .app-nav[open] summary { background: var(--hover); border-color: var(--primary); }
+    .app-nav nav { padding: 8px 12px; border-inline: 0; }
+    .app-nav nav a {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-block-size: var(--touch);
+      color: var(--ink);
+      text-decoration: none;
+      padding: 8px 12px;
+    }
+    .app-nav nav a:is(:hover, [aria-current]) { background: var(--hover); color: var(--primary); }
   }
   @media (min-width: 768px) {
     body:is(.tool-workspace-active, .app-shell) .site-header {

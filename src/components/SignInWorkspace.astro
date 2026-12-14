@@ -1,4 +1,5 @@
 ---
+import Icon from './Icon.astro';
 import '../styles/sharing.css';
 
 interface Props {
@@ -13,11 +14,18 @@ interface Props {
 
 const { action, next, email, error, currentEmail, pending, inApp = false } = Astro.props;
 ---
-<section class:list={['container', 'private-workspace', 'private-narrow', { 'app-private-panel': inApp }]}>
-  <h1 class:list={['private-title', { 'visually-hidden': inApp }]}>Sign in</h1>
-  {currentEmail && <p class="private-intro private-wrap">Signed in as {currentEmail}. You can continue or verify a different email.</p>}
-  {currentEmail && <div class="private-actions"><a href={next}>Continue as {currentEmail}</a></div>}
-  <p class="private-intro">{pending ? `Enter the 8-digit code sent to ${pending}. It expires after 10 minutes.` : 'Get a sign-in code by email to share files or open a file shared with you.'}</p>
+<section class:list={['container', 'private-workspace', 'private-narrow', 'sign-in-panel', { 'app-private-panel': inApp }]}>
+  <header class="private-heading">
+    <span class="private-heading-icon"><Icon name="lock" size={24} /></span>
+    <h1 class="private-title">{pending ? 'Check your email' : 'Sign in'}</h1>
+    <p class="private-intro">{pending ? `Enter the 8-digit code sent to ${pending}. It expires after 10 minutes.` : 'Get a sign-in code by email to share files or open a file shared with you.'}</p>
+  </header>
+  {currentEmail && (
+    <div class="private-session">
+      <p class="private-hint">You can continue with your current account or verify a different email below.</p>
+      <a href={next}>Continue as {currentEmail}</a>
+    </div>
+  )}
   <form class="private-stack" action={action} method="post">
     {error && <p class="private-error" id="sign-in-error" role="alert">{error}</p>}
     {pending ? (
