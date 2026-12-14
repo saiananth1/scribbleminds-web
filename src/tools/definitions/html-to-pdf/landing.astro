@@ -1,0 +1,356 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const txtHref = localizedPath('/pdf-tools/txt-to-pdf/', locale);
+const exampleHtml = '/examples/html-to-pdf/page.html';
+const examplePdf = '/examples/html-to-pdf/page.pdf';
+---
+
+<ToolLandingGuide
+  {marketing}
+  sections={[
+    { id: 'what-survives', label: 'What survives' },
+    { id: 'convert-steps', label: 'Steps' },
+    { id: 'file-requirements', label: 'File requirements' },
+    { id: 'layout-limits', label: 'Layout limits' },
+    { id: 'if-it-fails', label: 'If it fails' },
+  ]}
+>
+  <section class="ht-section" aria-labelledby="what-survives">
+    <h2 id="what-survives" tabindex="-1">It keeps the words. It drops the web page around them.</h2>
+    <p class="ht-lede">
+      This tool does not render your HTML the way a browser prints it. It reads the saved file as text, pulls out the
+      <strong>&lt;title&gt;</strong> and the readable body text, then typesets those words again as plain Helvetica on
+      US Letter pages. Colour, layout, scripts and images never reach the PDF stage.
+    </p>
+
+    <figure class="ht-figure">
+      <div class="ht-example">
+        <div class="ht-panel">
+          <p class="ht-panel-tag">Source — <code>page.html</code> (176 bytes)</p>
+          <pre class="ht-source">&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;title&gt;Meeting Notes&lt;/title&gt;&lt;style&gt;p&#123;color:red&#125;&lt;/style&gt;&lt;/head&gt;&lt;body&gt;&lt;h1&gt;Hello&lt;/h1&gt;&lt;p&gt;Café summary line.&lt;/p&gt;&lt;script&gt;window.x=1&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;</pre>
+          <p class="ht-panel-note">The one-line file above is the exact example, downloadable below and replayable in the tool.</p>
+        </div>
+
+        <span class="ht-arrow" aria-hidden="true">→</span>
+
+        <div class="ht-panel ht-panel-pdf">
+          <p class="ht-panel-tag">Result — <code>page.pdf</code>, 1 page</p>
+          <div class="ht-page" role="img" aria-label="The example PDF page as text: Meeting Notes, then Hello, then Café summary line, all in the same plain type">
+            <p>Meeting Notes</p>
+            <p>Hello</p>
+            <p>Café summary line.</p>
+          </div>
+          <p class="ht-panel-note"><code>page.pdf</code> — 942 bytes, US Letter portrait, 612 × 792 pt. The page’s text is selectable and searchable, not a picture of the page.</p>
+        </div>
+      </div>
+      <figcaption>
+        Only three pieces of text cross over: the title, the heading words and the paragraph. The red colour rule in
+        <code>&lt;style&gt;</code> and the script in <code>&lt;script&gt;</code> are not in the PDF — there is no rendering step for them to survive.
+      </figcaption>
+    </figure>
+
+    <ul class="ht-facts">
+      <li>
+        <strong>Source:</strong> <a href={exampleHtml} download>Download <code>page.html</code></a>, drop it into the tool
+        above, and you replay this example exactly.
+      </li>
+      <li>
+        <strong>Result:</strong> <a href={examplePdf} download>Download <code>page.pdf</code></a> — one US Letter page
+        carrying “Meeting Notes”, “Hello” and “Café summary line.” as selectable text. The heading is no larger or
+        bolder than the paragraph: every line is drawn the same way.
+      </li>
+      <li>
+        <strong>Never fetched, never run:</strong> scripts in the file are not executed, and remote stylesheets, fonts
+        or images referenced by the markup are not requested. Extraction happens locally from the file you chose.
+      </li>
+    </ul>
+    <a class="back-to-tool ht-back" href="#tool-start">Back to tool</a>
+  </section>
+
+  <section class="ht-section" aria-labelledby="convert-steps">
+    <h2 id="convert-steps" tabindex="-1">Convert a saved HTML file to PDF</h2>
+    <ol class="ht-steps">
+      <li>
+        <h3>Choose HTML — a saved file, not pasted code</h3>
+        <p>
+          Select <strong>Choose HTML</strong> or drag one <code>.html</code> or <code>.htm</code> file (up to 256 KiB)
+          into the area above. There is no paste box and no URL field in this tool: if you have markup in an editor or
+          a page address, save the markup as an HTML file first, then choose that file.
+        </p>
+      </li>
+      <li>
+        <h3>Set nothing — page and type are fixed</h3>
+        <p>
+          There are no page-size, margin, font or quality settings to choose. Every conversion is US Letter portrait
+          with 36 pt margins, set in Helvetica at 11 pt with 15 pt line spacing. Long lines wrap at word boundaries,
+          and text simply flows onto the next page when a page fills.
+        </p>
+      </li>
+      <li>
+        <h3>Convert HTML to PDF, then download</h3>
+        <p>
+          Select <strong>Convert HTML to PDF</strong> and download the result shown as
+          <strong>Download PDF</strong> <code>name.pdf</code> — the source name with its last extension swapped for
+          <code>.pdf</code>, so <code>page.html</code> becomes <code>page.pdf</code>. Open the download and search or
+          select its text before you rely on it; what you see is the extracted words, re-typeset.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="ht-section" aria-labelledby="file-requirements">
+    <h2 id="file-requirements" tabindex="-1">HTML to PDF file requirements</h2>
+    <dl class="ht-rows">
+      <div>
+        <dt>Input file</dt>
+        <dd>One nonempty UTF-8 <code>.html</code> or <code>.htm</code> file up to 256 KiB (262,144 bytes). Empty files, invalid UTF-8 and control characters are refused.</dd>
+      </div>
+      <div>
+        <dt>Title and body text</dt>
+        <dd>The <code>&lt;title&gt;</code> text, trimmed, is placed at the top of page 1 ahead of the body copy. Trailing spaces are stripped line by line, and runs of three or more blank lines collapse to a single blank line. A file with no readable text at all is refused.</dd>
+      </div>
+      <div>
+        <dt>Page format</dt>
+        <dd>US Letter portrait (612 × 792 pt) on every page, with 36 pt margins and text at 11 pt in Helvetica — headings, links and emphasis all come out at that same size and weight.</dd>
+      </div>
+      <div>
+        <dt>Pagination</dt>
+        <dd>48 short lines fit on a page; the 49th starts page 2. Wrapped lines and blank lines each take a line slot, so real pages hold fewer than 48 visible lines. Output is capped at 50 pages — a longer document is refused, not truncated.</dd>
+      </div>
+      <div>
+        <dt>Output</dt>
+        <dd>A searchable PDF with real, selectable Helvetica text — not page images and not a styled facsimile of the page. The filename is the source name minus its last extension plus <code>.pdf</code>.</dd>
+      </div>
+      <div>
+        <dt>Characters</dt>
+        <dd>Only the built-in Helvetica Western European set is supported (ASCII plus accented Latin letters such as é in “Café”). Emoji, CJK and other scripts outside that set stop the conversion.</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="ht-section" aria-labelledby="layout-limits">
+    <h2 id="layout-limits" tabindex="-1">Print CSS and page-break rules have no effect here</h2>
+    <p class="ht-lede">
+      Tools that print-render HTML in a browser engine honour <code>@page</code> size and margins, <code>break-inside: avoid</code>
+      and the other print-CSS pagination rules. This tool never reaches a rendering engine, so none of those rules are read:
+      breaks fall where the line count runs out, at 48 short lines per page, and a heading can sit at the foot of a page with
+      its paragraph on the next.
+    </p>
+    <div class="ht-cards">
+      <div class="ht-card">
+        <h3>What styling is dropped</h3>
+        <p>
+          Colours, backgrounds, fonts, column and table layout, image placement and <code>@media print</code> rules do not
+          carry over. Table cell text arrives as plain text lines in reading order, a link keeps only its visible words (not
+          the address behind it), and images are absent from the PDF entirely.
+        </p>
+      </div>
+      <div class="ht-card">
+        <h3>Overflow is re-wrapped, not clipped</h3>
+        <p>
+          A line longer than the page wraps at its last space that fits; a single word longer than the line is hard-wrapped
+          mid-word rather than cut off. Extra blank lines in the source are tidied to at most one empty line, but each blank
+          line still consumes vertical space on the page.
+        </p>
+      </div>
+      <div class="ht-card">
+        <h3>Need the designed page preserved?</h3>
+        <p>
+          Then this text-extraction tool is the wrong route, however you phrase the CSS: it cannot produce a faithful copy
+          of the styled page. Use it when the words are the point — a saved article, notes page or documentation you want as
+          clean, searchable text.
+        </p>
+      </div>
+      <div class="ht-card">
+        <h3>Have plain text instead of HTML?</h3>
+        <p>
+          A <code>.txt</code> file with the same words needs no markup at all. Convert it with
+          <a href={txtHref}>TXT to PDF</a>, which typesets the text onto the same US Letter pages.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="ht-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
+    <dl class="ht-rows ht-rows-failures">
+      <div>
+        <dt>“Choose a nonempty, valid UTF-8 document.”</dt>
+        <dd>The file is empty, larger than 256 KiB, not valid UTF-8, contains control characters, or yields no readable text — for example a page whose body holds only a script, style or image. Save it again as a UTF-8 <code>.html</code> file with real body text.</dd>
+      </div>
+      <div>
+        <dt>“The document contains characters outside the supported Western European font.”</dt>
+        <dd>Somewhere in the extracted text is a character the built-in Helvetica set cannot draw — an emoji, a CJK character, or similar. One such character stops the whole conversion and no PDF is produced; remove or replace those characters in the source and convert again.</dd>
+      </div>
+      <div>
+        <dt>“This document would exceed 50 PDF pages. Split it into smaller files.”</dt>
+        <dd>The extracted text runs past 50 Letter pages at 11 pt. Shorten the document or split the HTML into smaller files and convert each part; the tool refuses rather than truncating the end.</dd>
+      </div>
+    </dl>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .ht-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .ht-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ht-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ht-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .ht-lede { max-inline-size: 72ch; margin: 0; }
+  .ht-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .ht-section a:hover, .ht-section a:focus-visible { text-decoration-thickness: 2px; }
+  .ht-back { display: inline-flex; align-items: center; min-height: 44px; }
+  .ht-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- worked example --- */
+  .ht-figure { display: grid; gap: 12px; min-inline-size: 0; margin: 0; }
+  .ht-figure figcaption { max-inline-size: 72ch; font-size: 0.9375rem; color: var(--text-muted, #666); }
+  .ht-example {
+    display: grid;
+    gap: 16px;
+    align-items: start;
+    min-inline-size: 0;
+    padding: clamp(16px, 3vw, 28px);
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+  }
+  .ht-panel { display: grid; gap: 10px; min-inline-size: 0; align-content: start; }
+  .ht-panel-tag { margin: 0; font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--primary-tint, #d9e8fc); overflow-wrap: anywhere; }
+  .ht-source {
+    margin: 0;
+    padding: 14px;
+    border: 1px solid var(--hairline-strong, #d0d0d0);
+    background: var(--canvas, #fff);
+    color: var(--text, #333);
+    font-size: 0.8125rem;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .ht-panel-note { margin: 0; font-size: 0.875rem; line-height: 1.5; color: var(--primary-tint, #d9e8fc); overflow-wrap: anywhere; }
+  .ht-arrow { justify-self: center; font-size: 1.5rem; font-weight: 500; line-height: 1; color: var(--primary-tint, #d9e8fc); rotate: 90deg; }
+  .ht-page {
+    display: grid;
+    gap: 15px;
+    align-content: start;
+    aspect-ratio: 612 / 792;
+    inline-size: min(100%, 300px);
+    justify-self: center;
+    min-inline-size: 0;
+    padding: 12%;
+    border: 1px solid var(--line-strong, #d0d0d0);
+    background: var(--canvas, #fff);
+    color: var(--text, #333);
+    font-size: 0.8125rem;
+    line-height: 1.36;
+  }
+  .ht-page p { margin: 0; overflow-wrap: anywhere; }
+
+  .ht-facts { display: grid; gap: 10px; margin: 0; padding-inline-start: 1.25rem; max-inline-size: 74ch; }
+  .ht-facts li::marker { color: var(--primary-pressed, #1c44dc); }
+  .ht-facts a { display: inline-flex; align-items: center; min-height: 44px; }
+
+  /* --- steps --- */
+  .ht-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: ht-step;
+  }
+  .ht-steps li {
+    counter-increment: ht-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .ht-steps li::before {
+    content: counter(ht-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .ht-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .ht-rows { display: grid; margin: 0; }
+  .ht-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ht-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ht-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ht-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .ht-rows dd { margin: 0; max-inline-size: 76ch; }
+
+  /* --- cards --- */
+  .ht-cards { display: grid; gap: 16px; min-inline-size: 0; }
+  .ht-card {
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .ht-card p { margin: 0; }
+
+  @media (min-width: 640px) {
+    .ht-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .ht-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (min-width: 768px) {
+    .ht-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .ht-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (min-width: 1024px) {
+    .ht-example { grid-template-columns: minmax(0, 1fr) 2.5rem minmax(240px, 320px); }
+    .ht-arrow { rotate: 0deg; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ht-section * { transition: none; }
+  }
+</style>
