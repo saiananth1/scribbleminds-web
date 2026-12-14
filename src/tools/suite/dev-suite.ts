@@ -686,6 +686,8 @@ export const processDevSuite: WorkbenchSuiteProcessor = async (slug, values, fil
       python: '__pycache__/\n*.py[cod]\n.venv/\nvenv/\ndist/\n.env\n.pytest_cache/\n',
       go: 'bin/\n*.exe\n*.test\n*.out\nvendor/\n.env\n',
       rust: 'target/\nCargo.lock\n**/*.rs.bk\n.env\n',
+      java: '*.class\n*.log\n*.jar\n*.war\n*.ear\ntarget/\n.gradle/\n',
+      macos: '.DS_Store\n._*\n.Spotlight-V100\n.Trashes\n',
     };
     return { meta: `.gitignore template (${stack})`, text: TEMPLATES[stack] ?? TEMPLATES.node, format: 'code' };
   }

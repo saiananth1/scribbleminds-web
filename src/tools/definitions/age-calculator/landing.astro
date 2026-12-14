@@ -1,0 +1,300 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'calculate-age', label: 'Calculate age' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-age-is-counted', label: 'How age is counted' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Outputs verified against the calculator code with the stated "today"
+// substituted for the current date (see the technical details below).
+const examples = [
+  {
+    dob: '15 March 1990',
+    today: '20 May 2026',
+    result: '36 years, 2 months, 5 days',
+    exact: '36y 2m 5d',
+    days: '13,215',
+    weeks: '1,887',
+  },
+  {
+    dob: '15 November 2006',
+    today: '10 March 2026',
+    result: '19 years, 3 months, 23 days',
+    exact: '19y 3m 23d',
+    days: '7,055',
+    weeks: '1,007',
+  },
+  {
+    dob: '29 February 2000',
+    today: '1 March 2026',
+    result: '26 years, 0 months, 0 days',
+    exact: '26y 0m 0d',
+    days: '9,497',
+    weeks: '1,356',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="ac-section" aria-labelledby="calculate-age">
+    <h2 id="calculate-age" tabindex="-1">Enter a birth date, then read the exact age</h2>
+    <ol class="ac-steps">
+      <li>
+        <span>
+          <strong>Set Date of birth.</strong> Pick the calendar date. It is the only
+          input — there is no second date field.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Calculate Age.</strong> The calculator always counts up to
+          today, so there is no “age on a chosen date” option to set.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Read three numbers.</strong> <strong>Exact Age</strong> in years, months and days,
+          plus <strong>Total Days</strong> and <strong>Total Weeks</strong>. No next-birthday date is shown.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="ac-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>
+      Because the calculator counts up to today, each example states the today it assumes:
+      read it as “if today were this date”.
+    </p>
+    <ul class="ac-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>Born {example.dob} — today {example.today}</h3>
+          <p><strong>{example.result}</strong>.</p>
+          <p class="ac-meta">
+            Exact Age {example.exact} · Total Days {example.days} · Total Weeks {example.weeks}
+          </p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      The second example is the birthday-not-yet-reached case: on 10 March 2026 a person born
+      15 November 2006 has not reached the day count in March, so a month is borrowed (below)
+      and the years drop from 20 to 19. The third example is a 29 February birth reaching
+      1 March in a non-leap year, when 26 years is completed here.
+    </p>
+  </section>
+
+  <section class="ac-section" aria-labelledby="how-age-is-counted">
+    <h2 id="how-age-is-counted" tabindex="-1">How the years, months and days are counted</h2>
+    <p>
+      Today and the birth date are compared component by component (year, month and day).
+      If the day subtraction goes negative, one month is borrowed and the days in the month
+      before today’s month are added (a March reference borrows February’s 28 or 29 days). If the
+      month subtraction then goes negative, one year is borrowed as 12 months. Total Days is the
+      straight elapsed day count, leap days included, and Total Weeks is Total Days divided by 7
+      with the remainder dropped.
+    </p>
+  </section>
+
+  <section class="ac-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and a future birth date</h2>
+    <dl class="ac-rows">
+      <div>
+        <dt>Use a past birth date</dt>
+        <dd>
+          An empty or invalid date stops with “Select a valid birth date.” The field sets no
+          earliest or latest date, and a date in the future is not refused — it produces negative
+          years instead of an age.
+        </dd>
+      </div>
+      <div>
+        <dt>Outputs</dt>
+        <dd>Exact Age, Total Days and Total Weeks only. There is no next-birthday countdown, decimal age, or hours and minutes.</dd>
+      </div>
+    </dl>
+    <details class="ac-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="ac-rows">
+          <div>
+            <dt>Reference date</dt>
+            <dd>
+              The current date, read in UTC (year, month and day). The birth date is read at
+              midnight UTC, and Total Days is the elapsed time from then to now, rounded down to
+              whole days. Near midnight UTC the UTC date can differ from the local calendar date.
+            </dd>
+          </div>
+          <div>
+            <dt>Borrowing, step by step</dt>
+            <dd>
+              Days: today’s day of month minus the birth day of month; if negative, subtract one
+              month and add the length of the month before today’s month. Months: today’s month
+              minus the birth month, after any day borrow; if negative, subtract one year and add
+              12 months. The borrow is applied once, not repeated.
+            </dd>
+          </div>
+          <div>
+            <dt>Leap years and 29 February</dt>
+            <dd>
+              A leap February has 29 days, which changes both the borrowed month length and the
+              elapsed Total Days. For a 29 February 2000 birth date, this calculation completes
+              24 years on 29 February 2024 (8,766 Total Days). In the non-leap year 2026 it reads
+              25 years, 11 months, 30 days on 28 February (9,496 Total Days) and completes
+              26 years on 1 March (9,497 Total Days), because 1 − 29 + 28 = 0 after borrowing
+              February’s 28 days.
+            </dd>
+          </div>
+          <div>
+            <dt>A 31st birth date can leave negative days</dt>
+            <dd>
+              Because the borrow happens once, a birth date on the 31st followed by a short month
+              can still end negative: born 31 January 2023, on 1 March 2023 the result is
+              “0y 1m -2d” (1 − 31 + 28 = −2), while Total Days is 29. Use Total Days for such spans.
+            </dd>
+          </div>
+          <div>
+            <dt>Future birth dates</dt>
+            <dd>
+              There is no future-date check. With today set to 20 May 2026, a birth date of
+              21 May 2026 gives “-1 years, 11 months, 29 days” and −1 Total Days rather than an
+              error.
+            </dd>
+          </div>
+          <div>
+            <dt>Empty or invalid date</dt>
+            <dd>“Select a valid birth date.”</dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .ac-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .ac-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ac-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ac-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .ac-section p { margin: 0; max-inline-size: 74ch; }
+  .ac-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .ac-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: ac-step;
+  }
+  .ac-steps li {
+    counter-increment: ac-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .ac-steps li::before {
+    content: counter(ac-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .ac-steps span { min-inline-size: 0; }
+
+  .ac-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .ac-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .ac-examples h3 { margin: 0; }
+  .ac-examples p { overflow-wrap: anywhere; }
+  .ac-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .ac-rows { display: grid; margin: 0; }
+  .ac-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ac-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ac-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ac-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .ac-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .ac-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .ac-technical summary::-webkit-details-marker { display: none; }
+  .ac-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .ac-technical[open] :global(svg) { transform: rotate(90deg); }
+  .ac-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .ac-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .ac-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ac-section * { transition: none; }
+  }
+</style>
