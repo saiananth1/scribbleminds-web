@@ -1,0 +1,398 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const imagesToPdfHref = localizedPath('/pdf-tools/images-to-pdf/', locale);
+const heicToJpgHref = localizedPath('/image-tools/heic-to-jpg/', locale);
+const pagePhoto = '/examples/scan-to-pdf/page-photo.jpg';
+const receiptPhoto = '/examples/scan-to-pdf/receipt-photo.jpg';
+---
+
+<ToolLandingGuide
+  {marketing}
+  sections={[
+    { id: 'capture-flow', label: 'Capture to page' },
+    { id: 'scan-steps', label: 'Steps' },
+    { id: 'paper-defaults', label: 'A4 by default' },
+    { id: 'file-requirements', label: 'File requirements' },
+    { id: 'if-camera-fails', label: 'If camera fails' },
+  ]}
+>
+  <section class="sc-section" aria-labelledby="capture-flow">
+    <h2 id="capture-flow" tabindex="-1">Capture a page, then it takes a sheet: A4 portrait by default</h2>
+    <p class="sc-lede">
+      This tool does not run a live viewfinder. <strong>Use camera</strong> opens the hidden capture input
+      (<code>capture="environment"</code>, one photo at a time) and each finished shot is appended to the page
+      list. <strong>Choose images</strong> is the fallback for photos already on the device — on a desktop with no
+      camera capture, it is the way in. Either way the same code follows: order the pages, rotate any sideways
+      shot, leave <strong>Paper size — A4</strong>, <strong>Orientation — Portrait</strong> and{' '}
+      <strong>Margins — None</strong> untouched, then choose <strong>Save scanned PDF</strong>. The download is{' '}
+      <code>scan.pdf</code>, one photo per A4 page, in list order.
+    </p>
+
+    <div class="sc-board">
+      <article class="sc-row">
+        <figure class="sc-shot">
+          <span class="sc-shot-label">Added 1st · portrait test photo</span>
+          <img
+            src={pagePhoto}
+            width="600"
+            height="800"
+            loading="lazy"
+            decoding="async"
+            alt="Synthetic portrait test photo, 600 by 800 pixels: a pale page with a dark heading bar and grey text-like lines"
+          />
+          <figcaption>
+            <strong><code>page-photo.jpg</code> — 600 × 800 px</strong>
+            <span>Synthetic test photo (23,829 bytes), not a camera capture of a real document.</span>
+          </figcaption>
+        </figure>
+        <span class="sc-arrow" aria-hidden="true">→</span>
+        <figure class="sc-shot">
+          <span class="sc-shot-label">scan.pdf · page 1</span>
+          <span class="sc-page-frame sc-page-tall" aria-hidden="true">
+            <img src={pagePhoto} width="600" height="800" loading="lazy" decoding="async" alt="" />
+          </span>
+          <figcaption>
+            <strong>A4 portrait — 595 × 842 pt</strong>
+            <span>595.28 × 841.89 pt before rounding. The photo is fitted inside the fixed 18 pt inset:
+            559.28 × 745.71 pt drawn (600 px × 0.932), centred with 18 pt at the sides and about 48 pt above and below.</span>
+          </figcaption>
+        </figure>
+      </article>
+
+      <article class="sc-row">
+        <figure class="sc-shot">
+          <span class="sc-shot-label">Added 2nd · landscape test photo</span>
+          <img
+            src={receiptPhoto}
+            width="800"
+            height="400"
+            loading="lazy"
+            decoding="async"
+            alt="Synthetic landscape test photo, 800 by 400 pixels: a white receipt shape with grey lines and a dark total bar at the bottom"
+          />
+          <figcaption>
+            <strong><code>receipt-photo.jpg</code> — 800 × 400 px</strong>
+            <span>Synthetic test photo (16,862 bytes), not a camera capture of a real document.</span>
+          </figcaption>
+        </figure>
+        <span class="sc-arrow" aria-hidden="true">→</span>
+        <figure class="sc-shot">
+          <span class="sc-shot-label">scan.pdf · page 2</span>
+          <span class="sc-page-frame sc-page-wide-photo" aria-hidden="true">
+            <img src={receiptPhoto} width="800" height="400" loading="lazy" decoding="async" alt="" />
+          </span>
+          <figcaption>
+            <strong>Same A4 portrait page — 595 × 842 pt</strong>
+            <span>An 800 × 400 px photo is fitted to 559.28 × 279.64 pt and centred vertically, leaving about
+            281 pt of white above and below. If that banding is not what you meant, rotate the thumbnail with
+            <strong>Rotate right</strong> before saving, or switch Orientation to Landscape.</span>
+          </figcaption>
+        </figure>
+      </article>
+    </div>
+
+    <p class="sc-replay">
+      Replay it without a camera: download the two test photos, add them with <strong>Choose images</strong> in
+      the order above (portrait first, landscape second), leave the three selects untouched, and choose{' '}
+      <strong>Save scanned PDF</strong>. Both pages of the downloaded <code>scan.pdf</code> measure{' '}
+      <strong>595 × 842 pt</strong> — in scan mode the sheet is fixed first and the photo is fitted inside it,
+      unlike Fit mode on the companion tool.
+    </p>
+    <p class="sc-downloads">
+      <a class="sc-download-link" href={pagePhoto} download>Download page-photo.jpg (23,829 bytes)</a>
+      <a class="sc-download-link" href={receiptPhoto} download>Download receipt-photo.jpg (16,862 bytes)</a>
+    </p>
+    <a class="back-to-tool" href="#tool-start">Back to tool</a>
+  </section>
+
+  <section class="sc-section" aria-labelledby="scan-steps">
+    <h2 id="scan-steps" tabindex="-1">Scan paper pages into one PDF</h2>
+    <ol class="sc-steps">
+      <li>
+        <h3>Use camera, once per page — or choose images</h3>
+        <p>
+          Tap <strong>Use camera</strong>. The tool arms its capture input and clicks it; whether your browser
+          opens the rear camera, a picker, or nothing is decided by the browser and phone, not by this page.
+          Take one shot per paper page and tap <strong>Use camera</strong> again for the next — the capture input
+          is not multiple, and it is cleared after each shot. No camera, or photos you already took? Use{' '}
+          <strong>Choose images</strong> (or drop files in the area above): existing JPEG and PNG photos join the
+          same list, in the order you add them.
+        </p>
+      </li>
+      <li>
+        <h3>Preview, rotate and reorder before saving</h3>
+        <p>
+          Each added photo gets a row with a <strong>Preview</strong> button. <strong>Rotate right</strong> turns
+          that page 90° per tap (a rotated photo is fitted at its rotated dimensions),{' '}
+          <strong>Move up</strong> / <strong>Move down</strong> — or dragging the row — fixes the page order, and{' '}
+          <strong>Remove</strong> drops a blurry shot so you can retake it. Pages too large for the export caps
+          below are badged <strong>Scaled for PDF</strong> in the list.
+        </p>
+      </li>
+      <li>
+        <h3>Save scanned PDF, then download scan.pdf</h3>
+        <p>
+          With <strong>Paper size — A4</strong>, <strong>Orientation — Portrait</strong> and{' '}
+          <strong>Margins — None</strong> as they start, choose <strong>Save scanned PDF</strong>. The result is{' '}
+          <code>scan.pdf</code> — rename it after downloading if you keep several scans apart. After saving, the
+          result screen offers <strong>Make searchable (OCR)</strong>, <strong>Crop borders</strong>,{' '}
+          <strong>Rotate pages</strong> and <strong>Compress PDF</strong> as follow-ups; those are separate tools,
+          not steps this scan applies for you.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="sc-section" aria-labelledby="paper-defaults">
+    <h2 id="paper-defaults" tabindex="-1">A4 portrait is the scan default. Margins only pad Fit pages.</h2>
+    <dl class="sc-rows">
+      <div>
+        <dt>Paper size — A4 (default) · US Letter · Fit each image</dt>
+        <dd>
+          In scan mode <strong>A4</strong> is preselected. It is 595.28 × 841.89 pt (595 × 842 pt rounded);
+          <strong>US Letter</strong> is 612 × 792 pt. On either fixed sheet every page is that exact rectangle,
+          landscape swapping width and height, and each photo — proportions intact — is scaled to fit inside a
+          fixed 18 pt inset and centred. There is no fill-and-crop: a photo whose shape differs from the sheet
+          leaves white bands, as page 2 of the storyboard shows. <strong>Fit each image</strong> instead sizes
+          each page to its own photo scaled into a Letter frame, so pages in one PDF can differ in size.
+        </dd>
+      </div>
+      <div>
+        <dt>Orientation — Portrait (default) · Landscape</dt>
+        <dd>
+          <strong>Portrait</strong> is preselected. On a fixed sheet it swaps width and height for every page
+          alike. Orientation does not rotate your photos; a sideways capture stays sideways until you use{' '}
+          <strong>Rotate right</strong> on its thumbnail, which rotates that page in 90° steps before fitting.
+        </dd>
+      </div>
+      <div>
+        <dt>Margins — None · Small · Large (Fit mode only)</dt>
+        <dd>
+          <strong>None</strong> (0 pt), <strong>Small</strong> (18 pt) and <strong>Large</strong> (36 pt) per side
+          are added around the scaled photo only when Paper size is Fit each image. On the A4 and US Letter
+          defaults the inset is always 18 pt and this select changes nothing — do not choose <strong>Large</strong>{' '}
+          expecting a wider border around an A4 scan.
+        </dd>
+      </div>
+      <div>
+        <dt>No edge correction, deskew or OCR in this tool</dt>
+        <dd>
+          Automatic edge correction is unavailable here: the photo is placed as taken (once rotated by you if
+          needed), and the text stays a picture with no searchable layer. For tighter borders continue into{' '}
+          <strong>Crop borders</strong> after saving, and for selectable words continue into{' '}
+          <strong>Make searchable (OCR)</strong>.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="sc-section" aria-labelledby="file-requirements">
+    <h2 id="file-requirements" tabindex="-1">Scan to PDF file requirements</h2>
+    <dl class="sc-rows">
+      <div>
+        <dt>Input photos</dt>
+        <dd>1–30 still JPEG or PNG images — by capture, by Choose images, or by dropping files — up to 10 MB each and 50 MB combined. This is stricter than <a href={imagesToPdfHref}>Images to PDF</a>, whose picker also accepts BMP, GIF, WebP, HEIC and TIFF stills.</dd>
+      </div>
+      <div>
+        <dt>Source size</dt>
+        <dd>Each source may have up to 24 megapixels and 8,192 px on either side. A photo over either cap is refused at save time rather than shrunk in secret.</dd>
+      </div>
+      <div>
+        <dt>What is drawn on each page</dt>
+        <dd>A quality-92 JPEG of the photo on white, reduced if needed to at most 2,400 px per side and 5 megapixels per page. Large photos are badged “Scaled for PDF” in the list before you save.</dd>
+      </div>
+      <div>
+        <dt>Output</dt>
+        <dd>One PDF named <code>scan.pdf</code>, one photo per page in list order, up to 80 MB. Capture and assembly run in your browser tab; nothing is uploaded unless you use the result screen’s sharing option for the finished PDF.</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="sc-section" aria-labelledby="if-camera-fails">
+    <h2 id="if-camera-fails" tabindex="-1">If the camera does not open, fall back to a JPEG photo</h2>
+    <p class="sc-lede">
+      The tool itself only opens the capture input and reads the file your browser returns. Whether that is a
+      camera, a photo picker, or a permission prompt is up to the browser and phone. When the attempt comes back
+      empty, the workspace says so verbatim:
+    </p>
+    <dl class="sc-rows sc-rows-failures">
+      <div>
+        <dt>“No photo was added. If the camera did not open, take a JPEG photo in your camera app and add it with Choose images.”</dt>
+        <dd>
+          The capture was cancelled or returned no file. First check the browser and site camera permission (and
+          the phone’s camera switch for that browser), reload in a normal tab rather than a private one, and try
+          again. If the browser still will not hand over the camera, the reliable path is the one in the message:
+          photograph the page in your phone’s camera app, then add the JPEG with <strong>Choose images</strong>.
+        </dd>
+      </div>
+      <div>
+        <dt>“[filename] must be a nonempty JPEG or PNG no larger than 10 MB. Export HEIC photos as JPEG first.”</dt>
+        <dd>
+          The returned photo is not an admitted scan input — commonly an HEIC file, a zero-byte file, or one over
+          10 MB. Export or convert it to JPEG first (for example with <a href={heicToJpgHref}>HEIC to JPG</a>),
+          then add it with <strong>Choose images</strong>. A file that passes the picker but is not a readable
+          JPEG or PNG stops at save time with “Use a valid still JPEG or PNG. Export other photo formats such as
+          HEIC as JPEG first.”
+        </dd>
+      </div>
+      <div>
+        <dt>“Choose up to 30 images and keep their combined size within 50 MB.”</dt>
+        <dd>
+          The list is over the page count or the combined-size cap. Remove pages with <strong>Remove</strong> on
+          their rows and save in smaller runs; the download is always named <code>scan.pdf</code>, so keep runs
+          apart by renaming after download.</dd>
+      </div>
+      <div>
+        <dt>“An image exceeds 24 megapixels or 8,192 pixels on one side. Resize it and try again.”</dt>
+        <dd>One source photo is over the pixel caps above. Resize that photo (or re-export it smaller) and add it again; the rest of the list is unaffected.</dd>
+      </div>
+      <div>
+        <dt>“Choose a still PNG. Animated PNGs are unsupported.”</dt>
+        <dd>An animated PNG passed the file checks but cannot be drawn as a still page. Save a still PNG or a JPEG copy of the frame you want and add that instead.</dd>
+      </div>
+    </dl>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .sc-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .sc-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .sc-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .sc-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .sc-lede { max-inline-size: 74ch; margin: 0; }
+  .sc-section p { max-inline-size: 74ch; margin: 0; }
+  .sc-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .sc-section a:hover, .sc-section a:focus-visible { text-decoration-thickness: 2px; }
+  .sc-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- capture-to-page board --- */
+  .sc-board { display: grid; gap: 16px; min-inline-size: 0; }
+  .sc-row {
+    display: grid;
+    gap: 16px;
+    align-items: center;
+    min-inline-size: 0;
+    padding: 20px 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 2px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .sc-shot { display: grid; gap: 10px; justify-items: center; min-inline-size: 0; margin: 0; text-align: center; }
+  .sc-shot-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--primary-pressed, #1c44dc);
+  }
+  .sc-shot > img { display: block; inline-size: auto; max-inline-size: 100%; block-size: auto; border: 1px solid var(--line-strong, #d0d0d0); }
+  .sc-shot figcaption { display: grid; gap: 2px; font-size: 0.9375rem; line-height: 1.5; max-inline-size: 42ch; }
+  .sc-shot figcaption strong { color: var(--deep-blue, #051c2c); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .sc-shot figcaption span { color: var(--text-muted, #666); }
+  .sc-arrow { justify-self: center; font-size: 1.5rem; line-height: 1; color: var(--primary-pressed, #1c44dc); }
+  .sc-page-frame {
+    display: grid;
+    place-items: center;
+    border: 1.5px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+    padding: 6px;
+  }
+  .sc-page-tall { inline-size: 150px; max-inline-size: 100%; aspect-ratio: 595 / 842; }
+  .sc-page-wide-photo { inline-size: 150px; max-inline-size: 100%; aspect-ratio: 595 / 842; }
+  .sc-page-frame img { display: block; inline-size: 100%; block-size: 100%; object-fit: contain; }
+  .sc-replay { padding: 16px; border-inline-start: 3px solid var(--primary, #2251ff); background: var(--canvas-softer, #fafafa); }
+  .sc-downloads { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; }
+  .sc-download-link {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+    padding: 8px 12px;
+    border: 1px solid var(--line-strong, #d0d0d0);
+    background: var(--canvas, #fff);
+  }
+
+  /* --- steps --- */
+  .sc-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: sc-step; }
+  .sc-steps li {
+    counter-increment: sc-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .sc-steps li::before {
+    content: counter(sc-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .sc-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .sc-rows { display: grid; margin: 0; }
+  .sc-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .sc-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .sc-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .sc-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .sc-rows dd { margin: 0; max-inline-size: 76ch; }
+
+  @media (min-width: 640px) {
+    .sc-rows > div { grid-template-columns: 13rem minmax(0, 1fr); gap: 8px 24px; }
+    .sc-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (min-width: 768px) {
+    .sc-row { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); padding: 24px; }
+    .sc-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .sc-arrow { rotate: 0deg; }
+  }
+  @media (max-width: 47.99rem) {
+    .sc-arrow { rotate: 90deg; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sc-section * { transition: none; }
+  }
+</style>

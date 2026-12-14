@@ -41,7 +41,7 @@ export async function htmlPdf(bytes: Uint8Array, signal: AbortSignal) {
   // DOMParser documents are not rendered, so innerText would include raw
   // script/style source. Remove non-content elements before extracting.
   doc.querySelectorAll('script, style, noscript, template').forEach((element) => element.remove());
-  const bodyText = doc.body ? extractText(doc.body) : (doc.body?.textContent ?? '');
+  const bodyText = doc.body ? extractText(doc.body) : '';
   const text = `${title ? `${title}\n\n` : ''}${bodyText}`.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   if (!text) throw new DocumentError('invalid');
   return textPdf(text, signal);
