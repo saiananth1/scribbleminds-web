@@ -1,0 +1,464 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const jpgHref = localizedPath('/image-tools/png-to-jpg/', locale);
+const pngHref = localizedPath('/image-tools/webp-to-png/', locale);
+
+// Verified numbers. Transparent pair: the suite fixture red-and-transparent.png
+// (48 × 24 px, 109 bytes, RGBA; left half 220, 35, 35 at alpha 255, right half
+// 0, 0, 0 at alpha 0, no acTL chunk) converted with this tool's logic in Node
+// using the repo's @imagemagick/magick-wasm x86 build (the browser variant):
+// readImages (sRGB normalise, strip, depth 8) then prepareOutput for webp in
+// image-codecs.ts — quality = typed ?? 100, lossless define = (quality ===
+// undefined), method 3. At the default (quality blank = lossless) the WebP is
+// 48 × 24 px, 48 bytes, hasAlpha true, pixel (8,12) = 220, 35, 35, 255 and
+// (40,12) and (24,12) = 0, 0, 0, 0. Typed quality is lossy even at 100:
+// quality 92 gave 148 bytes with (8,12) = 222, 35, 34, 255 and the edge pixel
+// (24,12) = 34, 0, 0, 0 (alpha still 0, invisible RGB shifted), quality 100
+// gave 142 bytes with the same opaque shift. Width 24 at the default gave
+// 24 × 12 px, 64 bytes, with the resized boundary pixel alpha blended to 14.
+// Opaque rows: scene.png (120 × 80 px, 361 bytes, no alpha) through the same
+// steps gave 102 bytes lossless (blank, fully opaque, pixels exact) and
+// 1,298 bytes at typed quality 92, with pixel (24,12) shifting from
+// 20, 92, 174 to 34, 90, 151. APNG rejection is from identify() in
+// image-codecs.ts: an acTL chunk before IDAT throws 'sequence'.
+const measuredRows = [
+  { settings: 'Transparent fixture — quality blank (lossless)', output: '48 × 24 px · 48 bytes', note: 'PNG was 109 bytes. Pixels exact: opaque red 220, 35, 35 and transparent pixels stay at alpha 0.' },
+  { settings: 'Transparent fixture — quality 92 typed', output: '48 × 24 px · 148 bytes', note: 'Larger, not smaller, on this flat fixture. Lossy: opaque red shifts to 222, 35, 34, while a deep transparent pixel stays alpha 0.' },
+  { settings: 'Opaque scene.png — quality blank (lossless)', output: '120 × 80 px · 102 bytes', note: 'PNG was 361 bytes with no alpha channel; the WebP opens fully opaque and its sampled pixels are exact.' },
+  { settings: 'Opaque scene.png — quality 92 typed', output: '120 × 80 px · 1,298 bytes', note: 'Far larger on these flat colour blocks, and the blue at (24,12) shifts from 20, 92, 174 to 34, 90, 151. Typed quality is not a byte target.' },
+] as const;
+---
+
+<ToolLandingGuide
+  {marketing}
+  sections={[
+    { id: 'blank-is-lossless', label: 'Blank means lossless' },
+    { id: 'convert-steps', label: 'Steps' },
+    { id: 'file-requirements', label: 'File requirements' },
+    { id: 'webp-or-png', label: 'WebP or PNG?' },
+    { id: 'if-it-fails', label: 'If it fails' },
+  ]}
+>
+  <section class="pw-section" aria-labelledby="blank-is-lossless">
+    <h2 id="blank-is-lossless" tabindex="-1">Leave quality blank for lossless WebP — typing 100 is not the same thing</h2>
+    <p class="pw-lede">
+      A PNG is already lossless, so converting it here is a change of container and compression, not a licence to
+      throw detail away. What happens next depends on the <strong>WebP quality</strong> field. Blank keeps every
+      decoded pixel, including the alpha channel: the encoder is told to write lossless WebP. Type any whole number
+      from 1 to 100 and the same field switches the export to lossy WebP at that number — including 100, which is a
+      lossy encode at maximum quality, not a synonym for blank. Unlike the JPG sibling, this export never flattens
+      transparency onto white: the transparent half below stays transparent, which is why both pictures sit on a
+      checkerboard.
+    </p>
+
+    <div class="pw-pair">
+      <figure class="pw-frame">
+        <div class="pw-stage pw-stage-checker">
+          <img
+            src="/examples/png-to-webp/red-and-transparent.png"
+            width="48"
+            height="24"
+            alt="Synthetic PNG: a solid red block on the left half and a fully transparent right half, shown on a checkerboard"
+          />
+        </div>
+        <figcaption>
+          <strong>Source red-and-transparent.png — 48 × 24 px · 109 bytes.</strong>
+          <span>
+            8-bit RGBA with a binary edge and no semi-transparent pixels: the left half decodes to
+            220, 35, 35 at alpha 255 and the right half to 0, 0, 0 at alpha 0. This is a flat suite fixture —
+            flat areas compress unusually well, which is why the typed-quality sizes below reverse direction
+            instead of shrinking.
+          </span>
+        </figcaption>
+      </figure>
+
+      <figure class="pw-frame pw-frame-out">
+        <div class="pw-stage pw-stage-checker">
+          <img
+            src="/examples/png-to-webp/red-and-transparent.webp"
+            width="48"
+            height="24"
+            alt="The WebP produced from red-and-transparent.png with the quality field blank: a solid red block at the left half and a transparent right half on the checkerboard, same width and height as the source"
+          />
+        </div>
+        <figcaption>
+          <strong>Resulting red-and-transparent.webp — 48 × 24 px · 48 bytes, with alpha, at the default blank quality.</strong>
+          <span>
+            Dimensions unchanged and pixels exact: the opaque red still reads 220, 35, 35, 255 at (8,12) and the
+            transparent side still reads 0, 0, 0, 0 at (24,12) and (40,12) — alpha 0, not white. For this fixture
+            the lossless WebP (48 bytes) is smaller than the PNG (109 bytes). Typing a quality instead made this
+            fixture larger, not smaller: quality 92 produced 148 bytes and shifted the opaque red to
+            222, 35, 34, 255, and quality 100 produced 142 bytes with the same shift — a lossy encode, where blank
+            was lossless. On that typed encode the deep transparent pixel at (40,12) stayed alpha 0; only the
+            invisible colour under transparent pixels moved.
+          </span>
+        </figcaption>
+      </figure>
+    </div>
+
+    <p class="pw-downloads">
+      <a href="/examples/png-to-webp/red-and-transparent.png" download>Download the fixture PNG (109 bytes)</a>
+      <a href="/examples/png-to-webp/red-and-transparent.webp" download>Download its WebP from this tool (48 bytes)</a>
+    </p>
+    <a class="back-to-tool" href="#tool-start">Back to tool</a>
+
+    <dl class="pw-cases">
+      <div><dt>Quality blank</dt><dd>Lossless WebP. Decoded colour and alpha are stored exactly, so this is the no-loss choice — still check the downloaded bytes, because lossless does not promise a smaller file for every image (see WebP or PNG?).</dd></div>
+      <div><dt>Quality 1–100 typed</dt><dd>Lossy WebP at that number, even at 100. Colour is re-encoded, so sampled pixels can shift; this is the lever that trades detail for size on photographic or gradient content.</dd></div>
+      <div><dt>Width 24 only (example above)</dt><dd>48 × 24 px becomes 24 × 12 px at the default quality — the blank side follows the proportions, with no padding added. Resizing also softens the hard edge: in the probe the boundary column landed at alpha 14 instead of a clean 255/0 split, so keep the original size if that edge must stay binary.</dd></div>
+    </dl>
+  </section>
+
+  <section class="pw-section" aria-labelledby="convert-steps">
+    <h2 id="convert-steps" tabindex="-1">Convert a PNG to WebP</h2>
+    <ol class="pw-steps">
+      <li>
+        <h3>Choose PNG</h3>
+        <p>
+          Under <strong>Source image</strong>, select <strong>Choose PNG</strong>, or drag one still
+          <code>.png</code> into the area above. Animated PNGs are refused (see below), so export a still frame
+          first if your file moves. Your original file is never altered — this tool writes a new WebP and only
+          downloads it.
+        </p>
+      </li>
+      <li>
+        <h3>Decide lossless or lossy before you convert</h3>
+        <p>
+          Leave <strong>WebP quality</strong> blank for lossless output, or type a whole number from 1 to 100 for a
+          lossy file. <strong>Width (px)</strong> and <strong>Height (px)</strong> blank keep the PNG&rsquo;s display
+          size; set only the width of the example above to 24 and it comes out 24 × 12 px. Quality and dimensions
+          are separate levers — neither is a byte target, so read the actual download size afterwards.
+        </p>
+      </li>
+      <li>
+        <h3>Convert PNG to WebP, then download</h3>
+        <p>
+          Select <strong>Convert PNG to WebP</strong> and download the result shown as
+          <strong>Download image</strong> <code>name.webp</code>. Decoding and encoding run in this browser tab;
+          your PNG is not uploaded to make the WebP. Keep the PNG original as your master — a typed quality
+          discards colour detail that a later conversion cannot restore.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="pw-section" aria-labelledby="file-requirements">
+    <h2 id="file-requirements" tabindex="-1">PNG to WebP file requirements</h2>
+    <dl class="pw-rows">
+      <div>
+        <dt>Input file</dt>
+        <dd>One still PNG up to 16 MB (<code>.png</code>). The format is identified from the file bytes — a PNG signature followed by an IDAT chunk — so renaming another format to <code>.png</code> does not pass.</dd>
+      </div>
+      <div>
+        <dt>Dimensions</dt>
+        <dd>Up to 4,096 px on either side and 12.5 megapixels in total, checked before any resizing. The optional Width and Height fields accept 1–4,096 px per side and fit the image inside them without changing its shape. An image over the caps is refused even if you set a smaller Width — resize the source first and try again.</dd>
+      </div>
+      <div>
+        <dt>Still PNGs only — APNG rejected</dt>
+        <dd>An animated PNG is refused rather than reduced to one frame: the identifier throws on an <code>acTL</code> chunk found before the image data. Export the frame you want as a still PNG in your editor first, then convert that frame. To keep an animation, convert from a GIF or WebP source with a tool that carries frames instead.</dd>
+      </div>
+      <div>
+        <dt>Colour, alpha and metadata</dt>
+        <dd>Decoded pixels are normalised to 8-bit sRGB (an embedded ICC profile is transformed to sRGB; otherwise the sRGB space is set), bit depth is reduced to 8 bits, and embedded metadata such as location and camera details is stripped from the WebP. Transparency is not flattened: a transparent PNG exports with an alpha channel, and an opaque PNG exports fully opaque with no alpha to keep — converting an opaque PNG does not cut out a background for you.</dd>
+      </div>
+      <div>
+        <dt>Output</dt>
+        <dd>A single still WebP: lossless when the quality field is blank, lossy at the typed number when it is not. The download is named from your file (<code>name.webp</code>), and the original PNG is never modified.</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="pw-section" aria-labelledby="webp-or-png">
+    <h2 id="webp-or-png" tabindex="-1">WebP or keep the PNG? Destination first, then the bytes</h2>
+    <p class="pw-lede">
+      Both formats can carry transparency losslessly, so this is not a quality rescue — it is a delivery decision.
+      The sibling <a href={jpgHref}>PNG to JPG</a> tool flattens transparency onto white and re-encodes lossily; this
+      WebP tool keeps the alpha channel and defaults to lossless, but only helps if the destination opens
+      <code>.webp</code> at all. A form, editor or older app that lists PNG only will refuse a smaller WebP just as
+      firmly — so check what the destination accepts before you convert, and check the downloaded bytes after.
+    </p>
+
+    <div class="pw-cards">
+      <div class="pw-card">
+        <h3>Choose WebP when</h3>
+        <p>
+          The destination accepts <code>.webp</code> (publishing the image on a website is the main case), the
+          background must show through, or page weight matters and the lossless default measured smaller — as it
+          did on both fixtures below. A typed quality is the further lever for photographic or gradient content,
+          at the price of a lossy encode: read the downloaded size before you replace the PNG.
+        </p>
+      </div>
+      <div class="pw-card">
+        <h3>Keep PNG when</h3>
+        <p>
+          The destination or your editor expects <code>.png</code>, you will re-edit the image again (a lossless PNG
+          master survives repeated saves exactly; a lossy WebP does not), exact colour under semi-transparent edges
+          matters, or the PNG already meets a byte limit — on the flat fixtures below, typed quality made the
+          file larger, not smaller. Converting back later is possible with <a href={pngHref}>WebP to PNG</a>, but
+          detail a typed quality discarded stays discarded.
+        </p>
+      </div>
+    </div>
+
+    <h3 class="pw-subhead">Measured on two fixtures through this tool&rsquo;s code path</h3>
+    <div class="pw-scroll" role="region" aria-labelledby="webp-or-png" tabindex="0">
+      <table>
+        <caption class="visually-hidden">Downloaded WebP size for a transparent 48 by 24 pixel fixture and an opaque 120 by 80 pixel fixture, at the default blank quality and at typed quality 92</caption>
+        <thead>
+          <tr><th scope="col">Settings</th><th scope="col">Downloaded WebP</th><th scope="col">What to notice</th></tr>
+        </thead>
+        <tbody>
+          {measuredRows.map((row) => (
+            <tr>
+              <th scope="row">{row.settings}</th>
+              <td>{row.output}</td>
+              <td>{row.note}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p>
+      So on these fixtures the lossless default shrank both PNGs (109 to 48 bytes with alpha intact, and 361 to
+      102 bytes fully opaque), while typed quality 92 grew both (148 bytes and 1,298 bytes) and shifted sampled
+      colours. That reversal is specific to flat, synthetic blocks, which lossless coding stores almost for free;
+      it is not a promise that lossy WebP never saves bytes on a photograph. It is a warning against assuming the
+      direction: neither blank nor a typed number is a byte target, and the honest check is the download in front
+      of you. Remember the input caps above are enforced before resizing: an image over 4,096 px per side or
+      12.5 megapixels is refused regardless of the Width field.
+    </p>
+  </section>
+
+  <section class="pw-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
+    <dl class="pw-rows pw-rows-failures">
+      <div>
+        <dt>&ldquo;Choose a still PNG, AVIF or HEIC image. Image sequences in these formats are unsupported.&rdquo;</dt>
+        <dd>
+          The PNG carries an <code>acTL</code> animation chunk before its image data, so it is an animated PNG
+          (APNG), not a still. Export the frame you want as a still PNG in your editor and convert that instead —
+          this tool will not silently keep only the first frame.
+        </dd>
+      </div>
+      <div>
+        <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
+        <dd>
+          The PNG is over 4,096 px on a side or over 12.5 megapixels in total. Resize the source and retry;
+          setting Width, Height or quality here cannot rescue an input that is already over the caps, because
+          they are checked first.
+        </dd>
+      </div>
+      <div>
+        <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
+        <dd>
+          The bytes are not a readable still PNG — commonly a damaged download, or a JPG, GIF or WebP renamed to
+          <code>.png</code>. The identifier checks the PNG signature and chunks, not just the extension. Re-export
+          the still PNG and check the contents before trying again.
+        </dd>
+      </div>
+      <div>
+        <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
+        <dd>
+          A Width, Height or WebP quality value was not a whole number in range (1–4,096 px, or 1–100 for
+          quality). Clear the field to keep the original side — clearing quality returns you to lossless — or
+          type a valid value and convert again.
+        </dd>
+      </div>
+      <div>
+        <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
+        <dd>
+          The WebP encode itself failed on this device. Reducing Width or Height, or keeping the PNG for this
+          image, is the practical next step.
+        </dd>
+      </div>
+      <div>
+        <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
+        <dd>
+          Decoding ran out of time on this device. A PNG closer to the caps — or a resized copy exported from
+          your editor at a smaller pixel size — is the reliable fix; retrying the same large file usually reaches
+          the same stop.
+        </dd>
+      </div>
+    </dl>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .pw-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .pw-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .pw-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .pw-subhead {
+    font-size: 1.1875rem;
+    font-weight: 550;
+    letter-spacing: -0.015em;
+    color: var(--deep-blue, #051c2c);
+  }
+  .pw-lede { max-inline-size: 74ch; margin: 0; }
+  .pw-section p { max-inline-size: 74ch; }
+  .pw-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .pw-section a:hover, .pw-section a:focus-visible { text-decoration-thickness: 2px; }
+  .pw-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- source PNG vs downloaded WebP pair --- */
+  .pw-pair { display: grid; gap: 16px; min-inline-size: 0; }
+  .pw-frame {
+    display: grid;
+    gap: 12px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 2px solid var(--control-border, #737c87);
+    background: var(--canvas, #fff);
+  }
+  .pw-frame-out { border-block-start-color: var(--primary, #2251ff); }
+  .pw-frame figcaption { display: grid; gap: 4px; font-size: 0.9375rem; line-height: 1.55; }
+  .pw-frame figcaption strong { color: var(--deep-blue, #051c2c); font-weight: 600; }
+  .pw-stage { border: 1px solid var(--line-strong, #d0d0d0); line-height: 0; }
+  .pw-stage img { display: block; inline-size: 100%; block-size: auto; image-rendering: pixelated; }
+  .pw-stage-checker {
+    background: repeating-conic-gradient(var(--hairline-strong, #d0d0d0) 0% 25%, var(--canvas, #fff) 0% 50%) 0 0 / 24px 24px;
+  }
+  .pw-downloads { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
+  .pw-downloads a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+    font-weight: 550;
+  }
+
+  /* --- quality mode cases --- */
+  .pw-cases { display: grid; margin: 0; }
+  .pw-cases > div {
+    display: grid;
+    gap: 2px;
+    padding-block: 12px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .pw-cases > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .pw-cases dt { font-weight: 600; color: var(--deep-blue, #051c2c); font-variant-numeric: tabular-nums; }
+  .pw-cases dd { margin: 0; max-inline-size: 76ch; }
+
+  /* --- steps --- */
+  .pw-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: pw-step;
+  }
+  .pw-steps li {
+    counter-increment: pw-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .pw-steps li::before {
+    content: counter(pw-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .pw-steps p { margin: 0; }
+  .pw-steps h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+
+  /* --- labelled rows --- */
+  .pw-rows { display: grid; margin: 0; }
+  .pw-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .pw-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .pw-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .pw-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .pw-rows dd { margin: 0; max-inline-size: 76ch; }
+
+  /* --- decision cards --- */
+  .pw-cards { display: grid; gap: 16px; min-inline-size: 0; }
+  .pw-card {
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .pw-card h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .pw-card p { margin: 0; }
+
+  /* --- measured table --- */
+  .pw-scroll { overflow-x: auto; min-inline-size: 0; }
+  .pw-scroll:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
+  .pw-section table { inline-size: 100%; min-inline-size: 34rem; border-collapse: collapse; }
+  .pw-section :is(td, th) {
+    text-align: start;
+    vertical-align: top;
+    padding: 16px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    line-height: 1.55;
+    font-weight: 400;
+  }
+  .pw-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
+  .pw-section thead { background: var(--hover-gray, #f1f3fd); }
+  .pw-section tbody th { inline-size: 24%; }
+  .pw-section tbody td:nth-child(2) { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  @media (min-width: 640px) {
+    .pw-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .pw-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+    .pw-cases > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (min-width: 768px) {
+    .pw-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pw-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .pw-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pw-section * { transition: none; }
+  }
+</style>

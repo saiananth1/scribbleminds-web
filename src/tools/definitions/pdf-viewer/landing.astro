@@ -1,0 +1,487 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const unlockHref = localizedPath('/pdf-tools/unlock-pdf/', locale);
+const splitHref = localizedPath('/pdf-tools/split-pdf/', locale);
+const examplePdf = '/examples/pdf-viewer/three-page-review.pdf';
+
+// Measured with .scratch/pdf-viewer-probe/probe.mjs: a synthetic 3-page PDF
+// (300 x 400 pt pages) built with pdf-lib, re-read with pdfjs-dist (3 pages,
+// distinct heading text per page), and rendered at scale 2 to the 600 x 800 px
+// PNGs below. Probe re-runs produced byte-identical PNGs and a 1,981-byte PDF.
+// These are page renders from that probe, not screenshots of the viewer UI:
+// the viewer itself shows one such canvas at a time.
+const measured = {
+  pdfBytes: '1,981',
+  pagePoints: '300 × 400 pt',
+  renderPx: '600 × 800 px',
+  pages: [
+    {
+      src: '/examples/pdf-viewer/page-1.png',
+      label: 'Page 1 of 3',
+      heading: 'Page 1 — Cover',
+      note: 'Red heading band. Total-cash line: 1,240.',
+      alt: 'Page 1 of the example PDF rendered as an image: a red heading band reading Page 1 - Cover, followed by the lines Review sample for PDF Viewer, Total-cash line 1,240, and Status received',
+    },
+    {
+      src: '/examples/pdf-viewer/page-2.png',
+      label: 'Page 2 of 3',
+      heading: 'Page 2 — Invoice lines',
+      note: 'Green heading band. Item A 300, Item B 940, total 1,240.',
+      alt: 'Page 2 of the example PDF rendered as an image: a green heading band reading Page 2 - Invoice lines, followed by Item A 300, Item B 940, and Total 1,240',
+    },
+    {
+      src: '/examples/pdf-viewer/page-3.png',
+      label: 'Page 3 of 3',
+      heading: 'Page 3 — Notes',
+      note: 'Blue heading band. End-of-sample note.',
+      alt: 'Page 3 of the example PDF rendered as an image: a blue heading band reading Page 3 - Notes, followed by Check the smallest line, then print the whole file, and End of sample',
+    },
+  ],
+};
+---
+
+<ToolLandingGuide
+  {marketing}
+  sections={[
+    { id: 'pv-worked-example', label: 'Worked example' },
+    { id: 'pv-controls', label: 'Controls & zoom' },
+    { id: 'pv-long-documents', label: 'Long documents' },
+    { id: 'pv-printing', label: 'Printing' },
+    { id: 'pv-file-requirements', label: 'File requirements' },
+    { id: 'pv-if-it-fails', label: 'If it fails' },
+  ]}
+>
+  <section class="pv-section" aria-labelledby="pv-worked-example">
+    <h2 id="pv-worked-example" tabindex="-1">One page on screen at a time, in document order</h2>
+    <p class="pv-lede">
+      This viewer does not lay the whole document out as a continuous scroll. Opening a file renders
+      <strong>page&nbsp;1 as a single canvas image</strong>; <strong>Next page</strong> replaces it with page&nbsp;2,
+      and so on. The three renders below are the pages of the downloadable example, shown side by side here
+      only so you can tell them apart — inside the tool you see one at a time.
+    </p>
+
+    <figure class="pv-example-figure">
+      <div class="pv-pages">
+        {measured.pages.map((page) => (
+          <div class="pv-page-card">
+            <span class="pv-page-tag">{page.label}</span>
+            <span class="pv-page-image">
+              <img
+                src={page.src}
+                width="600"
+                height="800"
+                loading="lazy"
+                decoding="async"
+                alt={page.alt}
+              />
+            </span>
+            <span class="pv-page-heading">{page.heading}</span>
+            <span class="pv-page-note">{page.note}</span>
+          </div>
+        ))}
+      </div>
+      <figcaption>
+        The example PDF&rsquo;s three pages, rendered at twice their point size ({measured.renderPx} from
+        {measured.pagePoints} pages) with the PDF.js engine this viewer uses. In the viewer the canvas is
+        labelled &ldquo;Preview of page&nbsp;1&rdquo;, then &ldquo;Preview of page&nbsp;2&rdquo; after Next page —
+        the status line reads &ldquo;Page&nbsp;1 ready.&rdquo; and the page field counts &ldquo;of&nbsp;3&rdquo;.
+      </figcaption>
+    </figure>
+
+    <ul class="pv-facts">
+      <li>
+        <strong>Source:</strong> <code>three-page-review.pdf</code> — 3 pages at {measured.pagePoints},
+        {measured.pdfBytes} bytes, with a distinct heading on every page (red <em>Cover</em>, green
+        <em>Invoice lines</em>, blue <em>Notes</em>) so the page you are looking at is never in doubt.
+        <a class="pv-download" href={examplePdf} download>Download the example PDF</a> and choose it above to
+        replay this.
+      </li>
+      <li>
+        <strong>What opening shows:</strong> page&nbsp;1 at 100% zoom, the page field set to 1 with
+        &ldquo;of&nbsp;3&rdquo; beside it, Previous page disabled (there is no page&nbsp;0) and the status line
+        naming the loaded file and its page count. Choosing a new file resets you to page&nbsp;1 at 100% again.
+      </li>
+      <li>
+        <strong>What printing sends:</strong> all three pages — not just the one on screen. Selecting
+        <strong>Print PDF</strong> while viewing page&nbsp;2 still builds print images for pages&nbsp;1, 2 and&nbsp;3
+        before your browser&rsquo;s print dialog opens (see Printing below).
+      </li>
+    </ul>
+    <a class="back-to-tool" href="#tool-start">Back to tool</a>
+  </section>
+
+  <section class="pv-section" aria-labelledby="pv-controls">
+    <h2 id="pv-controls" tabindex="-1">Page controls, zoom steps and Fit width</h2>
+    <p class="pv-lede">
+      The toolbar above the preview is the whole navigation system here: two page buttons, a page-number
+      field, and zoom controls around a live percentage. There is no page-thumbnail rail, search box,
+      bookmark panel or continuous-scroll mode in this preview, and page changes are made with these
+      controls rather than custom arrow-key shortcuts.
+    </p>
+
+    <ol class="pv-steps">
+      <li>
+        <h3>Choose PDF</h3>
+        <p>Select <strong>Choose PDF</strong> or drag one <code>.pdf</code> file into the drop area. Page&nbsp;1 opens at 100%.</p>
+      </li>
+      <li>
+        <h3>Move or jump</h3>
+        <p>Step with <strong>Previous page</strong> and <strong>Next page</strong>, or type a page number and confirm it in the <strong>Page</strong> field.</p>
+      </li>
+      <li>
+        <h3>Zoom, fit, then print or download</h3>
+        <p>Adjust with <strong>Zoom in</strong>, <strong>Zoom out</strong> and <strong>Fit width</strong>, then use <strong>Print PDF</strong> or <strong>Download original PDF</strong>.</p>
+      </li>
+    </ol>
+
+    <dl class="pv-rows">
+      <div>
+        <dt>Previous page / Next page</dt>
+        <dd>
+          Move exactly one page at a time and re-render that page. Previous page is disabled on page&nbsp;1 and
+          Next page is disabled on the last page, so the ends of the document cannot be stepped past.
+        </dd>
+      </div>
+      <div>
+        <dt>Page number field</dt>
+        <dd>
+          Shows the page on screen, with &ldquo;of&nbsp;<em>N</em>&rdquo; for the document&rsquo;s total. Type a
+          number and press Enter (or leave the field) to jump there — the practical route through a 100-page
+          file. A number outside the document does not jump anywhere: the field returns to the page you are on.
+        </dd>
+      </div>
+      <div>
+        <dt>Zoom in / Zoom out</dt>
+        <dd>
+          Each press moves <strong>25 percentage points</strong>: from the 100% opening view, one Zoom in reads
+          125%, two read 150%, and the scale runs from <strong>50% up to 500%</strong>. Each button disables at
+          its own end (Zoom out at 50%, Zoom in at 500%). Zooming re-renders the page canvas at the new scale
+          rather than merely stretching the old picture, within the viewer&rsquo;s render caps.
+        </dd>
+      </div>
+      <div>
+        <dt>Fit width</dt>
+        <dd>
+          Sets the zoom so the page sheet fills the width of the preview stage, clamped to the same 50–500%
+          range. The percentage it lands on is not fixed: on a stage wider than about 760&nbsp;px it can settle
+          above 100%, while on a phone-width stage it settles at 100% because the page already fills the width
+          there. Use it after zooming in to recover the whole page width without sideways scrolling.
+        </dd>
+      </div>
+      <div>
+        <dt>Scrolling the stage</dt>
+        <dd>
+          The preview stage itself is a scrollable, focusable region. At high zoom a tall page is taller than
+          the stage, so you scroll <em>within that one page</em> to read its lower part — scrolling does not
+          advance to the next page. Zoom back out, or press Fit width, when you want the whole page back.
+        </dd>
+      </div>
+      <div>
+        <dt>Keyboard</dt>
+        <dd>
+          The controls are ordinary focusable buttons and a number field: Tab to one and press Enter or Space
+          to activate it (for example, focusing Zoom in and pressing Enter steps to 125%), and Enter inside the
+          page field jumps to the typed page. The preview status line announces each rendered page as it becomes
+          ready.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="pv-section" aria-labelledby="pv-long-documents">
+    <h2 id="pv-long-documents" tabindex="-1">Reading up to 100 pages, one render at a time</h2>
+    <p>
+      Only the page you asked for is rendered and kept on screen: navigating replaces the previous canvas
+      instead of accumulating every page. That is why jumping matters in a long file — typing the target
+      page number is one step, while Next page is one render per press. The status line shows
+      &ldquo;Rendering page&nbsp;<em>N</em>&hellip;&rdquo; while a page draws, then &ldquo;Page&nbsp;<em>N</em> ready.&rdquo;
+    </p>
+    <div class="pv-cards">
+      <div class="pv-card">
+        <h3>Sequential reading</h3>
+        <p>
+          Next page page by page, zooming in only on the pages with small print, tables or diagrams.
+          Zoom is a single setting for the document you opened — it carries across page changes until you
+          change it or open another file.
+        </p>
+      </div>
+      <div class="pv-card">
+        <h3>Checking one page in a long file</h3>
+        <p>
+          Type its number in the page field instead of stepping through everything before it. There is no
+          in-document text search here, so a page-number jump (from a contents page you can read in the
+          preview, for example) is the way to land on a specific sheet.
+        </p>
+      </div>
+      <div class="pv-card">
+        <h3>Viewing is not printing</h3>
+        <p>
+          Up to 100 pages can be opened and read, but the built-in print path stops at 30 pages — the whole
+          print job is refused rather than truncated. A 60-page file reads here fine; printing it is a
+          download-and-print (or split-first) job, as the next section sets out.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="pv-section" aria-labelledby="pv-printing">
+    <h2 id="pv-printing" tabindex="-1">Print PDF prints the complete document, as page images</h2>
+    <p>
+      <strong>Print PDF</strong> does not print only the visible page. It renders <strong>every page of the
+      loaded document, from page&nbsp;1, regardless of which page is on screen</strong>, encodes each render
+      as a JPEG page image, and only then opens your browser&rsquo;s print dialog. In the print stylesheet
+      each successive page image starts on its own printed page and the tool&rsquo;s own interface is hidden.
+      For the three-page example that is three 600&nbsp;×&nbsp;800&nbsp;px page images — the same size as the
+      renders at the top of this guide — even if you select Print PDF while reading page&nbsp;3.
+    </p>
+    <dl class="pv-rows">
+      <div>
+        <dt>Print render limits</dt>
+        <dd>
+          Pages render at twice their point size with a longest side of 1,800&nbsp;px and a per-page pixel
+          budget capped at 1.5&nbsp;megapixels (and at most 24&nbsp;megapixels shared across the document).
+          A very large page therefore prints from a capped render — check the smallest print on the paper
+          proof, not just on screen.
+        </dd>
+      </div>
+      <div>
+        <dt>More than 30 pages</dt>
+        <dd>
+          Printing stops with &ldquo;Browser printing supports up to 30 pages. Download the original or split
+          it into smaller PDFs to print.&rdquo; Nothing is queued. Download the original and print that file
+          in your system viewer, or <a href={splitHref}>Split PDF</a> here into parts of 30 pages or fewer
+          and print each part.
+        </dd>
+      </div>
+      <div>
+        <dt>Download original PDF</dt>
+        <dd>
+          The untouched file you chose, under its original name — no page images, no re-encoding. Prefer it
+          when the document is over 30 pages, when fine print or line art must print at full resolution,
+          or whenever the browser print images look softer than the page in front of you.
+        </dd>
+      </div>
+      <div>
+        <dt>Paper and copies</dt>
+        <dd>
+          This toolbar has no paper-size or orientation setting of its own — those are chosen in your
+          browser&rsquo;s print dialog, which also handles copies and printer choice. The viewer&rsquo;s job
+          ends at handing the dialog a complete set of page images.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="pv-section" aria-labelledby="pv-file-requirements">
+    <h2 id="pv-file-requirements" tabindex="-1">PDF Viewer file requirements</h2>
+    <dl class="pv-rows">
+      <div>
+        <dt>Input file</dt>
+        <dd>One unlocked PDF (<code>.pdf</code>), up to 20&nbsp;MB and 100 pages. An empty file, a non-PDF renamed to <code>.pdf</code>, or a file with no pages is refused before any preview renders.</dd>
+      </div>
+      <div>
+        <dt>Preview type</dt>
+        <dd>Each page is a canvas image of that page. Text in the preview cannot be selected or copied, and links, interactive form fields and annotations in the source are not live in this view — the page <em>looks</em> complete because it is drawn, not because its widgets carried over. Keep the original file for anything you need to click, fill or copy.</dd>
+      </div>
+      <div>
+        <dt>Embedded images</dt>
+        <dd>Individual embedded images may have up to 24 megapixels. A page built from larger images can fail to render with a message suggesting a simpler PDF with images under that size.</dd>
+      </div>
+      <div>
+        <dt>Locked files</dt>
+        <dd>A password-protected or otherwise encrypted PDF does not open here, and this viewer has no password prompt. Remove the password first with <a href={unlockHref}>Unlock PDF</a>, then open the unlocked copy.</dd>
+      </div>
+      <div>
+        <dt>On your device</dt>
+        <dd>Pages render in your browser tab from the file you chose. Viewing, zooming and preparing a print job send no document contents to a server.</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="pv-section" aria-labelledby="pv-if-it-fails">
+    <h2 id="pv-if-it-fails" tabindex="-1">If opening or printing stops, read the message literally</h2>
+    <dl class="pv-rows pv-rows-failures">
+      <div>
+        <dt>&ldquo;This PDF is encrypted. Choose an unlocked copy and try again.&rdquo;</dt>
+        <dd>The file needs a password (or is otherwise encrypted) and this viewer cannot prompt for one. Unlock a copy with <a href={unlockHref}>Unlock PDF</a>, then load that copy here.</dd>
+      </div>
+      <div>
+        <dt>&ldquo;Browser printing supports up to 30 pages. Download the original or split it into smaller PDFs to print.&rdquo;</dt>
+        <dd>The document opened fine — this is the print path refusing, not the viewer. It never prints a <em>partial</em> first 30 pages. Use Download original PDF, or split the file and print the parts.</dd>
+      </div>
+      <div>
+        <dt>&ldquo;Use a PDF or selection with no more than 100 pages.&rdquo;</dt>
+        <dd>The file is over the 100-page viewing limit. Split it first, then view each part.</dd>
+      </div>
+      <div>
+        <dt>&ldquo;This file is not a readable PDF. Choose a valid PDF and try again.&rdquo;</dt>
+        <dd>The chosen bytes are not a PDF — commonly a damaged download or another file type renamed to <code>.pdf</code>. Re-save or re-export it as a PDF and check the contents, not just the extension.</dd>
+      </div>
+      <div>
+        <dt>&ldquo;A page could not be rendered. Try a simpler PDF with images under 24 megapixels.&rdquo;</dt>
+        <dd>That page&rsquo;s embedded images exceed what the renderer will draw. A copy re-saved from your PDF reader at a smaller image size usually opens; the original file is unchanged by the attempt.</dd>
+      </div>
+    </dl>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .pv-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .pv-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .pv-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .pv-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .pv-lede { max-inline-size: 72ch; margin: 0; }
+  .pv-section p { max-inline-size: 74ch; margin: 0; }
+  .pv-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .pv-section a:hover, .pv-section a:focus-visible { text-decoration-thickness: 2px; }
+  .pv-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .pv-download {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+    margin-inline-start: 4px;
+    padding: 4px 10px;
+    border: 1px solid var(--primary-pressed, #1c44dc);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .pv-section a.pv-download:hover, .pv-section a.pv-download:focus-visible { text-decoration-thickness: 2px; }
+
+  /* --- worked example pages --- */
+  .pv-example-figure { display: grid; gap: 12px; min-inline-size: 0; margin: 0; }
+  .pv-example-figure figcaption { max-inline-size: 72ch; font-size: 0.9375rem; color: var(--text-muted, #666); }
+  .pv-pages {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+    gap: 14px;
+    min-inline-size: 0;
+    padding: clamp(16px, 3vw, 28px);
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+  }
+  .pv-page-card { display: grid; gap: 8px; align-content: start; min-inline-size: 0; }
+  .pv-page-tag {
+    justify-self: start;
+    padding: 2px 8px;
+    background: var(--primary, #2251ff);
+    color: var(--on-primary, #fff);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1.35;
+    text-transform: uppercase;
+  }
+  .pv-page-image {
+    display: block;
+    border: 1px solid var(--hairline-strong, #d0d0d0);
+    background: var(--canvas, #fff);
+    line-height: 0;
+  }
+  .pv-page-image img { display: block; inline-size: 100%; block-size: auto; }
+  .pv-page-heading { font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+  .pv-page-note { font-size: 0.8125rem; line-height: 1.4; color: var(--on-dark, #fff); overflow-wrap: anywhere; }
+
+  .pv-facts { display: grid; gap: 10px; margin: 0; padding-inline-start: 1.25rem; max-inline-size: 74ch; }
+  .pv-facts li::marker { color: var(--primary-pressed, #1c44dc); }
+
+  /* --- steps --- */
+  .pv-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: pv-step;
+  }
+  .pv-steps li {
+    counter-increment: pv-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .pv-steps li::before {
+    content: counter(pv-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .pv-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .pv-rows { display: grid; margin: 0; }
+  .pv-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .pv-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .pv-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .pv-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .pv-rows dd { margin: 0; max-inline-size: 76ch; }
+
+  /* --- cards --- */
+  .pv-cards { display: grid; gap: 16px; min-inline-size: 0; }
+  .pv-card {
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .pv-card p { margin: 0; }
+
+  @media (min-width: 640px) {
+    .pv-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .pv-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (min-width: 768px) {
+    .pv-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .pv-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pv-section * { transition: none; }
+  }
+</style>
