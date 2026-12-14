@@ -1,0 +1,419 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const singleHref = localizedPath('/image-tools/resize-image/', locale);
+const cropHref = localizedPath('/image-tools/crop-image/', locale);
+---
+
+<ToolLandingGuide
+  {marketing}
+  sections={[
+    { id: 'worked-example', label: 'Worked example' },
+    { id: 'fit-vs-exact', label: 'Fit vs Exact' },
+    { id: 'bulk-steps', label: 'Steps' },
+    { id: 'limits-downloads', label: 'Limits & downloads' },
+    { id: 'one-file-fails', label: 'One file fails' },
+  ]}
+>
+  <section class="br-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">One setting, three shapes: Fit gives three different sizes</h2>
+    <p class="br-lede">
+      Every file in a batch gets the <strong>same</strong> Resize method and the same Width and Height numbers. That does
+      not mean every download comes out the same pixel size. In <strong>Fit within dimensions</strong>, the numbers you
+      type are a box the image must fit inside — each file scales down (or up) by whichever side reaches the box first,
+      so a landscape, a portrait and a square file in one batch keep their own proportions and land at different sizes.
+    </p>
+
+    <figure class="br-figure">
+      <div class="br-batch" aria-label="The three example inputs and their Fit outputs inside a 60 by 60 pixel box">
+        <div class="br-pair">
+          <span class="br-pair-image">
+            <img src="/examples/bulk-resize-images/wide-landscape.png" width="240" height="120" loading="lazy" decoding="async" alt="Wide example input, 240 by 120 pixels: a red rectangle on a blue background" />
+          </span>
+          <span class="br-pair-arrow" aria-hidden="true">→</span>
+          <span class="br-pair-image">
+            <img src="/examples/bulk-resize-images/wide-landscape-resize.png" width="60" height="30" loading="lazy" decoding="async" alt="Fit output for the wide example: the same red rectangle on blue at 60 by 30 pixels" />
+          </span>
+          <span class="br-pair-label"><code>wide-landscape.png</code> → <code>wide-landscape-resize.png</code> — 60 × 30 px</span>
+        </div>
+        <div class="br-pair">
+          <span class="br-pair-image">
+            <img src="/examples/bulk-resize-images/tall-portrait.png" width="80" height="160" loading="lazy" decoding="async" alt="Tall example input, 80 by 160 pixels: an orange rectangle on a green background" />
+          </span>
+          <span class="br-pair-arrow" aria-hidden="true">→</span>
+          <span class="br-pair-image">
+            <img src="/examples/bulk-resize-images/tall-portrait-resize.png" width="30" height="60" loading="lazy" decoding="async" alt="Fit output for the tall example: the same orange rectangle on green at 30 by 60 pixels" />
+          </span>
+          <span class="br-pair-label"><code>tall-portrait.png</code> → <code>tall-portrait-resize.png</code> — 30 × 60 px</span>
+        </div>
+        <div class="br-pair">
+          <span class="br-pair-image br-pair-checker">
+            <img src="/examples/bulk-resize-images/square-alpha.png" width="120" height="120" loading="lazy" decoding="async" alt="Square example input, 120 by 120 pixels: transparent on the left, purple and teal on the right" />
+          </span>
+          <span class="br-pair-arrow" aria-hidden="true">→</span>
+          <span class="br-pair-image br-pair-checker">
+            <img src="/examples/bulk-resize-images/square-alpha-resize.png" width="60" height="60" loading="lazy" decoding="async" alt="Fit output for the square example: transparent left half kept, at 60 by 60 pixels" />
+          </span>
+          <span class="br-pair-label"><code>square-alpha.png</code> → <code>square-alpha-resize.png</code> — 60 × 60 px</span>
+        </div>
+      </div>
+      <figcaption>
+        The same Fit setting — Width 60 px, Height 60 px — applied to all three files at once. The wide file is limited
+        by its width, the tall file by its height, and the square file reaches both limits together. Nothing is cropped
+        and nothing is padded to fill the box: each download is exactly the smaller size shown.
+      </figcaption>
+    </figure>
+
+    <div class="br-scroll" role="region" aria-labelledby="worked-example" tabindex="0">
+      <table class="br-table">
+        <caption class="visually-hidden">Input and output pixel dimensions for the three example files under Fit, Exact and Percentage at 50 percent</caption>
+        <thead>
+          <tr>
+            <th scope="col">File</th>
+            <th scope="col">Input</th>
+            <th scope="col">Fit within 60 × 60 px</th>
+            <th scope="col">Exact 60 × 60 px</th>
+            <th scope="col">Percentage 50%</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row"><code>wide-landscape.png</code></th>
+            <td>240 × 120 px</td>
+            <td><strong>60 × 30 px</strong> — width reaches the limit first</td>
+            <td>60 × 60 px — stretched taller to fill the square</td>
+            <td>120 × 60 px</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>tall-portrait.png</code></th>
+            <td>80 × 160 px</td>
+            <td><strong>30 × 60 px</strong> — height reaches the limit first</td>
+            <td>60 × 60 px — stretched wider to fill the square</td>
+            <td>40 × 80 px</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>square-alpha.png</code></th>
+            <td>120 × 120 px, transparent left half</td>
+            <td><strong>60 × 60 px</strong> — both sides reach the limit; transparency kept</td>
+            <td>60 × 60 px — already square, so nothing stretches</td>
+            <td>60 × 60 px</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="br-note">
+      Replay it exactly: download the three inputs, add them together with <strong>Choose images</strong>, set
+      <strong>Resize method</strong> to <strong>Fit within dimensions</strong>, Width (px) 60 and Height (px) 60, then
+      select <strong>Bulk resize images</strong>. You get three separate PNG downloads — <code>wide-landscape-resize.png</code>,
+      <code>tall-portrait-resize.png</code> and <code>square-alpha-resize.png</code> — at the Fit sizes in the table.
+    </p>
+    <ul class="br-downloads">
+      <li><a href="/examples/bulk-resize-images/wide-landscape.png" download>Download wide-landscape.png (240 × 120)</a></li>
+      <li><a href="/examples/bulk-resize-images/tall-portrait.png" download>Download tall-portrait.png (80 × 160)</a></li>
+      <li><a href="/examples/bulk-resize-images/square-alpha.png" download>Download square-alpha.png (120 × 120, with transparency)</a></li>
+    </ul>
+    <a class="back-to-tool" href="#tool-start">Back to tool</a>
+  </section>
+
+  <section class="br-section" aria-labelledby="fit-vs-exact">
+    <h2 id="fit-vs-exact" tabindex="-1">Fit keeps shapes. Exact forces one size. Percentage keeps each size different.</h2>
+    <p class="br-lede">
+      Pick the mode by the result you need for the <em>odd one out</em> in your batch, not the typical file. A mixed
+      portrait-and-landscape set is where the modes part company.
+    </p>
+    <div class="br-scroll" role="region" aria-labelledby="fit-vs-exact" tabindex="0">
+      <table class="br-table">
+        <caption class="visually-hidden">What Fit, Exact and Percentage do to a mixed batch of landscape, portrait and square images</caption>
+        <thead>
+          <tr>
+            <th scope="col">Setting</th>
+            <th scope="col">Same numbers, mixed shapes</th>
+            <th scope="col">Every file the same pixels?</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Fit within dimensions, Width and Height both set</th>
+            <td>Each file scales by the smaller of its width and height ratios into the box. Wide → 60 × 30, tall → 30 × 60, square → 60 × 60 in the example above. No stretching, cropping or padding.</td>
+            <td>No — sizes differ, proportions stay as they were</td>
+          </tr>
+          <tr>
+            <th scope="row">Fit (or Exact) with only one side set</th>
+            <td>The set side fixes the scale and the blank side follows the file&rsquo;s own proportions. Width 60 alone gives 60 × 30 for the wide file but 60 × 120 for the tall one.</td>
+            <td>No — and heights can end up far apart</td>
+          </tr>
+          <tr>
+            <th scope="row">Exact dimensions, Width and Height both set</th>
+            <td>Every file is forced to exactly those pixels. All three examples download at 60 × 60 px; the wide file is stretched taller and the tall file wider.</td>
+            <td>Yes — identical width and height, changed proportions</td>
+          </tr>
+          <tr>
+            <th scope="row">Percentage of original, Scale (%)</th>
+            <td>Each file is multiplied by the same percentage. At 50% the examples give 120 × 60, 40 × 80 and 60 × 60 px — uniformly smaller, still three different sizes. Width and Height do not apply.</td>
+            <td>No — same percentage, different sizes</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="br-note">
+      There is no fill-and-crop and no padding mode here, so Fit cannot turn a mixed batch into filled squares. If a
+      destination genuinely needs a filled square, crop each image to that shape first with
+      <a href={cropHref}>Crop Image</a>, then resize the cropped batch. If each file needs a <em>different</em> size
+      rather than one shared setting, use <a href={singleHref}>Resize Image</a> one file at a time.
+    </p>
+  </section>
+
+  <section class="br-section" aria-labelledby="bulk-steps">
+    <h2 id="bulk-steps" tabindex="-1">Resize a batch in four steps</h2>
+    <ol class="br-steps">
+      <li>
+        <h3>Choose images</h3>
+        <p>
+          Select <strong>Choose images</strong> or drag files into the area above: 1 to 10 images in one batch. The
+          same setting will apply to everything you add, so sort out near-duplicates first — see the naming note below.
+        </p>
+      </li>
+      <li>
+        <h3>Set one method for the whole batch</h3>
+        <p>
+          Under <strong>Resize method</strong>, choose <strong>Fit within dimensions</strong>, <strong>Exact dimensions</strong>
+          or <strong>Percentage of original</strong>. For the dimension modes fill <strong>Width (px)</strong>,
+          <strong>Height (px)</strong>, or just one of them; for Percentage fill <strong>Scale (%)</strong> (1–400).
+        </p>
+      </li>
+      <li>
+        <h3>Select Bulk resize images</h3>
+        <p>
+          Select <strong>Bulk resize images</strong>. Files are processed one after another on this device, each with
+          the same settings, and resizing uses Lanczos filtering — enlarging still estimates new pixels, so an upscaled
+          small photo can look soft.
+        </p>
+      </li>
+      <li>
+        <h3>Download each PNG on its own</h3>
+        <p>
+          Each finished file appears with its own <strong>Download image</strong> link and its final pixel dimensions.
+          There is <strong>no ZIP download</strong>: save the files one by one, e.g. <code>wide-landscape-resize.png</code>.
+          Two files with the same name do not overwrite each other — the second downloads as <code>name-resize-2.png</code>.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="br-section" aria-labelledby="limits-downloads">
+    <h2 id="limits-downloads" tabindex="-1">Batch limits and downloads</h2>
+    <dl class="br-rows">
+      <div>
+        <dt>Batch</dt>
+        <dd>1 to 10 files per run, up to 16 MiB per file and 32 MiB of input in total across the batch. A file count or total above those caps is refused before processing starts.</dd>
+      </div>
+      <div>
+        <dt>Accepted files</dt>
+        <dd>JPG, PNG, WebP, AVIF, GIF, TIFF, HEIC, BMP and TGA. SVG, PSD, CR2, DNG and ICO are not accepted in this batch tool — convert those with their dedicated tools first, then add the results here.</dd>
+      </div>
+      <div>
+        <dt>Per-image caps</dt>
+        <dd>Each image can be up to 4,096 px on either side and 12.5 megapixels. An animated GIF or WebP can have up to 48 frames and 12 million pixels across its frames; it exports its first displayed frame. A multi-page TIFF exports its first page.</dd>
+      </div>
+      <div>
+        <dt>Output files</dt>
+        <dd>One 8-bit sRGB PNG per input file, named <code>‹name›-resize.png</code> with <code>-2</code>, <code>-3</code> added on name collisions. Transparency is preserved, EXIF orientation is applied, and embedded location and camera metadata is removed. Resizing runs on your device; nothing is uploaded during processing.</dd>
+      </div>
+      <div>
+        <dt>Cumulative downloads</dt>
+        <dd>In a multi-file run, downloads are capped at 48 MiB in total. A file that would take the running total past 48 MiB is skipped with a warning naming that file; files already finished stay downloadable.</dd>
+      </div>
+      <div>
+        <dt>Settings that stop the run</dt>
+        <dd>Fit or Exact with both Width (px) and Height (px) blank is a settings error and stops the whole batch — fill at least one side. Width, Height and any resulting size are limited to 1–4,096 px per side and 12.5 megapixels, and Scale (%) accepts 1–400.</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="br-section" aria-labelledby="one-file-fails">
+    <h2 id="one-file-fails" tabindex="-1">One bad file does not sink the batch — bad settings do</h2>
+    <dl class="br-rows br-rows-messages">
+      <div>
+        <dt>“‹name› could not be included. This file could not be read as a supported image…”</dt>
+        <dd>
+          That file is skipped with a warning naming it, and the rest of the batch still finishes and downloads. The
+          usual cause is a damaged file or a file renamed to an image extension whose contents are something else —
+          re-export it and check the contents, not just the name. If <em>every</em> file fails this way, there is
+          nothing to download and the warnings are reported as the result instead.
+        </dd>
+      </div>
+      <div>
+        <dt>“‹name› could not be included. This image exceeds the dimension or frame limits…”</dt>
+        <dd>
+          That file is over a per-image cap above — 4,096 px per side, 12.5 megapixels, or the animation frame caps —
+          or the batch setting would enlarge it past them. Shrink that file (or lower the batch setting) and run it
+          again; its neighbours in the batch are unaffected.
+        </dd>
+      </div>
+      <div>
+        <dt>“‹name› could not be included. This output would exceed the 48 MB batch download limit…”</dt>
+        <dd>
+          The finished PNGs crossed the 48 MiB cumulative cap at that file. Split the batch into smaller runs or use a
+          smaller target size, then re-run the skipped files.
+        </dd>
+      </div>
+      <div>
+        <dt>“Check the image settings and try again.”</dt>
+        <dd>
+          Unlike a bad file, a settings problem stops the entire run — no downloads are produced. The common case is
+          Fit or Exact with both Width and Height blank. Fill at least one side (or switch to Percentage and set
+          Scale (%)) and run the batch again.
+        </dd>
+      </div>
+    </dl>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .br-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .br-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .br-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .br-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .br-lede, .br-note { max-inline-size: 72ch; margin: 0; }
+  .br-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .br-section a:hover, .br-section a:focus-visible { text-decoration-thickness: 2px; }
+  .br-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- worked example --- */
+  .br-figure { display: grid; gap: 12px; min-inline-size: 0; margin: 0; }
+  .br-figure figcaption { max-inline-size: 72ch; font-size: 0.9375rem; color: var(--text-muted, #666); }
+  .br-batch {
+    display: grid;
+    gap: 16px;
+    padding: clamp(16px, 3vw, 28px);
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+  }
+  .br-pair { display: grid; gap: 8px; min-inline-size: 0; align-content: start; }
+  .br-pair-image {
+    display: block;
+    border: 1px solid var(--hairline-strong, #d0d0d0);
+    background-color: var(--canvas, #fff);
+  }
+  .br-pair-checker {
+    background-image: conic-gradient(var(--hairline, #e6e6e6) 25%, transparent 0 50%, var(--hairline, #e6e6e6) 0 75%, transparent 0);
+    background-size: 16px 16px;
+  }
+  .br-pair-image img { display: block; inline-size: 100%; block-size: auto; }
+  .br-pair-arrow { justify-self: start; font-size: 1.25rem; line-height: 1; rotate: 90deg; }
+  .br-pair-label { font-size: 0.8125rem; line-height: 1.45; overflow-wrap: anywhere; }
+  .br-downloads { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+  .br-downloads a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+    padding-block: 6px;
+  }
+
+  /* --- tables --- */
+  .br-scroll { overflow-x: auto; min-inline-size: 0; }
+  .br-scroll:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
+  .br-table { inline-size: 100%; min-inline-size: 36rem; border-collapse: collapse; }
+  .br-table :is(td, th) {
+    text-align: start;
+    vertical-align: top;
+    padding: 14px 16px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    line-height: 1.55;
+  }
+  .br-table th { color: var(--deep-blue, #051c2c); font-weight: 550; }
+  .br-table thead { background: var(--hover-gray, #f1f3fd); }
+  .br-table tbody th { inline-size: 22%; }
+
+  /* --- steps --- */
+  .br-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: br-step;
+  }
+  .br-steps li {
+    counter-increment: br-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .br-steps li::before {
+    content: counter(br-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .br-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .br-rows { display: grid; margin: 0; }
+  .br-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .br-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .br-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .br-rows-messages dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .br-rows dd { margin: 0; max-inline-size: 76ch; }
+
+  @media (min-width: 640px) {
+    .br-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .br-rows-messages > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (min-width: 768px) {
+    .br-batch { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .br-pair-arrow { rotate: 0deg; justify-self: center; }
+    .br-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (min-width: 1024px) {
+    .br-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .br-section * { transition: none; }
+  }
+</style>
