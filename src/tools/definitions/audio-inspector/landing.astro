@@ -1,0 +1,396 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const waveformHref = localizedPath('/media-tools/audio-waveform/', locale);
+const videoInspectorHref = localizedPath('/media-tools/video-inspector/', locale);
+const sections = [
+  { id: 'inspect-steps', label: 'Inspect one file' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'reading-rows', label: 'Reading the rows' },
+  { id: 'file-requirements', label: 'File requirements' },
+  { id: 'if-it-fails', label: 'If the run stops' },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="ai-section" aria-labelledby="inspect-steps">
+    <h2 id="inspect-steps" tabindex="-1">Choose one file, then read the table</h2>
+    <ol class="ai-steps">
+      <li>
+        <h3>Choose file</h3>
+        <p>
+          Under <strong>Choose file</strong>, select one audio or video file, or drop it into the same area.
+          The picker lists <code>.mp3</code>, <code>.wav</code>, <code>.ogg</code>, <code>.m4a</code>,
+          <code>.flac</code>, <code>.webm</code>, <code>.mp4</code>, <code>.mov</code> and <code>.mkv</code>
+          files. One file is inspected per run.
+        </p>
+      </li>
+      <li>
+        <h3>Select Audio Inspector</h3>
+        <p>
+          Select <strong>Audio Inspector</strong>. The status line names the file with its duration and peak —
+          for example, “stereo-44100.wav · 1.50s · peak 0.500”. The result is a Property/Value table in the
+          Output panel. There is no download on this page; the table is the result.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="ai-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: three probe files</h2>
+    <p>
+      The rows below come from three generated 16-bit PCM WAV probes. Duration is frames ÷ sample rate:
+      22,050 ÷ 22,050 = 1.000 seconds, 66,150 ÷ 44,100 = 1.500 seconds, and 24,000 ÷ 48,000 = 0.500 seconds.
+      Peak is the largest absolute sample in any channel; RMS pools every sample from every channel
+      together before the square root.
+    </p>
+    <div class="ai-strip" aria-hidden="true">
+      <span class="ai-seg ai-seg-1">Mono · 1.00 s</span>
+      <span class="ai-seg ai-seg-2">Stereo · 1.50 s</span>
+      <span class="ai-seg ai-seg-3">Silent · 0.50 s</span>
+    </div>
+    <div class="ai-table-wrap">
+      <table class="ai-table">
+        <caption>Probe files written for this guide, and the duration, channel and level rows they produce</caption>
+        <thead>
+          <tr>
+            <th scope="col">Probe file</th>
+            <th scope="col">Duration row</th>
+            <th scope="col">Channels row</th>
+            <th scope="col">Peak · RMS · loudness rows</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>mono-22050-440hz.wav</code> — 440 Hz sine at half level, 22,050 frames</td>
+            <td>1.000 seconds</td>
+            <td>1</td>
+            <td>0.5000 · 0.3535 · -9.0 dB</td>
+          </tr>
+          <tr>
+            <td><code>stereo-44100.wav</code> — left 440 Hz at quarter level, right 880 Hz at half level, 66,150 frames</td>
+            <td>1.500 seconds</td>
+            <td>2</td>
+            <td>0.5000 · 0.2795 · -11.1 dB</td>
+          </tr>
+          <tr>
+            <td><code>silent-48000.wav</code> — 24,000 frames of silence</td>
+            <td>0.500 seconds</td>
+            <td>1</td>
+            <td>0.0000 · 0.0000 · — (silent)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <dl class="ai-rows">
+      <div>
+        <dt>Sample rate row</dt>
+        <dd>
+          The row repeats the decoded buffer’s sample rate, not a header read: in a browser whose decoding
+          context runs at a different rate from the file, a 22,050 Hz or 44,100 Hz probe can read back at the
+          context rate. Duration and channels still describe the same audio. For the rate stored in the
+          header, use an editor or a header reader such as ffprobe on the file itself.
+        </dd>
+      </div>
+      <div>
+        <dt>File size row</dt>
+        <dd>
+          The chosen file’s size in KB (bytes ÷ 1,024, one decimal): the mono probe reads 43.1 KB, the stereo
+          probe 258.4 KB and the silent probe 46.9 KB, headers included.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="ai-section" aria-labelledby="reading-rows">
+    <h2 id="reading-rows" tabindex="-1">What each row is computed from</h2>
+    <dl class="ai-rows">
+      <div>
+        <dt>Duration</dt>
+        <dd>The decoded audio’s length, shown to three decimals as seconds — “1.500 seconds” for the stereo probe.</dd>
+      </div>
+      <div>
+        <dt>Channels</dt>
+        <dd>How many channels the decoded audio has: 1 for the mono and silent probes, 2 for the stereo probe.</dd>
+      </div>
+      <div>
+        <dt>Peak amplitude</dt>
+        <dd>The largest absolute sample across every channel, to four decimals. The stereo probe’s right channel sets it at 0.5000, even though the left channel only reaches quarter level.</dd>
+      </div>
+      <div>
+        <dt>RMS level and loudness</dt>
+        <dd>
+          RMS is the square root of the mean of squared samples, pooled over all channels, and the loudness row
+          is 20 × log<sub>10</sub>(RMS) in dBFS. Pooling is why the stereo probe reads 0.2795 (-11.1 dB) rather
+          than two separate channel values. This is whole-file RMS against full scale, not a LUFS program-loudness
+          measurement. A silent file reads RMS 0.0000 and “— (silent)” instead of a dB figure.
+        </dd>
+      </div>
+      <div>
+        <dt>Declared type</dt>
+        <dd>The type the browser reports for the chosen file, or “unknown” when it reports none. It follows the file as chosen, not a sniff of the contents.</dd>
+      </div>
+    </dl>
+    <p>
+      <strong>Not reported here:</strong> bit depth, bitrate or codec, titles and other tags, a per-channel
+      peak or RMS, true peak, and LUFS loudness. A 24-bit WAV and a 16-bit WAV of the same tone produce the
+      same rows. To see the signal itself, render it with <a href={waveformHref}>Audio Waveform</a>; for a
+      video container’s dimensions and tracks, use <a href={videoInspectorHref}>Video Inspector</a>.
+    </p>
+  </section>
+
+  <section class="ai-section" aria-labelledby="file-requirements">
+    <h2 id="file-requirements" tabindex="-1">File requirements</h2>
+    <p>
+      One file per run, up to 50 MB for the audio decode step. The picker’s extension list does not guarantee
+      decoding: the file still has to decode in this browser.
+    </p>
+    <details class="ai-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="ai-rows">
+          <div>
+            <dt>Decode path</dt>
+            <dd>
+              The file is decoded with <code>decodeAudioData</code> in a fresh audio context. Duration,
+              channels, peak and RMS come from those decoded samples, not from parsing the file header.
+            </dd>
+          </div>
+          <div>
+            <dt>Rows on a decoded file</dt>
+            <dd>
+              Duration, Sample rate, Channels, Peak amplitude, RMS level, Approx. loudness (dBFS RMS), File
+              size and Declared type — eight rows under a Property/Value header. No file is produced.
+            </dd>
+          </div>
+          <div>
+            <dt>50 MB limit</dt>
+            <dd>
+              The decode helper rejects a file over 50 MB before decoding. This tool catches that rejection
+              like any other decode failure and tries the file as video instead — see “If the run stops”.
+            </dd>
+          </div>
+          <div>
+            <dt>Video fallback rows</dt>
+            <dd>
+              When audio decoding fails but the file loads as video, the table instead shows Duration, Video
+              (width × height, or “audio only / none”), Audio tracks (a count, or “unknown in this browser”)
+              and File size, and the status line ends “(audio could not be decoded here)”. There are no
+              sample-rate, peak or RMS rows in that table.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+
+  <section class="ai-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If the run stops, read the message literally</h2>
+    <dl class="ai-rows ai-rows-failures">
+      <div>
+        <dt>“Choose an audio or video file first.”</dt>
+        <dd>No file was chosen. Choose one file, then select <strong>Audio Inspector</strong> again.</dd>
+      </div>
+      <div>
+        <dt>“Could not decode this media file in the current browser.”</dt>
+        <dd>
+          The file failed audio decoding and also failed to load as video — it may be damaged, or a format
+          this browser’s decoders cannot read, whatever its extension. Replace or re-export the file and run
+          again.
+        </dd>
+      </div>
+      <div>
+        <dt>Over 50 MB?</dt>
+        <dd>
+          The decode step’s “Choose an audio/media file up to 50 MB.” rejection is caught and sent down the
+          video path. An oversize audio-only file therefore ends at “Could not decode this media file in the
+          current browser.”, while an oversize video file that loads shows the four fallback rows above
+          instead of the sample-rate and level table.
+        </dd>
+      </div>
+      <div>
+        <dt>“— (silent)”</dt>
+        <dd>Not an error. Every decoded sample is zero, so RMS is 0.0000 and no dB figure is shown. Check the source file if silence was not expected.</dd>
+      </div>
+    </dl>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .ai-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .ai-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ai-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ai-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .ai-section p { margin: 0; max-inline-size: 76ch; }
+  .ai-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .ai-section a:hover, .ai-section a:focus-visible { text-decoration-thickness: 2px; }
+  .ai-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- steps --- */
+  .ai-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: ai-step;
+  }
+  .ai-steps li {
+    counter-increment: ai-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .ai-steps li::before {
+    content: counter(ai-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .ai-steps p { margin: 0; }
+
+  /* --- worked example strip --- */
+  .ai-strip {
+    display: flex;
+    max-inline-size: 36rem;
+    border: 1px solid var(--line-strong, #d4d4d4);
+    border-radius: 0;
+    overflow: hidden;
+  }
+  .ai-seg {
+    display: grid;
+    place-items: center;
+    min-block-size: 44px;
+    padding: 8px;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .ai-seg-1 { flex: 2 1 0; background: #3333cc; color: #fff; }
+  .ai-seg-2 { flex: 3 1 0; background: #009965; color: #fff; }
+  .ai-seg-3 { flex: 1 1 0; background: #595959; color: #fff; }
+
+  /* --- worked example table --- */
+  .ai-table-wrap { overflow-x: auto; border: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .ai-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--text, #333);
+    background: var(--canvas, #fff);
+  }
+  .ai-table caption {
+    padding: 12px 16px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    font-weight: 600;
+    text-align: start;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ai-table th, .ai-table td {
+    padding: 10px 14px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .ai-table thead th {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .ai-table tbody tr:last-child td { border-block-end: 0; }
+
+  /* --- labelled rows --- */
+  .ai-rows { display: grid; margin: 0; }
+  .ai-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ai-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ai-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ai-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .ai-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  /* --- technical details --- */
+  .ai-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ai-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    cursor: pointer;
+  }
+  .ai-technical summary::-webkit-details-marker { display: none; }
+  .ai-technical summary:hover, .ai-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .ai-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .ai-technical[open] :global(svg) { transform: rotate(90deg); }
+  .ai-technical > div { padding-block-end: 8px; }
+
+  @media (min-width: 640px) {
+    .ai-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .ai-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (min-width: 768px) {
+    .ai-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ai-section * { transition: none; }
+  }
+</style>
