@@ -18,12 +18,7 @@ export default defineTool({
     ],
     instructions: ['Choose an unlocked PDF.', 'Review the upload and temporary-retention notice.', 'Select Upload and convert, then download the Excel file.'],
     marketing: {
-      subtitle: 'Turn a PDF back into an editable Excel workbook through an explicit, disclosed server conversion — free for guests, with automatic file cleanup.',
-      trustBullets: [
-        'Explicit upload step — selecting a file never sends bytes anywhere',
-        'Temporary retention only, with automatic cleanup after every job',
-        'Honest status: if conversion is unavailable, no fake file is produced',
-      ],
+      subtitle: 'Convert a PDF to an editable Excel workbook. This tool uploads your file for server processing.',
       features: [
         {
           icon: 'file-text',

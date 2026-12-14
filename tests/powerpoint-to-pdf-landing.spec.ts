@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { inflateRawSync } from 'node:zlib';
@@ -13,7 +14,7 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 test.describe.configure({ mode: 'serial' });
 
 const examplePptx = fileURLToPath(
-  new URL('../public/examples/powerpoint-to-pdf/deck.pptx', import.meta.url),
+  new URL('./fixtures/examples/powerpoint-to-pdf/deck.pptx', import.meta.url),
 );
 const pptxMime = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 
@@ -67,7 +68,7 @@ async function choose(page: Page, label: string, name: string, content: Buffer, 
   await (await picker).setFiles({ name, mimeType, buffer: content });
 }
 
-test('powerpoint-to-pdf landing shows slides-to-pages example, steps, requirements and failure messages, with aligned FAQs and 320px layout', async ({ page }) => {
+test('powerpoint-to-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   const uploads: string[] = [];
   page.on('request', (request) => {
     if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
@@ -75,29 +76,16 @@ test('powerpoint-to-pdf landing shows slides-to-pages example, steps, requiremen
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/pdf-tools/powerpoint-to-pdf/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/powerpoint-to-pdf\/$/);
   await expect(page.getByRole('heading', { name: 'Convert PowerPoint to PDF', level: 1 })).toBeVisible();
 
-  // Section shell: sticky jump nav, section headings focusable, back-to-tool links.
-  for (const id of ['slides-become-pages', 'convert-steps', 'file-requirements', 'what-stays-static', 'if-it-fails']) {
+  // Section shell: section headings focusable, back-to-tool links.
+  for (const id of ['convert-steps', 'file-requirements', 'what-stays-static', 'if-it-fails']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.locator(`.tool-section-links a[href="#${id}"]`)).toBeVisible();
   }
   await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Worked example: two text slide cards beside the downloaded deck.pdf (2 pages).
-  const example = page.locator('.pp-example');
-  await expect(example).toContainText('Slide 1');
-  await expect(example).toContainText('Scribbleminds Launch Deck');
-  await expect(example).toContainText('First bullet');
-  await expect(example).toContainText('Second bullet');
-  await expect(example).toContainText('Slide 2');
-  await expect(example).toContainText('Roadmap');
-  await expect(example).toContainText('Reyes');
-  await expect(page.locator('.pp-output')).toContainText('deck.pdf');
-  await expect(page.locator('.pp-output')).toContainText('2 pages');
-  await expect(page.locator('a[href="/examples/powerpoint-to-pdf/deck.pptx"]')).toBeVisible();
 
   // The published example really is the 2-slide deck the landing describes.
   const published = await readFile(examplePptx);
@@ -116,7 +104,7 @@ test('powerpoint-to-pdf landing shows slides-to-pages example, steps, requiremen
   await expect(steps).toContainText('10 MB per file');
   await expect(steps).toContainText('Convert PowerPoint to PDF');
   await expect(steps).toContainText('Download PDF');
-  await expect(steps).toContainText('deck.pdf');
+  await expect(steps).toContainText('PowerPoint file');
   const requirements = page.locator('.pp-rows').first();
   await expect(requirements).toContainText('.pptx');
   await expect(requirements).toContainText('10 MB');
@@ -148,7 +136,7 @@ test('powerpoint-to-pdf landing shows slides-to-pages example, steps, requiremen
   expect(uploads).toEqual([]);
 });
 
-test('powerpoint-to-pdf worked example replays through the real controls: deck.pdf with selectable text, no upload, and refusals', async ({ page }) => {
+test('powerpoint-to-pdf test fixture runs through the real controls: deck.pdf with selectable text, no upload, and refusals', async ({ page }) => {
   test.setTimeout(240_000);
   const apiTraffic: string[] = [];
   page.on('request', (request) => {
@@ -197,8 +185,7 @@ test('powerpoint-to-pdf landing reflows at tablet and desktop widths without hor
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/powerpoint-to-pdf/');
-    await expect(page.locator('.pp-example')).toBeVisible();
-    await expect(page.locator('.pp-output')).toBeVisible();
+    await expectPublicGuide(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

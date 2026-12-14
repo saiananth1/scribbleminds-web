@@ -16,110 +16,7 @@ const compressHref = localizedPath('/image-tools/compress-image/', locale);
 const pngToJpgHref = localizedPath('/image-tools/png-to-jpg/', locale);
 ---
 
-<ToolLandingGuide
-  {marketing}
-  sections={[
-    { id: 'measured-example', label: 'Measured sizes' },
-    { id: 'interpolation-honesty', label: 'What Lanczos does' },
-    { id: 'upscale-steps', label: 'Steps' },
-    { id: 'helps-or-hurts', label: 'Helps or hurts' },
-    { id: 'limits-output', label: 'Limits & output' },
-    { id: 'if-it-fails', label: 'If it fails' },
-  ]}
->
-  <section class="us-section" aria-labelledby="measured-example">
-    <h2 id="measured-example" tabindex="-1">Bigger pixels on the same 120 × 80 file — at 2× and at 4×</h2>
-    <p class="us-lede">
-      Every image below comes from the same starting file, <code>scene.png</code> at 120 × 80 px: a flat drawing of
-      a blue rectangle with yellow stripes and a red block on a light-grey background. The three pictures are shown
-      at the same display width here, so the page itself does not make the 4× file look bigger — open the downloads
-      to inspect the actual pixel dimensions.
-    </p>
-
-    <figure class="us-fig">
-      <div class="us-example">
-        <div class="us-shot">
-          <span class="us-tag">Original</span>
-          <span class="us-frame us-frame-original">
-            <img
-              src="/examples/upscale-image/scene.png"
-              width="120"
-              height="80"
-              loading="lazy"
-              decoding="async"
-              alt="Original 120 by 80 pixel example: a blue rectangle with yellow stripes and a red block centred on a light-grey background"
-            />
-          </span>
-          <span class="us-label"><code>scene.png</code> — 120 × 80 px · 361 bytes · 4 colours</span>
-        </div>
-
-        <span class="us-arrow" aria-hidden="true">→</span>
-
-        <div class="us-shot">
-          <span class="us-tag">2× — the default</span>
-          <span class="us-frame">
-            <img
-              src="/examples/upscale-image/scene-upscale.png"
-              width="240"
-              height="160"
-              loading="lazy"
-              decoding="async"
-              alt="The same example enlarged to 240 by 160 pixels: the same blue rectangle, yellow stripes and red block, with softened edges between the flat shapes"
-            />
-          </span>
-          <span class="us-label"><code>scene-upscale.png</code> — 240 × 160 px · 1,857 bytes</span>
-        </div>
-
-        <span class="us-arrow" aria-hidden="true">→</span>
-
-        <div class="us-shot">
-          <span class="us-tag">4× — the maximum</span>
-          <span class="us-frame">
-            <img
-              src="/examples/upscale-image/scene-upscale-4x.png"
-              width="480"
-              height="320"
-              loading="lazy"
-              decoding="async"
-              alt="The same example enlarged to 480 by 320 pixels: shapes occupy the same proportions, but edges between colours are spread over more pixels and look softer when inspected closely"
-            />
-          </span>
-          <span class="us-label">4× probe file — 480 × 320 px · 8,510 bytes</span>
-        </div>
-      </div>
-      <figcaption>
-        Probe files published below, exported with a Lanczos-equivalent resize of the fixture. The tool itself always
-        downloads <code>&lt;name&gt;-upscale.png</code> whatever factor you pick; the 4× probe is named
-        <code>scene-upscale-4x.png</code> here only so both enlarged files can sit on this page side by side.
-        Byte counts are for this flat-colour example — a photograph saved as PNG will be larger.
-      </figcaption>
-    </figure>
-
-    <ul class="us-facts">
-      <li>
-        <strong>Dimensions multiply, information does not.</strong> 2× turns 120 × 80 into 240 × 160 px (4× the
-        pixels); 4× gives 480 × 320 px (16× the pixels). Width, height and proportions stay exactly 3:2 — nothing is
-        cropped, padded or stretched.
-      </li>
-      <li>
-        <strong>New colours are blends, not new detail.</strong> The original has 4 colours. Measured across the
-        whole file, the 2× probe has 13 and the 4× probe has 31 — intermediate shades along the edges where colours
-        meet, calculated from the pixels already there.
-      </li>
-      <li>
-        <strong>Edges get softer per pixel as the factor grows.</strong> On the centre row of this fixture, the
-        original jumps from background to blue in a single step (largest neighbouring-pixel change: 235). At 2× that
-        largest step is 118; at 4× it is 70 — the same edge spread thinner over more pixels.
-      </li>
-    </ul>
-
-    <div class="us-downloads">
-      <a class="us-downloadlink" href="/examples/upscale-image/scene.png" download>Download the 120 × 80 example input</a>
-      <a class="us-downloadlink" href="/examples/upscale-image/scene-upscale.png" download>Download the 2× result (240 × 160 px)</a>
-      <a class="us-downloadlink" href="/examples/upscale-image/scene-upscale-4x.png" download>Download the 4× probe (480 × 320 px)</a>
-    </div>
-    <a class="back-to-tool" href="#tool-start">Back to tool</a>
-  </section>
+<ToolLandingGuide {marketing}>
 
   <section class="us-section" aria-labelledby="interpolation-honesty">
     <h2 id="interpolation-honesty" tabindex="-1">Lanczos estimates new pixels. It does not invent detail.</h2>
@@ -150,7 +47,7 @@ const pngToJpgHref = localizedPath('/image-tools/png-to-jpg/', locale);
     <p class="us-note">
       Many sites advertise “AI enhancement” that rebuilds plausible texture — pores, hair, brickwork — from a learned
       guess. That predicted detail was not in your photo. This tool makes no such claim: if the original edge is soft,
-      the enlargement is soft too, and a faint light or dark halo can appear beside a hard edge in the probe output.
+      the enlargement is soft too, and a faint light or dark halo can appear beside a hard edge.
       For anything that must stay truthful — a document, a product listing, an identification photo — keep the
       original file and treat an enlargement as a resized copy, not a restored record.
     </p>
@@ -161,18 +58,11 @@ const pngToJpgHref = localizedPath('/image-tools/png-to-jpg/', locale);
     <ol class="us-steps">
       <li>
         <h3>Choose an image</h3>
-        <p>
-          Under <strong>Source image</strong>, select <strong>Choose image</strong> or drag one file into the area
-          above — for example the 120 × 80 <code>scene.png</code> linked above. One file, up to 16 MB.
-        </p>
+        <p>Under Source image, select <strong>Choose image</strong> or drag in one file up to 16 MB.</p>
       </li>
       <li>
         <h3>Pick an enlargement</h3>
-        <p>
-          <strong>Enlargement</strong> offers <strong>2×</strong> (the default), <strong>3×</strong> and
-          <strong>4×</strong>. Leaving it at 2× turns the example above into 240 × 160 px; 4× gives 480 × 320 px.
-          There is no custom size and no quality setting — check the result fits the caps below before you run it.
-        </p>
+        <p>Choose 2×, 3× or 4×. Check that both enlarged sides and the total pixel count fit the output limits.</p>
       </li>
       <li>
         <h3>Upscale image, then download</h3>
@@ -252,15 +142,15 @@ const pngToJpgHref = localizedPath('/image-tools/png-to-jpg/', locale);
       </div>
       <div>
         <dt>Output cap</dt>
-        <dd>The enlarged result must also fit within 4,096 px per side and 12.5 megapixels — a result over either cap is refused, not shrunk to fit. For example, 1,024 × 80 px at 4× is exactly 4,096 × 320 px and allowed; 1,025 × 80 px at 4× would be 4,100 px wide and is refused. A 2,000 × 2,000 px image at 2× would be 4,000 × 4,000 px — inside the side cap, but 16 megapixels, so it is refused on total pixels.</dd>
+        <dd>The enlarged image must fit within 4,096 pixels on each side and 12.5 megapixels in total. Pick a smaller enlargement if either limit is exceeded.</dd>
       </div>
       <div>
         <dt>Output file</dt>
-        <dd>An 8-bit sRGB PNG named from your file — for example <code>scene-upscale.png</code> at 2×, 3× or 4×. Existing transparency stays transparent, EXIF orientation is applied, and embedded camera or location metadata is removed. Processing runs on your device; only a share link you explicitly create sends the file anywhere.</dd>
+        <dd>The result is an 8-bit sRGB PNG with transparency preserved. Its name ends in <code>-upscale.png</code>.</dd>
       </div>
       <div>
         <dt>File size</dt>
-        <dd>Enlarging multiplies the pixel count (4× the pixels at 2×, 16× at 4×), and the lossless PNG keeps those pixels exactly, so the download is usually much larger than the input. In the flat-colour probe above: 361 bytes → 1,857 bytes at 2× → 8,510 bytes at 4×.</dd>
+        <dd>Doubling width and height quadruples the pixel count. Check the download size against any upload limit.</dd>
       </div>
     </dl>
   </section>
@@ -306,54 +196,6 @@ const pngToJpgHref = localizedPath('/image-tools/png-to-jpg/', locale);
   .us-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
   .us-section a:hover, .us-section a:focus-visible { text-decoration-thickness: 2px; }
   .us-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- measured example --- */
-  .us-fig { display: grid; gap: 12px; min-inline-size: 0; margin: 0; }
-  .us-fig figcaption { max-inline-size: 72ch; font-size: 0.9375rem; color: var(--text-muted, #666); }
-  .us-example {
-    display: grid;
-    gap: 16px;
-    align-items: center;
-    min-inline-size: 0;
-    padding: clamp(16px, 3vw, 28px);
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-  }
-  .us-shot { display: grid; gap: 8px; min-inline-size: 0; align-content: start; }
-  .us-tag {
-    justify-self: start;
-    padding: 2px 8px;
-    background: var(--primary, #2251ff);
-    color: var(--on-primary, #fff);
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    line-height: 1.35;
-    text-transform: uppercase;
-  }
-  .us-frame { display: block; border: 1px solid var(--hairline-strong, #d0d0d0); background: var(--canvas, #fff); }
-  .us-frame-original { border: 2px solid var(--primary, #2251ff); }
-  .us-frame img { display: block; inline-size: 100%; block-size: auto; }
-  .us-label { font-size: 0.8125rem; line-height: 1.4; color: var(--on-dark, #fff); overflow-wrap: anywhere; }
-  .us-label code { color: inherit; }
-  .us-arrow { justify-self: center; font-size: 1.5rem; font-weight: 500; line-height: 1; color: var(--primary-tint, #d9e8fc); rotate: 90deg; }
-
-  .us-facts { display: grid; gap: 10px; margin: 0; padding-inline-start: 1.25rem; max-inline-size: 74ch; }
-  .us-facts li::marker { color: var(--primary-pressed, #1c44dc); }
-
-  .us-downloads { display: flex; flex-wrap: wrap; gap: 10px; min-inline-size: 0; }
-  .us-downloadlink {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-    padding: 8px 14px;
-    border: 1px solid var(--control-border, #737c87);
-    background: var(--canvas, #fff);
-    color: var(--primary-pressed, #1c44dc);
-    font-weight: 600;
-    text-decoration: none;
-  }
-  .us-downloadlink:hover, .us-downloadlink:focus-visible { border-color: var(--primary, #2251ff); text-decoration: underline; }
 
   /* --- steps --- */
   .us-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: us-step; }
@@ -424,8 +266,6 @@ const pngToJpgHref = localizedPath('/image-tools/png-to-jpg/', locale);
   @media (min-width: 768px) {
     .us-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .us-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .us-example { grid-template-columns: minmax(0, 1fr) 2rem minmax(0, 1fr) 2rem minmax(0, 1fr); }
-    .us-arrow { rotate: 0deg; }
   }
   @media (prefers-reduced-motion: reduce) {
     .us-section * { transition: none; }

@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { PDFDocument, PDFName } from 'pdf-lib';
@@ -193,31 +194,17 @@ test('redact-pdf browser export evidence: marked text is not in the file, every 
   expect(stats.unmarkedBelow.white).toBeGreaterThan(100);
 });
 
-test('redact-pdf landing before/after review distinguishes marking, previewing and exporting at 320px and desktop', async ({ page }) => {
+test('redact-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/pdf-tools/redact-pdf/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
-  for (const [id, label] of [
-    ['before-and-after', 'Before & after'],
-    ['mark-preview-export', 'Mark, preview, export'],
-    ['limits-and-checks', 'Limits & checks'],
-  ] as const) {
+  for (const id of ['mark-preview-export', 'limits-and-checks']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.getByRole('navigation', { name: 'On this tool page' }).getByRole('link', { name: label })).toBeVisible();
   }
-
-  const sample = page.locator('.rp-sample');
-  await expect(sample).toBeVisible();
-  await expect(sample).toContainText('Quillan Rook ORCHID-4417');
-  await expect(sample).toContainText('Payment terms stay visible on this page');
-  await expect(sample).toContainText('still in the file');
-  await expect(page.locator('[aria-labelledby="before-and-after"]')).toContainText('Edit PDF');
-  await expect(page.locator('[aria-labelledby="before-and-after"]')).toContainText('Crop PDF');
-
-  // Definition example, comparison and limitations are preserved (FAQ parity
-  // is structural: ToolLandingGuide renders marketing.faqs).
-  await expect(page.locator('.tool-example')).toContainText('3 pages, 3 areas blacked out');
+  await expect(page.locator('.tool-section-links')).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'On this tool page' })).toHaveCount(0);
   await expect(page.locator('.tool-comparison table')).toContainText('Black box drawn over text');
   await expect(page.locator('.tool-limitations')).toContainText('1,224 × 1,584 px');
   await expect(page.locator('.faq-section')).toContainText('What is the difference between covering text and redacting it?');
@@ -226,8 +213,8 @@ test('redact-pdf landing before/after review distinguishes marking, previewing a
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/redact-pdf/');
+    await expectPublicGuide(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await expect(page.locator('.rp-sample')).toBeVisible();
   }
 
   const app = await page.goto('/app/redact-pdf/');

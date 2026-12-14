@@ -16,13 +16,7 @@ export default defineTool({
     en: {
       ...base.copy.en,
       marketing: {
-        subtitle:
-          'Turn comma-separated .csv spreadsheets into neatly gridded, printable PDF tables right inside your browser—ideal for reports, contact lists, and exports without opening heavy spreadsheet apps.',
-        trustBullets: [
-          'Browser-only processing — sensitive spreadsheets stay on your device',
-          'Crisp bordered table layout supporting up to 200 rows & 12 columns',
-          'Instant PDF download on desktop and mobile with no account required',
-        ],
+        subtitle: 'Turn CSV rows and columns into a printable PDF table.',
         features: [
           {
             icon: 'grid',

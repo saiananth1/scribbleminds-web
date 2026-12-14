@@ -654,7 +654,7 @@ export function attachEditPdf(root: HTMLElement) {
     pickError.textContent = '';
     clearResult();
     setBusy(false);
-    workspace.hidden = !keepWorkspace;
+    workspace.hidden = true;
     document.body.classList.toggle('tool-workspace-active', keepWorkspace);
     if (keepWorkspace) document.body.classList.add('app-empty');
     else document.body.classList.remove('tool-workspace-active');
@@ -698,7 +698,7 @@ export function attachEditPdf(root: HTMLElement) {
       renderList();
       announce();
     } catch (cause) {
-      if (!signal.aborted) message.textContent = cause instanceof ToolError ? cause.message : 'This PDF could not be opened.';
+      if (!signal.aborted) pickError.textContent = cause instanceof ToolError ? cause.message : 'This PDF could not be opened.';
       status.textContent = '';
     } finally {
       if (!signal.aborted) setBusy(false);
@@ -758,8 +758,12 @@ export function attachEditPdf(root: HTMLElement) {
     error.textContent = '';
     save.focus();
   });
+  document.querySelector('[data-app-reset]')?.addEventListener('click', () => {
+    reset(true);
+    choose.focus();
+  });
   startOver.addEventListener('click', () => {
-    reset(false);
+    reset(true);
     choose.focus();
   });
   choose.addEventListener('click', () => picker.click());

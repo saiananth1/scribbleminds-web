@@ -1,6 +1,6 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import { type Locale } from '../../../i18n';
 import type { ToolMarketingContent } from '../../types';
 
 interface Props {
@@ -9,44 +9,10 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing, locale } = Astro.props;
-const cropHref = localizedPath('/image-tools/crop-image/', locale);
-const exampleSource = '/examples/blur-faces/synthetic-faces.png';
-const exampleResult = '/examples/blur-faces/synthetic-faces-blur.png';
-
-// Every pixel below comes from .scratch/blur-faces-probe/probe.mjs, which runs
-// the tool's own rectangles()/blurArea() logic (src/tools/image/image-edits.ts)
-// on the same @imagemagick/magick-wasm build the browser worker loads. The
-// probe fixture is synthetic pixel art drawn in the probe script (two
-// face-like ovals with dark eyes and mouths); no real person's photo is used,
-// and no face is detected anywhere in the code path.
-const spotChecks = [
-  ['Left eye', '50, 56', '[32, 30, 34]', '[201, 174, 153]', 'The dark eye is gone: it now sits within a few values of the skin next to it ([197, 165, 139] at 64, 56).'],
-  ['Mouth', '64, 74', '[150, 70, 70]', '[200, 189, 166]', 'The mouth line has melted into the surrounding patch.'],
-  ['Right eye', '162, 56', '[32, 30, 34]', '[186, 160, 141]', 'Second box, same run: the right face\'s eye is blurred too because its area was ticked on.'],
-  ['Between the boxes', '125, 60', '[233, 236, 239]', '[233, 236, 239]', 'Outside both rectangles the backdrop is untouched — the probe found 0 changed pixels outside the boxes.'],
-  ['Red marker square', '9, 107', '[200, 30, 30]', '[200, 30, 30]', 'A deliberately sharp marker below the boxes stays sharp, proving the blur stops at the rectangle edges.'],
-] as const;
-
-const strengthLadder = [
-  ['1', '4.3', '[175, 149, 127]', '[241, 204, 169]'],
-  ['10', '9.1', '[210, 178, 150]', '[217, 182, 152]'],
-  ['25 (example above)', '17.1', '[201, 174, 153]', '[197, 165, 139]'],
-  ['75 (default)', '43.7', '[194, 196, 189]', '[192, 194, 186]'],
-  ['100', '57', '[196, 203, 198]', '[195, 202, 197]'],
-] as const;
+const { marketing } = Astro.props;
 ---
 
-<ToolLandingGuide
-  {marketing}
-  sections={[
-    { id: 'manual-boxes', label: 'Manual boxes' },
-    { id: 'worked-example', label: 'Worked example' },
-    { id: 'blur-steps', label: 'Steps & strength' },
-    { id: 'file-requirements', label: 'File requirements' },
-    { id: 'if-it-fails', label: 'If it fails' },
-  ]}
->
+<ToolLandingGuide {marketing}>
   <section class="bf-section" aria-labelledby="manual-boxes">
     <h2 id="manual-boxes" tabindex="-1">There is no face detector here — every box is placed by hand</h2>
     <p class="bf-lede">
@@ -97,195 +63,9 @@ const strengthLadder = [
     <a class="back-to-tool" href="#tool-start">Back to tool</a>
   </section>
 
-  <section class="bf-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">Two synthetic faces, two boxes, one run — measured pixel by pixel</h2>
-    <p class="bf-lede">
-      The fixture below is synthetic pixel art generated for this guide — two face-like ovals with brown and black hair,
-      dark eyes, mouths and coloured tops on a pale backdrop, plus a small red marker square. It is not a photograph of
-      real people. Both faces were covered in a single run with two ticked areas at <strong>Blur strength (%) 25</strong>:
-      area 1 at Left 12, Top 14, Area 31% × 66%, and area 2 at Left 57, Top 14, Area 31% × 66%.
-    </p>
-
-    <figure class="bf-figure">
-      <div class="bf-pair">
-        <div class="bf-shot">
-          <span class="bf-tag">Before</span>
-          <span class="bf-image">
-            <img
-              src={exampleSource}
-              width="240"
-              height="120"
-              loading="lazy"
-              decoding="async"
-              alt="Synthetic 240 by 120 test image: two face-like ovals with dark eyes and mouths — brown hair and a teal top on the left, black hair and an orange top on the right — on a pale background, with a small red square at the bottom left"
-            />
-          </span>
-          <span class="bf-label"><code>synthetic-faces.png</code> — 240 × 120 px</span>
-        </div>
-        <span class="bf-arrow" aria-hidden="true">→</span>
-        <div class="bf-shot">
-          <span class="bf-tag">After — <code>synthetic-faces-blur.png</code></span>
-          <span class="bf-image">
-            <img
-              src={exampleResult}
-              width="240"
-              height="120"
-              loading="lazy"
-              decoding="async"
-              alt="The same synthetic image after blurring the two ticked rectangles at strength 25: both face ovals are soft smudges with no distinct eyes or mouths, the pale gap between the rectangles and the red marker square at the bottom left stay sharp, and the tops below the rectangles stay sharp"
-            />
-          </span>
-          <span class="bf-label">240 × 120 px — all 12,160 pixels inside the two boxes changed, 0 outside</span>
-        </div>
-      </div>
-      <figcaption>
-        Notice the hard vertical edges of the blurred rectangles and the sharp pale strip between them. The blur was
-        calculated only from pixels inside each cropped patch, then pasted back — it never softens pixels outside its
-        box, and colours from inside the box (here, a little of each top) bleed into the patch near its edges.
-      </figcaption>
-    </figure>
-
-    <ul class="bf-facts">
-      <li>
-        <strong>Source:</strong> <code>synthetic-faces.png</code> — 240 × 120 px (1,350 bytes), pale backdrop
-        [233, 236, 239], left skin [242, 205, 170], right skin [232, 186, 152].
-        <a class="bf-download" href={exampleSource} download>Download the example PNG</a> and drop it into the tool
-        above to replay this.
-      </li>
-      <li>
-        <strong>Box maths:</strong> on a 240 × 120 px image, Left 12% floors to column 28 and the far edge at 43%
-        ceils to column 104, so area 1 is 76 px wide; Top 14% to 80% gives rows 16–95, 80 px tall. Area 2 starts at
-        Left 57% (column 136) and is the same 76 × 80 px. All 12,160 pixels inside the two rectangles changed; not
-        one pixel outside them did.
-      </li>
-      <li>
-        <strong>Result:</strong> <code>synthetic-faces-blur.png</code> (9,625 bytes) at the same 240 × 120 px — the
-        tool never resizes. The download name is your file name with <code>-blur</code> added before the extension,
-        always a PNG.
-      </li>
-    </ul>
-
-    <div class="bf-scroll" role="region" aria-labelledby="worked-example" tabindex="0">
-      <table class="bf-table">
-        <caption class="visually-hidden">Pixel spot-checks comparing synthetic-faces.png with the blurred result at strength 25</caption>
-        <thead>
-          <tr>
-            <th scope="col">Spot-check</th>
-            <th scope="col">Pixel (x, y)</th>
-            <th scope="col">Before</th>
-            <th scope="col">After</th>
-            <th scope="col">What it shows</th>
-          </tr>
-        </thead>
-        <tbody>
-          {spotChecks.map(([check, place, before, after, note]) => (
-            <tr>
-              <th scope="row">{check}</th>
-              <td data-label="Pixel">{place}</td>
-              <td data-label="Before">{before}</td>
-              <td data-label="After">{after}</td>
-              <td data-label="What it shows">{note}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-    <a class="back-to-tool" href="#tool-start">Back to tool</a>
-  </section>
-
-  <section class="bf-section" aria-labelledby="blur-steps">
-    <h2 id="blur-steps" tabindex="-1">Place the boxes, then judge the strength at full size</h2>
-    <ol class="bf-steps">
-      <li>
-        <h3>Choose an image and size the first box</h3>
-        <p>
-          Under <strong>Source image</strong>, select <strong>Choose image</strong> or drag one file into the area
-          above. Set <strong>Area width (%)</strong> and <strong>Area height (%)</strong> a little larger than the
-          face — the first box starts at Left 0, Top 0, Area 50% × 50% — then click or tap the face in the preview to
-          centre the box on it, or type <strong>Left edge (%)</strong> and <strong>Top edge (%)</strong> yourself.
-        </p>
-      </li>
-      <li>
-        <h3>Add boxes two and three by their fields</h3>
-        <p>
-          Tick <strong>Include second area</strong> (its fields default to Left 50, Top 50, Area 50% × 50%) and set
-          its own percentages over the next face; <strong>Include third area</strong> defaults to Left 25, Top 25,
-          Area 50% × 50%. Preview clicks move only the first box, so position these two numerically and watch their
-          outlines. Each pair must fit: Left + Width and Top + Height may equal 100 but not pass it.
-        </p>
-      </li>
-      <li>
-        <h3>Set Blur strength (%), blur, and inspect the download</h3>
-        <p>
-          <strong>Blur strength (%)</strong> runs 1–100 and defaults to 75. Select <strong>Blur faces</strong>, then
-          open the download — <code>name-blur.png</code> — at actual size before you share it. A thumbnail that looks
-          hidden can still show a readable eye or mouth shape at 100%.
-        </p>
-      </li>
-    </ol>
-
-    <h3 class="bf-subhead">Strength is scaled to the box size — the ladder measured on this fixture</h3>
-    <p>
-      The strength percentage does not set a fixed pixel radius. The code turns it into a Gaussian sigma of
-      <code>min(box width, box height) × (0.05 + strength × 0.7 ÷ 100)</code>, clamped between 1 and 100 px, so the
-      same percentage blurs a large box over more pixels than a small one. For the 76 × 80 px boxes in the example
-      (shorter side 76 px), the left-eye pixel at (50, 56) measured against the skin pixel beside it at (64, 56) came
-      out as follows — same boxes, only the strength changed:
-    </p>
-    <div class="bf-scroll" role="region" aria-label="Measured blur strength ladder for the synthetic example" tabindex="0">
-      <table class="bf-table">
-        <caption class="visually-hidden">Left-eye and skin pixel values for the synthetic example at each measured blur strength</caption>
-        <thead>
-          <tr>
-            <th scope="col">Blur strength (%)</th>
-            <th scope="col">Sigma on a 76 px short side</th>
-            <th scope="col">Eye pixel at 50, 56</th>
-            <th scope="col">Skin pixel at 64, 56</th>
-          </tr>
-        </thead>
-        <tbody>
-          {strengthLadder.map(([strength, sigma, eye, skin]) => (
-            <tr>
-              <th scope="row">{strength}</th>
-              <td data-label="Sigma (px)">{sigma}</td>
-              <td data-label="Eye pixel">{eye}</td>
-              <td data-label="Skin pixel">{skin}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-    <p>
-      Read the ladder as “small features vanish fast”, not as a safety threshold for real photos. At 1% the eye is
-      still a distinct dark spot (66 values below the neighbouring skin on the red channel); on this fixture by 10%
-      it is within 7 values of the skin, and from 25% upward the eye, skin and mouth pixels are all part of one smudge.
-      Larger faces carry larger features at the same percentage, so always make the call on the downloaded file at
-      full size — and remember that hair, clothing, badges and the people standing next to the blurred face stay
-      sharp and can identify someone even when the face itself is gone. If a face genuinely must not be recognisable,
-      blur alone may not be the right edit: cropping the person out with <a href={cropHref}>Crop Image</a> or choosing
-      a different photo removes more than softening it.
-    </p>
-
-    <div class="bf-cards bf-cards-two">
-      <div class="bf-card">
-        <h3>Why the exported blur cannot simply be peeled off</h3>
-        <p>
-          Each rectangle is cropped, blurred and composited back into a single flattened PNG. The downloaded file
-          contains only the blurred pixels inside the box — no layer, mask or original patch is stored alongside them
-          for a viewer to switch back on. That is only true of the copy you export: keep your original file private,
-          because anyone handed the original has the unblurred face, and a weak setting (the 1% row above) leaves
-          structure a viewer may still sharpen or recognise.
-        </p>
-      </div>
-      <div class="bf-card">
-        <h3>Overlapping boxes blur twice</h3>
-        <p>
-          Areas are applied one after another to the same image, so where two ticked rectangles overlap, the overlap
-          is cropped from the already-blurred result and blurred again. It is rarely useful for faces — nudge boxes
-          apart instead — but it explains a doubly-smeared patch if two boxes drift together.
-        </p>
-      </div>
-    </div>
+  <section aria-labelledby="blur-steps">
+    <h2 id="blur-steps" tabindex="-1">Check every face after blurring</h2>
+    <p>Place the first box over the whole face, including its edges. Turn on the second area only if you need it. Adjust the strength and inspect the downloaded image at full size. If a person is still recognizable, enlarge the box or raise the strength. Background details, clothing and reflections can still identify people.</p>
   </section>
 
   <section class="bf-section" aria-labelledby="file-requirements">
@@ -319,11 +99,7 @@ const strengthLadder = [
     <dl class="bf-rows bf-rows-failures">
       <div>
         <dt>“The selected area must fit within the image. Update its position and size.”</dt>
-        <dd>
-          A ticked box runs past the edge: its Left + Width or Top + Height is over 100 (for example Second area Left
-          80 with Width 50). The outline hides while the numbers do not fit. Reduce the offset or the area for that
-          box — the first, second and third areas are each checked — then blur again.
-        </dd>
+        <dd>Keep each box inside the picture. Left plus Width and Top plus Height must each be at most 100%. Check the second area too if you turned it on.</dd>
       </div>
       <div>
         <dt>“This file could not be read as a supported image. Choose a valid file in one of the listed formats.”</dt>
@@ -368,100 +144,12 @@ const strengthLadder = [
   .bf-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
   .bf-section a:hover, .bf-section a:focus-visible { text-decoration-thickness: 2px; }
   .bf-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-  .bf-subhead {
-    font-size: 1.1875rem;
-    font-weight: 550;
-    letter-spacing: -0.015em;
-    color: var(--deep-blue, #051c2c);
-    margin-block-start: 8px;
-  }
 
   /* --- before / after --- */
-  .bf-figure { display: grid; gap: 12px; min-inline-size: 0; margin: 0; }
-  .bf-figure figcaption { max-inline-size: 72ch; font-size: 0.9375rem; color: var(--text-muted, #666); }
-  .bf-pair {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    gap: 12px;
-    align-items: center;
-    min-inline-size: 0;
-    padding: clamp(16px, 3vw, 28px);
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-  }
-  .bf-shot { display: grid; gap: 8px; min-inline-size: 0; align-content: start; }
-  .bf-tag {
-    justify-self: start;
-    padding: 2px 8px;
-    background: var(--primary, #2251ff);
-    color: var(--on-primary, #fff);
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    line-height: 1.35;
-  }
-  .bf-image { display: block; border: 1px solid var(--hairline-strong, #d0d0d0); background: var(--canvas, #fff); }
-  .bf-image img { display: block; inline-size: 100%; block-size: auto; image-rendering: pixelated; }
-  .bf-label { font-size: 0.8125rem; line-height: 1.4; color: var(--on-dark, #fff); overflow-wrap: anywhere; }
-  .bf-label code { color: inherit; }
-  .bf-arrow { font-size: 1.5rem; font-weight: 500; line-height: 1; color: var(--primary-tint, #d9e8fc); }
-  .bf-facts { display: grid; gap: 10px; margin: 0; padding-inline-start: 1.25rem; max-inline-size: 74ch; }
-  .bf-facts li::marker { color: var(--primary-pressed, #1c44dc); }
-  .bf-download {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-    padding-inline: 4px;
-    font-weight: 600;
-  }
 
   /* --- steps --- */
-  .bf-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: bf-step;
-  }
-  .bf-steps li {
-    counter-increment: bf-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .bf-steps li::before {
-    content: counter(bf-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .bf-steps p { margin: 0; }
 
   /* --- tables --- */
-  .bf-scroll { overflow-x: auto; min-inline-size: 0; }
-  .bf-scroll:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
-  .bf-table { inline-size: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  .bf-table caption { text-align: start; font-weight: 600; color: var(--deep-blue, #051c2c); padding-block-end: 10px; }
-  .bf-table :is(th, td) {
-    text-align: start;
-    vertical-align: top;
-    padding: 14px 16px;
-    border-block-end: 1px solid var(--line, #e6e6e6);
-    line-height: 1.55;
-  }
-  .bf-table thead th { background: var(--hover-gray, #f1f3fd); color: var(--deep-blue, #051c2c); font-weight: 550; }
-  .bf-table tbody th { color: var(--deep-blue, #051c2c); font-weight: 650; }
 
   /* --- labelled rows --- */
   .bf-rows { display: grid; margin: 0; }
@@ -495,34 +183,12 @@ const strengthLadder = [
     background: var(--canvas-soft, #f7f7f7);
   }
   .bf-card p { margin: 0; }
-
-  @media (max-width: 767px) {
-    .bf-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-    .bf-table, .bf-table tbody, .bf-table tr, .bf-table td { display: block; inline-size: 100%; }
-    .bf-table tr { padding-block: 8px; border-block-end: 2px solid var(--line, #e6e6e6); }
-    .bf-table tbody th { border-block-end: 0; padding-block-end: 4px; }
-    .bf-table td { border-block-end: 0; padding-block: 6px 10px; }
-    .bf-table td::before {
-      content: attr(data-label);
-      display: block;
-      font-size: 0.75rem;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--primary-pressed, #1c44dc);
-      margin-block-end: 2px;
-    }
-    .bf-pair { grid-template-columns: minmax(0, 1fr); }
-    .bf-arrow { justify-self: center; rotate: 90deg; }
-  }
   @media (min-width: 640px) {
     .bf-rows > div { grid-template-columns: 13rem minmax(0, 1fr); gap: 8px 24px; }
     .bf-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   }
   @media (min-width: 768px) {
-    .bf-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .bf-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .bf-cards-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (prefers-reduced-motion: reduce) {
     .bf-section * { transition: none; }

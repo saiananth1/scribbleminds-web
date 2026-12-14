@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -21,7 +22,7 @@ async function pixel(buffer: Buffer, x: number, y: number) {
   return [...data.subarray(offset, offset + 4)];
 }
 
-test('resize-image landing has distinct SEO metadata, a fit-vs-fill comparison, a verified worked example, aligned FAQs, and 320px layout', async ({ page }) => {
+test('resize-image landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   const uploads: string[] = [];
   page.on('request', (request) => {
     const url = new URL(request.url());
@@ -31,6 +32,7 @@ test('resize-image landing has distinct SEO metadata, a fit-vs-fill comparison, 
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/image-tools/resize-image/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page).toHaveTitle('Resize Image by Pixels — Fit, Exact, or Percentage | Scribbleminds');
   await expect(page.locator('meta[name="description"]')).toHaveAttribute(
@@ -46,28 +48,9 @@ test('resize-image landing has distinct SEO metadata, a fit-vs-fill comparison, 
   await expect(comparison).toContainText('60 × 60 px box gives 60 × 40 px');
   await expect(comparison).toContainText('Fill-and-crop (cover)');
   await expect(comparison).toContainText('crop to a square first');
-  await expect(page.locator('.tool-marketing-stack .trust-list')).toContainText('BMP, or TGA');
+  await expect(page.locator('.rz-limitlist')).toContainText('BMP, or TGA');
   await expect(page.locator('.faq-section')).toContainText('Animated PNG (APNG) and AVIF/HEIC sequences are rejected');
-
-  // The worked example input is replayed through the real controls.
-  const example = page.locator('.tool-example');
-  await expect(example).toBeVisible();
-  const exampleInput = await example.locator('pre').nth(0).innerText();
-  const exampleOutput = await example.locator('pre').nth(1).innerText();
-  expect(exampleInput).toContain('scene.png — 120 × 80 px');
-  expect(exampleInput).toContain('Width (px): 60');
-  expect(exampleInput).toContain('Height (px): 60');
-  expect(exampleOutput).toContain('scene-resize.png — 60 × 40 px, PNG');
-
-  // The sizing diagram annotates the same 120 × 80 fixture at a shared scale.
-  const diagram = page.locator('.rz-diagram');
-  await expect(diagram).toBeVisible();
-  await expect(diagram.locator('figure')).toHaveCount(4);
-  await expect(diagram).toContainText('Original — 120 × 80 px');
-  await expect(diagram).toContainText('Fit within 60 × 60 → 60 × 40 px');
-  await expect(diagram).toContainText('Exact 60 × 60 → 60 × 60 px');
-  await expect(diagram).toContainText('240 × 160 px');
-  for (const id of ['sizing-diagram', 'which-mode', 'limits-and-output']) {
+  for (const id of ['which-mode', 'limits-and-output']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
   }
   await expect(page.locator('#limits-and-output')).toBeVisible();
@@ -101,8 +84,6 @@ test('resize-image landing has distinct SEO metadata, a fit-vs-fill comparison, 
   await page.getByLabel('Height (px)').fill('60');
   const fitted = await downloadResized(page, 'scene-resize.png');
   expect(await sharp(fitted).metadata()).toMatchObject({ format: 'png', width: 60, height: 40 });
-  expect(exampleOutput).toContain('60 × 40 px');
-  await expect(diagram).toBeHidden();
   expect(uploads).toEqual([]);
 });
 
@@ -153,11 +134,11 @@ test('resize-image keeps proportions with one exact side, rejects two blank side
   expect((await pixel(enlargedAlpha, 72, 24))[3]).toBe(0);
 });
 
-test('resize-image sizing diagram reflows at tablet and desktop widths without horizontal scroll', async ({ page }) => {
+test('resize-image guide reflows at tablet and desktop widths without horizontal scroll', async ({ page }) => {
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/resize-image/');
-    await expect(page.locator('.rz-diagram')).toBeVisible();
+    await expectPublicGuide(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

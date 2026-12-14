@@ -59,17 +59,6 @@ export default defineTool({
       },
       marketing: {
         subtitle: 'Create a JPG for a form, email, or website. Transparent parts of your PNG appear white in the downloaded image.',
-        trustBullets: [
-          'Converts one still PNG up to 20 MB',
-          'Keeps the original dimensions if you leave size fields blank',
-          'Converts and downloads on your device',
-        ],
-        example: {
-          title: 'Fit a wide image inside a square size limit',
-          input: 'Transparent PNG · 48 × 24 px\nWidth: 24 px · Height: 24 px',
-          output: 'JPG · 24 × 12 px\nTransparent areas become white.',
-          note: 'Width and height set the bounds. The image keeps its proportions and the download has no extra padding.',
-        },
         limitations: [
           `The input and resized output can have up to ${megapixels} megapixels and ${pixelsPerSide} pixels on either side.`,
           'For an animated PNG (APNG), export a still frame from your editor and convert that frame.',

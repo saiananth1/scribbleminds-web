@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -5,8 +6,8 @@ import sharp from 'sharp';
 
 // Published measured pair: the seeded JPG from photoJpg() below and the PNG this
 // tool downloads from it. Both are linked from the landing and asserted here.
-const publishedJpg = fileURLToPath(new URL('../public/examples/jpg-to-png/photo-noise.jpg', import.meta.url));
-const publishedPng = fileURLToPath(new URL('../public/examples/jpg-to-png/photo-noise.png', import.meta.url));
+const publishedJpg = fileURLToPath(new URL('./fixtures/examples/jpg-to-png/photo-noise.jpg', import.meta.url));
+const publishedPng = fileURLToPath(new URL('./fixtures/examples/jpg-to-png/photo-noise.png', import.meta.url));
 const flatJpg = fileURLToPath(new URL('./fixtures/image-tools/rgb.jpg', import.meta.url)); // 48 × 24 px, 721 bytes
 
 // Deterministic photo-like JPG: seeded pixels, stored 800x600, EXIF orientation 6.
@@ -32,9 +33,10 @@ async function convert(page: Page) {
   return readFile((await download.path())!);
 }
 
-test('jpg-to-png landing has distinct SEO metadata, a changes/what-not comparison, a measured example, and 320px layout', async ({ page }) => {
+test('jpg-to-png landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/image-tools/jpg-to-png/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page).toHaveTitle(/JPG to PNG — Keep Every Pixel, Expect a Bigger File/);
   await expect(page.locator('meta[name="description"]')).toHaveAttribute(
@@ -44,27 +46,15 @@ test('jpg-to-png landing has distinct SEO metadata, a changes/what-not compariso
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/jpg-to-png\/$/);
   await expect(page.getByRole('heading', { name: 'Convert JPG to PNG', level: 1 })).toBeVisible();
 
-  const comparison = page.locator('.tool-comparison table');
-  await expect(comparison).toContainText('Conversion does not cut out a background.');
-  await expect(comparison).toContainText('Exactly those decoded pixels, stored losslessly.');
-
-  const example = page.locator('.tool-example');
-  await expect(example).toContainText('1,425,625');
-  await expect(example).toContainText('398,234');
-  await expect(example).toContainText('721');
-
   // Landing shell: guide nav sections, decision checks, and back-to-tool links.
-  for (const id of ['measured-pair', 'what-changes', 'should-you-convert', 'limits-and-output']) {
+  for (const id of ['what-changes', 'should-you-convert', 'limits-and-output']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.locator(`.tool-section-links a[href="#${id}"]`)).toBeVisible();
   }
   await expect(page.locator('.tool-guide-return')).toBeVisible();
-  await expect(page.locator('.j2p-checks')).toContainText('Does the destination require PNG?');
-  await expect(page.locator('.j2p-checks')).toContainText('582,280');
   await expect(page.locator('section[aria-labelledby="what-changes"] a[href="/image-tools/remove-image-background/"]')).toBeVisible();
   await expect(page.locator('a[href="/image-tools/jpg-to-webp/"]')).toBeVisible();
 
-  // The published pair really is the measured conversion, pixel for pixel.
+  // The private fixture pair really is the measured conversion, pixel for pixel.
   const pairJpg = await readFile(publishedJpg);
   const pairPng = await readFile(publishedPng);
   expect(pairJpg.length).toBe(398_234);
@@ -74,12 +64,7 @@ test('jpg-to-png landing has distinct SEO metadata, a changes/what-not compariso
   expect((await sharp(pairPng).metadata()).exif).toBeFalsy();
   const decoded = await sharp(pairJpg).rotate().raw().toBuffer();
   const rendered = await sharp(pairPng).raw().toBuffer();
-  expect(rendered.equals(decoded)).toBe(true); // all 1,440,000 RGB channels identical: artifacts preserved, none added
-  const samples = page.locator('.j2p-samples');
-  await expect(samples).toContainText('250, 219, 164');
-  await expect(samples).toContainText('164, 218, 202');
-  await expect(page.locator('a[href="/examples/jpg-to-png/photo-noise.jpg"]')).toContainText('398,234 bytes');
-  await expect(page.locator('a[href="/examples/jpg-to-png/photo-noise.png"]')).toContainText('1,425,625 bytes');
+  expect(rendered.equals(decoded)).toBe(true);
 
   // Visible FAQs and structured data align 1:1 (FAQ parity after the landing swap).
   const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
@@ -99,7 +84,7 @@ test('jpg-to-png landing has distinct SEO metadata, a changes/what-not compariso
   await expect(page.locator('.tool-marketing-stack')).toHaveCount(0);
 });
 
-test('jpg-to-png worked example replays through the real controls', async ({ page }) => {
+test('jpg-to-png test fixture runs through the real controls', async ({ page }) => {
   const jpg = await photoJpg();
   expect(jpg.length).toBe(398_234);
   await page.goto('/image-tools/jpg-to-png/');
@@ -139,7 +124,7 @@ test('jpg-to-png landing reflows at tablet and desktop widths without horizontal
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/jpg-to-png/');
-    await expect(page.locator('.j2p-pair')).toBeVisible();
+    await expectPublicGuide(page);
     await expect(page.getByRole('heading', { name: 'Convert JPG to PNG', level: 1 })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }

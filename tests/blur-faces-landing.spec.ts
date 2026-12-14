@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -11,8 +12,8 @@ import sharp from 'sharp';
 // detector in the code path -- boxes are manual percentages). The live replay below compares
 // changed-inside / unchanged-outside behaviour and key pixels, mirroring
 // tests/image-tools.spec.ts, rather than PNG bytes.
-const exampleSource = fileURLToPath(new URL('../public/examples/blur-faces/synthetic-faces.png', import.meta.url));
-const exampleResult = fileURLToPath(new URL('../public/examples/blur-faces/synthetic-faces-blur.png', import.meta.url));
+const exampleSource = fileURLToPath(new URL('./fixtures/examples/blur-faces/synthetic-faces.png', import.meta.url));
+const exampleResult = fileURLToPath(new URL('./fixtures/examples/blur-faces/synthetic-faces-blur.png', import.meta.url));
 
 // Worked edit in the landing: area 1 Left 12 Top 14 Area 31% x 66%, area 2 Left 57 Top 14
 // Area 31% x 66% ticked on, Blur strength 25. On 240 x 120 those boxes are x 28..103 and
@@ -72,7 +73,7 @@ async function setWorkedBoxes(page: Page, includeSecond: boolean) {
   }
 }
 
-test('blur-faces landing shows the manual-box guide, worked example, strength ladder and limits, with aligned FAQs and 320px layout', async ({ page }) => {
+test('blur-faces landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   const uploads: string[] = [];
   page.on('request', (request) => {
     if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
@@ -80,14 +81,14 @@ test('blur-faces landing shows the manual-box guide, worked example, strength la
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/image-tools/blur-faces/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/blur-faces\/$/);
   await expect(page.getByRole('heading', { name: 'Blur faces', level: 1 })).toBeVisible();
 
-  // Section shell: sticky jump nav, section headings focusable, back-to-tool links.
-  for (const id of ['manual-boxes', 'worked-example', 'blur-steps', 'file-requirements', 'if-it-fails']) {
+  // Section shell: section headings focusable, back-to-tool links.
+  for (const id of ['manual-boxes', 'blur-steps', 'file-requirements', 'if-it-fails']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.locator(`.tool-section-links a[href="#${id}"]`)).toBeVisible();
   }
   await expect(page.locator('.tool-guide-return')).toBeVisible();
 
@@ -99,14 +100,7 @@ test('blur-faces landing shows the manual-box guide, worked example, strength la
   await expect(manual).toContainText('does not');
   await expect(manual).toContainText('one pixel outside');
 
-  // Worked example: before/after pair with the probe-measured change counts.
-  const pair = page.locator('.bf-pair');
-  await expect(pair.locator('img')).toHaveCount(2);
-  await expect(pair).toContainText('synthetic-faces-blur.png');
-  await expect(pair).toContainText('12,160 pixels inside');
-  await expect(page.locator('a.bf-download[href="/examples/blur-faces/synthetic-faces.png"]')).toBeVisible();
-
-  // The published source and result really show the manual-box blur quoted in the guide.
+  // The fixture source and result really show the manual-box blur quoted in the guide.
   const before = await readFile(exampleSource);
   const after = await readFile(exampleResult);
   expect(before.length).toBe(1350);
@@ -120,21 +114,7 @@ test('blur-faces landing shows the manual-box guide, worked example, strength la
   expect(await pixel(after, 64, 74)).toEqual([200, 189, 166, 255]); // mouth melted
   expect(await pixel(after, 162, 56)).toEqual([186, 160, 141, 255]); // right eye, second box
   expect(await pixel(after, 125, 60)).toEqual([233, 236, 239, 255]); // between boxes: unchanged
-  expect(await pixel(after, 9, 107)).toEqual([200, 30, 30, 255]); // red marker: unchanged
-
-  // Steps quote the real controls; strength carries the measured ladder; requirements carry the verified caps.
-  const steps = page.locator('.bf-steps');
-  await expect(steps).toContainText('Choose image');
-  await expect(steps).toContainText('Area width (%)');
-  await expect(steps).toContainText('Include second area');
-  await expect(steps).toContainText('Blur strength (%)');
-  await expect(steps).toContainText('Blur faces');
-  await expect(steps).toContainText('name-blur.png');
-  const strength = page.locator('section[aria-labelledby="blur-steps"]');
-  await expect(strength).toContainText('[175, 149, 127]');
-  await expect(strength).toContainText('within 7 values');
-  await expect(strength).toContainText('75 (default)');
-  await expect(strength).toContainText('Preview clicks move only the first box');
+  expect(await pixel(after, 9, 107)).toEqual([200, 30, 30, 255]);
   const requirements = page.locator('section[aria-labelledby="file-requirements"]');
   await expect(requirements).toContainText('16 MiB');
   await expect(requirements).toContainText('4,096 px');
@@ -161,7 +141,7 @@ test('blur-faces landing shows the manual-box guide, worked example, strength la
   expect(uploads).toEqual([]);
 });
 
-test('blur-faces worked example replays through the real controls: both ticked boxes blur in one run, unticked areas stay sharp, oversized and invalid files are refused', async ({ page }) => {
+test('blur-faces test fixture runs through the real controls: both ticked boxes blur in one run, unticked areas stay sharp, oversized and invalid files are refused', async ({ page }) => {
   test.setTimeout(120_000);
   const uploads: string[] = [];
   page.on('request', (request) => {
@@ -225,8 +205,7 @@ test('blur-faces landing reflows at tablet and desktop widths without horizontal
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/blur-faces/');
-    await expect(page.locator('.bf-pair')).toBeVisible();
-    await expect(page.locator('.bf-steps')).toBeVisible();
+    await expectPublicGuide(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

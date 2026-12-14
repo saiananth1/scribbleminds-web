@@ -10,13 +10,7 @@ export default {
     en: {
       ...base.copy.en,
       marketing: {
-        subtitle:
-          'Turn solid or evenly lit image backgrounds transparent using corner-sampled flood fill and adjustable color tolerance—exported straight to PNG inside your browser.',
-        trustBullets: [
-          '100% on-device flood-fill processing — zero images sent to external servers',
-          'Pick any corner color sample, dial tolerance (0%–100%) & export up to 4 MP PNGs',
-          'Free in any modern browser on Windows, Mac, Linux, iOS, and Android',
-        ],
+        subtitle: 'Remove a solid background, adjust the color tolerance and save a transparent PNG.',
         features: [
           {
             icon: 'spark',

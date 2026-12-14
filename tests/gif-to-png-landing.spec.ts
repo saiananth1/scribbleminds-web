@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -6,8 +7,8 @@ import sharp from 'sharp';
 // Published example: a generated 240 × 120 px, 3-frame GIF (red/green/blue rings, 500 ms apart).
 // The stills in the landing strip are its displayed frames; three-frame.png beside the strip is
 // the file this tool downloaded from it (asserted byte-for-byte below).
-const exampleGif = fileURLToPath(new URL('../public/examples/gif-to-png/three-frame.gif', import.meta.url));
-const examplePng = fileURLToPath(new URL('../public/examples/gif-to-png/three-frame.png', import.meta.url));
+const exampleGif = fileURLToPath(new URL('./fixtures/examples/gif-to-png/three-frame.gif', import.meta.url));
+const examplePng = fileURLToPath(new URL('./fixtures/examples/gif-to-png/three-frame.png', import.meta.url));
 
 async function pixel(buffer: Buffer, x: number, y: number) {
   const { data, info } = await sharp(buffer).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -24,7 +25,7 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('gif-to-png landing shows the frame strip, steps, requirements and recovery, with aligned FAQs and 320px layout', async ({ page }) => {
+test('gif-to-png landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   const uploads: string[] = [];
   page.on('request', (request) => {
     if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
@@ -32,29 +33,16 @@ test('gif-to-png landing shows the frame strip, steps, requirements and recovery
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/image-tools/gif-to-png/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/gif-to-png\/$/);
   await expect(page.getByRole('heading', { name: 'Convert GIF to PNG', level: 1 })).toBeVisible();
 
-  // Section shell: sticky jump nav, section headings focusable, back-to-tool links.
-  for (const id of ['which-frame', 'convert-steps', 'file-requirements', 'keep-animation', 'if-it-fails']) {
+  // Section shell: section headings focusable, back-to-tool links.
+  for (const id of ['convert-steps', 'file-requirements', 'keep-animation', 'if-it-fails']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.locator(`.tool-section-links a[href="#${id}"]`)).toBeVisible();
   }
   await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Still strip: three PNG frames in playback order, frame 1 called out, nothing animated.
-  const strip = page.locator('.gt-strip');
-  await expect(strip.locator('img')).toHaveCount(3);
-  for (const src of await strip.locator('img').evaluateAll((imgs) => imgs.map((img) => img.getAttribute('src')))) {
-    expect(src).toMatch(/frame-[123]\.png$/);
-  }
-  await expect(strip).toContainText('Frame 1 → PNG');
-  await expect(strip).toContainText('Frame 2');
-  await expect(strip).toContainText('Frame 3');
-  await expect(page.locator('.gt-output')).toContainText('three-frame.png');
-  await expect(page.locator('.gt-output')).toContainText('240 × 120 px');
-  await expect(page.locator('a[href="/examples/gif-to-png/three-frame.gif"]')).toBeVisible();
 
   // The published PNG beside the strip really is frame 1 of the published GIF.
   const published = await readFile(examplePng);
@@ -68,8 +56,7 @@ test('gif-to-png landing shows the frame strip, steps, requirements and recovery
   // Steps quote the real controls; requirements carry the verified caps; recovery names the limits.
   const steps = page.locator('.gt-steps');
   await expect(steps).toContainText('Choose GIF');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('120 × 60 px');
+  await expect(steps).toContainText('Still and animated GIFs are both accepted');
   await expect(steps).toContainText('Convert GIF to PNG');
   const requirements = page.locator('.gt-rows').first();
   await expect(requirements).toContainText('16 MB');
@@ -97,7 +84,7 @@ test('gif-to-png landing shows the frame strip, steps, requirements and recovery
   expect(uploads).toEqual([]);
 });
 
-test('gif-to-png worked example replays through the real controls: first frame only, proportional width fit, published limits', async ({ page }) => {
+test('gif-to-png test fixture runs through the real controls: first frame only, proportional width fit, published limits', async ({ page }) => {
   test.setTimeout(90_000);
   await page.goto('/image-tools/gif-to-png/');
   await page.locator('input[type=file]').setInputFiles(exampleGif);
@@ -134,8 +121,7 @@ test('gif-to-png landing reflows at tablet and desktop widths without horizontal
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/gif-to-png/');
-    await expect(page.locator('.gt-strip')).toBeVisible();
-    await expect(page.locator('.gt-output')).toBeVisible();
+    await expectPublicGuide(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

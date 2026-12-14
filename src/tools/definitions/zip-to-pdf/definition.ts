@@ -42,12 +42,7 @@ export default defineTool({
       engine: 'The conversion engine failed to load. Check your connection and try again.',
     },
     marketing: {
-      subtitle: 'Convert every supported document inside a .zip archive to print-ready PDFs directly in your browser — free, with no uploads, watermarks, or sign-up.',
-      trustBullets: [
-        '100% on-device batch conversion — your archive never leaves your browser tab',
-        'Each supported document becomes its own fixed-layout, searchable PDF',
-        'Free on Windows, Mac, Linux, iOS, and Android with no account',
-      ],
+      subtitle: 'Convert every supported document inside a .zip archive to print-ready PDFs.',
       features: [
         {
           icon: 'files-stack',

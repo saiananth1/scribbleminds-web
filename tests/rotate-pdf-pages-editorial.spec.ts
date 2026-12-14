@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { degrees, PDFDocument, StandardFonts } from 'pdf-lib';
@@ -5,7 +6,6 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 const sectionIds = [
   'orientation-fix',
-  'three-page-example',
   'permanent-or-temporary',
   'how-to-rotate',
   'limits-before-you-run',
@@ -50,40 +50,27 @@ async function readRotationsAndText(bytes: Buffer) {
   }
 }
 
-test('rotate-pdf-pages landing leads with orientation correction, a verified three-page map, permanent-vs-temporary-vs-deskew, and 320px layout', async ({ page }) => {
+test('rotate-pdf-pages landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/pdf-tools/rotate-pdf-pages/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page).toHaveTitle(/Rotate PDF Pages — Permanently Turn One or More Pages/);
   await expect(page.getByRole('heading', { name: 'Rotate PDF Pages', level: 1 })).toBeVisible();
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/rotate-pdf-pages\/$/);
 
   // Every declared guide section is a focusable anchor target and the
-  // orientation lead precedes the worked example and the steps.
-  for (const id of sectionIds) {
+  // orientation lead precedes the steps.
+  for (const id of ['orientation-fix', 'permanent-or-temporary', 'how-to-rotate', 'limits-before-you-run']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
   }
-  await expect(page.getByRole('navigation', { name: 'On this tool page' }).getByRole('link', { name: 'Fix the orientation' })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'On this tool page' }).getByRole('link', { name: 'Three-page example' })).toBeVisible();
+  await expect(page.locator('.tool-section-links')).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'On this tool page' })).toHaveCount(0);
   const precedes = await page.evaluate(
     (ids) => ids.every((id, index) => index === 0 || Boolean(document.getElementById(ids[index - 1])!.compareDocumentPosition(document.getElementById(id)!) & 4)),
     [...sectionIds],
   );
   expect(precedes).toBe(true);
-
-  const map = page.locator('.turn-map');
-  await expect(map).toContainText('Stored 0° + 0° → output 0°');
-  await expect(map).toContainText('Stored 0° + 90° → output 90°');
-  await expect(map).toContainText('Stored 90° + 180° → output 270°');
-  await expect(map).toContainText('synthetic-scan-rotated.pdf');
-  await expect(map).toContainText('0°, 90° and 270°');
-  await expect(map.locator('.turn-card')).toHaveCount(3);
-  // The TOP bar positions rotate 0° / 90° / 270° respectively.
-  const transforms = await map.locator('.turn-content').evaluateAll((els) =>
-    els.map((el) => getComputedStyle(el).transform),
-  );
-  expect(transforms).toHaveLength(3);
-  expect(new Set(transforms).size).toBe(3);
 
   await expect(page.locator('.rotation-choice')).toContainText('A page tilted by a few degrees is not a quarter-turn problem');
   await expect(page.locator('.rotation-choice')).toContainText('still skewed by 3°');

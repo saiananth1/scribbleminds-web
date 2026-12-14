@@ -5,6 +5,17 @@ import { ToolError } from '../types';
 import { checkPageCount, readPdfBytes } from './pdf-files';
 import { normalizeRotation } from './page-state';
 
+// PDF/A runs in a cross-origin isolated document for LibreOffice. WebKit
+// requires its worker entry point to share that policy. A local module URL
+// inherits it while the bundled PDF.js module stays on the site's origin.
+let isolatedWorker: Promise<string> | undefined;
+async function isolatedWorkerSource() {
+  const response = await fetch(workerUrl, { mode: 'same-origin' });
+  if (!response.ok) throw new Error('PDF preview worker could not load.');
+  const script = new Blob([await response.arrayBuffer()], { type: 'text/javascript' });
+  return URL.createObjectURL(script);
+}
+
 interface RenderOptions {
   scale: number;
   maxSide: number;
@@ -35,7 +46,16 @@ export interface LocalPdf {
 export async function openLocalPdf(file: Blob, options: { signal?: AbortSignal; maxPages?: number } = {}): Promise<LocalPdf> {
   const { signal, maxPages } = options;
   const bytes = await readPdfBytes(file, signal);
-  GlobalWorkerOptions.workerSrc = workerUrl;
+  if (globalThis.crossOriginIsolated) {
+    isolatedWorker ??= isolatedWorkerSource().catch(error => {
+      isolatedWorker = undefined;
+      throw error;
+    });
+    GlobalWorkerOptions.workerSrc = await isolatedWorker;
+    signal?.throwIfAborted();
+  } else {
+    GlobalWorkerOptions.workerSrc = workerUrl;
+  }
   const assets = new URL(`${import.meta.env.BASE_URL.replace(/\/?$/, '/')}pdf-assets/`, window.location.origin);
   const task = getDocument({
     data: bytes,

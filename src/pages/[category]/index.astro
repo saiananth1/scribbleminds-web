@@ -1,4 +1,5 @@
 ---
+import CategoryGlyph from '../../components/CategoryGlyph.astro';
 import ToolFilter from '../../components/ToolFilter.astro';
 import Icon from '../../components/Icon.astro';
 import ToolCard from '../../components/ToolCard.astro';
@@ -31,7 +32,10 @@ const path = categoryPath(category);
     </nav>
     <header class="catalog-heading category-heading">
       <div>
-        <h1 class="display">{copy.title}</h1>
+        <div class="category-title">
+          <CategoryGlyph {category} size={54} />
+          <h1 class="display">{copy.title}</h1>
+        </div>
         <p class="catalog-lead">{copy.description}</p>
       </div>
       {tools.length > 0 && (
@@ -47,8 +51,8 @@ const path = categoryPath(category);
         <p data-no-results hidden>{text.homepage.noResults}</p>
         <ul class="catalog-tool-grid" id="category-grid">
           {tools.map((tool) => (
-            <li data-keywords={tool.copy.en.searchTerms.join(' ')}>
-              <ToolCard tool={tool} showCategory={false} />
+            <li data-keywords={[tool.copy.en.description, ...tool.copy.en.searchTerms].join(' ')}>
+              <ToolCard tool={tool} />
             </li>
           ))}
         </ul>

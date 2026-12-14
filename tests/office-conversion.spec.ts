@@ -69,7 +69,7 @@ test('a guest converts a Word file to PDF on-device with no upload', async ({ pa
   await choose(page, 'Choose Word', 'meeting.docx', docx, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
   await expect(page.locator('[data-generic-workspace]')).toBeVisible();
   await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
-  await expect(page.getByText('First run downloads a conversion engine of about 243 MB and needs about 1.3 GB of free memory; later runs reuse it.')).toBeVisible();
+  await expect(page.locator('[data-generic-workspace]').getByText('First run downloads a conversion engine of about 243 MB and needs about 1.3 GB of free memory; later runs reuse it.')).toBeVisible();
   await expect(page.getByText('Chinese, Japanese, and Korean characters may not convert correctly because the built-in fonts do not cover them.', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Convert Word to PDF' }).click();
   const downloading = page.waitForEvent('download');
@@ -96,7 +96,7 @@ test('a guest converts an ODT file to PDF on-device with no upload', async ({ pa
   await choose(page, 'Choose ODT', 'notes.odt', odt, 'application/vnd.oasis.opendocument.text');
   await expect(page.locator('[data-generic-workspace]')).toBeVisible();
   await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
-  await expect(page.getByText('First run downloads a conversion engine of about 243 MB and needs about 1.3 GB of free memory; later runs reuse it.')).toBeVisible();
+  await expect(page.locator('[data-generic-workspace]').getByText('First run downloads a conversion engine of about 243 MB and needs about 1.3 GB of free memory; later runs reuse it.')).toBeVisible();
   await page.getByRole('button', { name: 'Convert ODT to PDF' }).click();
   const downloading = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Download PDF notes.pdf', exact: true }).click();
@@ -115,13 +115,13 @@ test('word-to-pdf rejects wrong-type and oversize files without uploading', asyn
   });
   await page.goto('/pdf-tools/word-to-pdf/');
   await choose(page, 'Choose Word', 'notes.txt', Buffer.from('plain text is not a word file'), 'text/plain');
-  await expect(page.getByText('is not a supported file type')).toBeVisible();
+  await expect(page.locator('[data-group-error]')).toContainText('is not a supported file type');
 
   await choose(
     page, 'Choose Word', 'big.docx', Buffer.alloc(11 * 1024 * 1024, 0),
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   );
-  await expect(page.getByText(/exceeds/i)).toBeVisible();
+  await expect(page.locator('[data-group-error]')).toContainText(/exceeds/i);
   expect(posts).toEqual([]);
 });
 

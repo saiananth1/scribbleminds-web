@@ -37,53 +37,27 @@ export default {
         heading: 'Compress PDF',
       },
       marketing: {
-        subtitle: 'Start with Basic for a document you need to search or copy from. For a scan, try Moderate or Strong and check the downloaded size and readability.',
-        trustBullets: [
-          'Compress one unlocked PDF up to 10 MB and 100 pages',
-          'Compare the original and downloaded sizes',
-          'Run all three compression levels on your device',
-        ],
-        comparison: {
-          title: 'Choose a compression level',
-          columns: ['Level', 'What changes', 'When to use it'],
-          rows: [
-            ['Basic', 'Cleans up the PDF structure while keeping selectable text and vector graphics.', 'Start here for forms, reports, or documents people need to search.'],
-            ['Moderate', 'Rebuilds pages as JPEG images up to 1,700 pixels on the long edge. Text becomes pixels.', 'Try this for scans when you can trade text selection for smaller images.'],
-            ['Strong', 'Rebuilds pages as more heavily compressed JPEG images up to 1,100 pixels on the long edge.', 'Try this for a strict size limit. Inspect fine print in the result before sharing it.'],
-          ],
-        },
-        features: [
-          {
-            icon: 'file-text',
-            title: 'Keep the original for future edits',
-            body: 'Every mode saves a new file. Moderate and Strong turn each visible page into an image, including any searchable text layer in a scan. Saving a new PDF can invalidate certificate signatures.',
-          },
-          {
-            icon: 'sliders',
-            title: 'Use the download size for a portal limit',
-            body: 'Compression estimates can differ from the finished size. Compare the finished result with the portal limit. If removing unnecessary pages is allowed, shorten the PDF and check it again.',
-          },
-        ],
-        howToHeading: 'Compress a PDF for an upload',
+        subtitle: 'Keep text searchable in reports and forms, or shrink scanned pages to fit an upload limit.',
+        features: [],
+        howToHeading: 'How to compress a PDF',
         howToSteps: [
           'Choose an unlocked PDF up to 10 MB and 100 pages.',
-          'Choose a strength, check the estimate, and select Compress PDF.',
-          'Compare the finished size with your limit. Download the result and check a page with small text.',
+          'Pick a compression level, check the estimate and select Compress PDF.',
+          'Download the PDF and check the file size and fine print.',
         ],
-        artworkVariant: 'pdf-compress',
         faqsHeading: 'Compress PDF',
         faqs: [
           {
             question: 'Can I compress to a specific size, such as 500 KB?',
-            answer: 'Choose from three compression levels and check the finished size. The estimate is approximate, and the result depends on what the original PDF contains.',
+            answer: 'You can’t set an exact size. Check the finished file against your limit. If it’s still too large, choose “Try another compress option” to change levels without selecting the file again.',
           },
           {
             question: 'Why did my PDF get bigger after compression?',
-            answer: 'Basic can add a small amount of overhead to a file that is already compact. Moderate and Strong may also make a small text PDF larger by replacing lightweight text and vectors with full-page images.',
+            answer: 'Basic can add a few bytes to an already compact file. With Moderate or Strong, a picture of a page of text can take up more space than the text itself.',
           },
           {
             question: 'Will the page size change?',
-            answer: 'All three levels preserve the visible page dimensions. Moderate and Strong change how many pixels represent the contents of each page, which can affect the clarity of small text.',
+            answer: 'All three levels keep the same page dimensions. Strong can soften small print, so zoom in to check numbers and footnotes.',
           },
           {
             question: 'Can I compress a password-protected PDF?',

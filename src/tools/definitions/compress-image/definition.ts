@@ -1,4 +1,3 @@
-import type { ToolMarketingContent } from '../../types';
 import { editDefinition } from '../../image/edit-tools';
 import { defineTool } from '../../types';
 
@@ -11,103 +10,55 @@ export default defineTool({
     en: {
       ...base.copy.en,
       seo: {
-        title: 'Compress Image to a Byte Limit — JPG or WebP',
-        description: 'Set a maximum file size in bytes and download a JPG or WebP that fits. Quality is searched first; smaller dimensions are used only if you allow them.',
+        title: 'Compress Image to a File Size Limit | JPG & WebP',
+        description: 'Fit a photo under an upload limit. Choose a file size, keep the original dimensions or allow resizing, and download a JPG or WebP directly in your browser.',
         heading: 'Compress image',
       },
       fields: {
         bytes: {
           label: 'Maximum bytes',
-          hint: 'Enter the exact limit in bytes, for example 200000 for a 200 KB limit counted at 1,000 bytes per KB.',
+          hint: 'Pick a limit below or type an exact number of bytes. 1 KB = 1,000 bytes.',
         },
         output: { label: 'Output format', choices: { jpg: 'JPG', webp: 'WebP' } },
         downscale: {
           label: 'Allow smaller dimensions',
-          hint: 'Only used when reducing quality cannot meet the ceiling.',
+          hint: 'Only resize if reducing quality alone can’t meet your limit.',
         },
       },
       marketing: {
-        subtitle:
-          'Enter the upload limit in bytes. The tool encodes JPG or WebP and keeps the highest quality that fits under that limit, on your device.',
-        trustBullets: [
-          'Maximum bytes accepts 1 to 16,777,216; a limit the encoder cannot reach ends in an error, not an oversized download',
-          'Pixel dimensions stay the same unless you allow smaller dimensions',
-          'The result shows its exact byte count and dimensions before you download',
-        ],
-        comparison: {
-          title: 'Choose JPG or WebP for your destination',
-          columns: ['Destination', 'Choose', 'Result'],
-          rows: [
-            ['Upload form, email, or older software that lists JPG or JPEG', 'JPG', 'Lossy JPG that opens almost anywhere. Transparent areas become white.'],
-            ['Website or app that accepts WebP and needs a transparent background', 'WebP', 'Lossy WebP that keeps transparent areas transparent.'],
-          ],
-        },
-        example: {
-          title: 'Meet a 100,000-byte limit without resizing',
-          input: 'photo-noise.png · PNG · 800 × 600 px · 1,338,505 bytes\nMaximum bytes: 100000\nOutput format: JPG\nAllow smaller dimensions: off',
-          output: 'photo-noise-compress.jpg · 99,361 bytes\n800 × 600 px',
-          note: 'Reducing quality alone met this limit, so the width and height did not change. Your own image will land at a different byte count under the same limit.',
-        },
-        features: [
-          {
-            icon: 'sliders',
-            title: 'Quality is searched for you',
-            body: 'There is no quality slider to guess. The encoder searches quality levels from 5 to 94 and keeps the highest one whose file is at or under your Maximum bytes. If even quality 5 is over the limit at the current size, the tool fails unless smaller dimensions are allowed.',
-          },
-          {
-            icon: 'compress',
-            title: 'Smaller dimensions only when you allow them',
-            body: 'With Allow smaller dimensions off, the pixel dimensions never change. With it on, the image is scaled to 70% of its size per pass and the quality search runs again, down to 1 × 1 px if needed. The finished width and height are shown with the result, so check them before you upload.',
-          },
-          {
-            icon: 'shield',
-            title: 'Transparency, orientation, and metadata',
-            body: 'JPG has no transparency channel, so transparent areas are placed on white; WebP keeps them transparent. EXIF orientation is applied before export, and camera and location metadata are removed from the 8-bit sRGB output.',
-          },
-        ],
-        howToHeading: 'Compress an image under a byte limit',
+        subtitle: 'Set a size limit for your JPG or WebP and choose whether to keep the original dimensions.',
+        howToHeading: 'How to compress an image',
         howToSteps: [
-          'Choose a JPG, PNG, WebP, AVIF, GIF, TIFF, HEIC, BMP, or TGA image up to 16 MiB.',
-          'Enter Maximum bytes (default 250,000) and choose JPG or WebP. For a 200 KB limit counted at 1,000 bytes per KB, enter 200000.',
-          'Leave Allow smaller dimensions off to keep the original pixel dimensions, or check it if a smaller image is acceptable.',
-          'Select Compress image. Check the exact byte count and dimensions shown, then download the file.',
+          'Choose one image from your device. The editor opens with a preview of your file.',
+          'Pick a size limit or enter the exact number of bytes allowed. Choose JPG or WebP.',
+          'Select Compress image. Check the file size and pixel dimensions before downloading your copy.',
         ],
-        artworkVariant: 'image-edit',
-        faqsHeading: 'Compress Image',
+        features: [],
+        faqsHeading: 'Frequently asked questions',
         faqs: [
           {
-            question: 'How do I compress an image to a specific KB limit?',
-            answer:
-              'The Maximum bytes field takes bytes, not KB. Convert the limit first: a 100 KB limit is 100000 bytes if the form counts 1 KB as 1,000 bytes, or 102400 bytes if it counts 1 KB as 1,024 bytes. Entering 100000 stays under either count. The tool then keeps the highest quality whose output is at or under the bytes you entered.',
+            question: 'Will the file be exactly the size I choose?',
+            answer: 'The limit is a maximum. The compressor tries different quality levels and checks the encoded file size. Your download may be smaller. If the file still exceeds the limit, you’ll see a message instead of an oversized download.',
           },
           {
-            question: 'Does compressing to a byte limit resize my image?',
-            answer:
-              'Not by default. Quality is searched between 5 and 94 while the width and height stay exactly as they are. Dimensions change only if you check Allow smaller dimensions and quality 5 still exceeds your limit; the image is then scaled to 70% per pass and re-encoded until it fits or reaches 1 × 1 px. The result shows the final dimensions either way.',
+            question: 'How do I enter a limit in KB or MB?',
+            answer: 'Choose a size shortcut in the editor or type a whole number in Maximum bytes. Multiply KB by 1,000 or MB by 1,000,000. If the form gives an exact byte limit, use that number. The largest limit you can set is 16,777,216 bytes.',
           },
           {
-            question: 'Should I choose JPG or WebP?',
-            answer:
-              'Choose JPG when the destination lists JPG or JPEG — most upload forms and older software accept it everywhere, and transparent areas from a PNG or WebP source are filled white. Choose WebP when the destination accepts WebP: it is lossy like JPG, keeps transparency, and is often smaller than a comparable JPG at similar visual quality. If a form rejects WebP, re-run with JPG.',
+            question: 'What if my photo looks blurry?',
+            answer: 'Start again from the original and raise the file size limit if you can. If the form allows fewer pixels, try a smaller image. Check fine details such as signatures and small print at full size before submitting.',
           },
           {
-            question: 'What happens if the byte limit is too small to reach?',
-            answer:
-              'No file is downloaded. The tool shows “The encoder could not reach this byte ceiling. Increase the ceiling or allow smaller dimensions.” To recover, raise Maximum bytes, check Allow smaller dimensions, or try the other output format. If it still cannot fit, the message becomes “Increase the ceiling or try a different output format” — cropping empty background or resizing the image first with Resize Image usually makes a tight limit reachable.',
+            question: 'Why was my image rejected?',
+            answer: 'Select one file up to 16 MB (16,777,216 bytes), with no side longer than 4,096 pixels and no more than 12.5 megapixels. These limits apply before compression. TIFF files must use 8-bit RGB or RGBA. For animated GIFs, animated WebP files and multipage TIFFs, only the first frame or page is saved.',
           },
           {
-            question: 'Which files are accepted, and what happens to animation and metadata?',
-            answer:
-              'Still JPG, PNG, WebP, AVIF, and HEIC images, 8-bit RGB or RGBA TIFF files, and BMP and TGA images up to 16 MiB, 4,096 pixels on either side, and 12.5 megapixels. Animated GIF and WebP files and multi-page TIFFs export their first frame or page. EXIF orientation is applied, then camera and location metadata are stripped; exports use 8-bit sRGB pixels.',
-          },
-          {
-            question: 'Are my images uploaded anywhere?',
-            answer:
-              'No. Decoding, quality search, and any downscaling run on your device in a browser worker, and GPS or camera tags are cleared from the output. A file is uploaded only if you choose Share privately on a finished result, which sends that result — not your original — to host an expiring link for one verified recipient.',
+            question: 'Does my photo leave my device?',
+            answer: 'Compression happens in your browser. The download keeps the displayed orientation and drops embedded camera and location metadata. If you choose Share privately, the finished file is uploaded for the recipient. Your original stays on your device.',
           },
         ],
         relatedSlugs: ['resize-image', 'crop-image', 'bulk-resize-images', 'png-to-jpg', 'heic-to-jpg', 'images-to-pdf'],
-      } satisfies ToolMarketingContent,
+      },
     },
   },
 });

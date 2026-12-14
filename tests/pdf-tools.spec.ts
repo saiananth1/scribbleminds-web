@@ -49,7 +49,7 @@ test('a guest merges PDFs in the chosen order', async ({ page }) => {
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const requests = watchFileTraffic(page);
   await pick(page, 'Choose PDFs', [await sourcePdf('first.pdf', ['Alpha', 'Beta'])]);
-  await pick(page, 'Choose PDFs', [await sourcePdf('second.pdf', ['Gamma'])]);
+  await pick(page, 'Add more files', [await sourcePdf('second.pdf', ['Gamma'])]);
   await page.getByRole('button', { name: 'Move second.pdf up' }).click();
   await page.getByRole('button', { name: 'Merge PDFs' }).click();
   const result = await download(page, page.getByRole('link', { name: /Download PDF/ }));
@@ -76,7 +76,7 @@ test('a guest navigates a PDF and prints the complete document', async ({ page, 
   await page.getByRole('button', { name: 'Next page' }).click();
   await expect(page.getByRole('img', { name: 'Preview of page 2' })).toBeVisible();
   await page.getByRole('button', { name: 'Zoom in' }).click();
-  await expect(page.getByText('125%')).toBeVisible();
+  await expect(page.getByText('125%', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Print PDF' }).click();
   await expect(page.locator('body')).toHaveAttribute('data-printed', '480x720,480x720');
   if (!isMobile) {
@@ -150,7 +150,7 @@ for (const { slug, action, settings, added } of [
   test(`a guest can ${action.toLowerCase()} to a PDF`, async ({ page }) => {
     await page.goto(`/pdf-tools/${slug}/`);
     await pick(page, 'Choose PDF', [await sourcePdf('source.pdf', ['First page', 'Second page'])]);
-    await page.getByLabel(settings[0]).fill(settings[1]);
+    await page.getByLabel(settings[0], { exact: true }).fill(settings[1]);
     await page.getByRole('button', { name: action }).click();
     const result = await download(page, page.getByRole('link', { name: /Download PDF/ }));
     const pages = await readPages(result.bytes);
@@ -170,7 +170,7 @@ for (const { slug, button } of [{ slug: 'images-to-pdf', button: 'Choose images'
     if (slug === 'scan-to-pdf' && isMobile) {
       await expect(page.locator('input[capture]')).toHaveAttribute('capture', 'environment');
     }
-    await pick(page, 'Choose images', [{ name: 'import.png', mimeType: 'image/png', buffer: png }]);
+    await pick(page, 'Add more files', [{ name: 'import.png', mimeType: 'image/png', buffer: png }]);
     await expect(page.getByRole('img', { name: 'Preview of camera.jpg' })).toBeVisible();
     await page.getByRole('button', { name: 'Move import.png up' }).click();
     await page.getByLabel('Paper size').selectOption('fit');
@@ -268,7 +268,7 @@ test('extract-images landing explains supported JPEGs, and a text-only PDF gets 
   await expect(page).toHaveTitle('Extract Images from PDF — Original Embedded JPEGs | Scribbleminds');
   await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /without re-encoding/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Extract Images from PDF');
-  await expect(page.getByRole('region', { name: 'One shared JPEG logo on two pages downloads once' })).toContainText('report-image-1.jpg');
+  await expect(page.locator('.tool-example, [href^="/examples/"], [src^="/examples/"]')).toHaveCount(0);
   await expect(page.getByRole('table')).toContainText('grayscale JPEG');
   await expect(page.getByRole('table')).toContainText('PDF to JPG or PDF to PNG');
   const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
@@ -307,7 +307,7 @@ test('crop controls reflow on a small phone and trim the visible edges of a rota
   await expect(page.getByRole('img', { name: 'Preview of page 1' })).toBeVisible();
   await expect(page.locator('[data-crop-mask]')).toBeVisible();
   await page.getByRole('button', { name: 'Zoom in' }).click();
-  await expect(page.getByText('125%')).toBeVisible();
+  await expect(page.getByText('125%', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.setViewportSize({ width: 740, height: 390 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(740);
@@ -325,8 +325,7 @@ test('cropping a selected page leaves its hidden text recoverable', async ({ pag
 
   await page.goto('/pdf-tools/crop-pdf-pages/');
   await expect(page).toHaveTitle('Crop PDF Pages — Trim Margins on Selected Pages | Scribbleminds');
-  const example = page.getByRole('region', { name: 'Trim the top off one page only' });
-  await expect(example.locator('pre').last()).toContainText('240 × 288 pt');
+  await expect(page.locator('.tool-example, [href^="/examples/"], [src^="/examples/"]')).toHaveCount(0);
   await pick(page, 'Choose PDF', [{ name: 'synthetic.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) }]);
   await page.getByRole('checkbox', { name: 'Select page 1' }).check();
   await page.getByRole('spinbutton', { name: 'Top (%)' }).fill('20');

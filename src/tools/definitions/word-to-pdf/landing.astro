@@ -11,100 +11,9 @@ interface Props {
 
 const { marketing, locale } = Astro.props;
 const odtHref = localizedPath('/pdf-tools/odt-to-pdf/', locale);
-const compressHref = localizedPath('/pdf-tools/compress-pdf/', locale);
-const exampleDocx = '/examples/word-to-pdf/meeting.docx';
-const examplePdf = '/examples/word-to-pdf/meeting.pdf';
 ---
 
-<ToolLandingGuide
-  {marketing}
-  sections={[
-    { id: 'worked-example', label: 'Example' },
-    { id: 'convert-steps', label: 'Steps' },
-    { id: 'preserved-and-shifted', label: 'What shifts' },
-    { id: 'file-requirements', label: 'Requirements' },
-    { id: 'privacy-and-engine', label: 'Privacy' },
-    { id: 'if-it-fails', label: 'If it fails' },
-  ]}
->
-  <section class="wt-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">One small Word file, converted end to end</h2>
-    <p class="wt-lede">
-      The example is the <code>meeting.docx</code> file this site already uses to test this tool in a real browser.
-      It has a level-1 heading, one accented line, a two-column table, an explicit page break, and one line on
-      page 2 — small on purpose, so every part can be checked against the PDF it produces.
-    </p>
-
-    <figure class="wt-example-figure">
-      <div class="wt-example-layout">
-        <div class="wt-doc wt-doc-input">
-          <span class="wt-tag">Input · <code>meeting.docx</code></span>
-          <span class="wt-page">
-            <span class="wt-page-label">Page 1</span>
-            <span class="wt-heading-sample">Scribbleminds Meeting Notes</span>
-            <span>Café summary line for the word conversion check.</span>
-            <span class="wt-table-sample" aria-label="Table with columns Name and City, rows Reyes, Amelia in Lisbon and Jonas in Oslo">
-              <span><strong>Name</strong><strong>City</strong></span>
-              <span>Reyes, Amelia<span>Lisbon</span></span>
-              <span>Jonas<span>Oslo</span></span>
-            </span>
-            <span class="wt-break" aria-hidden="true">— page break —</span>
-          </span>
-          <span class="wt-page">
-            <span class="wt-page-label">Page 2</span>
-            <span>Second page closing line.</span>
-          </span>
-          <span class="wt-doc-foot">36,868 bytes · <a class="wt-download" href={exampleDocx} download>Download the example DOCX</a></span>
-        </div>
-
-        <span class="wt-arrow" aria-hidden="true">→</span>
-
-        <div class="wt-doc wt-doc-output">
-          <span class="wt-tag wt-tag-output">Downloaded PDF · <code>meeting.pdf</code></span>
-          <span class="wt-page">
-            <span class="wt-page-label">PDF page 1 — selectable text</span>
-            <span class="wt-heading-sample">Scribbleminds Meeting Notes</span>
-            <span>Café summary line for the word conversion check.</span>
-            <span>Name · City · Reyes, Amelia · Lisbon · Jonas · Oslo</span>
-          </span>
-          <span class="wt-page">
-            <span class="wt-page-label">PDF page 2 — selectable text</span>
-            <span>Second page closing line.</span>
-          </span>
-          <span class="wt-doc-foot">13,638 bytes · 2 pages · <a class="wt-download" href={examplePdf} download>Download the example PDF</a></span>
-        </div>
-      </div>
-      <figcaption>
-        The two cards reproduce the example document’s pages in text form; they are not screenshots. The PDF beside
-        the DOCX is the output this conversion produced for that exact file — heading, accented line, table contents
-        and the page-2 line all extract as real PDF text, not as a picture of a page.
-      </figcaption>
-    </figure>
-
-    <ul class="wt-facts">
-      <li>
-        <strong>Same stem, new ending:</strong> <code>meeting.docx</code> downloads as <code>meeting.pdf</code> — the
-        tool replaces the extension and keeps the name.
-      </li>
-      <li>
-        <strong>Page break kept:</strong> the break in the DOCX lands between PDF pages 1 and 2, so the closing line
-        starts page 2 instead of following the table.
-      </li>
-      <li>
-        <strong>Why the byte counts differ from a browser download:</strong> the published PDF was produced from the
-        same <code>meeting.docx</code> by the same LibreOffice WASM engine, run through its Node entry point for
-        measurement. The project’s engine notes record Node and browser outputs as content-identical apart from
-        trailer ID and timestamps, so compare pages and text rather than expecting your browser download to match
-        13,638 bytes exactly.
-      </li>
-      <li>
-        <strong>Replay it:</strong> <a href={exampleDocx} download>download <code>meeting.docx</code></a>, choose it
-        above with <strong>Choose Word</strong>, select <strong>Convert Word to PDF</strong>, and open the
-        <strong>Download PDF <code>meeting.pdf</code></strong> result.
-      </li>
-    </ul>
-    <a class="back-to-tool" href="#tool-start">Back to tool</a>
-  </section>
+<ToolLandingGuide {marketing}>
 
   <section class="wt-section" aria-labelledby="convert-steps">
     <h2 id="convert-steps" tabindex="-1">Convert a Word file to PDF</h2>
@@ -138,80 +47,9 @@ const examplePdf = '/examples/word-to-pdf/meeting.pdf';
     </p>
   </section>
 
-  <section class="wt-section" aria-labelledby="preserved-and-shifted">
-    <h2 id="preserved-and-shifted" tabindex="-1">What carries over, and what may shift</h2>
-    <p class="wt-lede">
-      “Looks the same” is a claim to verify page by page, not to assume. The worked example above verifies the rows
-      marked <strong>Example</strong>; the rows marked <strong>Tool note</strong> come from this tool’s own stated
-      limits. Anything not listed there — or not in your document — has not been measured here.
-    </p>
-    <div class="wt-scroll">
-      <table class="wt-table">
-        <caption>Preserved versus may shift, for this converter</caption>
-        <thead>
-          <tr>
-            <th scope="col">Part of the document</th>
-            <th scope="col">What to expect</th>
-            <th scope="col">Basis</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <th scope="row">Heading text and structure</th>
-            <td data-label="What to expect">The level-1 heading arrives as selectable PDF text on page 1, reading “Scribbleminds Meeting Notes”.</td>
-            <td data-label="Basis">Example</td>
-          </tr>
-          <tr>
-            <th scope="row">Accented characters</th>
-            <td data-label="What to expect">The “Café” line converts with its accent intact and extracts as text.</td>
-            <td data-label="Basis">Example</td>
-          </tr>
-          <tr>
-            <th scope="row">Table contents</th>
-            <td data-label="What to expect">Both columns and both rows — Name/City, Reyes, Amelia/Lisbon, Jonas/Oslo — are present as text in the PDF.</td>
-            <td data-label="Basis">Example</td>
-          </tr>
-          <tr>
-            <th scope="row">Page breaks and page count</th>
-            <td data-label="What to expect">The explicit break becomes a PDF page break: 2 input pages out, closing line alone on page 2.</td>
-            <td data-label="Basis">Example</td>
-          </tr>
-          <tr>
-            <th scope="row">Searchable text</th>
-            <td data-label="What to expect">Converted words are real PDF text you can search, select and copy — not a flattened page image.</td>
-            <td data-label="Basis">Example</td>
-          </tr>
-          <tr>
-            <th scope="row">Fonts on your machine or in Word</th>
-            <td data-label="What to expect">
-              Treat a font the engine does not carry as a substitution risk: Chinese, Japanese, and Korean characters
-              may not convert correctly because the built-in fonts do not cover them. Check any document set in an
-              uncommon font by opening the PDF, not by trusting the DOCX preview.
-            </td>
-            <td data-label="Basis">Tool note</td>
-          </tr>
-          <tr>
-            <th scope="row">Complex charts</th>
-            <td data-label="What to expect">Complex charts may render differently than in Word.</td>
-            <td data-label="Basis">Tool note</td>
-          </tr>
-          <tr>
-            <th scope="row">Tracked-change markup</th>
-            <td data-label="What to expect">Tracked-change markup may render differently than in Word — resolve or accept changes you care about before relying on the PDF.</td>
-            <td data-label="Basis">Tool note</td>
-          </tr>
-          <tr>
-            <th scope="row">Headers, footers and page numbers</th>
-            <td data-label="What to expect">The worked example has none, so this page makes no claim for them. If yours depend on a header or footer, open the finished PDF and look for it on every page before sending.</td>
-            <td data-label="Basis">Not in example</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <p>
-      Finished PDF too large to send? Keep the converted copy and try <a href={compressHref}>Compress PDF</a> on it —
-      but compress the download, not the Word original, so the layout check above still applies to the file you send.
-    </p>
+  <section aria-labelledby="preserved-and-shifted">
+    <h2 id="preserved-and-shifted" tabindex="-1">What to check in the PDF</h2>
+    <p>Open the original beside the PDF. Compare the page count and the ends of paragraphs first. If a substituted font changes line lengths, later page breaks can move too. Inspect table columns, headers, signature lines and images before sending the document. For precise layout, export from the program that created the document with its original fonts installed.</p>
   </section>
 
   <section class="wt-section" aria-labelledby="file-requirements">
@@ -235,7 +73,7 @@ const examplePdf = '/examples/word-to-pdf/meeting.pdf';
       </div>
       <div>
         <dt>Output</dt>
-        <dd>One PDF named by replacing the Word extension with <code>.pdf</code> — <code>meeting.docx</code> becomes <code>meeting.pdf</code>. Your original Word file is not altered by this tool.</dd>
+        <dd>One PDF named by replacing the Word extension with <code>.pdf</code>. Your original Word file is not altered by this tool.</dd>
       </div>
       <div>
         <dt>Engine on first run</dt>
@@ -247,25 +85,19 @@ const examplePdf = '/examples/word-to-pdf/meeting.pdf';
   <section class="wt-section" aria-labelledby="privacy-and-engine">
     <h2 id="privacy-and-engine" tabindex="-1">Your document stays in this tab</h2>
     <p class="wt-lede">
-      This is the conversion boundary to check: <strong>the Word file is never uploaded</strong>. The tool reads it on
-      your device and converts it in your browser, using the LibreOffice WASM engine. Creating a private share link
-      afterwards — if you choose to — is a separate, optional action, not part of converting the file.
+      <strong>Your Word file is never uploaded</strong> during conversion. Here’s what happens when you open the converter.
     </p>
     <div class="wt-cards">
       <div class="wt-card">
         <h3>What stays on your device</h3>
         <p>
-          Your document bytes and the finished PDF. The tool states it plainly in the workspace — “This tool
-          processes files on your device” — and the existing browser test for this converter converts
-          <code>meeting.docx</code> while recording no calls to the site’s <code>/api/</code> routes.
+          The converter processes files on your device. Only if you choose Share privately will the finished PDF be uploaded for your recipient.
         </p>
       </div>
       <div class="wt-card">
-        <h3>What does travel</h3>
+        <h3>What the browser downloads</h3>
         <p>
-          Only the engine itself, on first run: about 243 MB of LibreOffice WASM assets downloaded to your browser.
-          That is the site sending code <em>to</em> you, not your document leaving the tab — and it is why the first
-          conversion waits while later ones start sooner.
+          The first conversion downloads about 243 MB of LibreOffice files. Your browser can reuse them to speed up later conversions.
         </p>
       </div>
       <div class="wt-card">
@@ -328,75 +160,6 @@ const examplePdf = '/examples/word-to-pdf/meeting.pdf';
   .wt-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
   .wt-section a:hover, .wt-section a:focus-visible { text-decoration-thickness: 2px; }
   .wt-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-  .wt-download {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-    font-weight: 600;
-  }
-
-  /* --- worked example --- */
-  .wt-example-figure { display: grid; gap: 12px; min-inline-size: 0; margin: 0; }
-  .wt-example-figure figcaption { max-inline-size: 72ch; font-size: 0.9375rem; color: var(--text-muted, #666); }
-  .wt-example-layout {
-    display: grid;
-    gap: 16px;
-    align-items: start;
-    min-inline-size: 0;
-    padding: clamp(16px, 3vw, 28px);
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-  }
-  .wt-doc { display: grid; gap: 10px; min-inline-size: 0; align-content: start; }
-  .wt-tag {
-    justify-self: start;
-    padding: 2px 8px;
-    background: var(--primary, #2251ff);
-    color: var(--on-primary, #fff);
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    line-height: 1.35;
-    text-transform: uppercase;
-  }
-  .wt-tag-output { background: var(--surface-strong, #12a150); }
-  .wt-page {
-    display: grid;
-    gap: 8px;
-    padding: 14px;
-    border: 1px solid var(--hairline-strong, #d0d0d0);
-    background: var(--canvas, #fff);
-    color: var(--text, #333);
-    min-inline-size: 0;
-    overflow-wrap: anywhere;
-  }
-  .wt-page-label {
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--primary-pressed, #1c44dc);
-  }
-  .wt-heading-sample { font-size: 1.125rem; font-weight: 650; color: var(--deep-blue, #051c2c); line-height: 1.3; }
-  .wt-table-sample { display: grid; border: 1px solid var(--line-strong, #d0d0d0); font-size: 0.9375rem; }
-  .wt-table-sample > span {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 8px;
-    padding: 6px 8px;
-    border-block-end: 1px solid var(--line, #e6e6e6);
-  }
-  .wt-table-sample > span:last-child { border-block-end: 0; }
-  .wt-break { font-size: 0.8125rem; color: var(--text-muted, #666); text-align: center; }
-  .wt-doc-foot { font-size: 0.875rem; line-height: 1.4; overflow-wrap: anywhere; }
-  .wt-doc-foot a { color: var(--primary-tint, #d9e8fc); }
-  .wt-arrow { justify-self: center; font-size: 1.5rem; font-weight: 500; line-height: 1; color: var(--primary-tint, #d9e8fc); rotate: 90deg; }
-  .wt-doc-output { padding: 12px; border: 1px solid var(--primary-tint, #d9e8fc); background: var(--hover-gray, #f1f3fd); }
-  .wt-doc-output .wt-doc-foot { color: var(--text, #333); }
-  .wt-doc-output .wt-doc-foot a { color: var(--primary-pressed, #1c44dc); }
-
-  .wt-facts { display: grid; gap: 10px; margin: 0; padding-inline-start: 1.25rem; max-inline-size: 74ch; }
-  .wt-facts li::marker { color: var(--primary-pressed, #1c44dc); }
 
   /* --- steps --- */
   .wt-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: wt-step; }
@@ -425,29 +188,6 @@ const examplePdf = '/examples/word-to-pdf/meeting.pdf';
   .wt-steps p { margin: 0; }
 
   /* --- preserved table --- */
-  .wt-scroll { margin-block-start: 4px; min-inline-size: 0; }
-  .wt-table { inline-size: 100%; border-collapse: collapse; }
-  .wt-table caption { text-align: start; font-weight: 600; color: var(--deep-blue, #051c2c); padding-block-end: 10px; }
-  .wt-table :is(th, td) { text-align: start; vertical-align: top; padding: 12px 14px; border-block-end: 1px solid var(--line, #e6e6e6); }
-  .wt-table thead th { background: var(--hover, #f1f3fd); color: var(--deep-blue, #051c2c); }
-  .wt-table tbody th { color: var(--deep-blue, #051c2c); font-weight: 650; }
-  @media (max-width: 767px) {
-    .wt-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-    .wt-table, .wt-table tbody, .wt-table tr, .wt-table td { display: block; inline-size: 100%; }
-    .wt-table tr { padding-block: 8px; border-block-end: 2px solid var(--line-strong, #d0d0d0); }
-    .wt-table tbody th { border-block-end: 0; padding-block-end: 4px; }
-    .wt-table td { border-block-end: 0; padding-block: 6px 10px; }
-    .wt-table td[data-label]::before {
-      content: attr(data-label);
-      display: block;
-      font-size: 0.75rem;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--primary-pressed, #1c44dc);
-      margin-block-end: 2px;
-    }
-  }
 
   /* --- labelled rows --- */
   .wt-rows { display: grid; margin: 0; }
@@ -489,10 +229,6 @@ const examplePdf = '/examples/word-to-pdf/meeting.pdf';
   @media (min-width: 768px) {
     .wt-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .wt-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  }
-  @media (min-width: 1024px) {
-    .wt-example-layout { grid-template-columns: minmax(0, 1fr) 2.5rem minmax(320px, 420px); }
-    .wt-arrow { rotate: 0deg; }
   }
   @media (prefers-reduced-motion: reduce) {
     .wt-section * { transition: none; }

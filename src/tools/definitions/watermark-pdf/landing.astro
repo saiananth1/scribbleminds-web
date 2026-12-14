@@ -11,134 +11,11 @@ interface Props {
 const { marketing } = Astro.props;
 ---
 
-<ToolLandingGuide
-  {marketing}
-  sections={[
-    { id: 'sample-readability', label: 'Before & after' },
-    { id: 'label-not-lock', label: 'Label, redaction or lock?' },
-    { id: 'how-to-stamp', label: 'How to stamp' },
-    { id: 'limits-before-you-run', label: 'Limits' },
-  ]}
->
-  <section class="wm-section" aria-labelledby="sample-readability">
-    <h2 id="sample-readability" tabindex="-1">Two pages, one short stamp: read the difference</h2>
-    <p class="wm-lede">
-      The only setting you type here is the label, so judge it the way a reader will: does the page
-      still read through the mark? The sample below is a fictional two-page timetable stamped with <strong>DRAFT</strong> — once on an upright page, once on a page stored rotated 90°. The panels
-      are schematics drawn at the same marked size; the evidence underneath is from the real download.
-    </p>
-
-    <figure class="wm-sample">
-      <div class="wm-pages">
-        <div class="wm-panel">
-          <h3>Page 1 before — upright, 340 × 480 pt</h3>
-          <div class="wm-page wm-portrait" aria-label="Schematic excerpt: Harbour ferry timetable, First sailing 07:40, Last sailing 19:10, with no stamp">
-            <span class="wm-heading">Harbour ferry timetable</span>
-            <span class="wm-line">First sailing 07:40.</span>
-            <span class="wm-line">Last sailing 19:10.</span>
-            <span class="wm-foot">Fictional sample page 1 of 2.</span>
-          </div>
-        </div>
-        <div class="wm-panel">
-          <h3>Page 1 after — DRAFT across the centre</h3>
-          <div class="wm-page wm-portrait" aria-label="Schematic excerpt: the same timetable with a translucent grey DRAFT stamp diagonally across the centre, rising left to right">
-            <span class="wm-heading">Harbour ferry timetable</span>
-            <span class="wm-line">First sailing 07:40.</span>
-            <span class="wm-line">Last sailing 19:10.</span>
-            <span class="wm-stamp" aria-hidden="true">DRAFT</span>
-            <span class="wm-foot">Fictional sample page 1 of 2.</span>
-          </div>
-          <p class="wm-panel-note">
-            The stamp sits on top of the lines, drawn after them. At 30% opacity the heading and
-            sailing times stay readable; the letters of DRAFT cross the middle of the page, so dense
-            centre text is where a long label would contend with your content.
-          </p>
-        </div>
-      </div>
-
-      <div class="wm-pages">
-        <div class="wm-panel">
-          <h3>Page 2 before — stored rotation 90°, shown as displayed</h3>
-          <div class="wm-page wm-landscape" aria-label="Schematic excerpt: Ticket prices, Adult return 12, Child return 6, running sideways because the page is stored rotated 90 degrees">
-            <span class="wm-rot-sheet">
-              <span class="wm-heading">Ticket prices</span>
-              <span class="wm-line">Adult return 12.</span>
-              <span class="wm-line">Child return 6.</span>
-            </span>
-          </div>
-          <p class="wm-panel-note">
-            Page 2 arrives sideways. The stamp has to follow the page as displayed, not the
-            unrotated sheet underneath.
-          </p>
-        </div>
-        <div class="wm-panel">
-          <h3>Page 2 after — DRAFT stays 30° to the displayed text</h3>
-          <div class="wm-page wm-landscape" aria-label="Schematic excerpt: the sideways ticket prices with a translucent DRAFT stamp running 30 degrees across the displayed text">
-            <span class="wm-rot-sheet">
-              <span class="wm-heading">Ticket prices</span>
-              <span class="wm-line">Adult return 12.</span>
-              <span class="wm-line">Child return 6.</span>
-              <span class="wm-stamp wm-stamp-rot" aria-hidden="true">DRAFT</span>
-            </span>
-          </div>
-          <p class="wm-panel-note">
-            On this page the stamp is drawn at 120° in page coordinates (90° stored rotation + 30°),
-            which leaves it the same 30° to the text you actually read — centred on the visible page.
-          </p>
-        </div>
-      </div>
-
-      <figcaption>
-        <span class="wm-evidence">
-          <strong>Checked on the downloaded file:</strong> we ran a synthetic
-          <code>sample-draft.pdf</code> (2 pages, 340 × 480 pt, page 2 stored at 90°) through the tool
-          above with the text <code>DRAFT</code> and downloaded <code>sample-draft-watermarked.pdf</code>
-          (2,122 bytes, from 1,422 bytes). Reading it back: both pages carry <code>DRAFT</code> as the
-          last text item; every original line is still there in the same order with the same positions,
-          so it remains selectable and searchable underneath the stamp. Page 1&rsquo;s stamp reads back
-          at 30° and page 2&rsquo;s at 120°, each 54 pt high on this page size. Page sizes and stored
-          rotations (0°, 90°) are unchanged, and the document title and author survived the round trip.
-        </span>
-      </figcaption>
-    </figure>
-
-    <ul class="wm-readability">
-      <li>
-        <strong>Short labels stay large; long labels shrink.</strong>
-        <span>
-          The size fits the visible page and is capped at 54 pt, so DRAFT hits that cap on the sample
-          page. On the same 340 × 480 pt page, CONFIDENTIAL (12 characters) came back at 35.6 pt and
-          an 80-character label at 5.0 pt — verified downloads, not estimates. If your label needs a
-          full sentence, no setting here stops it shrinking; shorten the label instead.
-        </span>
-      </li>
-      <li>
-        <strong>Translucent is not invisible.</strong>
-        <span>
-          The stamp is bold Helvetica in slate grey at 30% opacity, centred on every page. It crosses
-          whatever is in the middle of the page. Use the live preview above — it shows the placement
-          on every page before you run — and keep footers and headings clear of the centre band.
-        </span>
-      </li>
-      <li>
-        <strong>Every page gets the same mark.</strong>
-        <span>
-          There is no page picker: page 2 of the sample is stamped exactly because page 1 is. If only
-          part of a file should carry the label, split or extract those pages first, stamp that file,
-          then merge — stamp after assembling, not before.
-        </span>
-      </li>
-    </ul>
-    <a class="back-to-tool" href="#tool-start">Back to tool</a>
-  </section>
+<ToolLandingGuide {marketing}>
 
   <section class="wm-section" aria-labelledby="label-not-lock">
     <h2 id="label-not-lock" tabindex="-1">A label is not a redaction — and not a lock</h2>
-    <p class="wm-lede">
-      “Stamped DRAFT” describes a visible mark, nothing stronger. The stamp is ordinary page text
-      drawn on top of your content; the download check above shows the original wording extractable
-      underneath it, in place. Choose the stronger tool when the job is stronger than labelling:
-    </p>
+    <p class="wm-lede">A watermark is drawn over the page. Text underneath remains readable and extractable. Use redaction to remove sensitive content.</p>
     <table class="wm-table">
       <caption>What a watermark does and does not do</caption>
       <thead>
@@ -167,11 +44,7 @@ const { marketing } = Astro.props;
         </tr>
       </tbody>
     </table>
-    <p>
-      Because the mark is added content rather than an annotation layer, re-running the tool on an
-      already-stamped file adds a second stamp instead of moving the first. Keep the unstamped
-      original; it is the only copy guaranteed free of the label.
-    </p>
+    <p>Save the original separately so you have a copy without the watermark.</p>
   </section>
 
   <section class="wm-section" aria-labelledby="how-to-stamp">
@@ -194,11 +67,7 @@ const { marketing } = Astro.props;
       </li>
       <li>
         <span class="step-num" aria-hidden="true">3</span>
-        <span>
-          Select <strong>Add watermark</strong>. It stays disabled until a file is loaded and the text
-          is non-blank. The result line confirms the label and the scope, for example
-          “Stamped with ‘DRAFT’ on all 2 pages.”
-        </span>
+        <span>Select <strong>Add watermark</strong>. The result confirms the label and number of pages stamped.</span>
       </li>
       <li>
         <span class="step-num" aria-hidden="true">4</span>
@@ -256,11 +125,7 @@ const { marketing } = Astro.props;
           <strong>Output ceiling:</strong> a finished file over 80 MB reports “The output exceeds
           80 MB. Try fewer pages or smaller files.”
         </li>
-        <li>
-          <strong>Not guaranteed to carry over:</strong> bookmarks, interactive forms and digital
-          signatures may not survive the rewrite — keep the original. Page content, page sizes and
-          stored rotations are written through unchanged, as the sample download above shows.
-        </li>
+        <li>Check bookmarks, interactive forms and existing signatures in the download. A rewrite can affect them.</li>
         <li>
           <strong>On your device:</strong> previewing, stamping and downloading run in this browser
           tab. Only the optional Share privately step uploads anything, and only for a finished PDF
@@ -279,46 +144,6 @@ const { marketing } = Astro.props;
   .wm-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
   .wm-section code { font-size: 0.92em; overflow-wrap: anywhere; }
 
-  .wm-sample { display: grid; gap: 16px; margin: 0; min-inline-size: 0; }
-  .wm-pages { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
-  .wm-panel { display: grid; gap: 10px; min-inline-size: 0; }
-  .wm-panel h3 { margin: 0; font-size: 1rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .wm-page {
-    position: relative; inline-size: 100%; border: 2px solid var(--control-border, #737c87);
-    background: var(--canvas, #fff); overflow: hidden; color: var(--deep-blue, #051c2c);
-    font-size: clamp(0.8125rem, 3.2vw, 1rem); line-height: 1.4;
-  }
-  .wm-portrait { aspect-ratio: 340 / 480; }
-  .wm-landscape { aspect-ratio: 480 / 340; }
-  .wm-heading { position: absolute; left: 9%; top: 34%; font-weight: 700; overflow-wrap: anywhere; }
-  .wm-line { position: absolute; left: 9%; overflow-wrap: anywhere; }
-  .wm-portrait .wm-line:nth-of-type(2) { top: 41%; }
-  .wm-portrait .wm-line:nth-of-type(3) { top: 45.5%; }
-  .wm-foot { position: absolute; left: 9%; bottom: 6%; font-size: 0.78em; color: var(--text-muted, #666); }
-  .wm-stamp {
-    position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%) rotate(-30deg);
-    font-size: clamp(2rem, 11vw, 3.4rem); font-weight: 700; letter-spacing: 0.04em;
-    color: rgba(61, 71, 84, 0.3); white-space: nowrap; pointer-events: none;
-  }
-  .wm-rot-sheet {
-    position: absolute; left: 50%; top: 50%; inline-size: 66%; block-size: 134%;
-    transform: translate(-50%, -50%) rotate(90deg); color: var(--deep-blue, #051c2c);
-  }
-  .wm-rot-sheet .wm-heading { left: 8%; top: 33%; }
-  .wm-rot-sheet .wm-line { left: 8%; }
-  .wm-rot-sheet .wm-line:nth-of-type(2) { top: 41%; }
-  .wm-rot-sheet .wm-line:nth-of-type(3) { top: 45.5%; }
-  .wm-stamp-rot { left: 50%; top: 52%; font-size: clamp(1.6rem, 9vw, 2.8rem); transform: translate(-50%, -50%) rotate(-30deg); }
-  .wm-panel-note { margin: 0; font-size: 0.9375rem; max-inline-size: 46ch; }
-  .wm-sample figcaption { margin: 0; }
-  .wm-evidence {
-    display: block; border-block-start: 2px solid var(--primary, #2251ff);
-    background: var(--hover-gray, #f1f3fd); padding: 12px 16px; overflow-wrap: anywhere;
-  }
-  .wm-evidence code { background: var(--canvas, #fff); border: 1px solid var(--hairline-strong, #d0d0d0); padding: 1px 6px; }
-  .wm-readability { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; max-inline-size: 80ch; }
-  .wm-readability li { border-inline-start: 3px solid var(--primary, #2251ff); padding-inline-start: 14px; display: grid; gap: 2px; }
-
   .wm-table { inline-size: 100%; border-collapse: collapse; min-inline-size: 0; }
   .wm-table caption { text-align: start; font-weight: 600; color: var(--deep-blue, #051c2c); padding-block-end: 10px; }
   .wm-section .wm-table :is(td, th) { text-align: start; vertical-align: top; padding: 14px; border-block-end: 1px solid var(--line, #e6e6e6); line-height: 1.55; overflow-wrap: anywhere; }
@@ -333,10 +158,6 @@ const { marketing } = Astro.props;
   .wm-controls p { margin: 0; }
   .wm-errors { display: grid; gap: 12px; margin-block-start: 20px; padding-inline-start: 20px; max-inline-size: 78ch; }
   .wm-errors li { display: grid; gap: 2px; }
-
-  @media (min-width: 768px) {
-    .wm-pages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
   @media (max-width: 767px) {
     .wm-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); }
     .wm-table, .wm-table tbody, .wm-table tr, .wm-table td { display: block; inline-size: 100%; }

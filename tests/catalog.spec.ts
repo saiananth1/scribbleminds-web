@@ -47,3 +47,34 @@ test('the catalog and converter reflow at 320px and in landscape', async ({ page
     }
   }
 });
+
+test('the finder filters tools, remembers bookmarks and opens a search result by keyboard', async ({ page }) => {
+  await page.goto('/');
+  const grid = page.locator('#search-grid');
+  const search = page.getByRole('searchbox', { name: 'Search tools' });
+  const filters = page.getByRole('group', { name: 'Filter tools' });
+  await expect(grid.locator('li')).toHaveCount(24);
+  await filters.getByRole('combobox').selectOption({ label: 'PDF tools' });
+  await expect(grid.locator('li')).toHaveCount(24);
+  expect(await grid.locator('a').evaluateAll(links => links.every(link => link.getAttribute('href')?.startsWith('/pdf-tools/')))).toBe(true);
+  await page.getByRole('button', { name: 'Show more tools' }).click();
+  await expect(grid.locator('li')).toHaveCount(48);
+  await page.keyboard.press('/');
+  await expect(search).toBeFocused();
+  await search.fill('word counter');
+  await grid.getByRole('button', { name: /Save Word & Character Counter/i }).click();
+  await search.press('Escape');
+  await expect(search).toHaveValue('');
+  await page.reload();
+  const saved = filters.getByRole('button', { name: 'Saved' });
+  await saved.click();
+  await expect(grid.locator('li')).toHaveCount(1);
+  await expect(grid.locator('a')).toHaveAttribute('href', '/text-tools/word-count/');
+  await grid.getByRole('button', { name: /Unsave Word & Character Counter/i }).click();
+  await expect(grid.locator('li')).toHaveCount(0);
+  await expect(page.getByText(/Select the bookmark/)).toBeVisible();
+  await expect(saved).toBeFocused();
+  await search.fill('png to jpg');
+  await search.press('Enter');
+  await expect(page).toHaveURL(/\/image-tools\/png-to-jpg\/$/);
+});

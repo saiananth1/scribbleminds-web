@@ -20,12 +20,7 @@ export default {
     en: {
       ...base.copy.en,
       marketing: {
-        subtitle: 'Snap paper pages directly with your phone’s rear camera or import existing photos, check orientation in a live preview, and save a multi-page PDF without uploading receipts or records.',
-        trustBullets: [
-          'Browser-based scanning — captured photos stay on your phone or computer',
-          'Direct camera capture button plus batch JPEG/PNG import (up to 30 pages / 50 MB)',
-          'Defaults to A4 with US Letter & Fit options, rotation, and reordering',
-        ],
+        subtitle: 'Photograph paper pages or choose existing photos, check their orientation and save them as one PDF.',
         features: [
           {
             icon: 'pdf',

@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -16,8 +17,8 @@ import sharp from 'sharp';
 // was not proven in the Node probe task, so the live replay below asserts
 // format, dimensions, byte length and pixels rather than identical bytes.
 const fixtureAvif = fileURLToPath(new URL('./fixtures/image-tools/rgba.avif', import.meta.url));
-const publishedAvif = fileURLToPath(new URL('../public/examples/avif-to-jpg/rgba.avif', import.meta.url));
-const publishedJpg = fileURLToPath(new URL('../public/examples/avif-to-jpg/rgba.jpg', import.meta.url));
+const publishedAvif = fileURLToPath(new URL('./fixtures/examples/avif-to-jpg/rgba.avif', import.meta.url));
+const publishedJpg = fileURLToPath(new URL('./fixtures/examples/avif-to-jpg/rgba.jpg', import.meta.url));
 
 async function pixel(buffer: Buffer, x: number, y: number) {
   const { data, info } = await sharp(buffer).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -34,7 +35,7 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('avif-to-jpg landing shows the alpha-on-white pair, still-only rule, HDR honesty, measured quality and failures, with aligned FAQs and 320px layout', async ({ page }) => {
+test('avif-to-jpg landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   const uploads: string[] = [];
   page.on('request', (request) => {
     if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
@@ -42,40 +43,19 @@ test('avif-to-jpg landing shows the alpha-on-white pair, still-only rule, HDR ho
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/image-tools/avif-to-jpg/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/avif-to-jpg\/$/);
   await expect(page.getByRole('heading', { name: 'Convert AVIF to JPG', level: 1 })).toBeVisible();
 
-  // Section shell: jump nav, focusable headings, back-to-tool return.
-  for (const [id, label] of [
-    ['alpha-on-white', 'Alpha becomes white'],
-    ['still-avif-only', 'Still AVIF only'],
-    ['hdr-wide-gamut', 'HDR & wide gamut'],
-    ['size-quality', 'Size & quality'],
-    ['if-it-fails', 'If it fails'],
-  ] as const) {
+  // Section shell: focusable headings, back-to-tool return.
+  for (const id of ['still-avif-only', 'hdr-wide-gamut', 'size-quality', 'if-it-fails']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.locator(`.tool-section-links a[href="#${id}"]`)).toBeVisible();
-    await expect(page.getByRole('link', { name: label, exact: true }).first()).toBeVisible();
   }
   await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Published pair: source shown as measured facts (diagram, not a render) beside
-  // the actual JPG this tool produced from it at the default quality.
-  const result = page.getByRole('img', { name: /produced from rgba\.avif/ });
-  await expect(result).toHaveAttribute('src', '/examples/avif-to-jpg/rgba.jpg');
-  await result.scrollIntoViewIfNeeded();
-  await expect.poll(() => result.evaluate((img: HTMLImageElement) => img.naturalWidth), { timeout: 15_000 }).toBe(48);
-  await expect(page.getByRole('link', { name: 'Download the fixture AVIF (491 bytes)' })).toHaveAttribute('href', '/examples/avif-to-jpg/rgba.avif');
-  await expect(page.getByRole('link', { name: 'Download its JPG from this tool (320 bytes)' })).toHaveAttribute('href', '/examples/avif-to-jpg/rgba.jpg');
-  const alphaSection = page.locator('section[aria-labelledby="alpha-on-white"]');
-  await expect(alphaSection).toContainText('48 × 24 px · 491 bytes');
-  await expect(alphaSection).toContainText('220, 36, 34');
-  await expect(alphaSection).toContainText('alpha 0');
-  await expect(alphaSection).toContainText('255, 255, 255');
   await expect(page.locator('a[href="/image-tools/avif-to-png/"]').first()).toBeVisible();
 
-  // The published pair really is the fixture and its white-flattened JPG.
+  // The private fixture pair really is the fixture and its white-flattened JPG.
   const avifBytes = await readFile(publishedAvif);
   const jpgBytes = await readFile(publishedJpg);
   expect(avifBytes.equals(await readFile(fixtureAvif))).toBe(true);
@@ -93,15 +73,11 @@ test('avif-to-jpg landing shows the alpha-on-white pair, still-only rule, HDR ho
   await expect(page.locator('section[aria-labelledby="still-avif-only"]')).toContainText('avis');
   const hdr = page.locator('section[aria-labelledby="hdr-wide-gamut"]');
   await expect(hdr).toContainText('8-bit sRGB');
-  await expect(hdr).toContainText('tone-mapping');
-  await expect(hdr).toContainText('ICC profile');
-  await expect(hdr).toContainText('fixture above proves alpha handling, not HDR handling');
+  await expect(hdr).toContainText('HDR original');
+  await expect(hdr).toContainText('Transparent areas become white');
   const size = page.locator('section[aria-labelledby="size-quality"]');
-  await expect(size).toContainText('320 bytes');
-  await expect(size).toContainText('331 bytes');
-  await expect(size).toContainText('333 bytes');
-  await expect(size).toContainText('327 bytes');
-  await expect(size).toContainText('344 bytes');
+  await expect(size).toContainText('JPG quality defaults to 92');
+  await expect(size).toContainText('both to fit inside a box');
   await expect(size).toContainText('12.5 megapixels');
   await expect(size).toContainText('16 MB');
   await expect(page.locator('section[aria-labelledby="size-quality"] a[href="/image-tools/compress-image/"]')).toBeVisible();
@@ -128,7 +104,7 @@ test('avif-to-jpg landing shows the alpha-on-white pair, still-only rule, HDR ho
   expect(uploads).toEqual([]);
 });
 
-test('avif-to-jpg worked example replays through the real controls: transparent half flattened on white, width fit, typed quality, published limits', async ({ page }) => {
+test('avif-to-jpg test fixture runs through the real controls: transparent half flattened on white, width fit, typed quality, published limits', async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto('/image-tools/avif-to-jpg/');
   await page.locator('input[type=file]').setInputFiles(fixtureAvif);
@@ -183,8 +159,7 @@ test('avif-to-jpg landing reflows at tablet and desktop widths without horizonta
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/avif-to-jpg/');
-    await expect(page.locator('.aj-pair')).toBeVisible();
-    await expect(page.locator('.aj-stage img')).toBeVisible();
+    await expectPublicGuide(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

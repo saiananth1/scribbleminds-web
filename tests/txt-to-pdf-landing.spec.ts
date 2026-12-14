@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -9,8 +10,8 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // Café title, one 200-character line, a blank line, a tab-indented line, then
 // Note 1..Note 50. meeting-notes.pdf is the probe download: 2,453 bytes, 2 pages
 // of 612 x 792 pt, page 1 ending at Note 43 and page 2 carrying Note 44..50.
-const exampleTxt = fileURLToPath(new URL('../public/examples/txt-to-pdf/meeting-notes.txt', import.meta.url));
-const examplePdf = fileURLToPath(new URL('../public/examples/txt-to-pdf/meeting-notes.pdf', import.meta.url));
+const exampleTxt = fileURLToPath(new URL('./fixtures/examples/txt-to-pdf/meeting-notes.txt', import.meta.url));
+const examplePdf = fileURLToPath(new URL('./fixtures/examples/txt-to-pdf/meeting-notes.pdf', import.meta.url));
 const INPUT_BYTES = 1790;
 const OUTPUT_BYTES = 2453;
 const WRAP_RUN_1 = 'The committee agreed to repair the north harbour steps before the winter tides arrive, and to put a short';
@@ -54,7 +55,7 @@ async function convertAndDownload(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('txt-to-pdf landing shows the worked example, wrapping rules, requirements and verbatim failures at 320px, with aligned FAQs', async ({ page }) => {
+test('txt-to-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   const uploads: string[] = [];
   page.on('request', (request) => {
     if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
@@ -62,31 +63,15 @@ test('txt-to-pdf landing shows the worked example, wrapping rules, requirements 
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/pdf-tools/txt-to-pdf/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/txt-to-pdf\/$/);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Convert TXT to PDF');
 
-  for (const id of ['worked-example', 'wrap-and-page', 'txt-steps', 'file-requirements', 'fixed-layout', 'if-it-fails']) {
+  for (const id of ['wrap-and-page', 'txt-steps', 'file-requirements', 'fixed-layout', 'if-it-fails']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.locator(`.tool-section-links a[href="#${id}"]`)).toBeVisible();
   }
   await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Worked example: same input/output names, byte counts and page-boundary notes as the probe.
-  const example = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(example).toContainText('Café meeting notes - harbour steps');
-  await expect(example).toContainText(WRAP_RUN_1);
-  await expect(example).toContainText(WRAP_RUN_2);
-  await expect(example).toContainText('504 pt');
-  await expect(example).toContainText('48.232 pt');
-  await expect(example).toContainText('Note 43: check the tide board');
-  await expect(example).toContainText('Note 44');
-  await expect(example).toContainText('meeting-notes.txt');
-  await expect(example).toContainText('1,790 bytes');
-  await expect(example).toContainText('meeting-notes.pdf');
-  await expect(example).toContainText('2,453 bytes');
-  await expect(page.locator('a[href="/examples/txt-to-pdf/meeting-notes.txt"]')).toBeVisible();
-  await expect(page.locator('a[href="/examples/txt-to-pdf/meeting-notes.pdf"]')).toBeVisible();
 
   // Published input really is the probe input: accented title, long line, blank line, tab line, 50 notes.
   const publishedTxt = await readFile(exampleTxt);
@@ -124,18 +109,15 @@ test('txt-to-pdf landing shows the worked example, wrapping rules, requirements 
 
   // Wrapping rules quote the fixed geometry and probed hard-break behaviour.
   const wrapping = page.locator('section[aria-labelledby="wrap-and-page"]');
-  await expect(wrapping).toContainText('538 pt');
-  await expect(wrapping).toContainText('11 pt');
-  await expect(wrapping).toContainText('four spaces');
-  await expect(wrapping).toContainText('97 and 53');
-  await expect(wrapping).toContainText('empty page');
+  await expect(wrapping).toContainText('available width in Helvetica');
+  await expect(wrapping).toContainText('Wide characters take more room');
 
   // Steps quote the real controls; requirements carry the verified caps.
   const steps = page.locator('.tp-steps');
   await expect(steps).toContainText('Choose TXT');
   await expect(steps).toContainText('Convert TXT to PDF');
   await expect(steps).toContainText('Download PDF');
-  await expect(steps).toContainText('meeting-notes.pdf');
+  await expect(steps).toContainText('single UTF-8 text file');
   const requirements = page.locator('section[aria-labelledby="file-requirements"]');
   await expect(requirements).toContainText('256 KiB');
   await expect(requirements).toContainText('262,144 bytes');
@@ -176,7 +158,7 @@ test('txt-to-pdf landing shows the worked example, wrapping rules, requirements 
   expect(uploads).toEqual([]);
 });
 
-test('txt-to-pdf worked example replays through the real controls, with refusal for unsupported characters, whitespace-only and over-50-page files', async ({ page }) => {
+test('txt-to-pdf test fixture runs through the real controls, with refusal for unsupported characters, whitespace-only and over-50-page files', async ({ page }) => {
   test.setTimeout(120_000);
   const uploads: string[] = [];
   page.on('request', (request) => {
@@ -235,8 +217,7 @@ test('txt-to-pdf landing reflows at tablet and desktop widths without horizontal
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/txt-to-pdf/');
-    await expect(page.locator('.tp-table')).toBeVisible();
-    await expect(page.locator('section[aria-labelledby="worked-example"]')).toContainText('Café meeting notes - harbour steps');
+    await expectPublicGuide(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

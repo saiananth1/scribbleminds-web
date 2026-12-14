@@ -16,12 +16,7 @@ export default defineTool({
     en: {
       ...base.copy.en,
       marketing: {
-        subtitle: 'Pick the exact pages you need from a PDF using visual previews and checkboxes, and save them as a standalone document—free for guests in your browser without installing software.',
-        trustBullets: [
-          'Browser-local extraction—zero document bytes uploaded',
-          'Preview any page at 50%–500% zoom before extracting',
-          'Works across Windows, Mac, Linux, iOS, and Android',
-        ],
+        subtitle: 'Select pages from the preview and save them together in a separate PDF.',
         features: [
           {
             icon: 'file-text',

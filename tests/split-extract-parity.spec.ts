@@ -49,18 +49,18 @@ function watchUploads(page: Page) {
   return uploads;
 }
 
-test('split exports the three page groups shown in the landing example', async ({ page }) => {
+test('split exports three custom page groups', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/pdf-tools/split-pdf/');
   await expect(page).toHaveTitle('Split PDF by Page, Interval, or Custom Range | Scribbleminds');
-  await expect(page.getByRole('table').getByRole('row', { name: /Visual breaks/ })).toBeVisible();
-  const example = page.getByRole('region', { name: 'Split a 12-page packet into three files' });
-  await expect(example.locator('pre').last()).toContainText('q3-board-packet-part-3.pdf');
+  const guide = page.locator('#names-and-order');
+  await expect(guide).toBeVisible();
+  await expect(page.locator('.tool-example, [href^="/examples/"], [src^="/examples/"]')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 
   const labels = Array.from({ length: 12 }, (_, index) => `P${index + 1}`);
   await pick(page, 'Choose PDF', [await sourcePdf('q3-board-packet.pdf', labels)]);
-  await expect(example).toBeHidden();
+  await expect(guide).toBeHidden();
   await page.getByLabel('Split by').selectOption('ranges');
   await page.getByLabel('Page ranges').fill('1, 3–6; 7–10; 12');
   await expect(page.locator('[data-split-preview]')).toContainText('Outputs: 3 files');

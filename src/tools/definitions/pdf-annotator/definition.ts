@@ -19,12 +19,7 @@ export default defineTool({
     ],
     instructions: ['Choose an unlocked PDF.', 'Pick highlight, draw, note, rectangle, ellipse, or arrow, then work on the page preview.', 'Drag or use the arrow keys to move an annotation, resize with the handle or the plus and minus keys, then save and download the annotated PDF.'],
     marketing: {
-      subtitle: 'Mark up a PDF in your browser: highlight key passages, sketch freehand feedback, stick notes to the page, and point with rectangles, ellipses, and arrows — processed on your device with zero uploads.',
-      trustBullets: [
-        'Browser-local annotation — working files stay off external servers',
-        'Click to place, draw freehand with pointer or touch, nudge with arrow keys',
-        'Free across Windows, Mac, Linux, iOS, and Android with no account',
-      ],
+      subtitle: 'Highlight text, draw freehand, or add notes, arrows and shapes to a PDF.',
       features: [
         {
           icon: 'pen',

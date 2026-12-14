@@ -26,17 +26,6 @@ export default defineTool({
     instructions: ['Choose a PDF.', 'Draw boxes or enter coordinates for each area you want to redact.', 'Download the redacted copy and review every page.'],
     marketing: {
       subtitle: 'Draw a box over a name or number and export a copy where that text is no longer in the file at all — not hidden underneath.',
-      trustBullets: [
-        'One unlocked PDF up to 10 MB and 30 pages · up to 100 areas',
-        'Marked text is removed from the file — it cannot be searched, selected, or copied back',
-        'Redaction and download run on your device',
-      ],
-      example: {
-        title: 'One box copied to all three pages',
-        input: 'contract.pdf — 3 pages\nArea on page 1: Left 10%, Top 15%, Width 50%, Height 12%\nThen “Same box on every page”',
-        output: 'contract-redacted.pdf — 3 pages\n“3 pages, 3 areas blacked out”\nText extracted from the download: empty on every page',
-        note: 'The ready message reports the page and area counts, and the words under the boxes cannot be selected or searched in the downloaded file. The repository fixture in tests/redact-review.spec.ts verifies the exported text is empty.',
-      },
       comparison: {
         title: 'Covered or removed — check the downloaded file',
         columns: ['', 'Black box drawn over text', 'Redact PDF here'],

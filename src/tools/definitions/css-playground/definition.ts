@@ -7,7 +7,7 @@ export default defineTool({
   copy: {
     en: {
       title: 'CSS Playground',
-      description: 'Style a sample of HTML and inspect the result as you change the CSS.',
+      description: 'Style your HTML and inspect the result as you change the CSS.',
       searchTerms: ['css playground', 'css playground'],
       processingNote: 'External images and fonts in your code may make network requests.',
       limitations: [],

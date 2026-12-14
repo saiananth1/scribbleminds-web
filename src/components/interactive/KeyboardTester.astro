@@ -1,12 +1,14 @@
 ---
 import '../../styles/interactive.css';
+import StudioHeroShell from './StudioHeroShell.astro';
 import type { Locale } from '../../i18n';
 import type { CustomTool } from '../../tools/types';
 
 interface Props { tool: CustomTool; locale: Locale }
-const { tool } = Astro.props;
+const { tool, locale } = Astro.props;
 const slug = tool.slug;
 ---
+<StudioHeroShell {tool} {locale}>
 <section class="studio" id={`studio-${slug}`} aria-label={tool.copy.en.title}>
   <div class="studio-bar">
     <span class="studio-status" data-status role="status">Click or tab to the test area, then press a key. Tab moves out of the test area.</span>
@@ -26,7 +28,8 @@ const slug = tool.slug;
   </div>
   <ol data-history class="studio-history"></ol>
 </section>
-<slot name="after-hero" />
+<slot name="after-hero" slot="after-hero" />
+</StudioHeroShell>
 
 <script define:vars={{ slug }}>
   const root = document.getElementById(`studio-${slug}`);

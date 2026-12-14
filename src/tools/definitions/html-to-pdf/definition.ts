@@ -16,13 +16,7 @@ export default defineTool({
     en: {
       ...base.copy.en,
       marketing: {
-        subtitle:
-          'Extract the title and readable body copy from saved .html and .htm files into clean, searchable US Letter PDFs in seconds—running locally without executing scripts or fetching remote trackers.',
-        trustBullets: [
-          'Runs safely offline in your browser — scripts and trackers never execute',
-          'Produces clean, searchable US Letter PDF text from saved web pages',
-          'Free across Windows, Mac, Linux, iOS, and Android with zero sign-up',
-        ],
+        subtitle: 'Save the title and readable text of an HTML file as a searchable PDF.',
         features: [
           {
             icon: 'globe',

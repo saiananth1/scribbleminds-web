@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -9,8 +10,8 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // produced from that file's extracted text: 1 US Letter page, 942 bytes,
 // with the three text lines selectable (asserted below, not byte-for-byte,
 // since PDF timestamps differ between runs).
-const exampleHtml = fileURLToPath(new URL('../public/examples/html-to-pdf/page.html', import.meta.url));
-const examplePdf = fileURLToPath(new URL('../public/examples/html-to-pdf/page.pdf', import.meta.url));
+const exampleHtml = fileURLToPath(new URL('./fixtures/examples/html-to-pdf/page.html', import.meta.url));
+const examplePdf = fileURLToPath(new URL('./fixtures/examples/html-to-pdf/page.pdf', import.meta.url));
 const exampleHtmlText =
   '<!doctype html><html><head><title>Meeting Notes</title><style>p{color:red}</style></head><body><h1>Hello</h1><p>Café summary line.</p><script>window.x=1</script></body></html>';
 
@@ -47,7 +48,7 @@ async function downloadPdf(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('html-to-pdf landing shows the worked example, steps, requirements and refusal messages, with aligned FAQs and 320px layout', async ({ page }) => {
+test('html-to-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   const uploads: string[] = [];
   page.on('request', (request) => {
     if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
@@ -55,29 +56,18 @@ test('html-to-pdf landing shows the worked example, steps, requirements and refu
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/pdf-tools/html-to-pdf/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/html-to-pdf\/$/);
   await expect(page.getByRole('heading', { name: 'Convert HTML to PDF', level: 1 })).toBeVisible();
 
-  // Section shell: sticky jump nav, section headings focusable, back-to-tool links.
-  for (const id of ['what-survives', 'convert-steps', 'file-requirements', 'layout-limits', 'if-it-fails']) {
+  // Section shell: section headings focusable, back-to-tool links.
+  for (const id of ['convert-steps', 'file-requirements', 'layout-limits', 'if-it-fails']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.locator(`.tool-section-links a[href="#${id}"]`)).toBeVisible();
   }
   await expect(page.locator('.tool-guide-return')).toBeVisible();
 
-  // Worked example: exact source on the left, the PDF page it produces on the right.
-  const example = page.locator('.ht-example');
-  await expect(example.locator('.ht-source')).toContainText(exampleHtmlText);
-  await expect(example.locator('.ht-page')).toContainText('Meeting Notes');
-  await expect(example.locator('.ht-page')).toContainText('Hello');
-  await expect(example.locator('.ht-page')).toContainText('Café summary line.');
-  await expect(example).toContainText('page.pdf');
-  await expect(example).toContainText('612 × 792 pt');
-  await expect(page.locator('a[href="/examples/html-to-pdf/page.html"]')).toBeVisible();
-  await expect(page.locator('a[href="/examples/html-to-pdf/page.pdf"]')).toBeVisible();
-
-  // The published source is the exact file; the published PDF really carries its text.
+  // The fixture source is the exact file; the published PDF really carries its text.
   const publishedHtml = await readFile(exampleHtml, 'utf8');
   expect(publishedHtml).toBe(exampleHtmlText);
   expect(Buffer.byteLength(publishedHtml)).toBe(176);
@@ -123,7 +113,7 @@ test('html-to-pdf landing shows the worked example, steps, requirements and refu
   expect(uploads).toEqual([]);
 });
 
-test('html-to-pdf worked example replays through the real controls: searchable Letter PDF, then verbatim refusals', async ({ page }) => {
+test('html-to-pdf test fixture runs through the real controls: searchable Letter PDF, then verbatim refusals', async ({ page }) => {
   test.setTimeout(90_000);
 
   // Replay mirrors the existing document-conversions coverage: same file,
@@ -168,8 +158,7 @@ test('html-to-pdf landing reflows at tablet and desktop widths without horizonta
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/html-to-pdf/');
-    await expect(page.locator('.ht-example')).toBeVisible();
-    await expect(page.locator('.ht-page')).toBeVisible();
+    await expectPublicGuide(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

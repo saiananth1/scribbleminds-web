@@ -43,11 +43,6 @@ export default defineTool({
       },
       marketing: {
         subtitle: 'Separate a packet into chapters, pull out several groups of pages, or save one file per page. Preview the groups before you split.',
-        trustBullets: [
-          'Open one unlocked PDF up to 20 MB and 100 pages',
-          'Export up to 30 PDFs totaling 80 MB',
-          'Split and download on your device',
-        ],
         comparison: {
           title: 'Choose how to break up the PDF',
           columns: ['Mode', 'What to enter', 'What you get'],
@@ -57,12 +52,6 @@ export default defineTool({
             ['Custom ranges', 'Enter one group per output. Separate groups with semicolons.', 'One PDF for each group, including groups of nonadjacent pages.'],
             ['Visual breaks', 'Select Break after page below the thumbnail on a 2–30 page PDF.', 'A new part starts after each marked page.'],
           ],
-        },
-        example: {
-          title: 'Split a 12-page packet into three files',
-          input: 'q3-board-packet.pdf · 12 pages\nCustom ranges: 1, 3–6; 7–10; 12',
-          output: 'q3-board-packet-part-1.pdf · Pages 1 and 3–6\nq3-board-packet-part-2.pdf · Pages 7–10\nq3-board-packet-part-3.pdf · Page 12',
-          note: 'A comma keeps pages in the same file. A semicolon starts a new file. Use Download all (.zip) to save all three together.',
         },
         features: [
           {

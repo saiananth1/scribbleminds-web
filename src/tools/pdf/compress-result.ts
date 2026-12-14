@@ -1,3 +1,4 @@
+import { toolIconPath } from '../tool-icon';
 import { fileSize, type Locale } from '../../i18n';
 import { canShareResult, openShareResult } from '../../sharing/share-client';
 import { ToolError, type ToolResult } from '../types';
@@ -147,7 +148,7 @@ function renderCompressContinue(host: HTMLElement, isApp: boolean): void {
     glyph.className = 'compress-continue-glyph';
     glyph.setAttribute('aria-hidden', 'true');
     const icon = document.createElement('img');
-    icon.src = `/icons/tools/${target.slug}.svg`;
+    icon.src = toolIconPath(target.slug);
     icon.width = 28;
     icon.height = 28;
     icon.alt = '';

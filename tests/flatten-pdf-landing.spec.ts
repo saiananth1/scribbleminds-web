@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -9,8 +10,8 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // office="South") with saved appearances, plus a Link and a Text annotation. The
 // flattened file is the probe's mirror of this tool's form-mode branch. Byte counts
 // and read-backs below are the probe's measured results.
-const exampleInput = fileURLToPath(new URL('../public/examples/flatten-pdf/completed-form.pdf', import.meta.url));
-const exampleOutput = fileURLToPath(new URL('../public/examples/flatten-pdf/completed-form-flattened.pdf', import.meta.url));
+const exampleInput = fileURLToPath(new URL('./fixtures/examples/flatten-pdf/completed-form.pdf', import.meta.url));
+const exampleOutput = fileURLToPath(new URL('./fixtures/examples/flatten-pdf/completed-form-flattened.pdf', import.meta.url));
 const INPUT_BYTES = 4010;
 const OUTPUT_BYTES = 4037;
 const LINK_URL = 'https://example.com/application-help';
@@ -62,7 +63,7 @@ async function pdfjsRead(bytes: Uint8Array) {
   }
 }
 
-test('flatten-pdf landing shows the worked example, both modes, requirements and verbatim failures at 320px, with aligned FAQs', async ({ page }) => {
+test('flatten-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   const uploads: string[] = [];
   page.on('request', (request) => {
     if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
@@ -70,26 +71,15 @@ test('flatten-pdf landing shows the worked example, both modes, requirements and
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/pdf-tools/flatten-pdf/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/flatten-pdf\/$/);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Flatten PDF');
 
-  for (const id of ['worked-example', 'choose-mode', 'flatten-steps', 'file-requirements', 'keep-master', 'if-it-fails']) {
+  for (const id of ['choose-mode', 'flatten-steps', 'file-requirements', 'keep-master', 'if-it-fails']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.locator(`.tool-section-links a[href="#${id}"]`)).toBeVisible();
   }
   await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Worked example: same field values, annotation counts and byte counts as the probe.
-  const example = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(example).toContainText('Alex Morgan');
-  await expect(example).toContainText('completed-form.pdf');
-  await expect(example).toContainText('4,010 bytes');
-  await expect(example).toContainText('completed-form-flattened.pdf');
-  await expect(example).toContainText('4,037 bytes');
-  await expect(example).toContainText('form entries permanent, text still searchable');
-  await expect(page.locator('a[href="/examples/flatten-pdf/completed-form.pdf"]')).toBeVisible();
-  await expect(page.locator('a[href="/examples/flatten-pdf/completed-form-flattened.pdf"]')).toBeVisible();
 
   // Published input really is the probe input: three filled fields, 3 widgets + Link + Text.
   const publishedInput = await readFile(exampleInput);
@@ -134,7 +124,7 @@ test('flatten-pdf landing shows the worked example, both modes, requirements and
   await expect(requirements).toContainText('invalidate');
   await expect(page.locator('section[aria-labelledby="keep-master"]')).toContainText('Fill PDF Form');
   await expect(page.locator('a[href="/pdf-tools/fill-pdf-form/"]')).toBeVisible();
-  await expect(page.locator('section[aria-labelledby="keep-master"]')).toContainText('Print to PDF');
+  await expect(page.locator('section[aria-labelledby="keep-master"]')).toContainText('Keep the fillable master');
 
   // Steps quote the real controls; failures quote the processor messages verbatim.
   const steps = page.locator('.fl-steps');
@@ -167,7 +157,7 @@ test('flatten-pdf landing shows the worked example, both modes, requirements and
   expect(uploads).toEqual([]);
 });
 
-test('flatten-pdf worked example replays through the real controls in both modes, with refusal for a field-less PDF', async ({ page }) => {
+test('flatten-pdf test fixture runs through the real controls in both modes, with refusal for a field-less PDF', async ({ page }) => {
   test.setTimeout(120_000);
   const uploads: string[] = [];
   page.on('request', (request) => {
@@ -231,8 +221,7 @@ test('flatten-pdf landing reflows at tablet and desktop widths without horizonta
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/flatten-pdf/');
-    await expect(page.locator('.fl-table')).toBeVisible();
-    await expect(page.locator('section[aria-labelledby="worked-example"]')).toContainText('Alex Morgan');
+    await expectPublicGuide(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

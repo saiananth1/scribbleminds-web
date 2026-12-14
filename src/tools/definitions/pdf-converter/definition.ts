@@ -106,12 +106,7 @@ export default defineTool({
         encrypted: 'This PDF is password-protected. Unlock it with Unlock PDF before converting.',
       },
       marketing: {
-        subtitle: 'Convert supported images, text logs, CSV tables, and saved HTML pages into high-quality PDFs, or export PDF pages back to JPG or PNG—free, fast, and completely inside your browser without installing software or creating an account.',
-        trustBullets: [
-          '100% browser-local conversion — zero file bytes leave your device',
-          'Convert to PDF from 14+ image and text formats, or export PDF to JPG/PNG',
-          'Works seamlessly on Windows, Mac, Linux, iOS, and Android browsers',
-        ],
+        subtitle: 'Make a PDF from an image, text file, CSV table or saved HTML page. You can also export PDF pages as JPG or PNG.',
         features: [
           {
             icon: 'zap',

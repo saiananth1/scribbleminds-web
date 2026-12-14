@@ -8,125 +8,10 @@ interface Props {
 }
 
 const { marketing } = Astro.props;
-const example = marketing.example;
 const comparison = marketing.comparison;
 ---
 
-<ToolLandingGuide
-  {marketing}
-  sections={[
-    { id: 'before-and-after', label: 'Before & after' },
-    { id: 'which-job', label: 'Adding, covering, redacting' },
-    { id: 'placing-and-moving', label: 'Placing & moving' },
-    { id: 'limits-and-checks', label: 'Limits & checks' },
-  ]}
->
-  <section class="ep-section" aria-labelledby="before-and-after">
-    <h2 id="before-and-after" tabindex="-1">{example?.title ?? 'Correct a heading with a cover box and new text'}</h2>
-    <p class="ep-lede">
-      This editor never retypes the PDF&rsquo;s own text in place. It draws new items over each page and saves a new
-      file, leaving the original page underneath. The sample below separates the three jobs people often blur
-      together: <strong>adding</strong> something new, <strong>covering and retyping</strong> a visual correction, and
-      <strong>redacting</strong> wording so it cannot be recovered — only the first two happen here.
-    </p>
-
-    <figure class="ep-sample">
-      <div class="ep-panels">
-        <div class="ep-panel">
-          <h3>Before — page 1 of report.pdf</h3>
-          <div class="ep-page" aria-label="Schematic excerpt: the heading Original report line one near the top of the page">
-            <span class="ep-line ep-heading">Original report line one</span>
-            <span class="ep-lines" aria-hidden="true"></span>
-            <span class="ep-marker ep-marker-before">original text layer</span>
-          </div>
-          <p class="ep-panel-note">One unlocked 595 × 842 pt page, heading at 20 pt. Page 2 reads “Second page appendix”.</p>
-        </div>
-
-        <span class="ep-arrow" aria-hidden="true">→</span>
-
-        <div class="ep-panel">
-          <h3>After — visible page 1 of report-edited.pdf</h3>
-          <div class="ep-page" aria-label="Schematic excerpt: Corrected heading over a white cover box, with Approved by Dana added lower down">
-            <span class="ep-cover">
-              <span class="ep-cover-ghost" aria-hidden="true">Original report line one</span>
-              <span class="ep-corrected">Corrected heading</span>
-            </span>
-            <span class="ep-added"><span class="ep-tag">A · added</span>Approved by Dana</span>
-            <span class="ep-lines ep-lines-after" aria-hidden="true"></span>
-            <span class="ep-marker ep-marker-after">B · cover + retype</span>
-          </div>
-          <p class="ep-panel-note">
-            The dashed border and ghost wording are annotations only. In the download the cover is a solid white
-            rectangle and the original heading is hidden under it — but still in the file.
-          </p>
-        </div>
-      </div>
-
-      <figcaption>
-        <span class="ep-extract">
-          <strong>Text extracted from the downloaded page 1:</strong>
-          <code>Original report line one</code> ·
-          <code>Approved by Dana</code> ·
-          <code>Corrected heading</code>
-          <span>— and page 2 still extracts as <code>Second page appendix</code>.</span>
-        </span>
-      </figcaption>
-    </figure>
-
-    <ul class="ep-legend">
-      <li>
-        <strong>A — Add new content.</strong>
-        <span>
-          “Approved by Dana” was placed at left 10%, top 35% as a new text box (18 pt, the default). It sits on top of
-          the page; the wording around it is not moved, reflowed or rewritten.
-        </span>
-      </li>
-      <li>
-        <strong>B — Cover and retype.</strong>
-        <span>
-          A white cover box was placed at left 10%, top 7% and widened with the resize keys to the width the preview
-          reports as 46. “Corrected heading” was then placed on an open spot at top 20% and moved up onto the cover
-          with two Shift + ArrowUp presses, landing at left 10%, top 10% (18 pt).
-        </span>
-      </li>
-      <li>
-        <strong>C — Redact.</strong>
-        <span>
-          Not done by this tool. The covered heading still in the file can be selected, searched and copied from the
-          download, so use <a href="/pdf-tools/redact-pdf/">Redact PDF</a> when wording must be removed permanently.
-          This editor does not promise permanent removal.
-        </span>
-      </li>
-    </ul>
-
-    <p>
-      Evidence, replayed through the live public controls in Chromium 159.0.8154.6 on 14 Dec 2026: the synthetic
-      report.pdf (595 × 842 pt, 2 pages) was covered and retyped exactly as above, saved as
-      report-edited.pdf (2 pages), and its text layer was read back. Page 1 extracts the original
-      heading, the added approval and the corrected heading; page 2 is unchanged. The preview announced each item as
-      “Text box 1 at left 10%, top 35%, page 1 of 2 — “Approved by Dana””, “Cover box 2 at left 10%, top 7%, page 1
-      of 2”, and “Text box 3 at left 10%, top 10%, page 1 of 2 — “Corrected heading””. Panel positions follow those
-      announced percentages; the excerpts are schematics, not screenshots, because the page text is drawn larger
-      than to scale — and the cover wider than the verified 46% — so the wording stays readable on a phone.
-    </p>
-
-    {example && (
-      <div class="tool-example ep-example">
-        <div class="example-pair">
-          <div>
-            <h3>Input</h3>
-            <pre>{example.input}</pre>
-          </div>
-          <div>
-            <h3>Output</h3>
-            <pre>{example.output}</pre>
-          </div>
-        </div>
-        {example.note && <p>{example.note}</p>}
-      </div>
-    )}
-    <a class="back-to-tool" href="#tool-start">Back to tool</a>
-  </section>
+<ToolLandingGuide {marketing}>
 
   <section class="ep-section tool-comparison" aria-labelledby="which-job">
     <h2 id="which-job" tabindex="-1">{comparison?.title ?? 'Adding something new, or changing what is already there?'}</h2>
@@ -168,8 +53,7 @@ const comparison = marketing.comparison;
       <li>
         <strong>After saving, prove which job you did.</strong>
         <span>
-          Open the download, search for the covered wording and try selecting it. If it is found — as in the verified
-          sample above — you made a visual correction, not a redaction. Keep the original file until that check passes.
+          Open the download, search for the covered wording and try selecting it. If it is found you made a visual correction, not a redaction. Keep the original file until that check passes.
         </span>
       </li>
     </ul>
@@ -214,12 +98,12 @@ const comparison = marketing.comparison;
         </li>
         <li>
           <strong>Moving</strong> — drag the placed item, or focus it and use the arrow keys: 1% of the page per press,
-          5% with Shift held. That is how the replacement heading in the sample moved from top 20% to top 10%.
+          5% with Shift held.
         </li>
         <li>
           <strong>Resizing</strong> — drag the blue ↘ handle at the item&rsquo;s corner, or press + / = and − / _ with
           the item focused. Text grows or shrinks by 2 pt per press within 8–72 pt; boxes and lines scale by about
-          ×1.15 per press, which is how the sample cover reached its reported 46 width. Delete or Backspace removes
+          ×1.15 per press. Delete or Backspace removes
           the focused item.
         </li>
         <li>
@@ -237,7 +121,7 @@ const comparison = marketing.comparison;
       <p>
         Saving needs at least one placed item — with none, the tool says “Add at least one text box, cover, image, or
         shape before saving.” <strong>Save PDF</strong> then downloads a file named from yours with
-        <code>-edited.pdf</code> appended (for example report-edited.pdf).
+        <code>-edited.pdf</code> appended.
       </p>
     </aside>
   </section>
@@ -289,56 +173,6 @@ const comparison = marketing.comparison;
   .ep-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
   .ep-section code { font-size: 0.92em; overflow-wrap: anywhere; }
 
-  /* --- before / after sample --- */
-  .ep-sample { display: grid; gap: 16px; margin: 0; min-inline-size: 0; }
-  .ep-panels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
-  .ep-panel { display: grid; gap: 10px; min-inline-size: 0; }
-  .ep-panel h3 { margin: 0; font-size: 1rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .ep-arrow { display: none; }
-  .ep-page {
-    position: relative; inline-size: 100%; aspect-ratio: 595 / 842;
-    border: 2px solid var(--control-border, #737c87); background: var(--canvas, #fff);
-    overflow: hidden; font-size: clamp(0.8125rem, 3.4vw, 1rem); line-height: 1.35;
-  }
-  .ep-heading { position: absolute; left: 10%; top: 7%; font-weight: 600; color: var(--deep-blue, #051c2c); overflow-wrap: anywhere; }
-  .ep-lines {
-    position: absolute; left: 10%; right: 14%; top: 18%; block-size: 34%;
-    background-image: repeating-linear-gradient(to bottom, var(--hairline-strong, #d0d0d0) 0 2px, transparent 2px 18px);
-  }
-  .ep-lines-after { top: 44%; block-size: 30%; }
-  .ep-cover {
-    position: absolute; left: 10%; top: 7%; inline-size: 52%; block-size: 11.5%;
-    background: var(--canvas, #fff); border: 2px dashed var(--primary, #2251ff);
-    overflow: hidden;
-  }
-  .ep-cover-ghost { position: absolute; left: 6%; top: 56%; color: var(--text-muted, #666); opacity: 0.4; font-weight: 600; font-size: 0.78em; white-space: nowrap; }
-  .ep-corrected { position: relative; display: block; padding: 5% 6% 0 6%; font-weight: 600; color: var(--deep-blue, #051c2c); overflow-wrap: anywhere; line-height: 1.25; }
-  .ep-added { position: absolute; left: 10%; top: 35%; color: var(--deep-blue, #051c2c); overflow-wrap: anywhere; }
-  .ep-tag {
-    display: inline-block; margin-inline-end: 6px; padding: 1px 6px;
-    background: var(--primary, #2251ff); color: var(--on-primary, #fff);
-    font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 2px;
-  }
-  .ep-marker {
-    position: absolute; left: 10%; bottom: 4%; padding: 2px 8px;
-    border: 1.5px solid var(--control-border, #737c87); background: var(--canvas-soft, #f7f7f7);
-    font-size: 0.75rem; font-weight: 600; color: var(--deep-blue, #051c2c);
-  }
-  .ep-panel-note { margin: 0; font-size: 0.9375rem; max-inline-size: 44ch; }
-  .ep-sample figcaption { display: grid; gap: 4px; font-size: 0.9375rem; }
-  .ep-extract {
-    border-block-start: 2px solid var(--primary, #2251ff); background: var(--hover-gray, #f1f3fd);
-    padding: 12px 16px; display: block; overflow-wrap: anywhere;
-  }
-  .ep-extract code { background: var(--canvas, #fff); border: 1px solid var(--hairline-strong, #d0d0d0); padding: 1px 6px; }
-  .ep-legend { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; max-inline-size: 80ch; }
-  .ep-legend li { border-inline-start: 3px solid var(--primary, #2251ff); padding-inline-start: 14px; display: grid; gap: 2px; }
-  .ep-example { display: grid; gap: 12px; min-inline-size: 0; }
-  .ep-example .example-pair { display: grid; gap: 16px; }
-  .ep-example .example-pair > div { border-block-start: 2px solid var(--control-border, #737c87); background: var(--canvas-soft, #f7f7f7); padding: clamp(16px, 2vw, 24px); min-inline-size: 0; }
-  .ep-example .example-pair > div + div { border-block-start-color: var(--primary, #2251ff); background: var(--hover-gray, #f1f3fd); }
-  .ep-example pre { margin: 12px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 0.9375rem; line-height: 1.6; color: var(--deep-blue, #051c2c); }
-
   /* --- comparison --- */
   .ep-scroll { overflow-x: auto; min-inline-size: 0; }
   .ep-scroll:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
@@ -356,16 +190,7 @@ const comparison = marketing.comparison;
   .ep-controls li { position: relative; padding-inline-start: 20px; }
   .ep-controls li::before { content: ''; position: absolute; inset-block-start: 0.65em; inset-inline-start: 0; inline-size: 6px; block-size: 6px; background: var(--primary, #2251ff); }
   .ep-controls p { margin: 0; }
-
-  @media (min-width: 768px) {
-    .ep-panels { grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr); gap: 12px; }
-    .ep-arrow { display: block; text-align: center; padding-block-start: 180px; color: var(--primary-pressed, #1c44dc); font-weight: 700; font-size: 1.25rem; }
-    .ep-example .example-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
   @media (max-width: 767px) {
     .ep-section table { min-inline-size: 0; }
-    .ep-cover { inline-size: 64%; block-size: 12.5%; }
-    .ep-corrected { font-size: 0.78rem; }
-    .ep-cover-ghost { font-size: 0.68rem; }
   }
 </style>

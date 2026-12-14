@@ -10,13 +10,7 @@ export default {
     en: {
       ...base.copy.en,
       marketing: {
-        subtitle:
-          'Scale images up to 2×, 3×, or 4× their original pixel dimensions using high-precision Lanczos resampling—fast, free, and processed privately in your browser.',
-        trustBullets: [
-          '100% browser-local Lanczos scaling — no image files leave your device',
-          'Exact 2×, 3×, and 4× enlargement exported as lossless PNG up to 12.5 MP',
-          'Compatible with Windows, Mac, Linux, iOS, and Android browsers',
-        ],
+        subtitle: 'Enlarge an image to 2×, 3× or 4× its original dimensions using Lanczos resampling.',
         features: [
           {
             icon: 'spark',

@@ -33,17 +33,6 @@ export default defineTool({
       },
       marketing: {
         subtitle: 'Fix a sideways or upside-down page without turning the rest. Only checked pages turn — nothing is selected when the file opens.',
-        trustBullets: [
-          'One unlocked PDF, up to 20 MB and 100 pages',
-          'Only checked pages turn, in 90° steps',
-          'Save the rotation in the file, on your device',
-        ],
-        example: {
-          title: 'Turn two pages, leave one alone',
-          input: 'synthetic-scan.pdf — 3 pages\nPage 1 upright, stored rotation 0° — leave unchecked\nPage 2 sideways, stored rotation 0° — check it, Rotate right once (+90°)\nPage 3 upside down, stored rotation 90° — check it, Rotate right twice (+180°)',
-          output: 'synthetic-scan-rotated.pdf — 3 pages\nPage 1 stored rotation 0° (unchanged)\nPage 2 stored rotation 90°\nPage 3 stored rotation 270° ((90 + 180) mod 360)',
-          note: 'Your turn is added to the rotation already stored on the page. The badge on each row (+90°, +180°, +270°) shows the turn you added, and the preview renders the stored rotation plus your turn.',
-        },
         comparison: {
           title: 'Permanent rotation or a temporary view?',
           columns: ['Result', 'Rotate PDF Pages here', 'Rotate view in a reader'],

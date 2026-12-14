@@ -30,8 +30,10 @@ const categoryTitle = messages(locale).categories[tool.category].title;
 const path = appMode ? localizedPath(`/app/${tool.slug}/`, locale) : toolPath(tool, locale);
 const editorial = appMode ? undefined : toolLandingEditorial(tool.slug, locale);
 const resolvedMarketing = editorial?.marketing ?? resolveToolMarketing(tool, locale);
+const lead = resolvedMarketing.subtitle ?? copy.description;
 const marketing = {
   ...resolvedMarketing,
+  subtitle: lead,
   limitations: resolvedMarketing.limitations?.length ? resolvedMarketing.limitations : copy.limitations,
   limitationsHeading: resolvedMarketing.limitationsHeading ?? `Limits for ${copy.title}`,
 };
@@ -50,8 +52,8 @@ const landings = import.meta.glob('../tools/definitions/*/landing.astro', { impo
 const loadLanding = landings[`../tools/definitions/${tool.slug}/landing.astro`];
 const Landing = (!appMode && loadLanding ? await loadLanding() : ToolMarketingSections) as AstroComponentFactory;
 
-const lead = marketing.subtitle ?? copy.description;
 const structuredData = indexable ? toolStructuredData(heading, lead, canonical, marketing.faqs) : undefined;
+const isInitialEmpty = appMode && tool.workflow !== 'workbench';
 ---
 <SiteLayout
   title={title}
@@ -61,7 +63,7 @@ const structuredData = indexable ? toolStructuredData(heading, lead, canonical, 
   noindex={!indexable}
   alternates={indexable ? alternates : []}
   appShell={appMode}
-  appEmpty={appMode}
+  appEmpty={isInitialEmpty}
   appTitle={copy.title}
 >
   {structuredData && <script slot="head" type="application/ld+json" set:html={structuredData} />}
@@ -70,14 +72,13 @@ const structuredData = indexable ? toolStructuredData(heading, lead, canonical, 
       <h1 class="visually-hidden">{copy.title}</h1>
     ) : (
       <header class="utility-heading">
-        <div class="utility-heading-copy">
-          <a class="utility-category" href={categoryPath(tool.category, locale)}>
-            <Icon name={tool.category} size={18} />{categoryTitle}
-          </a>
+        <a class="utility-category" href={categoryPath(tool.category, locale)}>
+          <Icon name={tool.category} size={18} />{categoryTitle}
+        </a>
+        <div class="tool-title">
+          <ToolGlyph slug={tool.slug} size={54} className="utility-glyph" />
           <h1 id="tool-start" tabindex="-1">{heading}</h1>
-          <p class="sub-lead">{lead}</p>
         </div>
-        <ToolGlyph slug={tool.slug} size={64} className="utility-glyph" />
       </header>
     )}
     {tool.workflow === 'browser' && (
@@ -122,11 +123,7 @@ const structuredData = indexable ? toolStructuredData(heading, lead, canonical, 
 <style>
   .utility { padding-block: 0 clamp(48px, 6vw, 80px); min-inline-size: 0; }
   .utility-heading {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
-    gap: 24px;
-    padding-block: clamp(12px, 2vw, 28px) 24px;
+    padding-block: 4px clamp(16px, 2vw, 24px);
     overflow-wrap: anywhere;
   }
   .utility-category {
@@ -135,29 +132,27 @@ const structuredData = indexable ? toolStructuredData(heading, lead, canonical, 
     gap: 8px;
     min-block-size: var(--touch);
     margin-block-end: 4px;
-    color: var(--primary-pressed);
+    color: var(--muted);
     font-size: 0.875rem;
-    font-weight: 550;
+    font-weight: 500;
     text-decoration: none;
   }
-  .utility-category:hover { text-decoration: underline; }
+  .utility-category:hover { color: var(--primary); text-decoration: underline; }
+  .tool-title {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(12px, 1.5vw, 20px);
+  }
   .utility-heading h1 {
-    color: var(--deep-blue);
-    font-size: clamp(2rem, 3.8vw, 3.375rem);
-    font-weight: 350;
-    letter-spacing: -0.035em;
-    line-height: 1.15;
+    font-size: clamp(1.875rem, 3.6vw, 3rem);
+    font-weight: 650;
+    letter-spacing: -.045em;
+    line-height: 1.13;
   }
-  .sub-lead {
-    margin-block-start: 10px;
-    max-inline-size: 68ch;
-    font-size: clamp(1rem, 1.3vw, 1.125rem);
-    line-height: 1.55;
-    text-wrap: pretty;
-  }
-  .utility-heading :global(.utility-glyph) { margin-block-end: 4px; }
   @media (max-width: 47.99rem) {
-    .utility-heading { grid-template-columns: minmax(0, 1fr); }
-    .utility-heading :global(.utility-glyph) { display: none; }
+    .utility-heading { padding-top: 4px; }
+    .utility-heading :global(.utility-glyph) { width: 40px; height: 40px; }
+    .tool-title { justify-content: start; }
   }
 </style>

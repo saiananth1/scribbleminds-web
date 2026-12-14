@@ -1,0 +1,164 @@
+---
+import Icon from '../Icon.astro';
+import ToolGlyph from '../ToolGlyph.astro';
+import { localizedPath, type Locale } from '../../i18n';
+import type { CustomTool } from '../../tools/types';
+
+interface Props {
+  tool: CustomTool;
+  locale: Locale;
+  ctaLabel?: string;
+}
+
+const { tool, locale, ctaLabel } = Astro.props;
+const copy = tool.copy[locale] ?? tool.copy.en;
+const appMode = Astro.url.pathname.startsWith(localizedPath('/app/', locale));
+const actionLabel = ctaLabel ?? `Open ${copy.title}`;
+---
+<div class="tool-hero-shell studio-launch-shell" data-studio-shell data-studio-stage={appMode ? 'workspace' : 'landing'} data-studio-app={appMode ? 'true' : undefined}>
+  <div class="hero-controls" data-studio-hero hidden={appMode}>
+    <div class="file-group">
+      <div class="tool-hero-drop studio-hero-drop">
+        <div class="studio-hero-glyph" aria-hidden="true">
+          <ToolGlyph slug={tool.slug} size={48} />
+        </div>
+        <p class="studio-hero-prompt">{copy.description}</p>
+        <slot name="input" />
+        <button type="button" class="button hero-choose" data-studio-launch>
+          <span>{actionLabel}</span>
+          <Icon name="arrow" size={18} />
+        </button>
+      </div>
+    </div>
+  </div>
+  <div class="studio-workspace-wrap" data-studio-body hidden={!appMode}>
+    <slot />
+  </div>
+  <slot name="after-hero" />
+</div>
+
+<style>
+  .studio-launch-shell { min-inline-size: 0; }
+  .studio-hero-drop :global(label) {
+    display: grid;
+    gap: 8px;
+    width: min(100%, 44rem);
+    text-align: start;
+  }
+  .studio-hero-drop :global(:is(input,textarea)) {
+    min-width: 0;
+    width: 100%;
+    font: inherit;
+    background: var(--canvas);
+    padding: 12px;
+    border: 1px solid var(--control);
+  }
+  .studio-hero-drop { gap: 14px; }
+  .studio-launch-shell[data-studio-stage="landing"] .studio-hero-prompt { display: none; }
+  .studio-launch-shell[data-studio-stage="landing"] .studio-hero-drop:has([data-entry-for]) .studio-hero-glyph { display: none; }
+  .studio-hero-drop :global(label) { font-weight: 600; }
+  .studio-hero-drop :global(:is(input,textarea)) { font-weight: 400; border-radius: 0; }
+  .studio-hero-prompt {
+    margin: 0;
+    max-inline-size: 48ch;
+    color: var(--ink);
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  .studio-hero-drop .hero-choose {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+  :global(body.tool-workspace-active) .studio-launch-shell[data-studio-stage='workspace'] {
+    background: var(--canvas-soft);
+    border-block-end: 1px solid var(--line);
+    min-block-size: calc(100dvh - 64px);
+    padding: var(--gutter) var(--gutter) 40px;
+  }
+  :global(body.tool-workspace-active) .studio-launch-shell[data-studio-stage='workspace'] .studio-workspace-wrap {
+    max-inline-size: var(--workspace);
+    margin-inline: auto;
+    background: var(--canvas);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: clamp(16px, 2vw, 24px);
+  }
+  :global(body.tool-workspace-active.app-empty) .studio-launch-shell {
+    padding: var(--gutter);
+    background: var(--canvas);
+  }
+  :global(body.tool-workspace-active.app-empty) .studio-hero-drop {
+    min-block-size: clamp(15rem, 52svh, 32rem);
+    align-content: center;
+  }
+  :global(body.app-shell:not(.tool-workspace-active)) .studio-workspace-wrap,
+  :global(body.tool-workspace-active:not(.app-empty)) [data-studio-hero] {
+    display: none;
+  }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-studio-shell]').forEach((shell) => {
+    const hero = shell.querySelector<HTMLElement>('[data-studio-hero]');
+    const bodyWrap = shell.querySelector<HTMLElement>('[data-studio-body]');
+    const launchBtn = shell.querySelector<HTMLButtonElement>('[data-studio-launch]');
+    const appMode = shell.dataset.studioApp === 'true';
+
+    const setStage = (stage: 'landing' | 'app-empty' | 'workspace') => {
+      shell.dataset.studioStage = stage;
+      if (stage === 'workspace') {
+        if (hero) hero.hidden = true;
+        if (bodyWrap) bodyWrap.hidden = false;
+        document.body.classList.add('tool-workspace-active');
+        document.body.classList.remove('app-empty');
+      } else {
+        if (hero) hero.hidden = false;
+        if (bodyWrap) bodyWrap.hidden = true;
+        if (stage === 'app-empty') {
+          document.body.classList.add('tool-workspace-active', 'app-empty');
+        } else {
+          document.body.classList.remove('tool-workspace-active', 'app-empty');
+        }
+      }
+    };
+
+    const entries = shell.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-entry-for]');
+    function openStudio() {
+      setStage('workspace');
+      for (const entry of entries) {
+        const field = bodyWrap?.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[data-${entry.dataset.entryFor}]`);
+        if (!field) continue;
+        if (entry instanceof HTMLInputElement && entry.type === 'file' && field instanceof HTMLInputElement) {
+          if (entry.files?.length) {
+            field.files = entry.files;
+            field.dispatchEvent(new Event('change'));
+          }
+        } else if (entry.value !== '') {
+          field.value = entry.value;
+          field.dispatchEvent(new Event('input'));
+        }
+        entry.value = '';
+      }
+      bodyWrap?.querySelector('.studio')?.dispatchEvent(new Event('studio-open'));
+    }
+    if (appMode) openStudio();
+    launchBtn?.addEventListener('click', () => {
+      openStudio();
+      bodyWrap?.querySelector<HTMLElement>('textarea, input:not([type=hidden]), button, [tabindex]')?.focus();
+    });
+    for (const entry of entries) {
+      if (entry instanceof HTMLInputElement && entry.type === 'file') {
+        entry.addEventListener('change', () => { if (entry.files?.length) openStudio(); });
+      }
+    }
+
+    document.querySelector<HTMLButtonElement>('[data-app-reset]')?.addEventListener('click', () => {
+      bodyWrap?.querySelector<HTMLButtonElement>('[data-action="clear"], [data-action="reset"]')?.click();
+      bodyWrap?.querySelector('.studio')?.dispatchEvent(new Event('studio-reset'));
+      setStage('app-empty');
+      (entries[0] ?? launchBtn)?.focus();
+    });
+  });
+</script>

@@ -47,8 +47,9 @@ export async function processSocialExtras(
   files: readonly File[],
 ): Promise<WorkbenchOutput | null> {
   if (slug === 'social-image-maker') {
-    const title = String(values.title || 'Your headline here');
-    const subtitle = String(values.subtitle || 'Add a supporting line');
+    const title = String(values.title || '').trim();
+    if (!title) throw new Error('Enter a title for your image.');
+    const subtitle = String(values.subtitle || '');
     const bg = String(values.background || '#051c2c');
     const fg = String(values.foreground || '#ffffff');
     const accent = String(values.accent || '#2251ff');

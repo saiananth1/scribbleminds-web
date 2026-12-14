@@ -1,6 +1,7 @@
+import { runFixture } from './workbench-fixtures';
 import { expect, test } from '@playwright/test';
 
-test('word-count public landing renders distinct SEO metadata, verified worked example, FAQs, and 320px layout', async ({ page }) => {
+test('word-count public landing renders distinct SEO metadata, a blank input, FAQs, and 320px layout', async ({ page }) => {
   const uploads: string[] = [];
   await page.goto('/text-tools/word-count/');
   const origin = new URL(page.url()).origin;
@@ -20,12 +21,8 @@ test('word-count public landing renders distinct SEO metadata, verified worked e
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/text-tools\/word-count\/$/);
   await expect(page.getByRole('heading', { name: 'Online Word & Character Counter', level: 1 })).toBeVisible();
 
-  // Worked example renders and matches live processor output byte-for-byte.
-  const exampleSection = page.locator('.tool-example');
-  await expect(exampleSection).toBeVisible();
-  const exampleInput = await exampleSection.locator('pre').nth(0).innerText();
-  const exampleOutput = await exampleSection.locator('pre').nth(1).innerText();
-
+  await expect(page.locator('.tool-example')).toHaveCount(0);
+  const exampleInput = "Don't miss our well-known checklist!\n\nCheck draft limits early. Keep copy crisp.";
   await page.locator('textarea[name="input"]').fill(exampleInput);
   await page.getByRole('button', { name: 'Count Text' }).click();
   await expect(page.locator('[data-wb-output] table')).toContainText('12');
@@ -42,10 +39,6 @@ test('word-count public landing renders distinct SEO metadata, verified worked e
     ['Paragraphs', '2'],
     ['Estimated reading time', '~1 min (220 WPM)'],
   ]);
-  for (const [metric, count] of rows) {
-    expect(exampleOutput).toContain(`${metric}: ${count}`);
-  }
-
   // Visible FAQs and structured data align 1:1 without ratings.
   const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
   const [appNode, faqNode] = jsonLd['@graph'];
@@ -79,6 +72,6 @@ test('app workspace for word-count stays noindex and preserves its short title',
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');
   await expect(page.locator('main h1')).toHaveText('Word & Character Counter');
   await expect(page.locator('.tool-marketing-stack')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Try sample' }).click();
+  await runFixture(page);
   await expect(page.locator('[data-wb-output] table')).toContainText('19');
 });

@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
@@ -10,9 +11,9 @@ import sharp from 'sharp';
 // text the tool adds. Recognition was verified with the repo's tesseract.js
 // settings in Node (exact string, raw and 3x-upscaled PNG) and the browser path
 // is already asserted by tests/advanced-pdf.spec.ts; the replay below re-runs
-// the published example through the live controls.
-const examplePdf = fileURLToPath(new URL('../public/examples/pdf-ocr/scanned-invoice.pdf', import.meta.url));
-const examplePng = fileURLToPath(new URL('../public/examples/pdf-ocr/scanned-invoice.png', import.meta.url));
+// the fixture through the live controls.
+const examplePdf = fileURLToPath(new URL('./fixtures/examples/pdf-ocr/scanned-invoice.pdf', import.meta.url));
+const examplePng = fileURLToPath(new URL('./fixtures/examples/pdf-ocr/scanned-invoice.png', import.meta.url));
 const recognizedText = 'SAMPLE INVOICE 1482';
 
 async function pickPdf(page: Page, bytes: Uint8Array, name = 'input.pdf') {
@@ -53,7 +54,7 @@ async function manyPagesPdf(pages: number) {
   return pdf.save();
 }
 
-test('pdf-ocr landing shows the worked example, already-searchable rule, accuracy limits and settings, with 320px layout', async ({ page }) => {
+test('pdf-ocr landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   const uploads: string[] = [];
   page.on('request', (request) => {
     if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
@@ -61,23 +62,16 @@ test('pdf-ocr landing shows the worked example, already-searchable rule, accurac
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/pdf-tools/pdf-ocr/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/pdf-ocr\/$/);
   await expect(page.getByRole('heading', { name: 'Make PDF Searchable', level: 1 })).toBeVisible();
 
-  // Section shell: sticky jump nav, section headings focusable, back-to-tool link.
-  for (const id of ['worked-example', 'already-searchable', 'accuracy-limits', 'settings-limits', 'ocr-steps']) {
+  // Section shell: section headings focusable, back-to-tool link.
+  for (const id of ['already-searchable', 'accuracy-limits', 'settings-limits', 'ocr-steps']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.locator(`.tool-section-links a[href="#${id}"]`)).toBeVisible();
   }
   await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Worked example: the scan picture beside the verified recognized text.
-  const example = page.locator('.ocr-example');
-  await expect(example.locator('img')).toHaveAttribute('src', '/examples/pdf-ocr/scanned-invoice.png');
-  await expect(example).toContainText(recognizedText);
-  await expect(example).toContainText('scanned-invoice-searchable.pdf');
-  await expect(page.locator('a[href="/examples/pdf-ocr/scanned-invoice.pdf"]')).toBeVisible();
 
   // The published example really is a picture-only scan: 960x240 page image, no text layer.
   await expect(sharp(await readFile(examplePng)).metadata()).resolves.toMatchObject({ format: 'png', width: 960, height: 240 });
@@ -115,7 +109,7 @@ test('pdf-ocr landing shows the worked example, already-searchable rule, accurac
   expect(uploads).toEqual([]);
 });
 
-test('pdf-ocr worked example replays through the real controls: invisible text layer, already-searchable and page-cap refusals', async ({ page }) => {
+test('pdf-ocr test fixture runs through the real controls: invisible text layer, already-searchable and page-cap refusals', async ({ page }) => {
   test.setTimeout(180_000);
   const uploads: string[] = [];
   page.on('request', (request) => {
@@ -164,7 +158,7 @@ test('pdf-ocr landing reflows at tablet and desktop widths without horizontal sc
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/pdf-ocr/');
-    await expect(page.locator('.ocr-example')).toBeVisible();
+    await expectPublicGuide(page);
     await expect(page.locator('.ocr-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }

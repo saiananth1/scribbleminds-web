@@ -57,6 +57,11 @@ async function makePdfBytes(lines: string[]) {
 
 test('a guest converts a PDF to PDF/A-2b on-device with no upload', async ({ page }) => {
   test.setTimeout(240_000);
+  const workerErrors: string[] = [];
+  page.on('pageerror', error => workerErrors.push(error.message));
+  page.on('console', message => {
+    if (message.text().includes('Setting up fake worker')) workerErrors.push(message.text());
+  });
   const apiTraffic: string[] = [];
   page.on('request', (request) => {
     if (request.url().includes('/api/')) apiTraffic.push(`${request.method()} ${new URL(request.url()).pathname}`);
@@ -70,8 +75,10 @@ test('a guest converts a PDF to PDF/A-2b on-device with no upload', async ({ pag
   landscape.drawText('Second page, rotated.', { x: 50, y: 80, rotate: degrees(90) });
   await choose(page, 'Choose PDF', 'report.pdf', Buffer.from(await pdf.save()), 'application/pdf');
   await expect(page.locator('[data-generic-workspace]')).toBeVisible();
+  await expect(page.locator('[data-generic-preview] .preview-page canvas')).toHaveCount(2);
+  expect(workerErrors).toEqual([]);
   await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
-  await expect(page.getByText('PDF/A-2b', { exact: false }).first()).toBeVisible();
+  await expect(page.locator('[data-generic-workspace]').getByText('PDF/A-2b', { exact: false }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Convert to PDF/A-2b' }).click();
   const downloading = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Download PDF/A report-pdfa.pdf', exact: true }).click();

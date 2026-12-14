@@ -40,12 +40,7 @@ export default {
     en: {
       ...base.copy.en,
       marketing: {
-        subtitle: 'Stamp crisp, sequential page numbers along the bottom center of every PDF page—automatically adapting to portrait, landscape, and rotated sheets right inside your browser.',
-        trustBullets: [
-          'Local browser pagination — documents stay completely on your device',
-          'Choose any starting number from 1 to 999,999 on PDFs up to 20 MB & 100 pages',
-          'Orientation-aware numbering works free on Windows, Mac, Linux, iOS & Android',
-        ],
+        subtitle: 'Add sequential page numbers at the bottom center of portrait, landscape and rotated pages.',
         features: [
           {
             icon: 'file-text',

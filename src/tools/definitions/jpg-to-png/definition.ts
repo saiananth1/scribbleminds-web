@@ -17,18 +17,7 @@ export default {
       },
       searchTerms: ['jpg to png', 'jpeg to png', 'convert jpg to png online', 'jpg picture to png'],
       marketing: {
-        subtitle: 'Turn a JPG into a lossless PNG copy for editing, archiving, or tools that require PNG — at the same display dimensions, on your device.',
-        trustBullets: [
-          'Decode once, store losslessly: the PNG keeps the JPG’s decoded pixels exactly',
-          'Same display dimensions by default, upright even when the JPG relies on an orientation tag',
-          'No transparency is created — a JPG has none to preserve',
-        ],
-        example: {
-          title: 'A photo JPG becomes a much larger PNG',
-          input: 'photo-noise.jpg · JPG · stored 800 × 600 px, EXIF orientation 6 · 398,234 bytes',
-          output: 'photo-noise.png · PNG · 600 × 800 px · 1,425,625 bytes\nWith Width 400: 400 × 533 px · 582,280 bytes',
-          note: 'The PNG is about 3.6× the JPG’s size: lossless storage keeps every decoded pixel, including photographic grain that JPG compression smoothed away. It cannot restore detail the original JPG already discarded. The dimensions swap because the recorded orientation is applied to the pixels.',
-        },
+        subtitle: 'Save a JPG as a lossless PNG for editing or for a form that requires PNG.',
         comparison: {
           title: 'What changes — and what does not',
           columns: ['', 'JPG original', 'PNG copy'],
@@ -53,7 +42,7 @@ export default {
           {
             icon: 'shield',
             title: 'Opaque pixels and stripped metadata',
-            body: 'A JPG carries no transparency, so the PNG is fully opaque — converting never invents an alpha channel or removes a background. Camera and location metadata are not copied into the 8-bit sRGB export; the measured example’s PNG carries no EXIF. Processing runs on your device, and only Share privately uploads the finished PNG.',
+            body: 'A JPG carries no transparency, so the PNG is fully opaque — converting never invents an alpha channel or removes a background. Camera and location metadata are not copied into the 8-bit sRGB export. Processing runs on your device, and only Share privately uploads the finished PNG.',
             links: [{ label: 'Remove Image Background', href: '/image-tools/remove-image-background/' }],
           },
         ],
@@ -73,7 +62,7 @@ export default {
           },
           {
             question: 'Why is the PNG larger than my JPG?',
-            answer: 'PNG keeps every decoded pixel, including grain and noise that JPG compression smoothed away. In the measured example a 398,234-byte photo JPG became a 1,425,625-byte PNG (about 3.6×) at the same display dimensions. Very flat graphics can go the other way — the repository’s flat 48 × 24 JPG fixture (721 bytes) becomes a 142-byte PNG.',
+            answer: 'PNG stores the decoded pixels without further loss. In a photo, even small differences in grain and colour take space. A flat graphic with large areas of a single colour may compress more efficiently.',
           },
           {
             question: 'Does the PNG gain transparency?',
@@ -81,7 +70,7 @@ export default {
           },
           {
             question: 'Will dimensions and orientation stay the same?',
-            answer: 'Display dimensions stay the same by default. Recorded EXIF orientation is applied to the pixels, so a photo stored as 800 × 600 with orientation 6 exports as an upright 600 × 800 PNG. Optional Width and Height fields fit the result proportionally inside smaller dimensions (400 × 533 in the example) without distorting it.',
+            answer: 'Display dimensions stay the same by default. Recorded EXIF orientation is applied to the pixels, so a photo stored as 800 × 600 with orientation 6 exports as an upright 600 × 800 PNG. Optional Width and Height fields fit the result proportionally inside smaller dimensions without distorting it.',
           },
           {
             question: 'What happens to metadata such as GPS location?',

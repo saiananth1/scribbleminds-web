@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -7,7 +8,7 @@ import sharp from 'sharp';
 // scene.png 120x80 (361 B) -> default 2x 240x160 (1,857 B) and max 4x 480x320 (8,510 B),
 // Lanczos-equivalent export. Browser (ImageMagick Lanczos) downloads are asserted by
 // dimensions/filename/interior pixels, not probe byte counts (different PNG encoder).
-const example = (name: string) => fileURLToPath(new URL(`../public/examples/upscale-image/${name}`, import.meta.url));
+const example = (name: string) => fileURLToPath(new URL(`./fixtures/examples/upscale-image/${name}`, import.meta.url));
 const scenePng = example('scene.png');
 const scene2x = example('scene-upscale.png');
 const scene4x = example('scene-upscale-4x.png');
@@ -29,7 +30,7 @@ async function upscale(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('upscale-image landing shows measured 2x/4x example, Lanczos honesty, steps, helps/hurts, limits and recovery, with aligned FAQs and 320px layout', async ({ page }) => {
+test('upscale-image landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   const uploads: string[] = [];
   page.on('request', (request) => {
     const url = new URL(request.url());
@@ -39,37 +40,17 @@ test('upscale-image landing shows measured 2x/4x example, Lanczos honesty, steps
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/image-tools/upscale-image/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/upscale-image\/$/);
   await expect(page.getByRole('heading', { name: /Upscale image/i, level: 1 })).toBeVisible();
 
-  for (const id of ['measured-example', 'interpolation-honesty', 'upscale-steps', 'helps-or-hurts', 'limits-output', 'if-it-fails']) {
+  for (const id of ['interpolation-honesty', 'upscale-steps', 'helps-or-hurts', 'limits-output', 'if-it-fails']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.locator(`.tool-section-links a[href="#${id}"]`)).toBeVisible();
   }
   await expect(page.locator('.tool-guide-return')).toBeVisible();
 
-  // Measured example: original, default 2x and max 4x of the same fixture.
-  const strip = page.locator('.us-example');
-  await expect(strip.locator('img')).toHaveCount(3);
-  const srcs = await strip.locator('img').evaluateAll((imgs) => imgs.map((img) => img.getAttribute('src')));
-  expect(srcs).toEqual([
-    '/examples/upscale-image/scene.png',
-    '/examples/upscale-image/scene-upscale.png',
-    '/examples/upscale-image/scene-upscale-4x.png',
-  ]);
-  await expect(strip).toContainText('Original');
-  await expect(strip).toContainText('2× — the default');
-  await expect(strip).toContainText('4× — the maximum');
-  await expect(strip).toContainText('120 × 80 px');
-  await expect(strip).toContainText('240 × 160 px');
-  await expect(strip).toContainText('480 × 320 px');
-  for (const href of await page.locator('.us-downloads a').evaluateAll((links) => links.map((link) => link.getAttribute('href')))) {
-    const box = await page.locator(`a[href="${href}"]`).boundingBox();
-    expect(box?.height).toBeGreaterThanOrEqual(44);
-  }
-
-  // The published probe files really have the stated dimensions, byte counts and colours.
+  // The private probe files really have the stated dimensions, byte counts and colours.
   const published: Array<[string, number, number, number]> = [
     ['scene.png', 120, 80, 361],
     ['scene-upscale.png', 240, 160, 1857],
@@ -82,15 +63,7 @@ test('upscale-image landing shows measured 2x/4x example, Lanczos honesty, steps
   }
   expect(await pixel(await readFile(scenePng), 55, 36)).toEqual([207, 23, 23, 255]); // red block interior, original
   expect(await pixel(await readFile(scene2x), 110, 72)).toEqual([207, 23, 23, 255]); // same interior at 2x
-  expect(await pixel(await readFile(scene4x), 220, 144)).toEqual([207, 23, 23, 255]); // same interior at 4x
-
-  // Honesty: measured softness (235 -> 118 -> 70), no AI model, blur/compression not fixed.
-  const exampleSection = page.locator('section[aria-labelledby="measured-example"]');
-  await expect(exampleSection).toContainText('4 colours');
-  await expect(exampleSection).toContainText('13');
-  await expect(exampleSection).toContainText('235');
-  await expect(exampleSection).toContainText('118');
-  await expect(exampleSection).toContainText('70');
+  expect(await pixel(await readFile(scene4x), 220, 144)).toEqual([207, 23, 23, 255]);
   const honesty = page.locator('section[aria-labelledby="interpolation-honesty"]');
   await expect(honesty).toContainText('no AI model');
   await expect(honesty).toContainText('does not invent detail');
@@ -99,7 +72,7 @@ test('upscale-image landing shows measured 2x/4x example, Lanczos honesty, steps
   // Steps quote the real controls; helps/hurts and limits carry the verified caps and examples.
   const steps = page.locator('.us-steps');
   await expect(steps).toContainText('Choose image');
-  await expect(steps).toContainText('Enlargement');
+  await expect(steps).toContainText('2×, 3× or 4×');
   await expect(steps).toContainText('Upscale image');
   await expect(steps).toContainText('scene-upscale.png');
   const helps = page.locator('section[aria-labelledby="helps-or-hurts"]');
@@ -112,9 +85,8 @@ test('upscale-image landing shows measured 2x/4x example, Lanczos honesty, steps
   await expect(limits).toContainText('16 MB');
   await expect(limits).toContainText('4,096 px');
   await expect(limits).toContainText('12.5 megapixels');
-  await expect(limits).toContainText('1,025 × 80 px');
-  await expect(limits).toContainText('4,100 px');
-  await expect(limits).toContainText('2,000 × 2,000 px');
+  await expect(limits).toContainText('applied to both sides');
+  await expect(limits).toContainText('default is 2×');
   await expect(page.locator('section[aria-labelledby="if-it-fails"]')).toContainText('exceeds the dimension or frame limits');
 
   const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
@@ -131,7 +103,7 @@ test('upscale-image landing shows measured 2x/4x example, Lanczos honesty, steps
   expect(uploads).toEqual([]);
 });
 
-test('upscale-image worked example replays through the real controls: default 2x and maximum 4x, filename and alpha kept', async ({ page }) => {
+test('upscale-image test fixture runs through the real controls: default 2x and maximum 4x, filename and alpha kept', async ({ page }) => {
   test.setTimeout(240_000);
 
   // Default (no selection change): 2x, 240x160, scene-upscale.png.
@@ -183,7 +155,7 @@ test('upscale-image landing reflows at tablet and desktop widths without horizon
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/upscale-image/');
-    await expect(page.locator('.us-example')).toBeVisible();
+    await expectPublicGuide(page);
     await expect(page.locator('.us-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }

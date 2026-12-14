@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { PDFDocument } from 'pdf-lib';
@@ -119,33 +120,17 @@ test('edit-pdf browser export evidence: cover does not remove covered text', asy
   expect(extracted.paints).toContain(OPS.fill);
 });
 
-test('edit-pdf landing distinguishes adding, covering/retyping and redaction at 320px and desktop', async ({ page }) => {
+test('edit-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/pdf-tools/edit-pdf/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
-  for (const [id, label] of [
-    ['before-and-after', 'Before & after'],
-    ['which-job', 'Adding, covering, redacting'],
-    ['placing-and-moving', 'Placing & moving'],
-    ['limits-and-checks', 'Limits & checks'],
-  ] as const) {
+  for (const id of ['which-job', 'placing-and-moving', 'limits-and-checks']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.getByRole('navigation', { name: 'On this tool page' }).getByRole('link', { name: label })).toBeVisible();
   }
-
-  const sample = page.locator('.ep-sample');
-  await expect(sample).toBeVisible();
-  await expect(sample).toContainText('Original report line one');
-  await expect(sample).toContainText('Corrected heading');
-  await expect(sample).toContainText('Approved by Dana');
-  await expect(sample).toContainText('still in the file');
-  await expect(page.locator('[aria-labelledby="before-and-after"]')).toContainText('Redact PDF');
-
-  // Existing worked example and comparison from definition copy stay visible.
-  const example = page.getByRole('region', { name: 'Correct a heading with a cover box and new text' });
-  await expect(example.locator('pre').first()).toContainText('Original report line one');
-  await expect(example.locator('pre').last()).toContainText('Still in the file: “Original report line one”');
+  await expect(page.locator('.tool-section-links')).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'On this tool page' })).toHaveCount(0);
   await expect(page.locator('.tool-comparison table')).toContainText('Cover boxes do not do this');
   await expect(page.locator('.tool-limitations')).toContainText('saved file up to 80 MB');
   await expect(page.locator('.howto-steps')).toContainText('clicking the placed cover selects it instead of placing a new item');
@@ -158,7 +143,7 @@ test('edit-pdf landing distinguishes adding, covering/retyping and redaction at 
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/edit-pdf/');
+    await expectPublicGuide(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await expect(page.locator('.ep-sample')).toBeVisible();
   }
 });

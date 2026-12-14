@@ -12,106 +12,9 @@ interface Props {
 const { marketing, locale } = Astro.props;
 const psdPngHref = localizedPath('/image-tools/psd-to-png/', locale);
 const resizeHref = localizedPath('/image-tools/resize-image/', locale);
-
-// Verified numbers. Example pair: the suite fixture layers.psd (48 × 24 px,
-// 908 bytes; header 8BPS version 1, 4 channels, depth 8, color mode 3 = RGB)
-// converted with this tool's logic in Node using the repo's
-// @imagemagick/magick-wasm x86 build (the browser variant): readImages with
-// frameCount 1 (sRGB normalise, strip, depth 8), then prepareOutput for jpg
-// in image-codecs.ts — background white, alpha removed, quality = typed ?? 92.
-// Reading the same file without the frame limit returns 2 images: frame 0
-// (no label) is the saved composite — opaque 220, 35, 35 on the left half,
-// fully transparent on the right — and frame 1 is one editable layer named
-// L1 with the opposite halves (transparent left, opaque red right). The
-// tool-path read (frameCount 1) returns exactly frame 0, so L1 never
-// reaches the JPG. The default JPG is 48 × 24 px, 320 bytes, with pixel
-// (8,12) = 219, 35, 35, 255 and the transparent side flattened to
-// 255, 255, 255, 255 at (24,12) and (40,12). Typed quality 100 gave
-// 324 bytes with the same sampled pixels; quality 80 gave 333 bytes with
-// an edge fringe pixel (24,12) = 255, 241, 246, 255; width 24 at the
-// default quality gave 24 × 12 px, 344 bytes — larger than the full-size
-// download on this tiny flat fixture. Header variants probed against
-// identify() in image-codecs.ts: depth 16, color mode 4 (CMYK) and
-// version 2 (PSB) all fail the gate and take the psdVariant message; a
-// header width of 4097 fails at ping under the worker limits.
-const measuredRows = [
-  { settings: 'Quality blank (92)', output: '48 × 24 px · 320 bytes', note: 'The transparent right half is composited on white: (40,12) reads 255, 255, 255. The opaque red shifts slightly under lossy encoding, from 220, 35, 35 to 219, 35, 35.' },
-  { settings: 'Quality 100 typed', output: '48 × 24 px · 324 bytes', note: 'Larger than the default on this fixture, with the same sampled pixels. Typing a number sets the JPEG quality directly; blank already means a high-quality 92.' },
-  { settings: 'Quality 80 typed', output: '48 × 24 px · 333 bytes', note: 'Still larger on this flat 48 px fixture, and the hard red/transparent edge fringes: (24,12) reads 255, 241, 246 instead of clean white.' },
-  { settings: 'Width 24, quality blank', output: '24 × 12 px · 344 bytes', note: 'Resizing this tiny fixture grew the file. Width is a pixel box, not a byte target — read the actual download size afterwards.' },
-] as const;
 ---
 
-<ToolLandingGuide
-  {marketing}
-  sections={[
-    { id: 'saved-composite', label: 'Saved composite' },
-    { id: 'convert-steps', label: 'Steps' },
-    { id: 'file-requirements', label: 'File requirements' },
-    { id: 'quality-or-png', label: 'JPG or PNG?' },
-    { id: 'if-it-fails', label: 'If it fails' },
-  ]}
->
-  <section class="pj-section" aria-labelledby="saved-composite">
-    <h2 id="saved-composite" tabindex="-1">The saved composite becomes the JPG — layers are not re-rendered</h2>
-    <p class="pj-lede">
-      A PSD holds two things: an editable layer stack, and the flattened picture Photoshop saved alongside it when
-      Maximize Compatibility was on. This tool exports <strong>only that saved composite</strong> — it never rebuilds
-      the picture from the layers, so layer edits, effects and Smart Objects appear exactly as baked into the
-      composite at save time, and nothing else. Browsers cannot preview a PSD, so the source side below is shown as
-      measured facts; the right side is the actual downloaded JPG from this tool&rsquo;s code path.
-    </p>
-
-    <div class="pj-pair">
-      <figure class="pj-frame">
-        <div class="pj-stored" aria-hidden="true">
-          <span class="pj-stored-tag">Saved composite inside the PSD</span>
-          <span class="pj-stored-box"><span class="pj-stored-red"></span></span>
-          <span class="pj-stored-dims">48 px × 24 px · red left, transparent right</span>
-        </div>
-        <figcaption>
-          <strong>Source layers.psd — 48 × 24 px · 908 bytes.</strong>
-          <span>
-            8-bit RGB with 4 channels including alpha. Its saved composite is opaque 220, 35, 35 on the left half
-            and fully transparent on the right. The file also holds one editable layer, L1, with the opposite
-            halves — transparent left, opaque red right. That layer is not in the JPG.
-          </span>
-        </figcaption>
-      </figure>
-
-      <figure class="pj-frame pj-frame-out">
-        <div class="pj-stage">
-          <img
-            src="/examples/psd-to-jpg/layers.jpg"
-            width="48"
-            height="24"
-            alt="The JPG produced from layers.psd at the default quality: a solid red block at the left half and white at the right half, same width and height as the source"
-          />
-        </div>
-        <figcaption>
-          <strong>Resulting layers.jpg — 48 × 24 px · 320 bytes at the blank quality (92).</strong>
-          <span>
-            This is the download this tool&rsquo;s code path produced from the PSD on the left. Dimensions are
-            unchanged and the red from the saved composite is at the left — the red right half that lives only in
-            layer L1 does not appear. Because JPG has no alpha channel, the transparent right half is flattened
-            onto white: pixel (40,12) reads 255, 255, 255, where the composite held alpha 0.
-          </span>
-        </figcaption>
-      </figure>
-    </div>
-
-    <p class="pj-downloads">
-      <a href="/examples/psd-to-jpg/layers.psd" download>Download the fixture PSD (908 bytes)</a>
-      <a href="/examples/psd-to-jpg/layers.jpg" download>Download its JPG from this tool (320 bytes)</a>
-    </p>
-    <a class="back-to-tool" href="#tool-start">Back to tool</a>
-
-    <dl class="pj-cases">
-      <div><dt>Saved composite only</dt><dd>Only the flattened picture saved inside the PSD is exported. Hidden layers stay out, visible layers are not re-composited, and adjustment layers, layer effects and Smart Objects contribute only what Photoshop already baked into that saved picture. Keep the PSD as your editable master — the JPG cannot be unflattened.</dd></div>
-      <div><dt>Layer L1 in this example</dt><dd>Reading the file without the tool&rsquo;s one-frame limit returns the composite plus layer L1, and the two differ at every pixel: L1 is the exact inverse. The JPG follows the composite (red left), which is how you can tell the layer stack was discarded rather than merged.</dd></div>
-      <div><dt>Transparency becomes white</dt><dd>JPG cannot store alpha, so see-through areas of the composite are composited onto solid white during export. If the see-through background must survive, convert to PNG instead (see JPG or PNG? below).</dd></div>
-    </dl>
-  </section>
+<ToolLandingGuide {marketing}>
 
   <section class="pj-section" aria-labelledby="convert-steps">
     <h2 id="convert-steps" tabindex="-1">Convert a PSD to JPG</h2>
@@ -126,13 +29,7 @@ const measuredRows = [
       </li>
       <li>
         <h3>Leave the size blank, or set one side</h3>
-        <p>
-          <strong>Width (px)</strong> and <strong>Height (px)</strong> blank keep the composite&rsquo;s size. Set
-          only the width of the example above to 24 and the download comes out 24 × 12 px — the other side follows
-          the proportions. <strong>JPG quality</strong> blank means 92; type a whole number from 1 to 100 to spend
-          less or more on detail. Quality and dimensions are separate levers — neither is a byte target, so read
-          the actual download size afterwards.
-        </p>
+        <p>Leave width and height blank to keep the composite’s original dimensions. Enter one side to resize in proportion.</p>
       </li>
       <li>
         <h3>Convert PSD to JPG, then download</h3>
@@ -162,11 +59,11 @@ const measuredRows = [
       </div>
       <div>
         <dt>Colour, alpha and metadata</dt>
-        <dd>Decoded pixels are normalised to 8-bit sRGB (an embedded ICC profile is transformed to sRGB; otherwise the sRGB space is set), bit depth is reduced to 8 bits, and embedded metadata such as location and camera details is stripped from the JPG. Transparency is flattened onto white, because JPG has no alpha channel: the measured JPG above carries no alpha, profile or EXIF data.</dd>
+        <dd>Decoded pixels are normalised to 8-bit sRGB (an embedded ICC profile is transformed to sRGB; otherwise the sRGB space is set), bit depth is reduced to 8 bits, and embedded metadata such as location and camera details is stripped from the JPG. Transparency is flattened onto white, because JPG has no alpha channel.</dd>
       </div>
       <div>
         <dt>Output</dt>
-        <dd>A single still JPG named from your file (<code>layers.jpg</code> in the example), at JPEG quality 92 when the quality field is blank. The download is the saved composite only — editable layers, layer effects and Smart Objects as separate parts do not carry over.</dd>
+        <dd>A single JPG of the saved composite. JPG quality defaults to 92. Keep the PSD if you need the editable layers.</dd>
       </div>
     </dl>
   </section>
@@ -202,33 +99,7 @@ const measuredRows = [
       </div>
     </div>
 
-    <h3 class="pj-subhead">Measured on the fixture PSD through this tool&rsquo;s code path</h3>
-    <div class="pj-scroll" role="region" aria-labelledby="quality-or-png" tabindex="0">
-      <table>
-        <caption class="visually-hidden">Downloaded JPG size for the 48 by 24 pixel fixture PSD at the blank quality, typed qualities 100 and 80, and width 24</caption>
-        <thead>
-          <tr><th scope="col">Settings</th><th scope="col">Downloaded JPG</th><th scope="col">What to notice</th></tr>
-        </thead>
-        <tbody>
-          {measuredRows.map((row) => (
-            <tr>
-              <th scope="row">{row.settings}</th>
-              <td>{row.output}</td>
-              <td>{row.note}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-    <p>
-      On this tiny flat fixture every typed setting came out larger than the 320-byte default, and quality 80 added
-      a visible fringe at the hard edge. That reversal is specific to two flat colour blocks at 48 px; it is not a
-      promise that a lower quality never saves bytes on a photograph. It is a warning against assuming the
-      direction: neither the quality number nor the Width field is a byte target, and the honest check is the
-      download in front of you. Remember the input caps above are enforced before resizing: a composite over
-      4,096 px per side or 12.5 megapixels is refused regardless of the fields.
-    </p>
-  </section>
+      </section>
 
   <section class="pj-section" aria-labelledby="if-it-fails">
     <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
@@ -302,12 +173,6 @@ const measuredRows = [
     text-wrap: balance;
   }
   .pj-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .pj-subhead {
-    font-size: 1.1875rem;
-    font-weight: 550;
-    letter-spacing: -0.015em;
-    color: var(--deep-blue, #051c2c);
-  }
   .pj-lede { max-inline-size: 74ch; margin: 0; }
   .pj-section p { max-inline-size: 74ch; }
   .pj-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
@@ -315,74 +180,8 @@ const measuredRows = [
   .pj-section code { font-size: 0.92em; overflow-wrap: anywhere; }
 
   /* --- source facts vs downloaded JPG pair --- */
-  .pj-pair { display: grid; gap: 16px; min-inline-size: 0; }
-  .pj-frame {
-    display: grid;
-    gap: 12px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 2px solid var(--control-border, #737c87);
-    background: var(--canvas, #fff);
-  }
-  .pj-frame-out { border-block-start-color: var(--primary, #2251ff); }
-  .pj-frame figcaption { display: grid; gap: 4px; font-size: 0.9375rem; line-height: 1.55; }
-  .pj-frame figcaption strong { color: var(--deep-blue, #051c2c); font-weight: 600; }
-  .pj-stored {
-    display: grid;
-    gap: 8px;
-    justify-items: center;
-    padding-block: 8px;
-    border: 1px solid var(--line-strong, #d0d0d0);
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .pj-stored-tag {
-    font-size: 0.8125rem;
-    font-weight: 650;
-    letter-spacing: 0.04em;
-    color: var(--text-muted, #666);
-  }
-  .pj-stored-box {
-    position: relative;
-    display: block;
-    inline-size: min(15rem, 80%);
-    aspect-ratio: 2 / 1;
-    border: 1.5px dashed var(--primary-pressed, #1c44dc);
-    background:
-      repeating-conic-gradient(var(--hairline-strong, #d0d0d0) 0% 25%, var(--canvas, #fff) 0% 50%) 0 0 / 16px 16px;
-  }
-  .pj-stored-red {
-    position: absolute;
-    inset-inline-start: 0;
-    inset-block: 0;
-    inline-size: 50%;
-    background: rgb(220 35 35);
-    opacity: 0.85;
-  }
-  .pj-stored-dims { font-size: 0.8125rem; font-variant-numeric: tabular-nums; color: var(--text-muted, #666); }
-  .pj-stage { border: 1px solid var(--line-strong, #d0d0d0); line-height: 0; background: var(--canvas, #fff); }
-  .pj-stage img { display: block; inline-size: 100%; block-size: auto; image-rendering: pixelated; }
-  .pj-downloads { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
-  .pj-downloads a {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-    font-weight: 550;
-  }
 
   /* --- composite cases --- */
-  .pj-cases { display: grid; margin: 0; }
-  .pj-cases > div {
-    display: grid;
-    gap: 2px;
-    padding-block: 12px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .pj-cases > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .pj-cases dt { font-weight: 600; color: var(--deep-blue, #051c2c); font-variant-numeric: tabular-nums; }
-  .pj-cases dd { margin: 0; max-inline-size: 76ch; }
 
   /* --- steps --- */
   .pj-steps {
@@ -452,9 +251,6 @@ const measuredRows = [
   .pj-card h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
   .pj-card p { margin: 0; }
 
-  /* --- measured table --- */
-  .pj-scroll { overflow-x: auto; min-inline-size: 0; }
-  .pj-scroll:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
   .pj-section table { inline-size: 100%; min-inline-size: 34rem; border-collapse: collapse; }
   .pj-section :is(td, th) {
     text-align: start;
@@ -472,10 +268,8 @@ const measuredRows = [
   @media (min-width: 640px) {
     .pj-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
     .pj-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-    .pj-cases > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
   }
   @media (min-width: 768px) {
-    .pj-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .pj-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .pj-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }

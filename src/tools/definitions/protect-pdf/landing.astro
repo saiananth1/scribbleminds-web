@@ -10,53 +10,9 @@ interface Props {
 }
 
 const { marketing } = Astro.props;
-const examplePdf = '/examples/protect-pdf/sample-statement.pdf';
-
-// Encryption facts below were verified against the code this page runs, not
-// assumed from the marketing copy in definition.ts:
-// - qpdf-worker.ts (protect branch) generates a random 32-byte owner password
-//   and calls encrypt(input, { userPassword, ownerPassword }) with no
-//   permission flags.
-// - @arshad-shah/qpdf-wasm encrypt() passes --bits=256 to qpdf.
-// - A Node replay of that exact encrypt() call (.scratch/protect-pdf-probe/)
-//   produced a file qpdf describes as encrypted:true, V=5, R=6, bits=256,
-//   method=AESv3 (/CFM /AESV3, /Length 32), with every capability allowed.
-//   pdfjs rejected it with PasswordException with no password and with a
-//   wrong password, and opened it with the correct password.
-const replay = [
-  {
-    stage: 'Unlocked input',
-    detail: 'sample-statement.pdf — 1,141 bytes, 1 page. It opens with no password prompt; its text starts “Sample statement” and includes “Balance shown for the demo: 42.00”.',
-  },
-  {
-    stage: 'Passwords typed twice',
-    detail: 'For this demo only, Montréal-étoile in both Open password and Confirm password. That is 17 UTF-8 bytes — accents count as more than one byte.',
-  },
-  {
-    stage: 'Mismatched confirmation first',
-    detail: 'If the two fields differ, the run stops with “Passwords do not match. Re-enter the same password in both fields.” — no download is offered, and correcting Confirm password is enough to run again.',
-  },
-  {
-    stage: 'Downloaded copy',
-    detail: 'sample-statement-protected.pdf, named <name>-protected.pdf. Opened without a password or with a wrong one it is refused; opened with Montréal-étoile the same page text is there.',
-  },
-  {
-    stage: 'Original afterwards',
-    detail: 'The unlocked sample-statement.pdf you picked is unchanged and still opens with no prompt. Only the downloaded copy is protected — keep them apart.',
-  },
-];
 ---
 
-<ToolLandingGuide
-  {marketing}
-  sections={[
-    { id: 'open-vs-owner', label: 'Open vs owner' },
-    { id: 'verified-example', label: 'Verified example' },
-    { id: 'password-limits', label: 'Password & limits' },
-    { id: 'verify-protection', label: 'Check the copy' },
-    { id: 'protect-steps', label: 'How to protect' },
-  ]}
->
+<ToolLandingGuide {marketing}>
   <section class="pp-section" aria-labelledby="open-vs-owner">
     <h2 id="open-vs-owner" tabindex="-1">Your password is the open password. The owner password is random and discarded.</h2>
     <p class="pp-lede">
@@ -91,45 +47,7 @@ const replay = [
         </p>
       </div>
     </div>
-    <p>
-      The encryption itself is verified, not assumed: the qpdf-wasm <code>encrypt()</code> call
-      passes <code>--bits=256</code>, and a replay of that exact call produced a file qpdf
-      describes as V&nbsp;5, R&nbsp;6, 256&nbsp;bits, method <code>AESv3</code>
-      (<code>/CFM /AESV3</code>, key <code>/Length 32</code>) — AES-256 standard PDF encryption,
-      applied locally in your browser. Very old readers that predate AES-256 support may refuse
-      the file, so test it in the recipient&rsquo;s reader before relying on it.
-    </p>
-  </section>
-
-  <section class="pp-section" aria-labelledby="verified-example">
-    <h2 id="verified-example" tabindex="-1">The sample: lock it, then try to open it without the password</h2>
-    <p>
-      <a class="pp-download" href={examplePdf} download>Download sample-statement.pdf</a>
-      (1,141 bytes, 1 page, synthetic — no real account data) and drop it into the tool above to
-      replay this. The demo password is <strong>Montréal-étoile</strong>, for this sample only.
-    </p>
-    <div class="pp-scroll">
-      <table class="pp-replay-table">
-        <caption>Replay of sample-statement.pdf through Password Protect PDF</caption>
-        <thead>
-          <tr><th scope="col">Stage</th><th scope="col">What happened</th></tr>
-        </thead>
-        <tbody>
-          {replay.map((row) => (
-            <tr>
-              <th scope="row">{row.stage}</th>
-              <td data-label="What happened">{row.detail}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-    <p>
-      The check that matters is on the <em>downloaded</em> copy, in a reader that has not seen the
-      password yet — see the verification steps below. A “ready” message alone is not proof that
-      the copy asks for a password.
-    </p>
-    <a class="back-to-tool" href="#tool-start">Back to tool</a>
+    <p>The tool uses AES-256 encryption. Keep your original until you have reopened the saved copy with the password you set.</p>
   </section>
 
   <section class="pp-section" aria-labelledby="password-limits">
@@ -175,11 +93,7 @@ const replay = [
         <strong>Try a wrong password.</strong> The reader should refuse it and show no pages.
         Then close the file completely so the reader does not remember the session.
       </li>
-      <li>
-        <strong>Open it once more with the correct password</strong> and confirm the pages and
-        text are intact — for the sample above, “Sample statement” and the demo balance line.
-        Only then send the file, with the password shared separately from the file itself.
-      </li>
+      <li>Reopen it with the correct password and check that the pages are readable.</li>
     </ol>
     <p>
       Processing runs on your device: neither the PDF nor your password is uploaded unless you
@@ -222,15 +136,6 @@ const replay = [
   .pp-section a { color: var(--primary-pressed, #1c44dc); font-weight: 550; text-underline-offset: 3px; }
   .pp-section a:hover, .pp-section a:focus-visible { text-decoration-thickness: 2px; }
   .pp-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-  .pp-download {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-    padding: 10px 16px;
-    border: 1px solid var(--line-strong, #d0d0d0);
-    background: var(--canvas-soft, #f7f7f7);
-    text-decoration: none;
-  }
 
   .pp-cards { display: grid; gap: 16px; min-inline-size: 0; }
   .pp-card {
@@ -245,13 +150,6 @@ const replay = [
   }
   .pp-card p { margin: 0; }
 
-  .pp-scroll { min-inline-size: 0; }
-  .pp-replay-table { inline-size: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  .pp-replay-table caption { text-align: start; font-weight: 600; color: var(--deep-blue, #051c2c); padding-block-end: 10px; }
-  .pp-replay-table :is(th, td) { text-align: start; vertical-align: top; padding: 14px 16px; border-block-end: 1px solid var(--line, #e6e6e6); }
-  .pp-replay-table thead th { background: var(--hover, #f1f3fd); color: var(--deep-blue, #051c2c); }
-  .pp-replay-table tbody th { color: var(--deep-blue, #051c2c); font-weight: 650; inline-size: 22%; }
-
   .pp-rows { display: grid; margin: 0; }
   .pp-rows > div { display: grid; gap: 4px; padding-block: 14px; border-block-start: 1px solid var(--line, #e6e6e6); min-inline-size: 0; }
   .pp-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
@@ -261,24 +159,6 @@ const replay = [
 
   .pp-verify { display: grid; gap: 14px; margin: 0; padding-inline-start: 20px; max-inline-size: 68ch; }
   .pp-verify li::marker { font-weight: 650; color: var(--primary-pressed, #1c44dc); }
-
-  @media (max-width: 767px) {
-    .pp-replay-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-    .pp-replay-table, .pp-replay-table tbody, .pp-replay-table tr, .pp-replay-table td { display: block; inline-size: 100%; }
-    .pp-replay-table tr { padding-block: 8px; border-block-end: 2px solid var(--line-strong, #d0d0d0); }
-    .pp-replay-table tbody th { inline-size: auto; border-block-end: 0; padding-block-end: 4px; }
-    .pp-replay-table td { border-block-end: 0; padding-block: 6px 10px; }
-    .pp-replay-table td::before {
-      content: attr(data-label);
-      display: block;
-      font-size: 0.75rem;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--primary-pressed, #1c44dc);
-      margin-block-end: 2px;
-    }
-  }
   @media (min-width: 640px) {
     .pp-rows > div { grid-template-columns: 13rem minmax(0, 1fr); gap: 8px 24px; }
     .pp-rows > div:nth-child(3), .pp-rows > div:nth-child(4) { grid-template-columns: minmax(0, 1fr); }

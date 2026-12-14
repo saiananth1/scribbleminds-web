@@ -16,11 +16,6 @@ export default defineTool({
       },
       marketing: {
         subtitle: 'Set exact pixel dimensions, fit an image inside a size limit, or scale it by percentage. Every mode saves a PNG.',
-        trustBullets: [
-          'JPG, PNG, WebP, AVIF, GIF, TIFF, HEIC, BMP, or TGA — one image up to 16 MiB and 12.5 megapixels',
-          'Fit, Exact, or Percentage (1%–400%) sizing modes',
-          'PNG download with transparency kept and metadata removed',
-        ],
         comparison: {
           title: 'Which sizing mode matches the size you were given?',
           columns: ['Mode', 'Result for a 120 × 80 px image', 'Use it when'],
@@ -31,12 +26,6 @@ export default defineTool({
             ['Percentage of original', '50% gives 60 × 40 px; 200% gives 240 × 160 px. Width and Height fields do not apply.', 'You want a smaller or larger copy based on the original size.'],
             ['Fill-and-crop (cover)', 'For a square that fills every pixel, crop to a square first and then set the final size.', 'You can trim edges to change the shape.'],
           ],
-        },
-        example: {
-          title: 'Fit a 120 × 80 px image inside 60 × 60 px',
-          input: 'scene.png — 120 × 80 px\nResize method: Fit within dimensions\nWidth (px): 60\nHeight (px): 60',
-          output: 'scene-resize.png — 60 × 40 px, PNG\nProportions: 3:2 before and after\nCropped or padded: neither',
-          note: 'The width reaches its 60 px limit first. The height scales by the same amount to 40 px.',
         },
         features: [
           {

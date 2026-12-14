@@ -10,96 +10,9 @@ interface Props {
 }
 
 const { marketing } = Astro.props;
-
-// Measured with the Node probe (.scratch/fill-pdf-form-probe/probe.mjs, pdf-lib):
-// a synthetic 1-page AcroForm PDF was created blank, filled with the same
-// setText/check/select calls the workspace applies on save, saved with a plain
-// pdf.save() to <stem>-filled.pdf, then reloaded and read back. Sizes below are
-// that probe's exact byte counts for this tiny file, not a typical form.
-const exampleInput = '/examples/fill-pdf-form/minimal-form.pdf';
-const exampleOutput = '/examples/fill-pdf-form/minimal-form-filled.pdf';
 ---
 
-<ToolLandingGuide
-  {marketing}
-  sections={[
-    { id: 'worked-example', label: 'Worked example' },
-    { id: 'field-types', label: 'Field types' },
-    { id: 'fill-steps', label: 'Steps' },
-    { id: 'file-requirements', label: 'File requirements' },
-    { id: 'keep-editable', label: 'Editable copy' },
-    { id: 'if-it-fails', label: 'If it fails' },
-  ]}
->
-  <section class="fp-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">Type “Maya Patel” into <code>fullname</code>, read “Maya Patel” back</h2>
-    <p class="fp-lede">
-      The example is a synthetic one-page PDF with four real AcroForm fields, created blank so you can replay it.
-      It was filled with the same calls this tool makes when you press <strong>Save filled PDF</strong> —
-      <code>setText</code> for text, <code>check</code> for the checkbox, <code>select</code> for the choice
-      fields — then saved as <code>minimal-form-filled.pdf</code> and reloaded. Every value below was read back
-      from that reloaded file, not copied from the typing step.
-    </p>
-
-    <div class="fp-scroll">
-      <table class="fp-table">
-        <caption>Probe result: what was set in each field, and what the reloaded download contains</caption>
-        <thead>
-          <tr>
-            <th scope="col">PDF field name</th>
-            <th scope="col">Panel control</th>
-            <th scope="col">Set in the probe</th>
-            <th scope="col">Read back after reload</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <th scope="row"><code>fullname</code></th>
-            <td data-label="Panel control">Text box labelled “Fullname”</td>
-            <td data-label="Set in the probe">“Maya Patel”</td>
-            <td data-label="Read back after reload"><code>getTextField('fullname').getText()</code> → “Maya Patel”</td>
-          </tr>
-          <tr>
-            <th scope="row"><code>subscribe</code></th>
-            <td data-label="Panel control">Checkbox</td>
-            <td data-label="Set in the probe">Ticked</td>
-            <td data-label="Read back after reload"><code>isChecked()</code> → true</td>
-          </tr>
-          <tr>
-            <th scope="row"><code>office</code></th>
-            <td data-label="Panel control">Single-choice list (North, South)</td>
-            <td data-label="Set in the probe">“South”</td>
-            <td data-label="Read back after reload"><code>getSelected()</code> → [“South”]</td>
-          </tr>
-          <tr>
-            <th scope="row"><code>plan</code> radio group</th>
-            <td data-label="Panel control">List presented as a select (Basic, Pro)</td>
-            <td data-label="Set in the probe">“Pro”</td>
-            <td data-label="Read back after reload"><code>getSelected()</code> → “Pro”</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <ul class="fp-facts">
-      <li>
-        <strong>Blank input:</strong> <code>minimal-form.pdf</code> — 5,769 bytes, one 612 × 792 pt page, the four
-        fields above all empty. <a class="fp-download" href={exampleInput} download>Download the blank example PDF</a>
-      </li>
-      <li>
-        <strong>Filled output:</strong> <code>minimal-form-filled.pdf</code> — 6,556 bytes. Reloading it still shows
-        all 4 fields and its AcroForm dictionary, so the answers live in editable fields rather than being drawn
-        into the page. <a class="fp-download" href={exampleOutput} download>Download the filled example PDF</a>
-      </li>
-      <li>
-        <strong>Replay it:</strong> drop the blank file into <strong>Choose PDF</strong> above, type
-        “Maya Patel” beside the preview, press <strong>Save filled PDF</strong>, and download
-        <code>minimal-form-filled.pdf</code>. Your file will differ in bytes from the probe output; the field
-        values are what to compare.
-      </li>
-    </ul>
-    <a class="back-to-tool" href="#tool-start">Back to tool</a>
-  </section>
+<ToolLandingGuide {marketing}>
 
   <section class="fp-section" aria-labelledby="field-types">
     <h2 id="field-types" tabindex="-1">Text, checkbox, single-choice and radio fields get controls. The rest are named as skipped.</h2>
@@ -142,22 +55,10 @@ const exampleOutput = '/examples/fill-pdf-form/minimal-form-filled.pdf';
     </div>
 
     <h3>Labels keep the raw field name in sight</h3>
-    <p>
-      A panel label prefers the field’s alternate (tooltip) name when the form provides one. Otherwise the
-      internal name is humanised for reading — underscores and capitals become spaces, so
-      <code>applicant_name</code> reads as “Applicant name” — and the raw name stays visible underneath as
-      <code>PDF field: applicant_name</code>. For the example above, <code>fullname</code> reads as “Fullname”
-      with <code>PDF field: fullname</code> below it, so panel and page can be matched without guessing.
-    </p>
+    <p>Check the field label and the original PDF field name underneath it. The name helps distinguish fields with similar labels.</p>
 
     <h3>Skipped fields are listed, not silently dropped</h3>
-    <p>
-      Read-only fields, fields with no visible widget, later duplicates of a field name, multi-select dropdowns,
-      and any field type outside the four handled above get no control. After a file loads, one line summarises
-      them — for example, “1 unsupported field was skipped and left unchanged: picks (unsupported control type)” —
-      and skipped fields keep their original values in the download. A form can carry at most 200 supported
-      fields; beyond that the file is refused rather than partly filled.
-    </p>
+    <p>Read-only fields, invisible controls and unsupported field types are skipped. Review the notice after loading the file and check any skipped fields in your PDF reader.</p>
   </section>
 
   <section class="fp-section" aria-labelledby="fill-steps">
@@ -221,14 +122,7 @@ const exampleOutput = '/examples/fill-pdf-form/minimal-form-filled.pdf';
 
   <section class="fp-section" aria-labelledby="keep-editable">
     <h2 id="keep-editable" tabindex="-1">The download stays editable — answers are not flattened into the page</h2>
-    <p>
-      On save, each panel control applies its value to its field and the document is saved as-is. There is no
-      flatten step in this tool: the probe download above still contained all 4 fields after reloading, with
-      “Maya Patel”, the tick, “South” and “Pro” stored in them. Anyone opening the copy can change or clear those
-      values again, which suits a form that still needs corrections — and means the file is the wrong artefact if
-      a recipient must be prevented from editing answers. Keep your blank original as well, so a fresh copy is
-      always available to fill from scratch.
-    </p>
+    <p>The saved copy keeps the form fields editable. To make their contents permanent, save a copy first and then flatten it.</p>
     <p>
       Because values travel inside the fields, open the downloaded <code>-filled.pdf</code> in your PDF reader and
       check that each field shows the intended value before sending it.
@@ -294,28 +188,6 @@ const exampleOutput = '/examples/fill-pdf-form/minimal-form-filled.pdf';
   .fp-section a:hover, .fp-section a:focus-visible { text-decoration-thickness: 2px; }
   .fp-section code { font-size: 0.92em; overflow-wrap: anywhere; }
 
-  .fp-scroll { min-inline-size: 0; }
-  .fp-table { inline-size: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  .fp-table caption { text-align: start; font-weight: 600; color: var(--deep-blue, #051c2c); padding-block-end: 10px; }
-  .fp-table :is(th, td) { text-align: start; vertical-align: top; padding: 12px 14px; border-block-end: 1px solid var(--line, #e6e6e6); }
-  .fp-table thead th { background: var(--hover, #f1f3fd); color: var(--deep-blue, #051c2c); }
-  .fp-table tbody th { color: var(--deep-blue, #051c2c); font-weight: 650; }
-
-  .fp-facts { display: grid; gap: 12px; margin: 0; padding-inline-start: 1.25rem; max-inline-size: 74ch; }
-  .fp-facts li::marker { color: var(--primary-pressed, #1c44dc); }
-  .fp-download {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-    margin-inline-start: 4px;
-    padding: 8px 12px;
-    border: 1px solid var(--line-strong, #d0d0d0);
-    background: var(--canvas-soft, #f7f7f7);
-    font-weight: 600;
-    text-decoration: none;
-  }
-  .fp-download:hover, .fp-download:focus-visible { border-color: var(--primary, #2251ff); }
-
   .fp-cards { display: grid; gap: 16px; min-inline-size: 0; }
   .fp-card {
     display: grid;
@@ -379,25 +251,6 @@ const exampleOutput = '/examples/fill-pdf-form/minimal-form-filled.pdf';
   }
   .fp-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
   .fp-rows dd { margin: 0; max-inline-size: 76ch; }
-
-  @media (max-width: 640px) {
-    .fp-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-    .fp-table, .fp-table tbody, .fp-table tr, .fp-table td { display: block; inline-size: 100%; }
-    .fp-table tr { padding-block: 8px; border-block-end: 2px solid var(--line-strong, #d0d0d0); }
-    .fp-table tbody th { border-block-end: 0; padding-block-end: 4px; }
-    .fp-table td { border-block-end: 0; padding-block: 6px 10px; }
-    .fp-table td::before {
-      content: attr(data-label);
-      display: block;
-      font-size: 0.75rem;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--primary-pressed, #1c44dc);
-      margin-block-end: 2px;
-    }
-    .fp-download { margin-inline-start: 0; }
-  }
   @media (min-width: 641px) {
     .fp-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
     .fp-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }

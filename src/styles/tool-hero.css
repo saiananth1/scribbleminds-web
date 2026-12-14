@@ -9,17 +9,18 @@
   align-content: center;
   gap: 12px;
   min-inline-size: 0;
-  min-block-size: 232px;
-  padding: 32px 16px;
-  background-color: color-mix(in srgb, var(--hover) 68%, var(--canvas));
-  border: 1px dashed var(--control);
+  min-block-size: 260px;
+  padding: 36px 16px;
+  background-color: #f5f8ff;
+  border: 1.5px dashed #7898e4;
   color: var(--deep-blue);
   text-align: center;
   transition: background-color var(--ease), border-color var(--ease);
 }
 
 /* Keep the working area clear, with a faint dot grid near the edges. */
-.tool-hero-drop::before {
+.tool-hero-drop::before,
+.wb-shell[data-wb-stage="landing"][data-wb-hero="file"] .wb-input-panel::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -27,7 +28,7 @@
   pointer-events: none;
   background: radial-gradient(var(--primary) 1px, transparent 1px) center / 20px 20px;
   mask-image: linear-gradient(to right, black, transparent 38% 62%, black);
-  opacity: 0.15;
+  opacity: 0.18;
 }
 
 .tool-hero-drop:focus-within { border-color: var(--primary); }
@@ -41,28 +42,15 @@
 .hero-drop-icon {
   display: grid;
   place-items: center;
-  position: relative;
-  inline-size: 48px;
-  block-size: 60px;
+  margin-block-end: 4px;
   color: var(--primary);
-  border: 1px solid currentColor;
-  background: var(--canvas);
-  margin-block: 4px 12px;
   pointer-events: none;
 }
-
-.hero-drop-icon::before,
-.hero-drop-icon::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 6px 3px 0;
-  border: 1px solid color-mix(in srgb, var(--primary) 55%, var(--canvas));
-  background: var(--primary-tint);
-  transform: translateX(-16px) rotate(-15deg);
+.hero-drop-icon > svg { inline-size: 128px; block-size: 84px; }
+@media (prefers-reduced-motion: no-preference) {
+  .hero-drop-icon { transition: transform var(--ease); }
+  :is(.tool-hero-drop[data-over], .wb-input-panel.is-dragging) .hero-drop-icon { transform: translateY(-4px); }
 }
-.hero-drop-icon::after { transform: translateX(16px) rotate(15deg); }
-.hero-drop-icon > svg { inline-size: 32px; block-size: 32px; }
 
 .tool-hero-drop :is(.pick-actions, .pdf-actions) {
   display: flex;
@@ -107,13 +95,13 @@
   line-height: 1.5;
   color: var(--muted);
   text-align: center;
-  text-wrap: pretty;
+  text-wrap: balance;
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
 
 @media (min-width: 768px) {
-  .tool-hero-drop { min-block-size: 280px; padding: 40px 24px; }
+  .tool-hero-drop { min-block-size: 320px; padding: 48px 24px; }
   .tool-hero-drop :is(.hero-choose, .hero-secondary) { min-block-size: 56px; padding-inline: 32px; }
 }
 

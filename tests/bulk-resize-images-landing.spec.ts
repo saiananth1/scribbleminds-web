@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -6,7 +7,7 @@ import sharp from 'sharp';
 // Published worked example (probe-generated): three mixed-shape inputs and their Fit 60x60 outputs.
 // wide-landscape 240x120 -> 60x30, tall-portrait 80x160 -> 30x60, square-alpha 120x120 -> 60x60.
 // Browser (Magick Lanczos) downloads are asserted by dimensions/names/pixels, not probe byte counts.
-const example = (name: string) => fileURLToPath(new URL(`../public/examples/bulk-resize-images/${name}`, import.meta.url));
+const example = (name: string) => fileURLToPath(new URL(`./fixtures/examples/bulk-resize-images/${name}`, import.meta.url));
 const wideInput = example('wide-landscape.png');
 const tallInput = example('tall-portrait.png');
 const squareInput = example('square-alpha.png');
@@ -31,7 +32,7 @@ async function downloadResult(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('bulk-resize landing shows the mixed-shape worked example, Fit/Exact rules, limits and recovery, with aligned FAQs and 320px layout', async ({ page }) => {
+test('bulk-resize-images landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   const uploads: string[] = [];
   page.on('request', (request) => {
     const url = new URL(request.url());
@@ -41,33 +42,17 @@ test('bulk-resize landing shows the mixed-shape worked example, Fit/Exact rules,
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/image-tools/bulk-resize-images/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/bulk-resize-images\/$/);
   await expect(page.getByRole('heading', { name: /Bulk resize images/i, level: 1 })).toBeVisible();
 
-  for (const id of ['worked-example', 'fit-vs-exact', 'bulk-steps', 'limits-downloads', 'one-file-fails']) {
+  for (const id of ['fit-vs-exact', 'bulk-steps', 'limits-downloads', 'one-file-fails']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.locator(`.tool-section-links a[href="#${id}"]`)).toBeVisible();
   }
   await expect(page.locator('.tool-guide-return')).toBeVisible();
 
-  // Input -> Fit output pairs, in batch order, with the hand-checkable dimensions.
-  const batch = page.locator('.br-batch');
-  await expect(batch.locator('img')).toHaveCount(6);
-  const srcs = await batch.locator('img').evaluateAll((imgs) => imgs.map((img) => img.getAttribute('src')));
-  expect(srcs).toEqual([
-    '/examples/bulk-resize-images/wide-landscape.png',
-    '/examples/bulk-resize-images/wide-landscape-resize.png',
-    '/examples/bulk-resize-images/tall-portrait.png',
-    '/examples/bulk-resize-images/tall-portrait-resize.png',
-    '/examples/bulk-resize-images/square-alpha.png',
-    '/examples/bulk-resize-images/square-alpha-resize.png',
-  ]);
-  await expect(batch).toContainText('60 × 30 px');
-  await expect(batch).toContainText('30 × 60 px');
-  await expect(batch).toContainText('60 × 60 px');
-
-  // The published probe files really have those dimensions (and probe byte counts).
+  // The private probe files really have those dimensions (and probe byte counts).
   const published: Array<[string, number, number, number]> = [
     ['wide-landscape.png', 240, 120, 999],
     ['wide-landscape-resize.png', 60, 30, 332],
@@ -85,32 +70,12 @@ test('bulk-resize landing shows the mixed-shape worked example, Fit/Exact rules,
   expect(await pixel(squareFit, 5, 30)).toEqual([0, 0, 0, 0]);
   expect(await pixel(squareFit, 54, 30)).toEqual([128, 64, 192, 255]);
 
-  // Worked-example table: Fit differs per shape, Exact forces 60x60, Percentage keeps sizes different.
-  const table = page.locator('.br-table').first();
-  await expect(table).toContainText('wide-landscape.png');
-  await expect(table).toContainText('240 × 120 px');
-  await expect(table).toContainText('60 × 30 px');
-  await expect(table).toContainText('120 × 60 px');
-  await expect(table).toContainText('tall-portrait.png');
-  await expect(table).toContainText('80 × 160 px');
-  await expect(table).toContainText('30 × 60 px');
-  await expect(table).toContainText('40 × 80 px');
-  await expect(table).toContainText('square-alpha.png');
-  await expect(table).toContainText('120 × 120 px');
-  await expect(page.locator('a[href="/examples/bulk-resize-images/wide-landscape.png"]')).toBeVisible();
-  await expect(page.locator('a[href="/examples/bulk-resize-images/tall-portrait.png"]')).toBeVisible();
-  await expect(page.locator('a[href="/examples/bulk-resize-images/square-alpha.png"]')).toBeVisible();
-  for (const href of await page.locator('.br-downloads a').evaluateAll((links) => links.map((link) => link.getAttribute('href')))) {
-    const box = await page.locator(`a[href="${href}"]`).boundingBox();
-    expect(box?.height).toBeGreaterThanOrEqual(44);
-  }
-
   // Fit vs Exact, steps quoting real controls, limits, and the no-ZIP rule.
   const comparison = page.locator('section[aria-labelledby="fit-vs-exact"]');
-  await expect(comparison).toContainText('Exact dimensions');
-  await expect(comparison).toContainText('stretched taller');
-  await expect(comparison).toContainText('Percentage of original');
-  await expect(comparison).toContainText('same percentage, different sizes');
+  await expect(comparison).toContainText('Exact forces both dimensions');
+  await expect(comparison).toContainText('stretch a mixed batch');
+  await expect(comparison).toContainText('Percentage changes each image relative to its own size');
+  await expect(comparison).toContainText('Fit to keep every image in proportion');
   const steps = page.locator('.br-steps');
   await expect(steps).toContainText('Choose images');
   await expect(steps).toContainText('Resize method');
@@ -145,7 +110,7 @@ test('bulk-resize landing shows the mixed-shape worked example, Fit/Exact rules,
   expect(uploads).toEqual([]);
 });
 
-test('bulk-resize worked example replays through the real controls: Fit 60x60 gives 60x30, 30x60 and 60x60 as separate PNGs', async ({ page }) => {
+test('bulk-resize test fixture runs through the real controls: Fit 60x60 gives 60x30, 30x60 and 60x60 as separate PNGs', async ({ page }) => {
   test.setTimeout(90_000);
   await page.goto('/image-tools/bulk-resize-images/');
   await page.locator('input[type=file]').setInputFiles([wideInput, tallInput, squareInput]);
@@ -214,8 +179,7 @@ test('bulk-resize landing reflows at tablet and desktop widths without horizonta
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/bulk-resize-images/');
-    await expect(page.locator('.br-batch')).toBeVisible();
-    await expect(page.locator('.br-table').first()).toBeVisible();
+    await expectPublicGuide(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

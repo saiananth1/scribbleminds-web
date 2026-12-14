@@ -1,3 +1,4 @@
+import { runFixture } from './workbench-fixtures';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -24,10 +25,7 @@ test('JSON Formatter renders search metadata, FAQ data, and a reproducible examp
 
   const heading = page.getByRole('heading', { level: 1, name: 'JSON Formatter & Validator' });
   await expect(heading).toBeVisible();
-  await expect(page.locator('.tool-marketing-stack .trust-list > li')).toHaveCount(3);
-  await expect(page.locator('.tool-example')).toBeVisible();
-  await expect(page.locator('.tool-example pre').nth(0)).toContainText('"site":"Scribbleminds"');
-  await expect(page.locator('.tool-example pre').nth(1)).toContainText('"categories": [');
+  await expect(page.locator('.trust-list')).toHaveCount(0);
 
   const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
   const [tool, faq] = jsonLd['@graph'];
@@ -53,13 +51,13 @@ test('json-formatter formats, sorts keys, minifies, imports files, reports synta
   await page.goto('/developer-tools/json-formatter/');
   const uploads = trackExternalOrUploadRequests(page);
 
-  await page.getByRole('button', { name: 'Try sample' }).click();
+  await runFixture(page);
   const outputPre = page.locator('[data-wb-output] pre');
   await expect(outputPre).toContainText('"site": "Scribbleminds"');
 
   // Reproduces the worked example when Sort object keys A–Z is enabled
   await page.getByRole('checkbox', { name: 'Sort object keys A–Z' }).check();
-  const expectedSorted = (await page.locator('.tool-example pre').nth(1).textContent())!.trim();
+  const expectedSorted = JSON.stringify({ categories: ['pdf', 'image', 'developer'], offline: true, site: 'Scribbleminds' }, null, 2);
   await expect(outputPre).toHaveText(expectedSorted);
   await expect(page.locator('[data-wb-meta]')).toHaveText('Valid JSON (111 chars).');
 
@@ -116,21 +114,23 @@ test('sorting preserves literal property names and serializes array-index keys i
 test('json-formatter landing guide matches focusable headings, FAQ, and worked example', async ({ page }) => {
   await page.goto('/developer-tools/json-formatter/');
 
-  for (const id of ['worked-example', 'repair-invalid-json', 'formatting-vs-data', 'modes-and-limits', 'faq-title']) {
+  for (const id of ['formatting-vs-data', 'modes-and-limits', 'faq-title']) {
     const heading = page.locator(`#${id}`);
     await expect(heading, id).toHaveCount(1);
     await expect(heading).toHaveAttribute('tabindex', '-1');
   }
-  const nav = page.getByRole('navigation', { name: 'On this tool page' });
-  for (const label of ['Worked example', 'Repair invalid JSON', 'Formatting vs. data', 'Modes and limits', 'FAQs']) {
-    await expect(nav.getByRole('link', { name: label })).toBeVisible();
-  }
+  await expect(page.locator('.tool-section-links')).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'On this tool page' })).toHaveCount(0);
 
-  // Worked example on the page is the result the tool itself produces.
-  const exampleInput = (await page.locator('.tool-example pre').nth(0).textContent())!.trim();
-  const exampleOutput = (await page.locator('.tool-example pre').nth(1).textContent())!.trim();
-  expect(exampleInput).toBe('{"site":"Scribbleminds","offline":true,"categories":["pdf","image","developer"]}');
+  // FAQ parity is covered by the metadata test above; the guide renders the same items.
+  await expect(page.locator('.faq-item')).toHaveCount(4);
+
+  await expect(page.locator('.tool-example')).toHaveCount(0);
+  const exampleInput = '{"site":"Scribbleminds","offline":true,"categories":["pdf","image","developer"]}';
+  const exampleOutput = JSON.stringify({ categories: ['pdf', 'image', 'developer'], offline: true, site: 'Scribbleminds' }, null, 2);
   await page.getByLabel('JSON input').fill(exampleInput);
+  await page.getByRole('button', { name: 'Format JSON' }).click();
+  await expect(page.locator('body')).toHaveClass(/tool-workspace-active/);
   await page.getByLabel('Indentation').selectOption('2');
   await page.getByRole('checkbox', { name: 'Sort object keys A–Z' }).check();
   await page.getByRole('button', { name: 'Format JSON' }).click();
@@ -145,9 +145,6 @@ test('json-formatter landing guide matches focusable headings, FAQ, and worked e
   await page.getByLabel('JSON input').fill('{"site":"Scribbleminds","offline":true}');
   await page.getByRole('button', { name: 'Format JSON' }).click();
   await expect(page.locator('[data-wb-output] pre')).toHaveText('{\n  "site": "Scribbleminds",\n  "offline": true\n}');
-
-  // FAQ parity is covered by the metadata test above; the guide renders the same items.
-  await expect(page.locator('.faq-item')).toHaveCount(4);
 });
 
 test('json-formatter edge cases: duplicate keys keep last, big integers round, arrays keep order', async ({ page }) => {
@@ -155,6 +152,7 @@ test('json-formatter edge cases: duplicate keys keep last, big integers round, a
   const output = page.locator('[data-wb-output] pre');
 
   await page.getByLabel('JSON input').fill('{"plan":"free","plan":"pro"}');
+  await page.getByRole('button', { name: 'Format JSON' }).click();
   await page.getByLabel('Indentation').selectOption('0');
   await expect(output).toHaveText('{"plan":"pro"}');
 
@@ -171,7 +169,7 @@ test('json-formatter landing has no horizontal overflow at 320px or desktop widt
   for (const width of [320, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/developer-tools/json-formatter/');
-    await expect(page.locator('#worked-example')).toBeVisible();
+    await expect(page.locator('#formatting-vs-data')).toBeVisible();
     await expect(page.locator('#modes-and-limits')).toBeVisible();
     const overflow = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
@@ -188,14 +186,14 @@ test('json-formatter supports keyboard operation and 320px reflow without overfl
   expect(noOverflow).toBe(true);
 
   if (!isMobile) {
-    const sampleBtn = page.getByRole('button', { name: 'Try sample' });
-    await sampleBtn.focus();
-    await page.keyboard.press('Enter');
-    await expect(page.locator('[data-wb-output] pre')).toContainText('"site": "Scribbleminds"');
-
     const secondFaqSummary = page.locator('.faq-item').nth(1).locator('summary');
     await secondFaqSummary.focus();
     await page.keyboard.press('Enter');
     await expect(page.locator('.faq-item').nth(1)).toHaveAttribute('open', '');
+
+    await page.getByLabel('JSON input').fill('{"site":"Scribbleminds"}');
+    await page.locator('[data-wb-run]').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[data-wb-output] pre')).toContainText('"site": "Scribbleminds"');
   }
 });

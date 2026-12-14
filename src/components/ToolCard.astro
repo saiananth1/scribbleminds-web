@@ -1,49 +1,82 @@
 ---
 import Icon from './Icon.astro';
 import ToolGlyph from './ToolGlyph.astro';
-import { defaultLocale, messages, type Locale } from '../i18n';
+import { defaultLocale, type Locale } from '../i18n';
 import { toolPath } from '../tools/catalog';
+import { featuredTools } from '../tools/featured';
 import type { ToolDefinition } from '../tools/types';
 
 interface Props {
   tool: ToolDefinition;
   locale?: Locale;
-  showCategory?: boolean;
+  saveable?: boolean;
 }
-const { tool, locale = defaultLocale, showCategory = true } = Astro.props;
-const text = messages(locale);
+const { tool, locale = defaultLocale, saveable = false } = Astro.props;
 const copy = tool.copy[locale];
 ---
-<article class="tool-card">
-  <ToolGlyph slug={tool.slug} size={40} className="file-icon" loading="lazy" />
-  <div>
-    {showCategory && <p class="tool-category">{text.categories[tool.category].title}</p>}
+<article class="tool-card" data-slug={tool.slug}>
+  <ToolGlyph slug={tool.slug} size={46} className="file-icon" loading="lazy" />
+  <div class="details">
     <h3><a href={toolPath(tool, locale)}>{copy.title}</a></h3>
+    <p class="description">{featuredTools[tool.slug] ?? copy.description}</p>
   </div>
-  <Icon name="arrow" size={20} />
-  <p class="description">{copy.description}</p>
+  {saveable ?
+    <button hidden type="button" data-save aria-pressed="false" aria-label={`Save ${copy.title}`}>
+      <Icon name="bookmark" size={20} />
+    </button> :
+    <span class="arrow"><Icon name="arrow" size={20} /></span>}
 </article>
 <style>
   .tool-card {
     position: relative;
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-content: start;
-    align-items: center;
-    gap: 12px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto 1fr;
+    gap: 14px;
     block-size: 100%;
-    padding: clamp(16px, 1.6vw, 24px);
+    padding: 20px;
     border: 1px solid var(--line);
+    border-radius: 14px;
     background: var(--canvas);
-    color: var(--primary);
-    transition: background-color var(--ease), border-color var(--ease);
+    transition: box-shadow var(--ease), border-color var(--ease);
   }
-  .tool-card:is(:hover, :focus-within) { border-color: var(--primary); background: var(--hover); }
-  .tool-card:active { background: var(--active); }
-  .tool-category { margin-block-end: 2px; font-size: 0.75rem; color: var(--muted); }
-  h3 { font-size: 1.125rem; font-weight: 500; line-height: 1.3; letter-spacing: -0.02em; }
+  .tool-card:is(:hover, :focus-within) { border-color: #92afff; box-shadow: 0 5px 16px #1f46a510; }
+  .details { grid-area: 2 / 1 / 3 / -1; }
+  h3 { font-size: 1.125rem; font-weight: 650; line-height: 1.3; letter-spacing: -0.03em; text-wrap: pretty; }
   h3 a { color: var(--deep-blue); text-decoration: none; }
-  h3 a:is(:hover, :focus-visible) { color: var(--primary-pressed); text-decoration: underline; }
+  h3 a:is(:hover, :focus-visible) { color: var(--primary-pressed); }
   h3 a::after { content: ''; position: absolute; inset: 0; }
-  .description { grid-column: 1 / -1; color: var(--text); font-size: 0.9375rem; text-wrap: pretty; }
+  .description {
+    margin-block-start: 6px;
+    color: var(--muted);
+    font-size: 0.90625rem;
+    line-height: 1.5;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  button, .arrow {
+    grid-area: 1 / 2;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin: -10px -10px 0 0;
+    color: #78859c;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+  }
+  button { position: relative; }
+  button:is(:hover, :focus-visible) { background: var(--hover); }
+  button:is(:hover, :focus-visible, [aria-pressed=true]), .tool-card:hover .arrow { color: var(--primary); }
+  button[aria-pressed=true] :global(svg) { fill: currentColor; }
+  @media(max-width: 559px) {
+    .tool-card { grid-template-columns: auto minmax(0,1fr) auto; grid-template-rows: auto; align-items: start; gap: 12px; padding: 16px; }
+    .details { grid-area: auto; }
+    button, .arrow { grid-area: auto; margin-inline-start: -10px; }
+    h3 { font-size: 1rem; }
+    .description { font-size: .875rem; margin-block-start: 4px; }
+  }
 </style>

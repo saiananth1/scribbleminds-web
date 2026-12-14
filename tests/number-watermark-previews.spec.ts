@@ -52,7 +52,7 @@ test('number placement grid, margin offset and live preview track settings', asy
   await expect(page.getByRole('radio', { name: /bottom c/i }).first()).toBeChecked();
 
   // Margin presets with Standard default.
-  await expect(page.getByLabel(/margin/i)).toHaveValue(/standard/i);
+  await expect(page.getByLabel('Margin', { exact: true })).toHaveValue(/standard/i);
 
   // First-page preview shows the pending numeral before running.
   const preview = page.locator('[data-number-preview]');
@@ -64,7 +64,7 @@ test('number placement grid, margin offset and live preview track settings', asy
   await expect(preview.first()).toContainText('1');
 
   // Start number flows into the preview overlay.
-  await page.getByLabel('First page number').fill('5');
+  await page.getByRole('spinbutton', { name: 'First page number' }).fill('5');
   await expect(preview.first()).toContainText('5');
 
   // Run stamps the chosen corner; geometry differs from the default bottom placement.
@@ -81,7 +81,7 @@ test('number margin presets visibly change the stamped offset', async ({ page })
   await page.goto('/pdf-tools/number-pdf-pages/');
   const yFor = async (margin: string) => {
     await pick(page, 'Choose PDF', [await sourcePdf('margins.pdf', ['Only page'])]);
-    await page.getByLabel(/margin/i).selectOption(margin);
+    await page.getByLabel('Margin', { exact: true }).selectOption(margin);
     await page.getByRole('button', { name: 'Add page numbers' }).click();
     const result = await download(page, page.getByRole('link', { name: /Download PDF/ }));
     const placed = await readPlaced(result.bytes);

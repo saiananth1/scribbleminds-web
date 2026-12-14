@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -14,8 +15,8 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // therefore asserts the landing, the published-example evidence chain, and the refusal paths that
 // stop before the engine loads (wrong type and oversize at pick time; the ZIP package check runs
 // before engine load in convertOfficeBytes).
-const exampleDocx = fileURLToPath(new URL('../public/examples/word-to-pdf/meeting.docx', import.meta.url));
-const examplePdf = fileURLToPath(new URL('../public/examples/word-to-pdf/meeting.pdf', import.meta.url));
+const exampleDocx = fileURLToPath(new URL('./fixtures/examples/word-to-pdf/meeting.docx', import.meta.url));
+const examplePdf = fileURLToPath(new URL('./fixtures/examples/word-to-pdf/meeting.pdf', import.meta.url));
 const fixtureDocx = fileURLToPath(new URL('./fixtures/office/meeting.docx', import.meta.url));
 const docxMime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
@@ -42,7 +43,7 @@ async function choose(page: Page, name: string, content: Buffer, mimeType: strin
   await (await picker).setFiles({ name, mimeType, buffer: content });
 }
 
-test('word-to-pdf landing shows the worked example, steps, preserved-vs-shifted table, requirements, privacy boundary and failures, with aligned FAQs and 320px layout', async ({ page }) => {
+test('word-to-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   const uploads: string[] = [];
   page.on('request', (request) => {
     if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
@@ -50,34 +51,16 @@ test('word-to-pdf landing shows the worked example, steps, preserved-vs-shifted 
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/pdf-tools/word-to-pdf/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/word-to-pdf\/$/);
   await expect(page.getByRole('heading', { name: 'Convert Word to PDF', level: 1 })).toBeVisible();
 
-  // Section shell: sticky jump nav, section headings focusable, back-to-tool links.
-  for (const id of ['worked-example', 'convert-steps', 'preserved-and-shifted', 'file-requirements', 'privacy-and-engine', 'if-it-fails']) {
+  // Section shell: section headings focusable, back-to-tool links.
+  for (const id of ['convert-steps', 'preserved-and-shifted', 'file-requirements', 'privacy-and-engine', 'if-it-fails']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.locator(`.tool-section-links a[href="#${id}"]`)).toBeVisible();
   }
   await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Worked example cards: the input DOCX contents and the PDF text that came out of them.
-  const example = page.locator('.wt-example-layout');
-  await expect(example).toContainText('meeting.docx');
-  await expect(example).toContainText('Scribbleminds Meeting Notes');
-  await expect(example).toContainText('Café summary line for the word conversion check.');
-  await expect(example).toContainText('Reyes, Amelia');
-  await expect(example).toContainText('Lisbon');
-  await expect(example).toContainText('Jonas');
-  await expect(example).toContainText('Oslo');
-  await expect(example).toContainText('Second page closing line.');
-  await expect(example).toContainText('meeting.pdf');
-  await expect(example).toContainText('36,868 bytes');
-  await expect(example).toContainText('13,638 bytes');
-  await expect(page.locator('a[href="/examples/word-to-pdf/meeting.docx"]').first()).toBeVisible();
-  await expect(page.locator('a[href="/examples/word-to-pdf/meeting.pdf"]').first()).toBeVisible();
-  const downloadBox = await page.locator('a[href="/examples/word-to-pdf/meeting.docx"]').first().boundingBox();
-  expect(downloadBox?.height).toBeGreaterThanOrEqual(44);
 
   // The published DOCX is byte-identical to the fixture the live office suite converts, and the
   // published PDF is a %PDF- file whose two pages extract exactly the example text.
@@ -101,28 +84,19 @@ test('word-to-pdf landing shows the worked example, steps, preserved-vs-shifted 
   await expect(steps).toContainText('243 MB');
   await expect(steps).toContainText('1.3 GB');
   await expect(steps).toContainText('Download PDF');
-
-  // Preserved-vs-shifted table: verified rows carry the example; caveats stay conditional.
-  const table = page.locator('.wt-table');
-  await expect(table).toContainText('Accented characters');
-  await expect(table).toContainText('Café');
-  await expect(table).toContainText('may not convert correctly because the built-in fonts do not cover them');
-  await expect(table).toContainText('Complex charts may render differently than in Word');
-  await expect(table).toContainText('Tracked-change markup may render differently than in Word');
-  await expect(table).toContainText('makes no claim');
-  await expect(page.locator('section[aria-labelledby="preserved-and-shifted"]')).toContainText('Compress PDF');
+  await expect(page.locator('section[aria-labelledby="preserved-and-shifted"]')).toContainText('ends of paragraphs');
 
   // Requirements carry the verified caps: .doc/.docx only, 1 file, 10 MB, same-stem output name.
   const requirements = page.locator('.wt-rows').first();
   await expect(requirements).toContainText('.doc, .docx · 1 file · 10 MB per file');
-  await expect(requirements).toContainText('meeting.pdf');
+  await expect(requirements).toContainText('replacing the Word extension with .pdf');
   await expect(requirements).toContainText('Password-protected documents are rejected');
 
   // Privacy boundary is stated as on-device conversion, with engine download as the only travel.
   const privacy = page.locator('section[aria-labelledby="privacy-and-engine"]');
   await expect(privacy).toContainText('never uploaded');
   await expect(privacy).toContainText('processes files on your device');
-  await expect(privacy).toContainText('/api/');
+  await expect(privacy).toContainText('Share privately');
 
   // Failure messages are quoted verbatim from the tool definition.
   const failures = page.locator('section[aria-labelledby="if-it-fails"]');
@@ -180,8 +154,7 @@ test('word-to-pdf landing reflows at tablet and desktop widths without horizonta
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/word-to-pdf/');
-    await expect(page.locator('.wt-example-layout')).toBeVisible();
-    await expect(page.locator('.wt-table')).toBeVisible();
+    await expectPublicGuide(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

@@ -39,7 +39,7 @@ async function readTexts(bytes: Buffer) {
   }
 }
 
-test('merge landing shows the packet order example, limits lookup, and fix-first steps', async ({ page }) => {
+test('merge landing shows ordering instructions, limits lookup, and fix-first steps', async ({ page }) => {
   await page.goto('/pdf-tools/merge-pdf/');
   await expect(page).toHaveTitle('Merge PDFs in the Order You Choose | Scribbleminds');
   await expect(page.getByRole('heading', { name: 'Merge PDFs', level: 1 })).toBeVisible();
@@ -48,25 +48,15 @@ test('merge landing shows the packet order example, limits lookup, and fix-first
   await expect(stack).toBeVisible();
 
   // Every declared guide section has a matching unique h2 target.
-  for (const id of ['packet-order-title', 'merge-order-title', 'merge-limits-title', 'fix-file-first-title', 'faq-title']) {
+  for (const id of ['merge-order-title', 'merge-limits-title', 'fix-file-first-title', 'faq-title']) {
     const heading = page.locator(`#${id}`);
     await expect(heading, id).toHaveCount(1);
     await expect(heading).toHaveAttribute('tabindex', '-1');
   }
-  const nav = page.getByRole('navigation', { name: 'On this tool page' });
-  for (const label of ['Packet order example', 'Merge in order', 'PDF-only scope and limits', 'Fix a file before merging']) {
-    await expect(nav.getByRole('link', { name: label })).toBeVisible();
-  }
+  await expect(page.locator('.tool-section-links')).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'On this tool page' })).toHaveCount(0);
 
-  // Cover sheet + two-page report: move control, final order, exact download pages.
-  await expect(page.getByRole('heading', { name: 'Put the cover sheet first' })).toBeVisible();
-  await expect(page.getByText('Move cover.pdf up', { exact: false })).toBeVisible();
-  await expect(page.getByText('cover.pdf moved to position 1', { exact: false })).toBeVisible();
-  const pageOrder = page.locator('.page-order > li');
-  await expect(pageOrder).toHaveCount(3);
-  await expect(pageOrder.nth(0)).toContainText('Cover sheet — from cover.pdf');
-  await expect(pageOrder.nth(1)).toContainText('Report page 1 — from report.pdf');
-  await expect(pageOrder.nth(2)).toContainText('Report page 2 — from report.pdf');
+  await expect(page.locator('.tool-example, [href^="/examples/"], [src^="/examples/"]')).toHaveCount(0);
 
   // Step-by-step merge instructions with the real controls and output name.
   for (const text of ['Choose PDFs', 'Move up', 'Move down', 'Merge PDFs', 'Download PDF', 'merged.pdf']) {
@@ -79,9 +69,9 @@ test('merge landing shows the packet order example, limits lookup, and fix-first
     '20 MB',
     '2–12 PDFs',
     '50 MB',
-    '100 pages across all files',
+    '100 pages across the whole selection',
     '80 MB',
-    '2 files · 3 of 100 pages',
+    'Check the running total',
     'Choose a PDF no larger than 20 MB.',
     'The output exceeds 80 MB. Try fewer pages or smaller files.',
   ]) {
@@ -128,11 +118,9 @@ for (const width of [320, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/merge-pdf/');
 
-    await expect(page.locator('#packet-order-title')).toBeVisible();
-    await expect(page.locator('.file-stack > li')).toHaveCount(4);
-    await expect(page.locator('.page-order > li')).toHaveCount(3);
+    await expect(page.locator('#merge-order-title')).toBeVisible();
     await expect(page.locator('.merge-limit-list > div')).toHaveCount(5);
-    for (const id of ['packet-order-title', 'merge-order-title', 'merge-limits-title', 'fix-file-first-title']) {
+    for (const id of ['merge-order-title', 'merge-limits-title', 'fix-file-first-title']) {
       await expect(page.locator(`#${id}`)).toBeVisible();
     }
 

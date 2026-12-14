@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
@@ -7,8 +8,8 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // exhibit-input-numbered.pdf beside it is the probe output for the defaults
 // (Bottom center / Standard / start 1): 2,339 bytes, stamps "1"/"2"/"3"
 // at x = 302.664 pt, y = 24 pt. See .scratch/number-pdf-pages-probe/probe.mjs.
-const exampleInput = fileURLToPath(new URL('../public/examples/number-pdf-pages/exhibit-input.pdf', import.meta.url));
-const exampleOutput = fileURLToPath(new URL('../public/examples/number-pdf-pages/exhibit-input-numbered.pdf', import.meta.url));
+const exampleInput = fileURLToPath(new URL('./fixtures/examples/number-pdf-pages/exhibit-input.pdf', import.meta.url));
+const exampleOutput = fileURLToPath(new URL('./fixtures/examples/number-pdf-pages/exhibit-input-numbered.pdf', import.meta.url));
 
 async function pick(page: Page, filePath: string) {
   const [picker] = await Promise.all([
@@ -47,7 +48,7 @@ function stampOn(items: { text: string; x: number; y: number }[], text: string) 
   return stamp!;
 }
 
-test('number-pdf-pages landing shows the worked example, position table, start offset and recovery, with aligned FAQs and 320px layout', async ({ page }) => {
+test('number-pdf-pages landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   const uploads: string[] = [];
   page.on('request', (request) => {
     if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
@@ -55,42 +56,26 @@ test('number-pdf-pages landing shows the worked example, position table, start o
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/pdf-tools/number-pdf-pages/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/number-pdf-pages\/$/);
   await expect(page.getByRole('heading', { name: 'Number PDF Pages', level: 1 })).toBeVisible();
 
-  // Section shell: sticky jump nav, section headings focusable, back-to-tool links.
-  for (const id of ['worked-example', 'position-margin', 'start-number', 'number-steps', 'if-it-fails']) {
+  // Section shell: section headings focusable, back-to-tool links.
+  for (const id of ['position-margin', 'start-number', 'number-steps', 'if-it-fails']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.locator(`.tool-section-links a[href="#${id}"]`)).toBeVisible();
   }
   await expect(page.locator('.tool-guide-return')).toBeVisible();
 
-  // Schematic pages: three default stamps plus the offset pair.
-  await expect(page.locator('.np-page')).toHaveCount(5);
-  await expect(page.locator('section[aria-labelledby="worked-example"]')).toContainText('302.664');
-  await expect(page.locator('section[aria-labelledby="worked-example"]')).toContainText('6.672 pt');
-  await expect(page.locator('a[href="/examples/number-pdf-pages/exhibit-input.pdf"]')).toBeVisible();
-  await expect(page.locator('a[href="/examples/number-pdf-pages/exhibit-input-numbered.pdf"]')).toBeVisible();
-  await expect(page.locator('section[aria-labelledby="worked-example"]')).toContainText('1,536 bytes');
-  await expect(page.locator('section[aria-labelledby="worked-example"]')).toContainText('2,339 bytes');
-  await expect(page.locator('section[aria-labelledby="worked-example"]')).toContainText('Numbered 3 pages, 1–3.');
-
-  // Position table quotes the verified probe coordinates; margins quote the pt presets.
-  const table = page.locator('.np-table');
-  await expect(table).toContainText('Bottom center (default)');
-  await expect(table).toContainText('302.664');
-  await expect(table).toContainText('581.328');
+  await expect(page.locator('#position-margin').locator('..')).toContainText('Bottom center is selected by default');
   await expect(page.locator('section[aria-labelledby="position-margin"]')).toContainText('Close is 12 pt');
   await expect(page.locator('section[aria-labelledby="position-margin"]')).toContainText('Standard 24 pt');
   await expect(page.locator('section[aria-labelledby="position-margin"]')).toContainText('Generous 40 pt');
   await expect(page.locator('section[aria-labelledby="position-margin"]')).toContainText('no size, font or colour field');
 
   // Start offset: no skip switch, plain digits only, offset probe numbers.
-  await expect(page.locator('section[aria-labelledby="start-number"]')).toContainText('No skip-first-page switch');
-  await expect(page.locator('section[aria-labelledby="start-number"]')).toContainText('558.656');
-  await expect(page.locator('section[aria-labelledby="start-number"]')).toContainText('2,348 bytes');
-  await expect(page.locator('section[aria-labelledby="start-number"]')).toContainText('Numbered 3 pages, 10–12.');
+  await expect(page.locator('section[aria-labelledby="start-number"]')).toContainText('first page receives the chosen number');
+  await expect(page.locator('section[aria-labelledby="start-number"]')).toContainText('each following page increases by one');
 
   // Steps quote the real controls; recovery names the locked and limit messages.
   const steps = page.locator('.np-steps');
@@ -98,7 +83,7 @@ test('number-pdf-pages landing shows the worked example, position table, start o
   await expect(steps).toContainText('Where should numbers appear?');
   await expect(steps).toContainText('First page number');
   await expect(steps).toContainText('Add page numbers');
-  await expect(steps).toContainText('name-numbered.pdf');
+  await expect(steps).toContainText('Check the first and last numbers');
   await expect(page.locator('section[aria-labelledby="if-it-fails"]')).toContainText('This PDF is encrypted. Choose an unlocked copy and try again.');
   await expect(page.locator('section[aria-labelledby="if-it-fails"]')).toContainText('The output exceeds 80 MB.');
   await expect(page.locator('section[aria-labelledby="if-it-fails"] a[href="/pdf-tools/unlock-pdf/"]')).toBeVisible();
@@ -119,7 +104,7 @@ test('number-pdf-pages landing shows the worked example, position table, start o
   expect(uploads).toEqual([]);
 });
 
-test('published example files match the probe: input has no stamps, output carries 1-3 at the probed position', async () => {
+test('private fixture files match the probe: input has no stamps, output carries 1-3 at the probed position', async () => {
   const inputBytes = await readFile(exampleInput);
   const outputBytes = await readFile(exampleOutput);
   expect(inputBytes.length).toBe(1536);
@@ -144,7 +129,7 @@ test('published example files match the probe: input has no stamps, output carri
   });
 });
 
-test('worked example replays through the real controls: defaults stamp 1-3, offset start stamps 10-12 at bottom right', async ({ page }) => {
+test('test fixture runs through the real controls: defaults stamp 1-3, offset start stamps 10-12 at bottom right', async ({ page }) => {
   test.setTimeout(90_000);
   await page.goto('/pdf-tools/number-pdf-pages/');
   await pick(page, exampleInput);
@@ -203,8 +188,8 @@ test('number-pdf-pages landing reflows at tablet and desktop widths without hori
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/number-pdf-pages/');
-    await expect(page.locator('.np-page').first()).toBeVisible();
-    await expect(page.locator('.np-table')).toBeVisible();
+    await expectPublicGuide(page);
+    await expect(page.locator('#position-margin')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

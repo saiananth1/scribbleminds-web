@@ -12,115 +12,9 @@ interface Props {
 const { marketing, locale } = Astro.props;
 const unlockHref = localizedPath('/pdf-tools/unlock-pdf/', locale);
 const extractHref = localizedPath('/pdf-tools/extract-pdf-pages/', locale);
-const inputExample = '/examples/delete-pdf-pages/five-pages.pdf';
-const outputExample = '/examples/delete-pdf-pages/five-pages-pages-deleted.pdf';
-
-// Measured with .scratch/delete-pdf-pages-probe/probe.mjs: a synthetic 5-page
-// PDF (distinct text P1..P5 per page) edited with the same pdf-lib copyPages
-// step as src/tools/pdf/edit-pdf.ts (kept pages copied into a fresh document),
-// then re-read with pdfjs-dist. Probe re-runs were byte-identical.
-const measured = {
-  inputBytes: '1,983',
-  outputBytes: '1,460',
-  savedBytes: '523',
-  savedPercent: '26.4',
-};
-
-const beforePages = [
-  { label: 'P1', note: 'Kept — left unchecked', deleted: false },
-  { label: 'P2', note: 'Deleted — checked', deleted: true },
-  { label: 'P3', note: 'Kept — left unchecked', deleted: false },
-  { label: 'P4', note: 'Deleted — checked', deleted: true },
-  { label: 'P5', note: 'Kept — left unchecked', deleted: false },
-];
-const afterPages = [
-  { label: 'P1', note: 'Now page 1' },
-  { label: 'P3', note: 'Now page 2' },
-  { label: 'P5', note: 'Now page 3' },
-];
 ---
 
-<ToolLandingGuide
-  {marketing}
-  sections={[
-    { id: 'worked-example', label: 'Worked example' },
-    { id: 'delete-steps', label: 'Steps' },
-    { id: 'file-requirements', label: 'File requirements' },
-    { id: 'bookmarks-links', label: 'Bookmarks & links' },
-    { id: 'if-it-fails', label: 'If it fails' },
-  ]}
->
-  <section class="dp-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">Checked means delete. Unchecked pages are the ones kept.</h2>
-    <p class="dp-lede">
-      This is the opposite of Extract PDF Pages, so read the checkbox the right way round before you run it:
-      <strong>a checked page is removed, an unchecked page is copied into the download</strong>. Leave at least
-      one page unchecked, or the tool stops — see the exact messages under <a href="#if-it-fails">If it fails</a>.
-    </p>
-
-    <figure class="dp-example-figure">
-      <div class="dp-example-layout">
-        <div class="dp-page-group">
-          <span class="dp-group-tag">Before — <code>five-pages.pdf</code>, 5 pages, {measured.inputBytes} bytes</span>
-          <ul class="dp-pages" aria-label="The five pages of the example file before deletion">
-            {beforePages.map((page) => (
-              <li class:list={['dp-page', { deleted: page.deleted }]}>
-                <span class:list={['dp-page-state', { deleted: page.deleted }]}>{page.deleted ? 'Checked' : 'Unchecked'}</span>
-                <span class="dp-page-label">{page.label}</span>
-                <span class="dp-page-note">{page.note}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <span class="dp-arrow" aria-hidden="true">→</span>
-
-        <div class="dp-page-group">
-          <span class="dp-group-tag">After — <code>five-pages-pages-deleted.pdf</code>, 3 pages, {measured.outputBytes} bytes</span>
-          <ul class="dp-pages" aria-label="The three pages kept in the downloaded file, in their original order">
-            {afterPages.map((page) => (
-              <li class="dp-page kept">
-                <span class="dp-page-state">Kept</span>
-                <span class="dp-page-label">{page.label}</span>
-                <span class="dp-page-note">{page.note}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-      <figcaption>
-        Checking pages 2 and 4 (P2 and P4) and selecting <strong>Delete selected pages</strong> copied the
-        unchecked pages — P1, P3 and P5 — into a new PDF in their original order. P2 and P4 are not in the download.
-      </figcaption>
-    </figure>
-
-    <ul class="dp-facts">
-      <li>
-        <strong>Source:</strong> <code>five-pages.pdf</code> — 5 pages, {measured.inputBytes} bytes. Each page carries
-        distinct text (<code>P1</code> to <code>P5</code>), so the kept pages can be checked by reading the download.
-        <a class="dp-download" href={inputExample} download>Download the example input</a> and drop it into the tool above to replay this.
-      </li>
-      <li>
-        <strong>Result:</strong> <code>five-pages-pages-deleted.pdf</code> — 3 pages, {measured.outputBytes} bytes,
-        523 bytes ({measured.savedPercent}%) smaller than this tiny text-only input. Reading it back gives exactly
-        three pages of text, in order: the <code>P1</code> page, the <code>P3</code> page and the <code>P5</code> page.
-        <a class="dp-download" href={outputExample} download>Download the example output</a> to compare.
-      </li>
-      <li>
-        <strong>Printed words do not renumber.</strong> The kept P3 page still says “synthetic page 3 of 5” inside the
-        document, even though it is now the second page of the file. Deleting pages removes whole pages; it does not
-        rewrite page numbers, footers or cross-references printed in the pages you keep.
-      </li>
-      <li>
-        <strong>Why the saving is modest here:</strong> only the kept pages are copied into the new file, and this
-        synthetic file shares one embedded font across all five pages. Content that lives only on a deleted page is
-        not copied; shared resources still are. A deleted photo page therefore usually saves far more than a deleted
-        text page — but the exact saving depends on what the deleted pages alone contained, so compare the finished
-        download size, not a percentage promise.
-      </li>
-    </ul>
-    <a class="back-to-tool" href="#tool-start">Back to tool</a>
-  </section>
+<ToolLandingGuide {marketing}>
 
   <section class="dp-section" aria-labelledby="delete-steps">
     <h2 id="delete-steps" tabindex="-1">Delete pages from a PDF</h2>
@@ -155,8 +49,7 @@ const afterPages = [
         <h3>Delete selected pages, then download</h3>
         <p>
           Select <strong>Delete selected pages</strong>. The download is a new file named after yours with
-          <code>-pages-deleted</code> added before <code>.pdf</code> — <code>five-pages.pdf</code> became
-          <code>five-pages-pages-deleted.pdf</code> above. Open it and confirm the first and last kept pages are the
+          <code>-pages-deleted</code> added before <code>.pdf</code>. Open it and confirm the first and last kept pages are the
           ones you intended before sharing it.
         </p>
       </li>
@@ -268,75 +161,9 @@ const afterPages = [
   }
   .dp-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
   .dp-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .dp-lede { max-inline-size: 72ch; margin: 0; }
   .dp-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
   .dp-section a:hover, .dp-section a:focus-visible { text-decoration-thickness: 2px; }
   .dp-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-  .dp-download {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-    margin-inline-start: 4px;
-    padding: 4px 10px;
-    border: 1px solid var(--primary-pressed, #1c44dc);
-    font-weight: 600;
-    text-decoration: none;
-  }
-  .dp-section a.dp-download:hover, .dp-section a.dp-download:focus-visible { text-decoration-thickness: 2px; }
-
-  /* --- worked example --- */
-  .dp-example-figure { display: grid; gap: 12px; min-inline-size: 0; margin: 0; }
-  .dp-example-figure figcaption { max-inline-size: 72ch; font-size: 0.9375rem; color: var(--text-muted, #666); }
-  .dp-example-layout {
-    display: grid;
-    gap: 16px;
-    align-items: center;
-    min-inline-size: 0;
-    padding: clamp(16px, 3vw, 28px);
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-  }
-  .dp-page-group { display: grid; gap: 10px; min-inline-size: 0; }
-  .dp-group-tag { font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.04em; line-height: 1.4; color: var(--on-dark, #fff); overflow-wrap: anywhere; }
-  .dp-pages {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
-    gap: 10px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    min-inline-size: 0;
-  }
-  .dp-page {
-    display: grid;
-    gap: 6px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 12px;
-    border: 1px solid var(--line-strong, #d0d0d0);
-    background: var(--canvas, #fff);
-    color: var(--text, #333);
-  }
-  .dp-page.deleted { border: 2px dashed var(--error, #d51f31); background-image: repeating-linear-gradient(-45deg, transparent 0 10px, rgb(213 31 49 / 0.06) 10px 20px); }
-  .dp-page-state {
-    justify-self: start;
-    padding: 2px 8px;
-    background: var(--primary, #2251ff);
-    color: var(--on-primary, #fff);
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    line-height: 1.35;
-    text-transform: uppercase;
-  }
-  .dp-page-state.deleted { background: var(--error, #d51f31); }
-  .dp-page-label { font-size: 1.375rem; font-weight: 700; line-height: 1.2; color: var(--deep-blue, #051c2c); }
-  .dp-page.deleted .dp-page-label { text-decoration: line-through; text-decoration-thickness: 3px; text-decoration-color: var(--error, #d51f31); }
-  .dp-page-note { font-size: 0.8125rem; line-height: 1.4; color: var(--text-muted, #666); overflow-wrap: anywhere; }
-  .dp-arrow { justify-self: center; font-size: 1.5rem; line-height: 1; color: var(--primary-tint, #d9e8fc); rotate: 90deg; }
-
-  .dp-facts { display: grid; gap: 10px; margin: 0; padding-inline-start: 1.25rem; max-inline-size: 74ch; }
-  .dp-facts li::marker { color: var(--primary-pressed, #1c44dc); }
 
   /* --- steps --- */
   .dp-steps {
@@ -411,10 +238,6 @@ const afterPages = [
   @media (min-width: 768px) {
     .dp-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .dp-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (min-width: 1024px) {
-    .dp-example-layout { grid-template-columns: minmax(0, 1.5fr) 2.5rem minmax(0, 1fr); }
-    .dp-arrow { rotate: 0deg; }
   }
   @media (prefers-reduced-motion: reduce) {
     .dp-section * { transition: none; }

@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -10,10 +11,10 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // copyPages result for checked pages 2 and 4 combined; field-notes-page-2.pdf
 // and field-notes-page-4.pdf are the same selection in separate mode, named
 // after their source page numbers.
-const exampleInput = fileURLToPath(new URL('../public/examples/extract-pdf-pages/field-notes.pdf', import.meta.url));
-const exampleCombined = fileURLToPath(new URL('../public/examples/extract-pdf-pages/field-notes-extracted.pdf', import.meta.url));
-const examplePage2 = fileURLToPath(new URL('../public/examples/extract-pdf-pages/field-notes-page-2.pdf', import.meta.url));
-const examplePage4 = fileURLToPath(new URL('../public/examples/extract-pdf-pages/field-notes-page-4.pdf', import.meta.url));
+const exampleInput = fileURLToPath(new URL('./fixtures/examples/extract-pdf-pages/field-notes.pdf', import.meta.url));
+const exampleCombined = fileURLToPath(new URL('./fixtures/examples/extract-pdf-pages/field-notes-extracted.pdf', import.meta.url));
+const examplePage2 = fileURLToPath(new URL('./fixtures/examples/extract-pdf-pages/field-notes-page-2.pdf', import.meta.url));
+const examplePage4 = fileURLToPath(new URL('./fixtures/examples/extract-pdf-pages/field-notes-page-4.pdf', import.meta.url));
 
 const expectedSourceTexts = [
   'Field Notes Cover: orchard survey Source page 1 of 5',
@@ -60,7 +61,7 @@ async function download(page: Page, link: Locator, filename: string) {
   return readFile((await file.path())!);
 }
 
-test('extract-pdf-pages landing shows the worked example, choosing steps, combined-vs-separate, extract-vs-split and limits, with aligned FAQs and 320px layout', async ({ page }) => {
+test('extract-pdf-pages landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   const uploads: string[] = [];
   page.on('request', (request) => {
     if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
@@ -68,36 +69,16 @@ test('extract-pdf-pages landing shows the worked example, choosing steps, combin
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/pdf-tools/extract-pdf-pages/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/extract-pdf-pages\/$/);
   await expect(page.getByRole('heading', { name: 'Extract PDF Pages', level: 1 })).toBeVisible();
 
-  // Section shell: sticky jump nav, section headings focusable, back-to-tool links.
-  for (const id of ['worked-example', 'choosing-pages', 'combined-separate', 'extract-vs-split', 'limits-and-errors']) {
+  // Section shell: section headings focusable, back-to-tool links.
+  for (const id of ['choosing-pages', 'combined-separate', 'extract-vs-split', 'limits-and-errors']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.locator(`.tool-section-links a[href="#${id}"]`)).toBeVisible();
   }
   await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Worked example: five source tiles (2 and 4 checked), combined pair after, separate names listed.
-  const example = page.locator('section[aria-labelledby="worked-example"]');
-  const sourceTiles = example.locator('.ep-pages').first().locator('.ep-page');
-  await expect(sourceTiles).toHaveCount(5);
-  await expect(example.locator('.ep-page.kept')).toHaveCount(4); // 2 source tiles + 2 combined tiles
-  await expect(sourceTiles.first()).toContainText('Field Notes');
-  await expect(sourceTiles.nth(1)).toContainText('Orchard count');
-  await expect(sourceTiles.nth(1)).toContainText('Checked — kept');
-  await expect(sourceTiles.nth(3)).toContainText('Harvest tally');
-  await expect(sourceTiles.nth(3)).toContainText('320 × 440 pt');
-  await expect(sourceTiles.nth(4)).toContainText('Unchecked — left out');
-  await expect(example).toContainText('field-notes-extracted.pdf');
-  await expect(example).toContainText('Was source page 4');
-  await expect(example).toContainText('field-notes-page-2.pdf');
-  await expect(example).toContainText('field-notes-page-4.pdf');
-  await expect(page.locator('a[href="/examples/extract-pdf-pages/field-notes.pdf"]')).toBeVisible();
-  await expect(page.locator('a[href="/examples/extract-pdf-pages/field-notes-extracted.pdf"]')).toBeVisible();
-  await expect(page.locator('a[href="/examples/extract-pdf-pages/field-notes-page-2.pdf"]')).toBeVisible();
-  await expect(page.locator('a[href="/examples/extract-pdf-pages/field-notes-page-4.pdf"]')).toBeVisible();
 
   // Example numbers match the probe-generated files; printed text does not renumber.
   const input = await readFile(exampleInput);
@@ -115,9 +96,6 @@ test('extract-pdf-pages landing shows the worked example, choosing steps, combin
   expect(await pageSizes(combined)).toEqual(['360x480', '320x440']);
   expect(await pageSizes(page2)).toEqual(['360x480']);
   expect(await pageSizes(page4)).toEqual(['320x440']);
-  await expect(example.locator('.ep-facts')).toContainText('2,493');
-  await expect(example.locator('.ep-facts')).toContainText('1,413 bytes');
-  await expect(example.locator('.ep-facts')).toContainText('Source page 4 of 5');
 
   // Choosing steps quote the real controls and document-order semantics.
   const steps = page.locator('.ep-steps');
@@ -132,9 +110,8 @@ test('extract-pdf-pages landing shows the worked example, choosing steps, combin
 
   // Combined-vs-separate table: default, names, source-number rule, zip bundle.
   const shapes = page.locator('section[aria-labelledby="combined-separate"]');
-  await expect(shapes).toContainText('field-notes-pages.zip');
-  await expect(shapes).toContainText('Download all (.zip)');
-  await expect(shapes).toContainText('Separate files are named after their page number and download together.');
+  await expect(shapes).toContainText('a single attachment');
+  await expect(shapes).toContainText('Choose separate files');
 
   // Extract-vs-split and limits carry the verified caps and verbatim failure wording.
   await expect(page.locator('section[aria-labelledby="extract-vs-split"] a[href="/pdf-tools/split-pdf/"]')).toBeVisible();
@@ -165,7 +142,7 @@ test('extract-pdf-pages landing shows the worked example, choosing steps, combin
   expect(uploads).toEqual([]);
 });
 
-test('extract-pdf-pages worked example replays through the real controls: combined then separate, click order does not change document order', async ({ page }) => {
+test('extract-pdf-pages test fixture runs through the real controls: combined then separate, click order does not change document order', async ({ page }) => {
   test.setTimeout(120_000);
   const uploads: string[] = [];
   page.on('request', (request) => {
@@ -230,7 +207,7 @@ test('extract-pdf-pages landing reflows at tablet and desktop widths without hor
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/extract-pdf-pages/');
-    await expect(page.locator('.ep-pages').first()).toBeVisible();
+    await expectPublicGuide(page);
     await expect(page.locator('.ep-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }

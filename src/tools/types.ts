@@ -16,6 +16,8 @@ export const toolCategories = [
 export type ToolCategory = (typeof toolCategories)[number];
 
 export type IconName =
+  | 'bookmark'
+  | 'trending'
   | 'mark'
   | 'pdf'
   | 'image'
@@ -46,6 +48,9 @@ export type IconName =
   | 'book'
   | 'info'
   | 'zap'
+  | 'convert'
+  | 'signature'
+  | 'user'
   | 'files-stack'
   | 'files'
   | 'security'
@@ -83,8 +88,6 @@ export interface ToolFaqItem {
 
 export interface ToolMarketingContent {
   subtitle?: string;
-  trustBullets: readonly string[];
-  example?: { title: string; input: string; output: string; note?: string };
   comparison?: {
     title: string;
     columns: readonly [string, string, string];
@@ -191,7 +194,6 @@ export type WorkbenchTool = ToolIdentity & {
   suite: WorkbenchSuiteId;
   fields: readonly WorkbenchField[];
   liveRun?: boolean;
-  sampleKey?: string;
   copy: { en: WorkbenchToolCopy } & Readonly<Record<string, WorkbenchToolCopy>>;
 };
 

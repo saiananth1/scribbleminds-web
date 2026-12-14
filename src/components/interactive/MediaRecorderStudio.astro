@@ -1,12 +1,14 @@
 ---
 import '../../styles/interactive.css';
+import StudioHeroShell from './StudioHeroShell.astro';
 import type { Locale } from '../../i18n';
 import type { CustomTool } from '../../tools/types';
 
 interface Props { tool: CustomTool; locale: Locale }
-const { tool } = Astro.props;
+const { tool, locale } = Astro.props;
 const slug = tool.slug;
 ---
+<StudioHeroShell {tool} {locale}>
 <section class="studio" id={`studio-${slug}`} aria-label={tool.copy.en.title}>
   <div class="studio-bar">
     <span class="studio-status" data-status role="status">{slug === 'webcam-photo' ? 'Open the camera to preview your photo or take one directly.' : 'Start recording to request permission from your browser.'}</span>
@@ -29,7 +31,8 @@ const slug = tool.slug;
   <div data-result class="studio-result"></div>
   <p class="studio-note">Your media stays in this tab. Download a copy before leaving the page.</p>
 </section>
-<slot name="after-hero" />
+<slot name="after-hero" slot="after-hero" />
+</StudioHeroShell>
 
 <script define:vars={{ slug }}>
   const root = document.getElementById(`studio-${slug}`);
@@ -51,6 +54,20 @@ const slug = tool.slug;
     const pickMime = () => ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find((c) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(c));
     const extFor = (mime) => (mime && mime.includes('mp4') ? (mime.startsWith('audio') ? 'm4a' : 'mp4') : mime && mime.startsWith('audio') ? 'webm' : 'webm');
     const stopTracks = () => { stream?.getTracks().forEach((t) => t.stop()); stream = null; if (videoEl) videoEl.srcObject = null; };
+    root.addEventListener('studio-reset', () => {
+      clearInterval(timer);
+      if (recorder && recorder.state !== 'inactive') {
+        recorder.onstop = recorder.ondataavailable = null;
+        recorder.stop();
+      }
+      stopTracks();
+      chunks = [];
+      if (startBtn) startBtn.disabled = false;
+      if (stopBtn) stopBtn.disabled = true;
+      for (const link of resultEl.querySelectorAll('a[download]')) URL.revokeObjectURL(link.href);
+      resultEl.replaceChildren();
+      setStatus('');
+    });
     window.addEventListener('pagehide', () => { stopTracks(); if (recorder && recorder.state !== 'inactive') recorder.stop(); }, { once: true });
 
     async function openStream() {

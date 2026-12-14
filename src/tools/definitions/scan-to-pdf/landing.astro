@@ -12,108 +12,9 @@ interface Props {
 const { marketing, locale } = Astro.props;
 const imagesToPdfHref = localizedPath('/pdf-tools/images-to-pdf/', locale);
 const heicToJpgHref = localizedPath('/image-tools/heic-to-jpg/', locale);
-const pagePhoto = '/examples/scan-to-pdf/page-photo.jpg';
-const receiptPhoto = '/examples/scan-to-pdf/receipt-photo.jpg';
 ---
 
-<ToolLandingGuide
-  {marketing}
-  sections={[
-    { id: 'capture-flow', label: 'Capture to page' },
-    { id: 'scan-steps', label: 'Steps' },
-    { id: 'paper-defaults', label: 'A4 by default' },
-    { id: 'file-requirements', label: 'File requirements' },
-    { id: 'if-camera-fails', label: 'If camera fails' },
-  ]}
->
-  <section class="sc-section" aria-labelledby="capture-flow">
-    <h2 id="capture-flow" tabindex="-1">Capture a page, then it takes a sheet: A4 portrait by default</h2>
-    <p class="sc-lede">
-      This tool does not run a live viewfinder. <strong>Use camera</strong> opens the hidden capture input
-      (<code>capture="environment"</code>, one photo at a time) and each finished shot is appended to the page
-      list. <strong>Choose images</strong> is the fallback for photos already on the device — on a desktop with no
-      camera capture, it is the way in. Either way the same code follows: order the pages, rotate any sideways
-      shot, leave <strong>Paper size — A4</strong>, <strong>Orientation — Portrait</strong> and{' '}
-      <strong>Margins — None</strong> untouched, then choose <strong>Save scanned PDF</strong>. The download is{' '}
-      <code>scan.pdf</code>, one photo per A4 page, in list order.
-    </p>
-
-    <div class="sc-board">
-      <article class="sc-row">
-        <figure class="sc-shot">
-          <span class="sc-shot-label">Added 1st · portrait test photo</span>
-          <img
-            src={pagePhoto}
-            width="600"
-            height="800"
-            loading="lazy"
-            decoding="async"
-            alt="Synthetic portrait test photo, 600 by 800 pixels: a pale page with a dark heading bar and grey text-like lines"
-          />
-          <figcaption>
-            <strong><code>page-photo.jpg</code> — 600 × 800 px</strong>
-            <span>Synthetic test photo (23,829 bytes), not a camera capture of a real document.</span>
-          </figcaption>
-        </figure>
-        <span class="sc-arrow" aria-hidden="true">→</span>
-        <figure class="sc-shot">
-          <span class="sc-shot-label">scan.pdf · page 1</span>
-          <span class="sc-page-frame sc-page-tall" aria-hidden="true">
-            <img src={pagePhoto} width="600" height="800" loading="lazy" decoding="async" alt="" />
-          </span>
-          <figcaption>
-            <strong>A4 portrait — 595 × 842 pt</strong>
-            <span>595.28 × 841.89 pt before rounding. The photo is fitted inside the fixed 18 pt inset:
-            559.28 × 745.71 pt drawn (600 px × 0.932), centred with 18 pt at the sides and about 48 pt above and below.</span>
-          </figcaption>
-        </figure>
-      </article>
-
-      <article class="sc-row">
-        <figure class="sc-shot">
-          <span class="sc-shot-label">Added 2nd · landscape test photo</span>
-          <img
-            src={receiptPhoto}
-            width="800"
-            height="400"
-            loading="lazy"
-            decoding="async"
-            alt="Synthetic landscape test photo, 800 by 400 pixels: a white receipt shape with grey lines and a dark total bar at the bottom"
-          />
-          <figcaption>
-            <strong><code>receipt-photo.jpg</code> — 800 × 400 px</strong>
-            <span>Synthetic test photo (16,862 bytes), not a camera capture of a real document.</span>
-          </figcaption>
-        </figure>
-        <span class="sc-arrow" aria-hidden="true">→</span>
-        <figure class="sc-shot">
-          <span class="sc-shot-label">scan.pdf · page 2</span>
-          <span class="sc-page-frame sc-page-wide-photo" aria-hidden="true">
-            <img src={receiptPhoto} width="800" height="400" loading="lazy" decoding="async" alt="" />
-          </span>
-          <figcaption>
-            <strong>Same A4 portrait page — 595 × 842 pt</strong>
-            <span>An 800 × 400 px photo is fitted to 559.28 × 279.64 pt and centred vertically, leaving about
-            281 pt of white above and below. If that banding is not what you meant, rotate the thumbnail with
-            <strong>Rotate right</strong> before saving, or switch Orientation to Landscape.</span>
-          </figcaption>
-        </figure>
-      </article>
-    </div>
-
-    <p class="sc-replay">
-      Replay it without a camera: download the two test photos, add them with <strong>Choose images</strong> in
-      the order above (portrait first, landscape second), leave the three selects untouched, and choose{' '}
-      <strong>Save scanned PDF</strong>. Both pages of the downloaded <code>scan.pdf</code> measure{' '}
-      <strong>595 × 842 pt</strong> — in scan mode the sheet is fixed first and the photo is fitted inside it,
-      unlike Fit mode on the companion tool.
-    </p>
-    <p class="sc-downloads">
-      <a class="sc-download-link" href={pagePhoto} download>Download page-photo.jpg (23,829 bytes)</a>
-      <a class="sc-download-link" href={receiptPhoto} download>Download receipt-photo.jpg (16,862 bytes)</a>
-    </p>
-    <a class="back-to-tool" href="#tool-start">Back to tool</a>
-  </section>
+<ToolLandingGuide {marketing}>
 
   <section class="sc-section" aria-labelledby="scan-steps">
     <h2 id="scan-steps" tabindex="-1">Scan paper pages into one PDF</h2>
@@ -289,7 +190,6 @@ const receiptPhoto = '/examples/scan-to-pdf/receipt-photo.jpg';
   .sc-section code { font-size: 0.92em; overflow-wrap: anywhere; }
 
   /* --- capture-to-page board --- */
-  .sc-board { display: grid; gap: 16px; min-inline-size: 0; }
   .sc-row {
     display: grid;
     gap: 16px;
@@ -298,39 +198,6 @@ const receiptPhoto = '/examples/scan-to-pdf/receipt-photo.jpg';
     padding: 20px 16px;
     border: 1px solid var(--line, #e6e6e6);
     border-block-start: 2px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .sc-shot { display: grid; gap: 10px; justify-items: center; min-inline-size: 0; margin: 0; text-align: center; }
-  .sc-shot-label {
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--primary-pressed, #1c44dc);
-  }
-  .sc-shot > img { display: block; inline-size: auto; max-inline-size: 100%; block-size: auto; border: 1px solid var(--line-strong, #d0d0d0); }
-  .sc-shot figcaption { display: grid; gap: 2px; font-size: 0.9375rem; line-height: 1.5; max-inline-size: 42ch; }
-  .sc-shot figcaption strong { color: var(--deep-blue, #051c2c); font-weight: 600; font-variant-numeric: tabular-nums; }
-  .sc-shot figcaption span { color: var(--text-muted, #666); }
-  .sc-arrow { justify-self: center; font-size: 1.5rem; line-height: 1; color: var(--primary-pressed, #1c44dc); }
-  .sc-page-frame {
-    display: grid;
-    place-items: center;
-    border: 1.5px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-    padding: 6px;
-  }
-  .sc-page-tall { inline-size: 150px; max-inline-size: 100%; aspect-ratio: 595 / 842; }
-  .sc-page-wide-photo { inline-size: 150px; max-inline-size: 100%; aspect-ratio: 595 / 842; }
-  .sc-page-frame img { display: block; inline-size: 100%; block-size: 100%; object-fit: contain; }
-  .sc-replay { padding: 16px; border-inline-start: 3px solid var(--primary, #2251ff); background: var(--canvas-softer, #fafafa); }
-  .sc-downloads { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; }
-  .sc-download-link {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-    padding: 8px 12px;
-    border: 1px solid var(--line-strong, #d0d0d0);
     background: var(--canvas, #fff);
   }
 
@@ -387,10 +254,6 @@ const receiptPhoto = '/examples/scan-to-pdf/receipt-photo.jpg';
   @media (min-width: 768px) {
     .sc-row { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); padding: 24px; }
     .sc-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .sc-arrow { rotate: 0deg; }
-  }
-  @media (max-width: 47.99rem) {
-    .sc-arrow { rotate: 90deg; }
   }
   @media (prefers-reduced-motion: reduce) {
     .sc-section * { transition: none; }

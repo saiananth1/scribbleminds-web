@@ -12,90 +12,9 @@ interface Props {
 const { marketing, locale } = Astro.props;
 const unlockHref = localizedPath('/pdf-tools/unlock-pdf/', locale);
 const scanHref = localizedPath('/pdf-tools/scan-to-pdf/', locale);
-const examplePdf = '/examples/pdf-ocr/scanned-invoice.pdf';
-const examplePng = '/examples/pdf-ocr/scanned-invoice.png';
-
-// Worked example evidence: scanned-invoice.pdf is an image-only PDF (verified:
-// its extracted text layer is empty) whose page picture reads
-// "SAMPLE INVOICE 1482". The repo's OCR engine settings (tesseract.js, 'eng',
-// LSTM only) recognized that exact string from the page image in a Node probe
-// (raw and 3x-upscaled), and tests/advanced-pdf.spec.ts asserts the browser
-// tool adds it as invisible (rendering mode 3) selectable text.
-const recognizedText = 'SAMPLE INVOICE 1482';
 ---
 
-<ToolLandingGuide
-  {marketing}
-  sections={[
-    { id: 'worked-example', label: 'Worked example' },
-    { id: 'already-searchable', label: 'Already searchable?' },
-    { id: 'accuracy-limits', label: 'Accuracy limits' },
-    { id: 'settings-limits', label: 'Settings & limits' },
-    { id: 'ocr-steps', label: 'Steps' },
-  ]}
->
-  <section class="ocr-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">The words are in the picture. OCR adds them as hidden text.</h2>
-    <p class="ocr-lede">
-      A scanned page is just a photograph of words, so your PDF reader cannot search it or let you select
-      anything. This tool reads each picture-only page, then writes the recognized words into the PDF as an
-      <strong>invisible text layer</strong> sitting over the unchanged picture. The page looks exactly as it did —
-      but now you can find words with Ctrl/Cmd+F, select text, and copy it.
-    </p>
-
-    <figure class="ocr-example">
-      <div class="ocr-example-layout">
-        <div class="ocr-scan">
-          <span class="ocr-tag">Scanned page (picture only)</span>
-          <span class="ocr-scan-image">
-            <img
-              src={examplePng}
-              width="960"
-              height="240"
-              loading="lazy"
-              decoding="async"
-              alt="The scanned page image: SAMPLE INVOICE 1482 in large black capital letters on white"
-            />
-          </span>
-          <span class="ocr-scan-label">No selectable text — searching this page finds nothing</span>
-        </div>
-
-        <span class="ocr-arrow" aria-hidden="true">→</span>
-
-        <div class="ocr-result">
-          <span class="ocr-tag">Downloaded PDF</span>
-          <span class="ocr-result-text"><code>{recognizedText}</code></span>
-          <span class="ocr-scan-label">
-            The same picture, now with <code>{recognizedText}</code> present as selectable, searchable text
-            (invisible layer). File: <code>scanned-invoice-searchable.pdf</code>
-          </span>
-        </div>
-      </div>
-      <figcaption>
-        The example scan as a picture, beside the text this tool puts into the downloaded PDF. The downloaded
-        page still shows only the picture — the recognized words are there for searching, selecting and copying,
-        not for looking at.
-      </figcaption>
-    </figure>
-
-    <ul class="ocr-facts">
-      <li>
-        <strong>Source:</strong> <code>scanned-invoice.pdf</code> — one picture-only page (15,075 bytes) with no
-        text layer at all. <a href={examplePdf} download>Download the example scan</a> and drop it into the tool
-        above to replay this.
-      </li>
-      <li>
-        <strong>Result:</strong> <code>scanned-invoice-searchable.pdf</code> — the same page picture, plus the
-        recognized line <code>{recognizedText}</code> as hidden text positioned over the words it came from.
-        Your original file is never altered; this is a new download.
-      </li>
-      <li>
-        <strong>What you gain:</strong> find-in-page, text selection and copy/paste on a scan, plus text a reader
-        or screen reader can work with. What you do not gain is certainty — see the accuracy section below.
-      </li>
-    </ul>
-    <a class="back-to-tool" href="#tool-start">Back to tool</a>
-  </section>
+<ToolLandingGuide {marketing}>
 
   <section class="ocr-section" aria-labelledby="already-searchable">
     <h2 id="already-searchable" tabindex="-1">Already searchable? Those pages are left alone</h2>
@@ -262,59 +181,6 @@ const recognizedText = 'SAMPLE INVOICE 1482';
   .ocr-section a:hover, .ocr-section a:focus-visible { text-decoration-thickness: 2px; }
   .ocr-section code { font-size: 0.92em; overflow-wrap: anywhere; }
 
-  /* --- worked example --- */
-  .ocr-example { display: grid; gap: 12px; min-inline-size: 0; margin: 0; }
-  .ocr-example figcaption { max-inline-size: 72ch; font-size: 0.9375rem; color: var(--text-muted, #666); }
-  .ocr-example-layout {
-    display: grid;
-    gap: 16px;
-    align-items: center;
-    min-inline-size: 0;
-    padding: clamp(16px, 3vw, 28px);
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-  }
-  .ocr-scan, .ocr-result { display: grid; gap: 8px; min-inline-size: 0; align-content: start; }
-  .ocr-tag {
-    justify-self: start;
-    padding: 2px 8px;
-    background: var(--primary, #2251ff);
-    color: var(--on-primary, #fff);
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    line-height: 1.35;
-    text-transform: uppercase;
-  }
-  .ocr-result .ocr-tag { background: transparent; color: var(--primary-tint, #d9e8fc); border: 1px solid var(--primary-tint, #d9e8fc); }
-  .ocr-scan-image {
-    display: block;
-    border: 1px solid var(--hairline-strong, #d0d0d0);
-    background: var(--canvas, #fff);
-  }
-  .ocr-scan-image img { display: block; inline-size: 100%; block-size: auto; }
-  .ocr-scan-label { font-size: 0.8125rem; line-height: 1.4; color: var(--on-dark, #fff); overflow-wrap: anywhere; }
-  .ocr-scan-label code { color: inherit; }
-  .ocr-arrow {
-    justify-self: center;
-    font-size: 1.5rem;
-    font-weight: 500;
-    line-height: 1;
-    color: var(--primary-tint, #d9e8fc);
-    rotate: 90deg;
-  }
-  .ocr-result { padding: 12px; border: 1px solid var(--primary-tint, #d9e8fc); background: var(--hover-gray, #f1f3fd); color: var(--text, #333); }
-  .ocr-result .ocr-scan-label { color: var(--text, #333); }
-  .ocr-result-text { font-size: 1.125rem; font-weight: 650; letter-spacing: 0.02em; overflow-wrap: anywhere; }
-
-  .ocr-facts { display: grid; gap: 10px; margin: 0; padding-inline-start: 1.25rem; max-inline-size: 74ch; }
-  .ocr-facts li::marker { color: var(--primary-pressed, #1c44dc); }
-  .ocr-facts a {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-  }
-
   /* --- cards --- */
   .ocr-cards { display: grid; gap: 16px; min-inline-size: 0; }
   .ocr-card {
@@ -388,10 +254,6 @@ const recognizedText = 'SAMPLE INVOICE 1482';
   @media (min-width: 768px) {
     .ocr-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .ocr-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  }
-  @media (min-width: 1024px) {
-    .ocr-example-layout { grid-template-columns: minmax(0, 1fr) 2.5rem minmax(240px, 320px); }
-    .ocr-arrow { rotate: 0deg; }
   }
   @media (prefers-reduced-motion: reduce) {
     .ocr-section * { transition: none; }

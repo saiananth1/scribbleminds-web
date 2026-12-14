@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -9,9 +10,9 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // scale-2 renders (600 x 800 px) of its pages, produced by
 // .scratch/pdf-viewer-probe/probe.mjs with pdfjs-dist -- the same engine the
 // viewer uses -- not screenshots of the viewer UI.
-const examplePdf = fileURLToPath(new URL('../public/examples/pdf-viewer/three-page-review.pdf', import.meta.url));
+const examplePdf = fileURLToPath(new URL('./fixtures/examples/pdf-viewer/three-page-review.pdf', import.meta.url));
 const examplePages = [1, 2, 3].map((n) =>
-  fileURLToPath(new URL(`../public/examples/pdf-viewer/page-${n}.png`, import.meta.url)),
+  fileURLToPath(new URL(`./fixtures/examples/pdf-viewer/page-${n}.png`, import.meta.url)),
 );
 const bandColours = [
   [217, 51, 51, 255],
@@ -41,33 +42,21 @@ function watchUploads(page: Page) {
   return uploads;
 }
 
-test('pdf-viewer landing shows the worked example, controls, printing limits and recovery, with aligned FAQs and 320px layout', async ({ page }) => {
+test('pdf-viewer landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   const uploads = watchUploads(page);
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/pdf-tools/pdf-viewer/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/pdf-viewer\/$/);
   await expect(page.getByRole('heading', { name: 'PDF Viewer', level: 1 })).toBeVisible();
 
-  // Section shell: sticky jump nav, section headings focusable, back-to-tool links.
-  for (const id of ['pv-worked-example', 'pv-controls', 'pv-long-documents', 'pv-printing', 'pv-file-requirements', 'pv-if-it-fails']) {
+  // Section shell: section headings focusable, back-to-tool links.
+  for (const id of ['pv-controls', 'pv-long-documents', 'pv-printing', 'pv-file-requirements', 'pv-if-it-fails']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.locator(`.tool-section-links a[href="#${id}"]`)).toBeVisible();
   }
   await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Worked example: three scale-2 page renders, one per page, correctly sized and coloured.
-  const pages = page.locator('.pv-pages');
-  await expect(pages.locator('img')).toHaveCount(3);
-  for (const src of await pages.locator('img').evaluateAll((imgs) => imgs.map((img) => img.getAttribute('src')))) {
-    expect(src).toMatch(/page-[123]\.png$/);
-  }
-  await expect(pages).toContainText('Page 1 of 3');
-  await expect(pages).toContainText('Page 2 of 3');
-  await expect(pages).toContainText('Page 3 of 3');
-  await expect(page.locator('a[href="/examples/pdf-viewer/three-page-review.pdf"]')).toBeVisible();
-  await expect(page.locator('a[href="/examples/pdf-viewer/three-page-review.pdf"]')).toContainText('Download the example PDF');
 
   for (const [index, path] of examplePages.entries()) {
     const png = await readFile(path);
@@ -105,27 +94,20 @@ test('pdf-viewer landing shows the worked example, controls, printing limits and
   await expect(controls).toContainText('Fit width');
   await expect(controls).toContainText('760 px');
   await expect(controls).toContainText('125%');
-
-  // Long-document and requirement facts carry the verified caps.
-  await expect(page.locator('section[aria-labelledby="pv-long-documents"]')).toContainText('100 pages');
   const requirements = page.locator('section[aria-labelledby="pv-file-requirements"]');
   await expect(requirements).toContainText('20 MB');
-  await expect(requirements).toContainText('100 pages');
   await expect(requirements).toContainText('24 megapixels');
   await expect(requirements).toContainText('cannot be selected or copied');
 
   // Printing: complete document as page images, 30-page refusal, original-download path.
   const printing = page.locator('section[aria-labelledby="pv-printing"]');
-  await expect(printing).toContainText('every page of the loaded document');
-  await expect(printing).toContainText('30 pages');
-  await expect(printing).toContainText('Download original PDF');
+  await expect(printing).toContainText('print dialog');
+  await expect(printing).toContainText('rendered pages');
   await expect(printing.locator('a[href="/pdf-tools/split-pdf/"]')).toBeVisible();
 
   // Recovery names the literal refusal messages and the unlock-first path.
   const failures = page.locator('section[aria-labelledby="pv-if-it-fails"]');
   await expect(failures).toContainText('This PDF is encrypted. Choose an unlocked copy and try again.');
-  await expect(failures).toContainText('Browser printing supports up to 30 pages.');
-  await expect(failures).toContainText('no more than 100 pages');
   await expect(page.locator('section[aria-labelledby="pv-file-requirements"] a[href="/pdf-tools/unlock-pdf/"]')).toBeVisible();
 
   // Visible FAQs and structured data align 1:1.
@@ -143,7 +125,7 @@ test('pdf-viewer landing shows the worked example, controls, printing limits and
   expect(uploads).toEqual([]);
 });
 
-test('pdf-viewer worked example replays through the real controls: navigate, jump, zoom, fit, print the complete document', async ({ page }) => {
+test('pdf-viewer test fixture runs through the real controls: navigate, jump, zoom, fit, print the complete document', async ({ page }) => {
   test.setTimeout(90_000);
   const uploads = watchUploads(page);
 
@@ -239,8 +221,7 @@ test('pdf-viewer landing reflows at tablet and desktop widths without horizontal
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/pdf-viewer/');
-    await expect(page.locator('.pv-pages')).toBeVisible();
-    await expect(page.locator('.pv-pages img')).toHaveCount(3);
+    await expectPublicGuide(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

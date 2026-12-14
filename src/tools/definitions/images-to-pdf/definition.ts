@@ -20,18 +20,7 @@ export default {
         heading: 'Images to PDF',
       },
       marketing: {
-        subtitle: 'Put photos, scans, and screenshots into one PDF — one image per page, in the order you arrange them, without uploading them.',
-        trustBullets: [
-          '1–30 still images up to 10 MB each (50 MB combined), processed on your device',
-          'One image per page, in your arranged order — rotate a page 90° before creating',
-          'Fit each image, A4, or US Letter, portrait or landscape, with margin choices in Fit mode',
-        ],
-        example: {
-          title: 'Two small images, two differently sized pages',
-          input: 'scene.png · 120 × 80 px\nred-and-transparent.png · 48 × 24 px\nPaper size: Fit each image · Margins: None · Portrait',
-          output: 'images.pdf — 2 pages\nPage 1: 612 × 408 pt (scene scaled into the Letter-width frame)\nPage 2: 612 × 306 pt (same proportional scaling)',
-          note: 'Fit mode sizes each page to its image scaled proportionally into a US Letter frame (612 × 792 pt), so small images produce large page boxes. Switch to A4 or US Letter for fixed-size sheets (842 × 595 pt in the A4 landscape check) with the image fitted inside an 18 pt inset. Verified against the repository fixtures in tests/images-to-pdf-editorial.spec.ts.',
-        },
+        subtitle: 'Arrange your photos, scans and screenshots in order. Each image becomes one PDF page.',
         comparison: {
           title: 'Fit, A4, or US Letter — which page size?',
           columns: ['', 'Fit each image', 'A4 / US Letter'],
@@ -82,7 +71,7 @@ export default {
           },
           {
             question: 'What happens to transparency and resolution?',
-            answer: 'Pages are drawn as JPEG on a solid white background, so transparent pixels become white. Images above 2,400 px on either side or 5 megapixels are scaled down for the PDF (badged “Scaled for PDF”), and encoding is quality 92. In Fit mode a small image is scaled up to the Letter-width frame — the measured 120 × 80 px fixture becomes a 612 × 408 pt page — which enlarges the page box without adding detail.',
+            answer: 'Pages are drawn as JPEG on a solid white background, so transparent pixels become white. Images above 2,400 px on either side or 5 megapixels are scaled down for the PDF (badged “Scaled for PDF”), and encoding is quality 92. In Fit mode a small image is scaled up to the Letter-width frame, which enlarges the page box without adding detail.',
           },
           {
             question: 'Can I reorder or rotate photos after selecting them?',

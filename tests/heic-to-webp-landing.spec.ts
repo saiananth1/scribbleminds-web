@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -15,8 +16,8 @@ import sharp from 'sharp';
 // quality 92 734,708 bytes; the browser replays below assert both exactly.
 const stillHeic = fileURLToPath(new URL('./fixtures/image-tools/still.heic', import.meta.url));
 const phoneSize = fileURLToPath(new URL('./fixtures/image-tools/phone-size.heic', import.meta.url)); // 4032 × 3024, 1,033,000 bytes
-const publishedHeic = fileURLToPath(new URL('../public/examples/heic-to-webp/still.heic', import.meta.url));
-const publishedWebp = fileURLToPath(new URL('../public/examples/heic-to-webp/still.webp', import.meta.url));
+const publishedHeic = fileURLToPath(new URL('./fixtures/examples/heic-to-webp/still.heic', import.meta.url));
+const publishedWebp = fileURLToPath(new URL('./fixtures/examples/heic-to-webp/still.webp', import.meta.url));
 
 async function pixel(buffer: Buffer, x: number, y: number) {
   const { data, info } = await sharp(buffer).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -33,7 +34,7 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('heic-to-webp landing shows the lossless-default example, steps, requirements, WebP-vs-JPG decision and failures, with aligned FAQs and 320px layout', async ({ page }) => {
+test('heic-to-webp landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   const uploads: string[] = [];
   page.on('request', (request) => {
     if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
@@ -41,34 +42,16 @@ test('heic-to-webp landing shows the lossless-default example, steps, requiremen
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/image-tools/heic-to-webp/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/heic-to-webp\/$/);
   await expect(page.getByRole('heading', { name: 'Convert HEIC to WebP', level: 1 })).toBeVisible();
 
-  // Section shell: jump nav, focusable headings, back-to-tool return.
-  for (const [id, label] of [
-    ['blank-is-lossless', 'Blank means lossless'],
-    ['convert-steps', 'Steps'],
-    ['file-requirements', 'File requirements'],
-    ['webp-or-jpg', 'WebP or JPG?'],
-    ['if-it-fails', 'If it fails'],
-  ] as const) {
+  // Section shell: focusable headings, back-to-tool return.
+  for (const id of ['convert-steps', 'file-requirements', 'webp-or-jpg', 'if-it-fails']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.locator(`.tool-section-links a[href="#${id}"]`)).toBeVisible();
-    await expect(page.getByRole('link', { name: label, exact: true }).first()).toBeVisible();
   }
   await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Published pair: fixture HEIC as measured facts (browsers cannot preview HEIC) beside
-  // the lossless-default WebP this tool produced from it.
-  const result = page.getByRole('img', { name: /produced from still\.heic/ });
-  await expect(result).toHaveAttribute('src', '/examples/heic-to-webp/still.webp');
-  await expect.poll(() => result.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(48);
-  await expect(page.getByRole('link', { name: 'Download the fixture HEIC (514 bytes)' })).toHaveAttribute('href', '/examples/heic-to-webp/still.heic');
-  await expect(page.getByRole('link', { name: 'Download its WebP from this tool (84 bytes)' })).toHaveAttribute('href', '/examples/heic-to-webp/still.webp');
-  await expect(page.locator('section[aria-labelledby="blank-is-lossless"]')).toContainText('48 × 24 px · 514 bytes');
-  await expect(page.locator('section[aria-labelledby="blank-is-lossless"]')).toContainText('219, 35, 35');
-  await expect(page.locator('section[aria-labelledby="blank-is-lossless"]')).toContainText('typing 100 is not the same');
 
   // The published WebP really is the lossless still.webp from the fixture: size, format, pixels, no alpha.
   const heicBytes = await readFile(publishedHeic);
@@ -86,7 +69,7 @@ test('heic-to-webp landing shows the lossless-default example, steps, requiremen
   const steps = page.locator('.hw-steps');
   await expect(steps).toContainText('Choose HEIC');
   await expect(steps).toContainText('WebP quality');
-  await expect(steps).toContainText('24 × 12 px');
+  await expect(steps).toContainText('still photo');
   await expect(steps).toContainText('Convert HEIC to WebP');
   const requirements = page.locator('.hw-rows').first();
   await expect(requirements).toContainText('16 MB');
@@ -94,15 +77,11 @@ test('heic-to-webp landing shows the lossless-default example, steps, requiremen
   await expect(requirements).toContainText('12.5 megapixels');
   await expect(requirements).toContainText('Primary image only');
   await expect(requirements).toContainText('HDR gain maps');
-  await expect(requirements).toContainText('no alpha channel to keep');
+  await expect(requirements).toContainText('primary photo');
 
   // WebP-vs-JPG decision carries the measured full-size numbers and the sibling links.
   const decision = page.locator('section[aria-labelledby="webp-or-jpg"]');
-  await expect(decision).toContainText('1,033,000');
-  await expect(decision).toContainText('4,173,880');
-  await expect(decision).toContainText('734,708');
-  await expect(decision).toContainText('1,548,491');
-  await expect(decision).toContainText('4032 × 3024 px');
+  await expect(decision).toContainText('HEIC to JPG');
   await expect(page.locator('a[href="/image-tools/heic-to-jpg/"]').first()).toBeVisible();
   await expect(page.locator('a[href="/image-tools/heic-to-png/"]').first()).toBeVisible();
 
@@ -127,7 +106,7 @@ test('heic-to-webp landing shows the lossless-default example, steps, requiremen
   expect(uploads).toEqual([]);
 });
 
-test('heic-to-webp worked example replays through the real controls: lossless still.webp byte-for-byte, typed quality is lossy, full-size defaults', async ({ page }) => {
+test('heic-to-webp test fixture runs through the real controls: lossless still.webp byte-for-byte, typed quality is lossy, full-size defaults', async ({ page }) => {
   test.setTimeout(240_000);
   await page.goto('/image-tools/heic-to-webp/');
   await page.locator('input[type=file]').setInputFiles(stillHeic);
@@ -195,8 +174,7 @@ test('heic-to-webp landing reflows at tablet and desktop widths without horizont
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/heic-to-webp/');
-    await expect(page.locator('.hw-pair')).toBeVisible();
-    await expect(page.locator('.hw-stage img')).toBeVisible();
+    await expectPublicGuide(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

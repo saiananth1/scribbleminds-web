@@ -13,110 +13,9 @@ const { marketing, locale } = Astro.props;
 const pngHref = localizedPath('/image-tools/jpg-to-png/', locale);
 const backToJpgHref = localizedPath('/image-tools/webp-to-jpg/', locale);
 const resizeHref = localizedPath('/image-tools/resize-image/', locale);
-
-// Verified numbers. Example photo: a deterministic photographic-style test
-// image generated in Node from seeded pixels (sky, sun, hills, textured
-// ground) via a sharp raw buffer and encoded by sharp as JPG quality 90 —
-// 640 × 400 px, 64,758 bytes. It was converted with this tool's logic in
-// Node using the repo's @imagemagick/magick-wasm x86 build (the browser
-// variant): read with auto-orient, ICC-to-sRGB handling, strip and depth 8,
-// then WebP at method 3 with the lossless flag set only when the quality
-// field is blank (image-codecs.ts). Results: blank quality (lossless) =
-// 202,948 bytes with decoded pixels identical to the decoded JPG (verified
-// pixel-for-pixel through sharp); typed quality 92 = 71,886 bytes; typed
-// quality 80 = 33,472 bytes; typed quality 100 = 111,538 bytes (lossy, not
-// lossless). All outputs 640 × 400 px, no alpha, no EXIF/ICC. The suite
-// fixture rgb.jpg (48 × 24 px, 721 bytes) gave 98 bytes lossless, 124 bytes
-// at quality 92 and 134 bytes at quality 100 through the same steps. The
-// oriented.jpg fixture (stored 48 × 24 px, EXIF orientation 6, ICC present)
-// came out 24 × 48 px at 114 bytes with no EXIF or ICC carried over, which
-// confirms orientation is applied to the pixels before export.
-const photoRows = [
-  { settings: 'Quality blank (lossless WebP)', output: '640 × 400 px · 202,948 bytes', note: 'About 3.1 times the JPG bytes. Every decoded pixel is kept exactly — including the grain JPG compression left behind — so a detailed photo stays large.' },
-  { settings: 'Quality 92 typed', output: '640 × 400 px · 71,886 bytes', note: 'About 11% larger than the source JPG. Re-encoding an already-lossy JPG at a high quality can grow the file instead of shrinking it.' },
-  { settings: 'Quality 80 typed', output: '640 × 400 px · 33,472 bytes', note: 'About 48% smaller than the JPG. The saving is real, but this is a second lossy step on top of the JPG’s own.' },
-  { settings: 'Quality 100 typed', output: '640 × 400 px · 111,538 bytes', note: 'Still lossy — typing 100 is not the same as leaving the field blank — and still larger than the JPG here.' },
-] as const;
 ---
 
-<ToolLandingGuide
-  {marketing}
-  sections={[
-    { id: 'blank-is-lossless', label: 'Blank means lossless' },
-    { id: 'convert-steps', label: 'Steps' },
-    { id: 'file-requirements', label: 'File requirements' },
-    { id: 'webp-or-jpg', label: 'WebP or JPG?' },
-    { id: 'if-it-fails', label: 'If it fails' },
-  ]}
->
-  <section class="jw-section" aria-labelledby="blank-is-lossless">
-    <h2 id="blank-is-lossless" tabindex="-1">Leave quality blank for a lossless copy — or type a number to make it smaller, and lossy</h2>
-    <p class="jw-lede">
-      A JPG is already a lossy file: the detail it discarded when it was saved is gone before this tool sees it.
-      What happens next depends on the <strong>WebP quality</strong> field. Blank keeps every pixel the JPG decoder
-      hands over and stores them exactly in a lossless WebP — no <em>further</em> loss, but also no detail restored,
-      and usually a much bigger file. Type any whole number from 1 to 100 and the same field switches the export to
-      lossy WebP at that number, including 100. The pair below is one generated test photo run through both paths:
-      identical pictures, very different byte counts.
-    </p>
-
-    <div class="jw-pair">
-      <figure class="jw-frame">
-        <div class="jw-stage">
-          <img
-            src="/examples/jpg-to-webp/photo.jpg"
-            width="640"
-            height="400"
-            loading="lazy"
-            decoding="async"
-            alt="The generated example JPG: a blue sky with a pale sun over green hills and a tan path crossing textured grass, 640 by 400 pixels"
-          />
-        </div>
-        <figcaption>
-          <strong>Source photo.jpg — 640 × 400 px · 64,758 bytes, no alpha channel.</strong>
-          <span>
-            A photographic-style test image built from seeded pixels in Node and encoded as JPG quality 90 — sky,
-            sun, hills and textured ground, so it compresses like a photo rather than a flat graphic. JPG has no
-            transparency, so every pixel here is opaque.
-          </span>
-        </figcaption>
-      </figure>
-
-      <figure class="jw-frame jw-frame-out">
-        <div class="jw-stage">
-          <img
-            src="/examples/jpg-to-webp/photo.webp"
-            width="640"
-            height="400"
-            loading="lazy"
-            decoding="async"
-            alt="The WebP produced from photo.jpg with the quality field blank: the same sky, sun, hills and path, visually identical to the JPG and fully opaque"
-          />
-        </div>
-        <figcaption>
-          <strong>Resulting photo.webp — 640 × 400 px · 202,948 bytes, no alpha, at the default blank quality.</strong>
-          <span>
-            Same dimensions, same picture: decoded pixel for decoded pixel, the lossless WebP matches the decoded
-            JPG exactly in this example. What changes is only the storage — 202,948 bytes against the JPG’s
-            64,758, about 3.1 times as much, because lossless storage faithfully keeps the noise and texture that
-            JPG compression had smoothed into a compact file. No EXIF or ICC metadata is carried into the WebP.
-          </span>
-        </figcaption>
-      </figure>
-    </div>
-
-    <p class="jw-downloads">
-      <a href="/examples/jpg-to-webp/photo.jpg" download>Download the example JPG (64,758 bytes)</a>
-      <a href="/examples/jpg-to-webp/photo.webp" download>Download its lossless WebP from this tool (202,948 bytes)</a>
-    </p>
-    <a class="back-to-tool" href="#tool-start">Back to tool</a>
-
-    <dl class="jw-cases">
-      <div><dt>Quality blank</dt><dd>Lossless WebP. The decoded JPG pixels are stored exactly, so this is the no-further-loss choice — the right one when you need WebP but cannot afford another lossy step. Check the downloaded bytes, because on a photo they are usually larger than the JPG.</dd></div>
-      <div><dt>Quality 1–100 typed</dt><dd>Lossy WebP at that number, even at 100. This is the lever that can produce a smaller web file — and the one that spends detail to do it. On the example above, quality 80 came out at 33,472 bytes.</dd></div>
-      <div><dt>Width 320 only (example above)</dt><dd>640 × 400 px becomes 320 × 200 px at the default quality — the blank side follows the proportions, with no padding added. Resizing changes dimensions, not the lossless-versus-lossy choice.</dd></div>
-    </dl>
-  </section>
+<ToolLandingGuide {marketing}>
 
   <section class="jw-section" aria-labelledby="convert-steps">
     <h2 id="convert-steps" tabindex="-1">Convert a JPG to WebP</h2>
@@ -134,7 +33,7 @@ const photoRows = [
         <p>
           Leave <strong>WebP quality</strong> blank for lossless output, or type a whole number from 1 to 100 for a
           lossy file. <strong>Width (px)</strong> and <strong>Height (px)</strong> blank keep the photo&rsquo;s
-          display size; set only the width of the example above to 320 and it comes out 320 × 200 px. Quality and
+          display size. Set one side to scale proportionally. Quality and
           dimensions are separate levers — neither is a byte target, so read the actual download size afterwards.
         </p>
       </li>
@@ -163,11 +62,11 @@ const photoRows = [
       </div>
       <div>
         <dt>Orientation, colour and metadata</dt>
-        <dd>Recorded EXIF orientation is applied to the pixels before export, so a portrait phone shot stored sideways downloads upright — in one probe a 48 × 24 px stored fixture with orientation 6 came out 24 × 48 px. Colour is normalised to 8-bit sRGB (an embedded ICC profile is transformed to sRGB; otherwise the sRGB space is set), and embedded metadata such as location, camera details and colour profiles is then stripped from the WebP.</dd>
+        <dd>The converter applies EXIF orientation before export. Check the displayed width and height of portrait photos, since they can differ from the stored pixel dimensions.</dd>
       </div>
       <div>
         <dt>No transparency added</dt>
-        <dd>JPG has no alpha channel, and both measured examples decode to RGB with no alpha, so the WebP opens fully opaque. WebP as a format can carry transparency, but converting a JPG does not cut out a background for you — there is nothing transparent to keep.</dd>
+        <dd>JPG has no transparency. Saving it as WebP keeps the background opaque.</dd>
       </div>
       <div>
         <dt>Output</dt>
@@ -178,14 +77,7 @@ const photoRows = [
 
   <section class="jw-section" aria-labelledby="webp-or-jpg">
     <h2 id="webp-or-jpg" tabindex="-1">WebP or keep the JPG? Check what the destination accepts, then the bytes</h2>
-    <p class="jw-lede">
-      Google&rsquo;s WebP study reports lossy WebP files roughly 25–34% smaller than comparable JPEGs at equivalent
-      perceived quality — but that comparison encodes from the original pixels. You are starting from an
-      already-compressed JPG, so the result depends on the quality you type: this example photo shrank by about
-      48% at quality 80, yet <em>grew</em> by about 11% at quality 92. Destination first: current Chrome, Edge,
-      Firefox and Safari (14 or later) all display WebP, but some email clients, upload forms, print services and
-      older desktop apps still ask for JPG — a smaller WebP does them no good if they refuse the format.
-    </p>
+    <p class="jw-lede">Compare the downloaded size and visual detail before replacing a JPG. A lossless WebP preserves decoded pixels but can be larger than the original. For a smaller file, try a lower quality setting.</p>
 
     <div class="jw-cards">
       <div class="jw-card">
@@ -193,8 +85,7 @@ const photoRows = [
         <p>
           The destination accepts <code>.webp</code> — publishing the photo on a website is the main case — and you
           either want the lossless default as a no-further-loss copy of the decoded pixels, or you type a quality
-          such as 80 to trade some detail for a file that measured far smaller than the JPG on this photo. Read the
-          downloaded bytes before sending, because the blank default on a photo is usually larger, not smaller.
+          to reduce file size. Check the result before sending. Lossless WebP can be larger than the original JPG.
         </p>
       </div>
       <div class="jw-card">
@@ -209,33 +100,7 @@ const photoRows = [
       </div>
     </div>
 
-    <h3 class="jw-subhead">Measured on the example photo (640 × 400 px, JPG 64,758 bytes)</h3>
-    <div class="jw-scroll" role="region" aria-labelledby="webp-or-jpg" tabindex="0">
-      <table>
-        <caption class="visually-hidden">Downloaded WebP size for the 640 by 400 pixel example JPG at four quality settings</caption>
-        <thead>
-          <tr><th scope="col">Settings</th><th scope="col">Downloaded WebP</th><th scope="col">What to notice</th></tr>
-        </thead>
-        <tbody>
-          {photoRows.map((row) => (
-            <tr>
-              <th scope="row">{row.settings}</th>
-              <td>{row.output}</td>
-              <td>{row.note}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-    <p>
-      So on this photo the ordering is not the usual slogan: the lossless WebP (202,948 bytes) is about 3.1 times the
-      JPG, quality 92 grows the file by about 11%, and only a quality with room to spend — 80 here, at 33,472 bytes,
-      roughly 48% smaller — beats the source, at the price of a second lossy step. The flat 48 × 24 px suite fixture
-      ran the other way (721-byte JPG to 98-byte lossless WebP), which is why neither direction is promised for your
-      file: flat graphics compress unusually well losslessly, photographs do not. <a href="/examples/jpg-to-webp/photo-q80.webp" download>Download the quality-80 WebP (33,472 bytes)</a> to compare it
-      against the JPG beside the tool. Remember the input caps above are enforced before resizing.
-    </p>
-  </section>
+      </section>
 
   <section class="jw-section" aria-labelledby="if-it-fails">
     <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
@@ -300,12 +165,6 @@ const photoRows = [
     text-wrap: balance;
   }
   .jw-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .jw-subhead {
-    font-size: 1.1875rem;
-    font-weight: 550;
-    letter-spacing: -0.015em;
-    color: var(--deep-blue, #051c2c);
-  }
   .jw-lede { max-inline-size: 74ch; margin: 0; }
   .jw-section p { max-inline-size: 74ch; }
   .jw-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
@@ -313,42 +172,8 @@ const photoRows = [
   .jw-section code { font-size: 0.92em; overflow-wrap: anywhere; }
 
   /* --- source JPG vs downloaded WebP pair --- */
-  .jw-pair { display: grid; gap: 16px; min-inline-size: 0; }
-  .jw-frame {
-    display: grid;
-    gap: 12px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 2px solid var(--control-border, #737c87);
-    background: var(--canvas, #fff);
-  }
-  .jw-frame-out { border-block-start-color: var(--primary, #2251ff); }
-  .jw-frame figcaption { display: grid; gap: 4px; font-size: 0.9375rem; line-height: 1.55; }
-  .jw-frame figcaption strong { color: var(--deep-blue, #051c2c); font-weight: 600; }
-  .jw-stage { border: 1px solid var(--line-strong, #d0d0d0); line-height: 0; background: var(--canvas, #fff); }
-  .jw-stage img { display: block; inline-size: 100%; block-size: auto; }
-  .jw-downloads { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
-  .jw-downloads a {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-    font-weight: 550;
-  }
 
   /* --- quality mode cases --- */
-  .jw-cases { display: grid; margin: 0; }
-  .jw-cases > div {
-    display: grid;
-    gap: 2px;
-    padding-block: 12px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .jw-cases > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .jw-cases dt { font-weight: 600; color: var(--deep-blue, #051c2c); font-variant-numeric: tabular-nums; }
-  .jw-cases dd { margin: 0; max-inline-size: 76ch; }
 
   /* --- steps --- */
   .jw-steps {
@@ -418,9 +243,6 @@ const photoRows = [
   .jw-card h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
   .jw-card p { margin: 0; }
 
-  /* --- measured table --- */
-  .jw-scroll { overflow-x: auto; min-inline-size: 0; }
-  .jw-scroll:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
   .jw-section table { inline-size: 100%; min-inline-size: 34rem; border-collapse: collapse; }
   .jw-section :is(td, th) {
     text-align: start;
@@ -438,10 +260,8 @@ const photoRows = [
   @media (min-width: 640px) {
     .jw-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
     .jw-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-    .jw-cases > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
   }
   @media (min-width: 768px) {
-    .jw-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .jw-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .jw-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }

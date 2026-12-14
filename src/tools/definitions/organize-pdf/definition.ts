@@ -16,12 +16,7 @@ export default defineTool({
     en: {
       ...base.copy.en,
       marketing: {
-        subtitle: 'Rearrange pages inside any PDF by dragging them or stepping them into place alongside a live page preview—free for guests directly in your browser with zero software installs.',
-        trustBullets: [
-          'Browser-local page reordering—zero uploads to external servers',
-          'Live page preview (50%–500% zoom) alongside every move',
-          'Works on Windows, Mac, Linux, iOS, and Android browsers',
-        ],
+        subtitle: 'Drag pages into a new order or move them one position at a time.',
         features: [
           {
             icon: 'layers',

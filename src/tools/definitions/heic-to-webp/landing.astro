@@ -13,105 +13,9 @@ const { marketing, locale } = Astro.props;
 const jpgHref = localizedPath('/image-tools/heic-to-jpg/', locale);
 const pngHref = localizedPath('/image-tools/heic-to-png/', locale);
 const resizeHref = localizedPath('/image-tools/resize-image/', locale);
-
-// Verified numbers. Small pair: the suite fixture still.heic (48 × 24 px,
-// 514 bytes, no alpha, no ICC profile per sharp; decoded channels RGB only,
-// Magick hasAlpha false) converted with this tool's decoder logic in Node
-// using the repo's @imagemagick/magick-wasm x86 build (the browser variant)
-// and the x64 build gave byte-identical output: still.webp is 48 × 24 px,
-// 84 bytes, hasAlpha false, pixel (8,12) = 219, 35, 35 and (40,12) = white
-// at the default (quality blank = lossless). Explicit quality 92 gave 108
-// bytes and pixel (8,12) = 219, 34, 35; explicit 100 gave 106 bytes with the
-// same shifted pixel — per image-codecs.ts the lossless flag is set only
-// when the quality field is blank. Full-size rows: phone-size.heic
-// (4032 × 3024 px, 1,033,000 bytes, EXIF+ICC present) through the same
-// repo-exact steps including the ICC-to-sRGB transform (x86 build) gave
-// 4,173,880 bytes lossless (blank), 734,708 bytes at quality 92 and
-// 180,050 bytes at quality 80. Comparison figures are the published sibling
-// downloads for the same fixtures: JPG quality 92 = 1,548,491 bytes
-// (HEIC to JPG guide) and PNG = 6,905,398 bytes (HEIC to PNG guide).
-const phoneRows = [
-  { settings: 'Quality blank (lossless WebP)', output: '4032 × 3024 px · 4,173,880 bytes', note: 'About 4 times the HEIC bytes. No second lossy step is added, but a detailed photo stays large.' },
-  { settings: 'Quality 92', output: '4032 × 3024 px · 734,708 bytes', note: 'About 53% smaller than the JPG sibling at quality 92 (1,548,491 bytes) on this photo — and lossy, unlike the row above.' },
-  { settings: 'Quality 80', output: '4032 × 3024 px · 180,050 bytes', note: 'Same pixels, far fewer bytes: the lossy step spends less on detail.' },
-] as const;
 ---
 
-<ToolLandingGuide
-  {marketing}
-  sections={[
-    { id: 'blank-is-lossless', label: 'Blank means lossless' },
-    { id: 'convert-steps', label: 'Steps' },
-    { id: 'file-requirements', label: 'File requirements' },
-    { id: 'webp-or-jpg', label: 'WebP or JPG?' },
-    { id: 'if-it-fails', label: 'If it fails' },
-  ]}
->
-  <section class="hw-section" aria-labelledby="blank-is-lossless">
-    <h2 id="blank-is-lossless" tabindex="-1">Leave quality blank for lossless WebP — typing 100 is not the same thing</h2>
-    <p class="hw-lede">
-      HEIC stores a photo with HEVC, a lossy video codec. After this tool decodes the primary photo, what happens
-      next depends entirely on the <strong>WebP quality</strong> field. Blank keeps every decoded pixel: the encoder
-      is told to write lossless WebP, so no second lossy step is added on top of the HEIC&rsquo;s own. Type any whole
-      number from 1 to 100 and the same field switches the export to lossy WebP at that number — including 100,
-      which is a lossy encode at maximum quality, not a synonym for blank. Browsers such as Chrome cannot draw a
-      HEIC preview, so the source side below is shown as measured facts; the WebP side is the actual file this
-      conversion produced from the fixture, enlarged.
-    </p>
-
-    <div class="hw-pair">
-      <figure class="hw-frame">
-        <div class="hw-stored" aria-hidden="true">
-          <span class="hw-stored-tag">Stored HEIC</span>
-          <span class="hw-stored-box"><span class="hw-stored-red"></span></span>
-          <span class="hw-stored-dims">48 px × 24 px · displayed 48 × 24 px</span>
-        </div>
-        <figcaption>
-          <strong>Source still.heic — 48 × 24 px · 514 bytes.</strong>
-          <span>
-            One still HEVC photo with no alpha channel and no ICC profile, so nothing rotates and no colour profile
-            is transformed in this example. The red-left, white-right artwork is the flat colour swatch the suite
-            generated — flat areas compress unusually well in every format, which is why the sizes below reverse
-            direction on a detailed photo.
-          </span>
-        </figcaption>
-      </figure>
-
-      <figure class="hw-frame hw-frame-out">
-        <div class="hw-stage">
-          <img
-            src="/examples/heic-to-webp/still.webp"
-            width="48"
-            height="24"
-            alt="The WebP produced from still.heic with the quality field blank: a solid red block at the left half and white at the right half, same width and height as the source, fully opaque"
-          />
-        </div>
-        <figcaption>
-          <strong>Resulting still.webp — 48 × 24 px · 84 bytes, no alpha, at the default blank quality.</strong>
-          <span>
-            Dimensions unchanged and pixels exact: the decoded red reads 219, 35, 35 on the left and white on the
-            right, through to an opaque WebP with no EXIF or ICC metadata carried over. For this flat swatch the
-            lossless WebP (84 bytes) is smaller than the sibling PNG (126 bytes) and JPG (324 bytes) made from the
-            same fixture. Typing a quality instead made this fixture larger, not smaller: quality 92 produced
-            108 bytes and shifted the red to 219, 34, 35, and quality 100 produced 106 bytes with the same shift —
-            a lossy encode, where blank was lossless.
-          </span>
-        </figcaption>
-      </figure>
-    </div>
-
-    <p class="hw-downloads">
-      <a href="/examples/heic-to-webp/still.heic" download>Download the fixture HEIC (514 bytes)</a>
-      <a href="/examples/heic-to-webp/still.webp" download>Download its WebP from this tool (84 bytes)</a>
-    </p>
-    <a class="back-to-tool" href="#tool-start">Back to tool</a>
-
-    <dl class="hw-cases">
-      <div><dt>Quality blank</dt><dd>Lossless WebP. Decoded pixels are stored exactly, so this is the no-second-loss choice — check the downloaded bytes, because a detailed photo can still be large (see WebP or JPG?).</dd></div>
-      <div><dt>Quality 1–100 typed</dt><dd>Lossy WebP at that number, even at 100. This is the lever that produces the smaller web-ready files.</dd></div>
-      <div><dt>Width 24 only (example above)</dt><dd>48 × 24 px becomes 24 × 12 px at the default quality — the blank side follows the proportions, with no padding added.</dd></div>
-    </dl>
-  </section>
+<ToolLandingGuide {marketing}>
 
   <section class="hw-section" aria-labelledby="convert-steps">
     <h2 id="convert-steps" tabindex="-1">Convert a HEIC to WebP</h2>
@@ -129,7 +33,7 @@ const phoneRows = [
         <p>
           Leave <strong>WebP quality</strong> blank for lossless output, or type a whole number from 1 to 100 for a
           lossy file. <strong>Width (px)</strong> and <strong>Height (px)</strong> blank keep the photo&rsquo;s
-          display size; set only the width of the example above to 24 and it comes out 24 × 12 px. Quality and
+          display size. Set one side to scale proportionally. Quality and
           dimensions are separate levers — neither is a byte target, so read the actual download size afterwards.
         </p>
       </li>
@@ -166,7 +70,7 @@ const phoneRows = [
       </div>
       <div>
         <dt>Output and transparency</dt>
-        <dd>A single still WebP: lossless when the quality field is blank, lossy at the typed number when it is not. WebP as a format can carry an alpha channel in both modes, and this export never flattens transparency onto white the way the JPG sibling does. A normal camera photo, though, has no alpha channel to keep — both measured fixtures decode to RGB with no alpha, so the WebP opens fully opaque and converting does not cut out a background for you.</dd>
+        <dd>A still WebP image. Leave quality blank for lossless encoding or enter a number for lossy compression. Transparency is retained where present.</dd>
       </div>
     </dl>
   </section>
@@ -185,10 +89,7 @@ const phoneRows = [
       <div class="hw-card">
         <h3>Choose WebP when</h3>
         <p>
-          The destination accepts <code>.webp</code> (publishing the photo on a website is the main case), you
-          want the lossless default as a no-second-loss copy that measured smaller than the
-          <a href={pngHref}>HEIC to PNG</a> sibling on the same photo, or you type a quality to trade some detail
-          for a file that can be far smaller than the JPG equivalent. Read the downloaded bytes before sending.
+          Choose WebP when the destination accepts it. Leave quality blank for lossless encoding or enter a quality value for a smaller file. If you need a lossless format with wider support, try <a href={pngHref}>HEIC to PNG</a>.
         </p>
       </div>
       <div class="hw-card">
@@ -201,36 +102,7 @@ const phoneRows = [
       </div>
     </div>
 
-    <h3 class="hw-subhead">Measured on a full-size photo (4032 × 3024 px, HEIC 1,033,000 bytes)</h3>
-    <div class="hw-scroll" role="region" aria-labelledby="webp-or-jpg" tabindex="0">
-      <table>
-        <caption class="visually-hidden">Downloaded WebP size for the 4032 by 3024 pixel fixture photo at three quality settings</caption>
-        <thead>
-          <tr><th scope="col">Settings</th><th scope="col">Downloaded WebP</th><th scope="col">What to notice</th></tr>
-        </thead>
-        <tbody>
-          {phoneRows.map((row) => (
-            <tr>
-              <th scope="row">{row.settings}</th>
-              <td>{row.output}</td>
-              <td>{row.note}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-    <p>
-      The same photo through <a href={jpgHref}>HEIC to JPG</a> at its default quality of 92 downloaded as
-      1,548,491 bytes, and through <a href={pngHref}>HEIC to PNG</a> as 6,905,398 bytes. So on this detailed
-      photo the lossless WebP (4,173,880 bytes) sits between them: about 40% smaller than the PNG, about
-      4 times the HEIC, and still larger than the JPG. Typing quality 92 instead produced 734,708 bytes — about
-      53% smaller than that JPG and below the HEIC itself — at the price of a lossy encode. Neither direction is
-      promised for your photo: the flat fixture shrank to 84 bytes losslessly while this one grew about
-      4 times. Remember the input caps above are enforced before resizing: this 4032 × 3024 px photo (about
-      12.2 megapixels) passes at full size, while a 48 MP shot would be refused at 4,096 px per side regardless
-      of the Width field.
-    </p>
-  </section>
+      </section>
 
   <section class="hw-section" aria-labelledby="if-it-fails">
     <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
@@ -270,8 +142,7 @@ const phoneRows = [
       <div>
         <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
         <dd>
-          The WebP encode itself failed on this device. Reducing Width or Height, or using the
-          <a href={jpgHref}>HEIC to JPG</a> sibling for this photo, is the practical next step.
+          Try reducing Width or Height. If the destination also accepts JPEG, try <a href={jpgHref}>HEIC to JPG</a>.
         </dd>
       </div>
       <div>
@@ -311,12 +182,6 @@ const phoneRows = [
     text-wrap: balance;
   }
   .hw-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .hw-subhead {
-    font-size: 1.1875rem;
-    font-weight: 550;
-    letter-spacing: -0.015em;
-    color: var(--deep-blue, #051c2c);
-  }
   .hw-lede { max-inline-size: 74ch; margin: 0; }
   .hw-section p { max-inline-size: 74ch; }
   .hw-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
@@ -324,73 +189,8 @@ const phoneRows = [
   .hw-section code { font-size: 0.92em; overflow-wrap: anywhere; }
 
   /* --- stored facts vs downloaded WebP pair --- */
-  .hw-pair { display: grid; gap: 16px; min-inline-size: 0; }
-  .hw-frame {
-    display: grid;
-    gap: 12px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 2px solid var(--control-border, #737c87);
-    background: var(--canvas, #fff);
-  }
-  .hw-frame-out { border-block-start-color: var(--primary, #2251ff); }
-  .hw-frame figcaption { display: grid; gap: 4px; font-size: 0.9375rem; line-height: 1.55; }
-  .hw-frame figcaption strong { color: var(--deep-blue, #051c2c); font-weight: 600; }
-  .hw-stored {
-    display: grid;
-    gap: 8px;
-    justify-items: center;
-    padding-block: 8px;
-    border: 1px solid var(--line-strong, #d0d0d0);
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .hw-stored-tag {
-    font-size: 0.8125rem;
-    font-weight: 650;
-    letter-spacing: 0.04em;
-    color: var(--text-muted, #666);
-  }
-  .hw-stored-box {
-    position: relative;
-    display: block;
-    inline-size: min(15rem, 80%);
-    aspect-ratio: 2 / 1;
-    border: 1.5px dashed var(--primary-pressed, #1c44dc);
-    background: var(--canvas, #fff);
-  }
-  .hw-stored-red {
-    position: absolute;
-    inset-inline-start: 0;
-    inset-block: 0;
-    inline-size: 50%;
-    background: rgb(219 35 35);
-    opacity: 0.35;
-  }
-  .hw-stored-dims { font-size: 0.8125rem; font-variant-numeric: tabular-nums; color: var(--text-muted, #666); }
-  .hw-stage { border: 1px solid var(--line-strong, #d0d0d0); line-height: 0; background: var(--canvas, #fff); }
-  .hw-stage img { display: block; inline-size: 100%; block-size: auto; image-rendering: pixelated; }
-  .hw-downloads { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
-  .hw-downloads a {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-    font-weight: 550;
-  }
 
   /* --- quality mode cases --- */
-  .hw-cases { display: grid; margin: 0; }
-  .hw-cases > div {
-    display: grid;
-    gap: 2px;
-    padding-block: 12px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .hw-cases > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .hw-cases dt { font-weight: 600; color: var(--deep-blue, #051c2c); font-variant-numeric: tabular-nums; }
-  .hw-cases dd { margin: 0; max-inline-size: 76ch; }
 
   /* --- steps --- */
   .hw-steps {
@@ -460,9 +260,6 @@ const phoneRows = [
   .hw-card h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
   .hw-card p { margin: 0; }
 
-  /* --- measured table --- */
-  .hw-scroll { overflow-x: auto; min-inline-size: 0; }
-  .hw-scroll:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
   .hw-section table { inline-size: 100%; min-inline-size: 34rem; border-collapse: collapse; }
   .hw-section :is(td, th) {
     text-align: start;
@@ -480,10 +277,8 @@ const phoneRows = [
   @media (min-width: 640px) {
     .hw-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
     .hw-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-    .hw-cases > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
   }
   @media (min-width: 768px) {
-    .hw-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .hw-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .hw-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }

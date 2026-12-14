@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
@@ -7,9 +8,9 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // a synthetic 5-page PDF (distinct text P1..P5). five-pages-pages-deleted.pdf
 // beside it is the pdf-lib copyPages result for checking pages 2 and 4 —
 // checked means deleted, unchecked pages are kept in original order.
-const exampleInput = fileURLToPath(new URL('../public/examples/delete-pdf-pages/five-pages.pdf', import.meta.url));
+const exampleInput = fileURLToPath(new URL('./fixtures/examples/delete-pdf-pages/five-pages.pdf', import.meta.url));
 const exampleOutput = fileURLToPath(
-  new URL('../public/examples/delete-pdf-pages/five-pages-pages-deleted.pdf', import.meta.url),
+  new URL('./fixtures/examples/delete-pdf-pages/five-pages-pages-deleted.pdf', import.meta.url),
 );
 const expectedKeptTexts = [
   'P1 kept-page-marker-P1 synthetic page 1 of 5',
@@ -39,7 +40,7 @@ async function pick(page: Page, path: string) {
   await picker.setFiles(path);
 }
 
-test('delete-pdf-pages landing shows the worked example, steps, requirements and recovery, with aligned FAQs and 320px layout', async ({ page }) => {
+test('delete-pdf-pages landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   const uploads: string[] = [];
   page.on('request', (request) => {
     if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
@@ -47,29 +48,16 @@ test('delete-pdf-pages landing shows the worked example, steps, requirements and
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/pdf-tools/delete-pdf-pages/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/delete-pdf-pages\/$/);
   await expect(page.getByRole('heading', { name: 'Delete PDF Pages', level: 1 })).toBeVisible();
 
-  // Section shell: sticky jump nav, section headings focusable, back-to-tool links.
-  for (const id of ['worked-example', 'delete-steps', 'file-requirements', 'bookmarks-links', 'if-it-fails']) {
+  // Section shell: section headings focusable, back-to-tool links.
+  for (const id of ['delete-steps', 'file-requirements', 'bookmarks-links', 'if-it-fails']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.locator(`.tool-section-links a[href="#${id}"]`)).toBeVisible();
   }
   await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Worked example: 5 tiles before (P2/P4 checked for deletion), 3 kept after.
-  const before = page.locator('.dp-pages').first();
-  await expect(before.locator('.dp-page')).toHaveCount(5);
-  await expect(before.locator('.dp-page.deleted')).toHaveCount(2);
-  await expect(before).toContainText('P2');
-  await expect(before).toContainText('P4');
-  const after = page.locator('.dp-pages').nth(1);
-  await expect(after.locator('.dp-page')).toHaveCount(3);
-  await expect(after).toContainText('Now page 2');
-  await expect(page.locator('.dp-example-figure')).toContainText('five-pages-pages-deleted.pdf');
-  await expect(page.locator('a[href="/examples/delete-pdf-pages/five-pages.pdf"]')).toBeVisible();
-  await expect(page.locator('a[href="/examples/delete-pdf-pages/five-pages-pages-deleted.pdf"]')).toBeVisible();
 
   // Example numbers match the probe-generated files; printed text does not renumber.
   const input = await readFile(exampleInput);
@@ -78,12 +66,6 @@ test('delete-pdf-pages landing shows the worked example, steps, requirements and
   expect(output.length).toBe(1460);
   expect(output.length).toBeLessThan(input.length);
   expect(await readTexts(output)).toEqual(expectedKeptTexts);
-  const facts = page.locator('.dp-facts');
-  await expect(facts).toContainText('1,983');
-  await expect(facts).toContainText('1,460');
-  await expect(facts).toContainText('523 bytes');
-  await expect(facts).toContainText('26.4%');
-  await expect(facts).toContainText('synthetic page 3 of 5');
 
   // Steps quote the real controls and checked-means-delete semantics.
   const steps = page.locator('.dp-steps');
@@ -126,7 +108,7 @@ test('delete-pdf-pages landing shows the worked example, steps, requirements and
   expect(uploads).toEqual([]);
 });
 
-test('delete-pdf-pages worked example replays through the real controls: check pages 2 and 4, keep P1/P3/P5', async ({ page }) => {
+test('delete-pdf-pages test fixture runs through the real controls: check pages 2 and 4, keep P1/P3/P5', async ({ page }) => {
   test.setTimeout(90_000);
   await page.goto('/pdf-tools/delete-pdf-pages/');
   await pick(page, exampleInput);
@@ -164,7 +146,7 @@ test('delete-pdf-pages landing reflows at tablet and desktop widths without hori
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/delete-pdf-pages/');
-    await expect(page.locator('.dp-pages').first()).toBeVisible();
+    await expectPublicGuide(page);
     await expect(page.locator('.dp-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }

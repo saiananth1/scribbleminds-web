@@ -10,100 +10,9 @@ interface Props {
 }
 
 const { marketing } = Astro.props;
-
-// Measured with the Node probe (.scratch/flatten-pdf-probe/probe.mjs, pdf-lib):
-// a synthetic 1-page PDF was built with three completed AcroForm fields (text,
-// checkbox, dropdown), appearances saved as a reader would save a completed
-// form, plus one Link and one Text annotation. The probe then mirrored this
-// tool's form-mode branch exactly — load with updateMetadata:false,
-// flatten({ updateFieldAppearances:false }), verify no Widget remains, delete
-// the AcroForm catalog entry, save() to <stem>-flattened.pdf — and reloaded
-// the result with pdf-lib and pdf.js. Byte counts and counts below are that
-// probe's read-backs for this tiny file, not a typical form.
-const exampleInput = '/examples/flatten-pdf/completed-form.pdf';
-const exampleOutput = '/examples/flatten-pdf/completed-form-flattened.pdf';
 ---
 
-<ToolLandingGuide
-  {marketing}
-  sections={[
-    { id: 'worked-example', label: 'Worked example' },
-    { id: 'choose-mode', label: 'Form or image' },
-    { id: 'flatten-steps', label: 'Steps' },
-    { id: 'file-requirements', label: 'File requirements' },
-    { id: 'keep-master', label: 'Keep a master' },
-    { id: 'if-it-fails', label: 'If it fails' },
-  ]}
->
-  <section class="fl-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">“Alex Morgan” stops being a field and becomes page text</h2>
-    <p class="fl-lede">
-      The example is a synthetic one-page PDF holding three completed fields, a link and a reviewer note.
-      After the form-mode flatten below, a reader finds no fields at all — but the answers are still there as
-      ordinary page text, and the link and note are still separate annotations rather than marks baked into
-      the page. That split is exactly what this tool’s form mode does and does not do.
-    </p>
-
-    <div class="fl-scroll">
-      <table class="fl-table">
-        <caption>Probe result: the completed example before flattening, and the same file after form-mode flattening</caption>
-        <thead>
-          <tr>
-            <th scope="col">Element</th>
-            <th scope="col">In <code>completed-form.pdf</code></th>
-            <th scope="col">In <code>completed-form-flattened.pdf</code></th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <th scope="row">Form fields</th>
-            <td data-label="Before">3 fields: <code>applicant_name</code> = “Alex Morgan”, <code>agree</code> ticked, <code>office</code> = “South”</td>
-            <td data-label="After">0 fields — the AcroForm dictionary is gone and a reader reports no form fields</td>
-          </tr>
-          <tr>
-            <th scope="row">Widget annotations</th>
-            <td data-label="Before">3 widgets (text, checkbox and dropdown controls)</td>
-            <td data-label="After">0 widgets — a reader returns none of the three controls</td>
-          </tr>
-          <tr>
-            <th scope="row">Link and note annotations</th>
-            <td data-label="Before">2: a Link to <code>https://example.com/application-help</code> and a Text note, “Reviewer note: check totals”</td>
-            <td data-label="After">Still 2, still separate annotations — the link URL still reads back. Form mode does not merge them into the page</td>
-          </tr>
-          <tr>
-            <th scope="row">Page text</th>
-            <td data-label="Before">“Completed application” / “Original PDF text” extract as text; the field answers are stored in the fields</td>
-            <td data-label="After">Same page text still extracts, now joined by “Alex Morgan” and “South” as page text</td>
-          </tr>
-          <tr>
-            <th scope="row">Page</th>
-            <td data-label="Before">1 page, 400 × 500 pt</td>
-            <td data-label="After">1 page, 400 × 500 pt — form mode does not redraw or resize the page</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <ul class="fl-facts">
-      <li>
-        <strong>Completed input:</strong> <code>completed-form.pdf</code> — 4,010 bytes, one 400 × 500 pt page,
-        the three fields filled above and appearances saved, as a reader does when it saves a completed form.
-        <a class="fl-download" href={exampleInput} download>Download the completed example PDF</a>
-      </li>
-      <li>
-        <strong>Flattened output:</strong> <code>completed-form-flattened.pdf</code> — 4,037 bytes, 27 bytes
-        (0.7%) larger on this tiny synthetic file. Flattening here is a structural rewrite, not compression,
-        so do not expect a smaller download. <a class="fl-download" href={exampleOutput} download>Download the flattened example PDF</a>
-      </li>
-      <li>
-        <strong>Replay it:</strong> drop the completed file into <strong>Choose PDF</strong> above, leave
-        <strong>Make form entries permanent</strong> selected, press <strong>Flatten PDF</strong>, and download
-        <code>completed-form-flattened.pdf</code>. The result summary reads
-        “1 page · form entries permanent, text still searchable”.
-      </li>
-    </ul>
-    <a class="back-to-tool" href="#tool-start">Back to tool</a>
-  </section>
+<ToolLandingGuide {marketing}>
 
   <section class="fl-section" aria-labelledby="choose-mode">
     <h2 id="choose-mode" tabindex="-1">Form mode keeps the page; image mode replaces it with pictures</h2>
@@ -213,14 +122,7 @@ const exampleOutput = '/examples/flatten-pdf/completed-form-flattened.pdf';
       invalidate an existing digital signature, sign the flattened copy if a signature on the final file
       matters, rather than expecting a signature made before flattening to survive.
     </p>
-    <p>
-      Nor is this the same trip as Print to PDF. Form mode edits the loaded pages directly, which is why the
-      probe kept the same page size, count and selectable text. A print route sends pages through a printer
-      driver — paper size and fit-to-page settings can scale or shift them, and whether comments print at all
-      depends on the viewer’s print settings. Image mode here deliberately builds image pages at each
-      original page’s visible size. Whichever route you use, judge the actual download: page dimensions,
-      selectable text and the smallest print.
-    </p>
+    <p>Printing to PDF may change the paper size or scale. Check page dimensions in the finished file if they matter for submission.</p>
   </section>
 
   <section class="fl-section" aria-labelledby="if-it-fails">
@@ -285,28 +187,6 @@ const exampleOutput = '/examples/flatten-pdf/completed-form-flattened.pdf';
   .fl-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
   .fl-section a:hover, .fl-section a:focus-visible { text-decoration-thickness: 2px; }
   .fl-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .fl-scroll { min-inline-size: 0; }
-  .fl-table { inline-size: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  .fl-table caption { text-align: start; font-weight: 600; color: var(--deep-blue, #051c2c); padding-block-end: 10px; }
-  .fl-table :is(th, td) { text-align: start; vertical-align: top; padding: 12px 14px; border-block-end: 1px solid var(--line, #e6e6e6); }
-  .fl-table thead th { background: var(--hover, #f1f3fd); color: var(--deep-blue, #051c2c); }
-  .fl-table tbody th { color: var(--deep-blue, #051c2c); font-weight: 650; }
-
-  .fl-facts { display: grid; gap: 12px; margin: 0; padding-inline-start: 1.25rem; max-inline-size: 74ch; }
-  .fl-facts li::marker { color: var(--primary-pressed, #1c44dc); }
-  .fl-download {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-    margin-inline-start: 4px;
-    padding: 8px 12px;
-    border: 1px solid var(--line-strong, #d0d0d0);
-    background: var(--canvas-soft, #f7f7f7);
-    font-weight: 600;
-    text-decoration: none;
-  }
-  .fl-download:hover, .fl-download:focus-visible { border-color: var(--primary, #2251ff); }
 
   .fl-cards { display: grid; gap: 16px; min-inline-size: 0; }
   .fl-card {
@@ -378,22 +258,6 @@ const exampleOutput = '/examples/flatten-pdf/completed-form-flattened.pdf';
   .fl-rows dd { margin: 0; max-inline-size: 76ch; }
 
   @media (max-width: 640px) {
-    .fl-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-    .fl-table, .fl-table tbody, .fl-table tr, .fl-table td { display: block; inline-size: 100%; }
-    .fl-table tr { padding-block: 8px; border-block-end: 2px solid var(--line-strong, #d0d0d0); }
-    .fl-table tbody th { border-block-end: 0; padding-block-end: 4px; }
-    .fl-table td { border-block-end: 0; padding-block: 6px 10px; }
-    .fl-table td::before {
-      content: attr(data-label);
-      display: block;
-      font-size: 0.75rem;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--primary-pressed, #1c44dc);
-      margin-block-end: 2px;
-    }
-    .fl-download { margin-inline-start: 0; }
     .fl-card dl div { grid-template-columns: minmax(0, 1fr); gap: 0; }
   }
   @media (min-width: 641px) {

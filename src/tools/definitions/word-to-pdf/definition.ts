@@ -40,12 +40,7 @@ export default defineTool({
       engine: 'The conversion engine failed to load. Check your connection and try again.',
     },
     marketing: {
-      subtitle: 'Convert Word documents to print-ready PDFs directly in your browser — free, with no uploads, watermarks, or sign-up.',
-      trustBullets: [
-        '100% on-device conversion — your document never leaves your browser tab',
-        'Keeps headings, tables, lists, and page breaks in a fixed layout',
-        'Free on Windows, Mac, Linux, iOS, and Android with no account',
-      ],
+      subtitle: 'Convert Word documents to print-ready PDFs.',
       features: [
         {
           icon: 'file-text',

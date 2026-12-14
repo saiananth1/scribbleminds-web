@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -18,9 +19,10 @@ async function buildPdf(page: Page) {
   return pdf.getPages().map((p) => [Math.round(p.getWidth()), Math.round(p.getHeight())]);
 }
 
-test('images-to-pdf landing has distinct SEO metadata, a paper-size comparison, a measured example, and 320px layout', async ({ page }) => {
+test('images-to-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/pdf-tools/images-to-pdf/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page).toHaveTitle(/Images to PDF — Combine Photos One per Page, in Your Order/);
   await expect(page.locator('meta[name="description"]')).toHaveAttribute(
@@ -29,14 +31,6 @@ test('images-to-pdf landing has distinct SEO metadata, a paper-size comparison, 
   );
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/images-to-pdf\/$/);
   await expect(page.getByRole('heading', { name: 'Images to PDF', level: 1 })).toBeVisible();
-
-  const comparison = page.locator('.tool-comparison table');
-  await expect(comparison).toContainText('Every page is the exact sheet');
-  await expect(comparison).toContainText('Small (18 pt)');
-
-  const example = page.locator('.tool-example');
-  await expect(example).toContainText('612 × 408 pt');
-  await expect(example).toContainText('612 × 306 pt');
 
   const app = await page.goto('/app/images-to-pdf/');
   expect(app?.status()).toBe(200);
@@ -55,6 +49,6 @@ test('images-to-pdf worked example replays: Fit sizes pages to images, A4 landsc
   await page.goto('/pdf-tools/images-to-pdf/');
   await page.locator('input[type=file]').setInputFiles([scene, redTransparent]);
   await page.getByLabel('Paper size').selectOption('a4');
-  await page.getByLabel('Orientation').selectOption('landscape');
+  await page.getByRole('combobox', { name: 'Orientation' }).selectOption('landscape');
   expect(await buildPdf(page)).toEqual([[842, 595], [842, 595]]);
 });

@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -6,9 +7,9 @@ import sharp from 'sharp';
 // Published example: a generated 240 × 120 px PNG with four different quadrants
 // (top-left red, top-right blue, bottom-left amber, bottom-right green), so a
 // left-to-right mirror and a top-to-bottom mirror move different corner pixels.
-const exampleSource = fileURLToPath(new URL('../public/examples/flip-image/halves.png', import.meta.url));
-const exampleLeftToRight = fileURLToPath(new URL('../public/examples/flip-image/flipped-left-to-right.png', import.meta.url));
-const exampleTopToBottom = fileURLToPath(new URL('../public/examples/flip-image/flipped-top-to-bottom.png', import.meta.url));
+const exampleSource = fileURLToPath(new URL('./fixtures/examples/flip-image/halves.png', import.meta.url));
+const exampleLeftToRight = fileURLToPath(new URL('./fixtures/examples/flip-image/flipped-left-to-right.png', import.meta.url));
+const exampleTopToBottom = fileURLToPath(new URL('./fixtures/examples/flip-image/flipped-top-to-bottom.png', import.meta.url));
 
 const RED = [224, 49, 49, 255];
 const BLUE = [37, 99, 235, 255];
@@ -39,7 +40,7 @@ async function flip(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('flip-image landing shows the mirror proof, steps, requirements, rotate distinction and recovery, with aligned FAQs and 320px layout', async ({ page }) => {
+test('flip-image landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   const uploads: string[] = [];
   page.on('request', (request) => {
     if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
@@ -47,38 +48,16 @@ test('flip-image landing shows the mirror proof, steps, requirements, rotate dis
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/image-tools/flip-image/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/flip-image\/$/);
   await expect(page.getByRole('heading', { name: 'Flip image', level: 1 })).toBeVisible();
 
-  // Section shell: sticky jump nav, section headings focusable, back-to-tool links.
-  for (const id of ['mirror-proof', 'flip-steps', 'file-requirements', 'flip-vs-rotate', 'if-it-fails']) {
+  // Section shell: section headings focusable, back-to-tool links.
+  for (const id of ['flip-steps', 'file-requirements', 'flip-vs-rotate', 'if-it-fails']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.locator(`.tool-section-links a[href="#${id}"]`)).toBeVisible();
   }
   await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Worked example: source beside both one-direction results, download is a 44px target.
-  const layout = page.locator('.fi-layout');
-  await expect(layout.locator('img')).toHaveCount(3);
-  const srcs = await layout.locator('img').evaluateAll((imgs) => imgs.map((img) => img.getAttribute('src')));
-  expect(srcs[0]).toMatch(/halves\.png$/);
-  expect(srcs[1]).toMatch(/flipped-left-to-right\.png$/);
-  expect(srcs[2]).toMatch(/flipped-top-to-bottom\.png$/);
-  await expect(layout).toContainText('Left to right');
-  await expect(layout).toContainText('Top to bottom');
-  const downloadLink = page.locator('.fi-facts a[href="/examples/flip-image/halves.png"]');
-  await expect(downloadLink).toBeVisible();
-  expect((await downloadLink.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-
-  // Corner-pixel proof quoted in the facts, with the download name the code produces.
-  const facts = page.locator('.fi-facts');
-  await expect(facts).toContainText('rgb(224, 49, 49)');
-  await expect(facts).toContainText('rgb(37, 99, 235)');
-  await expect(facts).toContainText('rgb(245, 180, 0)');
-  await expect(facts).toContainText('rgb(22, 163, 74)');
-  await expect(facts).toContainText('halves-flip.png');
-  await expect(facts).toContainText('240 × 120 px');
 
   // The published tiles really are the source and its two one-direction mirrors.
   const source = await readFile(exampleSource);
@@ -112,7 +91,7 @@ test('flip-image landing shows the mirror proof, steps, requirements, rotate dis
   // Flip-vs-rotate distinction and the honest text-mirroring warning.
   const versus = page.locator('section[aria-labelledby="flip-vs-rotate"]');
   await expect(versus).toContainText('180°');
-  await expect(versus).toContainText('green there');
+  await expect(versus).toContainText('A vertical flip swaps top and bottom');
   await expect(versus).toContainText('read backwards');
   await expect(versus).toContainText('already reads backwards');
   await expect(page.locator('a[href="/image-tools/rotate-image/"]')).toBeVisible();
@@ -133,7 +112,7 @@ test('flip-image landing shows the mirror proof, steps, requirements, rotate dis
   expect(uploads).toEqual([]);
 });
 
-test('flip-image worked example replays through the real controls: both directions swap the published corners, dimensions unchanged, published limits enforced', async ({ page }) => {
+test('flip-image test fixture runs through the real controls: both directions swap the published corners, dimensions unchanged, published limits enforced', async ({ page }) => {
   test.setTimeout(90_000);
   await page.goto('/image-tools/flip-image/');
   await page.locator('input[type=file]').setInputFiles(exampleSource);
@@ -169,7 +148,7 @@ test('flip-image landing reflows at tablet and desktop widths without horizontal
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/flip-image/');
-    await expect(page.locator('.fi-layout')).toBeVisible();
+    await expectPublicGuide(page);
     await expect(page.locator('.fi-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }

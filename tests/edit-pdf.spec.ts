@@ -242,7 +242,7 @@ test('invalid inputs fail with guidance and nothing uploads', async ({ page }) =
   expect(privateRequests).toEqual([]);
 });
 
-test('public landing renders distinct SEO metadata, verified example, comparison and FAQs at 320px', async ({ page }) => {
+test('public landing renders distinct SEO metadata,  comparison and FAQs at 320px', async ({ page }) => {
   const uploads: string[] = [];
   await page.goto('/pdf-tools/edit-pdf/');
   const origin = new URL(page.url()).origin;
@@ -262,15 +262,9 @@ test('public landing renders distinct SEO metadata, verified example, comparison
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/edit-pdf\/$/);
   await expect(page.getByRole('heading', { name: 'Add text and images to a PDF', level: 1 })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-  await expect(page.locator('.tool-marketing-stack .trust-list > li')).toHaveCount(3);
+  await expect(page.locator('.trust-list')).toHaveCount(0);
 
-  // Worked example matches the synthetic cover-plus-retype export verified above.
-  const example = page.getByRole('region', { name: 'Correct a heading with a cover box and new text' });
-  await expect(example).toBeVisible();
-  await expect(example.locator('pre').first()).toContainText('Original report line one');
-  await expect(example.locator('pre').last()).toContainText('report-edited.pdf — 2 pages');
-  await expect(example.locator('pre').last()).toContainText('Still in the file: “Original report line one”');
-  await expect(example).toContainText('use Redact PDF to remove it permanently');
+  await expect(page.locator('.tool-example, [href^="/examples/"], [src^="/examples/"]')).toHaveCount(0);
 
   const comparison = page.getByRole('table');
   await expect(comparison.getByRole('row', { name: /^Add a note/ })).toContainText('drawn on the page');

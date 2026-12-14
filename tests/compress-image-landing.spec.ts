@@ -3,18 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
 
-/**
- * Compress Image landing guide: a target-byte budget comparison of one
- * verified image (dimensions preserved vs smaller dimensions allowed, plus
- * the refusal in between) and a transparent JPG-vs-WebP decision.
- * Sizes were measured by downloading every result from the live tool in
- * Chromium (macOS, arm64, 14 Dec 2026); this suite guards that the page's
- * numbers match the example files on disk and that the tool still replays
- * the same endings. It does not assert those exact bytes are produced the
- * same way on every device — it asserts ceilings, dimensions and endings.
- */
-
-const example = (name: string) => fileURLToPath(new URL(`../public/examples/compress-image/${name}`, import.meta.url));
+const example = (name: string) => fileURLToPath(new URL(`./fixtures/examples/compress-image/${name}`, import.meta.url));
 
 async function pixelAt(bytes: Buffer, width: number, x: number, y: number) {
   const raw = await sharp(bytes).ensureAlpha().raw().toBuffer();
@@ -31,7 +20,7 @@ async function download(page: Page, filename: string) {
   return readFile((await dl.path())!);
 }
 
-test('published examples are the tool downloads the page describes', async () => {
+test('private fixtures preserve the expected dimensions, bytes and transparency', async () => {
   const source = await readFile(example('photo-noise.png'));
   const preserved = await readFile(example('photo-noise-100000.jpg'));
   const smaller = await readFile(example('photo-noise-1000-smaller.jpg'));
@@ -70,76 +59,21 @@ test('published examples are the tool downloads the page describes', async () =>
   expect(await pixelAt(asWebp, 480, 460, 120)).toEqual([214, 38, 38, 0]);
 });
 
-test('landing leads with the measured byte-budget comparison, then the format decision', async ({ page }) => {
+test('picker comes first, followed by format choices, recovery guidance and accessible FAQs', async ({ page }) => {
   await page.goto('/image-tools/compress-image/');
   await expect(page.getByRole('heading', { level: 1, name: 'Compress image' })).toBeVisible();
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/compress-image\/$/);
-
-  // The working tool stays first: the picker precedes the guide sections.
-  const toolPos = await page.evaluate(() => {
-    const form = document.querySelector('form[data-browser-tool]');
-    const guide = document.querySelector('#byte-budget');
-    if (!form || !guide) return -1;
-    return form.compareDocumentPosition(guide) & Node.DOCUMENT_POSITION_FOLLOWING ? 1 : 0;
-  });
-  expect(toolPos).toBe(1);
-
-  for (const [id, label] of [
-    ['byte-budget', 'Byte budget, measured'],
-    ['jpg-or-webp', 'JPG or WebP?'],
-    ['budget-limits', 'Limits & failures'],
-  ] as const) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.getByRole('link', { name: label, exact: true }).first()).toBeVisible();
-  }
-
-  const budget = page.locator('section[aria-labelledby="byte-budget"]');
-  await expect(budget).toContainText('1,561,924 bytes');
-  await expect(budget).toContainText('98,863 bytes');
-  await expect(budget).toContainText('800 × 600 px');
-  await expect(budget).toContainText('987 bytes');
-  await expect(budget).toContainText('274 × 206 px');
-  await expect(budget).toContainText('The encoder could not reach this byte ceiling. Increase the ceiling or allow smaller dimensions.');
-  await expect(budget).toContainText('does not promise to hit an arbitrary size');
-
-  const table = budget.getByRole('table');
-  await expect(table.getByRole('row', { name: /^100,000 bytes/ })).toContainText('98,863 bytes');
-  await expect(table.getByRole('row').filter({ hasText: 'No download' })).toContainText('1,000 bytes');
-  await expect(table.getByRole('row').filter({ hasText: '274 × 206 px' })).toContainText('987 bytes');
-
-  await expect(page.getByRole('link', { name: 'Download photo-noise.png (1,561,924 bytes)' }))
-    .toHaveAttribute('href', '/examples/compress-image/photo-noise.png');
-  await expect(page.getByRole('link', { name: 'Download the 100,000-byte-ceiling JPG (98,863 bytes)' }))
-    .toHaveAttribute('href', '/examples/compress-image/photo-noise-100000.jpg');
-  await expect(page.getByRole('link', { name: 'Download the 1,000-byte-ceiling JPG (987 bytes)' }))
-    .toHaveAttribute('href', '/examples/compress-image/photo-noise-1000-smaller.jpg');
-
-  const format = page.locator('section[aria-labelledby="jpg-or-webp"]');
-  await expect(format).toContainText('2,570 bytes');
-  await expect(format).toContainText('478 bytes');
-  await expect(format).toContainText('alpha 0');
-  await expect(page.getByRole('link', { name: 'Download its JPG (2,570 bytes)' }))
-    .toHaveAttribute('href', '/examples/compress-image/transparent-block.jpg');
-  await expect(page.getByRole('link', { name: 'Download its WebP (478 bytes)' }))
-    .toHaveAttribute('href', '/examples/compress-image/transparent-block.webp');
-
-  const limits = page.locator('section[aria-labelledby="budget-limits"]');
-  await expect(limits).toContainText('The encoder could not reach this byte ceiling with smaller dimensions.');
-  await expect(limits).toContainText('16,777,216');
-
-  for (const src of [
-    '/examples/compress-image/photo-noise.png',
-    '/examples/compress-image/photo-noise-100000.jpg',
-    '/examples/compress-image/photo-noise-1000-smaller.jpg',
-    '/examples/compress-image/transparent-block.png',
-    '/examples/compress-image/transparent-block.jpg',
-    '/examples/compress-image/transparent-block.webp',
-  ]) {
-    const img = page.locator(`img[src="${src}"]`);
-    await expect(img).toHaveCount(1);
-    await img.scrollIntoViewIfNeeded();
-    await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
-  }
+  await expect(page.locator('[data-size-presets]')).toBeHidden();
+  await expect(page.locator('.hero-controls ~ .tool-marketing-stack #compress-steps')).toBeVisible();
+  await expect(page.locator('.tool-marketing-stack')).not.toContainText(/Runs in your browser|No sign-up required|Your original stays intact/i);
+  await expect(page.locator('.utility-heading .sub-lead')).toHaveCount(0);
+  await expect(page.locator('.tool-marketing-stack .sub-lead')).toBeVisible();
+  await expect(page.locator('.tool-hero-drop')).toHaveCSS('border-radius', '0px');
+  await expect(page.locator('.hero-choose')).toHaveCSS('border-radius', '0px');
+  await expect(page.locator('.steps li')).toHaveCount(3);
+  await expect(page.locator('.choices')).toContainText('Transparent areas turn white');
+  await expect(page.locator('.checks')).toContainText('Allow smaller dimensions');
+  await expect(page.locator('[href*="/examples/"], [src*="/examples/"], .tool-example')).toHaveCount(0);
 
   // Visible FAQ answers agree with FAQPage JSON-LD.
   const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
@@ -155,17 +89,16 @@ test('landing reflows at 320, 768 and 1440 without horizontal page scroll', asyn
   for (const width of [320, 768, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/image-tools/compress-image/');
-    await expect(page.locator('#byte-budget')).toBeVisible();
-    await expect(page.locator('.ci-table')).toBeVisible();
+    await expect(page.locator('#compress-steps')).toBeVisible();
+    await expect(page.locator('.choices')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    const nav = page.getByRole('navigation', { name: 'On this tool page' });
-    await nav.getByRole('link', { name: 'JPG or WebP?' }).click();
-    await expect(page).toHaveURL(/#jpg-or-webp$/);
+    await expect(page.locator('.tool-section-links')).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: 'On this tool page' })).toHaveCount(0);
   }
 
   // The app route is unchanged: no landing guide, still noindex.
   await page.goto('/app/compress-image/');
-  await expect(page.locator('#byte-budget')).toHaveCount(0);
+  await expect(page.locator('#compress-steps')).toHaveCount(0);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
 });
 
@@ -222,4 +155,21 @@ test('real browser replay: preserved at 100,000, refused at 1,000, smaller when 
   expect(webp.length).toBeLessThanOrEqual(10_000);
   expect(webp.toString('ascii', 8, 12)).toBe('WEBP');
   expect(await pixelAt(webp, 480, 460, 120)).toEqual([214, 38, 38, 0]);
+});
+
+test('size shortcuts stay in the editor and respect custom byte limits', async ({ page }) => {
+  await page.goto('/image-tools/compress-image/');
+  await page.locator('input[type=file]').setInputFiles(example('transparent-block.png'));
+  const limit = page.getByLabel('Maximum bytes');
+  const presets = page.getByRole('group', { name: 'File size shortcuts' });
+  await expect(presets).toBeVisible();
+  for (const [index, bytes] of [50000, 100000, 200000, 500000, 1000000].entries()) {
+    const preset = presets.getByRole('button').nth(index);
+    await preset.click();
+    await expect(limit).toHaveValue(String(bytes));
+    await expect(preset).toHaveAttribute('aria-pressed', 'true');
+  }
+  await limit.fill('240000');
+  await expect(presets.locator('[aria-pressed=true]')).toHaveCount(0);
+  await expect(page.locator('.tool-marketing-stack')).toBeHidden();
 });

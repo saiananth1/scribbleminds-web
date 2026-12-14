@@ -1,13 +1,16 @@
 ---
 import '../../styles/interactive.css';
+import StudioHeroShell from './StudioHeroShell.astro';
 import type { Locale } from '../../i18n';
 import type { CustomTool } from '../../tools/types';
 
 interface Props { tool: CustomTool; locale: Locale }
-const { tool } = Astro.props;
+const { tool, locale } = Astro.props;
 const slug = tool.slug;
 const isHtml = slug === 'html-playground';
 ---
+<StudioHeroShell {tool} {locale}>
+  <label slot="input">{isHtml ? 'HTML' : 'CSS'}<textarea rows="6" data-entry-for={isHtml ? 'html' : 'css'} spellcheck="false" placeholder="Paste your code"></textarea></label>
 <section class="studio" id={`studio-${slug}`} aria-label={tool.copy.en.title}>
   <div class="studio-bar">
     <span class="studio-status" data-status role="status">Live preview below — scripts run in a sandboxed frame with no access to this page.</span>
@@ -32,21 +35,14 @@ const isHtml = slug === 'html-playground';
     </div>
   </div>
 </section>
-<slot name="after-hero" />
+<slot name="after-hero" slot="after-hero" />
+</StudioHeroShell>
 
 <script define:vars={{ slug }}>
   const root = document.getElementById(`studio-${slug}`);
   if (root) {
     const htmlEl = root.querySelector('[data-html]');
     const cssEl = root.querySelector('[data-css]');
-    if (htmlEl && !htmlEl.value) {
-      htmlEl.value = slug === 'css-playground'
-        ? '<div class="card">\n  <h2>Styled locally</h2>\n  <p>Try changing the background color.</p>\n</div>'
-        : '<h1>Hello, local preview</h1>\n<p>Edit the markup — the preview updates as you type.</p>\n<button onclick="this.textContent = \'Clicked locally!\'">Click me</button>';
-    }
-    if (cssEl && !cssEl.value) {
-      cssEl.value = 'body { font-family: system-ui, sans-serif; padding: 24px; }\n.card { background: #2251ff; color: #fff; padding: 24px; max-width: 360px; }';
-    }
     const frame = root.querySelector('[data-preview]');
     const statusEl = root.querySelector('[data-status]');
     const buildDoc = () => {
@@ -72,6 +68,12 @@ const isHtml = slug === 'html-playground';
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
     });
-    render();
+    root.addEventListener('studio-open', () => { clearTimeout(timer); render(); });
+    root.addEventListener('studio-reset', () => {
+      clearTimeout(timer);
+      frame?.removeAttribute('srcdoc');
+      if (htmlEl) htmlEl.value = '';
+      if (cssEl) cssEl.value = '';
+    });
   }
 </script>

@@ -10,33 +10,14 @@ interface Props {
 }
 
 const { marketing } = Astro.props;
-
-// Worked-example files are genuine tool output: notes.pdf and ledger.pdf were
-// produced from notes.txt / ledger.csv by the hub's own text and CSV processors
-// (pdf-lib, Node probe). Byte counts below are the published files' exact sizes.
-const txtSource = 'PDF Converter check\nThis note travelled from TXT to PDF.\nThe words stay selectable; the page is US Letter.';
-const csvSource = 'Item,Quantity,Price,Status\nNotebooks,12,4.50,Packed\nPens,40,1.25,Packed\nFolders,8,2.75,Waiting';
 ---
 
-<ToolLandingGuide
-  {marketing}
-  sections={[
-    { id: 'route-by-type', label: 'Routing' },
-    { id: 'worked-example', label: 'Worked example' },
-    { id: 'page-choices', label: 'Page choices' },
-    { id: 'not-in-this-hub', label: 'Not in this hub' },
-    { id: 'limits-errors', label: 'Limits & errors' },
-    { id: 'convert-steps', label: 'Steps' },
-  ]}
->
+<ToolLandingGuide {marketing}>
   <section class="pc-section" aria-labelledby="route-by-type">
-    <h2 id="route-by-type" tabindex="-1">One dropzone, four routes — picked by file type, not by a menu</h2>
+    <h2 id="route-by-type" tabindex="-1">What can you convert?</h2>
     <p class="pc-lede">
-      There is no “convert to…” dropdown to set first. When you choose a file, the converter reads its
-      extension or MIME type and routes it in this order: <strong>PDF → TXT → CSV → HTML → image</strong>.
-      The options panel then shows only the choices that route uses — JPG/PNG for a PDF, paper size for an
-      image, nothing extra for a text document. Everything below runs in your browser; choosing a file
-      never uploads it.
+      Choose a file to see the available options. For a PDF, choose JPG or PNG. For an image,
+      choose a paper size. Text files need no extra settings.
     </p>
 
     <div class="pc-scroll">
@@ -98,64 +79,6 @@ const csvSource = 'Item,Quantity,Price,Status\nNotebooks,12,4.50,Packed\nPens,40
       <a href="#not-in-this-hub">what is not in this hub</a>.
     </p>
     <a class="back-to-tool" href="#tool-start">Back to tool</a>
-  </section>
-
-  <section class="pc-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">A worked example you can replay: TXT and CSV to PDF</h2>
-    <p class="pc-lede">
-      Both pairs below are real files from this tool’s own text and CSV processors. Drop
-      <code>notes.txt</code> into the converter above, leave the document options as they are, select
-      <strong>Convert file</strong>, and the download is <code>notes.pdf</code> — one US Letter page
-      (612 × 792 pt) whose three lines stay selectable. The CSV pair shows the table route: the header row
-      is drawn bold and every cell stays readable text.
-    </p>
-
-    <div class="pc-example-grid">
-      <article class="pc-example">
-        <h3>TXT → PDF</h3>
-        <p class="pc-fileline"><code>notes.txt</code> — 106 bytes</p>
-        <pre class="pc-source">{txtSource}</pre>
-        <span class="pc-arrow" aria-hidden="true">↓</span>
-        <p class="pc-fileline"><code>notes.pdf</code> — 1,006 bytes · 1 page · 612 × 792 pt</p>
-        <p class="pc-page">
-          <span>PDF Converter check</span>
-          <span>This note travelled from TXT to PDF.</span>
-          <span>The words stay selectable; the page is US Letter.</span>
-        </p>
-        <div class="pc-downloads">
-          <a class="pc-download" href="/examples/pdf-converter/notes.txt" download>Download notes.txt</a>
-          <a class="pc-download" href="/examples/pdf-converter/notes.pdf" download>Download notes.pdf</a>
-        </div>
-      </article>
-
-      <article class="pc-example">
-        <h3>CSV → PDF</h3>
-        <p class="pc-fileline"><code>ledger.csv</code> — 94 bytes</p>
-        <pre class="pc-source">{csvSource}</pre>
-        <span class="pc-arrow" aria-hidden="true">↓</span>
-        <p class="pc-fileline"><code>ledger.pdf</code> — 1,401 bytes · 1 page · 612 × 792 pt</p>
-        <table class="pc-mini-table">
-          <thead>
-            <tr><th>Item</th><th>Quantity</th><th>Price</th><th>Status</th></tr>
-          </thead>
-          <tbody>
-            <tr><td>Notebooks</td><td>12</td><td>4.50</td><td>Packed</td></tr>
-            <tr><td>Pens</td><td>40</td><td>1.25</td><td>Packed</td></tr>
-            <tr><td>Folders</td><td>8</td><td>2.75</td><td>Waiting</td></tr>
-          </tbody>
-        </table>
-        <div class="pc-downloads">
-          <a class="pc-download" href="/examples/pdf-converter/ledger.csv" download>Download ledger.csv</a>
-          <a class="pc-download" href="/examples/pdf-converter/ledger.pdf" download>Download ledger.pdf</a>
-        </div>
-      </article>
-    </div>
-    <p>
-      Byte counts are checked against the published files above, not promised for your own documents —
-      longer text makes longer PDFs. The fixed facts are the page size (US Letter, 612 × 792 pt) and the
-      caps in <a href="#limits-errors">Limits &amp; errors</a>: a TXT, CSV or HTML file over 256 KiB, or one
-      whose text runs past the page limit, is refused rather than cut short.
-    </p>
   </section>
 
   <section class="pc-section" aria-labelledby="page-choices">
@@ -357,58 +280,6 @@ const csvSource = 'Item,Quantity,Price,Status\nNotebooks,12,4.50,Packed\nPens,40
     }
   }
 
-  /* --- worked example --- */
-  .pc-example-grid { display: grid; gap: 16px; min-inline-size: 0; }
-  .pc-example {
-    display: grid;
-    gap: 10px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: clamp(16px, 2vw, 24px);
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .pc-fileline { margin: 0; font-size: 0.9375rem; }
-  .pc-source {
-    margin: 0;
-    padding: 12px 14px;
-    border: 1px solid var(--line, #e6e6e6);
-    background: var(--canvas-soft, #f7f7f7);
-    font-size: 0.875rem;
-    line-height: 1.5;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-  .pc-arrow { font-size: 1.25rem; line-height: 1; color: var(--primary-pressed, #1c44dc); }
-  .pc-page {
-    display: grid;
-    gap: 2px;
-    margin: 0;
-    padding: 16px;
-    border: 1px solid var(--line-strong, #d0d0d0);
-    background: var(--canvas, #fff);
-    aspect-ratio: 612 / 792;
-    align-content: start;
-    font-size: 0.9375rem;
-  }
-  .pc-mini-table { inline-size: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 0.9375rem; }
-  .pc-mini-table :is(th, td) { text-align: start; padding: 8px 10px; border: 1px solid var(--line, #e6e6e6); overflow-wrap: anywhere; }
-  .pc-mini-table thead th { background: var(--hover, #f1f3fd); color: var(--deep-blue, #051c2c); }
-  .pc-downloads { display: flex; flex-wrap: wrap; gap: 10px; margin-block-start: 4px; }
-  .pc-download {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-    padding: 8px 16px;
-    border: 1px solid var(--line-strong, #d0d0d0);
-    background: var(--canvas, #fff);
-    color: var(--primary-pressed, #1c44dc);
-    font-weight: 600;
-    text-decoration: none;
-  }
-  .pc-download:hover, .pc-download:focus-visible { border-color: var(--primary, #2251ff); text-decoration: none; }
-
   /* --- cards, facts, quote --- */
   .pc-cards { display: grid; gap: 16px; min-inline-size: 0; }
   .pc-card {
@@ -492,9 +363,6 @@ const csvSource = 'Item,Quantity,Price,Status\nNotebooks,12,4.50,Packed\nPens,40
   @media (min-width: 768px) {
     .pc-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .pc-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  }
-  @media (min-width: 1024px) {
-    .pc-example-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (prefers-reduced-motion: reduce) {
     .pc-section * { transition: none; }

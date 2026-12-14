@@ -11,71 +11,9 @@ interface Props {
 
 const { marketing, locale } = Astro.props;
 const txtHref = localizedPath('/pdf-tools/txt-to-pdf/', locale);
-const exampleHtml = '/examples/html-to-pdf/page.html';
-const examplePdf = '/examples/html-to-pdf/page.pdf';
 ---
 
-<ToolLandingGuide
-  {marketing}
-  sections={[
-    { id: 'what-survives', label: 'What survives' },
-    { id: 'convert-steps', label: 'Steps' },
-    { id: 'file-requirements', label: 'File requirements' },
-    { id: 'layout-limits', label: 'Layout limits' },
-    { id: 'if-it-fails', label: 'If it fails' },
-  ]}
->
-  <section class="ht-section" aria-labelledby="what-survives">
-    <h2 id="what-survives" tabindex="-1">It keeps the words. It drops the web page around them.</h2>
-    <p class="ht-lede">
-      This tool does not render your HTML the way a browser prints it. It reads the saved file as text, pulls out the
-      <strong>&lt;title&gt;</strong> and the readable body text, then typesets those words again as plain Helvetica on
-      US Letter pages. Colour, layout, scripts and images never reach the PDF stage.
-    </p>
-
-    <figure class="ht-figure">
-      <div class="ht-example">
-        <div class="ht-panel">
-          <p class="ht-panel-tag">Source — <code>page.html</code> (176 bytes)</p>
-          <pre class="ht-source">&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;title&gt;Meeting Notes&lt;/title&gt;&lt;style&gt;p&#123;color:red&#125;&lt;/style&gt;&lt;/head&gt;&lt;body&gt;&lt;h1&gt;Hello&lt;/h1&gt;&lt;p&gt;Café summary line.&lt;/p&gt;&lt;script&gt;window.x=1&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;</pre>
-          <p class="ht-panel-note">The one-line file above is the exact example, downloadable below and replayable in the tool.</p>
-        </div>
-
-        <span class="ht-arrow" aria-hidden="true">→</span>
-
-        <div class="ht-panel ht-panel-pdf">
-          <p class="ht-panel-tag">Result — <code>page.pdf</code>, 1 page</p>
-          <div class="ht-page" role="img" aria-label="The example PDF page as text: Meeting Notes, then Hello, then Café summary line, all in the same plain type">
-            <p>Meeting Notes</p>
-            <p>Hello</p>
-            <p>Café summary line.</p>
-          </div>
-          <p class="ht-panel-note"><code>page.pdf</code> — 942 bytes, US Letter portrait, 612 × 792 pt. The page’s text is selectable and searchable, not a picture of the page.</p>
-        </div>
-      </div>
-      <figcaption>
-        Only three pieces of text cross over: the title, the heading words and the paragraph. The red colour rule in
-        <code>&lt;style&gt;</code> and the script in <code>&lt;script&gt;</code> are not in the PDF — there is no rendering step for them to survive.
-      </figcaption>
-    </figure>
-
-    <ul class="ht-facts">
-      <li>
-        <strong>Source:</strong> <a href={exampleHtml} download>Download <code>page.html</code></a>, drop it into the tool
-        above, and you replay this example exactly.
-      </li>
-      <li>
-        <strong>Result:</strong> <a href={examplePdf} download>Download <code>page.pdf</code></a> — one US Letter page
-        carrying “Meeting Notes”, “Hello” and “Café summary line.” as selectable text. The heading is no larger or
-        bolder than the paragraph: every line is drawn the same way.
-      </li>
-      <li>
-        <strong>Never fetched, never run:</strong> scripts in the file are not executed, and remote stylesheets, fonts
-        or images referenced by the markup are not requested. Extraction happens locally from the file you chose.
-      </li>
-    </ul>
-    <a class="back-to-tool ht-back" href="#tool-start">Back to tool</a>
-  </section>
+<ToolLandingGuide {marketing}>
 
   <section class="ht-section" aria-labelledby="convert-steps">
     <h2 id="convert-steps" tabindex="-1">Convert a saved HTML file to PDF</h2>
@@ -221,56 +159,7 @@ const examplePdf = '/examples/html-to-pdf/page.pdf';
   .ht-lede { max-inline-size: 72ch; margin: 0; }
   .ht-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
   .ht-section a:hover, .ht-section a:focus-visible { text-decoration-thickness: 2px; }
-  .ht-back { display: inline-flex; align-items: center; min-height: 44px; }
   .ht-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- worked example --- */
-  .ht-figure { display: grid; gap: 12px; min-inline-size: 0; margin: 0; }
-  .ht-figure figcaption { max-inline-size: 72ch; font-size: 0.9375rem; color: var(--text-muted, #666); }
-  .ht-example {
-    display: grid;
-    gap: 16px;
-    align-items: start;
-    min-inline-size: 0;
-    padding: clamp(16px, 3vw, 28px);
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-  }
-  .ht-panel { display: grid; gap: 10px; min-inline-size: 0; align-content: start; }
-  .ht-panel-tag { margin: 0; font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--primary-tint, #d9e8fc); overflow-wrap: anywhere; }
-  .ht-source {
-    margin: 0;
-    padding: 14px;
-    border: 1px solid var(--hairline-strong, #d0d0d0);
-    background: var(--canvas, #fff);
-    color: var(--text, #333);
-    font-size: 0.8125rem;
-    line-height: 1.55;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-  .ht-panel-note { margin: 0; font-size: 0.875rem; line-height: 1.5; color: var(--primary-tint, #d9e8fc); overflow-wrap: anywhere; }
-  .ht-arrow { justify-self: center; font-size: 1.5rem; font-weight: 500; line-height: 1; color: var(--primary-tint, #d9e8fc); rotate: 90deg; }
-  .ht-page {
-    display: grid;
-    gap: 15px;
-    align-content: start;
-    aspect-ratio: 612 / 792;
-    inline-size: min(100%, 300px);
-    justify-self: center;
-    min-inline-size: 0;
-    padding: 12%;
-    border: 1px solid var(--line-strong, #d0d0d0);
-    background: var(--canvas, #fff);
-    color: var(--text, #333);
-    font-size: 0.8125rem;
-    line-height: 1.36;
-  }
-  .ht-page p { margin: 0; overflow-wrap: anywhere; }
-
-  .ht-facts { display: grid; gap: 10px; margin: 0; padding-inline-start: 1.25rem; max-inline-size: 74ch; }
-  .ht-facts li::marker { color: var(--primary-pressed, #1c44dc); }
-  .ht-facts a { display: inline-flex; align-items: center; min-height: 44px; }
 
   /* --- steps --- */
   .ht-steps {
@@ -345,10 +234,6 @@ const examplePdf = '/examples/html-to-pdf/page.pdf';
   @media (min-width: 768px) {
     .ht-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .ht-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (min-width: 1024px) {
-    .ht-example { grid-template-columns: minmax(0, 1fr) 2.5rem minmax(240px, 320px); }
-    .ht-arrow { rotate: 0deg; }
   }
   @media (prefers-reduced-motion: reduce) {
     .ht-section * { transition: none; }

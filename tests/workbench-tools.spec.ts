@@ -1,3 +1,4 @@
+import { runFixture } from './workbench-fixtures';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -54,11 +55,11 @@ test('landing pages carry no cross-sell widgets (no smart dropzone, Cmd+K, relat
   }
 });
 
-test('workbench tools execute 100% locally with Try sample and zero uploads', async ({ page }) => {
+test('workbench tools execute 100% locally with fixture input and zero uploads', async ({ page }) => {
   // 1. ZIP create + extract
   await page.goto('/files-tools/zip-create/');
   const uploads = trackExternalOrUploadRequests(page);
-  await page.getByRole('button', { name: 'Try sample' }).click();
+  await runFixture(page);
   const zipDownloadPromise = page.waitForEvent('download');
   const zipLink = page.getByRole('link', { name: 'Download archive.zip' });
   await expect(zipLink).toBeVisible();
@@ -67,34 +68,35 @@ test('workbench tools execute 100% locally with Try sample and zero uploads', as
   expect(zipBytes.subarray(0, 2).toString()).toBe('PK');
 
   await page.goto('/files-tools/zip-extract/');
-  await page.getByRole('button', { name: 'Try sample' }).click();
+  await runFixture(page);
   await expect(page.getByRole('link', { name: 'Download notes.txt' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Download sample.json' })).toBeVisible();
 
   // 2. Encrypt -> Decrypt AES-256-GCM round-trip
   await page.goto('/security-tools/encrypt-text/');
-  await page.getByRole('button', { name: 'Try sample' }).click();
+  await runFixture(page);
   const preOut = page.locator('[data-wb-output] pre');
   await expect(preOut).toContainText(/^sm1:/);
   const cipher = (await preOut.textContent())!.trim();
 
   await page.goto('/security-tools/decrypt-text/');
   await page.locator('textarea[name="input"]').fill(cipher);
+  await page.locator('[data-wb-run]').click();
   await page.locator('input[name="passphrase"]').fill('correct-horse-battery');
-  await page.getByRole('button', { name: 'Decrypt Text' }).click();
+  await page.locator('[data-wb-run]').click();
   await expect(page.locator('[data-wb-output] pre')).toContainText('Confidential draft notes');
 
   // 3. CSV to JSON & Word Counter & Regex Tester
   await page.goto('/data-tools/csv-to-json/');
-  await page.getByRole('button', { name: 'Try sample' }).click();
+  await runFixture(page);
   await expect(page.locator('[data-wb-output] pre')).toContainText('"New York"');
 
   await page.goto('/text-tools/word-count/');
-  await page.getByRole('button', { name: 'Try sample' }).click();
+  await runFixture(page);
   await expect(page.locator('[data-wb-output] table')).toContainText('Words');
 
   await page.goto('/developer-tools/regex-tester/');
-  await page.getByRole('button', { name: 'Try sample' }).click();
+  await runFixture(page);
   await expect(page.locator('[data-wb-output] pre')).toContainText('alice@example.com');
 
   expect(uploads).toEqual([]);

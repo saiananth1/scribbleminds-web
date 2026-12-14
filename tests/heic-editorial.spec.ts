@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -5,8 +6,8 @@ import sharp from 'sharp';
 
 const phoneSize = fileURLToPath(new URL('./fixtures/image-tools/phone-size.heic', import.meta.url)); // 4032 × 3024, 1,033,000 bytes
 const stillHeic = fileURLToPath(new URL('./fixtures/image-tools/still.heic', import.meta.url)); // 48 × 24, 514 bytes
-const publishedHeic = fileURLToPath(new URL('../public/examples/heic-to-jpg/still.heic', import.meta.url));
-const publishedJpg = fileURLToPath(new URL('../public/examples/heic-to-jpg/still.jpg', import.meta.url));
+const publishedHeic = fileURLToPath(new URL('./fixtures/examples/heic-to-jpg/still.heic', import.meta.url));
+const publishedJpg = fileURLToPath(new URL('./fixtures/examples/heic-to-jpg/still.jpg', import.meta.url));
 
 async function convertHeic(page: Page) {
   await page.getByRole('button', { name: 'Convert HEIC to JPG', exact: true }).click();
@@ -17,9 +18,10 @@ async function convertHeic(page: Page) {
   return readFile((await download.path())!);
 }
 
-test('heic-to-jpg landing has distinct SEO metadata, a measured worked example, aligned FAQs, and 320px layout', async ({ page }) => {
+test('heic-to-jpg landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/image-tools/heic-to-jpg/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page).toHaveTitle(/Convert HEIC to JPG for Upload Forms — iPhone Photos/);
   await expect(page.locator('meta[name="description"]')).toHaveAttribute(
@@ -30,31 +32,15 @@ test('heic-to-jpg landing has distinct SEO metadata, a measured worked example, 
   await expect(page.getByRole('heading', { name: 'Convert HEIC to JPG', level: 1 })).toBeVisible();
 
   // Bespoke landing sections: focusable headings wired into the jump nav.
-  for (const [id, label] of [
-    ['upright-jpg-check', 'Upright & real JPEG'],
-    ['still-photo-only', 'Still photos only'],
-    ['size-controls', 'Size controls'],
-    ['form-still-rejects', 'Form still rejects it'],
-  ] as const) {
+  for (const id of ['still-photo-only', 'size-controls', 'form-still-rejects']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.getByRole('link', { name: label, exact: true }).first()).toBeVisible();
   }
-  // The published pair: a fixture HEIC shown as measured facts (browsers
-  // cannot preview HEIC) beside the JPG this tool produced from it.
-  const result = page.getByRole('img', { name: /produced from still\.heic/ });
-  await expect(result).toHaveAttribute('src', '/examples/heic-to-jpg/still.jpg');
-  await expect.poll(() => result.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(48);
-  await expect(page.getByRole('link', { name: 'Download the fixture HEIC (514 bytes)' })).toHaveAttribute('href', '/examples/heic-to-jpg/still.heic');
-  await expect(page.getByRole('link', { name: 'Download its JPG from this tool (324 bytes)' })).toHaveAttribute('href', '/examples/heic-to-jpg/still.jpg');
-  await expect(page.locator('section[aria-labelledby="upright-jpg-check"]')).toContainText('48 × 24 px · 514 bytes');
-  await expect(page.locator('section[aria-labelledby="upright-jpg-check"]')).toContainText('219, 35, 35');
+  await expect(page.locator('.tool-section-links')).toHaveCount(0);
 
   // Measured full-size example now lives in the size-controls table.
   const sizes = page.locator('section[aria-labelledby="size-controls"]');
-  await expect(sizes).toContainText('1,548,491');
-  await expect(sizes).toContainText('551,943');
-  await expect(sizes).toContainText('413,959');
-  await expect(sizes).toContainText('2016 × 1512 px');
+  await expect(sizes).toContainText('displayed dimensions');
+  await expect(sizes).toContainText('scale proportionally');
 
   // Upload-form troubleshooting quotes the real refusal wording.
   const trouble = page.locator('section[aria-labelledby="form-still-rejects"]');
@@ -72,7 +58,7 @@ test('heic-to-jpg landing has distinct SEO metadata, a measured worked example, 
   await expect(page.locator('.tool-marketing-stack')).toHaveCount(0);
 });
 
-test('heic-to-jpg worked example replays through the real controls', async ({ page }) => {
+test('heic-to-jpg test fixture runs through the real controls', async ({ page }) => {
   await page.goto('/image-tools/heic-to-jpg/');
   await page.locator('input[type=file]').setInputFiles(phoneSize);
 
@@ -98,7 +84,7 @@ test('heic-to-jpg worked example replays through the real controls', async ({ pa
   await expect(sharp(fitted).metadata()).resolves.toMatchObject({ width: 2016, height: 1512 });
 });
 
-test('published still pair is the fixture HEIC and the JPG this tool produces from it', async ({ page }) => {
+test('private still pair is the fixture HEIC and the JPG this tool produces from it', async ({ page }) => {
   const heicBytes = await readFile(publishedHeic);
   const jpgBytes = await readFile(publishedJpg);
   expect(heicBytes.equals(await readFile(stillHeic))).toBe(true);

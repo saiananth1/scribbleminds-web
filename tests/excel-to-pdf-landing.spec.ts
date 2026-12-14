@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -9,8 +10,8 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // 2 pages — Budget print area A1:C4 with formula results 40/50, then Notes.
 // The live replay below mirrors tests/office-suite.spec.ts (same fixture, text
 // and page assertions); PDF bytes embed timestamps, so no byte equality is claimed.
-const exampleXlsx = fileURLToPath(new URL('../public/examples/excel-to-pdf/budget.xlsx', import.meta.url));
-const examplePdf = fileURLToPath(new URL('../public/examples/excel-to-pdf/budget.pdf', import.meta.url));
+const exampleXlsx = fileURLToPath(new URL('./fixtures/examples/excel-to-pdf/budget.xlsx', import.meta.url));
+const examplePdf = fileURLToPath(new URL('./fixtures/examples/excel-to-pdf/budget.pdf', import.meta.url));
 
 // Serial: the live conversion loads the ~243 MB / ~1.3 GB engine (see office-suite).
 test.describe.configure({ mode: 'serial' });
@@ -39,7 +40,7 @@ async function readPdfPages(bytes: Buffer) {
   }
 }
 
-test('excel-to-pdf landing shows the worked example, requirements and recovery, with aligned FAQs and 320px layout', async ({ page }) => {
+test('excel-to-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   const uploads: string[] = [];
   page.on('request', (request) => {
     if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
@@ -47,26 +48,15 @@ test('excel-to-pdf landing shows the worked example, requirements and recovery, 
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/pdf-tools/excel-to-pdf/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/excel-to-pdf\/$/);
   await expect(page.getByRole('heading', { name: 'Convert Excel to PDF', level: 1 })).toBeVisible();
 
-  for (const id of ['worked-example', 'convert-steps', 'file-requirements', 'page-setup', 'if-it-fails']) {
+  for (const id of ['convert-steps', 'file-requirements', 'page-setup', 'if-it-fails']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.locator(`.tool-section-links a[href="#${id}"]`)).toBeVisible();
   }
   await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Worked example: sheet table, output pages, both downloadable assets.
-  const table = page.locator('.ex-table');
-  await expect(table).toContainText('Scribbleminds Budget Review');
-  await expect(table).toContainText('Paper');
-  await expect(table).toContainText('40');
-  await expect(table).toContainText('50');
-  await expect(page.locator('.ex-output')).toContainText('budget.pdf');
-  await expect(page.locator('.ex-output')).toContainText('Page 2');
-  await expect(page.locator('a[href="/examples/excel-to-pdf/budget.xlsx"]')).toBeVisible();
-  await expect(page.locator('a[href="/examples/excel-to-pdf/budget.pdf"]')).toBeVisible();
 
   // The published files really are the verified workbook and its conversion.
   const publishedXlsx = await readFile(exampleXlsx);
@@ -86,13 +76,13 @@ test('excel-to-pdf landing shows the worked example, requirements and recovery, 
   const steps = page.locator('.ex-steps');
   await expect(steps).toContainText('Choose Excel');
   await expect(steps).toContainText('Convert Excel to PDF');
-  await expect(steps).toContainText('budget.pdf');
+  await expect(steps).toContainText('Convert Excel to PDF');
   await expect(steps).toContainText('243 MB');
   const requirements = page.locator('.ex-rows').first();
   await expect(requirements).toContainText('10 MB');
   await expect(requirements).toContainText('print area');
-  await expect(requirements).toContainText('Hidden sheets are left out');
-  await expect(requirements).toContainText('calculated values');
+  await expect(requirements).toContainText('Visible sheets start on separate pages');
+  await expect(requirements).toContainText('tab order');
   await expect(page.locator('section[aria-labelledby="page-setup"]')).toContainText('Scale to Fit');
   await expect(page.locator('section[aria-labelledby="page-setup"] a[href="/pdf-tools/compress-pdf/"]')).toBeVisible();
   await expect(page.locator('section[aria-labelledby="if-it-fails"]')).toContainText('could not be converted. Choose a valid, unlocked .xlsx file.');
@@ -113,7 +103,7 @@ test('excel-to-pdf landing shows the worked example, requirements and recovery, 
   expect(uploads).toEqual([]);
 });
 
-test('excel-to-pdf worked example replays through the real controls: both sheets, evaluated formulas, no upload', async ({ page }) => {
+test('excel-to-pdf test fixture runs through the real controls: both sheets, evaluated formulas, no upload', async ({ page }) => {
   test.setTimeout(240_000);
   const apiTraffic: string[] = [];
   page.on('request', (request) => {
@@ -175,8 +165,7 @@ test('excel-to-pdf landing reflows at tablet and desktop widths without horizont
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/excel-to-pdf/');
-    await expect(page.locator('.ex-table')).toBeVisible();
-    await expect(page.locator('.ex-output')).toBeVisible();
+    await expectPublicGuide(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

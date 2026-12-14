@@ -12,7 +12,7 @@ export default defineTool({
       processingNote: 'Download your draft before you close the tab.',
       limitations: [],
       instructions: [
-        'Edit the sample or use Clear to start a blank document.',
+        'Type your Markdown or paste a document.',
         'Compare the source with the preview and check the word count.',
         'Select Download Markdown for an editable .md file or Download HTML to save the formatted version.',
       ],

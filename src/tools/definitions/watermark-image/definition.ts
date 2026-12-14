@@ -30,13 +30,7 @@ export default {
         },
       },
       marketing: {
-        subtitle:
-          'Stamp a crisp text watermark or a corner logo across any image—customize placement, size, and opacity right in your browser with no software install or account needed.',
-        trustBullets: [
-          '100% browser-local watermarking — zero image bytes leave your device',
-          'Supports JPG, PNG, WebP, AVIF, GIF, TIFF & HEIC and exports a lossless PNG',
-          'Runs smoothly across Windows, Mac, Linux, iOS, and Android browsers',
-        ],
+        subtitle: 'Add text or a logo to an image and adjust its position, size and opacity.',
         features: [
           {
             icon: 'pen',

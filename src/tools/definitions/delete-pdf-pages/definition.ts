@@ -16,12 +16,7 @@ export default defineTool({
     en: {
       ...base.copy.en,
       marketing: {
-        subtitle: 'Remove unwanted, blank, or outdated pages from a PDF and download a clean copy with only the pages you kept—free for guests in your browser with zero software installation.',
-        trustBullets: [
-          'Browser-local page removal—nothing uploaded to servers',
-          'Inspect pages at 50%–500% zoom before deleting them',
-          'Works on Windows, Mac, Linux, iOS, and Android browsers',
-        ],
+        subtitle: 'Select the pages to remove, then download a PDF with the remaining pages in order.',
         features: [
           {
             icon: 'scissors',

@@ -39,12 +39,7 @@ export default defineTool({
       conformance: 'The archival export did not pass structural validation for PDF/A-2b, so no file was produced. Try Make searchable (OCR) for scanned pages, or a simpler source PDF.',
     },
     marketing: {
-      subtitle: 'Create PDF/A-2b archival copies directly in your browser, with a structural check before download.',
-      trustBullets: [
-        '100% on-device conversion — your document never leaves your browser tab',
-        'Declared PDF/A-2b profile with a structural check before every download',
-        'Free on Windows, Mac, Linux, iOS, and Android with no account',
-      ],
+      subtitle: 'Create a PDF/A-2b archival copy and check its structure before downloading.',
       features: [
         {
           icon: 'file-text',

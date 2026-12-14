@@ -9,12 +9,7 @@ const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = 
       heading: 'Online CSV & TSV to JSON Converter',
     },
     marketing: {
-      subtitle: 'Turn a spreadsheet export, a copied table, or a .csv file into a JSON array you can paste into code, fixtures, or an API payload — without uploading the file.',
-      trustBullets: [
-        'Paste rows or import a .csv, .tsv, or .txt file',
-        'Header row becomes object keys, or keep rows as arrays',
-        'Runs on your device — no upload to convert',
-      ],
+      subtitle: 'Turn a spreadsheet export, a copied table, or a .csv file into a JSON array you can paste into code, fixtures, or an API payload.',
       comparison: {
         title: 'How header and type options shape your JSON',
         columns: ['Setting choice', 'JSON output shape', 'When to use it'],
@@ -35,33 +30,6 @@ const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = 
             'Best for headerless exports, matrix inputs, or spreadsheet grid components.',
           ],
         ],
-      },
-      example: {
-        title: 'Leading zeros stay text; scores become numbers',
-        input: [
-          'id,name,city,score,active',
-          '00123,"Alice, A.",New York,98,true',
-          '0456,Bob,Tokyo,,false',
-        ].join('\n'),
-        output: [
-          '[',
-          '  {',
-          '    "id": "00123",',
-          '    "name": "Alice, A.",',
-          '    "city": "New York",',
-          '    "score": 98,',
-          '    "active": true',
-          '  },',
-          '  {',
-          '    "id": "0456",',
-          '    "name": "Bob",',
-          '    "city": "Tokyo",',
-          '    "score": "",',
-          '    "active": false',
-          '  }',
-          ']',
-        ].join('\n'),
-        note: 'The quoted comma stays inside Alice’s name, 00123 and 0456 keep their leading zeros as text, 98 becomes a JSON number, true and false become booleans, and Bob’s empty score becomes "".',
       },
       limitations: [
         'Type inference changes only exact lowercase true/false to booleans; True, TRUE, yes, and the word null stay text.',

@@ -23,12 +23,7 @@ export default {
     en: {
       ...base.copy.en,
       marketing: {
-        subtitle: 'Lock sensitive PDFs behind strong AES-256 password encryption right inside your browser—keeping both your document and your secret passphrase completely off external servers.',
-        trustBullets: [
-          'Zero-upload AES-256 encryption runs locally via QPDF WebAssembly',
-          'Supports UTF-8 passwords up to 127 bytes on PDFs up to 10 MB & 100 pages',
-          'Works across Windows, Mac, Linux, iOS, and Android with no account',
-        ],
+        subtitle: 'Set a password to open the PDF. The saved copy uses AES-256 encryption.',
         features: [
           {
             icon: 'lock',

@@ -84,8 +84,9 @@ export const processSocialSuite: WorkbenchSuiteProcessor = async (slug, values, 
   }
 
   if (slug === 'og-image-maker') {
-    const title = String(values.title || 'Scribbleminds Local Tools');
-    const subtitle = String(values.subtitle || 'Private · Fast · Offline-Ready');
+    const title = String(values.title || '');
+    if (!title.trim()) throw new Error('Enter a title for your image.');
+    const subtitle = String(values.subtitle || '');
     const bg = String(values.background || '#051c2c');
     const fg = String(values.foreground || '#ffffff');
     const accent = String(values.accent || '#2251ff');
@@ -154,8 +155,8 @@ export const processSocialSuite: WorkbenchSuiteProcessor = async (slug, values, 
   }
 
   if (slug === 'resume-layout') {
-    const name = String(values.name || 'Alex Rivera');
-    const contact = String(values.contact || 'alex@example.com · San Francisco, CA');
+    const name = String(values.name || '');
+    const contact = String(values.contact || '');
     const body = input || 'EXPERIENCE\nSenior Product Engineer (2022–Present)\n- Led browser-first document suite.\n\nEDUCATION\nB.S. Computer Science';
     const doc = [
       name.toUpperCase(),
@@ -172,7 +173,7 @@ export const processSocialSuite: WorkbenchSuiteProcessor = async (slug, values, 
   }
 
   if (slug === 'cover-letter-layout') {
-    const name = String(values.name || 'Alex Rivera');
+    const name = String(values.name || '');
     const recipient = String(values.recipient || 'Hiring Manager');
     const body = input || 'I am excited to apply for the Product Engineer role...';
     const today = new Date().toISOString().slice(0, 10);

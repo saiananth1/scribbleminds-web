@@ -1,43 +1,42 @@
 ---
+import UploadArt from '../../components/UploadArt.astro';
 import Icon from '../../components/Icon.astro';
 import ShareResultDialog from '../../components/ShareResultDialog.astro';
 import ToolGlyph from '../../components/ToolGlyph.astro';
-import { localizedPath, type Locale } from '../../i18n';
+import { type Locale } from '../../i18n';
 import type { CustomTool } from '../types';
 import { extendedImageAccept, imageAccept, pdfAccept } from './limits';
 import { workspaceActions, type WorkspaceMode } from './tool-definitions';
 import { cropSides } from './page-state';
 
-interface Props { tool: CustomTool; locale: Locale; mode: WorkspaceMode; appMode?: boolean }
+interface Props { tool: CustomTool; locale: Locale; mode: WorkspaceMode }
 const { tool, locale, mode } = Astro.props;
-const appMode = Astro.props.appMode ?? Astro.url.pathname.startsWith(localizedPath('/app/', locale));
 const copy = tool.copy[locale];
 const viewer = mode === 'view';
 const merge = mode === 'merge';
 const images = mode === 'images' || mode === 'scan';
 const selectsPages = !viewer && !merge && !images && mode !== 'organize';
 const isStudio = mode === 'crop' || mode === 'view';
-const heroIcon = images ? 'image' as const : 'pdf' as const;
 const extendedImages = mode === 'images';
-const pickerAccept = merge || (!images && !viewer) ? pdfAccept : extendedImages ? extendedImageAccept : imageAccept;
+const pickerAccept = !images ? pdfAccept : extendedImages ? extendedImageAccept : imageAccept;
 ---
 <section
   class="pdf-workspace tool-hero-shell"
   aria-label={copy.title}
   data-pdf-workspace={mode}
   data-locale={locale}
-  data-app-mode={appMode ? 'true' : undefined}
-  data-studio-layout={appMode ? (isStudio ? 'studio' : 'grid') : undefined}
+  data-app-mode="true"
+  data-studio-layout={isStudio ? 'studio' : 'grid'}
 >
   <div class="hero-controls">
     <div class="file-group">
       <div class="pdf-drop tool-hero-drop" data-drop>
         <div class="hero-drop-icon" aria-hidden="true">
-          <Icon name={heroIcon} size={64} />
+          <UploadArt kind={images ? 'image' : 'pdf'} />
         </div>
         <div class="pdf-actions">
           <input type="file" accept={pickerAccept} multiple={merge || images} hidden data-picker />
-          <button type="button" class="button hero-choose" data-choose disabled>{images ? 'Choose images' : merge ? 'Choose PDFs' : 'Choose PDF'}</button>
+          <button type="button" class="button hero-choose" data-choose disabled><Icon name="upload" size={22} />{images ? 'Choose images' : merge ? 'Choose PDFs' : 'Choose PDF'}</button>
           {mode === 'scan' && (
             <>
               <input type="file" accept="image/*" capture="environment" hidden data-camera />
@@ -53,266 +52,168 @@ const pickerAccept = merge || (!images && !viewer) ? pdfAccept : extendedImages 
   </div>
   <noscript><p class="noscript-note">Enable JavaScript to use this tool.</p></noscript>
   <div class="pdf-drawer tool-workflow-panel">
-    {appMode ? (
-      <>
-        <fieldset class="pdf-controls pdf-studio-controls" data-controls hidden>
-          <legend class="visually-hidden">{viewer ? 'Document preview' : merge ? 'File order' : 'Pages and preview'}</legend>
-          {isStudio ? (
-            <div class="pdf-crop-studio">
-              <div class="pdf-studio-thumbs">
-                {selectsPages && (
-                  <div class="pdf-thumb-selects">
-                    <button type="button" class="button secondary" data-select-all>Select all</button>
-                    <button type="button" class="button secondary" data-select-none>Clear</button>
-                  </div>
-                )}
-                <ol class="pdf-list pdf-ordered-list pdf-thumb-rail" data-list aria-label="Pages"></ol>
-              </div>
-              <div class="pdf-preview pdf-studio-canvas">
-                <div class="pdf-stage" data-stage tabindex="0" aria-label="Scrollable PDF preview" role="region">
-                  <div class="pdf-sheet" data-sheet>{mode === 'crop' && <><div class="pdf-crop-shade-clip" aria-hidden="true"><div class="pdf-crop-shade" data-crop-shade hidden></div></div><div class="pdf-crop-mask" data-crop-mask hidden></div></>}</div>
-                </div>
-                <div class="pdf-toolbar pdf-floating-toolbar">
-                  <div class="pdf-actions">
-                    <button type="button" class="button secondary pdf-floating-icon" data-prev aria-label="Previous page">
-                      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" /></svg>
-                    </button>
-                    <label class="pdf-page-number pdf-floating-page"><input aria-label="Page number" data-page type="number" inputmode="numeric" min="1" step="1" /> <span data-page-count></span></label>
-                    <button type="button" class="button secondary pdf-floating-icon" data-next aria-label="Next page">
-                      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" /></svg>
-                    </button>
-                  </div>
-                  <span class="pdf-floating-divider" aria-hidden="true"></span>
-                  <div class="pdf-actions">
-                    <button type="button" class="button secondary pdf-floating-icon" data-zoom-out aria-label="Zoom out">&minus;</button>
-                    <span class="pdf-zoom" data-zoom aria-live="polite">100%</span>
-                    <button type="button" class="button secondary pdf-floating-icon" data-zoom-in aria-label="Zoom in">+</button>
-                    <button type="button" class="button secondary pdf-floating-icon" data-zoom-fit aria-label="Fit width">Fit</button>
-                  </div>
-                </div>
-                <p class="pdf-hint" data-preview-status role="status" aria-atomic="true"></p>
-              </div>
-              <aside class="pdf-studio-sidebar">
-                <div class="pdf-studio-head">
-                  <ToolGlyph slug={tool.slug} size={28} />
-                  <h2>{copy.title}</h2>
-                </div>
-                {mode === 'crop' && (
-                  <div class="pdf-crop-controls">
-                    <fieldset class="pdf-crop-scope">
-                      <legend>Apply crop to</legend>
-                      <label class="pdf-radio-card">
-                        <input type="radio" name="crop-scope" value="selected" data-crop-scope="selected" checked />
-                        <span>Selected page(s)</span>
-                      </label>
-                      <label class="pdf-radio-card">
-                        <input type="radio" name="crop-scope" value="all" data-crop-scope="all" />
-                        <span>All pages</span>
-                      </label>
-                    </fieldset>
-                    <fieldset class="pdf-margins" aria-describedby="pdf-crop-help">
-                      <legend>Trim margins (%)</legend>
-                      <p class="pdf-hint" id="pdf-crop-help">Drag the box handles on the page or enter percentages.</p>
-                      <div class="pdf-margin-grid">
-                        {cropSides.map((side) => (
-                          <label><span>{side} (%)</span><input type="number" min="0" max="95" step="any" inputmode="decimal" value="0" data-margin={side} /></label>
-                        ))}
-                      </div>
-                      <p class="pdf-crop-warning" data-crop-warning role="alert" hidden></p>
-                      <p class="pdf-hint" data-crop-kept aria-live="polite"></p>
-                      <p class="pdf-hint" data-crop-guide-hint></p>
-                    </fieldset>
-                    <p class="pdf-hint" data-crop-summary aria-live="polite"></p>
-                    <p class="pdf-hint" data-crop-scope-note hidden>Only one page in this PDF — the crop applies to that page.</p>
-                    <button type="button" class="button secondary pdf-crop-reset" data-crop-reset>Reset crop</button>
-                  </div>
-                )}
-                <div class="pdf-studio-actions">
-                  <button type="button" class="button pdf-studio-submit" data-run>{workspaceActions[mode]}</button>
-                  {viewer && <a class="button secondary" data-original download>Download original PDF</a>}
-                  <button type="button" class="button secondary" data-pdf-reupload>
-                    <Icon name="upload" size={16} />
-                    Upload again
-                  </button>
-                </div>
-                <p class="pdf-status" data-status role="status" aria-atomic="true"></p>
-                <p class="pdf-error" data-error role="alert"></p>
-                <section class="pdf-results" data-results aria-label="Downloads" hidden>
-                  <h2>Downloads</h2>
-                  <ul class="pdf-list" data-downloads></ul>
-                </section>
-                <details class="pdf-limits-details">
-                  <summary><Icon name="lock" size={16} /> Local processing &amp; limits</summary>
-                  <p class="pdf-note">{copy.processingNote}</p>
-                  <ul class="pdf-limits">{copy.limitations.map((limit) => <li>{limit}</li>)}</ul>
-                </details>
-              </aside>
-            </div>
-          ) : (
-            <div class="pdf-grid-studio">
-              <div class="pdf-studio-toolbar">
-                <div class="pdf-actions">
-                  <button type="button" class="button secondary" data-pdf-reupload>
-                    <Icon name="upload" size={16} />
-                    {merge || images ? 'Add more files' : 'Upload again'}
-                  </button>
-                  {mode === 'organize' && (
-                    <button type="button" class="button secondary" data-reset-order aria-label="Reset pages to original order">Reset order</button>
-                  )}
-                  {mode === 'scan' && (
-                    <button type="button" class="button secondary" data-use-camera disabled>Use camera</button>
-                  )}
-                  {selectsPages && (
-                    <>
-                      <button type="button" class="button secondary" data-select-all>Select all</button>
-                      <button type="button" class="button secondary" data-select-none>Clear page selection</button>
-                    </>
-                  )}
-                  {mode === 'rotate' && (
-                    <>
-                      <button type="button" class="button secondary" data-rotate="-90">Rotate left</button>
-                      <button type="button" class="button secondary" data-rotate="90">Rotate right</button>
-                    </>
-                  )}
-                  {images && (
-                    <>
-                    <label class="pdf-paper pdf-paper-inline">
-                      <span>Paper size</span>
-                      <select data-paper>
-                        <option value="fit" selected={mode === 'images'}>Fit each image</option>
-                        <option value="a4" selected={mode === 'scan'}>A4</option>
-                        <option value="letter">US Letter</option>
-                      </select>
-                    </label>
-                    <label class="pdf-paper pdf-paper-inline">
-                      <span>Orientation</span>
-                      <select data-orientation>
-                        <option value="portrait" selected>Portrait</option>
-                        <option value="landscape">Landscape</option>
-                      </select>
-                    </label>
-                    <label class="pdf-paper pdf-paper-inline">
-                      <span>Margins</span>
-                      <select data-fit-margin>
-                        <option value="none" selected>None</option>
-                        <option value="small">Small</option>
-                        <option value="large">Large</option>
-                      </select>
-                    </label>
-                    </>
-                  )}
-                </div>
-                <div class="pdf-actions">
-                  <button type="button" class="button" data-run>{workspaceActions[mode]}</button>
-                </div>
-              </div>
-              <div class="pdf-grid-stage">
-                <p class="pdf-status" data-status role="status" aria-atomic="true"></p>
-                <p class="pdf-error" data-error role="alert"></p>
-                <section class="pdf-results" data-results aria-label="Downloads" hidden>
-                  <h2>Downloads</h2>
-                  <ul class="pdf-list" data-downloads></ul>
-                </section>
-                <ol class="pdf-list pdf-ordered-list pdf-thumb-grid" data-list aria-label={merge ? 'File order' : 'Pages'}></ol>
-                {!merge && (
-                  <div class="pdf-preview pdf-grid-preview-drawer" data-preview-drawer hidden>
-                    <div class="pdf-toolbar">
-                      <div class="pdf-actions">
-                        <button type="button" class="button secondary" data-prev>Previous page</button>
-                        <label class="pdf-page-number">Page <input aria-label="Page number" data-page type="number" inputmode="numeric" min="1" step="1" /> <span data-page-count></span></label>
-                        <button type="button" class="button secondary" data-next>Next page</button>
-                      </div>
-                      <div class="pdf-actions">
-                        <button type="button" class="button secondary" data-zoom-out>Zoom out</button>
-                        <span class="pdf-zoom" data-zoom aria-live="polite">100%</span>
-                        <button type="button" class="button secondary" data-zoom-in>Zoom in</button>
-                        <button type="button" class="button secondary" data-zoom-fit>Fit width</button>
-                        <button type="button" class="button secondary" data-close-preview>Close preview</button>
-                      </div>
-                    </div>
-                    <div class="pdf-stage" data-stage tabindex="0" aria-label={images ? "Scrollable image preview" : "Scrollable PDF preview"} role="region">
-                      <div class="pdf-sheet" data-sheet></div>
-                    </div>
-                    <p class="pdf-hint" data-preview-status role="status" aria-atomic="true"></p>
-                  </div>
-                )}
-                <details class="pdf-limits-details">
-                  <summary><Icon name="lock" size={16} /> Local processing &amp; limits</summary>
-                  <p class="pdf-note">{copy.processingNote}</p>
-                  <ul class="pdf-limits">{copy.limitations.map((limit) => <li>{limit}</li>)}</ul>
-                </details>
-              </div>
-            </div>
-          )}
-        </fieldset>
-      </>
-    ) : (
-      <>
-        <fieldset class="pdf-controls" data-controls hidden>
-          <legend>{viewer ? 'Document preview' : merge ? 'File order' : 'Pages and preview'}</legend>
-          <div class:list={['pdf-editor', { 'with-sidebar': !viewer && !merge }]}>
-            {!viewer && (
-              <div class="pdf-settings">
-                {selectsPages && (
-                  <div class="pdf-actions">
-                    <button type="button" class="button secondary" data-select-all>Select all</button>
-                    <button type="button" class="button secondary" data-select-none>Clear page selection</button>
-                  </div>
-                )}
-                {mode === 'organize' && (
-                  <div class="pdf-actions">
-                    <button type="button" class="button secondary" data-reset-order aria-label="Reset pages to original order">Reset order</button>
-                  </div>
-                )}
-                <ol class="pdf-list pdf-ordered-list" data-list aria-label={merge ? 'File order' : 'Pages'}></ol>
-                {images && (
-                  <>
-                  <label class="pdf-paper">Paper size
-                    <select data-paper>
-                      <option value="fit" selected={mode === 'images'}>Fit each image</option>
-                      <option value="a4" selected={mode === 'scan'}>A4</option>
-                      <option value="letter">US Letter</option>
-                    </select>
-                  </label>
-                  <label class="pdf-paper">Orientation
-                    <select data-orientation>
-                      <option value="portrait" selected>Portrait</option>
-                      <option value="landscape">Landscape</option>
-                    </select>
-                  </label>
-                  <label class="pdf-paper">Margins
-                    <select data-fit-margin>
-                      <option value="none" selected>None</option>
-                      <option value="small">Small</option>
-                      <option value="large">Large</option>
-                    </select>
-                  </label>
-                  </>
-                )}
-                {mode === 'rotate' && (
-                  <div class="pdf-actions">
-                    <button type="button" class="button secondary" data-rotate="-90">Rotate left</button>
-                    <button type="button" class="button secondary" data-rotate="90">Rotate right</button>
-                  </div>
-                )}
-                {mode === 'crop' && (
-                  <fieldset class="pdf-margins" aria-describedby="pdf-crop-help">
-                    <legend>Crop margins</legend>
-                    <p class="pdf-hint" id="pdf-crop-help">Drag the box handles on the page or enter percentages.</p>
-                    <div class="pdf-margin-grid">
-                      {cropSides.map((side) => (
-                        <label><span>{side} (%)</span><input type="number" min="0" max="95" step="any" inputmode="decimal" value="0" data-margin={side} /></label>
-                      ))}
-                    </div>
-                    <p class="pdf-crop-warning" data-crop-warning role="alert" hidden></p>
-                    <p class="pdf-hint" data-crop-kept aria-live="polite"></p>
-                    <p class="pdf-hint" data-crop-guide-hint></p>
-                  </fieldset>
-                )}
+    <div data-pick-feedback></div>
+    <fieldset class="pdf-controls pdf-studio-controls" data-controls hidden>
+      <legend class="visually-hidden">{viewer ? 'Document preview' : merge ? 'File order' : 'Pages and preview'}</legend>
+      {isStudio ? (
+        <div class="pdf-crop-studio">
+          <div class="pdf-studio-thumbs">
+            {selectsPages && (
+              <div class="pdf-thumb-selects">
+                <button type="button" class="button secondary" data-select-all>Select all</button>
+                <button type="button" class="button secondary" data-select-none>Clear</button>
               </div>
             )}
+            <ol class="pdf-list pdf-ordered-list pdf-thumb-rail" data-list aria-label="Pages"></ol>
+          </div>
+          <div class="pdf-preview pdf-studio-canvas">
+            <div class="pdf-stage" data-stage tabindex="0" aria-label="Scrollable PDF preview" role="region">
+              <div class="pdf-sheet" data-sheet>{mode === 'crop' && <><div class="pdf-crop-shade-clip" aria-hidden="true"><div class="pdf-crop-shade" data-crop-shade hidden></div></div><div class="pdf-crop-mask" data-crop-mask hidden></div></>}</div>
+            </div>
+            <div class="pdf-toolbar pdf-floating-toolbar">
+              <div class="pdf-actions">
+                <button type="button" class="button secondary pdf-floating-icon" data-prev aria-label="Previous page">
+                  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" /></svg>
+                </button>
+                <label class="pdf-page-number pdf-floating-page"><input aria-label="Page number" data-page type="number" inputmode="numeric" min="1" step="1" /> <span data-page-count></span></label>
+                <button type="button" class="button secondary pdf-floating-icon" data-next aria-label="Next page">
+                  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" /></svg>
+                </button>
+              </div>
+              <span class="pdf-floating-divider" aria-hidden="true"></span>
+              <div class="pdf-actions">
+                <button type="button" class="button secondary pdf-floating-icon" data-zoom-out aria-label="Zoom out">&minus;</button>
+                <span class="pdf-zoom" data-zoom aria-live="polite">100%</span>
+                <button type="button" class="button secondary pdf-floating-icon" data-zoom-in aria-label="Zoom in">+</button>
+                <button type="button" class="button secondary pdf-floating-icon" data-zoom-fit aria-label="Fit width">Fit</button>
+              </div>
+            </div>
+            <p class="pdf-hint" data-preview-status role="status" aria-atomic="true"></p>
+          </div>
+          <aside class="pdf-studio-sidebar">
+            <div class="pdf-studio-head">
+              <ToolGlyph slug={tool.slug} size={28} />
+              <h2>{copy.title}</h2>
+            </div>
+            {mode === 'crop' && (
+              <div class="pdf-crop-controls">
+                <fieldset class="pdf-crop-scope">
+                  <legend>Apply crop to</legend>
+                  <label class="pdf-radio-card">
+                    <input type="radio" name="crop-scope" value="selected" data-crop-scope="selected" checked />
+                    <span>Selected page(s)</span>
+                  </label>
+                  <label class="pdf-radio-card">
+                    <input type="radio" name="crop-scope" value="all" data-crop-scope="all" />
+                    <span>All pages</span>
+                  </label>
+                </fieldset>
+                <fieldset class="pdf-margins" aria-describedby="pdf-crop-help">
+                  <legend>Trim margins (%)</legend>
+                  <p class="pdf-hint" id="pdf-crop-help">Drag the box handles on the page or enter percentages.</p>
+                  <div class="pdf-margin-grid">
+                    {cropSides.map((side) => (
+                      <label><span>{side} (%)</span><input type="number" min="0" max="95" step="any" inputmode="decimal" value="0" data-margin={side} /></label>
+                    ))}
+                  </div>
+                  <p class="pdf-crop-warning" data-crop-warning role="alert" hidden></p>
+                  <p class="pdf-hint" data-crop-kept aria-live="polite"></p>
+                  <p class="pdf-hint" data-crop-guide-hint></p>
+                </fieldset>
+                <p class="pdf-hint" data-crop-summary aria-live="polite"></p>
+                <p class="pdf-hint" data-crop-scope-note hidden>Only one page in this PDF — the crop applies to that page.</p>
+                <button type="button" class="button secondary pdf-crop-reset" data-crop-reset>Reset crop</button>
+              </div>
+            )}
+            <div class="pdf-studio-actions">
+              <button type="button" class="button pdf-studio-submit" data-run>{workspaceActions[mode]}</button>
+              {viewer && <a class="button secondary" data-original download>Download original PDF</a>}
+              <button type="button" class="button secondary" data-pdf-reupload>
+                <Icon name="upload" size={16} />
+                Upload again
+              </button>
+            </div>
+            <p class="pdf-status" data-status role="status" aria-atomic="true"></p>
+            <p class="pdf-error" data-error role="alert"></p>
+            <section class="pdf-results" data-results aria-label="Downloads" hidden>
+              <h2>Downloads</h2>
+              <ul class="pdf-list" data-downloads></ul>
+            </section>
+            <details class="pdf-limits-details">
+              <summary><Icon name="lock" size={16} /> Local processing &amp; limits</summary>
+              <p class="pdf-note">{copy.processingNote}</p>
+              <ul class="pdf-limits">{copy.limitations.map((limit) => <li>{limit}</li>)}</ul>
+            </details>
+          </aside>
+        </div>
+      ) : (
+        <div class="pdf-grid-studio">
+          <div class="pdf-studio-toolbar">
+            <div class="pdf-actions">
+              <button type="button" class="button secondary" data-pdf-reupload>
+                <Icon name="upload" size={16} />
+                {merge || images ? 'Add more files' : 'Upload again'}
+              </button>
+              {mode === 'organize' && (
+                <button type="button" class="button secondary" data-reset-order aria-label="Reset pages to original order">Reset order</button>
+              )}
+              {mode === 'scan' && (
+                <button type="button" class="button secondary" data-use-camera disabled>Use camera</button>
+              )}
+              {selectsPages && (
+                <>
+                  <button type="button" class="button secondary" data-select-all>Select all</button>
+                  <button type="button" class="button secondary" data-select-none>Clear page selection</button>
+                </>
+              )}
+              {mode === 'rotate' && (
+                <>
+                  <button type="button" class="button secondary" data-rotate="-90">Rotate left</button>
+                  <button type="button" class="button secondary" data-rotate="90">Rotate right</button>
+                </>
+              )}
+              {images && (
+                <>
+                <label class="pdf-paper pdf-paper-inline">
+                  <span>Paper size</span>
+                  <select data-paper>
+                    <option value="fit" selected={mode === 'images'}>Fit each image</option>
+                    <option value="a4" selected={mode === 'scan'}>A4</option>
+                    <option value="letter">US Letter</option>
+                  </select>
+                </label>
+                <label class="pdf-paper pdf-paper-inline">
+                  <span>Orientation</span>
+                  <select data-orientation>
+                    <option value="portrait" selected>Portrait</option>
+                    <option value="landscape">Landscape</option>
+                  </select>
+                </label>
+                <label class="pdf-paper pdf-paper-inline">
+                  <span>Margins</span>
+                  <select data-fit-margin>
+                    <option value="none" selected>None</option>
+                    <option value="small">Small</option>
+                    <option value="large">Large</option>
+                  </select>
+                </label>
+                </>
+              )}
+            </div>
+            <div class="pdf-actions">
+              <button type="button" class="button" data-run>{workspaceActions[mode]}</button>
+            </div>
+          </div>
+          <div class="pdf-grid-stage">
+            <p class="pdf-status" data-status role="status" aria-atomic="true"></p>
+            <p class="pdf-error" data-error role="alert"></p>
+            <section class="pdf-results" data-results aria-label="Downloads" hidden>
+              <h2>Downloads</h2>
+              <ul class="pdf-list" data-downloads></ul>
+            </section>
+            <ol class="pdf-list pdf-ordered-list pdf-thumb-grid" data-list aria-label={merge ? 'File order' : 'Pages'}></ol>
             {!merge && (
-              <div class="pdf-preview">
+              <div class="pdf-preview pdf-grid-preview-drawer" data-preview-drawer hidden>
                 <div class="pdf-toolbar">
                   <div class="pdf-actions">
                     <button type="button" class="button secondary" data-prev>Previous page</button>
@@ -324,29 +225,24 @@ const pickerAccept = merge || (!images && !viewer) ? pdfAccept : extendedImages 
                     <span class="pdf-zoom" data-zoom aria-live="polite">100%</span>
                     <button type="button" class="button secondary" data-zoom-in>Zoom in</button>
                     <button type="button" class="button secondary" data-zoom-fit>Fit width</button>
+                    <button type="button" class="button secondary" data-close-preview>Close preview</button>
                   </div>
                 </div>
-                <p class="pdf-hint" data-crop-summary aria-live="polite"></p>
                 <div class="pdf-stage" data-stage tabindex="0" aria-label={images ? "Scrollable image preview" : "Scrollable PDF preview"} role="region">
-                  <div class="pdf-sheet" data-sheet>{mode === 'crop' && <><div class="pdf-crop-shade-clip" aria-hidden="true"><div class="pdf-crop-shade" data-crop-shade hidden></div></div><div class="pdf-crop-mask" data-crop-mask hidden></div></>}</div>
+                  <div class="pdf-sheet" data-sheet></div>
                 </div>
                 <p class="pdf-hint" data-preview-status role="status" aria-atomic="true"></p>
               </div>
             )}
+            <details class="pdf-limits-details">
+              <summary><Icon name="lock" size={16} /> Local processing &amp; limits</summary>
+              <p class="pdf-note">{copy.processingNote}</p>
+              <ul class="pdf-limits">{copy.limitations.map((limit) => <li>{limit}</li>)}</ul>
+            </details>
           </div>
-          <div class="pdf-actions pdf-run">
-            <button type="button" class="button" data-run>{workspaceActions[mode]}</button>
-            {viewer && <a class="button secondary" data-original download>Download original PDF</a>}
-          </div>
-        </fieldset>
-        <p class="pdf-status" data-status role="status" aria-atomic="true"></p>
-        <p class="pdf-error" data-error role="alert"></p>
-        <section class="pdf-results" data-results aria-label="Downloads" hidden>
-          <h2>Downloads</h2>
-          <ul class="pdf-list" data-downloads></ul>
-        </section>
-      </>
-    )}
+        </div>
+      )}
+    </fieldset>
   </div>
   <slot name="after-hero" />
   {!viewer && <ShareResultDialog />}
@@ -362,12 +258,12 @@ const pickerAccept = merge || (!images && !viewer) ? pdfAccept : extendedImages 
   .pdf-workspace { min-inline-size: 0; border: 0; background: transparent; }
   .pdf-drawer { padding: 20px; }
   /* Keep validation beside the picker, with no empty panel before the first file. */
-  .pdf-workspace:not([data-app-mode]) .pdf-drawer:has(.pdf-controls[hidden]) {
+  .pdf-workspace .pdf-drawer:has(.pdf-controls[hidden]) {
     border: 0;
     margin: 0;
     padding: 0;
   }
-  .pdf-workspace .pdf-drawer:has(.pdf-controls:not([hidden])) + .tool-marketing-stack { display: none; }
+
   .pdf-note, .pdf-hint, .pdf-limits { font-size: 0.875rem; }
   .pdf-note { display: flex; align-items: center; gap: 8px; color: var(--ink); font-weight: 500; }
   .pdf-note svg { color: var(--primary); }

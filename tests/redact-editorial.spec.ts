@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { PDFDocument } from 'pdf-lib';
@@ -32,9 +33,10 @@ async function readText(bytes: Uint8Array) {
   }
 }
 
-test('redact-pdf landing has distinct SEO metadata, a covered-vs-removed comparison, a verified example, and 320px layout', async ({ page }) => {
+test('redact-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/pdf-tools/redact-pdf/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page).toHaveTitle(/Redact PDF — Permanently Remove Text, Not Just Cover It/);
   await expect(page.locator('meta[name="description"]')).toHaveAttribute(
@@ -48,9 +50,6 @@ test('redact-pdf landing has distinct SEO metadata, a covered-vs-removed compari
   await expect(comparison).toContainText('Black box drawn over text');
   await expect(comparison).toContainText('can still be found by search and copied out');
   await expect(comparison).toContainText('Redact PDF here');
-
-  const example = page.locator('.tool-example');
-  await expect(example).toContainText('3 pages, 3 areas blacked out');
   await expect(page.locator('.tool-limitations')).toContainText('4,000 pixels on the longest edge');
   await expect(page.locator('.tool-limitations')).toContainText('1,224 × 1,584 px');
 

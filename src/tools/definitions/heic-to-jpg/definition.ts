@@ -17,18 +17,7 @@ export default {
       },
       searchTerms: ['heic to jpg', 'heic to jpeg', 'iphone photo to jpg', 'convert heic online'],
       marketing: {
-        subtitle: 'Your iPhone saves space with HEIC, but many forms and Windows apps still ask for JPG. Convert a copy here, on your device, and keep the original photo untouched.',
-        trustBullets: [
-          'Convert one still HEIC or HEIF photo up to 16 MB, 4,096 px per side, and 12.5 MP',
-          'Keeps the original display dimensions when Width and Height are blank',
-          'Runs on your device — GPS and camera metadata are removed from the JPG',
-        ],
-        example: {
-          title: 'A full-size iPhone photo, kept at full size',
-          input: 'phone-size.heic\n4032 × 3024 px · 1,033,000 bytes · still HEIC photo',
-          output: 'phone-size.jpg\n4032 × 3024 px JPEG · same display dimensions',
-          note: 'Leave Width and Height blank to keep every pixel dimension at JPG quality 92. Measured on this photo: the 1,033,000-byte HEIC becomes a 1,548,491-byte JPG at full size — larger, because HEVC packs tighter than quality-92 JPEG. At quality 75 it becomes 551,943 bytes, and at Width 2016 it becomes 413,959 bytes (2016 × 1512 px). Check the downloaded size against your form limit before uploading.',
-        },
+        subtitle: 'Turn an iPhone photo into a JPG for forms and apps that don’t accept HEIC.',
         comparison: {
           title: 'Keep the HEIC original, submit the JPG copy',
           columns: ['', 'HEIC original', 'JPG copy'],

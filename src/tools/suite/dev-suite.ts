@@ -627,7 +627,8 @@ export const processDevSuite: WorkbenchSuiteProcessor = async (slug, values, fil
   }
 
   if (slug === 'curl-generator' || slug === 'fetch-generator') {
-    const url = String(values.url || 'https://api.example.com/v1/items').trim();
+    const url = String(values.url || '').trim();
+    if (!url) throw new Error('Enter a URL.');
     const method = String(values.method || 'POST').toUpperCase();
     const body = String(values.body || '').trim();
     if (slug === 'curl-generator') {
@@ -692,7 +693,8 @@ export const processDevSuite: WorkbenchSuiteProcessor = async (slug, values, fil
   if (slug === 'conventional-commit') {
     const type = String(values.type || 'feat');
     const scope = String(values.scope || '').trim();
-    const subject = String(values.subject || 'add offline suite tools').trim();
+    const subject = String(values.subject || '').trim();
+    if (!subject) throw new Error('Enter a commit subject.');
     const breaking = Boolean(values.breaking);
     const header = `${type}${scope ? `(${scope})` : ''}${breaking ? '!' : ''}: ${subject}`;
     return { text: header, format: 'code' };

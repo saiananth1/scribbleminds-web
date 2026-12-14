@@ -10,100 +10,10 @@ interface Props {
 }
 
 const { marketing } = Astro.props;
-const exampleXlsx = '/examples/excel-to-pdf/budget.xlsx';
-const examplePdf = '/examples/excel-to-pdf/budget.pdf';
 
-// Worked example evidence: tests/fixtures/office/budget.xlsx (published here as
-// budget.xlsx) converted with this tool's engine (@matbee/libreoffice-converter
-// 2.7.2, LibreOffice WASM) in Node and verified with pdf.js extraction:
-// 2 pages at 612 x 792 pt; page 1 = Budget sheet print area A1:C4 with formula
-// results 40 and 50, page 2 = Notes sheet. A variant probe (cell outside the
-// print area + hidden second sheet) produced 1 page with neither present, so
-// the print-area and hidden-sheet rows below are measured, not assumed.
 ---
 
-<ToolLandingGuide
-  {marketing}
-  sections={[
-    { id: 'worked-example', label: 'Worked example' },
-    { id: 'convert-steps', label: 'Steps' },
-    { id: 'file-requirements', label: 'File requirements' },
-    { id: 'page-setup', label: 'Page setup' },
-    { id: 'if-it-fails', label: 'If it fails' },
-  ]}
->
-  <section class="ex-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">Both sheets become pages. Formulas become values.</h2>
-    <p class="ex-lede">
-      This tool has no sheet picker, paper-size picker or scaling control. It converts the whole
-      workbook with the LibreOffice engine in your browser, using each sheet&rsquo;s own saved page
-      setup. The example file below makes that concrete: two visible sheets in, two PDF pages out,
-      and formula cells showing their calculated results — not live formulas.
-    </p>
-
-    <figure class="ex-figure">
-      <div class="ex-layout">
-        <div class="ex-sheet">
-          <span class="ex-tag">budget.xlsx — page 1, Budget sheet</span>
-          <span class="ex-table-wrap">
-            <table class="ex-table">
-              <caption>A1:C4, the Budget sheet&rsquo;s defined print area</caption>
-              <thead>
-                <tr><th scope="col">Item</th><th scope="col">Qty</th><th scope="col">Total</th></tr>
-              </thead>
-              <tbody>
-                <tr><th scope="row" colspan="3">Scribbleminds Budget Review</th></tr>
-                <tr><td>Paper</td><td>4</td><td>40</td></tr>
-                <tr><td>Ink</td><td>2</td><td>50</td></tr>
-              </tbody>
-            </table>
-          </span>
-          <span class="ex-sheet-label">Total holds <code>B3*10</code> and <code>B4*25</code> — the PDF shows <strong>40</strong> and <strong>50</strong></span>
-        </div>
-
-        <span class="ex-arrow" aria-hidden="true">&rarr;</span>
-
-        <div class="ex-output">
-          <span class="ex-tag">Downloaded PDF — budget.pdf</span>
-          <div class="ex-pages">
-            <div class="ex-page">
-              <strong>Page 1</strong>
-              <span>Scribbleminds Budget Review, Paper 4 &rarr; 40, Ink 2 &rarr; 50</span>
-            </div>
-            <div class="ex-page">
-              <strong>Page 2</strong>
-              <span>Notes sheet: &ldquo;Second sheet carryover line&rdquo;</span>
-            </div>
-          </div>
-          <span class="ex-sheet-label"><code>budget.pdf</code> — 2 pages, selectable text</span>
-        </div>
-      </div>
-      <figcaption>
-        The example workbook&rsquo;s first sheet inside its print area, and the two pages the
-        conversion produced. The table above is the sheet&rsquo;s contents, not a screenshot.
-      </figcaption>
-    </figure>
-
-    <ul class="ex-facts">
-      <li>
-        <strong>Source:</strong> <code>budget.xlsx</code> — 5,498 bytes, two sheets (Budget, Notes).
-        <a href={exampleXlsx} download>Download the example workbook</a> and drop it into the tool
-        above to replay this. Its formula cells store no cached result, yet the PDF shows 40 and 50:
-        the engine calculates them during conversion.
-      </li>
-      <li>
-        <strong>Result:</strong> <code>budget.pdf</code> (10,775 bytes from the same engine conversion
-        verified for this page) — <a href={examplePdf} download>download the example PDF</a>. Page 1
-        is the Budget sheet&rsquo;s print area A1:C4 on one page; page 2 is the Notes sheet.
-      </li>
-      <li>
-        <strong>Outside the print area stays out:</strong> in a checked variant of this file, a marker
-        cell placed outside A1:C4 did not appear in the PDF, and making the Notes sheet hidden left
-        it out as well. Set the print area and sheet visibility in the workbook before converting.
-      </li>
-    </ul>
-    <a class="back-to-tool" href="#tool-start">Back to tool</a>
-  </section>
+<ToolLandingGuide {marketing}>
 
   <section class="ex-section" aria-labelledby="convert-steps">
     <h2 id="convert-steps" tabindex="-1">Convert an Excel file to PDF</h2>
@@ -126,11 +36,7 @@ const examplePdf = '/examples/excel-to-pdf/budget.pdf';
       </li>
       <li>
         <h3>Download PDF, then check the pages</h3>
-        <p>
-          Download the result shown as <strong>Download PDF</strong> <code>budget.pdf</code> — the
-          output keeps your workbook&rsquo;s name with a <code>.pdf</code> ending. Open it and check
-          page breaks and the smallest text before you send it on.
-        </p>
+        <p>Select <strong>Download PDF</strong>. Check page breaks, column widths and the smallest text before sharing.</p>
       </li>
     </ol>
   </section>
@@ -144,7 +50,7 @@ const examplePdf = '/examples/excel-to-pdf/budget.pdf';
       </div>
       <div>
         <dt>Sheets</dt>
-        <dd>The whole workbook converts — there is no sheet picker. Visible sheets appear in tab order, each starting on a new page. Hidden sheets are left out (measured on the example variant above), so hide a sheet in Excel to keep it out of the PDF.</dd>
+        <dd>The whole workbook converts in tab order. Visible sheets start on separate pages. Review what is visible in the workbook before converting.</dd>
       </div>
       <div>
         <dt>Print areas</dt>
@@ -152,7 +58,7 @@ const examplePdf = '/examples/excel-to-pdf/budget.pdf';
       </div>
       <div>
         <dt>Formulas</dt>
-        <dd>Formula cells print their calculated values, as in the example (40 and 50). The PDF holds fixed values, not live formulas, so later edits in Excel require a fresh conversion.</dd>
+        <dd>Formulas become fixed values in the PDF. Recalculate and save the workbook first so the values are current.</dd>
       </div>
       <div>
         <dt>Page setup</dt>
@@ -168,7 +74,7 @@ const examplePdf = '/examples/excel-to-pdf/budget.pdf';
       </div>
       <div>
         <dt>Output</dt>
-        <dd>One PDF named after your workbook (<code>budget.xlsx</code> &rarr; <code>budget.pdf</code>). Your <code>.xlsx</code> is never altered.</dd>
+        <dd>The PDF takes its name from your workbook. Your original file is unchanged.</dd>
       </div>
     </dl>
   </section>
@@ -201,11 +107,7 @@ const examplePdf = '/examples/excel-to-pdf/budget.pdf';
       </div>
       <div class="ex-card">
         <h3>Blank pages at the end?</h3>
-        <p>
-          A stray fill or value far below or right of your table extends the used range. Set the
-          print area to just the range you mean to publish — content outside it is excluded from
-          the PDF, as the example variant showed.
-        </p>
+        <p>Stray formatting or values far outside the table can add blank pages. Clear unused rows and columns, check the print area, then export again.</p>
       </div>
     </div>
     <p>
@@ -260,60 +162,6 @@ const examplePdf = '/examples/excel-to-pdf/budget.pdf';
   .ex-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
   .ex-section a:hover, .ex-section a:focus-visible { text-decoration-thickness: 2px; }
   .ex-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- worked example --- */
-  .ex-figure { display: grid; gap: 12px; min-inline-size: 0; margin: 0; }
-  .ex-figure figcaption { max-inline-size: 72ch; font-size: 0.9375rem; color: var(--text-muted, #666); }
-  .ex-layout {
-    display: grid;
-    gap: 16px;
-    align-items: center;
-    min-inline-size: 0;
-    padding: clamp(16px, 3vw, 28px);
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-  }
-  .ex-sheet, .ex-output { display: grid; gap: 8px; min-inline-size: 0; align-content: start; }
-  .ex-tag {
-    justify-self: start;
-    padding: 2px 8px;
-    background: var(--primary, #2251ff);
-    color: var(--on-primary, #fff);
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    line-height: 1.35;
-  }
-  .ex-table-wrap {
-    display: block;
-    overflow-x: auto;
-    border: 1px solid var(--hairline-strong, #d0d0d0);
-    background: var(--canvas, #fff);
-    color: var(--text, #333);
-    min-inline-size: 0;
-  }
-  .ex-table { inline-size: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  .ex-table caption { text-align: start; padding: 8px 10px 0; font-size: 0.8125rem; font-weight: 600; color: var(--text-muted, #666); }
-  .ex-table :is(th, td) { padding: 8px 10px; border-block-end: 1px solid var(--line, #e6e6e6); text-align: start; overflow-wrap: anywhere; }
-  .ex-table thead th { background: var(--hover, #f1f3fd); font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.04em; }
-  .ex-table tbody th { font-weight: 650; }
-  .ex-sheet-label { font-size: 0.8125rem; line-height: 1.4; color: var(--on-dark, #fff); overflow-wrap: anywhere; }
-  .ex-sheet-label code { color: inherit; }
-  .ex-arrow { justify-self: center; font-size: 1.5rem; font-weight: 500; line-height: 1; color: var(--primary-tint, #d9e8fc); rotate: 90deg; }
-  .ex-output { padding: 12px; border: 1px solid var(--primary-tint, #d9e8fc); background: var(--hover-gray, #f1f3fd); color: var(--text, #333); }
-  .ex-output .ex-sheet-label { color: var(--text, #333); }
-  .ex-pages { display: grid; gap: 10px; min-inline-size: 0; }
-  .ex-page { display: grid; gap: 2px; padding: 10px; border: 1px solid var(--line, #e6e6e6); background: var(--canvas, #fff); overflow-wrap: anywhere; }
-  .ex-page strong { color: var(--deep-blue, #051c2c); }
-
-  .ex-facts { display: grid; gap: 10px; margin: 0; padding-inline-start: 1.25rem; max-inline-size: 74ch; }
-  .ex-facts li::marker { color: var(--primary-pressed, #1c44dc); }
-  .ex-facts a {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-    padding-block: 4px;
-  }
 
   /* --- steps --- */
   .ex-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: ex-step; }
@@ -381,10 +229,6 @@ const examplePdf = '/examples/excel-to-pdf/budget.pdf';
   @media (min-width: 768px) {
     .ex-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .ex-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  }
-  @media (min-width: 1024px) {
-    .ex-layout { grid-template-columns: minmax(0, 1fr) 2.5rem minmax(260px, 340px); }
-    .ex-arrow { rotate: 0deg; }
   }
   @media (prefers-reduced-motion: reduce) {
     .ex-section * { transition: none; }

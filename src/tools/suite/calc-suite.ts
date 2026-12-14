@@ -207,7 +207,7 @@ export const processCalcSuite: WorkbenchSuiteProcessor = async (slug, values) =>
   }
 
   if (slug === 'roman-numerals') {
-    const raw = String(values.input || '2026').trim().toUpperCase();
+    const raw = String(values.input || '').trim().toUpperCase();
     if (/^\d+$/.test(raw)) {
       let n = Number(raw);
       if (n < 1 || n > 3999) throw new Error('Enter an integer between 1 and 3999.');
@@ -236,8 +236,8 @@ export const processCalcSuite: WorkbenchSuiteProcessor = async (slug, values) =>
   }
 
   if (slug === 'date-difference' || slug === 'working-days') {
-    const d1 = new Date(`${String(values.start || '2026-01-01')}T00:00:00Z`);
-    const d2 = new Date(`${String(values.end || '2026-12-31')}T00:00:00Z`);
+    const d1 = new Date(`${String(values.start || '')}T00:00:00Z`);
+    const d2 = new Date(`${String(values.end || '')}T00:00:00Z`);
     if (Number.isNaN(d1.getTime()) || Number.isNaN(d2.getTime())) throw new Error('Select valid start and end dates.');
     const [start, end] = d1 <= d2 ? [d1, d2] : [d2, d1];
     const totalDays = Math.round((end.getTime() - start.getTime()) / 86_400_000);
@@ -261,7 +261,7 @@ export const processCalcSuite: WorkbenchSuiteProcessor = async (slug, values) =>
   }
 
   if (slug === 'add-days') {
-    const base = new Date(`${String(values.start || '2026-01-01')}T00:00:00Z`);
+    const base = new Date(`${String(values.start || '')}T00:00:00Z`);
     if (Number.isNaN(base.getTime())) throw new Error('Select a valid start date.');
     const days = Math.trunc(num('days', 30));
     base.setUTCDate(base.getUTCDate() + days);
@@ -270,7 +270,7 @@ export const processCalcSuite: WorkbenchSuiteProcessor = async (slug, values) =>
   }
 
   if (slug === 'age-calculator') {
-    const dob = new Date(`${String(values.birthDate || '1995-06-15')}T00:00:00Z`);
+    const dob = new Date(`${String(values.birthDate || '')}T00:00:00Z`);
     if (Number.isNaN(dob.getTime())) throw new Error('Select a valid birth date.');
     const now = new Date();
     let years = now.getUTCFullYear() - dob.getUTCFullYear();
@@ -494,8 +494,8 @@ export const processCalcSuite: WorkbenchSuiteProcessor = async (slug, values) =>
 
   if (slug === 'quote-generator' || slug === 'invoice-generator' || slug === 'receipt-generator') {
     const docType = slug === 'quote-generator' ? 'QUOTE' : slug === 'receipt-generator' ? 'RECEIPT' : 'INVOICE';
-    const business = String(values.business || 'Scribbleminds Studio');
-    const customer = String(values.customer || 'Client Name');
+    const business = String(values.business || '');
+    const customer = String(values.customer || '');
     const currency = String(values.currency || 'USD').toUpperCase();
     const taxRate = Math.max(0, num('taxRate', 0));
     const items = parseLineItems(String(values.items || ''));
@@ -859,8 +859,8 @@ export const processCalcSuite: WorkbenchSuiteProcessor = async (slug, values) =>
       'credit-note': 'CREDIT NOTE',
     };
     const title = labelMap[slug];
-    const from = String(values.business || 'Acme Studio LLC');
-    const to = String(values.customer || 'Northwind Traders');
+    const from = String(values.business || '');
+    const to = String(values.customer || '');
     const currency = String(values.currency || 'USD').toUpperCase();
     const items = parseLineItems(String(values.items || ''));
     const total = items.reduce((a, b) => a + b.total, 0);

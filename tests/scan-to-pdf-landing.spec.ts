@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -8,8 +9,8 @@ import sharp from 'sharp';
 // documents). The landing's page maths is the fixed-A4 branch of
 // src/tools/pdf/image-pdf.ts (595.28 x 841.89 pt sheet, 18 pt inset) — the replay below
 // measures the same sheet sizes through the real workspace controls.
-const pagePhoto = fileURLToPath(new URL('../public/examples/scan-to-pdf/page-photo.jpg', import.meta.url));
-const receiptPhoto = fileURLToPath(new URL('../public/examples/scan-to-pdf/receipt-photo.jpg', import.meta.url));
+const pagePhoto = fileURLToPath(new URL('./fixtures/examples/scan-to-pdf/page-photo.jpg', import.meta.url));
+const receiptPhoto = fileURLToPath(new URL('./fixtures/examples/scan-to-pdf/receipt-photo.jpg', import.meta.url));
 
 async function saveAndDownload(page: Page) {
   await page.getByRole('button', { name: 'Save scanned PDF', exact: true }).click();
@@ -20,7 +21,7 @@ async function saveAndDownload(page: Page) {
   return readFile((await download.path())!);
 }
 
-test('scan-to-pdf landing shows capture flow, A4 defaults, requirements and camera recovery, with aligned FAQs and 320px layout', async ({ page }) => {
+test('scan-to-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   const uploads: string[] = [];
   page.on('request', (request) => {
     if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
@@ -28,14 +29,14 @@ test('scan-to-pdf landing shows capture flow, A4 defaults, requirements and came
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/pdf-tools/scan-to-pdf/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/scan-to-pdf\/$/);
   await expect(page.getByRole('heading', { name: 'Scan to PDF', level: 1 })).toBeVisible();
 
-  // Section shell: sticky jump nav, section headings focusable, back-to-tool links.
-  for (const id of ['capture-flow', 'scan-steps', 'paper-defaults', 'file-requirements', 'if-camera-fails']) {
+  // Section shell: section headings focusable, back-to-tool links.
+  for (const id of ['scan-steps', 'paper-defaults', 'file-requirements', 'if-camera-fails']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.locator(`.tool-section-links a[href="#${id}"]`)).toBeVisible();
   }
   await expect(page.locator('.tool-guide-return')).toBeVisible();
 
@@ -47,21 +48,6 @@ test('scan-to-pdf landing shows capture flow, A4 defaults, requirements and came
   await expect(page.locator('[data-paper]')).toHaveValue('a4');
   await expect(page.locator('[data-orientation]')).toHaveValue('portrait');
   await expect(page.locator('[data-fit-margin]')).toHaveValue('none');
-
-  // Storyboard: the published test photos and the fitted-sheet maths from the probe.
-  const board = page.locator('.sc-board');
-  await expect(board.locator('img')).toHaveCount(4);
-  await expect(board).toContainText('page-photo.jpg');
-  await expect(board).toContainText('600 × 800 px');
-  await expect(board).toContainText('595 × 842 pt');
-  await expect(board).toContainText('559.28 × 745.71 pt');
-  await expect(board).toContainText('receipt-photo.jpg');
-  await expect(board).toContainText('800 × 400 px');
-  await expect(board).toContainText('559.28 × 279.64 pt');
-  await expect(board).toContainText('Synthetic test photo');
-  await expect(board).toContainText('not a camera capture');
-  await expect(page.locator('a[href="/examples/scan-to-pdf/page-photo.jpg"]')).toBeVisible();
-  await expect(page.locator('a[href="/examples/scan-to-pdf/receipt-photo.jpg"]')).toBeVisible();
 
   // The published files really are the JPEGs the captions describe.
   expect((await stat(pagePhoto)).size).toBe(23829);
@@ -169,7 +155,7 @@ test('scan-to-pdf landing reflows at tablet and desktop widths without horizonta
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/scan-to-pdf/');
-    await expect(page.locator('.sc-board')).toBeVisible();
+    await expectPublicGuide(page);
     await expect(page.locator('.sc-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }

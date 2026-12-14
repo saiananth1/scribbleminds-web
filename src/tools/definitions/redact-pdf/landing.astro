@@ -8,133 +8,10 @@ interface Props {
 }
 
 const { marketing } = Astro.props;
-const example = marketing.example;
 const comparison = marketing.comparison;
 ---
 
-<ToolLandingGuide
-  {marketing}
-  sections={[
-    { id: 'before-and-after', label: 'Before & after' },
-    { id: 'mark-preview-export', label: 'Mark, preview, export' },
-    { id: 'limits-and-checks', label: 'Limits & checks' },
-  ]}
->
-  <section class="rp-section" aria-labelledby="before-and-after">
-    <h2 id="before-and-after" tabindex="-1">One invented name and account number, blacked out on page 1</h2>
-    <p class="rp-lede">
-      Redacting here is three separate stages, and only the third changes a file. <strong>Marking</strong> records
-      boxes in this browser tab. <strong>Previewing</strong> shows those boxes over the page so you can check or
-      remove them. <strong>Exporting</strong> rebuilds the document from page images with the marked areas painted
-      black. Nothing is removed by drawing a box alone — and a box drawn over text in
-      <a href="/pdf-tools/edit-pdf/">Edit PDF</a>, or content trimmed away by
-      <a href="/pdf-tools/crop-pdf-pages/">Crop PDF</a>, is not redacted at all.
-    </p>
-
-    <figure class="rp-sample">
-      <div class="rp-panels">
-        <div class="rp-panel">
-          <h3>Before — page 1 of harbor-lane-invoice.pdf</h3>
-          <div class="rp-page" aria-label="Schematic excerpt: Harbor Lane invoice summary heading, then the invented line Quillan Rook ORCHID-4417, then the unmarked line Payment terms stay visible on this page">
-            <span class="rp-heading">Harbor Lane invoice summary</span>
-            <span class="rp-private">Quillan Rook ORCHID-4417</span>
-            <span class="rp-unmarked">Payment terms stay visible on this page</span>
-            <span class="rp-lines" aria-hidden="true"></span>
-            <span class="rp-marker rp-marker-before">original text layer</span>
-          </div>
-          <p class="rp-panel-note">One of two US Letter pages (612 × 792 pt). Page 2 reads “Harbor Lane appendix - public notes”.</p>
-        </div>
-
-        <span class="rp-arrow" aria-hidden="true">→</span>
-
-        <div class="rp-panel">
-          <h3>After — visible page 1 of harbor-lane-invoice-redacted.pdf</h3>
-          <div class="rp-page" aria-label="Schematic excerpt: the same heading and the same unmarked line, with a solid black rectangle where the invented name and account number were">
-            <span class="rp-heading">Harbor Lane invoice summary</span>
-            <span class="rp-blackbox"><span class="rp-blackbox-tag">marked area blacked out</span></span>
-            <span class="rp-unmarked">Payment terms stay visible on this page</span>
-            <span class="rp-lines rp-lines-after" aria-hidden="true"></span>
-            <span class="rp-marker rp-marker-after">B · painted into the page image</span>
-          </div>
-          <p class="rp-panel-note">
-            The black rectangle sits at Left 10%, Top 15%, Width 50%, Height 12% — the same percentages typed into
-            the tool for the test below. In the download it is solid black, with no wording underneath: unlike a
-            cover box in Edit PDF, the covered words are not still in the file.
-          </p>
-        </div>
-      </div>
-
-      <figcaption>
-        <span class="rp-extract">
-          <strong>Text extracted from the downloaded file:</strong>
-          <code>(empty — page 1)</code> · <code>(empty — page 2)</code>
-          <span>Neither the removed line nor the unmarked wording extracts as text, because every exported page is an image.</span>
-        </span>
-      </figcaption>
-    </figure>
-
-    <ul class="rp-legend">
-      <li>
-        <strong>A — Mark and preview (nothing removed yet).</strong>
-        <span>
-          The box at Left 10%, Top 15%, Width 50%, Height 12% was typed on page 1 and shown over the preview, with
-          the count line reporting one area. The original file is untouched at this point: you can still remove the box, move along
-          to page 2, or choose a different PDF.
-        </span>
-      </li>
-      <li>
-        <strong>B — Export (the copy is rebuilt).</strong>
-        <span>
-          <strong>Apply redactions</strong> reported “2 pages, 1 area blacked out” and downloaded
-          harbor-lane-invoice-redacted.pdf. The marked line is painted black into the page image, and the
-          unmarked heading and payment line remain visible — as pixels only. Keeping or deleting the original is
-          now your choice; applying does not alter it.
-        </span>
-      </li>
-      <li>
-        <strong>Not this, and not that — cover boxes and crop boxes.</strong>
-        <span>
-          In <a href="/pdf-tools/edit-pdf/">Edit PDF</a> a white cover box hides wording visually, but the covered
-          words are still in the file and can be selected, searched and copied from the download. In
-          <a href="/pdf-tools/crop-pdf-pages/">Crop PDF</a> the CropBox only trims the visible area; text and
-          images outside it remain in the PDF and can reappear if the box is reset. Neither outcome matches the
-          empty extraction above, which is why the check at the end of this guide is reading the downloaded file
-          back, not trusting how any preview looked.
-        </span>
-      </li>
-    </ul>
-
-    <p>
-      Evidence, replayed through the live public controls in Chromium 159.0.8154.6 on 14 Dec 2026: the synthetic
-      harbor-lane-invoice.pdf (612 × 792 pt, 2 pages, invented wording only, 1,580 bytes) was marked on page 1
-      only, as above, and exported as harbor-lane-invoice-redacted.pdf (about 54 KB). Reading the download back
-      with pdf.js gave zero text items and zero annotations on both pages, no attachments, and no source Title or
-      Author metadata. Each page paints a single 1,224 × 1,584 px image: page 1 (the marked page) is stored
-      lossless (FlateDecode/PNG), page 2 (no marks) as JPEG (DCTDecode). Reopening the download in the PDF viewer
-      and sampling the rendered page 1: all 160,360 sampled pixels inside the shrunk interior of the box were pure
-      black, while the heading region above it still held 9,869 dark pixels and the unmarked line below it 6,454
-      dark pixels on a white page — visible, but only as picture pixels. Panel positions follow the typed
-      percentages; the excerpts are schematics, not screenshots, because the page wording is drawn larger than to
-      scale so it stays readable on a phone.
-    </p>
-
-    {example && (
-      <div class="tool-example rp-example">
-        <div class="example-pair">
-          <div>
-            <h3>Input</h3>
-            <pre>{example.input}</pre>
-          </div>
-          <div>
-            <h3>Output</h3>
-            <pre>{example.output}</pre>
-          </div>
-        </div>
-        {example.note && <p>{example.note}</p>}
-      </div>
-    )}
-    <a class="back-to-tool" href="#tool-start">Back to tool</a>
-  </section>
+<ToolLandingGuide {marketing}>
 
   <section class="rp-section" aria-labelledby="mark-preview-export">
     <h2 id="mark-preview-export" tabindex="-1">{marketing.howToHeading}</h2>
@@ -157,13 +34,12 @@ const comparison = marketing.comparison;
         </li>
         <li>
           <strong>Marking by typing</strong> — the coordinates expander opens Left, Top, Width and Height fields
-          as percentages from the top-left corner, then <strong>Add redaction area</strong>. That is how the test
-          box (10 / 15 / 50 / 12) was placed exactly, without dragging.
+          as percentages from the top-left corner, then <strong>Add redaction area</strong>.
         </li>
         <li>
           <strong>Previewing and checking marks</strong> — each area appears in the list as its page and percentages,
           with <strong>Same box on every page</strong> and <strong>Remove</strong> buttons. “Review all marks” lists
-          every area (“Page 2 — left 10%, top 15%, 50% wide, 12% tall”) with a <strong>Go to</strong> button that jumps
+          every area with a <strong>Go to</strong> button that jumps
           to that page. The count line reports how many areas are marked across the document.
         </li>
         <li>
@@ -179,20 +55,12 @@ const comparison = marketing.comparison;
     <ul class="rp-decisions">
       <li>
         <strong>Unmarked text stays visible — and stops being text.</strong>
-        <span>
-          In the verified sample the heading and “Payment terms stay visible on this page” are plainly readable in
-          the download, and page 2 (which had no mark at all) is rebuilt the same way. But because each page is an
-          image, none of that wording can be selected, copied, or found with find-in-page in the redacted copy.
-          Anyone who can view the image can still read what is visible — including running their own OCR on it —
-          so only the marked areas are handled by a box; everything left unmarked is meant to be seen.
-        </span>
+        <span>Inspect the edges of every marked area. Check the surrounding lines to make sure you left the right text visible.</span>
       </li>
       <li>
         <strong>Search finds nothing, in either direction.</strong>
         <span>
-          Searching the download for the removed name <em>and</em> for a kept heading both come up empty. Treat that
-          as the verification test in this guide: if a kept word searches successfully, you are looking at a
-          different file than the one this tool exported.
+          A search cannot tell you whether a mark fully covers sensitive information. Reopen the download, zoom in and check each page visually.
         </span>
       </li>
       <li>
@@ -208,19 +76,12 @@ const comparison = marketing.comparison;
         <strong>Quality and size are traded for removal.</strong>
         <span>
           Pages render at up to 144 dpi (2× render, capped at 4,000 pixels on the longest edge and 16 megapixels per
-          page — US Letter becomes 1,224 × 1,584 px). Small print can look softer when the recipient zooms in, and
-          the file can grow: the 1,580-byte test source exported at about 54 KB. In this export a marked page is
-          stored as a lossless PNG image and an unmarked page as JPEG; neither is a smaller, text-preserving PDF.
+          page). Small print can look softer when zoomed in. Marked pages are saved as lossless PNG images and unmarked pages as JPEGs. The finished file may be larger than the original.
         </span>
       </li>
       <li>
         <strong>More than the boxes is discarded.</strong>
-        <span>
-          Because the download is built new from page images, the verified sample carried over no source metadata,
-          bookmarks, attachments, comments, links, form fields or signatures — the reader reported no attachments
-          and no annotations. Check the download’s file properties yourself rather than assuming any single field
-          survived or vanished.
-        </span>
+        <span>The new PDF uses page images. Search and text selection stop working even outside marked areas, so a failed search alone cannot confirm that you covered everything.</span>
       </li>
     </ul>
 
@@ -281,7 +142,7 @@ const comparison = marketing.comparison;
       </li>
       <li>
         <strong>Reveal nothing by the filename.</strong> The download keeps your original name plus
-        <code>-redacted</code> (harbor-lane-invoice-redacted.pdf in the test). Rename the copy if the original name
+        <code>-redacted</code>. Rename the copy if the original name
         itself is sensitive, and keep the untouched original until your checks pass — applying is final for that
         exported copy.
       </li>
@@ -307,60 +168,9 @@ const comparison = marketing.comparison;
   .rp-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
   .rp-section h3 { margin: 0; }
   .rp-subhead { font-size: 1.125rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .rp-lede, .rp-section p { max-inline-size: 74ch; }
+  .rp-section p { max-inline-size: 74ch; }
   .rp-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
   .rp-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- before / after sample --- */
-  .rp-sample { display: grid; gap: 16px; margin: 0; min-inline-size: 0; }
-  .rp-panels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
-  .rp-panel { display: grid; gap: 10px; min-inline-size: 0; }
-  .rp-panel h3 { font-size: 1rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .rp-arrow { display: none; }
-  .rp-page {
-    position: relative; inline-size: 100%; aspect-ratio: 612 / 792;
-    border: 2px solid var(--control-border, #737c87); background: var(--canvas, #fff);
-    overflow: hidden; font-size: clamp(0.75rem, 3vw, 0.9375rem); line-height: 1.35;
-  }
-  .rp-heading { position: absolute; left: 11.8%; top: 7.5%; font-weight: 650; color: var(--deep-blue, #051c2c); overflow-wrap: anywhere; }
-  .rp-private {
-    position: absolute; left: 11.8%; top: 18.5%; padding: 1px 4px;
-    border: 2px solid var(--primary, #2251ff); background: var(--hover-gray, #f1f3fd);
-    font-weight: 600; color: var(--deep-blue, #051c2c); overflow-wrap: anywhere;
-  }
-  .rp-blackbox {
-    position: absolute; left: 10%; top: 15%; inline-size: 50%; block-size: 12%;
-    background: #000; display: block;
-  }
-  .rp-blackbox-tag {
-    position: absolute; left: 6%; top: 30%; color: var(--on-primary, #fff);
-    font-size: 0.68em; font-weight: 600; white-space: nowrap;
-  }
-  .rp-unmarked { position: absolute; left: 11.8%; top: 29.5%; color: var(--deep-blue, #051c2c); overflow-wrap: anywhere; }
-  .rp-lines {
-    position: absolute; left: 11.8%; right: 14%; top: 40%; block-size: 30%;
-    background-image: repeating-linear-gradient(to bottom, var(--hairline-strong, #d0d0d0) 0 2px, transparent 2px 18px);
-  }
-  .rp-lines-after { top: 44%; }
-  .rp-marker {
-    position: absolute; left: 10%; bottom: 4%; padding: 2px 8px;
-    border: 1.5px solid var(--control-border, #737c87); background: var(--canvas-soft, #f7f7f7);
-    font-size: 0.72rem; font-weight: 600; color: var(--deep-blue, #051c2c);
-  }
-  .rp-panel-note { margin: 0; font-size: 0.9375rem; max-inline-size: 44ch; }
-  .rp-sample figcaption { display: grid; gap: 4px; font-size: 0.9375rem; }
-  .rp-extract {
-    border-block-start: 2px solid var(--primary, #2251ff); background: var(--hover-gray, #f1f3fd);
-    padding: 12px 16px; display: block; overflow-wrap: anywhere;
-  }
-  .rp-extract code { background: var(--canvas, #fff); border: 1px solid var(--hairline-strong, #d0d0d0); padding: 1px 6px; }
-  .rp-legend { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; max-inline-size: 80ch; }
-  .rp-legend li { border-inline-start: 3px solid var(--primary, #2251ff); padding-inline-start: 14px; display: grid; gap: 2px; }
-  .rp-example { display: grid; gap: 12px; min-inline-size: 0; }
-  .rp-example .example-pair { display: grid; gap: 16px; }
-  .rp-example .example-pair > div { border-block-start: 2px solid var(--control-border, #737c87); background: var(--canvas-soft, #f7f7f7); padding: clamp(16px, 2vw, 24px); min-inline-size: 0; }
-  .rp-example .example-pair > div + div { border-block-start-color: var(--primary, #2251ff); background: var(--hover-gray, #f1f3fd); }
-  .rp-example pre { margin: 12px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 0.9375rem; line-height: 1.6; color: var(--deep-blue, #051c2c); }
 
   /* --- controls, decisions, comparison --- */
   .rp-controls { border-block-start: 2px solid var(--control-border, #737c87); background: var(--canvas-soft, #f7f7f7); padding: clamp(16px, 2vw, 24px); display: grid; gap: 12px; min-inline-size: 0; }
@@ -377,15 +187,7 @@ const comparison = marketing.comparison;
   .rp-section :is(td, th) { text-align: start; vertical-align: top; padding: 16px; border-block-end: 1px solid var(--line, #e6e6e6); line-height: 1.55; }
   .rp-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
   .rp-section thead { background: var(--hover-gray, #f1f3fd); }
-
-  @media (min-width: 768px) {
-    .rp-panels { grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr); gap: 12px; }
-    .rp-arrow { display: block; text-align: center; padding-block-start: 180px; color: var(--primary-pressed, #1c44dc); font-weight: 700; font-size: 1.25rem; }
-    .rp-example .example-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
   @media (max-width: 767px) {
     .rp-section table { min-inline-size: 0; }
-    .rp-private { font-size: 0.78rem; }
-    .rp-blackbox-tag { font-size: 0.62rem; }
   }
 </style>

@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -9,9 +10,9 @@ import sharp from 'sharp';
 // ports removeBackground() from src/tools/image/image-edits.ts:165-197 verbatim; the live tool
 // runs that logic on ImageMagick-decoded pixels in a browser worker, so the replay below compares
 // pixels and transparent counts, not PNG bytes).
-const exampleSource = fileURLToPath(new URL('../public/examples/remove-image-background/red-ring.png', import.meta.url));
+const exampleSource = fileURLToPath(new URL('./fixtures/examples/remove-image-background/red-ring.png', import.meta.url));
 const exampleResult = fileURLToPath(
-  new URL('../public/examples/remove-image-background/red-ring-background.png', import.meta.url),
+  new URL('./fixtures/examples/remove-image-background/red-ring-background.png', import.meta.url),
 );
 
 async function pixel(buffer: Buffer, x: number, y: number) {
@@ -36,7 +37,7 @@ async function remove(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('remove-image-background landing shows the worked example, steps, tolerance and limits, with aligned FAQs and 320px layout', async ({ page }) => {
+test('remove-image-background landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   const uploads: string[] = [];
   page.on('request', (request) => {
     if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
@@ -44,27 +45,18 @@ test('remove-image-background landing shows the worked example, steps, tolerance
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/image-tools/remove-image-background/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/remove-image-background\/$/);
   await expect(page.getByRole('heading', { name: 'Remove image background', level: 1 })).toBeVisible();
 
-  // Section shell: sticky jump nav, section headings focusable, back-to-tool links.
-  for (const id of ['worked-example', 'remove-steps', 'file-requirements', 'tolerance-edges', 'if-it-fails']) {
+  // Section shell: section headings focusable, back-to-tool links.
+  for (const id of ['remove-steps', 'file-requirements', 'tolerance-edges', 'if-it-fails']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.locator(`.tool-section-links a[href="#${id}"]`)).toBeVisible();
   }
   await expect(page.locator('.tool-guide-return')).toBeVisible();
 
-  // Worked example: before/after pair with the probe-measured clear counts.
-  const pair = page.locator('.rb-pair');
-  await expect(pair.locator('img')).toHaveCount(2);
-  await expect(pair).toContainText('red-ring-background.png');
-  await expect(pair).toContainText('23,378 pixels cleared');
-  await expect(page.locator('a.rb-download[href="/examples/remove-image-background/red-ring.png"]')).toBeVisible();
-  await expect(page.locator('.rb-facts')).toContainText('5,422 stayed opaque');
-  await expect(page.locator('.rb-facts')).toContainText('[233, 236, 239]');
-
-  // The published source and result really show the flood-fill behaviour quoted in the guide.
+  // The fixture source and result really show the flood-fill behaviour quoted in the guide.
   const before = await readFile(exampleSource);
   const after = await readFile(exampleResult);
   expect(before.length).toBe(1339);
@@ -99,11 +91,8 @@ test('remove-image-background landing shows the worked example, steps, tolerance
   await expect(requirements).toContainText('first displayed frame');
   await expect(requirements).toContainText('your-file-background.png');
   const tolerance = page.locator('section[aria-labelledby="tolerance-edges"]');
-  await expect(tolerance).toContainText('20,600 of 28,800 pixels cleared');
-  await expect(tolerance).toContainText('23,378 of 28,800 pixels cleared');
-  await expect(tolerance).toContainText('24,434 of 28,800 pixels cleared');
-  await expect(tolerance).toContainText('Hair and fine edges');
-  await expect(tolerance).toContainText('Glass and see-through subjects');
+  await expect(tolerance).toContainText('corner that touches the background');
+  await expect(tolerance).toContainText('Raise tolerance gradually');
   await expect(page.locator('section[aria-labelledby="if-it-fails"]')).toContainText('up to 4 megapixels');
   await expect(page.locator('section[aria-labelledby="if-it-fails"]')).toContainText('no subject found');
   await expect(page.locator('section[aria-labelledby="if-it-fails"] a[href="/image-tools/resize-image/"]')).toBeVisible();
@@ -124,7 +113,7 @@ test('remove-image-background landing shows the worked example, steps, tolerance
   expect(uploads).toEqual([]);
 });
 
-test('remove-image-background worked example replays through the real controls: defaults match the published pixels, tolerance 0 clears less, published limits refuse', async ({ page }) => {
+test('remove-image-background test fixture runs through the real controls: defaults match the published pixels, tolerance 0 clears less, published limits refuse', async ({ page }) => {
   test.setTimeout(90_000);
   const uploads: string[] = [];
   page.on('request', (request) => {
@@ -180,7 +169,7 @@ test('remove-image-background landing reflows at tablet and desktop widths witho
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/remove-image-background/');
-    await expect(page.locator('.rb-pair')).toBeVisible();
+    await expectPublicGuide(page);
     await expect(page.locator('.rb-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }

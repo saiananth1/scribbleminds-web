@@ -1,4 +1,6 @@
 ---
+import Icon from '../Icon.astro';
+import UploadArt from '../UploadArt.astro';
 import '../../styles/interactive.css';
 import type { Locale } from '../../i18n';
 import type { CustomTool } from '../../tools/types';
@@ -11,7 +13,10 @@ const slug = tool.slug;
   <div class="studio-bar">
     <span class="studio-status" data-status role="status">Choose a PDF with up to 500 pages.</span>
   </div>
-  <label class="studio-drop">Drop a PDF here or <span class="button primary">Choose PDF</span>
+  <label class="studio-drop tool-hero-drop">
+    <span class="hero-drop-icon" aria-hidden="true"><UploadArt kind="pdf" /></span>
+    <span class="button primary hero-choose"><Icon name="upload" size={22} />Choose PDF</span>
+    <span class="drag-hint" aria-hidden="true">or drop a PDF here</span>
     <input type="file" data-file accept="application/pdf,.pdf" />
   </label>
   <div data-stage role="group" aria-label="Presentation slides" class="studio-stage" hidden tabindex="0">
@@ -73,6 +78,9 @@ const slug = tool.slug;
         rendered = null;
         await session?.close().catch(() => {});
         session = await openLocalPdf(file, { maxPages: 500 });
+        if (dropEl) dropEl.hidden = true;
+        document.body.classList.add('tool-workspace-active');
+        document.body.classList.remove('app-empty');
         stageEl.hidden = false;
         controlsEl.hidden = false;
         await showPage(1);
@@ -104,5 +112,19 @@ const slug = tool.slug;
       if (e.key === 'End') void showPage(session.pageCount);
     });
     window.addEventListener('pagehide', () => { rendered?.release(); void session?.close().catch(() => {}); }, { once: true });
+    document.querySelector<HTMLButtonElement>('[data-app-reset]')?.addEventListener('click', () => {
+      rendered?.release();
+      rendered = null;
+      void session?.close().catch(() => {});
+      session = null;
+      slideEl?.replaceChildren();
+      if (stageEl) stageEl.hidden = true;
+      if (controlsEl) controlsEl.hidden = true;
+      if (fileInput) fileInput.value = '';
+      if (dropEl) dropEl.hidden = false;
+      if (counterEl) counterEl.textContent = '';
+      setStatus('Choose a PDF with up to 500 pages.');
+      document.body.classList.add('tool-workspace-active', 'app-empty');
+    });
   }
 </script>

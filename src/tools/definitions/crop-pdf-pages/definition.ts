@@ -22,17 +22,6 @@ export default defineTool({
       },
       marketing: {
         subtitle: 'Trim scan borders or page margins. The same percentages apply to every checked page.',
-        trustBullets: [
-          'One unlocked PDF, up to 20 MB and 100 pages',
-          'Same percentage trim on every checked page',
-          'Crop and download on your device',
-        ],
-        example: {
-          title: 'Trim the top off one page only',
-          input: 'synthetic.pdf — 2 pages, each 240 × 360 pt\nPage 1 checked · Top 20% · other edges 0%',
-          output: 'synthetic-cropped.pdf\nPage 1 visible area: 240 × 288 pt (top fifth hidden)\nPage 2 visible area: 240 × 360 pt (unchanged)',
-          note: 'The hidden top strip is still in the file. Resetting page 1’s CropBox to its full 240 × 360 pt MediaBox makes the hidden text visible again.',
-        },
         comparison: {
           title: 'Crop or redact?',
           columns: ['Result', 'Crop PDF Pages', 'Redact PDF'],

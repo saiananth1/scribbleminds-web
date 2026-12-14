@@ -10,13 +10,7 @@ export default defineTool({
     en: {
       ...base.copy.en,
       marketing: {
-        subtitle:
-          'Apply one consistent width, height, or percentage resize setting to up to 10 images at once and download each crisp lossless PNG inside your browser—free, fast, and with zero server uploads.',
-        trustBullets: [
-          'Batch-process up to 10 images per run (32 MiB input cap, 48 MiB output cap)',
-          'Applies one uniform Fit, Exact, or Percentage setting via local WebAssembly',
-          'Individual lossless PNG downloads with final pixel dimensions shown per image',
-        ],
+        subtitle: 'Apply one width, height or percentage to up to 10 images and save each as a PNG.',
         features: [
           {
             icon: 'layers',

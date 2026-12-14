@@ -49,6 +49,11 @@ export function attachPdfWorkspace(root: HTMLElement) {
   const run = root.querySelector<HTMLButtonElement>('[data-run]')!;
   const status = root.querySelector<HTMLElement>('[data-status]')!;
   const error = root.querySelector<HTMLElement>('[data-error]')!;
+  // The controls are hidden while picking or opening a file. Keep the same
+  // live regions accessible for validation and for the subsequent editor.
+  const feedback = root.querySelector<HTMLElement>('[data-pick-feedback]')!;
+  const feedbackHome = error.parentElement!;
+  feedback.append(status, error);
   const results = root.querySelector<HTMLElement>('[data-results]')!;
   const downloads = root.querySelector<HTMLUListElement>('[data-downloads]')!;
   const toolText = messages(locale).tool;
@@ -135,8 +140,8 @@ export function attachPdfWorkspace(root: HTMLElement) {
   }
   const rotateButtons = root.querySelectorAll<HTMLButtonElement>('[data-rotate]');
   const reupload = root.querySelector<HTMLButtonElement>('[data-pdf-reupload]');
-  const appMode = root.hasAttribute('data-app-mode') || document.body.classList.contains('app-shell');
-  const isStudio = appMode && (mode === 'crop' || mode === 'view');
+  const directApp = document.body.classList.contains('app-shell');
+  const isStudio = mode === 'crop' || mode === 'view';
   const urls = new Set<string>();
   const thumbCleanups: (() => void)[] = [];
   const mergeThumbs = new WeakMap<File, { url: string; pageCount: number }>();
@@ -598,7 +603,6 @@ export function attachPdfWorkspace(root: HTMLElement) {
   }
 
   function appendThumb(row: HTMLElement, entry: File | PageEdit, index: number, generation: number) {
-    if (!appMode) return;
     const label = entry instanceof File ? entry.name : `page ${entry.source}`;
     const slot = isStudio ? document.createElement('button') : document.createElement('div');
     if (slot instanceof HTMLButtonElement) {
@@ -723,7 +727,9 @@ export function attachPdfWorkspace(root: HTMLElement) {
     clear.hidden = !files.length;
     run.disabled = merge ? files.length < 2 : images ? !files.length : !pdf;
     if (resetOrder) resetOrder.disabled = job !== undefined || mode !== 'organize' || !pages.length || isOriginalOrder();
-    if (appMode) {
+    if (controls.hidden && error.parentElement !== feedback) feedback.append(status, error);
+    if (!controls.hidden && error.parentElement !== feedbackHome) results.before(status, error);
+    if (hasFiles || document.body.classList.contains('tool-workspace-active')) {
       document.body.classList.add('tool-workspace-active');
       document.body.classList.toggle('app-empty', !hasFiles);
     }
@@ -828,7 +834,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
       appendThumb(row, entry, index, generation);
       return row;
     });
-    if (appMode && (merge || images) && hasFiles) {
+    if ((merge || images) && hasFiles) {
       const addItem = document.createElement('li');
       addItem.className = 'pdf-add-card-item';
       const addButton = document.createElement('button');
@@ -965,6 +971,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
     pages.push(...selected.map((_, index) => ({ source: offset + index + 1, checked: false, rotation: 0 })));
     afterChange();
     draw();
+    if (!directApp && previewDrawer) previewDrawer.hidden = false;
     showImagePreview(preview!.index);
     status.textContent = imageTotals();
   }
@@ -1010,7 +1017,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
       pdf = opened;
       pages = Array.from({ length: opened.pageCount }, (_, index) => ({
         source: index + 1,
-        checked: appMode && mode === 'crop',
+        checked: directApp && mode === 'crop',
         rotation: 0,
       }));
       // One-time display sync on open only: reflect the initial selection in
@@ -1035,12 +1042,14 @@ export function attachPdfWorkspace(root: HTMLElement) {
       status.textContent = `${files[0].name} · ${opened.pageCount} ${opened.pageCount === 1 ? 'page' : 'pages'}`;
       // Small documents reveal their pages immediately; larger ones stay
       // collapsed behind Preview so the list remains the entry point.
-      if (mode === 'organize' && previewDrawer && opened.pageCount <= 10) previewDrawer.hidden = false;
+      if (previewDrawer && opened.pageCount <= 10 && (!directApp || mode === 'organize')) previewDrawer.hidden = false;
     } catch (cause) {
       if (!current.signal.aborted) {
         const text = message(cause);
         // Organize names the locked-file case directly: PDF.js reports it as a
         // password rejection while opening, before any page list exists.
+        files = [];
+        draw();
         error.textContent = mode === 'organize' && /encrypted/i.test(text)
           ? 'This PDF is password-protected. Unlock it first, then try again.'
           : text;
@@ -1056,21 +1065,19 @@ export function attachPdfWorkspace(root: HTMLElement) {
     if (!job) picker.click();
   });
   resetOrder?.addEventListener('click', resetToOriginalOrder);
-  if (appMode) {
-    document.querySelector<HTMLButtonElement>('[data-app-reset]')?.addEventListener('click', () => {
-      if (job) {
-        job.abort();
-        job = undefined;
-        setBusy(false);
-      }
-      if (paper) paper.selectedIndex = 0;
-      if (orientation) orientation.value = 'portrait';
-      if (fitMargin) fitMargin.value = 'none';
-      for (const input of marginInputs) input.value = '0';
-      clear.click();
-      status.textContent = '';
-    });
-  }
+  document.querySelector<HTMLButtonElement>('[data-app-reset]')?.addEventListener('click', () => {
+    if (job) {
+      job.abort();
+      job = undefined;
+      setBusy(false);
+    }
+    if (paper) paper.value = mode === 'scan' ? 'a4' : 'fit';
+    if (orientation) orientation.value = 'portrait';
+    if (fitMargin) fitMargin.value = 'none';
+    for (const input of marginInputs) input.value = '0';
+    clear.click();
+    status.textContent = '';
+  });
   choose.addEventListener('click', () => picker.click());
   picker.addEventListener('change', () => {
     void chooseFiles(Array.from(picker.files ?? []));
@@ -1104,7 +1111,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
   fitMargin?.addEventListener('change', afterChange);
   startOver.addEventListener('click', () => {
     if (job) return;
-    if (paper) paper.selectedIndex = 0;
+    if (paper) paper.value = mode === 'scan' ? 'a4' : 'fit';
     if (orientation) orientation.value = 'portrait';
     if (fitMargin) fitMargin.value = 'none';
     for (const input of marginInputs) input.value = '0';

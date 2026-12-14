@@ -20,12 +20,7 @@ export default defineTool({
     en: {
       ...base.copy.en,
       marketing: {
-        subtitle: 'Open, inspect, and print PDF documents straight inside your browser with crisp page previews, responsive zoom controls, and zero software installation. Free for guest use with no account required.',
-        trustBullets: [
-          'Browser-local rendering—file bytes remain on your device',
-          'Zoom from 50% to 500% and jump to any page instantly',
-          'Works across Windows, Mac, Linux, iOS, and Android browsers',
-        ],
+        subtitle: 'Read a PDF, jump to a page, zoom in on details or print the document.',
         features: [
           {
             icon: 'eye',

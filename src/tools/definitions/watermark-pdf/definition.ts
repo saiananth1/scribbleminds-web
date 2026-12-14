@@ -18,12 +18,7 @@ export default {
     en: {
       ...base.copy.en,
       marketing: {
-        subtitle: 'Stamp a clean, diagonal translucent text watermark across every page of your PDF in seconds—ideal for marking drafts, confidential packets, or review copies without uploading files.',
-        trustBullets: [
-          'Processes inside your browser — sensitive drafts never leave your device',
-          'Rotation-aware 30° translucent stamp auto-scales across up to 100 pages (20 MB)',
-          'Free on Windows, Mac, Linux, iOS, and Android with no account needed',
-        ],
+        subtitle: 'Add a translucent text watermark diagonally across every page.',
         features: [
           {
             icon: 'layers',

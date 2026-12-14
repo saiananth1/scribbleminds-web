@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'scribbleminds-offline-v3';
+const CACHE_VERSION = 'scribbleminds-offline-v4';
 const PRECACHE_URLS = [
   '/', '/app/', '/pdf-tools/', '/image-tools/', '/files-tools/', '/security-tools/',
   '/text-tools/', '/data-tools/', '/developer-tools/', '/utilities-tools/', '/design-tools/',
@@ -17,7 +17,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('scribbleminds-offline-') && k !== CACHE_VERSION).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });

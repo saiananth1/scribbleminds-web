@@ -1,10 +1,12 @@
+import { expectPublicGuide } from './public-guide';
 import { expect, test } from '@playwright/test';
 
 const exampleCsv = ['id,name,city,score,active', '00123,"Alice, A.",New York,98,true', '0456,Bob,Tokyo,,false'].join('\n');
 
-test('csv-to-json landing has distinct SEO metadata, a worked example, aligned FAQs, and 320px layout', async ({ page }) => {
+test('csv-to-json landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/data-tools/csv-to-json/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page).toHaveTitle(/CSV to JSON Converter — Headers, TSV & Type Inference/);
   await expect(page.locator('meta[name="description"]')).toHaveAttribute(
@@ -14,25 +16,16 @@ test('csv-to-json landing has distinct SEO metadata, a worked example, aligned F
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/data-tools\/csv-to-json\/$/);
   await expect(page.getByRole('heading', { name: 'Online CSV & TSV to JSON Converter' })).toBeVisible();
 
-  const example = page.locator('.tool-example');
-  await expect(example).toContainText('"id": "00123"');
-  await expect(example).toContainText('"score": 98');
-  await expect(example).toContainText('"score": ""');
-
   const comparison = page.locator('.tool-comparison table');
   await expect(comparison).toContainText('02138 stays a string');
   await expect(comparison).toContainText('Data row → 2D array');
   await expect(page.locator('.tool-limitations')).toContainText('120,000 characters');
 
-  // Bespoke landing sections: every guide heading is focusable for the
-  // "On this page" links, and the example explains the settings it used.
-  for (const id of ['messy-example-title', 'convert-steps-title', 'fix-the-paste-title', 'settings-shapes-title', 'tool-limitations-title']) {
+  for (const id of ['convert-steps-title', 'fix-the-paste-title', 'settings-shapes-title', 'tool-limitations-title']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
   }
-  await expect(page.locator('main')).toContainText('messy table like this one');
-  await expect(page.locator('main')).toContainText('paste lands wrong, fix one setting at a time');
-  await expect(page.locator('.cj-tsv-pair')).toContainText('00123');
-  await expect(page.locator('.cj-tsv-pair')).toContainText('"score": 98');
+  await expect(page.locator('main')).toContainText('choose the delimiter explicitly');
+  await expect(page.locator('main')).toContainText('Choose Tab for pasted spreadsheet cells');
 
   const app = await page.goto('/app/csv-to-json/');
   expect(app?.status()).toBe(200);
@@ -40,7 +33,7 @@ test('csv-to-json landing has distinct SEO metadata, a worked example, aligned F
   await expect(page.locator('.tool-marketing-stack')).toHaveCount(0);
 });
 
-test('csv-to-json worked example replays through the real controls', async ({ page }) => {
+test('csv-to-json test fixture runs through the real controls', async ({ page }) => {
   const uploads: string[] = [];
   page.on('request', (request) => {
     const url = new URL(request.url());
@@ -82,7 +75,11 @@ test('csv-to-json landing fix recipes replay through the real controls', async (
 
   async function run(csv: string, opts: { delimiter?: string; headers?: string; dynamicTyping?: string } = {}) {
     await page.getByLabel('CSV / TSV input').fill(csv);
-    await page.getByLabel('Delimiter').selectOption(opts.delimiter ?? 'auto');
+    const delimiter = page.getByLabel('Delimiter');
+    if (!(await delimiter.isVisible())) {
+      await page.getByRole('button', { name: 'Convert to JSON', exact: true }).click();
+    }
+    await delimiter.selectOption(opts.delimiter ?? 'auto');
     await page.getByLabel('First row').selectOption(opts.headers ?? 'yes');
     await page.getByLabel('Type inference').selectOption(opts.dynamicTyping ?? 'on');
     await page.getByRole('button', { name: 'Convert to JSON', exact: true }).click();

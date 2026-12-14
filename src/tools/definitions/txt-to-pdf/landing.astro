@@ -10,149 +10,13 @@ interface Props {
 }
 
 const { marketing } = Astro.props;
-
-// Measured with the Node probe (.scratch/txt-to-pdf-probe/probe.mjs, pdf-lib),
-// mirroring src/tools/documents/text-pdf.ts exactly: US Letter 612 x 792 pt,
-// Helvetica 11 pt, 36 pt margins, 538 pt wrap width, 15 pt line height,
-// tab -> four spaces, fatal UTF-8 decode. The 1,790-byte input below became
-// the 2,453-byte, 2-page output; extracted page text, item positions and
-// every failure case below are that probe's read-backs.
-const exampleTxt = '/examples/txt-to-pdf/meeting-notes.txt';
-const examplePdf = '/examples/txt-to-pdf/meeting-notes.pdf';
-const wrapRun1 = 'The committee agreed to repair the north harbour steps before the winter tides arrive, and to put a short';
-const wrapRun2 = 'notice on the lower path so visitors who use it every day know where the work will take place.';
 ---
 
-<ToolLandingGuide
-  {marketing}
-  sections={[
-    { id: 'worked-example', label: 'Worked example' },
-    { id: 'wrap-and-page', label: 'Wrapping & pages' },
-    { id: 'txt-steps', label: 'Steps' },
-    { id: 'file-requirements', label: 'File requirements' },
-    { id: 'fixed-layout', label: 'Need another layout?' },
-    { id: 'if-it-fails', label: 'If it fails' },
-  ]}
->
-  <section class="tp-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">One long sentence becomes two lines. The blank line becomes a gap.</h2>
-    <p class="tp-lede">
-      The example is a synthetic <code>meeting-notes.txt</code> — 1,790 bytes, 54 written lines in UTF-8 — holding an
-      accented title, one sentence too long for the page, a blank line, a tab-indented action, then 50 numbered
-      notes. Converted here, it downloads as <code>meeting-notes.pdf</code> (2,453 bytes on this tiny file): 2 pages,
-      each 612 × 792 pt (US Letter portrait), every line the same Helvetica at 11 pt. Reading the download back with
-      pdf.js gives 47 text items on page 1 and 7 on page 2 — 48 line slots on page 1, minus the blank line, which
-      draws nothing.
-    </p>
+<ToolLandingGuide {marketing}>
 
-    <div class="tp-scroll">
-      <table class="tp-table">
-        <caption>Probe result: each part of the example text, and where it landed in the PDF</caption>
-        <thead>
-          <tr>
-            <th scope="col">In <code>meeting-notes.txt</code></th>
-            <th scope="col">In <code>meeting-notes.pdf</code>, extracted back</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <th scope="row">Title line</th>
-            <td data-label="Output">“Café meeting notes - harbour steps” — first text item on page 1, accent intact</td>
-          </tr>
-          <tr>
-            <th scope="row">Long line (one written line)</th>
-            <td data-label="Output">
-              Wrapped at a space into two printed lines: “{wrapRun1}” then “{wrapRun2}”. The first run measures
-              504 pt of the 538 pt available, so the next word did not fit and the break fell at the last space.
-            </td>
-          </tr>
-          <tr>
-            <th scope="row">Blank line</th>
-            <td data-label="Output">
-              No text item at all. The tab-indented line after it sits 30 pt below the second wrapped line instead of
-              the usual 15 pt — the blank line still takes its slot.
-            </td>
-          </tr>
-          <tr>
-            <th scope="row">Tab-indented line</th>
-            <td data-label="Output">
-              The leading tab is replaced by four spaces before the line is measured. The extracted item starts at
-              x = 48.232 pt instead of the 36 pt margin and reads “Action: Maya to photograph the steps at low tide
-              on Friday.”
-            </td>
-          </tr>
-          <tr>
-            <th scope="row">Numbered notes 1–50</th>
-            <td data-label="Output">
-              Page 1 ends at “Note 43: check the tide board”. Page 2 carries the remaining seven items,
-              “Note 44” through “Note 50”, each starting again at the top margin.
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <ul class="tp-facts">
-      <li>
-        <strong>Input:</strong> <code>meeting-notes.txt</code> — 1,790 bytes, 54 written lines ending in a final
-        newline. <a class="tp-download" href={exampleTxt} download>Download the example text file</a>
-      </li>
-      <li>
-        <strong>Output:</strong> <code>meeting-notes.pdf</code> — 2,453 bytes, 2 pages of 612 × 792 pt. It is larger
-        than the text file because it carries PDF page structure; on a file this small, do not read the byte count as
-        a typical expansion. <a class="tp-download" href={examplePdf} download>Download the example PDF</a>
-      </li>
-      <li>
-        <strong>Replay it:</strong> drop the text file into <strong>Choose TXT</strong> above, select
-        <strong>Convert TXT to PDF</strong>, and download <code>meeting-notes.pdf</code>. There are no settings to
-        adjust first — the layout below is fixed.
-      </li>
-    </ul>
-    <a class="back-to-tool" href="#tool-start">Back to tool</a>
-  </section>
-
-  <section class="tp-section" aria-labelledby="wrap-and-page">
-    <h2 id="wrap-and-page" tabindex="-1">Wrapping is measured in Helvetica, not guessed by character count</h2>
-    <p class="tp-lede">
-      There are no page-size, font, font-size or margin fields in this tool. Every file is laid out the same way:
-      US Letter portrait pages of 612 × 792 pt, Helvetica at 11 pt, text starting 36 pt (0.5 in) from the top and
-      left, lines stepped 15 pt apart, and lines measured against a 538 pt width — the page width minus both
-      36 pt margins and a further 2 pt. Because the font is proportional, the same number of characters takes
-      different widths, so wrapping is decided by measured width, not by counting characters. The example's long
-      line is 200 characters before wrapping and still only needed two printed lines because its first run packs
-      105 characters into 504 pt.
-    </p>
-
-    <div class="tp-cards">
-      <article class="tp-card">
-        <h3>Break at the last space that fits</h3>
-        <p class="tp-tag">Whole words are kept together</p>
-        <dl>
-          <div><dt>Measured</dt><dd>Each character's width at 11 pt is added up as the line is built</dd></div>
-          <div><dt>Overflow</dt><dd>The line breaks at its last space, and the word that crossed the width starts the next printed line</dd></div>
-          <div><dt>No space to break at</dt><dd>The run built so far is printed as it stands and the word is cut mid-word (probed below)</dd></div>
-        </dl>
-        <p>Probe check: a bare run of 150 “x” characters, with no spaces at all, comes out as two printed lines of 97 and 53 characters. A long unspaced word is cut at the width rather than printed off the page.</p>
-      </article>
-
-      <article class="tp-card">
-        <h3>Tabs become four spaces. Blank lines become gaps.</h3>
-        <p class="tp-tag">Structure is kept, spacing shifts</p>
-        <dl>
-          <div><dt>Tab</dt><dd>Every tab character is replaced by four spaces before measuring — a tab is not a column stop</dd></div>
-          <div><dt>Blank or spaces-only line</dt><dd>Nothing is drawn, but the 15 pt slot is still spent, so the next line drops a full step per blank line</dd></div>
-          <div><dt>Written line breaks</dt><dd>Your line breaks are kept: each written line starts a new printed line, then wrapping may split it further</dd></div>
-        </dl>
-        <p class="tp-watch">Watch for two consequences: tab-separated columns do not line up at fixed column positions in a proportional font, and blank lines count toward the 48 slots on a page.</p>
-      </article>
-    </div>
-
-    <p>
-      One more probe result worth knowing before you convert a file that exactly fills its pages: the text is split
-      on line breaks, so a file ending in a newline has a final empty line slot. Usually that slot is invisible, but
-      a file of exactly 48 written lines plus a trailing newline produced a second, completely empty page in the
-      probe. If page count matters, judge the download, not the line count in your editor.
-    </p>
+  <section aria-labelledby="wrap-and-page">
+    <h2 id="wrap-and-page" tabindex="-1">How plain text fits on the page</h2>
+    <p>Text wraps to the available width in Helvetica. Wide characters take more room than narrow ones, so a fixed number of characters per line won’t predict the page count. Keep intentional line breaks in the text and avoid aligning columns with spaces. Check the final page for any lines that moved onto a new sheet.</p>
   </section>
 
   <section class="tp-section" aria-labelledby="txt-steps">
@@ -176,11 +40,7 @@ const wrapRun2 = 'notice on the lower path so visitors who use it every day know
       </li>
       <li>
         <h3>Download PDF, then check the download</h3>
-        <p>
-          Download the result shown as <strong>Download PDF</strong> <code>meeting-notes.pdf</code> for the example
-          file. Open it and check the wrapped lines, any accented characters and where the page breaks fall — the
-          text is real, selectable Helvetica text, so you can search and copy it in a PDF reader.
-        </p>
+        <p>Select <strong>Download PDF</strong>. Review line wrapping, accents and page breaks in the saved file.</p>
       </li>
     </ol>
   </section>
@@ -194,19 +54,19 @@ const wrapRun2 = 'notice on the lower path so visitors who use it every day know
       </div>
       <div>
         <dt>Line endings</dt>
-        <dd>Windows (CRLF), classic Mac (CR) and Unix (LF) line endings are all normalised to the same break before layout. The probe's mixed-ending sample — “One”, “Two”, “Three”, “Four” joined with CRLF, CR and LF — extracted back as four separate lines.</dd>
+        <dd>Windows, Mac and Unix line endings are normalized before the PDF is laid out.</dd>
       </div>
       <div>
         <dt>Characters</dt>
-        <dd>Text is set in the built-in Helvetica font, so only characters in that font's Western European set can be drawn. In the probe, é, ñ, ü, ï, ç, €, £, ¥, ©, an en dash and curly quotes all extracted back unchanged. A character outside the set refuses the whole file — nothing is silently dropped and no partial PDF is produced.</dd>
+        <dd>Text is set in the built-in Helvetica font, so only characters in that font's Western European set can be drawn.</dd>
       </div>
       <div>
         <dt>Control characters</dt>
-        <dd>Control characters other than tab and line breaks are refused — the probe's vertical tab and \x01 samples both failed as invalid UTF-8 documents. Tab itself is allowed and becomes four spaces.</dd>
+        <dd>Remove control characters other than tabs and line breaks. Save the file as UTF-8 plain text before trying again.</dd>
       </div>
       <div>
         <dt>Pages</dt>
-        <dd>Up to 50 pages. At the fixed layout a page holds 48 wrapped lines, blank lines included, so the ceiling is 2,400 wrapped lines: the probe converted 2,400 short lines to exactly 50 pages and refused the 2,401st line.</dd>
+        <dd>Up to 50 pages. At the fixed layout a page holds 48 wrapped lines, blank lines included, so the ceiling is 2,400 wrapped lines.</dd>
       </div>
       <div>
         <dt>Output</dt>
@@ -217,13 +77,7 @@ const wrapRun2 = 'notice on the lower path so visitors who use it every day know
 
   <section class="tp-section" aria-labelledby="fixed-layout">
     <h2 id="fixed-layout" tabindex="-1">Need A4, larger type or aligned columns? This download will not do that</h2>
-    <p>
-      Because the layout is fixed, some plain-text jobs are the wrong shape for this tool. Every line — headings
-      included — comes out at the same 11 pt Helvetica: the example's title line is no larger or bolder than its
-      fifty numbered notes, and there are no page numbers, headers or footers added. If you need a different paper
-      size, a larger font, or emphasis that survives conversion, edit the document in a tool that sets those
-      things and convert from there; converting here first does not help.
-    </p>
+    <p>The converter uses a fixed size and font for the entire document. If headings need a different style, format the document in a word processor before exporting.</p>
     <div class="tp-cards">
       <div class="tp-card">
         <h3>Tables and typed columns</h3>
@@ -255,7 +109,7 @@ const wrapRun2 = 'notice on the lower path so visitors who use it every day know
       </div>
       <div>
         <dt>“The document contains characters outside the supported Western European font.”</dt>
-        <dd>At least one character has no glyph in Helvetica. In the probe this was Cyrillic, Japanese, emoji and arrow characters (→ and ←). Replace those characters with Western European equivalents or remove them, then convert the whole file again — the error stops everything, so a file with one bad character produces no PDF at all.</dd>
+        <dd>The built-in Helvetica font cannot represent every character. If the document uses unsupported scripts or symbols, export with a font that includes them in a word processor.</dd>
       </div>
       <div>
         <dt>“This document would exceed 50 PDF pages. Split it into smaller files.”</dt>
@@ -287,33 +141,10 @@ const wrapRun2 = 'notice on the lower path so visitors who use it every day know
   }
   .tp-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
   .tp-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .tp-lede { max-inline-size: 72ch; margin: 0; }
   .tp-section p { max-inline-size: 72ch; margin: 0; }
   .tp-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
   .tp-section a:hover, .tp-section a:focus-visible { text-decoration-thickness: 2px; }
   .tp-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .tp-scroll { min-inline-size: 0; }
-  .tp-table { inline-size: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  .tp-table caption { text-align: start; font-weight: 600; color: var(--deep-blue, #051c2c); padding-block-end: 10px; }
-  .tp-table :is(th, td) { text-align: start; vertical-align: top; padding: 12px 14px; border-block-end: 1px solid var(--line, #e6e6e6); }
-  .tp-table thead th { background: var(--hover, #f1f3fd); color: var(--deep-blue, #051c2c); }
-  .tp-table tbody th { color: var(--deep-blue, #051c2c); font-weight: 650; }
-
-  .tp-facts { display: grid; gap: 12px; margin: 0; padding-inline-start: 1.25rem; max-inline-size: 74ch; }
-  .tp-facts li::marker { color: var(--primary-pressed, #1c44dc); }
-  .tp-download {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-    margin-inline-start: 4px;
-    padding: 8px 12px;
-    border: 1px solid var(--line-strong, #d0d0d0);
-    background: var(--canvas-soft, #f7f7f7);
-    font-weight: 600;
-    text-decoration: none;
-  }
-  .tp-download:hover, .tp-download:focus-visible { border-color: var(--primary, #2251ff); }
 
   .tp-cards { display: grid; gap: 16px; min-inline-size: 0; }
   .tp-card {
@@ -326,12 +157,10 @@ const wrapRun2 = 'notice on the lower path so visitors who use it every day know
     border-block-start: 3px solid var(--deep-blue, #051c2c);
     background: var(--canvas, #fff);
   }
-  .tp-tag { font-size: 0.875rem; font-weight: 600; color: var(--primary-pressed, #1c44dc); }
   .tp-card dl { display: grid; gap: 8px; margin: 0; }
   .tp-card dl div { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 12px; }
   .tp-card dt { font-weight: 600; color: var(--deep-blue, #051c2c); }
   .tp-card dd { margin: 0; }
-  .tp-watch { font-size: 0.9375rem; }
 
   .tp-steps {
     display: grid;
@@ -385,22 +214,6 @@ const wrapRun2 = 'notice on the lower path so visitors who use it every day know
   .tp-rows dd { margin: 0; max-inline-size: 76ch; }
 
   @media (max-width: 640px) {
-    .tp-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-    .tp-table, .tp-table tbody, .tp-table tr, .tp-table td { display: block; inline-size: 100%; }
-    .tp-table tr { padding-block: 8px; border-block-end: 2px solid var(--line-strong, #d0d0d0); }
-    .tp-table tbody th { border-block-end: 0; padding-block-end: 4px; }
-    .tp-table td { border-block-end: 0; padding-block: 6px 10px; }
-    .tp-table td::before {
-      content: attr(data-label);
-      display: block;
-      font-size: 0.75rem;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--primary-pressed, #1c44dc);
-      margin-block-end: 2px;
-    }
-    .tp-download { margin-inline-start: 0; }
     .tp-card dl div { grid-template-columns: minmax(0, 1fr); gap: 0; }
   }
   @media (min-width: 641px) {

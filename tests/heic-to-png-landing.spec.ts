@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -12,8 +13,8 @@ import sharp from 'sharp';
 // including the ICC-to-sRGB transform; the browser replay below asserts it exactly.
 const stillHeic = fileURLToPath(new URL('./fixtures/image-tools/still.heic', import.meta.url));
 const phoneSize = fileURLToPath(new URL('./fixtures/image-tools/phone-size.heic', import.meta.url)); // 4032 × 3024, 1,033,000 bytes
-const publishedHeic = fileURLToPath(new URL('../public/examples/heic-to-png/still.heic', import.meta.url));
-const publishedPng = fileURLToPath(new URL('../public/examples/heic-to-png/still.png', import.meta.url));
+const publishedHeic = fileURLToPath(new URL('./fixtures/examples/heic-to-png/still.heic', import.meta.url));
+const publishedPng = fileURLToPath(new URL('./fixtures/examples/heic-to-png/still.png', import.meta.url));
 
 async function pixel(buffer: Buffer, x: number, y: number) {
   const { data, info } = await sharp(buffer).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -30,7 +31,7 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('heic-to-png landing shows the lossless example, steps, requirements, PNG-vs-JPG decision and failures, with aligned FAQs and 320px layout', async ({ page }) => {
+test('heic-to-png landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   const uploads: string[] = [];
   page.on('request', (request) => {
     if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
@@ -38,33 +39,16 @@ test('heic-to-png landing shows the lossless example, steps, requirements, PNG-v
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/image-tools/heic-to-png/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/heic-to-png\/$/);
   await expect(page.getByRole('heading', { name: 'Convert HEIC to PNG', level: 1 })).toBeVisible();
 
-  // Section shell: jump nav, focusable headings, back-to-tool return.
-  for (const [id, label] of [
-    ['lossless-choice', 'When PNG wins'],
-    ['convert-steps', 'Steps'],
-    ['file-requirements', 'File requirements'],
-    ['png-or-jpg', 'PNG or JPG?'],
-    ['if-it-fails', 'If it fails'],
-  ] as const) {
+  // Section shell: focusable headings, back-to-tool return.
+  for (const id of ['convert-steps', 'file-requirements', 'png-or-jpg', 'if-it-fails']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.locator(`.tool-section-links a[href="#${id}"]`)).toBeVisible();
-    await expect(page.getByRole('link', { name: label, exact: true }).first()).toBeVisible();
   }
   await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Published pair: fixture HEIC as measured facts (browsers cannot preview HEIC) beside
-  // the PNG this tool produced from it.
-  const result = page.getByRole('img', { name: /produced from still\.heic/ });
-  await expect(result).toHaveAttribute('src', '/examples/heic-to-png/still.png');
-  await expect.poll(() => result.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(48);
-  await expect(page.getByRole('link', { name: 'Download the fixture HEIC (514 bytes)' })).toHaveAttribute('href', '/examples/heic-to-png/still.heic');
-  await expect(page.getByRole('link', { name: 'Download its PNG from this tool (126 bytes)' })).toHaveAttribute('href', '/examples/heic-to-png/still.png');
-  await expect(page.locator('section[aria-labelledby="lossless-choice"]')).toContainText('48 × 24 px · 514 bytes');
-  await expect(page.locator('section[aria-labelledby="lossless-choice"]')).toContainText('219, 35, 35');
 
   // The published PNG really is still.png from the fixture: size, format, pixels, no alpha.
   const heicBytes = await readFile(publishedHeic);
@@ -80,8 +64,7 @@ test('heic-to-png landing shows the lossless example, steps, requirements, PNG-v
   // Steps quote the real controls; requirements carry the verified caps and primary-only rule.
   const steps = page.locator('.hp-steps');
   await expect(steps).toContainText('Choose HEIC');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('24 × 12 px');
+  await expect(steps).toContainText('still photo');
   await expect(steps).toContainText('Convert HEIC to PNG');
   const requirements = page.locator('.hp-rows').first();
   await expect(requirements).toContainText('16 MB');
@@ -92,10 +75,8 @@ test('heic-to-png landing shows the lossless example, steps, requirements, PNG-v
 
   // PNG-vs-JPG decision carries the measured full-size numbers and the sibling link.
   const decision = page.locator('section[aria-labelledby="png-or-jpg"]');
-  await expect(decision).toContainText('1,033,000');
-  await expect(decision).toContainText('6,905,398');
-  await expect(decision).toContainText('1,548,491');
-  await expect(decision).toContainText('4032 × 3024 px');
+  await expect(decision).toContainText('lossy quality');
+  await expect(decision).toContainText('92 by default');
   await expect(page.locator('a[href="/image-tools/heic-to-jpg/"]').first()).toBeVisible();
 
   // Failure guidance quotes the real refusal wording, including sequence brands and caps.
@@ -119,7 +100,7 @@ test('heic-to-png landing shows the lossless example, steps, requirements, PNG-v
   expect(uploads).toEqual([]);
 });
 
-test('heic-to-png worked example replays through the real controls: still.png byte-for-byte, proportional width fit, full-size PNG', async ({ page }) => {
+test('heic-to-png test fixture runs through the real controls: still.png byte-for-byte, proportional width fit, full-size PNG', async ({ page }) => {
   test.setTimeout(180_000);
   await page.goto('/image-tools/heic-to-png/');
   await page.locator('input[type=file]').setInputFiles(stillHeic);
@@ -167,8 +148,7 @@ test('heic-to-png landing reflows at tablet and desktop widths without horizonta
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/heic-to-png/');
-    await expect(page.locator('.hp-pair')).toBeVisible();
-    await expect(page.locator('.hp-stage img')).toBeVisible();
+    await expectPublicGuide(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

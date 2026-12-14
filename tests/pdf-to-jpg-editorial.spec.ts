@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { PDFDocument } from 'pdf-lib';
@@ -17,9 +18,10 @@ async function letterPdf() {
   return pdf.save();
 }
 
-test('pdf-to-jpg landing has distinct SEO metadata, page-image comparison, verified example, and 320px layout', async ({ page }) => {
+test('pdf-to-jpg landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/pdf-tools/pdf-to-jpg/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page).toHaveTitle('PDF to JPG Converter — Save Whole Pages | Scribbleminds');
   await expect(page.locator('meta[name="description"]')).toHaveAttribute(
@@ -35,12 +37,6 @@ test('pdf-to-jpg landing has distinct SEO metadata, page-image comparison, verif
   await expect(comparison).toContainText('PDF to PNG');
   await expect(comparison).toContainText('no JPEG artifacts');
   await expect(page.locator('.howto-steps')).toContainText('Repeated pages are exported once, in the order you enter them.');
-
-  const example = page.locator('.tool-example');
-  await expect(example).toContainText('slides-page-5.jpg');
-  await expect(example).toContainText('Download all (.zip) bundle appears from two pages upward');
-
-  await expect(page.locator('.features-section')).toContainText('1,224 × 1,584 px');
 
   const app = await page.goto('/app/pdf-to-jpg/');
   expect(app?.status()).toBe(200);

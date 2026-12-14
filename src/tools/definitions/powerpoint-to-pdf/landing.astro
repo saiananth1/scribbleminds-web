@@ -11,79 +11,9 @@ interface Props {
 
 const { marketing, locale } = Astro.props;
 const odpHref = localizedPath('/pdf-tools/odp-to-pdf/', locale);
-const examplePptx = '/examples/powerpoint-to-pdf/deck.pptx';
 ---
 
-<ToolLandingGuide
-  {marketing}
-  sections={[
-    { id: 'slides-become-pages', label: 'Slides to pages' },
-    { id: 'convert-steps', label: 'Steps' },
-    { id: 'file-requirements', label: 'File requirements' },
-    { id: 'what-stays-static', label: 'What stays static' },
-    { id: 'if-it-fails', label: 'If it fails' },
-  ]}
->
-  <section class="pp-section" aria-labelledby="slides-become-pages">
-    <h2 id="slides-become-pages" tabindex="-1">One page per slide, in deck order</h2>
-    <p class="pp-lede">
-      This tool turns a <code>.pptx</code> deck into a fixed-layout PDF with one page for each slide.
-      Titles, bullet text and slide order carry over as PDF content — the words stay selectable text,
-      not a picture of the slide. There is no slide-range picker, no notes option and no choice of
-      which slides to include: every slide in the file becomes a page.
-    </p>
-
-    <figure class="pp-example">
-      <div class="pp-example-layout">
-        <div class="pp-slides" aria-label="The two slides of the example deck, shown by their text">
-          <div class="pp-slide pp-slide-first">
-            <span class="pp-tag">Slide 1</span>
-            <span class="pp-slide-title">Scribbleminds Launch Deck</span>
-            <span class="pp-slide-words">First bullet<br />Second bullet</span>
-          </div>
-          <div class="pp-slide">
-            <span class="pp-tag pp-tag-muted">Slide 2</span>
-            <span class="pp-slide-title">Roadmap</span>
-            <span class="pp-slide-words">North · South<br />Reyes · Amelia</span>
-          </div>
-        </div>
-
-        <span class="pp-arrow" aria-hidden="true">→</span>
-
-        <div class="pp-output">
-          <span class="pp-tag">Downloaded PDF</span>
-          <span class="pp-output-name"><code>deck.pdf</code> — 2 pages</span>
-          <span class="pp-output-words">
-            Page 1: Scribbleminds Launch Deck — First bullet — Second bullet<br />
-            Page 2: Roadmap — North — South — Reyes — Amelia
-          </span>
-        </div>
-      </div>
-      <figcaption>
-        The example deck reduced to its two slides’ text, beside the PDF this tool downloads from it.
-        Extracting text from that PDF returns the same words in the same order; the slide cards above are
-        a text summary of the slides, not screenshots.
-      </figcaption>
-    </figure>
-
-    <ul class="pp-facts">
-      <li>
-        <strong>Source:</strong> <code>deck.pptx</code> — 29,354 bytes, 2 slides, no speaker-note slides and
-        no embedded media. <a class="pp-download" href={examplePptx} download>Download the example deck</a> and
-        drop it into the tool above to replay this.
-      </li>
-      <li>
-        <strong>Result:</strong> <code>deck.pdf</code> — the same stem with a <code>.pdf</code> ending, one page
-        per slide. Because this example has no notes, animation or media, it demonstrates the text and order
-        carry-over only; the sections below cover those presentation features.
-      </li>
-      <li>
-        <strong>Your original is untouched:</strong> conversion reads the deck and writes a new PDF. Keep the
-        <code>.pptx</code> as the editable copy — the PDF cannot be turned back into slides here.
-      </li>
-    </ul>
-    <a class="back-to-tool" href="#tool-start">Back to tool</a>
-  </section>
+<ToolLandingGuide {marketing}>
 
   <section class="pp-section" aria-labelledby="convert-steps">
     <h2 id="convert-steps" tabindex="-1">Convert PowerPoint to PDF</h2>
@@ -106,11 +36,7 @@ const examplePptx = '/examples/powerpoint-to-pdf/deck.pptx';
       </li>
       <li>
         <h3>Download PDF</h3>
-        <p>
-          Select <strong>Download PDF</strong> to save the result — <code>deck.pdf</code> for the example
-          above, otherwise your deck’s stem with a <code>.pdf</code> ending. Open it and check each page
-          before sending it on.
-        </p>
+        <p>Select <strong>Download PDF</strong>. Check slide order, fonts, and any content that depended on animation.</p>
       </li>
     </ol>
   </section>
@@ -233,66 +159,9 @@ const examplePptx = '/examples/powerpoint-to-pdf/deck.pptx';
   }
   .pp-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
   .pp-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .pp-lede { max-inline-size: 72ch; margin: 0; }
   .pp-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
   .pp-section a:hover, .pp-section a:focus-visible { text-decoration-thickness: 2px; }
   .pp-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-  .pp-download {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-    padding-inline: 4px;
-  }
-
-  /* --- example slides -> PDF --- */
-  .pp-example { display: grid; gap: 12px; min-inline-size: 0; margin: 0; }
-  .pp-example figcaption { max-inline-size: 72ch; font-size: 0.9375rem; color: var(--text-muted, #666); }
-  .pp-example-layout {
-    display: grid;
-    gap: 16px;
-    align-items: center;
-    min-inline-size: 0;
-    padding: clamp(16px, 3vw, 28px);
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-  }
-  .pp-slides { display: grid; gap: 10px; min-inline-size: 0; }
-  .pp-slide, .pp-output { display: grid; gap: 8px; min-inline-size: 0; align-content: start; }
-  .pp-slide {
-    padding: 12px;
-    border: 1px solid var(--hairline-strong, #d0d0d0);
-    background: var(--canvas, #fff);
-    color: var(--text, #333);
-  }
-  .pp-slide-first { border: 2px solid var(--primary, #2251ff); }
-  .pp-tag {
-    justify-self: start;
-    padding: 2px 8px;
-    background: var(--primary, #2251ff);
-    color: var(--on-primary, #fff);
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    line-height: 1.35;
-    text-transform: uppercase;
-  }
-  .pp-tag-muted { background: transparent; color: var(--primary-pressed, #1c44dc); border: 1px solid var(--primary, #2251ff); }
-  .pp-slide-title { font-weight: 650; color: var(--deep-blue, #051c2c); overflow-wrap: anywhere; }
-  .pp-slide-words { font-size: 0.9375rem; overflow-wrap: anywhere; }
-  .pp-arrow {
-    justify-self: center;
-    font-size: 1.5rem;
-    font-weight: 500;
-    line-height: 1;
-    color: var(--primary-tint, #d9e8fc);
-    rotate: 90deg;
-  }
-  .pp-output { padding: 12px; border: 1px solid var(--primary-tint, #d9e8fc); background: var(--hover-gray, #f1f3fd); color: var(--text, #333); }
-  .pp-output-name { font-weight: 650; color: var(--deep-blue, #051c2c); overflow-wrap: anywhere; }
-  .pp-output-words { font-size: 0.9375rem; overflow-wrap: anywhere; }
-
-  .pp-facts { display: grid; gap: 10px; margin: 0; padding-inline-start: 1.25rem; max-inline-size: 74ch; }
-  .pp-facts li::marker { color: var(--primary-pressed, #1c44dc); }
 
   /* --- steps --- */
   .pp-steps {
@@ -367,10 +236,6 @@ const examplePptx = '/examples/powerpoint-to-pdf/deck.pptx';
   @media (min-width: 768px) {
     .pp-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .pp-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (min-width: 1024px) {
-    .pp-example-layout { grid-template-columns: minmax(0, 1fr) 2.5rem minmax(240px, 320px); }
-    .pp-arrow { rotate: 0deg; }
   }
   @media (prefers-reduced-motion: reduce) {
     .pp-section * { transition: none; }

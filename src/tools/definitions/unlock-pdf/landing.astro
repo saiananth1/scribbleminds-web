@@ -10,49 +10,10 @@ interface Props {
 }
 
 const { marketing } = Astro.props;
-const example = marketing.example;
 const comparison = marketing.comparison;
-
-// Replay verified through this page in Chromium (Playwright) against the
-// synthetic fixture in .scratch/workflow-audits/unlock-pdf/:
-// sample-3page-locked-test1234.pdf (4,882 bytes, 3 pages, known open
-// password "test1234"). Wrong password first downloaded nothing; the known
-// password produced sample-3page-locked-test1234-unlocked.pdf (4,587 bytes)
-// opening with no prompt, and the fixture bytes were unchanged afterwards.
-const replay = [
-  {
-    stage: 'Locked input',
-    detail: 'sample-3page-locked-test1234.pdf — 4,882 bytes, 3 pages. Opening it with no password fails; it opens with its known password.',
-  },
-  {
-    stage: 'Wrong password first',
-    detail: 'Typed a wrong password and selected Unlock PDF. The alert read “Enter the correct PDF password.” and no Download PDF link appeared — nothing was downloaded.',
-  },
-  {
-    stage: 'Known password',
-    detail: 'Entered the file’s known password and ran again with the same file still selected. The result was sample-3page-locked-test1234-unlocked.pdf — 4,587 bytes.',
-  },
-  {
-    stage: 'Downloaded copy',
-    detail: 'Opens with no password prompt. All 3 pages are present and the page text reads the same as the locked original opened with its password, starting “Scribbleminds Sample Document — Page 1”.',
-  },
-  {
-    stage: 'Original afterwards',
-    detail: 'The input file’s bytes are unchanged and it still refuses to open without its password.',
-  },
-];
 ---
 
-<ToolLandingGuide
-  {marketing}
-  sections={[
-    { id: 'which-password', label: 'Which password' },
-    { id: 'verified-example', label: 'Verified example' },
-    { id: 'copy-vs-original', label: 'Copy vs original' },
-    { id: 'limits-and-errors', label: 'Limits & errors' },
-    { id: 'unlock-steps', label: 'How to unlock' },
-  ]}
->
+<ToolLandingGuide {marketing}>
   <section aria-labelledby="which-password">
     <h2 id="which-password" tabindex="-1">Use the password you were given — open or owner</h2>
     <p>
@@ -99,65 +60,12 @@ const replay = [
     </p>
   </section>
 
-  <section aria-labelledby="verified-example">
-    <h2 id="verified-example" tabindex="-1">Wrong password first, then the known one</h2>
-    <p>
-      The worked example below is the one the existing tests replay with a protected PDF they
-      make on the spot. After it, the same wrong-then-right sequence was replayed through this
-      page with an existing synthetic fixture, and the downloaded copy was inspected page by page:
-    </p>
-    {example && (
-      <div class="tool-example">
-        <div class="example-pair">
-          <div>
-            <h3>Input</h3>
-            <pre>{example.input}</pre>
-          </div>
-          <div>
-            <h3>Output</h3>
-            <pre>{example.output}</pre>
-          </div>
-        </div>
-        {example.note && <p>{example.note}</p>}
-      </div>
-    )}
-    <div class="replay-scroll">
-      <table class="replay-table">
-        <caption>Replay of sample-3page-locked-test1234.pdf through Unlock PDF</caption>
-        <thead>
-          <tr><th scope="col">Stage</th><th scope="col">What happened</th></tr>
-        </thead>
-        <tbody>
-          {replay.map((row) => (
-            <tr>
-              <th scope="row">{row.stage}</th>
-              <td data-label="What happened">{row.detail}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-    <p>
-      Two details are worth copying from the replay. First, the wrong attempt cost nothing: the
-      file stayed selected, no partial file was offered, and correcting the password field was
-      enough to run again. Second, the check that matters is on the <em>downloaded</em> copy —
-      open it and confirm no prompt appears, rather than trusting the “ready” message alone.
-    </p>
-    <a class="back-to-tool" href="#tool-start">Back to tool</a>
-  </section>
-
   <section aria-labelledby="copy-vs-original">
     <h2 id="copy-vs-original" tabindex="-1">Your original stays protected — only the copy is unlocked</h2>
     <div class="keep-grid">
       <div>
         <h3>What the run writes</h3>
-        <p>
-          A new file, named <code>&lt;original name&gt;-unlocked.pdf</code>. The tool reads the
-          PDF you chose, decrypts it in a browser worker on your device, and hands you that new
-          file as the download. The replay above ended with the fixture&rsquo;s bytes unchanged
-          and still refusing to open without its password — the same is true of a real file:
-          unlocking never rewrites the document you picked.
-        </p>
+        <p>The new file ends in <code>-unlocked.pdf</code>. Your original stays encrypted. Store the unlocked copy only where you intend to allow access.</p>
       </div>
       <div>
         <h3>What the copy no longer has</h3>
@@ -258,13 +166,6 @@ const replay = [
   .password-comparison { margin-block-start: 20px; }
   .password-comparison caption { text-align: start; font-weight: 600; color: var(--deep-blue, #051c2c); padding-block-end: 10px; }
 
-  .replay-scroll { margin-block-start: 24px; min-inline-size: 0; }
-  .replay-table { inline-size: 100%; border-collapse: collapse; }
-  .replay-table caption { text-align: start; font-weight: 600; color: var(--deep-blue, #051c2c); padding-block-end: 10px; }
-  .replay-table :is(th, td) { text-align: start; vertical-align: top; padding: 14px 16px; border-block-end: 1px solid var(--line, #e6e6e6); }
-  .replay-table thead th { background: var(--hover, #f1f3fd); color: var(--deep-blue, #051c2c); }
-  .replay-table tbody th { color: var(--deep-blue, #051c2c); font-weight: 650; inline-size: 22%; }
-
   @media (max-width: 767px) {
     .password-comparison .comparison-scroll { overflow-x: visible; }
     .password-comparison table,
@@ -276,21 +177,6 @@ const replay = [
     .password-comparison tbody th { inline-size: auto; border-block-end: 0; padding-block-end: 4px; }
     .password-comparison td { border-block-end: 0; padding-block: 6px 10px; }
     .password-comparison td::before {
-      content: attr(data-label);
-      display: block;
-      font-size: 0.75rem;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--primary-pressed, #1c44dc);
-      margin-block-end: 2px;
-    }
-    .replay-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-    .replay-table, .replay-table tbody, .replay-table tr, .replay-table td { display: block; inline-size: 100%; }
-    .replay-table tr { padding-block: 8px; border-block-end: 2px solid var(--line-strong, #d0d0d0); }
-    .replay-table tbody th { inline-size: auto; border-block-end: 0; padding-block-end: 4px; }
-    .replay-table td { border-block-end: 0; padding-block: 6px 10px; }
-    .replay-table td::before {
       content: attr(data-label);
       display: block;
       font-size: 0.75rem;

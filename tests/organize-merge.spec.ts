@@ -77,7 +77,7 @@ test('merge lists per-file page counts and combined totals before merging', asyn
 
 test('merge states its PDF-only scope and links onward after merging', async ({ page }) => {
   await page.goto('/pdf-tools/merge-pdf/');
-  await expect(page.getByText(/PDF files only/)).toBeVisible();
+  await expect(page.locator('.tool-marketing-stack').getByText(/PDF files only/)).toBeVisible();
   await pick(page, 'Choose PDFs', [
     await sourcePdf('first.pdf', ['Alpha', 'Beta']),
     await sourcePdf('second.pdf', ['Gamma']),

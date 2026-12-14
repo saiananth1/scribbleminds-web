@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { PDFDocument } from 'pdf-lib';
@@ -21,9 +22,10 @@ async function pick(page: Page, bytes: Uint8Array) {
   await (await picker).setFiles({ name: 'synthetic.pdf', mimeType: 'application/pdf', buffer: Buffer.from(bytes) });
 }
 
-test('crop-pdf-pages landing has distinct SEO metadata, crop-vs-redact comparison, verified example, guide FAQ, and 320px layout', async ({ page }) => {
+test('crop-pdf-pages landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/pdf-tools/crop-pdf-pages/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page).toHaveTitle('Crop PDF Pages — Trim Margins on Selected Pages | Scribbleminds');
   await expect(page.locator('meta[name="description"]')).toHaveAttribute(
@@ -38,22 +40,9 @@ test('crop-pdf-pages landing has distinct SEO metadata, crop-vs-redact compariso
   await expect(comparison).toContainText('can return if the box is reset');
   await expect(comparison).toContainText('Redact PDF');
 
-  const example = page.getByRole('region', { name: 'Trim the top off one page only' });
-  await expect(example.locator('pre').last()).toContainText('240 × 288 pt');
-
   await expect(page.getByText('Why doesn’t the dashed crop guide appear after I type a margin?')).toBeVisible();
   await expect(page.locator('.features-section')).toContainText('nearest 0.1%');
   await expect(page.locator('.faq-section')).toContainText('Delete PDF Pages when whole pages should be dropped instead');
-
-  // Bespoke guide: crop-vs-redact decision precedes the steps, every declared
-  // section heading is a tabindex="-1" anchor target, and the schematic sits
-  // beside the worked example with original and cropped dimensions as text.
-  const sectionOrder = await page.evaluate(() =>
-    ['crop-or-redact', 'worked-example', 'how-to-crop', 'percentages-and-rotation', 'limits-before-you-run'].map(
-      (id) => document.getElementById(id)?.ownerDocument === document,
-    ),
-  );
-  expect(sectionOrder).toEqual([true, true, true, true, true]);
   const decisionPrecedesInstructions = await page.evaluate(() => {
     const decision = document.getElementById('crop-or-redact')!;
     const instructions = document.getElementById('how-to-crop')!;
@@ -62,23 +51,11 @@ test('crop-pdf-pages landing has distinct SEO metadata, crop-vs-redact compariso
     return Boolean(decision.compareDocumentPosition(instructions) & 4);
   });
   expect(decisionPrecedesInstructions).toBe(true);
-  for (const id of ['crop-or-redact', 'worked-example', 'how-to-crop', 'percentages-and-rotation', 'limits-before-you-run']) {
+  for (const id of ['crop-or-redact', 'how-to-crop', 'percentages-and-rotation', 'limits-before-you-run']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
   }
-  await expect(page.getByRole('navigation', { name: 'On this tool page' }).getByRole('link', { name: 'Crop or redact?' })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'On this tool page' }).getByRole('link', { name: 'Worked example' })).toBeVisible();
-
-  const schematic = page.locator('.trim-figure');
-  await expect(schematic).toContainText('240 × 360 pt');
-  await expect(schematic).toContainText('Visible: 240 × 288 pt');
-  await expect(schematic).toContainText('hatched top strip is 20% of the 360 pt height (72 pt)');
-  await expect(schematic).toContainText('unchecked page 2 stays 240 × 360 pt');
-  // The schematic panels are proportionate to the 240 × 360 pt page.
-  const panelRatio = await schematic.locator('.trim-page').first().evaluate((el) => {
-    const rect = el.getBoundingClientRect();
-    return rect.height / rect.width;
-  });
-  expect(Math.abs(panelRatio - 360 / 240)).toBeLessThan(0.05);
+  await expect(page.locator('.tool-section-links')).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'On this tool page' })).toHaveCount(0);
 
   // Public-entry controls described truthfully: checked pages, one percentage
   // set per run, and the Crop selected pages button. No app-only scope radios.

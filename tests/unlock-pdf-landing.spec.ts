@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { createHash } from 'node:crypto';
 import { access, readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
@@ -32,10 +33,11 @@ async function readPages(bytes: Uint8Array, password?: string) {
   }
 }
 
-const sectionIds = ['which-password', 'verified-example', 'copy-vs-original', 'limits-and-errors', 'unlock-steps'];
+const sectionIds = ['which-password', 'copy-vs-original', 'limits-and-errors', 'unlock-steps'];
 
-test('landing guides the known-password choice with focusable headings and the tool first', async ({ page }) => {
+test('unlock-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   await page.goto('/pdf-tools/unlock-pdf/');
+  await expectPublicGuide(page);
   await expect(page).toHaveTitle(/Unlock PDF — Remove a Password You Know/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Unlock PDF');
 
@@ -48,13 +50,12 @@ test('landing guides the known-password choice with focusable headings and the t
   });
   expect(toolPos).toBe(1);
 
-  for (const id of sectionIds) {
+  for (const id of ['which-password', 'copy-vs-original', 'limits-and-errors', 'unlock-steps']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
   }
 
-  const nav = page.getByRole('navigation', { name: 'On this tool page' });
-  await nav.getByRole('link', { name: 'Copy vs original' }).click();
-  await expect(page).toHaveURL(/#copy-vs-original$/);
+  await expect(page.locator('.tool-section-links')).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'On this tool page' })).toHaveCount(0);
 
   // Open vs owner, and the authorized-recipient framing.
   const comparison = page.locator('.tool-comparison table');
@@ -67,7 +68,7 @@ test('landing guides the known-password choice with focusable headings and the t
 
   // The original stays protected; only the copy is unlocked.
   const copySection = page.locator('section[aria-labelledby="copy-vs-original"]');
-  await expect(copySection).toContainText('never rewrites the document you picked');
+  await expect(copySection).toContainText('Your original stays encrypted');
   await expect(copySection).toContainText('-unlocked.pdf');
   await expect(copySection).toContainText('Password Protect PDF');
 
@@ -86,15 +87,9 @@ test('landing guides the known-password choice with focusable headings and the t
   );
 });
 
-test('verified example records the fixture replay and FAQs match JSON-LD', async ({ page }) => {
+test('FAQs match JSON-LD with no public samples', async ({ page }) => {
   await page.goto('/pdf-tools/unlock-pdf/');
-  const example = page.locator('section[aria-labelledby="verified-example"]');
-  await expect(example).toContainText('statement-unlocked.pdf');
-  await expect(example).toContainText('sample-3page-locked-test1234.pdf');
-  await expect(example).toContainText('4,882 bytes');
-  await expect(example).toContainText('sample-3page-locked-test1234-unlocked.pdf');
-  await expect(example).toContainText('4,587 bytes');
-  await expect(example).toContainText('no Download PDF link appeared');
+  await expect(page.locator('.tool-example, [href^="/examples/"], [src^="/examples/"]')).toHaveCount(0);
 
   await expect(page.locator('.howto-steps > li')).toHaveCount(4);
 
@@ -111,8 +106,8 @@ test('landing reflows at 320, 768 and desktop widths without horizontal page scr
   for (const width of [320, 768, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/pdf-tools/unlock-pdf/');
+    await expectPublicGuide(page);
     await expect(page.locator('#copy-vs-original')).toBeVisible();
-    await expect(page.locator('.replay-table')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
 });

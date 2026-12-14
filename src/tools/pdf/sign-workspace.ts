@@ -190,7 +190,7 @@ export function attachSignPdf(root: HTMLElement) {
     pickError.textContent = '';
     clearResult();
     setBusy(false);
-    workspace.hidden = keepWorkspace ? false : true;
+    workspace.hidden = true;
     if (keepWorkspace) document.body.classList.add('tool-workspace-active', 'app-empty');
     else document.body.classList.remove('tool-workspace-active');
   }
@@ -462,7 +462,7 @@ export function attachSignPdf(root: HTMLElement) {
     sign.focus();
   });
   startOver.addEventListener('click', () => {
-    reset(false);
+    reset(true);
     choose.focus();
   });
   choose.disabled = false;

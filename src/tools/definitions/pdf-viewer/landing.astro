@@ -11,114 +11,9 @@ interface Props {
 
 const { marketing, locale } = Astro.props;
 const unlockHref = localizedPath('/pdf-tools/unlock-pdf/', locale);
-const splitHref = localizedPath('/pdf-tools/split-pdf/', locale);
-const examplePdf = '/examples/pdf-viewer/three-page-review.pdf';
-
-// Measured with .scratch/pdf-viewer-probe/probe.mjs: a synthetic 3-page PDF
-// (300 x 400 pt pages) built with pdf-lib, re-read with pdfjs-dist (3 pages,
-// distinct heading text per page), and rendered at scale 2 to the 600 x 800 px
-// PNGs below. Probe re-runs produced byte-identical PNGs and a 1,981-byte PDF.
-// These are page renders from that probe, not screenshots of the viewer UI:
-// the viewer itself shows one such canvas at a time.
-const measured = {
-  pdfBytes: '1,981',
-  pagePoints: '300 × 400 pt',
-  renderPx: '600 × 800 px',
-  pages: [
-    {
-      src: '/examples/pdf-viewer/page-1.png',
-      label: 'Page 1 of 3',
-      heading: 'Page 1 — Cover',
-      note: 'Red heading band. Total-cash line: 1,240.',
-      alt: 'Page 1 of the example PDF rendered as an image: a red heading band reading Page 1 - Cover, followed by the lines Review sample for PDF Viewer, Total-cash line 1,240, and Status received',
-    },
-    {
-      src: '/examples/pdf-viewer/page-2.png',
-      label: 'Page 2 of 3',
-      heading: 'Page 2 — Invoice lines',
-      note: 'Green heading band. Item A 300, Item B 940, total 1,240.',
-      alt: 'Page 2 of the example PDF rendered as an image: a green heading band reading Page 2 - Invoice lines, followed by Item A 300, Item B 940, and Total 1,240',
-    },
-    {
-      src: '/examples/pdf-viewer/page-3.png',
-      label: 'Page 3 of 3',
-      heading: 'Page 3 — Notes',
-      note: 'Blue heading band. End-of-sample note.',
-      alt: 'Page 3 of the example PDF rendered as an image: a blue heading band reading Page 3 - Notes, followed by Check the smallest line, then print the whole file, and End of sample',
-    },
-  ],
-};
 ---
 
-<ToolLandingGuide
-  {marketing}
-  sections={[
-    { id: 'pv-worked-example', label: 'Worked example' },
-    { id: 'pv-controls', label: 'Controls & zoom' },
-    { id: 'pv-long-documents', label: 'Long documents' },
-    { id: 'pv-printing', label: 'Printing' },
-    { id: 'pv-file-requirements', label: 'File requirements' },
-    { id: 'pv-if-it-fails', label: 'If it fails' },
-  ]}
->
-  <section class="pv-section" aria-labelledby="pv-worked-example">
-    <h2 id="pv-worked-example" tabindex="-1">One page on screen at a time, in document order</h2>
-    <p class="pv-lede">
-      This viewer does not lay the whole document out as a continuous scroll. Opening a file renders
-      <strong>page&nbsp;1 as a single canvas image</strong>; <strong>Next page</strong> replaces it with page&nbsp;2,
-      and so on. The three renders below are the pages of the downloadable example, shown side by side here
-      only so you can tell them apart — inside the tool you see one at a time.
-    </p>
-
-    <figure class="pv-example-figure">
-      <div class="pv-pages">
-        {measured.pages.map((page) => (
-          <div class="pv-page-card">
-            <span class="pv-page-tag">{page.label}</span>
-            <span class="pv-page-image">
-              <img
-                src={page.src}
-                width="600"
-                height="800"
-                loading="lazy"
-                decoding="async"
-                alt={page.alt}
-              />
-            </span>
-            <span class="pv-page-heading">{page.heading}</span>
-            <span class="pv-page-note">{page.note}</span>
-          </div>
-        ))}
-      </div>
-      <figcaption>
-        The example PDF&rsquo;s three pages, rendered at twice their point size ({measured.renderPx} from
-        {measured.pagePoints} pages) with the PDF.js engine this viewer uses. In the viewer the canvas is
-        labelled &ldquo;Preview of page&nbsp;1&rdquo;, then &ldquo;Preview of page&nbsp;2&rdquo; after Next page —
-        the status line reads &ldquo;Page&nbsp;1 ready.&rdquo; and the page field counts &ldquo;of&nbsp;3&rdquo;.
-      </figcaption>
-    </figure>
-
-    <ul class="pv-facts">
-      <li>
-        <strong>Source:</strong> <code>three-page-review.pdf</code> — 3 pages at {measured.pagePoints},
-        {measured.pdfBytes} bytes, with a distinct heading on every page (red <em>Cover</em>, green
-        <em>Invoice lines</em>, blue <em>Notes</em>) so the page you are looking at is never in doubt.
-        <a class="pv-download" href={examplePdf} download>Download the example PDF</a> and choose it above to
-        replay this.
-      </li>
-      <li>
-        <strong>What opening shows:</strong> page&nbsp;1 at 100% zoom, the page field set to 1 with
-        &ldquo;of&nbsp;3&rdquo; beside it, Previous page disabled (there is no page&nbsp;0) and the status line
-        naming the loaded file and its page count. Choosing a new file resets you to page&nbsp;1 at 100% again.
-      </li>
-      <li>
-        <strong>What printing sends:</strong> all three pages — not just the one on screen. Selecting
-        <strong>Print PDF</strong> while viewing page&nbsp;2 still builds print images for pages&nbsp;1, 2 and&nbsp;3
-        before your browser&rsquo;s print dialog opens (see Printing below).
-      </li>
-    </ul>
-    <a class="back-to-tool" href="#tool-start">Back to tool</a>
-  </section>
+<ToolLandingGuide {marketing}>
 
   <section class="pv-section" aria-labelledby="pv-controls">
     <h2 id="pv-controls" tabindex="-1">Page controls, zoom steps and Fit width</h2>
@@ -234,52 +129,9 @@ const measured = {
     </div>
   </section>
 
-  <section class="pv-section" aria-labelledby="pv-printing">
-    <h2 id="pv-printing" tabindex="-1">Print PDF prints the complete document, as page images</h2>
-    <p>
-      <strong>Print PDF</strong> does not print only the visible page. It renders <strong>every page of the
-      loaded document, from page&nbsp;1, regardless of which page is on screen</strong>, encodes each render
-      as a JPEG page image, and only then opens your browser&rsquo;s print dialog. In the print stylesheet
-      each successive page image starts on its own printed page and the tool&rsquo;s own interface is hidden.
-      For the three-page example that is three 600&nbsp;×&nbsp;800&nbsp;px page images — the same size as the
-      renders at the top of this guide — even if you select Print PDF while reading page&nbsp;3.
-    </p>
-    <dl class="pv-rows">
-      <div>
-        <dt>Print render limits</dt>
-        <dd>
-          Pages render at twice their point size with a longest side of 1,800&nbsp;px and a per-page pixel
-          budget capped at 1.5&nbsp;megapixels (and at most 24&nbsp;megapixels shared across the document).
-          A very large page therefore prints from a capped render — check the smallest print on the paper
-          proof, not just on screen.
-        </dd>
-      </div>
-      <div>
-        <dt>More than 30 pages</dt>
-        <dd>
-          Printing stops with &ldquo;Browser printing supports up to 30 pages. Download the original or split
-          it into smaller PDFs to print.&rdquo; Nothing is queued. Download the original and print that file
-          in your system viewer, or <a href={splitHref}>Split PDF</a> here into parts of 30 pages or fewer
-          and print each part.
-        </dd>
-      </div>
-      <div>
-        <dt>Download original PDF</dt>
-        <dd>
-          The untouched file you chose, under its original name — no page images, no re-encoding. Prefer it
-          when the document is over 30 pages, when fine print or line art must print at full resolution,
-          or whenever the browser print images look softer than the page in front of you.
-        </dd>
-      </div>
-      <div>
-        <dt>Paper and copies</dt>
-        <dd>
-          This toolbar has no paper-size or orientation setting of its own — those are chosen in your
-          browser&rsquo;s print dialog, which also handles copies and printer choice. The viewer&rsquo;s job
-          ends at handing the dialog a complete set of page images.
-        </dd>
-      </div>
-    </dl>
+  <section aria-labelledby="pv-printing">
+    <h2 id="pv-printing" tabindex="-1">Print a copy</h2>
+    <p>Check orientation, page size and margins in the browser’s print dialog before printing. The viewer prints rendered pages, so very small text can look softer than in the original. Printing here is limited to 30 pages. For a longer document, <a href={localizedPath('/pdf-tools/split-pdf/', locale)}>split the PDF</a> first or print the original in a desktop PDF reader.</p>
   </section>
 
   <section class="pv-section" aria-labelledby="pv-file-requirements">
@@ -358,54 +210,6 @@ const measured = {
   .pv-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
   .pv-section a:hover, .pv-section a:focus-visible { text-decoration-thickness: 2px; }
   .pv-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-  .pv-download {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-    margin-inline-start: 4px;
-    padding: 4px 10px;
-    border: 1px solid var(--primary-pressed, #1c44dc);
-    font-weight: 600;
-    text-decoration: none;
-  }
-  .pv-section a.pv-download:hover, .pv-section a.pv-download:focus-visible { text-decoration-thickness: 2px; }
-
-  /* --- worked example pages --- */
-  .pv-example-figure { display: grid; gap: 12px; min-inline-size: 0; margin: 0; }
-  .pv-example-figure figcaption { max-inline-size: 72ch; font-size: 0.9375rem; color: var(--text-muted, #666); }
-  .pv-pages {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
-    gap: 14px;
-    min-inline-size: 0;
-    padding: clamp(16px, 3vw, 28px);
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-  }
-  .pv-page-card { display: grid; gap: 8px; align-content: start; min-inline-size: 0; }
-  .pv-page-tag {
-    justify-self: start;
-    padding: 2px 8px;
-    background: var(--primary, #2251ff);
-    color: var(--on-primary, #fff);
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    line-height: 1.35;
-    text-transform: uppercase;
-  }
-  .pv-page-image {
-    display: block;
-    border: 1px solid var(--hairline-strong, #d0d0d0);
-    background: var(--canvas, #fff);
-    line-height: 0;
-  }
-  .pv-page-image img { display: block; inline-size: 100%; block-size: auto; }
-  .pv-page-heading { font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
-  .pv-page-note { font-size: 0.8125rem; line-height: 1.4; color: var(--on-dark, #fff); overflow-wrap: anywhere; }
-
-  .pv-facts { display: grid; gap: 10px; margin: 0; padding-inline-start: 1.25rem; max-inline-size: 74ch; }
-  .pv-facts li::marker { color: var(--primary-pressed, #1c44dc); }
 
   /* --- steps --- */
   .pv-steps {

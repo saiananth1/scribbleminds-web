@@ -1,33 +1,15 @@
-import { createZipArchive } from '../zip';
+import type { Page } from '@playwright/test';
+import sharp from 'sharp';
+import { createZipArchive } from '../src/tools/zip';
 
 export interface ProceduralSample {
   values?: Record<string, string>;
   files?: File[];
 }
 
-function createSamplePng(filename = 'scribbleminds-sample.png'): Promise<File> {
-  const canvas = document.createElement('canvas');
-  canvas.width = 480;
-  canvas.height = 300;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Canvas unavailable');
-  ctx.fillStyle = '#051C2C';
-  ctx.fillRect(0, 0, 480, 300);
-  ctx.fillStyle = '#2251FF';
-  ctx.fillRect(32, 32, 180, 236);
-  ctx.fillStyle = '#00A9F4';
-  ctx.fillRect(236, 32, 212, 108);
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = '600 24px sans-serif';
-  ctx.fillText('SCRIBBLEMINDS', 48, 150);
-  ctx.font = '400 15px monospace';
-  ctx.fillText('LOCAL SAMPLE 480x300', 48, 182);
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (!blob) reject(new Error('Sample PNG generation failed'));
-      else resolve(new File([blob], filename, { type: 'image/png' }));
-    }, 'image/png');
-  });
+async function createSamplePng(filename = 'scribbleminds-sample.png') {
+  const png = await sharp({ create: { width: 480, height: 300, channels: 3, background: '#2251ff' } }).png().toBuffer();
+  return new File([new Uint8Array(png)], filename, { type: 'image/png' });
 }
 
 function createSampleWav(filename = 'scribbleminds-sample.wav'): File {
@@ -78,7 +60,7 @@ async function createSamplePdf(filename = 'scribbleminds-sample.pdf'): Promise<F
 }
 
 
-function createSampleVideo(): Promise<File> {
+async function recordVideo() {
   const canvas = document.createElement('canvas');
   canvas.width = 480;
   canvas.height = 270;
@@ -118,7 +100,8 @@ function createSampleVideo(): Promise<File> {
   };
   recorder.start(100);
   draw();
-  return stopped;
+  const video = await stopped;
+  return Array.from(new Uint8Array(await video.arrayBuffer()));
 }
 
 const IMAGE_SINGLE_SAMPLE_SLUGS = new Set([
@@ -206,10 +189,11 @@ const PDF_SAMPLE_SLUGS = new Set([
   'pdf-interleave',
 ]);
 
-export async function generateSampleForSlug(slug: string): Promise<ProceduralSample> {
+async function generateSampleForSlug(page: Page, slug: string): Promise<ProceduralSample> {
 
   if (['video-frames', 'video-trim', 'video-inspector', 'video-thumbnails', 'video-to-gif', 'video-crop', 'video-compress', 'video-resize', 'mute-video', 'video-rotate', 'video-speed', 'video-converter'].includes(slug)) {
-    try { return { files: [await createSampleVideo()] }; } catch { return { files: [createSampleWav()] }; }
+    const bytes = await page.evaluate(recordVideo);
+    return { files: [new File([new Uint8Array(bytes)], 'clip.webm', { type: 'video/webm' })] };
   }
   if (['audio-inspector', 'audio-waveform', 'audio-spectrogram', 'extract-audio', 'audio-volume', 'audio-fade', 'gif-maker-media', 'audio-speed', 'audio-tempo', 'audio-pitch', 'remove-silence', 'audio-joiner'].includes(slug)) {
     return { files: [createSampleWav()] };
@@ -218,7 +202,7 @@ export async function generateSampleForSlug(slug: string): Promise<ProceduralSam
     return { files: [await createSamplePng('sample-1.png'), await createSamplePng('sample-2.png'), await createSamplePng('sample-3.png')] };
   }
   if (slug === 'gif-frames') {
-    const { encodeGif89a: enc } = await import('./images-workbench-suite');
+    const { encodeGif89a: enc } = await import('../src/tools/suite/images-workbench-suite');
     const frame = new Uint8ClampedArray(64 * 48 * 4);
     for (let i = 0; i < frame.length; i += 4) { frame[i] = 34; frame[i + 1] = 81; frame[i + 2] = 255; frame[i + 3] = 255; }
     const gif = enc([frame, frame], 64, 48, 40);
@@ -310,7 +294,7 @@ export async function generateSampleForSlug(slug: string): Promise<ProceduralSam
     'color-converter': { input: '#2251ff' },
     'random-picker': { input: 'Design Review\nAPI Audit\nPerformance Check\nE2E Suite' },
     'quote-generator': { items: 'UX Architecture | 1 | 2400\nOffline Engine Setup | 2 | 1250' },
-    'invoice-generator': { items: 'PDF Engine Integration | 1 | 3200\nQA & E2E Suite | 4 | 450' },
+    'invoice-generator': { business: 'Test Studio', customer: 'Test Customer', items: 'PDF Engine Integration | 1 | 3200\nQA & E2E Suite | 4 | 450' },
     'receipt-generator': { items: 'Annual Pro Plan | 1 | 299\nPriority Support | 1 | 99' },
     'svg-optimizer': { input: '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80">\n  <!-- sample comment -->\n  <rect x="8" y="8" width="64" height="64" fill="#2251ff" />\n  <circle cx="40" cy="40" r="18" fill="#ffffff" />\n</svg>' },
     'social-count': { input: 'Shipping 240+ browser-local file, PDF, image, data, and audio tools that work offline with zero uploads.' },
@@ -364,7 +348,7 @@ export async function generateSampleForSlug(slug: string): Promise<ProceduralSam
     'weighted-average': { input: '95, 3\n88, 4\n91, 2' },
     'expense-report': { items: 'Flight Ticket | 1 | 420\nHotel Stay | 2 | 185' },
     'packing-slip': { items: 'USB-C Hub | 4 | 0\nMechanical Keyboard | 2 | 0' },
-    'purchase-order': { items: 'Monitor Stand | 10 | 65\nDesk Lamp | 10 | 45' },
+    'purchase-order': { business: 'Test Buyer', customer: 'Test Seller', items: 'Monitor Stand | 10 | 65\nDesk Lamp | 10 | 45' },
     'proforma-invoice': { items: 'Custom Print Run | 500 | 4.5' },
     'credit-note': { items: 'Duplicate Charge Refund | 1 | 120' },
     'pattern-generator': {"pattern":"[a-z]+@[a-z]+\\.[a-z]+","flags":"gi"},
@@ -468,4 +452,27 @@ export async function generateSampleForSlug(slug: string): Promise<ProceduralSam
   };
 
   return { values: textSamples[slug] ?? {} };
+}
+
+// Use the public controls, including the separate landing and editor stages.
+export async function runFixture(page: Page) {
+  const slug = new URL(page.url()).pathname.split('/').filter(Boolean).at(-1)!;
+  const { files, values = {} } = await generateSampleForSlug(page, slug);
+  if (files) {
+    const inputs = await Promise.all(files.map(async file => ({
+      name: file.name, mimeType: file.type, buffer: Buffer.from(await file.arrayBuffer()),
+    })));
+    await page.locator('[data-wb-file]').setInputFiles(inputs);
+  }
+  const run = page.locator('[data-wb-run]');
+  for (const [key, value] of Object.entries(values)) {
+    const field = page.locator(`[data-wb-field][name="${key}"]`);
+    if (!await field.count()) continue;
+    if (!await field.isVisible()) await run.click();
+    const kind = await field.evaluate(el => (el as HTMLInputElement).type);
+    if (kind === 'select-one') await field.selectOption(value);
+    else if (kind === 'checkbox') await field.setChecked(value === 'true');
+    else await field.fill(value);
+  }
+  await run.click();
 }

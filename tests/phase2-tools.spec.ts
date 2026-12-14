@@ -1,3 +1,4 @@
+import { runFixture } from './workbench-fixtures';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -31,31 +32,36 @@ test('utilities, business, design, social, and career tools execute locally', as
   // Utilities: Compound Interest
   await page.goto('/utilities-tools/compound-interest/');
   const uploads = trackExternalOrUploadRequests(page);
+  await page.locator('[data-wb-run]').click();
   await expect(page.locator('[data-wb-output] table')).toContainText('Future Balance');
 
-  // Business: Invoice Generator (Try sample -> printable document + download)
+  // Business: Invoice Generator (fixture input -> printable document + download)
   await page.goto('/business-tools/invoice-generator/');
-  await page.getByRole('button', { name: 'Try sample' }).click();
+  await runFixture(page);
   await expect(page.locator('[data-wb-output] pre')).toContainText('INVOICE');
   await expect(page.getByRole('button', { name: 'Print / Save as PDF' })).toBeVisible();
 
-  // Design: SVG Optimizer (Try sample -> optimized.svg download + preview)
+  // Design: SVG Optimizer (fixture input -> optimized.svg download + preview)
   await page.goto('/design-tools/svg-optimizer/');
-  await page.getByRole('button', { name: 'Try sample' }).click();
+  await runFixture(page);
   await expect(page.getByRole('link', { name: 'Download optimized.svg' })).toBeVisible();
   await expect(page.locator('[data-wb-output] pre')).not.toContainText('sample comment');
 
   // Social: Thread Splitter & OG Image Maker
   await page.goto('/social-tools/thread-splitter/');
-  await page.getByRole('button', { name: 'Try sample' }).click();
+  await runFixture(page);
   await expect(page.locator('[data-wb-output] pre')).toContainText('1/');
 
   await page.goto('/social-tools/og-image-maker/');
+  const title = page.locator('input[name="title"]');
+  await expect(title).toHaveValue('');
+  await title.fill('Summer reading list');
+  await page.locator('[data-wb-run]').click();
   await expect(page.getByRole('link', { name: 'Download og-banner-1200x630.png' })).toBeVisible();
 
   // Career: Keyword Matcher
   await page.goto('/career-tools/keyword-match/');
-  await page.getByRole('button', { name: 'Try sample' }).click();
+  await runFixture(page);
   await expect(page.locator('[data-wb-output] table')).toContainText('TypeScript');
   await expect(page.locator('[data-wb-output] table')).toContainText('Docker');
 
@@ -65,6 +71,7 @@ test('utilities, business, design, social, and career tools execute locally', as
 test('media suite synthesizes WAV audio and transforms audio locally', async ({ page }) => {
   // Synthesize 440Hz WAV tone
   await page.goto('/media-tools/tone-generator/');
+  await page.locator('[data-wb-run]').click();
   const dlPromise = page.waitForEvent('download');
   const dlLink = page.getByRole('link', { name: 'Download tone-440hz.wav' });
   await expect(dlLink).toBeVisible();
@@ -74,6 +81,6 @@ test('media suite synthesizes WAV audio and transforms audio locally', async ({ 
 
   // Reverse procedural sample WAV via Web Audio API
   await page.goto('/media-tools/reverse-audio/');
-  await page.getByRole('button', { name: 'Try sample' }).click();
+  await runFixture(page);
   await expect(page.getByRole('link', { name: 'Download scribbleminds-sample-reversed.wav' })).toBeVisible();
 });

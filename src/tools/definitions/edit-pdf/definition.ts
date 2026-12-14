@@ -25,17 +25,6 @@ export default defineTool({
     instructions: ['Choose an unlocked PDF up to 10 MB and 100 pages.', 'Pick text, cover, image, rectangle, or line, then select the preview to place it. To correct visible wording, cover it first and add the replacement text on top.', 'Drag or use the arrow keys to move each item, resize it with the handle or +/− keys, then save and download the edited PDF.'],
     marketing: {
       subtitle: 'Add a note, date, logo, or shape to a PDF. For a visual correction, place a cover box over the old wording and add the new wording on top.',
-      trustBullets: [
-        'One unlocked PDF, up to 10 MB and 100 pages',
-        'Up to 100 added items: text, covers, images, rectangles, lines',
-        'Editing and download run on your device',
-      ],
-      example: {
-        title: 'Correct a heading with a cover box and new text',
-        input: 'report.pdf — page 1 reads “Original report line one”\nCover box placed over that heading\nText box added on top: “Corrected heading”',
-        output: 'report-edited.pdf — 2 pages\nVisible page 1: “Corrected heading” over the covered heading\nStill in the file: “Original report line one” (copyable under the cover)',
-        note: 'The correction is visual. The original heading is still in the file under the white cover and can be copied — use Redact PDF to remove it permanently.',
-      },
       comparison: {
         title: 'Adding something new, or changing what is already there?',
         columns: ['Your job', 'What happens here', 'What to check afterwards'],

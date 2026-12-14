@@ -1,8 +1,9 @@
+import { expectPublicGuide } from './public-guide';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 
-const sectionIds = ['embedded-not-rendered', 'supported-jpegs', 'whole-page-instead', 'limits-and-run'];
+const sectionIds = ['supported-jpegs', 'whole-page-instead', 'limits-and-run'];
 
 async function pick(page: Page, files: { name: string; mimeType: string; buffer: Buffer }[]) {
   const [picker] = await Promise.all([
@@ -35,32 +36,18 @@ async function textOnlyPdf() {
   return Buffer.from(await pdf.save());
 }
 
-test('extract landing walks the embedded example, the JPEG gate, whole-page fallback and limits', async ({ page }) => {
+test('extract-pdf-images landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   await page.goto('/pdf-tools/extract-pdf-images/');
+  await expectPublicGuide(page);
   await expect(page).toHaveTitle('Extract Images from PDF — Original Embedded JPEGs | Scribbleminds');
   await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /without re-encoding/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Extract Images from PDF');
 
-  for (const id of [...sectionIds, 'faq-title']) {
-    const heading = page.locator(`#${id}`);
-    await expect(heading, id).toHaveCount(1);
-    await expect(heading).toHaveAttribute('tabindex', '-1');
+  for (const id of ['supported-jpegs', 'whole-page-instead', 'limits-and-run']) {
+    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
   }
-  const nav = page.getByRole('navigation', { name: 'On this tool page' });
-  for (const label of ['Embedded example', 'Supported JPEGs', 'Need the whole page?', 'Limits & run', 'FAQs']) {
-    await expect(nav.getByRole('link', { name: label })).toBeVisible();
-  }
-
-  // Worked example: same JPEG on two pages downloads once; caption and PNG-style graphic do not.
-  const example = page.getByRole('region', { name: 'One shared JPEG logo on two pages downloads once' });
-  await expect(example).toContainText('report-image-1.jpg');
-  await expect(example).toContainText('Caption: staff photograph stored as a JPEG.');
-  await expect(example).toContainText('240 × 160 px');
-  await expect(example).toContainText('4,504 bytes');
-  await expect(example.getByRole('link', { name: /synthetic report\.pdf/ }))
-    .toHaveAttribute('href', '/examples/extract-pdf-images/report.pdf');
-  await expect(example.getByRole('link', { name: /report-image-1\.jpg \(4,504 bytes\)/ }))
-    .toHaveAttribute('href', '/examples/extract-pdf-images/report-image-1.jpg');
+  await expect(page.locator('.tool-section-links')).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'On this tool page' })).toHaveCount(0);
 
   // Exact supported-format gate from the processor.
   const gate = page.locator('.epi-gate');
@@ -91,9 +78,9 @@ test('extract landing walks the embedded example, the JPEG gate, whole-page fall
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /\bnoindex\b/);
 });
 
-test('the published synthetic PDF extracts its original JPEG bytes exactly once in the browser', async ({ page }) => {
-  const pdf = await readFile(new URL('../public/examples/extract-pdf-images/report.pdf', import.meta.url));
-  const original = await readFile(new URL('../public/examples/extract-pdf-images/report-image-1.jpg', import.meta.url));
+test('the fixture PDF extracts its original JPEG bytes exactly once in the browser', async ({ page }) => {
+  const pdf = await readFile(new URL('./fixtures/examples/extract-pdf-images/report.pdf', import.meta.url));
+  const original = await readFile(new URL('./fixtures/examples/extract-pdf-images/report-image-1.jpg', import.meta.url));
 
   await page.goto('/pdf-tools/extract-pdf-images/');
   await pick(page, [{ name: 'report.pdf', mimeType: 'application/pdf', buffer: pdf }]);
@@ -125,9 +112,7 @@ for (const width of [320, 1280]) {
   test(`extract landing reflows without horizontal overflow at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/extract-pdf-images/');
-    await expect(page.locator('#embedded-not-rendered')).toBeVisible();
-    await expect(page.locator('.epi-sheet')).toHaveCount(2);
-    await expect(page.locator('.epi-fig img')).toBeVisible();
+    await expect(page.locator('#supported-jpegs')).toBeVisible();
     for (const id of sectionIds) {
       await expect(page.locator(`#${id}`)).toHaveCount(1);
     }

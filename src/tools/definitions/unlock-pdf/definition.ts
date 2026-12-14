@@ -23,17 +23,6 @@ export default {
       },
       marketing: {
         subtitle: 'Enter the password for a PDF you have permission to open, and download a copy with no encryption. Your file and password stay in this tab.',
-        trustBullets: [
-          'One PDF up to 10 MB and 100 pages · password of 1 to 127 UTF-8 bytes',
-          'Both the open (user) password and the owner password are accepted',
-          'A wrong password downloads nothing — the error names the fix',
-        ],
-        example: {
-          title: 'Wrong password first, then the right one',
-          input: 'statement.pdf — opens only with its password\nFirst try: wrong\nThen: Montréal-étoile (the file’s open password)',
-          output: 'statement-unlocked.pdf\nOpens with no password prompt\nText: “Original PDF text” readable again',
-          note: 'With a wrong password the tool downloads nothing and shows “Enter the correct PDF password.” With the right open or owner password it writes an unencrypted copy whose text reads normally. The repository round-trip in tests/advanced-pdf.spec.ts verifies both steps.',
-        },
         comparison: {
           title: 'Which password does this file need?',
           columns: ['', 'Open (user) password', 'Owner password'],

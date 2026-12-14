@@ -365,12 +365,12 @@ test('tool page options move into the workspace screen after upload', async ({ p
   await expect(page.locator('[data-generic-workspace] [data-option] input').first()).toBeVisible();
 });
 
-test('tool pages render only this-tool sections and FAQ accordion + JSON-LD, with no cross-sell', async ({ page, isMobile }) => {
+test('tool pages keep the picker first and match visible copy to structured data', async ({ page, isMobile }) => {
   for (const path of ['/pdf-tools/pdf-converter/', '/pdf-tools/merge-pdf/', '/pdf-tools/compress-pdf/', '/pdf-tools/split-pdf/', '/pdf-tools/pdf-to-jpg/', '/image-tools/png-to-jpg/', '/image-tools/compress-image/']) {
     await page.goto(path);
     const heading = page.getByRole('heading', { level: 1 });
     await expect(heading).toBeVisible();
-    await expect(page.locator('.tool-marketing-stack .trust-list > li')).toHaveCount(3);
+    await expect(page.locator('.trust-list')).toHaveCount(0);
     // Keep controls and validation beside the picker, before the reading section.
     const panelPosition = await page.evaluate(() => {
       const marketing = document.querySelector('.tool-marketing-stack');
@@ -388,9 +388,14 @@ test('tool pages render only this-tool sections and FAQ accordion + JSON-LD, wit
     });
     expect(optionsBeforeMarketing).toBe(true);
     await expect(page.locator('.tool-guide-content > section').first()).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'On this tool page' }).getByRole('link', { name: 'FAQs' })).toBeVisible();
+    await expect(page.locator('.tool-section-links')).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: 'On this tool page' })).toHaveCount(0);
     await expect(page.locator('.faq-item').first()).toBeVisible();
-    // One tool per landing page: no guides cards, related tools, or directory cross-sell.
+    // Only Compress PDF includes these follow-up links in its guide.
+    if (path === '/pdf-tools/compress-pdf/') {
+      await expect(page.locator('.tool-guide-content .tool-links a')).toHaveCount(3);
+      await expect(page.locator('.tool-guide-content .guides a')).toHaveCount(2);
+    }
     await expect(page.locator('.guides-section')).toHaveCount(0);
     await expect(page.locator('.related-section')).toHaveCount(0);
     await expect(page.locator('.tool-directory')).toHaveCount(0);
@@ -429,17 +434,13 @@ test('tool pages render only this-tool sections and FAQ accordion + JSON-LD, wit
   }
 });
 
-test('tool guide links reach their sections and return to the working tool', async ({ page, isMobile }) => {
+test('tool landing pages omit On this page nav while footer anchor returns to tool', async ({ page, isMobile }) => {
   await page.setViewportSize({ width: isMobile ? 320 : 1280, height: 720 });
   await page.goto('/image-tools/jpg-to-png/');
-  const nav = page.getByRole('navigation', { name: 'On this tool page' });
   const guide = page.locator('.tool-guide-content');
-  await expect(nav).toHaveCSS('position', isMobile ? 'static' : 'sticky');
-  await nav.getByRole('link', { name: 'FAQs', exact: true }).press('Enter');
-  await expect(page).toHaveURL(/#faq-title$/);
-  await expect(page.locator('#faq-title')).toBeInViewport();
-  const headerBottom = (await page.locator('.site-header').boundingBox())!.height;
-  expect((await page.locator('#faq-title').boundingBox())!.y).toBeGreaterThanOrEqual(headerBottom);
+  await expect(page.locator('.tool-section-links')).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'On this tool page' })).toHaveCount(0);
+  await expect(page.locator('#faq-title')).toHaveAttribute('tabindex', '-1');
   await guide.getByRole('link', { name: 'Back to tool', exact: true }).last().press('Enter');
   await expect(page).toHaveURL(/#tool-start$/);
   await expect(page.getByRole('heading', { level: 1 })).toBeInViewport();
@@ -451,20 +452,16 @@ test('merge and compression landing pages explain their actual outputs', async (
 
   await page.goto('/pdf-tools/merge-pdf/');
   await expect(page).toHaveTitle('Merge PDFs in the Order You Choose | Scribbleminds');
-  const example = page.getByRole('region', { name: 'Put the cover sheet first' });
-  await expect(example.locator('.page-order li')).toHaveText([
-    /Cover sheet.*cover\.pdf/,
-    /Report page 1.*report\.pdf/,
-    /Report page 2.*report\.pdf/,
-  ]);
+  await expect(page.locator('#merge-order-title').locator('..')).toContainText('merged.pdf');
+  await expect(page.locator('.tool-example, [href^="/examples/"], [src^="/examples/"]')).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
 
   await page.goto('/pdf-tools/compress-pdf/');
   await expect(page).toHaveTitle('Compress PDF — Compare Three Compression Levels | Scribbleminds');
   const levels = page.locator('#choose-level').locator('..').getByRole('article');
   await expect(levels.filter({ has: page.getByRole('heading', { name: 'Basic', exact: true }) })).toContainText(/selectable text/i);
-  await expect(levels.filter({ has: page.getByRole('heading', { name: 'Moderate', exact: true }) })).toContainText('1,700 px');
-  await expect(levels.filter({ has: page.getByRole('heading', { name: 'Strong', exact: true }) })).toContainText('1,100 px');
+  await expect(levels.filter({ has: page.getByRole('heading', { name: 'Moderate', exact: true }) })).toContainText('without searchable text');
+  await expect(levels.filter({ has: page.getByRole('heading', { name: 'Strong', exact: true }) })).toContainText('Fine print');
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 
@@ -479,7 +476,7 @@ test('text workbench guidance matches its available controls', async ({ page }) 
   await page.goto('/text-tools/word-count/');
   const main = page.getByRole('main');
   await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(main.getByRole('button', { name: 'Try sample' })).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Try sample' })).toHaveCount(0);
   await expect(main.locator('.howto-steps > li').first()).toBeVisible();
   await expect(main).not.toContainText('Optional Recipient-Only Sharing');
   await expect(main).not.toContainText('click Share privately');
@@ -487,7 +484,9 @@ test('text workbench guidance matches its available controls', async ({ page }) 
 
 test('guides index and articles render and link to working tools without 320px overflow', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'The right tool for your files.', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /free tools for your files\./, level: 1 })).toBeVisible();
+  await expect(page.locator('.hero-chips a')).toHaveCount(4);
+  await expect(page.locator('.hero-facts')).toContainText('tools');
   // Homepage is a tool finder only: no smart dropzone, launch CTA, trust/pillars, guides, or directory.
   await expect(page.locator('[data-smart-dropzone]')).toHaveCount(0);
   await expect(page.locator('.catalog-launch')).toHaveCount(0);
@@ -556,6 +555,9 @@ test('all select dropdowns and header dropdown triggers render at consistent 44p
   for (const h of paperHeights) expect(h).toBe(44);
 
   if (!isMobile) {
+    await expect(page.locator('body')).toHaveClass(/tool-workspace-active/);
+    await expect(page.locator('[data-tools-menu] > summary')).toBeHidden();
+    await page.goto('/pdf-tools/images-to-pdf/');
     await page.locator('[data-tools-menu] > summary').click();
     const triggerHeight = await page.locator('[data-tools-menu] > summary').evaluate((el) => Math.round(el.getBoundingClientRect().height));
     const linkHeights = await page.locator('.mega-col a').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)));
@@ -661,4 +663,104 @@ test('app crop-pdf-pages uses a 3-column studio with draggable crop handles and 
   await page.getByRole('button', { name: 'Mask characters' }).first().click();
   await expect(pwd).toHaveAttribute('type', 'password');
   await expect(confirm).toHaveAttribute('type', 'password');
+});
+
+test('workbench tools and interactive studios follow strict two-screen flow with app reset and zero On this page nav', async ({ page, isMobile }) => {
+  // 1. Word Counter: Screen 1 stays clean on typing; CTA opens Screen 2 workspace; Reset stays in app shell.
+  await page.goto('/text-tools/word-count/');
+  await expect(page.locator('.tool-section-links')).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'On this tool page' })).toHaveCount(0);
+  await expect(page.locator('body')).not.toHaveClass(/tool-workspace-active/);
+  await expect(page.locator('[data-wb-output]')).toBeHidden();
+
+  await page.locator('textarea[name="input"]').fill('Two screen check passes cleanly.');
+  await expect(page.locator('body')).not.toHaveClass(/tool-workspace-active/);
+  await expect(page.locator('[data-wb-output]')).toBeHidden();
+
+  await page.getByRole('button', { name: 'Count Text' }).click();
+  await expect(page.locator('body')).toHaveClass(/tool-workspace-active/);
+  await expect(page.locator('.tool-marketing-stack')).toBeHidden();
+  await expect(page.locator('.workspace-rail')).toBeVisible({ visible: !isMobile });
+  await expect(page.locator('[data-wb-output] table')).toContainText('5');
+
+  await page.locator('[data-app-reset]').click();
+  await expect(page.locator('body')).toHaveClass(/tool-workspace-active/);
+  await expect(page.locator('body')).toHaveClass(/app-empty/);
+  await expect(page.locator('.tool-marketing-stack')).toBeHidden();
+
+  // 2. JSON Formatter: Secondary controls stay hidden on Screen 1 and reveal on Screen 2.
+  await page.goto('/developer-tools/json-formatter/');
+  await expect(page.locator('.tool-section-links')).toHaveCount(0);
+  await expect(page.getByLabel('Indentation')).toBeHidden();
+  await expect(page.locator('[data-wb-output]')).toBeHidden();
+  await page.getByLabel('JSON input').fill('{"b":1,"a":2}');
+  await page.getByRole('button', { name: 'Format JSON' }).click();
+  await expect(page.locator('body')).toHaveClass(/tool-workspace-active/);
+  await expect(page.getByLabel('Indentation')).toBeVisible();
+  await expect(page.locator('[data-wb-output] pre')).toContainText('"b": 1');
+
+  await page.locator('[data-app-reset]').click();
+  await expect(page.locator('body')).toHaveClass(/tool-workspace-active/);
+  await expect(page.locator('body')).toHaveClass(/app-empty/);
+
+  // 3. Interactive studio (Markdown Preview): Screen 1 shows launcher CTA; launch opens Screen 2; Reset clears inside app shell.
+  await page.goto('/text-tools/markdown-preview/');
+  await expect(page.locator('.tool-section-links')).toHaveCount(0);
+  await expect(page.locator('[data-studio-body]')).toBeHidden();
+  await expect(page.locator('[data-studio-launch]')).toBeVisible();
+  const draft = page.locator('[data-entry-for="input"]');
+  await expect(draft).toHaveValue('');
+  await draft.fill('# Launch checklist');
+  await page.locator('[data-studio-launch]').click();
+  await expect(page.locator('body')).toHaveClass(/tool-workspace-active/);
+  await expect(page.locator('[data-studio-body]')).toBeVisible();
+  await expect(page.locator('[data-preview] h1')).toHaveText('Launch checklist');
+
+  await page.locator('[data-app-reset]').click();
+  await expect(page.locator('body')).toHaveClass(/tool-workspace-active/);
+  await expect(page.locator('body')).toHaveClass(/app-empty/);
+  await expect(page.locator('.tool-marketing-stack')).toBeHidden();
+});
+
+test('each input type fills one row before the description and guide', async ({ page, isMobile }) => {
+  await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+  const routes = [
+    '/image-tools/compress-image/',
+    '/pdf-tools/pdf-converter/',
+    '/pdf-tools/merge-pdf/',
+    '/text-tools/word-count/',
+    '/text-tools/markdown-preview/',
+    '/utilities-tools/stopwatch/',
+    '/image-tools/image-viewer/',
+  ];
+  for (const path of routes) {
+    await page.goto(path);
+    const metrics = await page.evaluate(() => {
+      const container = document.querySelector<HTMLElement>('.utility')!;
+      const heading = document.querySelector<HTMLElement>('.utility-heading')!;
+      const hero = document.querySelector<HTMLElement>('.tool-hero-drop, .wb-shell[data-wb-stage="landing"] .wb-input-panel, .studio label.studio-drop')!;
+      const subLead = document.querySelector<HTMLElement>('.sub-lead')!;
+      const containerBox = container.getBoundingClientRect();
+      const headingBox = heading.getBoundingClientRect();
+      const heroBox = hero.getBoundingClientRect();
+      const subLeadBox = subLead.getBoundingClientRect();
+      return {
+        headingHasSubLead: Boolean(heading.querySelector('.sub-lead')),
+        containerWidth: Math.round(containerBox.width),
+        heroWidth: Math.round(heroBox.width),
+        heroHeight: Math.round(heroBox.height),
+        heroTop: Math.round(heroBox.top),
+        headingBottom: Math.round(headingBox.bottom),
+        subLeadTop: Math.round(subLeadBox.top),
+        heroBottom: Math.round(heroBox.bottom),
+        heroRadius: getComputedStyle(hero).borderRadius,
+      };
+    });
+    expect(metrics.headingHasSubLead, `${path} should not explain before upload`).toBe(false);
+    expect(metrics.heroWidth, `${path} hero should span full row`).toBeGreaterThanOrEqual(metrics.containerWidth - 2);
+    expect(metrics.heroHeight, `${path} hero height`).toBeGreaterThanOrEqual(isMobile ? 260 : 320);
+    expect(metrics.heroTop, `${path} hero sits below heading`).toBeGreaterThanOrEqual(metrics.headingBottom - 2);
+    expect(metrics.subLeadTop, `${path} sub-lead sits below hero`).toBeGreaterThanOrEqual(metrics.heroBottom - 2);
+    expect(metrics.heroRadius, `${path} hero border-radius`).toBe('0px');
+  }
 });

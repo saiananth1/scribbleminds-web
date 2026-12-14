@@ -10,13 +10,7 @@ export default {
     en: {
       ...base.copy.en,
       marketing: {
-        subtitle:
-          'Fine-tune photo brightness, contrast, and color saturation or add a bold caption directly in your browser—free, private, and free of desktop installs.',
-        trustBullets: [
-          'Browser-local pixel editing — your photos never leave your device',
-          'Adjust RGB brightness, contrast, saturation (0%–200%) & optional captions',
-          'Works on Windows, Mac, Linux, iOS, and Android with zero sign-up',
-        ],
+        subtitle: 'Adjust brightness, contrast and saturation or add a caption to a photo.',
         features: [
           {
             icon: 'wand',

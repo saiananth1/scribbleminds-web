@@ -16,13 +16,7 @@ export default defineTool({
     en: {
       ...base.copy.en,
       marketing: {
-        subtitle:
-          'Transform plain UTF-8 .txt notes, logs, and drafts into crisp, searchable US Letter PDF documents directly in your browser—free, fast, and without desktop software or account sign-ups.',
-        trustBullets: [
-          '100% client-side conversion — your text stays in your browser tab',
-          'Selectable vector Helvetica text formatted for US Letter printing',
-          'Free on Windows, Mac, Linux, iOS, and Android with no sign-up',
-        ],
+        subtitle: 'Turn UTF-8 text files into searchable PDFs with US Letter pages.',
         features: [
           {
             icon: 'file-text',

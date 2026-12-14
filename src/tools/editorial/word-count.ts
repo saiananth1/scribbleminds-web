@@ -10,25 +10,6 @@ const editorial: Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>> = 
     },
     marketing: {
       subtitle: 'Check the length of a draft as you edit it. See which characters count toward the total and estimate how long the draft takes to read.',
-      trustBullets: [
-        'Counts update as you type or paste',
-        'Accepts .txt, .md, and other plain-text files',
-        'Processes your text on your device',
-      ],
-      example: {
-        title: 'How a blank line changes the count',
-        input: "Don't miss our well-known checklist!\n\nCheck draft limits early. Keep copy crisp.",
-        output: [
-          'Words: 12',
-          'Characters (with spaces): 80',
-          'Characters (no spaces): 68',
-          'Lines: 3',
-          'Sentences: 3',
-          'Paragraphs: 2',
-          'Estimated reading time: ~1 min (220 WPM)',
-        ].join('\n'),
-        note: '“Don’t” and “well-known” each count as one word. Ten spaces and two line breaks account for the difference between the character totals.',
-      },
       features: [
         {
           icon: 'sliders',

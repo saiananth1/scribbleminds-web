@@ -1,0 +1,42 @@
+---
+const limits = [50, 100, 200, 500, 1000];
+---
+<div data-size-presets role="group" aria-label="File size shortcuts">
+  {limits.map(kb => (
+    <button type="button" data-limit={kb * 1000} aria-pressed="false">{kb === 1000 ? '1 MB' : kb + ' KB'}</button>
+  ))}
+</div>
+<style>
+  [data-size-presets] { display: flex; flex-wrap: wrap; gap: 8px; }
+  button {
+    min-height: var(--touch);
+    padding: 8px 12px;
+    color: var(--primary-pressed);
+    background: var(--canvas);
+    border: 1px solid var(--line-strong);
+    border-radius: 0;
+    font-size: 0.875rem;
+    font-weight: 550;
+  }
+  button:hover { background: var(--hover); }
+  button[aria-pressed=true] { background: var(--active); border-color: var(--primary); }
+</style>
+<script>
+  for (const group of document.querySelectorAll<HTMLElement>('[data-size-presets]')) {
+    const form = group.closest('form')!;
+    const input = form.querySelector<HTMLInputElement>('input[name="bytes"]')!;
+    const buttons = group.querySelectorAll<HTMLButtonElement>('button[data-limit]');
+    function sync() {
+      for (const button of buttons) button.setAttribute('aria-pressed', String(input.value === button.dataset.limit));
+    }
+    for (const button of buttons) {
+      button.addEventListener('click', () => {
+        input.value = button.dataset.limit!;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    }
+    input.addEventListener('input', sync);
+    form.addEventListener('reset', () => queueMicrotask(sync));
+    sync();
+  }
+</script>

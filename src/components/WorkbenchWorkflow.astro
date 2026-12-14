@@ -1,5 +1,7 @@
 ---
+import UploadArt from './UploadArt.astro';
 import Icon from './Icon.astro';
+import ToolGlyph from './ToolGlyph.astro';
 import type { Locale } from '../i18n';
 import type { WorkbenchTool } from '../tools/types';
 
@@ -11,15 +13,54 @@ interface Props {
 
 const { tool, locale, appMode = false } = Astro.props;
 const copy = tool.copy[locale] ?? tool.copy.en;
+// A file or the source data belongs on entry. Keep transformation options,
+// credentials and output settings in the workspace. Paired inputs share a step.
+const sourceFields: Record<string, string[]> = {
+  'amount-in-words': ['amount'],
+  'conventional-commit': ['subject'],
+  'placeholder-image': ['width', 'height'],
+  'axios-generator': ['url'],
+  'curl-generator': ['url'],
+  'httpie-generator': ['url'],
+  'fetch-generator': ['url'],
+  'date-difference': ['start', 'end'],
+  'working-days': ['start', 'end'],
+  'contrast-checker': ['foreground', 'background'],
+  'aspect-ratio': ['width', 'height'],
+  'ip-range-to-cidr': ['start', 'end'],
+  'duration-calculator': ['start', 'end'],
+  'ssh-key-generator': [],
+};
+const file = tool.fields.find(f => f.kind === 'file' && !f.importToText);
+const textareas = tool.fields.filter(f => f.kind === 'textarea');
+const scalar = tool.fields.find(f => ['number', 'date', 'color', 'text'].includes(f.kind)) ?? tool.fields[0];
+const sourceIds = sourceFields[tool.slug] ?? (
+  file?.kind === 'file' && (!file.optional || !textareas.length) ? [] : textareas.length ? textareas.map(f => f.id) : scalar ? [scalar.id] : []
+);
+const heroMode = file && !sourceIds.length ? 'file' : sourceIds.length ? 'text' : 'launch';
+const initialStage = appMode ? 'workspace' : 'landing';
 const config = {
   slug: tool.slug,
   suite: tool.suite,
   action: copy.action,
   liveRun: tool.liveRun !== false,
+  heroMode,
 };
 ---
-<section class="wb-shell" aria-label={copy.title}>
-  <form class="wb-form" data-workbench-tool={JSON.stringify(config)} novalidate>
+<section
+  class="wb-shell tool-hero-shell"
+  aria-label={copy.title}
+  data-wb-hero={heroMode}
+  data-wb-stage={initialStage}
+>
+  <form
+    class="wb-form"
+    data-workbench-tool={JSON.stringify(config)}
+    data-wb-stage={initialStage}
+    data-wb-app={appMode ? 'true' : undefined}
+    novalidate
+  >
+    <h2 class="sr-heading" tabindex="-1" data-wb-title>{copy.title}</h2>
     <noscript><p class="noscript-note">Enable JavaScript in your browser to run this tool locally.</p></noscript>
 
     <div class="wb-grid">
@@ -27,21 +68,34 @@ const config = {
         <div class="wb-panel-bar">
           <h2><Icon name="pen" size={20} />Input</h2>
           <div class="wb-bar-actions">
-            <button type="button" class="button secondary wb-btn-sm" data-wb-sample>Try sample</button>
             <button type="button" class="button secondary wb-btn-sm" data-wb-clear>Clear</button>
           </div>
         </div>
+
+        {heroMode === 'file' && (
+          <div class="hero-drop-icon wb-hero-only" aria-hidden="true">
+            <UploadArt kind={tool.category} accept={file?.kind === 'file' ? file.accept : undefined} />
+          </div>
+        )}
+        {heroMode === 'launch' && (
+          <div class="wb-launch-hero wb-hero-only">
+            <ToolGlyph slug={tool.slug} size={48} className="wb-launch-glyph" />
+            <p class="wb-hero-prompt">{copy.description}</p>
+          </div>
+        )}
 
         <div class="wb-fields">
           {tool.fields.map((field) => {
             const fieldMeta = copy.fields?.[field.id];
             const label = fieldMeta?.label ?? field.id;
             const id = `wb-${tool.slug}-${field.id}`;
+            const isPrimary = field.kind === 'file' || sourceIds.includes(field.id);
+            const stageRole = isPrimary ? { 'data-wb-primary': '' } : { 'data-wb-secondary': '' };
 
             if (field.kind === 'file') {
               if (field.importToText) {
                 return (
-                  <div class="wb-field wb-import-row">
+                  <div class="wb-field wb-import-row" {...stageRole}>
                     <label class="button secondary wb-import-label" for={id}>
                       <Icon name="upload" size={16} />
                       <span>{label}</span>
@@ -58,11 +112,11 @@ const config = {
               }
               const dropHint = field.multiple ? 'Or drop files here' : 'Or drop a file here';
               return (
-                <div class="wb-field">
+                <div class="wb-field" {...stageRole}>
                   <label for={id}>{label}</label>
                   <div class="wb-drop" data-wb-drop>
-                    <label class="button secondary wb-import-label" for={id}>
-                      <Icon name="upload" size={18} />
+                    <label class="button secondary wb-import-label wb-drop-choose" for={id}>
+                      <Icon name="upload" size={22} />
                       {field.multiple ? 'Choose files' : 'Choose file'}
                     </label>
                     <input
@@ -84,7 +138,7 @@ const config = {
 
             if (field.kind === 'textarea') {
               return (
-                <div class="wb-field">
+                <div class="wb-field" {...stageRole}>
                   <label for={id}>{label}</label>
                   <textarea
                     id={id}
@@ -101,7 +155,7 @@ const config = {
 
             if (field.kind === 'checkbox') {
               return (
-                <div class="wb-field">
+                <div class="wb-field" {...stageRole}>
                   <label class="wb-check" for={id}>
                     <input id={id} name={field.id} type="checkbox" checked={field.initial} data-wb-field />
                     <span>{label}</span>
@@ -112,7 +166,7 @@ const config = {
 
             if (field.kind === 'select') {
               return (
-                <div class="wb-field">
+                <div class="wb-field" {...stageRole}>
                   <label for={id}>{label}</label>
                   <select id={id} name={field.id} class="wb-control" data-wb-field>
                     {field.values.map((val) => (
@@ -127,7 +181,7 @@ const config = {
 
             if (field.kind === 'number') {
               return (
-                <div class="wb-field">
+                <div class="wb-field" {...stageRole}>
                   <label for={id}>{label}</label>
                   <input
                     id={id}
@@ -147,7 +201,7 @@ const config = {
 
             if (field.kind === 'password') {
               return (
-                <div class="wb-field">
+                <div class="wb-field" {...stageRole}>
                   <label for={id}>{label}</label>
                   <input
                     id={id}
@@ -165,7 +219,7 @@ const config = {
 
             if (field.kind === 'color') {
               return (
-                <div class="wb-field">
+                <div class="wb-field" {...stageRole}>
                   <label for={id}>{label}</label>
                   <input
                     id={id}
@@ -181,13 +235,13 @@ const config = {
 
             if (field.kind === 'date') {
               return (
-                <div class="wb-field">
+                <div class="wb-field" {...stageRole}>
                   <label for={id}>{label}</label>
                   <input
                     id={id}
                     name={field.id}
                     type="date"
-                    value={field.initial ?? '2026-01-01'}
+                    value={field.initial ?? ''}
                     class="wb-control"
                     data-wb-field
                   />
@@ -196,7 +250,7 @@ const config = {
             }
 
             return (
-              <div class="wb-field">
+              <div class="wb-field" {...stageRole}>
                 <label for={id}>{label}</label>
                   <input
                     id={id}
@@ -217,7 +271,9 @@ const config = {
         <p class="wb-error" data-wb-error role="alert" hidden></p>
 
         <div class="wb-submit-row">
-          <button type="submit" class="button wb-run-btn" data-wb-run>{copy.action}<Icon name="arrow" size={18} /></button>
+          <button type="submit" class="button wb-run-btn" data-wb-run>
+            <span class="wb-hero-only">{heroMode === 'launch' ? 'Open tool' : copy.action}</span>
+            <span class="wb-workspace-label">{copy.action}</span><Icon name="arrow" size={18} /></button>
           <span class="wb-status" data-wb-status aria-live="polite">Ready · 100% local</span>
         </div>
       </section>
@@ -229,7 +285,7 @@ const config = {
         </div>
         <p class="wb-meta" data-wb-meta hidden></p>
         <div class="wb-output-stage" data-wb-output>
-          <p class="wb-placeholder">Your results will appear here. Select “Try sample” to see an example.</p>
+          <p class="wb-placeholder">Your results will appear here.</p>
         </div>
       </section>
     </div>
@@ -259,11 +315,168 @@ const config = {
 
 <style>
   .wb-shell { min-inline-size: 0; overflow-wrap: anywhere; }
-  :global(body.app-shell) .wb-shell {
-    max-inline-size: calc(var(--workspace) + 2 * var(--gutter));
-    margin-inline: auto;
-    padding: var(--gutter);
+  .wb-shell[data-wb-stage='workspace']:not([data-wb-stage='app-empty']) {
+    background: var(--canvas-soft);
+    border-block-end: 1px solid var(--line);
+    min-block-size: calc(100dvh - 64px);
+    padding: var(--gutter) var(--gutter) 40px;
   }
+  :global(body.tool-workspace-active) .wb-shell[data-wb-stage='workspace'] .wb-form {
+    max-inline-size: var(--workspace);
+    margin-inline: auto;
+  }
+  .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty']) .wb-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty']) .wb-output-panel,
+  .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty']) .wb-panel-bar,
+  .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty']) [data-wb-secondary],
+  .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty']) .wb-status,
+  .wb-shell:not([data-wb-stage='workspace']) .wb-workspace-label,
+  .wb-shell[data-wb-stage='workspace'] .wb-hero-only {
+    display: none;
+  }
+  .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty']) .wb-input-panel {
+    position: relative;
+    isolation: isolate;
+    min-block-size: 260px;
+    padding: 36px 16px;
+    background-color: #f5f8ff;
+    border: 1.5px dashed #7898e4;
+    border-radius: 0;
+    gap: 16px;
+  }
+  .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty'])[data-wb-hero='text'] .wb-input-panel {
+    background-color: #f5f8ff;
+    border: 1.5px dashed #7898e4;
+    padding: 28px 16px;
+    border-radius: 0;
+    align-content: center;
+  }
+  @media (min-width: 768px) {
+    .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty']) .wb-input-panel {
+      min-block-size: 320px;
+      padding: 48px 24px;
+    }
+    .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty'])[data-wb-hero='text'] .wb-input-panel {
+      padding: 36px 28px;
+    }
+  }
+  /* Align optional file import with the text label, leaving the full row for the paste area. */
+  @media (min-width: 48rem) {
+    .wb-fields:has(> .wb-import-row:first-child + .wb-field:last-child > textarea) {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      row-gap: 8px;
+    }
+    .wb-fields:has(> .wb-import-row:first-child + .wb-field:last-child > textarea) .wb-import-row {
+      grid-area: 1 / 2;
+    }
+    .wb-import-row:first-child + .wb-field:last-child:has(> textarea) { display: contents; }
+    .wb-import-row:first-child + .wb-field:last-child > textarea { grid-column: 1 / -1; }
+  }
+  .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty']) .wb-input-panel.is-dragging {
+    background-color: var(--primary-tint);
+    border-color: var(--primary);
+    border-style: solid;
+    box-shadow: inset 0 0 0 2px var(--primary);
+  }
+  .wb-shell[data-wb-stage='app-empty'] .wb-input-panel {
+    min-block-size: clamp(15rem, 52svh, 32rem);
+    align-content: center;
+  }
+  .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty'])[data-wb-hero='file'] .wb-input-panel,
+  .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty'])[data-wb-hero='launch'] .wb-input-panel {
+    justify-items: center;
+    align-content: center;
+    text-align: center;
+  }
+  .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty'])[data-wb-hero='file'] .wb-drop {
+    border: 0;
+    background: transparent;
+    padding: 0;
+  }
+  .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty'])[data-wb-hero='file'] [data-wb-primary] > label:not(.button) {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty'])[data-wb-hero='file'] .wb-drop-choose {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--canvas);
+    min-block-size: 52px;
+    min-inline-size: min(13rem, 100%);
+    padding: 12px 24px;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    transition: none;
+  }
+  .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty'])[data-wb-hero='file'] .wb-drop-choose:hover {
+    background: var(--primary-pressed);
+    border-color: var(--primary-pressed);
+  }
+  .wb-shell[data-wb-stage='workspace'] .wb-drop-choose {
+    transition: none;
+  }
+  .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty'])[data-wb-hero='file'] .wb-run-btn {
+    display: none;
+  }
+  .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty'])[data-wb-hero='file'] .wb-submit-row,
+  .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty'])[data-wb-hero='launch'] .wb-submit-row {
+    justify-content: center;
+  }
+  .wb-shell[data-wb-stage='landing'][data-wb-hero='launch'] .wb-hero-prompt { display: none; }
+  .wb-shell[data-wb-stage='landing'][data-wb-hero='launch'] .wb-run-btn {
+    min-block-size: 52px;
+    min-inline-size: min(13rem, 100%);
+    font-size: 1.0625rem;
+    font-weight: 600;
+  }
+  @media (min-width: 768px) {
+    .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty']):is([data-wb-hero='file'], [data-wb-hero='launch']) :is(.wb-drop-choose, .wb-run-btn) {
+      min-block-size: 56px;
+      padding-inline: 32px;
+    }
+  }
+  .wb-launch-hero {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    max-inline-size: 46ch;
+  }
+  .wb-hero-prompt {
+    margin: 0;
+    color: var(--ink);
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  :global(body.tool-workspace-active) .wb-shell[data-wb-stage='app-empty'] {
+    padding: var(--gutter);
+    background: var(--canvas);
+  }
+  .wb-shell[data-wb-stage='workspace'] .wb-panel {
+    border-radius: 12px;
+    border-color: var(--line);
+  }
+  .wb-panel .wb-panel-bar { border-radius: 12px 12px 0 0; }
+  .wb-panel .wb-panel-bar h2 { font-weight: 620; }
+  .wb-shell[data-wb-stage='workspace'] .wb-panel .wb-textarea {
+    border-radius: 8px;
+    padding: 16px;
+    border-color: #94a3bb;
+  }
+  .wb-shell .wb-panel .wb-textarea:is(:focus, :hover) { border-color: var(--primary); }
+  .wb-shell[data-wb-stage='workspace'] .wb-panel .button:not(.wb-drop-choose) { border-radius: 8px; }
+  .wb-shell[data-wb-stage='landing'] :is(.wb-run-btn, .wb-drop-choose) { border-radius: 0; }
+  .wb-panel .button.secondary:not(.wb-drop-choose) { border-color: var(--line-strong); }
+  .wb-panel .wb-field > label:not(.button, .wb-check) { font-weight: 600; font-size: .9375rem; }
+  .wb-panel .wb-field.wb-import-row .wb-import-label { background: transparent; border-color: transparent; }
+  .wb-panel .wb-field.wb-import-row .wb-import-label:hover { background: var(--hover); }
   .wb-form, .wb-grid, .wb-panel, .wb-fields, .wb-field, .wb-output-stage {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -390,8 +603,7 @@ const config = {
     text-align: center;
   }
   @media (min-width: 900px) {
-    .wb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
-    .wb-output-panel { border-inline-start: 0; }
+    .wb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
     .wb-output-panel:has(:global(.wb-placeholder)) { grid-template-rows: auto 1fr; }
   }
   @media (max-width: 479px) {

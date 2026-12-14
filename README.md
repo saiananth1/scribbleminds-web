@@ -27,6 +27,19 @@ npm run test:e2e
 
 Most public pages are pre-rendered into `dist/client`. The Node entry point is `dist/server/entry.mjs`. Office workspaces use request-time rendering so the browser receives the cross-origin isolation headers required by the conversion engine. The test suite defaults to one worker to exercise the shared Office job limits and keep browser memory bounded. Set `SHARING_ORIGIN` at build time to emit absolute canonical and social URLs.
 
+### Verify tool entry
+
+Public pages collect source input. Typing or pasting must leave the visitor on the landing screen until they submit. Selecting a file, submitting a field, or choosing a sample opens the app view in the same tab. Tools that need a live device or have no source input use an explicit launch button. Keep settings, previews, processing, upload consent and downloads in the app. Reset clears the work and leaves the app open.
+
+After building, start a local test instance with `NODE_ENV=test HOST=127.0.0.1 PORT=4361 npm start`. In another terminal, run both catalog checks.
+
+```sh
+REPORT=/tmp/entry-desktop.json npm run check:entry
+REPORT=/tmp/entry-mobile.json npm run check:entry -- --mobile
+```
+
+The audit reads the homepage catalog, including server-rendered tools. It checks the public controls, transition, Reset, and direct app route in Chromium or emulated mobile WebKit. It flags page errors, external requests and non-GET requests during entry. Set `E2E_BASE_URL` for another loopback port or `ONLY=word-count,pdf-viewer` for a focused rerun. Use processor-specific tests for output correctness.
+
 ## Publish a tool
 
 Add a directory under `src/tools/definitions/<slug>/` with a default-exported `definition.ts` using `defineTool`. Use a unique slug that equals the folder name and choose the `pdf` or `image` category. The catalog and route discover definitions automatically. Commit a definition when its workflow is ready to publish. Routes look like `/image-tools/png-to-jpg/` and `/pdf-tools/<slug>/`.

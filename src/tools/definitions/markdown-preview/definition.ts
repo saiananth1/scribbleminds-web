@@ -12,7 +12,7 @@ export default defineTool({
       processingNote: 'The preview updates in this tab as you type.',
       limitations: [],
       instructions: [
-        'Replace the sample text with your Markdown.',
+        'Paste or type your Markdown.',
         'Check the Preview pane for heading levels, list spacing and links.',
         'Choose Download HTML for the rendered document or Download Markdown for the source.',
       ],

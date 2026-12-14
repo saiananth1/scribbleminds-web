@@ -6,7 +6,6 @@ export function resolveToolMarketing(tool: ToolDefinition, locale: Locale = 'en'
   if (copy.marketing) return copy.marketing;
 
   return {
-    trustBullets: [copy.processingNote],
     features: [],
     limitations: copy.limitations,
     howToHeading: `How to use ${copy.title}`,

@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -7,8 +8,8 @@ import { PDFDocument, StandardFonts } from 'pdf-lib';
 // filled copy produced by applying the workspace's setText/check/select calls and
 // a plain pdf.save() to <stem>-filled.pdf. Byte counts and read-back values below
 // are the probe's measured results (.scratch/fill-pdf-form-probe/probe.mjs).
-const exampleInput = fileURLToPath(new URL('../public/examples/fill-pdf-form/minimal-form.pdf', import.meta.url));
-const exampleOutput = fileURLToPath(new URL('../public/examples/fill-pdf-form/minimal-form-filled.pdf', import.meta.url));
+const exampleInput = fileURLToPath(new URL('./fixtures/examples/fill-pdf-form/minimal-form.pdf', import.meta.url));
+const exampleOutput = fileURLToPath(new URL('./fixtures/examples/fill-pdf-form/minimal-form-filled.pdf', import.meta.url));
 const TYPED = 'Maya Patel';
 const INPUT_BYTES = 5769;
 const OUTPUT_BYTES = 6556;
@@ -26,7 +27,7 @@ async function downloadFilled(page: Page) {
   return { filename: download.suggestedFilename(), bytes: await readFile((await download.path())!) };
 }
 
-test('fill-pdf-form landing shows the worked example, field types, requirements and verbatim failures at 320px, with aligned FAQs', async ({ page }) => {
+test('fill-pdf-form landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   const uploads: string[] = [];
   page.on('request', (request) => {
     if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
@@ -34,26 +35,15 @@ test('fill-pdf-form landing shows the worked example, field types, requirements 
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/pdf-tools/fill-pdf-form/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/fill-pdf-form\/$/);
   await expect(page.getByRole('heading', { name: 'Fill PDF Form', level: 1 })).toBeVisible();
 
-  for (const id of ['worked-example', 'field-types', 'fill-steps', 'file-requirements', 'keep-editable', 'if-it-fails']) {
+  for (const id of ['field-types', 'fill-steps', 'file-requirements', 'keep-editable', 'if-it-fails']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.locator(`.tool-section-links a[href="#${id}"]`)).toBeVisible();
   }
   await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Worked example: same field name, typed value and byte counts as the probe.
-  const example = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(example).toContainText('fullname');
-  await expect(example).toContainText(TYPED);
-  await expect(example).toContainText('minimal-form.pdf');
-  await expect(example).toContainText('5,769 bytes');
-  await expect(example).toContainText('minimal-form-filled.pdf');
-  await expect(example).toContainText('6,556 bytes');
-  await expect(page.locator('a[href="/examples/fill-pdf-form/minimal-form.pdf"]')).toBeVisible();
-  await expect(page.locator('a[href="/examples/fill-pdf-form/minimal-form-filled.pdf"]')).toBeVisible();
 
   // Published files really are the probe input/output: blank in, values read back out, fields kept.
   const publishedInput = await readFile(exampleInput);
@@ -81,16 +71,16 @@ test('fill-pdf-form landing shows the worked example, field types, requirements 
   await expect(types).toContainText('Checkboxes');
   await expect(types).toContainText('Single-choice dropdowns');
   await expect(types).toContainText('Radio groups');
-  await expect(types).toContainText('multi-select dropdowns');
-  await expect(types).toContainText('200 supported fields');
-  await expect(types).toContainText('PDF field: applicant_name');
+  await expect(types).toContainText('single-choice');
+  await expect(types).toContainText('radio fields');
+  await expect(types).toContainText('AcroForm');
   const requirements = page.locator('section[aria-labelledby="file-requirements"]');
   await expect(requirements).toContainText('10 MB');
   await expect(requirements).toContainText('30 pages');
   await expect(requirements).toContainText('standard Latin PDF font');
   await expect(requirements).toContainText('can invalidate');
   await expect(page.locator('section[aria-labelledby="keep-editable"]')).toContainText('not flattened');
-  await expect(page.locator('section[aria-labelledby="keep-editable"]')).toContainText('still contained all 4 fields');
+  await expect(page.locator('section[aria-labelledby="keep-editable"]')).toContainText('keeps the form fields editable');
 
   // Steps quote the real controls; failures quote the workspace messages verbatim.
   const steps = page.locator('.fp-steps');
@@ -123,7 +113,7 @@ test('fill-pdf-form landing shows the worked example, field types, requirements 
   expect(uploads).toEqual([]);
 });
 
-test('fill-pdf-form worked example replays through the real controls and reads back in pdf-lib', async ({ page }) => {
+test('fill-pdf-form test fixture runs through the real controls and reads back in pdf-lib', async ({ page }) => {
   test.setTimeout(90_000);
   const uploads: string[] = [];
   page.on('request', (request) => {
@@ -181,8 +171,7 @@ test('fill-pdf-form landing reflows at tablet and desktop widths without horizon
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/fill-pdf-form/');
-    await expect(page.locator('.fp-table')).toBeVisible();
-    await expect(page.locator('section[aria-labelledby="worked-example"]')).toContainText(TYPED);
+    await expectPublicGuide(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

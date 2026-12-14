@@ -668,7 +668,7 @@ export async function processImagesExtras(
     if (!file) throw new Error('Choose a screenshot or image first.');
     const bitmap = await createImageBitmap(file);
     try {
-      const title = String(values.title || 'Scribbleminds');
+      const title = String(values.title || '');
       const pad = 28;
       const barH = slug === 'laptop-mockup' ? 18 : 44;
       const extraW = slug === 'laptop-mockup' ? 64 : pad * 2;

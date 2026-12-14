@@ -1,12 +1,15 @@
 ---
 import '../../styles/interactive.css';
+import StudioHeroShell from './StudioHeroShell.astro';
 import type { Locale } from '../../i18n';
 import type { CustomTool } from '../../tools/types';
 
 interface Props { tool: CustomTool; locale: Locale }
-const { tool } = Astro.props;
+const { tool, locale } = Astro.props;
 const slug = tool.slug;
 ---
+<StudioHeroShell {tool} {locale}>
+  <label slot="input">Request URL<input type="url" data-entry-for="url" placeholder="Enter a request URL" /></label>
 <section class="studio" id={`studio-${slug}`} aria-label={tool.copy.en.title}>
   <div class="studio-bar">
     <span class="studio-status" data-status role="status">If the API blocks browser requests (CORS), use Copy as cURL to run the request in a terminal.</span>
@@ -17,12 +20,12 @@ const slug = tool.slug;
         <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option>
       </select>
     </label>
-    <label class="studio-grow">URL <input type="url" data-url value="https://example.com/" /></label>
+    <label class="studio-grow">URL <input type="url" data-url placeholder="Enter a request URL" /></label>
     <button type="button" class="button primary" data-action="send">Send Request</button>
   </div>
   <div class="studio-grid">
-    <label>Headers (one per line, “Name: value”) <textarea data-headers rows="4" placeholder="Accept: application/json"></textarea></label>
-    <label>Body (POST, PUT or PATCH) <textarea data-body rows="4" placeholder='{"hello":"world"}'></textarea></label>
+    <label>Headers (one per line, “Name: value”) <textarea data-headers rows="4" placeholder="Enter request headers"></textarea></label>
+    <label>Body (POST, PUT or PATCH) <textarea data-body rows="4" placeholder="Enter a request body"></textarea></label>
   </div>
   <div class="studio-actions">
     <button type="button" class="button secondary" data-action="curl">Copy as cURL</button>
@@ -30,7 +33,8 @@ const slug = tool.slug;
   </div>
   <pre data-output class="studio-output" aria-live="polite">The response will appear here.</pre>
 </section>
-<slot name="after-hero" />
+<slot name="after-hero" slot="after-hero" />
+</StudioHeroShell>
 
 <script define:vars={{ slug }}>
   const root = document.getElementById(`studio-${slug}`);
@@ -42,6 +46,11 @@ const slug = tool.slug;
     const outEl = root.querySelector('[data-output]');
     const metaEl = root.querySelector('[data-meta]');
     const statusEl = root.querySelector('[data-status]');
+    root.addEventListener('studio-reset', () => {
+      methodEl.selectedIndex = 0;
+      for (const el of [urlEl, headersEl, bodyEl]) el.value = '';
+      metaEl.textContent = statusEl.textContent = outEl.textContent = '';
+    });
     const parseHeaders = () => {
       const headers = {};
       for (const line of (headersEl?.value || '').split(/\r?\n/)) {

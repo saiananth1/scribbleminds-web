@@ -11,117 +11,9 @@ interface Props {
 
 const { marketing, locale } = Astro.props;
 const webpHref = localizedPath('/image-tools/gif-to-webp/', locale);
-const exampleGif = '/examples/gif-to-png/three-frame.gif';
-const examplePng = '/examples/gif-to-png/three-frame.png';
 ---
 
-<ToolLandingGuide
-  {marketing}
-  sections={[
-    { id: 'which-frame', label: 'Which frame' },
-    { id: 'convert-steps', label: 'Steps' },
-    { id: 'file-requirements', label: 'File requirements' },
-    { id: 'keep-animation', label: 'Keep animation' },
-    { id: 'if-it-fails', label: 'If it fails' },
-  ]}
->
-  <section class="gt-section" aria-labelledby="which-frame">
-    <h2 id="which-frame" tabindex="-1">Frame 1 becomes the PNG. The rest stays in the GIF.</h2>
-    <p class="gt-lede">
-      There is no frame picker and no “best frame” setting in this tool. It rebuilds the animation as it displays,
-      then saves the <strong>first displayed frame</strong> as a still PNG. Frame timing, the loop count and every
-      later frame are dropped.
-    </p>
-
-    <figure class="gt-strip-figure">
-      <div class="gt-strip-layout">
-        <div class="gt-strip" aria-label="The three frames of the example GIF, shown as stills in playback order">
-          <div class="gt-frame gt-frame-first">
-            <span class="gt-frame-tag">Frame 1 → PNG</span>
-            <span class="gt-frame-image">
-              <img
-                src="/examples/gif-to-png/frame-1.png"
-                width="240"
-                height="120"
-                loading="lazy"
-                decoding="async"
-                alt="Frame 1 of the example GIF: a red ring at the left, above a grey bar, with everything else transparent"
-              />
-            </span>
-            <span class="gt-frame-label">Red ring, left</span>
-          </div>
-          <div class="gt-frame">
-            <span class="gt-frame-tag gt-frame-tag-muted">Frame 2</span>
-            <span class="gt-frame-image">
-              <img
-                src="/examples/gif-to-png/frame-2.png"
-                width="240"
-                height="120"
-                loading="lazy"
-                decoding="async"
-                alt="Frame 2 of the example GIF: a green ring in the middle, above the same grey bar, with everything else transparent"
-              />
-            </span>
-            <span class="gt-frame-label">Green ring, centre</span>
-          </div>
-          <div class="gt-frame">
-            <span class="gt-frame-tag gt-frame-tag-muted">Frame 3</span>
-            <span class="gt-frame-image">
-              <img
-                src="/examples/gif-to-png/frame-3.png"
-                width="240"
-                height="120"
-                loading="lazy"
-                decoding="async"
-                alt="Frame 3 of the example GIF: a blue ring at the right, above the same grey bar, with everything else transparent"
-              />
-            </span>
-            <span class="gt-frame-label">Blue ring, right</span>
-          </div>
-        </div>
-
-        <span class="gt-arrow" aria-hidden="true">→</span>
-
-        <div class="gt-output">
-          <span class="gt-frame-tag">Downloaded PNG</span>
-          <span class="gt-frame-image">
-            <img
-              src={examplePng}
-              width="240"
-              height="120"
-              loading="lazy"
-              decoding="async"
-              alt="The PNG the tool downloaded from the example GIF: the red ring at the left on transparency, identical to frame 1"
-            />
-          </span>
-          <span class="gt-frame-label"><code>three-frame.png</code> — 240 × 120 px</span>
-        </div>
-      </div>
-      <figcaption>
-        The example GIF laid out as three stills — nothing autoplays here. The checkerboard behind each frame shows
-        where the GIF is transparent. Only frame 1, the red ring at the left, appears in the downloaded PNG beside
-        the strip.
-      </figcaption>
-    </figure>
-
-    <ul class="gt-facts">
-      <li>
-        <strong>Source:</strong> <code>three-frame.gif</code> — 240 × 120 px, 3 frames at 500 ms each, looping,
-        transparent background. <a href={exampleGif} download>Download the example GIF</a> and drop it into the tool
-        above to replay this.
-      </li>
-      <li>
-        <strong>Result:</strong> a 240 × 120 px PNG (321 bytes for this flat-colour example) with the red ring
-        opaque and the corners transparent — the green and blue rings are not in it.
-      </li>
-      <li>
-        <strong>Colour and edges:</strong> a GIF holds at most 256 colours and pixels that are fully transparent or
-        fully opaque. The PNG keeps exactly that: transparent stays transparent, edges stay hard-edged, and colours
-        the GIF already discarded are not restored.
-      </li>
-    </ul>
-    <a class="back-to-tool" href="#tool-start">Back to tool</a>
-  </section>
+<ToolLandingGuide {marketing}>
 
   <section class="gt-section" aria-labelledby="convert-steps">
     <h2 id="convert-steps" tabindex="-1">Convert a GIF to PNG</h2>
@@ -135,19 +27,11 @@ const examplePng = '/examples/gif-to-png/three-frame.png';
       </li>
       <li>
         <h3>Leave the size blank, or set one side</h3>
-        <p>
-          <strong>Width (px)</strong> and <strong>Height (px)</strong> blank keeps the original display size. Set
-          only the width of the example above to 120 and the download comes out 120 × 60 px — the other side follows
-          the proportions. There is no quality field: PNG export here is lossless, so there is nothing to tune.
-        </p>
+        <p>Leave the dimensions empty for the original display size or set one side to scale the other proportionally. PNG uses lossless compression, so there is no quality slider.</p>
       </li>
       <li>
         <h3>Convert GIF to PNG, then download</h3>
-        <p>
-          Select <strong>Convert GIF to PNG</strong> and download the result shown as
-          <strong>Download image</strong> <code>name.png</code>. For an animated file, that download is the first
-          frame only — see the strip above before relying on it.
-        </p>
+        <p>Select <strong>Convert GIF to PNG</strong>. Check that the opening frame contains what you want, then download the still image.</p>
       </li>
     </ol>
   </section>
@@ -237,69 +121,11 @@ const examplePng = '/examples/gif-to-png/three-frame.png';
   }
   .gt-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
   .gt-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .gt-lede { max-inline-size: 72ch; margin: 0; }
   .gt-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
   .gt-section a:hover, .gt-section a:focus-visible { text-decoration-thickness: 2px; }
   .gt-section code { font-size: 0.92em; overflow-wrap: anywhere; }
 
   /* --- filmstrip --- */
-  .gt-strip-figure { display: grid; gap: 12px; min-inline-size: 0; margin: 0; }
-  .gt-strip-figure figcaption { max-inline-size: 72ch; font-size: 0.9375rem; color: var(--text-muted, #666); }
-  .gt-strip-layout {
-    display: grid;
-    gap: 16px;
-    align-items: center;
-    min-inline-size: 0;
-    padding: clamp(16px, 3vw, 28px);
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-  }
-  .gt-strip {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
-    min-inline-size: 0;
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  .gt-frame, .gt-output { display: grid; gap: 8px; min-inline-size: 0; align-content: start; }
-  .gt-frame-tag {
-    justify-self: start;
-    padding: 2px 8px;
-    background: var(--primary, #2251ff);
-    color: var(--on-primary, #fff);
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    line-height: 1.35;
-    text-transform: uppercase;
-  }
-  .gt-frame-tag-muted { background: transparent; color: var(--primary-tint, #d9e8fc); border: 1px solid var(--primary-tint, #d9e8fc); }
-  .gt-frame-image {
-    display: block;
-    border: 1px solid var(--hairline-strong, #d0d0d0);
-    background-color: var(--canvas, #fff);
-    background-image: conic-gradient(var(--hairline, #e6e6e6) 25%, transparent 0 50%, var(--hairline, #e6e6e6) 0 75%, transparent 0);
-    background-size: 16px 16px;
-  }
-  .gt-frame-first .gt-frame-image { border: 2px solid var(--primary, #2251ff); }
-  .gt-frame-image img { display: block; inline-size: 100%; block-size: auto; }
-  .gt-frame-label { font-size: 0.8125rem; line-height: 1.4; color: var(--on-dark, #fff); overflow-wrap: anywhere; }
-  .gt-frame-label code { color: inherit; }
-  .gt-arrow {
-    justify-self: center;
-    font-size: 1.5rem;
-    font-weight: 500;
-    line-height: 1;
-    color: var(--primary-tint, #d9e8fc);
-    rotate: 90deg;
-  }
-  .gt-output { padding: 12px; border: 1px solid var(--primary-tint, #d9e8fc); background: var(--hover-gray, #f1f3fd); color: var(--text, #333); }
-  .gt-output .gt-frame-label { color: var(--text, #333); }
-
-  .gt-facts { display: grid; gap: 10px; margin: 0; padding-inline-start: 1.25rem; max-inline-size: 74ch; }
-  .gt-facts li::marker { color: var(--primary-pressed, #1c44dc); }
 
   /* --- steps --- */
   .gt-steps {
@@ -374,10 +200,6 @@ const examplePng = '/examples/gif-to-png/three-frame.png';
   @media (min-width: 768px) {
     .gt-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .gt-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (min-width: 1024px) {
-    .gt-strip-layout { grid-template-columns: minmax(0, 1fr) 2.5rem minmax(240px, 320px); }
-    .gt-arrow { rotate: 0deg; }
   }
   @media (prefers-reduced-motion: reduce) {
     .gt-section * { transition: none; }

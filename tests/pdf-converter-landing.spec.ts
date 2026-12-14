@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -8,10 +9,10 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // text/CSV processors (pdf-lib) from the published sources. Sizes and page geometry below are the
 // published files' exact values; the TXT replay asserts the same pages/text through the live tool
 // (not byte-for-byte, since PDF timestamps differ between runs).
-const exampleTxt = fileURLToPath(new URL('../public/examples/pdf-converter/notes.txt', import.meta.url));
-const exampleTxtPdf = fileURLToPath(new URL('../public/examples/pdf-converter/notes.pdf', import.meta.url));
-const exampleCsv = fileURLToPath(new URL('../public/examples/pdf-converter/ledger.csv', import.meta.url));
-const exampleCsvPdf = fileURLToPath(new URL('../public/examples/pdf-converter/ledger.pdf', import.meta.url));
+const exampleTxt = fileURLToPath(new URL('./fixtures/examples/pdf-converter/notes.txt', import.meta.url));
+const exampleTxtPdf = fileURLToPath(new URL('./fixtures/examples/pdf-converter/notes.pdf', import.meta.url));
+const exampleCsv = fileURLToPath(new URL('./fixtures/examples/pdf-converter/ledger.csv', import.meta.url));
+const exampleCsvPdf = fileURLToPath(new URL('./fixtures/examples/pdf-converter/ledger.pdf', import.meta.url));
 
 const txtText =
   'PDF Converter check\nThis note travelled from TXT to PDF.\nThe words stay selectable; the page is US Letter.';
@@ -63,19 +64,19 @@ async function downloadConverted(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('pdf-converter landing shows the routing table, worked example, unavailable paths and limits, with aligned FAQs and 320px layout', async ({ page }) => {
+test('pdf-converter landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   const uploads = trackUploads(page);
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/pdf-tools/pdf-converter/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/pdf-converter\/$/);
   await expect(page.getByRole('heading', { name: 'PDF Converter', level: 1 })).toBeVisible();
 
-  // Section shell: jump nav, focusable headings, back-to-tool link.
-  for (const id of ['route-by-type', 'worked-example', 'page-choices', 'not-in-this-hub', 'limits-errors', 'convert-steps']) {
+  // Section shell: focusable headings, back-to-tool link.
+  for (const id of ['route-by-type', 'page-choices', 'not-in-this-hub', 'limits-errors', 'convert-steps']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.locator(`.tool-section-links a[href="#${id}"]`)).toBeVisible();
   }
   await expect(page.locator('.tool-guide-return')).toBeVisible();
 
@@ -89,20 +90,6 @@ test('pdf-converter landing shows the routing table, worked example, unavailable
   await expect(routing).toContainText('612 × 792 pt');
   await expect(routing).toContainText('BMP, WebP, AVIF, GIF, TIFF, HEIC/HEIF, SVG, PSD, CR2, DNG');
   await expect(page.locator('section[aria-labelledby="route-by-type"]')).toContainText('document.pdf');
-
-  // Worked example: exact sources, published outputs, download links.
-  const example = page.locator('.pc-example-grid');
-  await expect(example).toContainText('notes.txt');
-  await expect(example).toContainText('This note travelled from TXT to PDF.');
-  await expect(example).toContainText('notes.pdf');
-  await expect(example).toContainText('1,006 bytes');
-  await expect(example).toContainText('ledger.csv');
-  await expect(example).toContainText('Notebooks,12,4.50,Packed');
-  await expect(example).toContainText('ledger.pdf');
-  await expect(example).toContainText('1,401 bytes');
-  for (const asset of ['notes.txt', 'notes.pdf', 'ledger.csv', 'ledger.pdf']) {
-    await expect(page.locator(`a[href="/examples/pdf-converter/${asset}"]`)).toBeVisible();
-  }
 
   // The published files really are the sources and the PDFs the processors produce from them.
   expect(await readFile(exampleTxt, 'utf8')).toBe(txtText);
@@ -171,7 +158,7 @@ test('pdf-converter landing shows the routing table, worked example, unavailable
   expect(uploads).toEqual([]);
 });
 
-test('pdf-converter worked example replays through the real controls: TXT becomes a selectable Letter PDF locally, then verbatim refusals', async ({ page }) => {
+test('pdf-converter test fixture runs through the real controls: TXT becomes a selectable Letter PDF locally, then verbatim refusals', async ({ page }) => {
   test.setTimeout(120_000);
   const uploads = trackUploads(page);
 
@@ -215,7 +202,7 @@ test('pdf-converter landing reflows at tablet and desktop widths without horizon
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/pdf-converter/');
-    await expect(page.locator('.pc-example-grid')).toBeVisible();
+    await expectPublicGuide(page);
     await expect(page.locator('.pc-table')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }

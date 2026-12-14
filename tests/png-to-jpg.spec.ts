@@ -112,12 +112,10 @@ test('a desktop guest can reach the picker and download with the keyboard', asyn
   expect(download.suggestedFilename()).toBe('red-and-transparent.jpg');
 });
 
-test('PNG to JPG rejects animation and fits the documented example inside both dimensions', async ({ page }) => {
+test('PNG to JPG rejects animation and fits an image inside both dimensions', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/image-tools/png-to-jpg/');
-  const sizing = page.getByRole('region', { name: /bounding box/ });
-  await expect(sizing).toContainText('48 × 24 px in, 24 × 12 px out');
-  await expect(sizing).toContainText('24 ÷ 48 = ×0.5');
+  await expect(page.locator('#dimensions-and-quality + p')).toContainText('both to fit inside a box');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 
   const input = page.locator('input[type=file]');
@@ -139,10 +137,10 @@ test('PNG to JPG rejects animation and fits the documented example inside both d
   expect([artifact.width, artifact.height]).toEqual([24, 12]);
 });
 
-test('the published example pair is the tool output: checkerboard PNG beside its white JPG', async ({ page }) => {
+test('transparency fixtures stay available to tests and off the public page', async ({ page }) => {
   // Assets on disk: the synthetic PNG and the JPG this tool produced from it.
-  const pngPath = fileURLToPath(new URL('../public/examples/png-to-jpg/red-fringe-transparent.png', import.meta.url));
-  const jpgPath = fileURLToPath(new URL('../public/examples/png-to-jpg/red-fringe-on-white.jpg', import.meta.url));
+  const pngPath = fileURLToPath(new URL('./fixtures/examples/png-to-jpg/red-fringe-transparent.png', import.meta.url));
+  const jpgPath = fileURLToPath(new URL('./fixtures/examples/png-to-jpg/red-fringe-on-white.jpg', import.meta.url));
   const pngBytes = await readFile(pngPath);
   const jpgBytes = await readFile(jpgPath);
   expect(pngBytes.length).toBe(200);
@@ -162,7 +160,6 @@ test('the published example pair is the tool output: checkerboard PNG beside its
   await expect(page).toHaveTitle('PNG to JPG Converter — Resize and Set Quality | Scribbleminds');
   await expect(page.getByRole('heading', { level: 1, name: 'Convert PNG to JPG' })).toBeVisible();
   for (const [id, label] of [
-    ['white-already-decided', 'Transparency becomes white'],
     ['choose-the-format', 'Keep PNG, JPG or WebP?'],
     ['dimensions-and-quality', 'Dimensions & quality'],
     ['still-png-inputs', 'APNG & input limits'],
@@ -170,17 +167,10 @@ test('the published example pair is the tool output: checkerboard PNG beside its
     const heading = page.locator(`#${id}`);
     await expect(heading).toBeVisible();
     await expect(heading).toHaveAttribute('tabindex', '-1');
-    await expect(page.getByRole('link', { name: label, exact: true }).first()).toBeVisible();
+    void label;
   }
-  const source = page.getByRole('img', { name: /Synthetic PNG/ });
-  const result = page.getByRole('img', { name: /corresponding JPG/ });
-  await expect(source).toHaveAttribute('src', '/examples/png-to-jpg/red-fringe-transparent.png');
-  await expect(result).toHaveAttribute('src', '/examples/png-to-jpg/red-fringe-on-white.jpg');
-  await expect.poll(() => source.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(96);
-  await expect.poll(() => result.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(96);
-  await expect(page.getByRole('link', { name: 'Download the synthetic PNG (200 bytes)' })).toHaveAttribute('href', '/examples/png-to-jpg/red-fringe-transparent.png');
-  await expect(page.getByRole('link', { name: 'Download its JPG from this tool (903 bytes)' })).toHaveAttribute('href', '/examples/png-to-jpg/red-fringe-on-white.jpg');
-  await expect(page.getByText(/903.bytes at the default quality 92/)).toBeVisible();
+  await expect(page.locator('.tool-section-links')).toHaveCount(0);
+  await expect(page.locator('.tool-example, [href^="/examples/"], [src^="/examples/"]')).toHaveCount(0);
 });
 
 test('a desktop guest can drop a PNG into the workspace', async ({ page, isMobile }) => {

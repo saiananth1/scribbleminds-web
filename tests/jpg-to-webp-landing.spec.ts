@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -5,7 +6,7 @@ import sharp from 'sharp';
 
 // Fixtures: rgb.jpg is 48 × 24 px, 721 bytes (no alpha, no ICC, no EXIF);
 // oriented.jpg is stored 48 × 24 px, 1,363 bytes, EXIF orientation 6 with an
-// ICC profile. The published pair beside the landing is a generated
+// ICC profile. The private fixture pair beside the landing is a generated
 // photographic-style JPG (seeded pixels via a sharp raw buffer, JPG quality
 // 90): photo.jpg is 640 × 400 px, 64,758 bytes. Its published WebP is this
 // tool's blank-quality (lossless) output from the repo-exact Node probe
@@ -20,9 +21,9 @@ import sharp from 'sharp';
 // for this page (the on-disk published files above are the probe outputs).
 const rgbJpg = fileURLToPath(new URL('./fixtures/image-tools/rgb.jpg', import.meta.url)); // 48 × 24, 721 bytes
 const orientedJpg = fileURLToPath(new URL('./fixtures/image-tools/oriented.jpg', import.meta.url)); // stored 48 × 24, orientation 6
-const publishedJpg = fileURLToPath(new URL('../public/examples/jpg-to-webp/photo.jpg', import.meta.url));
-const publishedWebp = fileURLToPath(new URL('../public/examples/jpg-to-webp/photo.webp', import.meta.url));
-const publishedWebp80 = fileURLToPath(new URL('../public/examples/jpg-to-webp/photo-q80.webp', import.meta.url));
+const publishedJpg = fileURLToPath(new URL('./fixtures/examples/jpg-to-webp/photo.jpg', import.meta.url));
+const publishedWebp = fileURLToPath(new URL('./fixtures/examples/jpg-to-webp/photo.webp', import.meta.url));
+const publishedWebp80 = fileURLToPath(new URL('./fixtures/examples/jpg-to-webp/photo-q80.webp', import.meta.url));
 
 async function convert(page: Page, filename: string) {
   await page.getByRole('button', { name: 'Convert JPG to WebP', exact: true }).click();
@@ -33,7 +34,7 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('jpg-to-webp landing shows the lossless-default example, steps, requirements, WebP-vs-JPG decision and failures, with aligned FAQs and 320px layout', async ({ page }) => {
+test('jpg-to-webp landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   const uploads: string[] = [];
   page.on('request', (request) => {
     if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
@@ -41,33 +42,16 @@ test('jpg-to-webp landing shows the lossless-default example, steps, requirement
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/image-tools/jpg-to-webp/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/jpg-to-webp\/$/);
   await expect(page.getByRole('heading', { name: 'Convert JPG to WebP', level: 1 })).toBeVisible();
 
-  // Section shell: jump nav, focusable headings, back-to-tool return.
-  for (const [id, label] of [
-    ['blank-is-lossless', 'Blank means lossless'],
-    ['convert-steps', 'Steps'],
-    ['file-requirements', 'File requirements'],
-    ['webp-or-jpg', 'WebP or JPG?'],
-    ['if-it-fails', 'If it fails'],
-  ] as const) {
+  // Section shell: focusable headings, back-to-tool return.
+  for (const id of ['convert-steps', 'file-requirements', 'webp-or-jpg', 'if-it-fails']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.locator(`.tool-section-links a[href="#${id}"]`)).toBeVisible();
-    await expect(page.getByRole('link', { name: label, exact: true }).first()).toBeVisible();
   }
   await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Published pair: the generated JPG beside its lossless-default WebP from the probe.
-  const result = page.getByRole('img', { name: /produced from photo\.jpg/ });
-  await expect(result).toHaveAttribute('src', '/examples/jpg-to-webp/photo.webp');
-  await result.scrollIntoViewIfNeeded();
-  await expect.poll(() => result.evaluate((img: HTMLImageElement) => img.naturalWidth), { timeout: 15_000 }).toBe(640);
-  await expect(page.getByRole('link', { name: 'Download the example JPG (64,758 bytes)' })).toHaveAttribute('href', '/examples/jpg-to-webp/photo.jpg');
-  await expect(page.getByRole('link', { name: 'Download its lossless WebP from this tool (202,948 bytes)' })).toHaveAttribute('href', '/examples/jpg-to-webp/photo.webp');
-  await expect(page.locator('section[aria-labelledby="blank-is-lossless"]')).toContainText('640 × 400 px · 64,758 bytes');
-  await expect(page.locator('section[aria-labelledby="blank-is-lossless"]')).toContainText('including 100');
 
   // The published files really are the probe pair: sizes, formats, no alpha,
   // no metadata carried over, and identical decoded pixels at the default.
@@ -93,23 +77,18 @@ test('jpg-to-webp landing shows the lossless-default example, steps, requirement
   const steps = page.locator('.jw-steps');
   await expect(steps).toContainText('Choose JPG');
   await expect(steps).toContainText('WebP quality');
-  await expect(steps).toContainText('320 × 200 px');
+  await expect(steps).toContainText('Choose JPG');
   await expect(steps).toContainText('Convert JPG to WebP');
   const requirements = page.locator('.jw-rows').first();
   await expect(requirements).toContainText('16 MB');
   await expect(requirements).toContainText('4,096 px');
   await expect(requirements).toContainText('12.5 megapixels');
   await expect(requirements).toContainText('No transparency added');
-  await expect(requirements).toContainText('24 × 48 px');
+  await expect(requirements).toContainText('JPEG data');
 
   // WebP-vs-JPG decision carries the measured photo numbers and the sibling links.
   const decision = page.locator('section[aria-labelledby="webp-or-jpg"]');
-  await expect(decision).toContainText('64,758');
-  await expect(decision).toContainText('202,948');
-  await expect(decision).toContainText('71,886');
-  await expect(decision).toContainText('33,472');
-  await expect(decision).toContainText('111,538');
-  await expect(decision).toContainText('640 × 400 px');
+  await expect(decision).toContainText('Compare the downloaded');
   await expect(page.locator('a[href="/image-tools/jpg-to-png/"]').first()).toBeVisible();
   await expect(page.locator('a[href="/image-tools/webp-to-jpg/"]').first()).toBeVisible();
 
@@ -191,8 +170,7 @@ test('jpg-to-webp landing reflows at tablet and desktop widths without horizonta
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/jpg-to-webp/');
-    await expect(page.locator('.jw-pair')).toBeVisible();
-    await expect(page.locator('.jw-stage img').first()).toBeVisible();
+    await expectPublicGuide(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

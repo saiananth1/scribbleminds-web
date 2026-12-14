@@ -10,13 +10,7 @@ export default defineTool({
     en: {
       ...base.copy.en,
       marketing: {
-        subtitle:
-          'Frame and trim any JPG, PNG, HEIC, WebP, AVIF, GIF, or TIFF picture using an interactive click-to-place region preview and exact percentage controls—free, lossless, and processed locally in your browser.',
-        trustBullets: [
-          'Interactive preview outline synced live with percentage crop coordinates',
-          'Zero file uploads—preview rendering and cropping run inside your browser',
-          'Exports crisp lossless 8-bit sRGB PNG files with transparency intact',
-        ],
+        subtitle: 'Click to position the crop area, then adjust its size and position by percentage.',
         features: [
           {
             icon: 'crop',

@@ -15,11 +15,6 @@ export default {
       },
       marketing: {
         subtitle: 'Save a page for an email, slide, or upload form. Each JPG shows the page’s text, layout, and graphics together on white.',
-        trustBullets: [
-          'Export up to 30 pages per run',
-          'Download each JPG or bundle the results in a ZIP',
-          'Render and download on your device',
-        ],
         comparison: {
           title: 'Choose between a page image and an embedded photo',
           columns: ['Your goal', 'Use', 'Result'],
@@ -28,12 +23,6 @@ export default {
             ['Save a photo stored inside the PDF', 'Extract Images from PDF', 'Supported embedded JPEGs at their stored size.'],
             ['Keep text and diagrams perfectly sharp', 'PDF to PNG', 'One lossless PNG per page on white. Larger files, no JPEG artifacts.'],
           ],
-        },
-        example: {
-          title: 'Export two slides from a deck',
-          input: 'slides.pdf · 12 pages\nPages to export: 2, 5',
-          output: 'slides-page-2.jpg\nslides-page-5.jpg\nZIP: slides-pages.zip',
-          note: 'The filenames preserve the original page numbers, so you can match each image to its slide. A single-page export shows only that page’s Download JPG button; the Download all (.zip) bundle appears from two pages upward.',
         },
         features: [
           {

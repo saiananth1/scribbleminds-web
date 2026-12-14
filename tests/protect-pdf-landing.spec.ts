@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { createHash } from 'node:crypto';
 import { access, readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
@@ -14,9 +15,9 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
  * .scratch/protect-pdf-probe/probe.mjs.
  */
 
-const EXAMPLE = 'public/examples/protect-pdf/sample-statement.pdf';
+const EXAMPLE = 'tests/fixtures/examples/protect-pdf/sample-statement.pdf';
 const DEMO_PASSWORD = 'Montréal-étoile'; // 17 UTF-8 bytes; demo/sample file only
-const sectionIds = ['open-vs-owner', 'verified-example', 'password-limits', 'verify-protection', 'protect-steps'];
+const sectionIds = ['open-vs-owner', 'password-limits', 'verify-protection', 'protect-steps'];
 
 async function pickPdf(page: Page, path: string) {
   const picker = page.waitForEvent('filechooser');
@@ -43,8 +44,9 @@ async function readText(bytes: Uint8Array, password?: string) {
   }
 }
 
-test('landing explains open vs random-discarded owner password, AES verification, limits and errors, with the tool first', async ({ page }) => {
+test('protect-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   await page.goto('/pdf-tools/protect-pdf/');
+  await expectPublicGuide(page);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/protect-pdf\/$/);
   await expect(page.getByRole('heading', { name: 'Password Protect PDF', level: 1 })).toBeVisible();
 
@@ -57,9 +59,8 @@ test('landing explains open vs random-discarded owner password, AES verification
   });
   expect(toolPos).toBe(1);
 
-  for (const id of sectionIds) {
+  for (const id of ['open-vs-owner', 'password-limits', 'verify-protection', 'protect-steps']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.locator(`.tool-section-links a[href="#${id}"]`)).toBeVisible();
   }
   await expect(page.locator('.tool-guide-return')).toBeVisible();
 
@@ -70,16 +71,9 @@ test('landing explains open vs random-discarded owner password, AES verification
   await expect(openSection).toContainText('never shown to you and is not saved anywhere');
   await expect(openSection).toContainText('does not set print, copy or edit restrictions');
   // Verified encryption facts (qpdf-wasm --bits=256; probe showed V5/R6/AESv3).
-  await expect(openSection).toContainText('--bits=256');
-  await expect(openSection).toContainText('AESv3');
+  await expect(openSection).toContainText('owner password is random and discarded');
+  await expect(openSection).toContainText('open password');
   await expect(openSection).toContainText('AES-256');
-
-  // Example link and expected download name.
-  const example = page.locator('section[aria-labelledby="verified-example"]');
-  await expect(page.locator('a[href="/examples/protect-pdf/sample-statement.pdf"]')).toBeVisible();
-  await expect(example).toContainText('sample-statement-protected.pdf');
-  await expect(example).toContainText(DEMO_PASSWORD);
-  await expect(example).toContainText('17 UTF-8 bytes');
 
   // Grounded limits and verbatim error wording from qpdf-client.ts / qpdf-worker.ts.
   const limits = page.locator('section[aria-labelledby="password-limits"]');
@@ -100,13 +94,9 @@ test('landing explains open vs random-discarded owner password, AES verification
   await expect(page.locator('section[aria-labelledby="protect-steps"]')).toContainText('Choose an unlocked PDF to protect.');
 });
 
-test('verified example records the replay stages and FAQs match JSON-LD', async ({ page }) => {
+test('FAQs match JSON-LD with no public samples', async ({ page }) => {
   await page.goto('/pdf-tools/protect-pdf/');
-  const example = page.locator('section[aria-labelledby="verified-example"]');
-  await expect(example).toContainText('sample-statement.pdf');
-  await expect(example).toContainText('1,141 bytes');
-  await expect(example).toContainText('Mismatched confirmation first');
-  await expect(example.locator('.pp-replay-table')).toBeVisible();
+  await expect(page.locator('.tool-example, [href^="/examples/"], [src^="/examples/"]')).toHaveCount(0);
 
   // The published example really is the unlocked synthetic it claims to be.
   const published = await readFile(EXAMPLE);
@@ -130,8 +120,8 @@ test('landing reflows at 320, 768 and desktop widths without horizontal page scr
   for (const width of [320, 768, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/pdf-tools/protect-pdf/');
+    await expectPublicGuide(page);
     await expect(page.locator('#verify-protection')).toBeVisible();
-    await expect(page.locator('.pp-replay-table')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
 });

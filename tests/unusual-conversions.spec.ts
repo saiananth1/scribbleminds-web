@@ -52,7 +52,7 @@ test('a guest converts an RTF file to PDF on-device with no upload', async ({ pa
   await choose(page, 'Choose RTF', 'memo.rtf', rtf, 'text/rtf');
   await expect(page.locator('[data-generic-workspace]')).toBeVisible();
   await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
-  await expect(page.getByText('First run downloads a conversion engine of about 243 MB and needs about 1.3 GB of free memory; later runs reuse it.')).toBeVisible();
+  await expect(page.locator('[data-generic-workspace]').getByText('First run downloads a conversion engine of about 243 MB and needs about 1.3 GB of free memory; later runs reuse it.')).toBeVisible();
   await page.getByRole('button', { name: 'Convert RTF to PDF' }).click();
   const downloading = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Download PDF memo.pdf', exact: true }).click();
@@ -195,22 +195,22 @@ test('zip-to-pdf enforces entry-count, size, encryption, and type guards', async
 
   await choose(page, 'Choose ZIP', 'fake.zip', Buffer.from('definitely not a zip archive at all'), 'application/zip');
   await page.getByRole('button', { name: 'Convert ZIP to PDFs' }).click();
-  await expect(page.getByText('could not be read as a ZIP archive')).toBeVisible();
+  await expect(page.locator('[data-error]')).toContainText('could not be read as a ZIP archive');
 
   const many = craftZip(Array.from({ length: 21 }, (_, index) => ({ name: `file-${index}.txt`, data: Buffer.from('x') })));
   await choose(page, 'Upload again', 'many.zip', many, 'application/zip');
   await page.getByRole('button', { name: 'Convert ZIP to PDFs' }).click();
-  await expect(page.getByText('more than 20 files')).toBeVisible();
+  await expect(page.locator('[data-error]')).toContainText('more than 20 files');
 
   const bomb = craftZip([{ name: 'huge.rtf', data: Buffer.from('{\\rtf tiny}'), declared: 11 * 1024 * 1024 }]);
   await choose(page, 'Upload again', 'bomb.zip', bomb, 'application/zip');
   await page.getByRole('button', { name: 'Convert ZIP to PDFs' }).click();
-  await expect(page.getByText('exceed the size guard')).toBeVisible();
+  await expect(page.locator('[data-error]')).toContainText('exceed the size guard');
 
   const locked = craftZip([{ name: 'secret.rtf', data: Buffer.from('{\\rtf locked}'), flags: 0x1 }]);
   await choose(page, 'Upload again', 'locked.zip', locked, 'application/zip');
   await page.getByRole('button', { name: 'Convert ZIP to PDFs' }).click();
-  await expect(page.getByText('This archive is password-protected.')).toBeVisible();
+  await expect(page.locator('[data-error]')).toContainText('This archive is password-protected.');
 
   await choose(page, 'Upload again', 'big.zip', Buffer.alloc(11 * 1024 * 1024, 0), 'application/zip');
   await expect(page.locator('#file-archive-error')).toContainText('exceeds');

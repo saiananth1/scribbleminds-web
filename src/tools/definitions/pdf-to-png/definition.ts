@@ -15,11 +15,6 @@ export default {
       },
       marketing: {
         subtitle: 'Save a page as a sharp image for a report, slide, or design file. PNG keeps text and linework clean without JPEG blur—on a white background.',
-        trustBullets: [
-          'Lossless PNGs—text and diagrams stay sharp',
-          'Export up to 30 pages per run, individually or as a ZIP',
-          'Render and download on your device',
-        ],
         comparison: {
           title: 'Choose the right image for the job',
           columns: ['Your goal', 'Use', 'Result'],
@@ -28,12 +23,6 @@ export default {
             ['Send a smaller, photo-style page image', 'PDF to JPG', 'One lossy JPG per page on white. Smaller files, softer edges.'],
             ['Keep a photo at its stored size', 'Extract Images from PDF', 'Supported embedded JPEGs, extracted without rendering the page.'],
           ],
-        },
-        example: {
-          title: 'Export two plan sheets for a project file',
-          input: 'house-plans.pdf · 9 pages\nPages to export: 4, 7',
-          output: 'house-plans-page-4.png\nhouse-plans-page-7.png\nZIP: house-plans-pages.zip',
-          note: 'Filenames keep the original sheet numbers, and each sheet renders on white, as printed—there is no transparent background to manage.',
         },
         features: [
           {

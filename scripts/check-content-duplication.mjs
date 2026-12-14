@@ -5,8 +5,6 @@
 // Fails when generated copy regresses to scale:
 // - a feature-block heading shared by more than 25 tool pages
 // - an FAQ question or answer shared by more than 5 tool pages
-// - a trust bullet shared by more than 200 tool pages (category-level
-//   processing notes are expected; tighten as bespoke pages grow)
 // - a tool landing with no heading that is uncommon across the catalog
 // - a homepage over 300 KB or rendering more than 30 tool cards
 //   (featured-only initial grid; full catalog belongs in search/category pages)
@@ -14,7 +12,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 const root = process.argv[2] ?? 'dist/client';
-const limits = { feature: 25, faq: 5, trust: 200, homepageBytes: 300 * 1024, homepageCards: 30 };
+const limits = { feature: 25, faq: 5, homepageBytes: 300 * 1024, homepageCards: 30 };
 
 const decode = (s) =>
   s
@@ -38,7 +36,6 @@ function walk(dir) {
 const featurePages = new Map();
 const faqQuestionPages = new Map();
 const faqAnswerPages = new Map();
-const trustPages = new Map();
 const headingPages = new Map();
 const toolPages = [];
 
@@ -68,11 +65,6 @@ for (const file of walk(root)) {
   for (const m of features.matchAll(/<h3[^>]*>(.*?)<\/h3>/gs)) {
     const value = text(m[1]);
     if (value) bump(featurePages, value, page);
-  }
-  const trust = html.match(/<ul class="trust-list">(.*?)<\/ul>/s)?.[1] ?? '';
-  for (const m of trust.matchAll(/<li[^>]*>(.*?)<\/li>/gs)) {
-    const value = text(m[1]);
-    if (value) bump(trustPages, value, page);
   }
   for (const m of html.matchAll(/application\/ld\+json">(.*?)<\/script>/gs)) {
     let data;
@@ -106,7 +98,6 @@ const bad = [
   report('feature heading', featurePages, limits.feature),
   report('FAQ question', faqQuestionPages, limits.faq),
   report('FAQ answer', faqAnswerPages, limits.faq),
-  report('trust bullet', trustPages, limits.trust),
 ];
 
 // Every tool landing needs at least one uncommon heading (its own job, limits, or FAQ section).

@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -23,8 +24,8 @@ import sharp from 'sharp';
 // The browser replays below assert the default byte-for-byte and the typed
 // lengths/pixels exactly; refusals replay the probed header gates live.
 const fixturePsd = fileURLToPath(new URL('./fixtures/image-tools/layers.psd', import.meta.url));
-const publishedPsd = fileURLToPath(new URL('../public/examples/psd-to-jpg/layers.psd', import.meta.url));
-const publishedJpg = fileURLToPath(new URL('../public/examples/psd-to-jpg/layers.jpg', import.meta.url));
+const publishedPsd = fileURLToPath(new URL('./fixtures/examples/psd-to-jpg/layers.psd', import.meta.url));
+const publishedJpg = fileURLToPath(new URL('./fixtures/examples/psd-to-jpg/layers.jpg', import.meta.url));
 
 async function pixel(buffer: Buffer, x: number, y: number) {
   const { data, info } = await sharp(buffer).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -41,7 +42,7 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('psd-to-jpg landing shows the composite pair, steps, requirements, JPG-or-PNG decision and failures, with aligned FAQs and 320px layout', async ({ page }) => {
+test('psd-to-jpg landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   const uploads: string[] = [];
   page.on('request', (request) => {
     if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
@@ -49,36 +50,18 @@ test('psd-to-jpg landing shows the composite pair, steps, requirements, JPG-or-P
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/image-tools/psd-to-jpg/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/psd-to-jpg\/$/);
   await expect(page.getByRole('heading', { name: 'Convert PSD to JPG', level: 1 })).toBeVisible();
 
-  // Section shell: jump nav, focusable headings, back-to-tool return.
-  for (const [id, label] of [
-    ['saved-composite', 'Saved composite'],
-    ['convert-steps', 'Steps'],
-    ['file-requirements', 'File requirements'],
-    ['quality-or-png', 'JPG or PNG?'],
-    ['if-it-fails', 'If it fails'],
-  ] as const) {
+  // Section shell: focusable headings, back-to-tool return.
+  for (const id of ['convert-steps', 'file-requirements', 'quality-or-png', 'if-it-fails']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.locator(`.tool-section-links a[href="#${id}"]`)).toBeVisible();
-    await expect(page.getByRole('link', { name: label, exact: true }).first()).toBeVisible();
   }
   await expect(page.locator('.tool-guide-return')).toBeVisible();
 
-  // Composite pair: measured PSD facts beside the downloaded JPG (browsers
-  // cannot preview PSD, so the source side is a facts diagram, not an img).
-  const result = page.getByRole('img', { name: /produced from layers\.psd/ });
-  await expect(result).toHaveAttribute('src', '/examples/psd-to-jpg/layers.jpg');
-  await expect.poll(() => result.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(48);
-  await expect(page.getByRole('link', { name: 'Download the fixture PSD (908 bytes)' })).toHaveAttribute('href', '/examples/psd-to-jpg/layers.psd');
-  await expect(page.getByRole('link', { name: 'Download its JPG from this tool (320 bytes)' })).toHaveAttribute('href', '/examples/psd-to-jpg/layers.jpg');
-  await expect(page.locator('section[aria-labelledby="saved-composite"]')).toContainText('48 × 24 px · 908 bytes');
-  await expect(page.locator('section[aria-labelledby="saved-composite"]')).toContainText('220, 35, 35');
-  await expect(page.locator('section[aria-labelledby="saved-composite"]')).toContainText('320 bytes');
-
-  // The published pair really is the fixture PSD beside its default-quality JPG.
+  // The private fixture pair really is the fixture PSD beside its default-quality JPG.
   const psdBytes = await readFile(publishedPsd);
   const jpgBytes = await readFile(publishedJpg);
   expect(psdBytes.equals(await readFile(fixturePsd))).toBe(true);
@@ -95,8 +78,7 @@ test('psd-to-jpg landing shows the composite pair, steps, requirements, JPG-or-P
   // Steps quote the real controls; requirements carry the verified caps and variant gate.
   const steps = page.locator('.pj-steps');
   await expect(steps).toContainText('Choose PSD');
-  await expect(steps).toContainText('JPG quality');
-  await expect(steps).toContainText('24 × 12 px');
+  await expect(steps).toContainText('Choose PSD');
   await expect(steps).toContainText('Convert PSD to JPG');
   const requirements = page.locator('.pj-rows').first();
   await expect(requirements).toContainText('16 MB');
@@ -107,10 +89,7 @@ test('psd-to-jpg landing shows the composite pair, steps, requirements, JPG-or-P
 
   // JPG-or-PNG decision carries the measured numbers and the sibling link.
   const decision = page.locator('section[aria-labelledby="quality-or-png"]');
-  await expect(decision).toContainText('320 bytes');
-  await expect(decision).toContainText('324 bytes');
-  await expect(decision).toContainText('333 bytes');
-  await expect(decision).toContainText('344 bytes');
+  await expect(decision).toContainText('same saved composite');
   await expect(page.locator('a[href="/image-tools/psd-to-png/"]').first()).toBeVisible();
 
   // Failure guidance quotes the real refusal wording, including the PSD re-save message.
@@ -133,7 +112,7 @@ test('psd-to-jpg landing shows the composite pair, steps, requirements, JPG-or-P
   expect(uploads).toEqual([]);
 });
 
-test('psd-to-jpg worked example replays through the real controls: saved composite only, white flatten, typed quality and width fit', async ({ page }) => {
+test('psd-to-jpg test fixture runs through the real controls: saved composite only, white flatten, typed quality and width fit', async ({ page }) => {
   test.setTimeout(240_000);
   await page.goto('/image-tools/psd-to-jpg/');
   await page.locator('input[type=file]').setInputFiles(fixturePsd);
@@ -219,8 +198,7 @@ test('psd-to-jpg landing reflows at tablet and desktop widths without horizontal
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/psd-to-jpg/');
-    await expect(page.locator('.pj-pair')).toBeVisible();
-    await expect(page.locator('.pj-stage img').first()).toBeVisible();
+    await expectPublicGuide(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

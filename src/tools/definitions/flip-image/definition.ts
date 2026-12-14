@@ -10,13 +10,7 @@ export default defineTool({
     en: {
       ...base.copy.en,
       marketing: {
-        subtitle:
-          'Mirror any JPG, PNG, HEIC, WebP, AVIF, GIF, or TIFF picture horizontally (left to right) or vertically (top to bottom) with zero sharpness loss—free, instant, and processed locally inside your browser.',
-        trustBullets: [
-          'Exact left-to-right horizontal flop or top-to-bottom vertical mirror flip',
-          'Runs inside your browser tab via WebAssembly—zero files leave your device',
-          'Keeps original width, height, and alpha transparency in a lossless PNG',
-        ],
+        subtitle: 'Mirror a picture from left to right or flip it upside down.',
         features: [
           {
             icon: 'sliders',

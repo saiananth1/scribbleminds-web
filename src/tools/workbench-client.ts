@@ -1,5 +1,4 @@
 import { loadWorkbenchSuite } from './suite/loader';
-import { generateSampleForSlug } from './suite/samples';
 import type { WorkbenchOutput, WorkbenchSuiteId } from './types';
 
 interface WorkbenchConfig {
@@ -7,7 +6,10 @@ interface WorkbenchConfig {
   suite: WorkbenchSuiteId;
   action: string;
   liveRun: boolean;
+  heroMode?: 'file' | 'text' | 'launch';
 }
+
+type WorkbenchStage = 'landing' | 'app-empty' | 'workspace';
 
 const PREVIEW_MAX_LINES = 600;
 const PREVIEW_MAX_CHARS = 120_000;
@@ -20,22 +22,42 @@ export function mountWorkbench(form: HTMLFormElement): void {
   const statusEl = form.querySelector<HTMLElement>('[data-wb-status]')!;
   const errorEl = form.querySelector<HTMLElement>('[data-wb-error]')!;
   const runBtn = form.querySelector<HTMLButtonElement>('[data-wb-run]')!;
-  const sampleBtn = form.querySelector<HTMLButtonElement>('[data-wb-sample]')!;
   const clearBtn = form.querySelector<HTMLButtonElement>('[data-wb-clear]')!;
   const outputMetaEl = form.querySelector<HTMLElement>('[data-wb-meta]')!;
   const outputStageEl = form.querySelector<HTMLElement>('[data-wb-output]')!;
   const outputActionsEl = form.querySelector<HTMLElement>('[data-wb-actions]')!;
+  const inputPanel = form.querySelector<HTMLElement>('.wb-input-panel');
   const fileInput = form.querySelector<HTMLInputElement>('input[type="file"][data-wb-file]');
   const fileDrop = form.querySelector<HTMLElement>('[data-wb-drop]');
   const fileLabel = form.querySelector<HTMLElement>('[data-wb-file-label]');
   const importInput = form.querySelector<HTMLInputElement>('input[type="file"][data-wb-import]');
+  const shell = form.closest<HTMLElement>('.wb-shell');
+  const appMode = form.dataset.wbApp === 'true';
 
+  let stage: WorkbenchStage = appMode ? 'workspace' : 'landing';
   let selectedFiles: File[] = [];
   let objectUrls: string[] = [];
   let timer = 0;
   let running = false;
   let rerunQueued = false;
   let runId = 0;
+
+  const setStage = (next: WorkbenchStage, focusWorkspace = false) => {
+    stage = next;
+    form.dataset.wbStage = next;
+    if (shell) shell.dataset.wbStage = next;
+    if (next === 'workspace') {
+      document.body.classList.add('tool-workspace-active');
+      document.body.classList.remove('app-empty');
+      if (focusWorkspace && !appMode) {
+        form.querySelector<HTMLElement>('[data-wb-title]')?.focus();
+      }
+    } else if (next === 'app-empty') {
+      document.body.classList.add('tool-workspace-active', 'app-empty');
+    } else {
+      document.body.classList.remove('tool-workspace-active', 'app-empty');
+    }
+  };
 
   const revokeUrls = () => {
     for (const url of objectUrls.splice(0)) URL.revokeObjectURL(url);
@@ -198,12 +220,13 @@ export function mountWorkbench(form: HTMLFormElement): void {
     if (!outputStageEl.children.length) {
       const empty = document.createElement('p');
       empty.className = 'wb-placeholder';
-      empty.textContent = 'Run the tool or click Try sample to inspect results here.';
+      empty.textContent = 'Your results will appear here.';
       outputStageEl.append(empty);
     }
   };
 
   const execute = async (silent = false) => {
+    if (stage !== 'workspace') return;
     if (running) {
       rerunQueued = true;
       return;
@@ -216,6 +239,7 @@ export function mountWorkbench(form: HTMLFormElement): void {
 
     try {
       const processor = await loadWorkbenchSuite(config.suite);
+      if (currentId !== runId) return;
       const result = await processor(config.slug, collectValues(), selectedFiles);
       if (currentId !== runId) return;
       renderOutput(result);
@@ -225,6 +249,9 @@ export function mountWorkbench(form: HTMLFormElement): void {
       if (!silent) {
         showError((err as Error)?.message || 'Could not process input.');
         setStatus('Check input');
+        const emptyRequired = [...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[data-wb-field][required]')]
+          .find((el) => !el.value.trim());
+        emptyRequired?.focus();
       } else {
         setStatus('Ready');
       }
@@ -247,7 +274,12 @@ export function mountWorkbench(form: HTMLFormElement): void {
     fileInput.addEventListener('change', () => {
       selectedFiles = fileInput.files ? [...fileInput.files] : [];
       updateFileLabel(selectedFiles);
-      if (selectedFiles.length && config.liveRun) scheduleRun(60);
+      if (selectedFiles.length) {
+        const entering = stage !== 'workspace';
+        if (entering) setStage('workspace', false);
+        if (config.liveRun) scheduleRun(entering ? 0 : 60);
+        else setStatus('Ready · review options and run');
+      }
     });
   }
 
@@ -263,31 +295,58 @@ export function mountWorkbench(form: HTMLFormElement): void {
       if (e.dataTransfer?.files?.length) {
         selectedFiles = fileInput.multiple ? [...e.dataTransfer.files] : [e.dataTransfer.files[0]];
         updateFileLabel(selectedFiles);
-        if (config.liveRun) scheduleRun(60);
+        const entering = stage !== 'workspace';
+        if (entering) setStage('workspace', false);
+        if (config.liveRun) scheduleRun(entering ? 0 : 60);
+        else setStatus('Ready · review options and run');
       }
     });
   }
 
   if (importInput) {
+    const loadImportedText = async (file: File) => {
+      const targetTextarea = form.querySelector<HTMLTextAreaElement>('textarea[data-wb-field]');
+      if (!targetTextarea) return;
+      if (stage !== 'workspace') setStage('workspace', true);
+      const id = ++runId;
+      try {
+        const text = await file.text();
+        if (id !== runId) return;
+        targetTextarea.value = text;
+        void execute(false);
+      } catch {
+        if (id === runId) showError('Could not read this file. Choose another file or paste the text.');
+      }
+    };
     importInput.addEventListener('change', async () => {
       const file = importInput.files?.[0];
       if (!file) return;
-      const targetTextarea = form.querySelector<HTMLTextAreaElement>('textarea[data-wb-field]');
-      if (targetTextarea) {
-        targetTextarea.value = await file.text();
-        scheduleRun(60);
-      }
+      await loadImportedText(file);
     });
+    if (inputPanel && !fileInput) {
+      inputPanel.addEventListener('dragover', (e) => {
+        if (!e.dataTransfer?.types.includes('Files')) return;
+        e.preventDefault();
+        inputPanel.classList.add('is-dragging');
+      });
+      inputPanel.addEventListener('dragleave', () => inputPanel.classList.remove('is-dragging'));
+      inputPanel.addEventListener('drop', async (e) => {
+        if (!e.dataTransfer?.files?.length) return;
+        e.preventDefault();
+        inputPanel.classList.remove('is-dragging');
+        await loadImportedText(e.dataTransfer.files[0]);
+      });
+    }
   }
 
   form.addEventListener('input', (e) => {
     const target = e.target as HTMLElement | null;
-    if (target?.matches('[data-wb-field]') && config.liveRun) scheduleRun(220);
+    if (stage === 'workspace' && target?.matches('[data-wb-field]') && config.liveRun) scheduleRun(220);
   });
 
   form.addEventListener('change', (e) => {
     const target = e.target as HTMLElement | null;
-    if (target?.matches('select[data-wb-field], input[type="checkbox"][data-wb-field], input[type="radio"][data-wb-field]') && config.liveRun) {
+    if (stage === 'workspace' && target?.matches('select[data-wb-field], input[type="checkbox"][data-wb-field], input[type="radio"][data-wb-field]') && config.liveRun) {
       scheduleRun(80);
     }
   });
@@ -295,32 +354,17 @@ export function mountWorkbench(form: HTMLFormElement): void {
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     window.clearTimeout(timer);
+    if (stage !== 'workspace') {
+      setStage('workspace', true);
+      if (config.heroMode === 'launch' && form.querySelector('[data-wb-field]')) return;
+    }
     void execute(false);
   });
 
-  sampleBtn.addEventListener('click', async () => {
-    showError('');
-    try {
-      const sample = await generateSampleForSlug(config.slug);
-      if (sample.files?.length) {
-        selectedFiles = sample.files;
-        updateFileLabel(selectedFiles);
-      }
-      if (sample.values) {
-        for (const [key, val] of Object.entries(sample.values)) {
-          const el = form.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(`[data-wb-field][name="${key}"]`);
-          if (el) el.value = val;
-        }
-      }
-      await execute(false);
-    } catch (err) {
-      showError((err as Error)?.message || 'Could not generate sample.');
-    }
-  });
-
-  clearBtn.addEventListener('click', () => {
+  const resetFormState = () => {
     window.clearTimeout(timer);
     runId += 1;
+    rerunQueued = false;
     form.reset();
     selectedFiles = [];
     updateFileLabel([]);
@@ -331,15 +375,27 @@ export function mountWorkbench(form: HTMLFormElement): void {
     outputActionsEl.replaceChildren();
     renderOutput({});
     setStatus('Ready');
+  };
+
+  clearBtn.addEventListener('click', resetFormState);
+
+  document.querySelector<HTMLButtonElement>('[data-app-reset]')?.addEventListener('click', () => {
+    resetFormState();
+    setStage('app-empty', false);
+    const firstInput = form.querySelector<HTMLElement>('[data-wb-primary] :is(textarea, input:not([type=hidden])), [data-wb-run]');
+    firstInput?.focus();
   });
 
   window.addEventListener('pagehide', revokeUrls, { once: true });
 
-  // Run generators or pre-filled tools automatically on mount
+  // Direct /app/ pages need the active workspace header and Reset button, too.
+  if (appMode) setStage('workspace');
+
+  // Auto-run only inside the active Screen 2 workspace (never inline on SEO landing pages).
   const hasPrefilledInput = Boolean(
     form.querySelector<HTMLInputElement | HTMLTextAreaElement>('input[data-wb-field][value], textarea[data-wb-field]')?.value,
   );
-  if (!fileInput && (hasPrefilledInput || !form.querySelector('textarea[data-wb-field]'))) {
+  if (stage === 'workspace' && !fileInput && (hasPrefilledInput || !form.querySelector('textarea[data-wb-field]'))) {
     scheduleRun(50);
   }
 }

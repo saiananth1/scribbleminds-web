@@ -1,4 +1,6 @@
 ---
+import Icon from '../Icon.astro';
+import UploadArt from '../UploadArt.astro';
 import '../../styles/interactive.css';
 import type { Locale } from '../../i18n';
 import type { CustomTool } from '../../tools/types';
@@ -11,7 +13,10 @@ const slug = tool.slug;
   <div class="studio-bar">
     <span class="studio-status" data-status role="status">Choose one or more images. They stay on your device.</span>
   </div>
-  <label class="studio-drop">Drop images here or <span class="button primary">Choose images</span>
+  <label class="studio-drop tool-hero-drop">
+    <span class="hero-drop-icon" aria-hidden="true"><UploadArt kind="image" /></span>
+    <span class="button primary hero-choose"><Icon name="upload" size={22} />Choose images</span>
+    <span class="drag-hint" aria-hidden="true">or drop images here</span>
     <input type="file" data-files accept="image/*" multiple />
   </label>
   <div class="studio-stage" hidden>
@@ -67,6 +72,9 @@ const slug = tool.slug;
         return;
       }
       urls.forEach((u) => URL.revokeObjectURL(u));
+      if (dropEl) dropEl.hidden = true;
+      document.body.classList.add('tool-workspace-active');
+      document.body.classList.remove('app-empty');
       root.querySelector('.studio-stage').hidden = false;
       root.querySelector('.studio-actions').hidden = false;
       urls = files.map((f) => URL.createObjectURL(f));
@@ -108,5 +116,21 @@ const slug = tool.slug;
       if (e.key === 'ArrowLeft') { index = (index - 1 + urls.length) % urls.length; resetView(); show(); }
     });
     imgEl?.addEventListener('click', () => { zoom = zoom >= 2 ? 1 : 2; applyTransform(); });
+    document.querySelector('[data-app-reset]')?.addEventListener('click', () => {
+      urls.forEach((u) => URL.revokeObjectURL(u));
+      urls = [];
+      names = [];
+      index = 0;
+      thumbsEl.replaceChildren();
+      imgEl.hidden = true;
+      emptyEl.hidden = false;
+      root.querySelector('.studio-stage').hidden = true;
+      root.querySelector('.studio-actions').hidden = true;
+      if (fileInput) fileInput.value = '';
+      if (dropEl) dropEl.hidden = false;
+      if (counterEl) counterEl.textContent = '';
+      if (statusEl) statusEl.textContent = 'Choose one or more images. They stay on your device.';
+      document.body.classList.add('tool-workspace-active', 'app-empty');
+    });
   }
 </script>

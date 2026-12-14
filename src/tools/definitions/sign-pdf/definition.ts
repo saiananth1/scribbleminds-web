@@ -17,12 +17,7 @@ export default defineTool({
     ],
     instructions: ['Choose an unlocked PDF.', 'Type or draw your signature, then place it on any page.', 'Sign PDF and download the signed copy.'],
     marketing: {
-      subtitle: 'Type or draw your signature, place it on any page, and stamp a clean personal mark with an ISO date onto the document — processed entirely in your browser with zero uploads.',
-      trustBullets: [
-        'Browser-local signing — contracts and forms stay off external servers',
-        'Click to place, move, and resize on any page with a live preview',
-        'Free across Windows, Mac, Linux, iOS, and Android with no account',
-      ],
+      subtitle: 'Type or draw your signature and place it on a PDF page with the signing date.',
       features: [
         {
           icon: 'pen',

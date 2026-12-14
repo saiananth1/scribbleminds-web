@@ -54,6 +54,8 @@ export function attachOfficeExport(root: HTMLElement, config: OfficeExportConfig
   const download = root.querySelector<HTMLAnchorElement>('[data-download]')!;
   const title = root.querySelector<HTMLElement>('[data-title]')!;
 
+  const appReset = document.querySelector<HTMLButtonElement>('[data-app-reset]');
+  let selectionId = 0;
   let file: File | undefined;
   let jobId: string | undefined;
   let polling = false;
@@ -77,10 +79,14 @@ export function attachOfficeExport(root: HTMLElement, config: OfficeExportConfig
     upload.disabled = busy;
     retry.disabled = busy;
     choose.disabled = busy;
+    replace.disabled = busy;
+    if (appReset) appReset.disabled = busy;
     root.setAttribute('aria-busy', String(busy));
   }
 
   function reset() {
+    selectionId++;
+    if (document.body.classList.contains('tool-workspace-active')) document.body.classList.add('app-empty');
     if (pollTimer) clearTimeout(pollTimer);
     pollTimer = undefined;
     setBusy(false);
@@ -111,13 +117,17 @@ export function attachOfficeExport(root: HTMLElement, config: OfficeExportConfig
   async function select(candidate: File) {
     pickError.textContent = '';
     reset();
+    const id = selectionId;
     const issue = await validate(candidate);
+    if (id !== selectionId) return;
     if (issue) {
       pickError.textContent = issue;
       return;
     }
     file = candidate;
     selection.textContent = `${candidate.name} · ${(candidate.size / 1024).toFixed(0)} KB — uploads only when you choose Upload and convert.`;
+    document.body.classList.add('tool-workspace-active');
+    document.body.classList.remove('app-empty');
     workspace.hidden = false;
     title.focus();
   }
@@ -260,8 +270,10 @@ export function attachOfficeExport(root: HTMLElement, config: OfficeExportConfig
   });
   upload.addEventListener('click', () => void start());
   retry.addEventListener('click', () => void retryJob());
-  replace.addEventListener('click', () => {
+  function startOver() {
     reset();
     choose.focus();
-  });
+  }
+  replace.addEventListener('click', startOver);
+  appReset?.addEventListener('click', startOver);
 }

@@ -7,26 +7,11 @@ interface Props {
   slug?: string;
   locale?: string;
 }
-
-// Verified against a synthetic browser download through the public tool:
-// a 3-page file (stored rotations 0°, 0°, 90°) saved as
-// synthetic-scan-rotated.pdf reads back 0°, 90°, 270° (see
-// tests/rotate-pdf-pages-editorial.spec.ts).
 const { marketing } = Astro.props;
-const example = marketing.example;
 const comparison = marketing.comparison;
 ---
 
-<ToolLandingGuide
-  {marketing}
-  sections={[
-    { id: 'orientation-fix', label: 'Fix the orientation' },
-    { id: 'three-page-example', label: 'Three-page example' },
-    { id: 'permanent-or-temporary', label: 'Permanent or temporary?' },
-    { id: 'how-to-rotate', label: 'How to rotate' },
-    { id: 'limits-before-you-run', label: 'Limits' },
-  ]}
->
+<ToolLandingGuide {marketing}>
   <section class="orientation-fix" aria-labelledby="orientation-fix">
     <h2 id="orientation-fix" tabindex="-1">Fix an upside-down or sideways page without turning the rest</h2>
     <p class="orientation-lead">
@@ -57,75 +42,7 @@ const comparison = marketing.comparison;
       </li>
     </ul>
 
-    <figure class="turn-map">
-      <div class="turn-map-cards" aria-hidden="true">
-        <div class="turn-card">
-          <p class="turn-card-title">Page 1 · upright · leave unchecked</p>
-          <div class="turn-page">
-            <div class="turn-content turn-0">
-              <span class="turn-top">Top</span>
-              <div class="turn-lines"></div>
-            </div>
-          </div>
-          <p class="turn-math">Stored <strong>0°</strong> + <strong>0°</strong> → output <strong>0°</strong></p>
-        </div>
-        <div class="turn-card">
-          <p class="turn-card-title">Page 2 · sideways · Rotate right once</p>
-          <div class="turn-page">
-            <div class="turn-content turn-90">
-              <span class="turn-top">Top</span>
-              <div class="turn-lines"></div>
-            </div>
-          </div>
-          <p class="turn-math">Stored <strong>0°</strong> + <strong>90°</strong> → output <strong>90°</strong></p>
-        </div>
-        <div class="turn-card">
-          <p class="turn-card-title">Page 3 · already stored rotated · Rotate right twice</p>
-          <div class="turn-page">
-            <div class="turn-content turn-270">
-              <span class="turn-top">Top</span>
-              <div class="turn-lines"></div>
-            </div>
-          </div>
-          <p class="turn-math">Stored <strong>90°</strong> + <strong>180°</strong> → output <strong>270°</strong></p>
-        </div>
-      </div>
-      <figcaption>
-        Where the “Top” bar lands at each page’s stored rotation in the downloaded file. Your turn is
-        added to the rotation a page already stores, wrapping at 360°, so page 3 ends at 270°
-        ((90° + 180°) mod 360) rather than being reset to 180°. These output rotations were checked on
-        an actual download: we ran this three-page file through the tool above, downloaded <strong>synthetic-scan-rotated.pdf</strong>, and read back rotations of <strong>0°, 90° and 270°</strong> with page 1 unchanged. In the live tool the number is not your cue — the preview is. Keep
-        turning until the text reads upright, then save.
-      </figcaption>
-    </figure>
   </section>
-
-  {example && (
-    <section class="tool-example worked-example" aria-labelledby="three-page-example">
-      <h2 id="three-page-example" tabindex="-1">{example.title}</h2>
-      <p>
-        The map above is the worked example in pictures. Read it as three separate subset runs on one
-        file — first page 2 alone, then page 3 alone — because a turn applies to every page checked at
-        the moment you click. Page 1 is never checked, so it keeps the orientation it arrived with.
-      </p>
-      <div class="example-pair">
-        <div>
-          <h3>Input</h3>
-          <pre>{example.input}</pre>
-        </div>
-        <div>
-          <h3>Output</h3>
-          <pre>{example.output}</pre>
-        </div>
-      </div>
-      {example.note && <p>{example.note}</p>}
-      <p>
-        Reopen the downloaded file and confirm every page stayed turned before you send it on — that
-        reopening is also what tells a saved rotation apart from a reader’s temporary view, below.
-      </p>
-      <a class="back-to-tool" href="#tool-start">Back to tool</a>
-    </section>
-  )}
 
   <section class="tool-comparison rotation-choice" aria-labelledby="permanent-or-temporary">
     <h2 id="permanent-or-temporary" tabindex="-1">Permanent rotation, a temporary view, or a small-angle fix?</h2>
@@ -180,15 +97,7 @@ const comparison = marketing.comparison;
         </li>
         <li>
           <span class="step-num" aria-hidden="true">2</span>
-          <span>
-            Turn one subset at a time, because every click applies to all pages checked at that
-            moment. For the example above: check page 2 only and select <strong>Rotate right</strong>
-            once; then select <strong>Clear page selection</strong>, check page 3 only, and select
-            <strong>Rotate right</strong> twice. Leaving page 2 checked during the second run would
-            turn it again. The preview and thumbnails combine the rotation already stored in the
-            file with your added turn, and the row badge shows only the turn you added
-            (+90°, +180°, +270°).
-          </span>
+          <span>Select only the pages that need the same turn. Clear that selection before turning another group. Check each preview before saving.</span>
         </li>
         <li>
           <span class="step-num" aria-hidden="true">3</span>
@@ -266,46 +175,10 @@ const comparison = marketing.comparison;
   .orientation-lead, .rotation-choice-lead { max-inline-size: 80ch; }
   .orientation-decisions { display: grid; gap: 12px; max-inline-size: 80ch; }
   .orientation-decisions li { border-inline-start: 3px solid var(--primary); padding-inline-start: 14px; }
-  .turn-map { margin: 24px 0 0; border-block-start: 2px solid var(--deep-blue); background: var(--canvas-softer); padding: 16px; }
-  .turn-map-cards { display: grid; gap: 16px; }
-  .turn-card { display: grid; gap: 8px; text-align: center; min-inline-size: 0; }
-  .turn-card-title, .turn-math { margin: 0; font-size: 0.8125rem; font-weight: 600; color: var(--deep-blue); overflow-wrap: anywhere; }
-  .turn-math { font-weight: 500; font-variant-numeric: tabular-nums; }
-  .turn-page { position: relative; inline-size: 100%; aspect-ratio: 1 / 1; border: 2px solid var(--control); background: #fff; overflow: hidden; }
-  .turn-content {
-    position: absolute;
-    left: 50%; top: 50%;
-    inline-size: 58%; block-size: 88%;
-    border: 1px solid var(--hairline-strong);
-    background: #fff;
-    display: grid; gap: 10%; align-content: start;
-    padding: 10% 12%;
-    transform: translate(-50%, -50%) rotate(var(--turn, 0deg));
-  }
-  .turn-0 { --turn: 0deg; }
-  .turn-90 { --turn: 90deg; }
-  .turn-270 { --turn: 270deg; }
-  .turn-top {
-    justify-self: center;
-    background: var(--primary-tint);
-    color: var(--deep-blue);
-    font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
-    padding: 3px 8px;
-    white-space: nowrap;
-  }
-  .turn-lines {
-    inline-size: 100%; block-size: 3.5rem;
-    background-image: repeating-linear-gradient(to bottom, var(--control) 0 2px, transparent 2px 11px);
-    opacity: 0.55;
-  }
-  .turn-map figcaption { margin-block-start: 12px; font-size: 0.875rem; line-height: 1.5; max-inline-size: 80ch; }
   .rotate-steps { align-items: start; }
   .public-controls { border-block-start: 2px solid var(--control); background: var(--canvas-soft); padding: 20px; display: grid; gap: 12px; }
   .public-controls ul { display: grid; gap: 10px; }
   .public-controls li { position: relative; padding-inline-start: 20px; }
   .public-controls li::before { content: ''; position: absolute; inset-block-start: 0.65em; inset-inline-start: 0; inline-size: 6px; block-size: 6px; background: var(--primary); }
   .rotate-limits p { margin-block-start: 16px; max-inline-size: var(--reading); }
-  @media (min-width: 40rem) {
-    .turn-map-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  }
 </style>

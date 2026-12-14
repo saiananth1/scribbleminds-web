@@ -13,157 +13,13 @@ const { marketing, locale } = Astro.props;
 const pngHref = localizedPath('/pdf-tools/pdf-to-png/', locale);
 const extractHref = localizedPath('/pdf-tools/extract-pdf-images/', locale);
 const unlockHref = localizedPath('/pdf-tools/unlock-pdf/', locale);
-
-// Measured through the live tool in Chromium 159.0.8154.6 (Playwright) on
-// macOS (arm64), 14 Dec 2026. Synthetic deck: 12 US Letter pages
-// (612 × 792 pt), blue rectangle, "Page N" heading, one caption line each.
-// Filenames, dimensions and ZIP contents are deterministic; byte counts are
-// specific to this deck and this browser's JPEG encoder.
-const deckPages = Array.from({ length: 12 }, (_, index) => ({
-  number: index + 1,
-  selected: index + 1 === 2 || index + 1 === 5,
-}));
-const downloads = [
-  { filename: 'slides-page-2.jpg', dimensions: '1,224 × 1,584 px', bytes: '23,382 bytes' },
-  { filename: 'slides-page-5.jpg', dimensions: '1,224 × 1,584 px', bytes: '23,510 bytes' },
-];
-const sizeCases = [
-  { page: 'US Letter, 612 × 792 pt', scale: '2×', output: '1,224 × 1,584 px', note: 'Both downloads above.' },
-  { page: 'A4-style, 595 × 842 pt', scale: '2×', output: '1,190 × 1,684 px', note: '2 × each pt dimension.' },
-  { page: 'Large page, 3,000 × 2,000 pt', scale: '1.333× (4,000 px side cap)', output: '4,000 × 2,666 px', note: 'Measured: large-page-page-1.jpg.' },
-];
 ---
 
-<ToolLandingGuide
-  {marketing}
-  sections={[
-    { id: 'selected-pages', label: 'Selected pages & files' },
-    { id: 'page-size-ceiling', label: 'Dimensions & ceiling' },
-    { id: 'jpg-png-extract', label: 'JPG, PNG or Extract?' },
-    { id: 'runs-and-recovery', label: 'Limits & recovery' },
-  ]}
->
-  <section class="tool-example pj-section" aria-labelledby="selected-pages">
-    <h2 id="selected-pages" tabindex="-1">Type page numbers; filenames keep those numbers</h2>
-    <p class="pj-lede">
-      This tool draws each chosen page as a picture — text, layout and graphics together on white — and encodes
-      that drawing as a JPG. It does <strong>not</strong> pull a photo out of the page: if you want the stored
-      picture alone, that is <a href={extractHref}>Extract Images from PDF</a>, covered below. The synthetic
-      example here is a 12-page deck (<code>slides.pdf</code>, US Letter) where pages 2 and 5 are selected.
-    </p>
+<ToolLandingGuide {marketing}>
 
-    <div class="pj-deckwrap">
-      <div>
-        <p class="pj-io-label">Input — <code>slides.pdf</code> · 12 pages · Pages to export: <code>2, 5</code></p>
-        <ul class="pj-deck" aria-label="Synthetic 12-page deck. Pages 2 and 5 are selected for export; the other ten pages are not exported.">
-          {deckPages.map((page) => (
-            <li class:list={['pj-tile', { selected: page.selected }]}>
-              <span class="pj-tile-bar" aria-hidden="true"></span>
-              <span class="pj-tile-num">{page.number}</span>
-              <span class="pj-tile-status">{page.selected ? 'Exported' : 'Skipped'}</span>
-            </li>
-          ))}
-        </ul>
-        <p class="pj-deck-note">
-          Only pages 2 and 5 leave the deck. Typing <code>5, 2, 2, 3–4</code> instead exports four files in that
-          entry order — <code>slides-page-5.jpg</code>, then pages 2, 3 and 4 — because repeated pages are
-          exported once, in the order you enter them. We verified that exact duplicate-and-order case in the
-          browser; ascending ranges such as <code>3–4</code> expand in page order.
-        </p>
-      </div>
-
-      <figure class="pj-figpair">
-        <div class="pj-thumb">
-          <img
-            src="/examples/pdf-to-jpg/slides-page-2.jpg"
-            width="1224"
-            height="1584"
-            loading="lazy"
-            decoding="async"
-            alt="Actual JPG this tool produced from synthetic page 2: a blue rectangle above the heading 'Page 2' and the caption 'Neutral synthetic deck page 2 of 12', all on white"
-          />
-        </div>
-        <figcaption>
-          <strong>Actual download — <code>slides-page-2.jpg</code>, 1,224 × 1,584 px · 23,382 bytes.</strong>
-          <span>Full rendered page, scaled down to fit here. Download it to inspect the real pixel dimensions.</span>
-        </figcaption>
-      </figure>
-    </div>
-
-    <div class="pj-scroll" role="region" aria-labelledby="selected-pages" tabindex="0">
-      <table class="pj-outtable">
-        <caption>What pages 2 and 5 produce, measured from the deck above</caption>
-        <thead>
-          <tr><th scope="col">Download</th><th scope="col">Image</th><th scope="col">File size in this test</th></tr>
-        </thead>
-        <tbody>
-          {downloads.map((file) => (
-            <tr>
-              <th scope="row"><code>{file.filename}</code></th>
-              <td>{file.dimensions}</td>
-              <td>{file.bytes}</td>
-            </tr>
-          ))}
-          <tr>
-            <th scope="row"><code>slides-pages.zip</code> — Download all (.zip)</th>
-            <td>Contains exactly the two JPGs above, under the same names</td>
-            <td>47,134 bytes</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <p>
-      The ZIP is built from the same rendered files as the individual buttons, so the JPGs inside are byte-for-byte
-      the downloads you would get one at a time — we checked that hashes match. The Download all (.zip) bundle
-      appears from two pages upward; a single-page export shows only that page&rsquo;s Download JPG button and no
-      ZIP row. Byte counts will differ for your pages — content and your browser&rsquo;s JPEG encoder decide them —
-      but the names, dimensions and ZIP contents above are the stable pattern: <code>&lt;your-file-stem&gt;-page-&lt;original-page-number&gt;.jpg</code>,
-      bundled as <code>&lt;your-file-stem&gt;-pages.zip</code>.
-    </p>
-    <p class="pj-downloads">
-      <a href="/examples/pdf-to-jpg/slides-page-2.jpg" download>Download the actual slides-page-2.jpg (23,382 bytes)</a>
-      <a href="/examples/pdf-to-jpg/slides-page-5.jpg" download>Download the actual slides-page-5.jpg (23,510 bytes)</a>
-    </p>
-    <a class="back-to-tool" href="#tool-start">Back to tool</a>
-  </section>
-
-  <section class="features-section pj-section" aria-labelledby="page-size-ceiling">
-    <h2 id="page-size-ceiling" tabindex="-1">Pages render at up to 2×, capped at 4,000 pixels per side</h2>
-    <p class="pj-lede">
-      Every page is rendered on opaque white and encoded as JPEG at a fixed quality of 92 — there is no quality
-      slider and no pixel-size field. The scale is the smallest of three limits, then each side is floored to a
-      whole pixel:
-    </p>
-    <p class="pj-formula" aria-label="Output scale is the minimum of 2, 4000 divided by the longest page side in points, and the square root of 16000000 divided by the page area in square points">
-      scale = min(2, 4,000 ÷ longest side, √(16,000,000 ÷ area)) — page size in points
-    </p>
-    <div class="pj-scroll" role="region" aria-labelledby="page-size-ceiling" tabindex="0">
-      <table class="pj-outtable">
-        <caption>Checked page sizes and the JPG dimensions they produce</caption>
-        <thead>
-          <tr><th scope="col">Page</th><th scope="col">Scale applied</th><th scope="col">JPG output</th><th scope="col">Note</th></tr>
-        </thead>
-        <tbody>
-          {sizeCases.map((row) => (
-            <tr>
-              <th scope="row">{row.page}</th>
-              <td>{row.scale}</td>
-              <td><strong>{row.output}</strong></td>
-              <td>{row.note}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-    <p>
-      Ordinary office pages sit under both caps, so they export at 2× — about 144 dpi at the usual 72 points per
-      inch. US Letter is the case above: 612 × 792 pt becomes <strong>1,224 × 1,584 px</strong>. Once a page&rsquo;s
-      longest side passes 2,000 pt, the 4,000 px side limit binds instead and the effective resolution drops below
-      144 dpi — the 3,000 × 2,000 pt page measured above came out at 4,000 × 2,666 px, and no setting on this tool
-      raises that ceiling. A page stored rotated 90° exports in its displayed orientation, with width and height
-      swapped. Open one JPG at full size before sending it: if the smallest text is already soft at the ceiling,
-      keep the PDF itself for reading and use the JPG only where a picture is required.
-    </p>
+  <section aria-labelledby="page-size-ceiling">
+    <h2 id="page-size-ceiling" tabindex="-1">How large will each JPG be?</h2>
+    <p>The converter normally renders two pixels per PDF point, about 144 pixels per inch. It scales large pages down to fit within 4,000 pixels per side and 16 megapixels. The page proportions stay the same. JPG uses a white background and a fixed quality of 92. For fine line work, try <a href={pngHref}>PDF to PNG</a>.</p>
   </section>
 
   <section class="tool-comparison pj-section" aria-labelledby="jpg-png-extract">
@@ -353,69 +209,11 @@ const sizeCases = [
   .pj-section a:hover, .pj-section a:focus-visible { text-decoration-thickness: 2px; }
   .pj-section code { font-size: 0.92em; overflow-wrap: anywhere; }
 
-  /* --- synthetic deck + rendered example --- */
-  .pj-deckwrap { display: grid; gap: 20px; min-inline-size: 0; align-items: start; }
-  .pj-io-label {
-    margin: 0 0 12px;
-    font-size: 0.9375rem;
-    font-weight: 550;
-    color: var(--deep-blue, #051c2c);
-  }
-  .pj-deck {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .pj-tile {
-    display: grid;
-    gap: 2px;
-    align-content: start;
-    min-inline-size: 0;
-    aspect-ratio: 3 / 4;
-    padding: 10px;
-    border: 1px solid var(--line-strong, #d0d0d0);
-    border-block-start: 3px solid var(--line-strong, #d0d0d0);
-    background: var(--canvas, #fff);
-    color: var(--text-muted, #666);
-  }
-  .pj-tile.selected {
-    border-color: var(--primary-pressed, #1c44dc);
-    border-block-start-color: var(--primary, #2251ff);
-    background: var(--hover-gray, #f1f3fd);
-    color: var(--deep-blue, #051c2c);
-    box-shadow: inset 0 0 0 1px var(--primary-tint, #d9e8fc);
-  }
-  .pj-tile-bar { display: block; inline-size: 55%; block-size: 0.45rem; margin-block-end: 4px; background: var(--hairline-strong, #d0d0d0); }
-  .pj-tile.selected .pj-tile-bar { background: var(--primary, #2251ff); }
-  .pj-tile-num { font-size: 1.25rem; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
-  .pj-tile-status { font-size: 0.6875rem; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; overflow-wrap: normal; white-space: nowrap; }
-  .pj-tile.selected .pj-tile-status { color: var(--primary-pressed, #1c44dc); }
-  .pj-deck-note { margin-block-start: 14px; font-size: 0.9375rem; }
-  .pj-figpair {
-    display: grid;
-    gap: 12px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 2px solid var(--primary, #2251ff);
-    background: var(--canvas, #fff);
-  }
-  .pj-figpair figcaption { display: grid; gap: 4px; font-size: 0.9375rem; line-height: 1.55; }
-  .pj-figpair figcaption strong { color: var(--deep-blue, #051c2c); font-weight: 600; }
-  .pj-thumb { line-height: 0; border: 1px solid var(--line-strong, #d0d0d0); background: var(--canvas, #fff); }
-  .pj-thumb img { display: block; inline-size: 100%; block-size: auto; }
-  .pj-downloads { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
-  .pj-downloads a { font-weight: 550; }
-
   /* --- tables --- */
   .pj-scroll { overflow-x: auto; min-inline-size: 0; }
   .pj-scroll:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
   .pj-section table { inline-size: 100%; min-inline-size: 34rem; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  .pj-outtable caption, .pj-section table caption { text-align: start; font-weight: 600; color: var(--deep-blue, #051c2c); padding-block-end: 10px; }
+  .pj-section table caption { text-align: start; font-weight: 600; color: var(--deep-blue, #051c2c); padding-block-end: 10px; }
   .pj-section :is(td, th) {
     text-align: start;
     vertical-align: top;
@@ -428,17 +226,6 @@ const sizeCases = [
   .pj-section tbody th { inline-size: 24%; }
 
   /* --- ceiling formula --- */
-  .pj-formula {
-    margin: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 2px solid var(--control-border, #737c87);
-    background: var(--canvas-soft, #f7f7f7);
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    overflow-wrap: anywhere;
-  }
 
   /* --- checks --- */
   .pj-checks { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; counter-reset: pjcheck; }
@@ -467,16 +254,7 @@ const sizeCases = [
   .pj-limitlist dt { font-weight: 600; color: var(--deep-blue, #051c2c); }
   .pj-limitlist dd { margin: 0; max-inline-size: 76ch; }
   .pj-steps li a { color: var(--primary-pressed, #1c44dc); font-weight: 550; }
-
-  @media (min-width: 480px) {
-    .pj-deck { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  }
   @media (min-width: 640px) {
-    .pj-deck { grid-template-columns: repeat(6, minmax(0, 1fr)); }
     .pj-limitlist > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-  @media (min-width: 900px) {
-    .pj-deckwrap { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 32px; }
-    .pj-deck { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   }
 </style>

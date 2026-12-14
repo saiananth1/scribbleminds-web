@@ -11,101 +11,9 @@ interface Props {
 
 const { marketing, locale } = Astro.props;
 const webpHref = localizedPath('/image-tools/png-to-webp/', locale);
-
-// Column samples measured by decoding the JPG shown below (produced by this
-// tool at the default quality). "Ideal blend" is the white composite before
-// JPEG encoding; the decoded column shows what the lossy step did to it.
-const edgeColumns = [
-  { x: 55, alpha: 255, ideal: '220, 35, 35', decoded: '218, 34, 36', swatch: 'rgb(218 34 36)' },
-  { x: 56, alpha: 192, ideal: '228, 89, 89', decoded: '213, 95, 95', swatch: 'rgb(213 95 95)' },
-  { x: 57, alpha: 128, ideal: '237, 144, 144', decoded: '255, 137, 137', swatch: 'rgb(255 137 137)' },
-  { x: 58, alpha: 64, ideal: '246, 199, 199', decoded: '229, 206, 204', swatch: 'rgb(229 206 204)' },
-  { x: 59, alpha: 0, ideal: '255, 255, 255', decoded: '255, 248, 246', swatch: 'rgb(255 248 246)' },
-  { x: 80, alpha: 0, ideal: '255, 255, 255', decoded: '255, 255, 255', swatch: 'rgb(255 255 255)' },
-] as const;
 ---
 
-<ToolLandingGuide
-  {marketing}
-  sections={[
-    { id: 'white-already-decided', label: 'Transparency becomes white' },
-    { id: 'choose-the-format', label: 'Keep PNG, JPG or WebP?' },
-    { id: 'dimensions-and-quality', label: 'Dimensions & quality' },
-    { id: 'still-png-inputs', label: 'APNG & input limits' },
-  ]}
->
-  <section class="pj-section" aria-labelledby="white-already-decided">
-    <h2 id="white-already-decided" tabindex="-1">Transparent areas become white in the JPG</h2>
-    <p class="pj-lede">
-      A JPG has nowhere to store “see-through”, so before encoding, this tool fills a fresh canvas with white and draws
-      your PNG over it. Fully transparent pixels become white; semi-transparent edge pixels are blended toward white.
-      The pair below is one synthetic image shown both ways, so you can judge whether white is an acceptable
-      background for <em>your</em> picture before you send it anywhere.
-    </p>
-
-    <div class="pj-pair">
-      <figure class="pj-frame">
-        <div class="pj-stage pj-stage-checker">
-          <img
-            src="/examples/png-to-jpg/red-fringe-transparent.png"
-            width="96"
-            height="48"
-            alt="Synthetic PNG: a solid red block on the left, a three-pixel semi-transparent red fringe, then a transparent right side showing the checkerboard"
-          />
-        </div>
-        <figcaption>
-          <strong>Source PNG — 96 × 48 px · 200 bytes.</strong>
-          <span>
-            The checkerboard shows the transparent right side and the soft red edge, where the colour stays
-            the same as opacity falls.
-          </span>
-        </figcaption>
-      </figure>
-
-      <figure class="pj-frame pj-frame-out">
-        <div class="pj-stage pj-stage-white">
-          <img
-            src="/examples/png-to-jpg/red-fringe-on-white.jpg"
-            width="96"
-            height="48"
-            alt="The corresponding JPG made by this tool: the same red block, now on white, with the fringe smeared into pale pink"
-          />
-        </div>
-        <figcaption>
-          <strong>Resulting JPG — 96 × 48 px · 903 bytes at the default quality of 92.</strong>
-          <span>
-            This is the actual download the tool produced from the PNG on the left. The transparent area is now
-            white (decoded samples read 255, 255, 255), and the solid red decodes near its source colour.
-          </span>
-        </figcaption>
-      </figure>
-    </div>
-
-    <p class="pj-downloads">
-      <a href="/examples/png-to-jpg/red-fringe-transparent.png" download>Download the synthetic PNG (200 bytes)</a>
-      <a href="/examples/png-to-jpg/red-fringe-on-white.jpg" download>Download its JPG from this tool (903 bytes)</a>
-    </p>
-    <a class="back-to-tool" href="#tool-start">Back to tool</a>
-
-    <h3 class="pj-subhead">What happens to the edge, pixel by pixel</h3>
-    <ul class="pj-edge" aria-label="Decoded JPG colours across the semi-transparent edge, compared with the ideal white blend">
-      {edgeColumns.map((col) => (
-        <li>
-          <span class="pj-swatch" style={`background:${col.swatch}`} aria-hidden="true"></span>
-          <span class="pj-edge-x">x&nbsp;=&nbsp;{col.x} · alpha&nbsp;{col.alpha}</span>
-          <span class="pj-edge-ideal">Ideal white blend {col.ideal}</span>
-          <code class="pj-edge-code">JPG decodes {col.decoded}</code>
-        </li>
-      ))}
-    </ul>
-    <p>
-      JPEG stores colour in 8&nbsp;×&nbsp;8 blocks, so a one-pixel alpha ramp cannot survive intact: at x&nbsp;=&nbsp;57
-      the ideal blend is 237, 144, 144, but the decoded JPG overshoots to 255, 137, 137, and the first fully
-      transparent column still carries a faint trace (255, 248, 246). On a photo that smear is invisible; on a logo
-      or text placed on white, check the preview at full size before submitting — and keep the PNG if the edge must
-      stay exact.
-    </p>
-  </section>
+<ToolLandingGuide {marketing}>
 
   <section class="pj-section" aria-labelledby="choose-the-format">
     <h2 id="choose-the-format" tabindex="-1">Convert only when JPG is the destination format</h2>
@@ -181,51 +89,9 @@ const edgeColumns = [
     </div>
   </section>
 
-  <section class="pj-section" aria-labelledby="dimensions-and-quality">
-    <h2 id="dimensions-and-quality" tabindex="-1">Size fields are a bounding box; quality is not a byte target</h2>
-    <p class="pj-lede">
-      The Width and Height fields are limits, not exact dimensions. The tool scales the image by the smaller of the
-      ratios you imply, keeps the proportions, and adds no padding. Both fields blank keeps the original pixel size.
-    </p>
-
-    <div class="pj-boxwrap">
-      <figure class="pj-boxfig" aria-label="Diagram: a 48 by 24 pixel image fitted inside a 24 by 24 pixel box becomes 24 by 12 pixels">
-        <span class="pj-boxlabel">Box you type: 24 × 24&nbsp;px</span>
-        <span class="pj-box" aria-hidden="true"><span class="pj-boximg"></span></span>
-        <figcaption>
-          <strong>Worked example — 48 × 24&nbsp;px in, 24 × 12&nbsp;px out.</strong>
-          <span>
-            Width implies 24 ÷ 48 = ×0.5; height implies 24 ÷ 24 = ×1. The smaller ratio wins (×0.5), so the download
-            is 24 × 12&nbsp;px — the solid bar inside the dashed square. The empty half of the square is not padding
-            in the file; the JPG is simply 24&nbsp;px wide and 12&nbsp;px tall.
-          </span>
-        </figcaption>
-      </figure>
-      <dl class="pj-cases">
-        <div><dt>Both blank</dt><dd>Original dimensions, unchanged (48 × 24&nbsp;px here).</dd></div>
-        <div><dt>Width 24 only</dt><dd>24 × 12&nbsp;px — the blank side follows the same ratio.</dd></div>
-        <div><dt>Height 12 only</dt><dd>24 × 12&nbsp;px — same result, driven from the other side.</dd></div>
-        <div><dt>Box larger than the image</dt><dd>The image is scaled up to fit the box, still within the output caps below.</dd></div>
-      </dl>
-    </div>
-
-    <h3 class="pj-subhead">When the JPG comes out larger than the PNG</h3>
-    <p>
-      For the flat synthetic PNG shown at the top of this page, the download was bigger at every quality tried in
-      Chromium: PNG 200&nbsp;bytes → JPG 903&nbsp;bytes at the default quality 92, 884&nbsp;bytes at 75, 854&nbsp;bytes
-      at 50, and 1,037&nbsp;bytes at 100. Two effects explain it. A flat PNG repeats the same rows almost for free, so
-      tiny graphics compress to almost nothing; a JPG instead pays for its headers and quantisation tables up front and
-      spends bytes describing each 8&nbsp;×&nbsp;8 block, even when the block is one flat colour. On an image this
-      small, lowering quality barely moves the total — most of the file is overhead, not picture.
-    </p>
-    <p>
-      So if a destination has a byte limit and your PNG already meets it, keep the PNG. If JPG is required and the
-      result is still too large, reducing the pixel dimensions (fewer blocks to describe) usually saves more than
-      dragging quality down on flat artwork — then preview the result, because smaller dimensions soften detail
-      irreversibly. Quality accepts whole numbers from 1 to 100; blank means the default of 92. On a large,
-      photo-like PNG there are far more blocks, so quality changes have much more room to move the byte count there —
-      the flat-file numbers above are specific to this 96 × 48&nbsp;px example, not a promise for every image.
-    </p>
+  <section aria-labelledby="dimensions-and-quality">
+    <h2 id="dimensions-and-quality" tabindex="-1">Control size without stretching</h2>
+    <p>Leave the size fields blank to keep the original dimensions. Enter one side to scale proportionally or both to fit inside a box. Quality ranges from 1 to 100 and defaults to 92. A flat graphic can take more space as a JPG, so check the file size and the edges of small text before replacing a PNG.</p>
   </section>
 
   <section class="pj-section" aria-labelledby="still-png-inputs">
@@ -251,11 +117,7 @@ const edgeColumns = [
       </div>
       <div>
         <dt>Output</dt>
-        <dd>
-          A JPG named from your file (for example <code>photo.jpg</code>), with transparency composited onto white
-          as shown above. Because the browser draws onto a fresh canvas and encodes a new JPG, embedded metadata
-          such as camera and location details does not carry over, and the original PNG is never modified.
-        </dd>
+        <dd>The JPG has a white background where the PNG was transparent. A fresh export drops embedded metadata from the source file.</dd>
       </div>
       <div>
         <dt>On your device</dt>
@@ -285,69 +147,14 @@ const edgeColumns = [
     text-wrap: balance;
   }
   .pj-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .pj-subhead {
-    font-size: 1.1875rem;
-    font-weight: 550;
-    letter-spacing: -0.015em;
-    color: var(--deep-blue, #051c2c);
-  }
   .pj-lede, .pj-section p { max-inline-size: 74ch; }
   .pj-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
   .pj-section a:hover, .pj-section a:focus-visible { text-decoration-thickness: 2px; }
   .pj-section code { font-size: 0.92em; overflow-wrap: anywhere; }
 
   /* --- source vs composite pair --- */
-  .pj-pair { display: grid; gap: 16px; min-inline-size: 0; }
-  .pj-frame {
-    display: grid;
-    gap: 12px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 2px solid var(--control-border, #737c87);
-    background: var(--canvas, #fff);
-  }
-  .pj-frame-out { border-block-start-color: var(--primary, #2251ff); }
-  .pj-frame figcaption { display: grid; gap: 4px; font-size: 0.9375rem; line-height: 1.55; }
-  .pj-frame figcaption strong { color: var(--deep-blue, #051c2c); font-weight: 600; }
-  .pj-stage { border: 1px solid var(--line-strong, #d0d0d0); line-height: 0; }
-  .pj-stage img { display: block; inline-size: 100%; block-size: auto; image-rendering: pixelated; }
-  .pj-stage-checker {
-    background: repeating-conic-gradient(var(--hairline-strong, #d0d0d0) 0% 25%, var(--canvas, #fff) 0% 50%) 0 0 / 24px 24px;
-  }
-  .pj-stage-white { background: var(--canvas, #fff); }
-  .pj-downloads { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
-  .pj-downloads a { font-weight: 550; }
 
   /* --- edge swatches --- */
-  .pj-edge {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .pj-edge li {
-    display: grid;
-    gap: 2px;
-    min-inline-size: 0;
-    padding-block-start: 12px;
-    border-block-start: 2px solid var(--line-strong, #d0d0d0);
-    font-size: 0.875rem;
-    line-height: 1.5;
-  }
-  .pj-swatch {
-    display: block;
-    inline-size: 100%;
-    block-size: 2rem;
-    margin-block-end: 6px;
-    border: 1px solid var(--control-border, #737c87);
-  }
-  .pj-edge-x { font-weight: 600; color: var(--deep-blue, #051c2c); font-variant-numeric: tabular-nums; }
-  .pj-edge-ideal { color: var(--text-muted, #666); font-variant-numeric: tabular-nums; }
-  .pj-edge-code { color: var(--deep-blue, #051c2c); font-variant-numeric: tabular-nums; }
 
   /* --- format checks --- */
   .pj-checks { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; counter-reset: pjcheck; }
@@ -382,52 +189,6 @@ const edgeColumns = [
   .pj-section tbody th { inline-size: 24%; }
 
   /* --- bounding box --- */
-  .pj-boxwrap { display: grid; gap: 20px; min-inline-size: 0; }
-  .pj-boxfig {
-    display: grid;
-    gap: 12px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .pj-boxfig figcaption { display: grid; gap: 4px; font-size: 0.9375rem; line-height: 1.55; }
-  .pj-boxfig figcaption strong { color: var(--deep-blue, #051c2c); font-weight: 600; }
-  .pj-boxlabel {
-    font-size: 0.8125rem;
-    font-weight: 650;
-    letter-spacing: 0.04em;
-    color: var(--text-muted, #666);
-    font-variant-numeric: tabular-nums;
-  }
-  .pj-box {
-    position: relative;
-    display: block;
-    inline-size: min(15rem, 100%);
-    aspect-ratio: 1 / 1;
-    margin-inline: auto;
-    border: 1.5px dashed var(--primary-pressed, #1c44dc);
-  }
-  .pj-boximg {
-    position: absolute;
-    inset-inline: 0;
-    bottom: 0;
-    aspect-ratio: 2 / 1;
-    background: var(--primary-tint, #d9e8fc);
-    border-block-start: 1.5px solid var(--deep-blue, #051c2c);
-  }
-  .pj-cases { display: grid; margin: 0; }
-  .pj-cases > div {
-    display: grid;
-    gap: 2px;
-    padding-block: 12px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .pj-cases > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .pj-cases dt { font-weight: 600; color: var(--deep-blue, #051c2c); font-variant-numeric: tabular-nums; }
-  .pj-cases dd { margin: 0; }
 
   /* --- limits --- */
   .pj-limitlist { display: grid; margin: 0; }
@@ -441,17 +202,7 @@ const edgeColumns = [
   .pj-limitlist > div:last-child { border-block-end: 1px solid var(--line-strong, #d0d0d0); }
   .pj-limitlist dt { font-weight: 600; color: var(--deep-blue, #051c2c); }
   .pj-limitlist dd { margin: 0; max-inline-size: 76ch; }
-
-  @media (min-width: 480px) {
-    .pj-edge { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  }
   @media (min-width: 640px) {
     .pj-limitlist > div { grid-template-columns: 11rem minmax(0, 1fr); gap: 8px 24px; }
-    .pj-cases > div { grid-template-columns: 11rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-  @media (min-width: 768px) {
-    .pj-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .pj-edge { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-    .pj-boxwrap { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
   }
 </style>

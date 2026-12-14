@@ -23,17 +23,6 @@ export default defineTool({
       },
       marketing: {
         subtitle: 'Put a cover letter, supporting documents, or scanned pages into one PDF. Arrange the files before you merge them.',
-        trustBullets: [
-          'Merge 2–12 unlocked PDFs',
-          'Up to 20 MB per file, 50 MB and 100 pages combined',
-          'Merge and download on your device',
-        ],
-        example: {
-          title: 'Put a cover sheet first',
-          input: 'first.pdf — pages Alpha and Beta\nsecond.pdf — page Gamma (the cover sheet)',
-          output: 'merged.pdf — 3 pages\n1. Gamma\n2. Alpha\n3. Beta',
-          note: 'Move second.pdf above first.pdf before merging. The order inside each source file stays the same.',
-        },
         features: [
           {
             icon: 'layers',

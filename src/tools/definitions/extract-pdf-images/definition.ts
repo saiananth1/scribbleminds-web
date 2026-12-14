@@ -27,11 +27,6 @@ export default {
       },
       marketing: {
         subtitle: 'Save a photo stored inside a PDF at its original resolution. The download contains the JPEG as stored in the PDF.',
-        trustBullets: [
-          'Copies supported embedded JPEG bytes without re-encoding',
-          'Saves one copy of each shared image resource',
-          'Runs locally on an unlocked PDF up to 20 MB and 100 pages',
-        ],
         comparison: {
           title: 'Choose what to save from the PDF',
           columns: ['What you need', 'Use', 'Result'],
@@ -39,12 +34,6 @@ export default {
             ['The original stored JPEG', 'Extract Images from PDF', 'A supported 8-bit RGB or grayscale JPEG at its stored size.'],
             ['A picture of the page and its captions', 'PDF to JPG or PDF to PNG', 'A rendered image of the whole page, including text, charts, and visible graphics.'],
           ],
-        },
-        example: {
-          title: 'One shared JPEG logo on two pages downloads once',
-          input: 'report.pdf · 2 pages\nSame JPEG drawn on pages 1 and 2\nOne PNG-style graphic on each page',
-          output: 'report-image-1.jpg · 1 file\nOriginal JPEG bytes, exported once',
-          note: 'The PNG-style graphic is stored with FlateDecode, so this tool skips it. Render the pages with PDF to PNG if you need that graphic as part of the page.',
         },
         features: [
           {

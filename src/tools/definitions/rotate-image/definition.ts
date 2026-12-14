@@ -10,13 +10,7 @@ export default defineTool({
     en: {
       ...base.copy.en,
       marketing: {
-        subtitle:
-          'Turn sideways or upside-down JPG, PNG, HEIC, WebP, AVIF, GIF, or TIFF images by 90° clockwise, 90° counterclockwise, or 180°—free, crisp, and rotated locally inside your browser as a lossless PNG.',
-        trustBullets: [
-          'Exact 90°, 180°, and 270° (90° counterclockwise) orthogonal turns with zero blur',
-          'Applies camera EXIF orientation automatically before your selected turn',
-          'Runs privately inside your browser tab and exports lossless PNG with transparency',
-        ],
+        subtitle: 'Turn an image 90° left, 90° right or 180° and save it as a PNG.',
         features: [
           {
             icon: 'rotate',

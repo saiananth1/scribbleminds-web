@@ -3,18 +3,6 @@ import type { ToolCopy } from '../types';
 
 type Editorial = Partial<Record<Locale, Pick<ToolCopy, 'seo' | 'marketing'>>>;
 
-const sampleInput = '{"site":"Scribbleminds","offline":true,"categories":["pdf","image","developer"]}';
-
-const sampleSortedOutput = `{
-  "categories": [
-    "pdf",
-    "image",
-    "developer"
-  ],
-  "offline": true,
-  "site": "Scribbleminds"
-}`;
-
 const editorial: Editorial = {
   en: {
     seo: {
@@ -24,17 +12,6 @@ const editorial: Editorial = {
     },
     marketing: {
       subtitle: 'Format a response for review, minify it for export, or press Format JSON to see where a syntax check fails.',
-      trustBullets: [
-        'Paste JSON or import a .json or .txt file',
-        'Choose two spaces, four spaces, or minified output',
-        'Format and download on your device',
-      ],
-      example: {
-        title: 'Sort object keys and keep array order',
-        input: sampleInput,
-        output: sampleSortedOutput,
-        note: 'Select Try sample, leave Indentation on 2 spaces, and turn on Sort object keys A–Z. The categories array keeps its original item order.',
-      },
       features: [
         {
           icon: 'info',
@@ -49,7 +26,7 @@ const editorial: Editorial = {
       ],
       howToHeading: 'Format and check your JSON',
       howToSteps: [
-        'Paste into JSON input, import a local file, or load Try sample.',
+        'Paste JSON or import a local file.',
         'Set Indentation and decide whether to sort object keys.',
         'Select Format JSON to check syntax, then copy or download the result.',
       ],

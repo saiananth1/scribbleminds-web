@@ -15,7 +15,6 @@ interface InputProfile {
 interface OutputProfile {
   label: string;
   extension: string;
-  compressionSummary: string;
   supportsAlpha: boolean | 'binary';
   supportsAnimation: boolean;
   bestFor: string;
@@ -180,7 +179,6 @@ const outputProfiles: Record<OutputFormat, OutputProfile> = {
   jpg: {
     label: 'JPG',
     extension: '.jpg',
-    compressionSummary: 'lossy JPEG compression',
     supportsAlpha: false,
     supportsAnimation: false,
     bestFor: 'camera photography, ID uploads, email attachments, and web forms requiring universal .jpg compatibility',
@@ -196,7 +194,6 @@ const outputProfiles: Record<OutputFormat, OutputProfile> = {
   png: {
     label: 'PNG',
     extension: '.png',
-    compressionSummary: 'lossless PNG compression',
     supportsAlpha: true,
     supportsAnimation: false,
     bestFor: 'logos, screenshots, UI text, diagrams, and transparent graphics needing zero compression artifacts',
@@ -212,7 +209,6 @@ const outputProfiles: Record<OutputFormat, OutputProfile> = {
   webp: {
     label: 'WebP',
     extension: '.webp',
-    compressionSummary: 'lossless WebP compression',
     supportsAlpha: true,
     supportsAnimation: true,
     bestFor: 'fast websites, transparent UI assets, and lossless animations that outperform legacy GIFs',
@@ -224,7 +220,6 @@ const outputProfiles: Record<OutputFormat, OutputProfile> = {
   avif: {
     label: 'AVIF',
     extension: '.avif',
-    compressionSummary: 'lossy AV1 compression',
     supportsAlpha: true,
     supportsAnimation: false,
     bestFor: 'ultra-compact web delivery combining small file sizes with full alpha transparency',
@@ -236,7 +231,6 @@ const outputProfiles: Record<OutputFormat, OutputProfile> = {
   gif: {
     label: 'GIF',
     extension: '.gif',
-    compressionSummary: '256-color palette encoding',
     supportsAlpha: 'binary',
     supportsAnimation: true,
     bestFor: 'simple flat-color graphics, retro stickers, and universally playable animated loops',
@@ -248,7 +242,6 @@ const outputProfiles: Record<OutputFormat, OutputProfile> = {
   tiff: {
     label: 'TIFF',
     extension: '.tiff',
-    compressionSummary: 'lossless Zip (Deflate) compression',
     supportsAlpha: true,
     supportsAnimation: false,
     bestFor: 'desktop publishing, print layouts, and lossless single-page archival without JPEG artifacts',
@@ -293,10 +286,10 @@ function buildSubtitle(from: InputFormat, to: OutputFormat): string {
   }
   if (from === 'svg') return `Turn a self-contained SVG into a ${dst.label} image at its declared dimensions or a size you choose.`;
   if (from === 'psd') return `Save the composite preview of an 8-bit RGB Photoshop file as a flat ${dst.label} image.`;
-  if (src.isCameraRaw) return `Develop a compatible ${src.label} camera file into an 8-bit sRGB ${dst.label} image in your browser.`;
+  if (src.isCameraRaw) return `Develop a compatible ${src.label} camera file into an 8-bit sRGB ${dst.label} image.`;
   if (from === 'ico') return `Save the largest image in a Windows icon file as a ${dst.label} image.`;
   if (from === 'tiff') return `Save the first page of an 8-bit RGB or RGBA TIFF as a ${dst.label} image.`;
-  return `Convert ${src.pluralNoun} to ${dst.label} in your browser. Keep the original dimensions or set a new size before saving.`;
+  return `Convert ${src.pluralNoun} to ${dst.label}. Keep the original dimensions or set a new size before saving.`;
 }
 
 function buildAlphaNote(from: InputFormat, to: OutputFormat): string {
@@ -430,11 +423,6 @@ export function conversionMarketing(from: InputFormat, to: OutputFormat): ToolMa
   return {
     subtitle: buildSubtitle(from, to),
     limitationsHeading: `${src.label} to ${dst.label} file requirements`,
-    trustBullets: [
-      'Converted on your device',
-      animatedBoth ? 'Keeps animation and looping' : animatedTruncated ? 'Saves the first frame only' : `Uses ${dst.compressionSummary} by default`,
-      'Optional resize before download',
-    ],
     features: [
       {
         icon: 'image',

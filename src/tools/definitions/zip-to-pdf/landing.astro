@@ -12,122 +12,9 @@ interface Props {
 const { marketing, locale } = Astro.props;
 const mergeHref = localizedPath('/pdf-tools/merge-pdf/', locale);
 const imagesHref = localizedPath('/pdf-tools/images-to-pdf/', locale);
-const sampleZip = '/examples/zip-to-pdf/sample.zip';
-const examplePdfs = [
-  {
-    href: '/examples/zip-to-pdf/zebra-letter.pdf',
-    filename: 'zebra-letter.pdf',
-    size: '18,216 bytes',
-    marker: 'ZebraQuokka7782',
-  },
-  {
-    href: '/examples/zip-to-pdf/middle-slip.pdf',
-    filename: 'middle-slip.pdf',
-    size: '17,694 bytes',
-    marker: 'MiddleMarmot7782 travelled in a subfolder',
-  },
-  {
-    href: '/examples/zip-to-pdf/apple-notes.pdf',
-    filename: 'apple-notes.pdf',
-    size: '17,721 bytes',
-    marker: 'AppleNewt7782 ends the archive despite its name',
-  },
-];
 ---
 
-<ToolLandingGuide
-  {marketing}
-  sections={[
-    { id: 'archive-to-pdfs', label: 'What you get' },
-    { id: 'convert-steps', label: 'Steps' },
-    { id: 'file-requirements', label: 'File requirements' },
-    { id: 'next-step', label: 'One PDF or images' },
-    { id: 'if-it-fails', label: 'If it fails' },
-  ]}
->
-  <section class="zt-section" aria-labelledby="archive-to-pdfs">
-    <h2 id="archive-to-pdfs" tabindex="-1">One ZIP in, one PDF per document out</h2>
-    <p class="zt-lede">
-      Despite the name, this tool does not merge your archive into a single PDF, and it does not turn
-      photos into pages. Each supported document inside the ZIP becomes <strong>its own PDF</strong>,
-      named after the file it came from. Everything else is listed as skipped by name.
-    </p>
-
-    <figure class="zt-archive-figure">
-      <div class="zt-archive-layout">
-        <div class="zt-archive">
-          <p class="zt-panel-title"><code>sample.zip</code> — inside, in archive order</p>
-          <ol class="zt-entries">
-            <li>
-              <span class="zt-entry-name"><code>zebra-letter.rtf</code></span>
-              <span class="zt-tag">→ PDF</span>
-            </li>
-            <li>
-              <span class="zt-entry-name"><code>scan.png</code></span>
-              <span class="zt-tag zt-tag-skipped">Skipped</span>
-            </li>
-            <li>
-              <span class="zt-entry-name"><code>folder/</code></span>
-              <span class="zt-tag zt-tag-muted">Ignored</span>
-            </li>
-            <li>
-              <span class="zt-entry-name"><code>folder/middle-slip.rtf</code></span>
-              <span class="zt-tag">→ PDF</span>
-            </li>
-            <li>
-              <span class="zt-entry-name"><code>apple-notes.rtf</code></span>
-              <span class="zt-tag">→ PDF</span>
-            </li>
-            <li>
-              <span class="zt-entry-name"><code>readme.txt</code></span>
-              <span class="zt-tag zt-tag-skipped">Skipped</span>
-            </li>
-          </ol>
-        </div>
-
-        <span class="zt-arrow" aria-hidden="true">→</span>
-
-        <div class="zt-outputs">
-          <p class="zt-panel-title">Downloaded PDFs</p>
-          {examplePdfs.map((pdf) => (
-            <article class="zt-output">
-              <h3><a href={pdf.href} download>{pdf.filename}</a></h3>
-              <p>1 page · 612 × 792 pt · {pdf.size}</p>
-              <p class="zt-output-marker">“{pdf.marker}”</p>
-            </article>
-          ))}
-        </div>
-      </div>
-      <figcaption>
-        The example archive holds three RTF documents plus a PNG and a text file. Only the documents
-        convert — <code>scan.png</code> and <code>readme.txt</code> are reported as skipped, the empty
-        <code>folder/</code> entry is ignored without a mention, and the file inside the folder keeps
-        only its own name (<code>middle-slip.pdf</code>, not a folder path). The three PDFs above are
-        the conversion outputs for the sample’s RTF entries, with real, selectable text.
-      </figcaption>
-    </figure>
-
-    <ul class="zt-facts">
-      <li>
-        <strong>Source:</strong> <code>sample.zip</code> — 1,701 bytes, six entries in its listing.
-        <a href={sampleZip} download>Download the example ZIP</a> and drop it into the tool above to
-        replay this: you get the three PDFs above, and a warning that names the two skipped files.
-      </li>
-      <li>
-        <strong>Order:</strong> PDFs come out in the order entries appear in the archive — zebra before
-        apple here, even though that is reverse alphabetical. There is no sort option and renaming files
-        <code>01-</code>, <code>02-</code> does not reorder the output; to change the order, rebuild the
-        archive with the entries in the order you want.
-      </li>
-      <li>
-        <strong>Skipped, not converted:</strong> images, PDFs already inside the ZIP, plain text and
-        nested ZIPs are never opened by this tool. They are named in one warning —
-        <em>“Skipped 2 unsupported files: scan.png, readme.txt. Supported: .doc, .docx, .xlsx, .pptx,
-        .odt, .ods, .odp, .rtf.”</em> — while the documents still convert.
-      </li>
-    </ul>
-    <a class="back-to-tool" href="#tool-start">Back to tool</a>
-  </section>
+<ToolLandingGuide {marketing}>
 
   <section class="zt-section" aria-labelledby="convert-steps">
     <h2 id="convert-steps" tabindex="-1">Convert a ZIP archive to PDFs</h2>
@@ -150,12 +37,7 @@ const examplePdfs = [
       </li>
       <li>
         <h3>Download each PDF, or all of them</h3>
-        <p>
-          Use the <strong>Download PDF</strong> link on each result, or
-          <strong>Download all (.zip)</strong> to bundle every PDF into one archive named after your
-          upload — <code>sample-pages.zip</code> for the example above. The skipped-files warning stays
-          on screen next to the downloads, so check it before you share the folder.
-        </p>
+        <p>Use the individual PDF download links or save the results together as a ZIP. Review the skipped files before closing the tool.</p>
       </li>
     </ol>
   </section>
@@ -280,83 +162,12 @@ const examplePdfs = [
   }
   .zt-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
   .zt-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .zt-lede { max-inline-size: 72ch; margin: 0; }
   .zt-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
   .zt-section a:hover, .zt-section a:focus-visible { text-decoration-thickness: 2px; }
   .zt-section code { font-size: 0.92em; overflow-wrap: anywhere; }
   .zt-note { max-inline-size: 72ch; margin: 0; }
 
   /* --- archive-contents panel --- */
-  .zt-archive-figure { display: grid; gap: 12px; min-inline-size: 0; margin: 0; }
-  .zt-archive-figure figcaption { max-inline-size: 72ch; font-size: 0.9375rem; color: var(--text-muted, #666); }
-  .zt-archive-layout {
-    display: grid;
-    gap: 16px;
-    align-items: start;
-    min-inline-size: 0;
-    padding: clamp(16px, 3vw, 28px);
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-  }
-  .zt-panel-title { margin: 0 0 10px; font-weight: 650; overflow-wrap: anywhere; }
-  .zt-panel-title code { color: inherit; }
-  .zt-entries { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: zt-entry; }
-  .zt-entries li {
-    counter-increment: zt-entry;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 12px;
-    min-inline-size: 0;
-    padding: 10px 12px;
-    border: 1px solid var(--primary-tint, #d9e8fc);
-    background: var(--canvas, #fff);
-    color: var(--text, #333);
-  }
-  .zt-entries li::before {
-    content: counter(zt-entry);
-    display: grid;
-    place-items: center;
-    flex: none;
-    inline-size: 1.75rem;
-    block-size: 1.75rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .zt-entry-name { flex: 1 1 auto; min-inline-size: 0; }
-  .zt-tag {
-    flex: none;
-    padding: 2px 8px;
-    background: var(--primary, #2251ff);
-    color: var(--on-primary, #fff);
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    line-height: 1.35;
-    text-transform: uppercase;
-  }
-  .zt-tag-skipped { background: transparent; color: var(--error, #d51f31); border: 1px solid var(--error, #d51f31); }
-  .zt-tag-muted { background: transparent; color: var(--text-muted, #666); border: 1px solid var(--hairline-strong, #d0d0d0); }
-  .zt-arrow { justify-self: center; font-size: 1.5rem; font-weight: 500; line-height: 1; color: var(--primary-tint, #d9e8fc); rotate: 90deg; }
-  .zt-outputs { display: grid; gap: 10px; min-inline-size: 0; }
-  .zt-output {
-    display: grid;
-    gap: 2px;
-    min-inline-size: 0;
-    padding: 12px;
-    border: 1px solid var(--primary-tint, #d9e8fc);
-    background: var(--hover-gray, #f1f3fd);
-    color: var(--text, #333);
-  }
-  .zt-output h3 { margin: 0; overflow-wrap: anywhere; }
-  .zt-output h3 a { display: inline-flex; align-items: center; min-height: 44px; }
-  .zt-output p { margin: 0; overflow-wrap: anywhere; }
-  .zt-output-marker { font-size: 0.9375rem; color: var(--text-muted, #666); }
-
-  .zt-facts { display: grid; gap: 10px; margin: 0; padding-inline-start: 1.25rem; max-inline-size: 74ch; }
-  .zt-facts li::marker { color: var(--primary-pressed, #1c44dc); }
 
   /* --- steps --- */
   .zt-steps {
@@ -431,10 +242,6 @@ const examplePdfs = [
   @media (min-width: 768px) {
     .zt-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .zt-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (min-width: 1024px) {
-    .zt-archive-layout { grid-template-columns: minmax(0, 1fr) 2.5rem minmax(280px, 340px); }
-    .zt-arrow { rotate: 0deg; }
   }
   @media (prefers-reduced-motion: reduce) {
     .zt-section * { transition: none; }

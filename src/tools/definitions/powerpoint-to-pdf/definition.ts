@@ -39,12 +39,7 @@ export default defineTool({
       engine: 'The conversion engine failed to load. Check your connection and try again.',
     },
     marketing: {
-      subtitle: 'Convert PowerPoint decks to print-ready PDFs directly in your browser — free, with no uploads, watermarks, or sign-up.',
-      trustBullets: [
-        '100% on-device conversion — your slides never leave your browser tab',
-        'Keeps titles, bullets, tables, and slide order in a fixed layout',
-        'Free on Windows, Mac, Linux, iOS, and Android with no account',
-      ],
+      subtitle: 'Convert PowerPoint decks to print-ready PDFs.',
       features: [
         {
           icon: 'file-text',

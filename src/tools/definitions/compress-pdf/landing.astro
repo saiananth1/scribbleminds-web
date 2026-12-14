@@ -1,299 +1,227 @@
 ---
+import { Image, getImage } from 'astro:assets';
+import Icon from '../../../components/Icon.astro';
+import ToolGlyph from '../../../components/ToolGlyph.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { COMPRESS_LEVELS } from '../../pdf/compress-levels';
 import type { ToolMarketingContent } from '../../types';
-import type { Locale } from '../../../i18n';
+import LevelArt from './LevelArt.astro';
+import workspace from './workspace.png';
+import strength from './strength.png';
 
-interface Props {
-  marketing: ToolMarketingContent;
-  slug: string;
-  locale: Locale;
-}
-
-const { marketing } = Astro.props;
-
-// Measured in Chromium 159.0.8154.6 (Playwright) on macOS 27.2.1 (arm64),
-// through the live /pdf-tools/compress-pdf/ tool, 14 Dec 2026 run.
-// Bar widths are scaled within each sample column only (longest bar = 100%).
-const measured = [
-  {
-    level: 'Original',
-    scan: { size: '397,793 bytes (388.5 KB)', verdict: 'Starting point', width: 100, larger: false },
-    text: { size: '1,146 bytes (1.1 KB)', verdict: 'Starting point', width: 2, larger: false },
-    textAfter: 'Selectable in the text sample; none in the scan sample',
-  },
-  {
-    level: 'Basic',
-    scan: { size: '397,867 bytes', verdict: 'Larger by 74 bytes (less than 0.1%)', width: 100, larger: true },
-    text: { size: '1,228 bytes', verdict: 'Larger by 7.2%', width: 2, larger: true },
-    textAfter: 'Yes — selectable text kept',
-  },
-  {
-    level: 'Moderate',
-    scan: { size: '162,638 bytes', verdict: 'Smaller by 59.1%', width: 41, larger: false },
-    text: { size: '67,691 bytes (66.1 KB)', verdict: 'Larger — about 59× the original (+5,807%)', width: 100, larger: true },
-    textAfter: 'No — pages become images up to 1,700 pixels',
-  },
-  {
-    level: 'Strong',
-    scan: { size: '55,736 bytes', verdict: 'Smaller by 86.0%', width: 14, larger: false },
-    text: { size: '31,515 bytes (30.8 KB)', verdict: 'Larger — about 27× the original (+2,650%)', width: 47, larger: true },
-    textAfter: 'No — pages become images up to 1,100 pixels',
-  },
+interface Props { marketing: ToolMarketingContent }
+const { subtitle, ...marketing } = Astro.props.marketing;
+const mobile = await getImage({ src: strength, format: 'webp', quality: 94 });
+const levels = [
+  { id: 'basic', name: 'Basic', advice: 'Keep selectable text and sharp graphics in reports and forms.' },
+  { id: 'moderate', name: 'Moderate', advice: 'Start here for scans. Each page becomes an image without searchable text.' },
+  { id: 'strong', name: 'Strong', advice: 'Try this if Moderate is still too big. Fine print may look softer.' },
+] as const;
+const tools = [
+  { slug: 'delete-pdf-pages', name: 'Delete PDF Pages', use: 'Remove blank or unwanted pages.' },
+  { slug: 'split-pdf', name: 'Split PDF', use: 'Send sections as separate files.' },
+  { slug: 'unlock-pdf', name: 'Unlock PDF', use: 'Use your password before compressing.' },
+];
+const guides = [
+  { slug: 'compress-pdf-for-portal-limits', art: 'compress-pdf', title: 'How to meet a PDF upload limit' },
+  { slug: 'combine-scans-and-photos-into-one-pdf', art: 'images-to-pdf', title: 'Turn phone photos and scans into one PDF' },
 ];
 ---
 
-<ToolLandingGuide
-  {marketing}
-  sections={[
-    { id: 'choose-level', label: 'Choose a level' },
-    { id: 'measured-sizes', label: 'Measured sizes' },
-    { id: 'portal-limit', label: 'Hit a portal limit' },
-    { id: 'how-it-works', label: 'How it works' },
-    { id: 'compress-steps', label: 'How to compress' },
-  ]}
->
-  <section aria-labelledby="choose-level">
-    <h2 id="choose-level" tabindex="-1">Start with the level that matches what the file is</h2>
-    <p>
-      The right choice depends less on how big the file is than on what is inside it.
-      Basic rearranges the file without redrawing pages, so it is the only level that keeps
-      text selectable. Moderate and Strong redraw every page as a picture — that is what
-      makes scans smaller, and also what can make a text document much larger.
-    </p>
+<ToolLandingGuide {marketing} singleColumn>
+  <section slot="overview" class="levels" aria-labelledby="choose-level">
+    <h2 id="choose-level" tabindex="-1">Which compression level should I use?</h2>
+    <p class="sub-lead">{subtitle}</p>
     <div class="level-guide">
-      <article class="level-card">
-        <h3>Basic</h3>
-        <p class="level-tag">Lossless structural cleanup</p>
-        <dl>
-          <div><dt>Selectable text</dt><dd>Yes — kept</dd></div>
-          <div><dt>Page images</dt><dd>Kept as they are; not redrawn</dd></div>
-          <div><dt>Page size</dt><dd>Unchanged</dd></div>
-        </dl>
-        <p><strong>Pick Basic when</strong> the PDF is a form, report or contract that people
-          need to search, copy from, or read at full clarity — and try it first for any
-          text-based file.</p>
-        <p class="level-watch">Watch for: an already-compact file can stay the same size or
-          grow slightly (see the measured sizes below).</p>
-      </article>
-      <article class="level-card">
-        <h3>Moderate</h3>
-        <p class="level-tag">Pages rebuilt as images, long edge up to 1,700 px, JPEG quality 78%</p>
-        <dl>
-          <div><dt>Selectable text</dt><dd>No — becomes pixels</dd></div>
-          <div><dt>Page images</dt><dd>Every page redrawn and re-encoded</dd></div>
-          <div><dt>Page size</dt><dd>Visible dimensions unchanged</dd></div>
-        </dl>
-        <p><strong>Pick Moderate when</strong> the PDF is a scan or photo pages, you need a
-          smaller file, and nobody needs to select its text afterwards.</p>
-        <p class="level-watch">Watch for: fine print that was sharp at scan resolution can
-          soften. Open the download and check the smallest text before sending it.</p>
-      </article>
-      <article class="level-card">
-        <h3>Strong</h3>
-        <p class="level-tag">Pages rebuilt as images, long edge up to 1,100 px, JPEG quality 62%</p>
-        <dl>
-          <div><dt>Selectable text</dt><dd>No — becomes pixels</dd></div>
-          <div><dt>Page images</dt><dd>Every page redrawn, lower resolution and quality</dd></div>
-          <div><dt>Page size</dt><dd>Visible dimensions unchanged</dd></div>
-        </dl>
-        <p><strong>Pick Strong when</strong> a strict upload limit matters more than selectable
-          text, and Moderate still does not get under the limit.</p>
-        <p class="level-watch">Watch for: small text may blur at 1,100 px. If footnotes or
-          table numbers stop being readable, go back to Moderate and shorten the file instead.</p>
-      </article>
+      {levels.map(({ id, name, advice }) => (
+        <article class="level-card">
+          <div class="art"><LevelArt level={id} /></div>
+          <div><h3>{name}</h3><p>{advice}</p></div>
+        </article>
+      ))}
     </div>
-  </section>
-
-  <section aria-labelledby="measured-sizes">
-    <h2 id="measured-sizes" tabindex="-1">What actually happened to two test files</h2>
-    <p>
-      We ran the live tool in Chromium 159 on macOS (arm64) on two synthetic 2-page files and
-      downloaded every result. Your sizes will differ — page count, image content and how the
-      original was saved all matter — but the direction of each change is the point:
-      image rebuilds shrink photo pages and inflate text pages. The scan sample is two
-      full-page JPEG photos with no embedded text; the text sample is two pages of selectable
-      text with no images. Bars are scaled within each column (longest bar = 100%); the written
-      size and verdict in each cell carry the numbers, not the bar alone. Cells marked
-      <strong>Larger</strong> grew versus that column’s original.
-    </p>
-    <div class="measure-scroll">
-      <table class="measure-table">
-        <caption>Downloaded output size for each level, per sample file</caption>
-        <thead>
-          <tr>
-            <th scope="col">Level</th>
-            <th scope="col">Photo / scan sample</th>
-            <th scope="col">Text / vector sample</th>
-            <th scope="col">Text after compression</th>
-          </tr>
-        </thead>
-        <tbody>
-          {measured.map((row) => (
-            <tr>
-              <th scope="row">{row.level}</th>
-              <td data-label="Photo / scan sample">
-                <span class="measure-bar" aria-hidden="true"><span class:list={['measure-fill', { larger: row.scan.larger }]} style={`width:${row.scan.width}%`}></span></span>
-                <strong>{row.scan.size}</strong> — {row.scan.verdict}
-              </td>
-              <td data-label="Text / vector sample">
-                <span class="measure-bar" aria-hidden="true"><span class:list={['measure-fill', { larger: row.text.larger }]} style={`width:${row.text.width}%`}></span></span>
-                <strong>{row.text.size}</strong> — <span class:list={[{ larger: row.text.larger }]}>{row.text.verdict}</span>
-              </td>
-              <td data-label="Text after">{row.textAfter}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-    <p>
-      Two lessons from the table: Basic barely moved the scan (its page images are untouched),
-      and on the text sample even Basic added 7% while Moderate and Strong multiplied the size —
-      replacing a few hundred bytes of text commands with full-page pictures costs far more
-      than the text did. If a finished download is larger than the original, keep the original.
-    </p>
-    <a class="back-to-tool" href="#tool-start">Back to tool</a>
-  </section>
-
-  <section aria-labelledby="portal-limit">
-    <h2 id="portal-limit" tabindex="-1">Working backwards from an upload limit</h2>
-    <p>
-      Portals typically state one maximum file size. This tool compresses by level, not to an
-      exact target, so work in this order and stop as soon as the finished download fits:
-    </p>
-    <ol class="portal-steps">
-      <li><strong>Text must stay selectable?</strong> Searchable forms, contracts and reports
-        belong on Basic. If Basic does not fit, do not trade away selection blindly — first
-        try <a href="/pdf-tools/delete-pdf-pages/">Delete PDF Pages</a> to drop pages you do
-        not need to send, or <a href="/pdf-tools/split-pdf/">Split PDF</a> so each upload is
-        smaller. Re-run Basic after shortening the file.</li>
-      <li><strong>Scans or photos?</strong> Try Moderate first. In our scan test it cut the
-        file by about 59%, and checking the result takes seconds. Move to Strong only if the
-        Moderate download is still over the limit.</li>
-      <li><strong>Trust the download, not the estimate.</strong> The estimate shown before
-        you run is approximate: for Basic it previews the real cleanup, and for Moderate and
-        Strong it extrapolates from the first page only, so mixed pages (one photo page, one
-        text page) can be off. Compare the finished “Done” size with the portal limit.</li>
-      <li><strong>Still over?</strong> Strong is the smallest this tool gets. Shorten the
-        document — remove pages, or split it into parts — and compress again. There is no
-        “compress to exactly 500 KB” setting here, so promising one would be guessing.</li>
-      <li><strong>Keep the original.</strong> Every level writes a new file. Moderate and
-        Strong cannot give selectable text back, and any rewrite can invalidate a certificate
-        signature, so file keepers should retain the untouched original.</li>
-    </ol>
-  </section>
-
-  <section aria-labelledby="how-it-works">
-    <h2 id="how-it-works" tabindex="-1">What each level physically does</h2>
-    <div class="mechanism-grid">
-      <div>
-        <h3>Basic: tidy the container</h3>
-        <p>
-          Basic runs qpdf optimisation in your browser: object streams are generated, streams
-          are compressed and Flate-compressed streams are recompressed, and unreferenced
-          objects are removed. Nothing is redrawn — fonts, vector drawing, links and selectable
-          text carry over. Because the savings come only from tidier packaging, a well-saved
-          file has little to gain and a tiny file can even grow by a few bytes of new structure.
-        </p>
-      </div>
-      <div>
-        <h3>Moderate and Strong: redraw every page as a JPEG</h3>
-        <p>
-          Each page is rendered and embedded as a single JPEG image — capped at a 1,700 px
-          (Moderate, 78% quality) or 1,100 px (Strong, 62% quality) long edge — inside a fresh
-          PDF with the same visible page dimensions. Anything that was not pixels is lost in
-          the rebuild: selectable or searchable text (including a scan’s hidden text layer),
-          links, bookmarks and form fields do not survive. That trade is worthwhile for a
-          photo-heavy scan and pure cost for a text document, which is why this tool warns
-          you before you run those levels.
-        </p>
-      </div>
-    </div>
-    <p>
-      All three levels accept one unlocked PDF up to 10 MB and 100 pages, and processing runs
-      on your device — creating a private share link afterwards is a separate, optional action.
-      A password-protected file is rejected here; open it first with
-      <a href="/pdf-tools/unlock-pdf/">Unlock PDF</a>, then compress the unlocked copy.
-    </p>
   </section>
 
   <section aria-labelledby="compress-steps">
-    <h2 id="compress-steps" tabindex="-1">Compress a PDF for an upload</h2>
+    <h2 id="compress-steps" tabindex="-1">{marketing.howToHeading}</h2>
     <ol class="howto-steps">
-      <li><span class="step-num" aria-hidden="true">1</span><span>Choose one unlocked PDF up to 10 MB and 100 pages.</span></li>
-      <li><span class="step-num" aria-hidden="true">2</span><span>Pick a level — Basic if text must stay selectable, Moderate or Strong for scans — and glance at the approximate estimate.</span></li>
-      <li><span class="step-num" aria-hidden="true">3</span><span>Select <strong>Compress PDF</strong>, then download the result.</span></li>
-      <li><span class="step-num" aria-hidden="true">4</span><span>Compare the finished size with your limit and open a page with the smallest text. If it does not fit or read well, use “Try another compress option” on the Done card — your file stays loaded.</span></li>
+      {marketing.howToSteps.map((step, index) => (
+        <li><span class="step-num" aria-hidden="true">{index + 1}</span><span>{step}</span></li>
+      ))}
     </ol>
+    <figure class="screen">
+      <figcaption>After you choose a PDF</figcaption>
+      <picture>
+        <source media="(max-width: 35.99rem)" srcset={mobile.src} width={strength.width} height={strength.height} />
+        <Image src={workspace} widths={[480, 800, 1200, 1500]} sizes="(max-width: 800px) 90vw, 680px"
+          format="webp" quality={90} loading="lazy"
+          alt="Compression strength settings with Basic selected above Moderate and Strong." />
+      </picture>
+    </figure>
+  </section>
+
+  <section aria-labelledby="how-it-works">
+    <h2 id="how-it-works" tabindex="-1">What happens to the fine print?</h2>
+    <p>Basic preserves the sharp edges of digital text. Moderate and Strong turn letters into pixels. Zoom in to check small numbers and footnotes before sending.</p>
+    <div class="zoom" aria-hidden="true">
+      <div>
+        <svg viewBox="0 0 96 96" width="96" height="96" fill="none">
+          <circle cx="48" cy="48" r="45" fill="#DEE8FF" />
+          <path d="M23 72 42 23H54L73 72H62L58 61H38L34 72ZM41 52H55L48 33Z" fill="currentColor" fill-rule="evenodd"/>
+        </svg>
+        Basic
+      </div>
+      <div>
+        <svg viewBox="0 0 96 96" width="96" height="96" fill="none">
+          <circle cx="48" cy="48" r="45" fill="#FFE9CF"/>
+          <path fill="currentColor" fill-rule="evenodd" d="M24 72V60H30V48H36V36H42V24H54V36H60V48H66V60H72V72H60V60H36V72ZM42 54H54V48H51V39H45V48H42Z"/>
+          <path fill="currentColor" opacity=".35" d="M36 36V30H42V36ZM54 36V30H60V36ZM30 48V42H36V48ZM60 48V42H66V48ZM24 60V54H30V60ZM66 60V54H72V60Z"/>
+        </svg>
+        Moderate &amp; Strong
+      </div>
+    </div>
+    <details class="technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <p><strong>Basic</strong> uses qpdf to remove unused data and compress the PDF structure without redrawing pages.</p>
+        <ul>
+          {Object.values(COMPRESS_LEVELS).map(({ label, maxSide, quality }) => (
+            <li><strong>{label}</strong> uses JPEG at {Math.round(quality * 100)}% quality, up to {maxSide.toLocaleString('en-US')} px on the long edge.</li>
+          ))}
+        </ul>
+        <p>Both image settings estimate size from the first page. They remove searchable text, working links, bookmarks and interactive form fields. Any level can invalidate a digital signature.</p>
+      </div>
+    </details>
+  </section>
+
+  <section aria-labelledby="portal-limit">
+    <h2 id="portal-limit" tabindex="-1">Preparing a PDF for upload?</h2>
+    <p>If the PDF still exceeds the limit, remove extra pages or split it into smaller files.</p>
+    <ul class="tool-links">
+      {tools.map(({ slug, name, use }) => (
+        <li>
+          <a href={`/pdf-tools/${slug}/`}>
+            <ToolGlyph {slug} size={40} loading="lazy" />
+            <span><strong>{name}</strong>{use}</span>
+            <Icon name="arrow" size={20} />
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section slot="after-faq" aria-labelledby="guides-title">
+    <h2 id="guides-title">More PDF guides</h2>
+    <ul class="guides">
+      {guides.map(({ slug, art, title }) => (
+        <li>
+          <a href={`/guides/${slug}/`}>
+            <span class="cover"><ToolGlyph slug={art} size={68} loading="lazy" /></span>
+            <span class="guide-label">{title}<Icon name="arrow" size={20} /></span>
+          </a>
+        </li>
+      ))}
+    </ul>
   </section>
 </ToolLandingGuide>
 
 <style>
+  .levels {
+    margin: clamp(8px, 2vw, 24px) auto 0;
+    max-inline-size: 66rem;
+    text-align: center;
+  }
+  .levels > .sub-lead { margin: 12px auto 0; max-inline-size: 52ch; text-wrap: balance; }
   .level-guide {
     display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(24px, 4vw, 56px);
+    margin-block: 28px 12px;
+  }
+  .art { inline-size: min(100%, 184px); margin: 0 auto 16px; }
+  .level-card h3 { font-size: 1.375rem; margin-block-end: 8px; }
+  .level-card p { max-inline-size: 32ch; margin-inline: auto; text-wrap: pretty; }
+  .howto-steps, .screen, .technical, .tool-links, .guides { margin-block-start: 24px; }
+  .screen {
+    margin-inline: 0;
+    padding: clamp(16px, 2.4vw, 24px);
+    background: #e4edff;
+  }
+  .screen figcaption {
+    margin-block-end: 10px;
+    font-size: .875rem;
+    font-weight: 550;
+    text-align: center;
+    color: var(--deep-blue);
+  }
+  .screen img { display: block; width: 100%; }
+  .zoom {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin-block-start: 24px;
+    padding-block: 20px;
+    background: var(--canvas-softer);
+    text-align: center;
+    font-size: .9375rem;
+    font-weight: 600;
+    color: var(--deep-blue);
+  }
+  .zoom svg { display: block; margin: 0 auto 12px; }
+  .zoom div + div { border-inline-start: 1px solid var(--line); }
+  .technical, .tool-links { border-block-start: 1px solid var(--line); }
+  .technical, .tool-links li { border-block-end: 1px solid var(--line); }
+  .technical summary, .guide-label, .tool-links a {
+    display: flex;
+    align-items: center;
     gap: 16px;
-    margin-block-start: 20px;
+    justify-content: space-between;
+    color: var(--deep-blue);
+    font-weight: 600;
+    line-height: 1.45;
+    padding-block: 16px;
+    list-style: none;
   }
-  .level-card {
-    border-block-start: 2px solid var(--line-strong, #d0d0d0);
-    background: var(--canvas-soft, #f7f7f7);
-    padding: clamp(16px, 2vw, 24px);
-    min-inline-size: 0;
+  .technical summary::-webkit-details-marker { display: none; }
+  .technical :global(svg), a :global(svg) { color: var(--primary); }
+  .technical[open] :global(svg) { transform: rotate(90deg); }
+  .technical div { display: grid; gap: 12px; padding-block-end: 20px; }
+  .technical li + li { margin-block-start: 8px; }
+  .tool-links a, .guides a { text-decoration: none; }
+  .tool-links span { flex: 1; font-weight: 400; font-size: .9375rem; color: var(--muted); }
+  .tool-links strong { display: block; font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue); }
+  .technical summary:is(:hover, :focus-visible),
+  .tool-links a:is(:hover, :focus-visible) strong,
+  .guides a:is(:hover, :focus-visible) .guide-label {
+    color: var(--primary-pressed);
+    text-decoration: underline;
+    text-underline-offset: .2em;
   }
-  .level-card h3 { margin-block-end: 2px; }
-  .level-tag { font-size: 0.875rem; font-weight: 600; color: var(--primary-pressed, #1c44dc); margin-block-end: 12px; }
-  .level-card dl { display: grid; gap: 8px; margin-block-end: 12px; }
-  .level-card dl div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 12px; }
-  .level-card dt { font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .level-card dd { margin: 0; }
-  .level-watch { margin-block-start: 10px; font-size: 0.9375rem; }
-  @media (min-width: 768px) {
-    .level-guide { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .level-card dl div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .guides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+  .guides a { display: block; }
+  .cover {
+    display: grid;
+    place-items: center;
+    min-block-size: 112px;
+    background: #ffebd9;
   }
-
-  .measure-scroll { margin-block-start: 20px; min-inline-size: 0; }
-  .measure-table { inline-size: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  .measure-scroll .measure-table { min-inline-size: 0; }
-  .measure-table caption { text-align: start; font-weight: 600; color: var(--deep-blue, #051c2c); padding-block-end: 10px; }
-  .measure-table :is(th, td) { text-align: start; vertical-align: top; padding: 14px 16px; border-block-end: 1px solid var(--line, #e6e6e6); }
-  .measure-table thead th { background: var(--hover, #f1f3fd); color: var(--deep-blue, #051c2c); }
-  .measure-table tbody th { color: var(--deep-blue, #051c2c); font-weight: 650; }
-  .measure-bar {
-    display: block;
-    block-size: 12px;
-    margin-block-end: 6px;
-    border: 1px solid var(--line-strong, #d0d0d0);
-    background: var(--canvas, #ffffff);
-    min-inline-size: 0;
+  .guides li + li .cover { background: #ddf6ef; }
+  .cover :global(img) { transform: rotate(-8deg); }
+  .guide-label { padding-block-end: 0; }
+  @media (max-width: 47.99rem) {
+    .levels { text-align: start; }
+    .levels > .sub-lead { margin-inline: 0; text-wrap: pretty; }
+    .level-guide { grid-template-columns: 1fr; gap: 24px; margin-block: 24px 0; }
+    .level-card { display: flex; align-items: center; gap: 12px; }
+    .level-card h3 { font-size: 1.1875rem; margin-block-end: 4px; }
+    .level-card p { max-inline-size: 46ch; margin: 0; }
+    .art { flex: none; inline-size: clamp(72px, 22vw, 128px); margin: 0; }
   }
-  .measure-fill { display: block; block-size: 100%; background: var(--primary, #2251ff); }
-  .measure-fill.larger {
-    background: repeating-linear-gradient(-45deg, var(--error, #d51f31) 0 6px, var(--canvas, #ffffff) 6px 12px);
+  @media (max-width: 35.99rem) {
+    .guides { grid-template-columns: 1fr; gap: 16px; }
+    .guides a { display: flex; align-items: center; gap: 16px; }
+    .cover { min-block-size: 72px; flex: 0 0 72px; }
+    .cover :global(img) { inline-size: 44px; }
+    .guide-label { flex: 1; padding-block: 0; }
   }
-  @media (max-width: 767px) {
-    .measure-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-    .measure-table, .measure-table tbody, .measure-table tr, .measure-table td { display: block; inline-size: 100%; }
-    .measure-table tr { padding-block: 8px; border-block-end: 2px solid var(--line-strong, #d0d0d0); }
-    .measure-table tbody th { border-block-end: 0; padding-block-end: 4px; }
-    .measure-table td { border-block-end: 0; padding-block: 6px 10px; }
-    .measure-table td::before {
-      content: attr(data-label);
-      display: block;
-      font-size: 0.75rem;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--primary-pressed, #1c44dc);
-      margin-block-end: 2px;
-    }
-  }
-
-  .portal-steps { display: grid; gap: 14px; padding-inline-start: 20px; max-inline-size: 68ch; }
-  .portal-steps li::marker { font-weight: 650; color: var(--primary-pressed, #1c44dc); }
-  .mechanism-grid { display: grid; gap: 20px; margin-block-end: 16px; }
-  @media (min-width: 768px) {
-    .mechanism-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
-  }
-  section p { max-inline-size: 68ch; }
-  section a { color: var(--primary-pressed, #1c44dc); font-weight: 550; }
 </style>

@@ -10,13 +10,7 @@ export default {
     en: {
       ...base.copy.en,
       marketing: {
-        subtitle:
-          'Hide faces, license plates, or badges in photos with up to three blur boxes and adjustable strength—processed privately inside your browser.',
-        trustBullets: [
-          '100% client-side blurring — sensitive photos never leave your browser',
-          'Click-to-place region preview plus 1%–100% Gaussian blur strength control',
-          'Free on Windows, Mac, Linux, iOS, and Android with no account needed',
-        ],
+        subtitle: 'Cover up to three areas of a photo with adjustable blur.',
         features: [
           {
             icon: 'eye',

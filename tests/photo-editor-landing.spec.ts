@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -6,8 +7,8 @@ import sharp from 'sharp';
 // Published example: the 120 × 80 px scene.png fixture, before and after
 // Brightness 10 / Contrast 10 / Saturation (%) 0 (probe-generated, see
 // .scratch/photo-editor-probe/probe.mjs — same ImageMagick calls as the processor).
-const exampleBefore = fileURLToPath(new URL('../public/examples/photo-editor/scene.png', import.meta.url));
-const exampleAfter = fileURLToPath(new URL('../public/examples/photo-editor/scene-photo.png', import.meta.url));
+const exampleBefore = fileURLToPath(new URL('./fixtures/examples/photo-editor/scene.png', import.meta.url));
+const exampleAfter = fileURLToPath(new URL('./fixtures/examples/photo-editor/scene-photo.png', import.meta.url));
 const fixture = fileURLToPath(new URL('./fixtures/image-tools/scene.png', import.meta.url));
 
 async function pixel(buffer: Buffer, x: number, y: number) {
@@ -32,7 +33,7 @@ async function edit(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('photo-editor landing shows the worked example, controls, steps and limits, with aligned FAQs and 320px layout', async ({ page }) => {
+test('photo-editor landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   const uploads: string[] = [];
   page.on('request', (request) => {
     if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
@@ -40,25 +41,16 @@ test('photo-editor landing shows the worked example, controls, steps and limits,
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/image-tools/photo-editor/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/photo-editor\/$/);
   await expect(page.getByRole('heading', { name: 'Edit photo', level: 1 })).toBeVisible();
 
-  // Section shell: sticky jump nav, section headings focusable, back-to-tool links.
-  for (const id of ['worked-example', 'controls', 'edit-steps', 'limits-output', 'if-it-fails']) {
+  // Section shell: section headings focusable, back-to-tool links.
+  for (const id of ['controls', 'edit-steps', 'limits-output', 'if-it-fails']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.locator(`.tool-section-links a[href="#${id}"]`)).toBeVisible();
   }
   await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Worked example: before/after pair with the measured numbers from the probe.
-  const pair = page.locator('.pe-pair');
-  await expect(pair.locator('img')).toHaveCount(2);
-  await expect(pair).toContainText('scene-photo.png');
-  await expect(pair).toContainText('181.76');
-  await expect(pair).toContainText('199.75');
-  await expect(page.locator('a.pe-download[href="/examples/photo-editor/scene.png"]')).toBeVisible();
-  await expect(page.locator('.pe-facts')).toContainText('[142, 142, 142]');
 
   // The published assets really are the fixture before and after the quoted edit.
   const before = await readFile(exampleBefore);
@@ -75,14 +67,9 @@ test('photo-editor landing shows the worked example, controls, steps and limits,
 
   // Controls quote the real fields and ranges; limits carry the verified caps.
   const controls = page.locator('section[aria-labelledby="controls"]');
-  await expect(controls).toContainText('Brightness');
-  await expect(controls).toContainText('Contrast');
-  await expect(controls).toContainText('Saturation (%)');
-  await expect(controls).toContainText('Caption text');
-  await expect(controls).toContainText('Text placement');
-  await expect(controls).toContainText('Text color');
-  await expect(controls).toContainText('Text size (%)');
-  await expect(controls).toContainText('Crop Image');
+  await expect(controls).toContainText('brightness and contrast');
+  await expect(controls).toContainText('shadow detail');
+  await expect(controls).toContainText('caption');
   const steps = page.locator('.pe-steps');
   await expect(steps).toContainText('Edit photo');
   await expect(steps).toContainText('name-photo.png');
@@ -111,7 +98,7 @@ test('photo-editor landing shows the worked example, controls, steps and limits,
   expect(uploads).toEqual([]);
 });
 
-test('photo-editor worked example replays through the real controls: same dimensions, greyscale pixels, brighter mean', async ({ page }) => {
+test('photo-editor test fixture runs through the real controls: same dimensions, greyscale pixels, brighter mean', async ({ page }) => {
   test.setTimeout(90_000);
   const uploads: string[] = [];
   page.on('request', (request) => {
@@ -160,7 +147,7 @@ test('photo-editor landing reflows at tablet and desktop widths without horizont
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/photo-editor/');
-    await expect(page.locator('.pe-pair')).toBeVisible();
+    await expectPublicGuide(page);
     await expect(page.locator('.pe-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }

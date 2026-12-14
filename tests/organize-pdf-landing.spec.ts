@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
@@ -56,58 +57,34 @@ function watchUploads(page: Page) {
   return uploads;
 }
 
-const sectionIds = ['worked-example', 'reorder-steps', 'file-requirements', 'check-the-download', 'if-it-fails'];
+const sectionIds = ['reorder-steps', 'file-requirements', 'check-the-download', 'if-it-fails'];
 
-test('organize landing shows the worked example, steps, requirements and failure path, with aligned FAQs and 320px layout', async ({ page }) => {
+test('organize-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   const uploads = watchUploads(page);
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/pdf-tools/organize-pdf/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/organize-pdf\/$/);
   await expect(page.getByRole('heading', { name: 'Reorder PDF Pages', level: 1 })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
 
-  // Section shell: sticky jump nav, section headings focusable, back-to-tool links.
-  for (const id of sectionIds) {
+  // Section shell: section headings focusable, back-to-tool links.
+  for (const id of ['reorder-steps', 'file-requirements', 'check-the-download', 'if-it-fails']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.locator(`.tool-section-links a[href="#${id}"]`)).toBeVisible();
   }
   await expect(page.locator('.tool-guide-return')).toBeVisible();
-  await expect(page.locator('.org-back')).toHaveCount(2);
-
-  // Worked example matches the probe: before order, after order, and sizes.
-  const before = page.locator('.org-order-before > li');
-  await expect(before).toHaveCount(4);
-  for (const [index, label] of beforeOrder.entries()) {
-    await expect(before.nth(index)).toContainText(label);
-    await expect(before.nth(index)).toContainText(`Source page ${index + 1}`);
-  }
-  await expect(before.nth(3)).toContainText('Move up ×3');
-  await expect(page.locator('.org-stage').first()).toContainText('1,424 bytes');
-
-  const after = page.locator('.org-order-after > li');
-  await expect(after).toHaveCount(4);
-  for (const [index, label] of afterOrder.entries()) {
-    await expect(after.nth(index)).toContainText(label);
-  }
-  await expect(after.nth(0)).toContainText('Was source page 4');
-  await expect(after.nth(0)).toContainText('Position 1');
-  await expect(after.nth(1)).toContainText('Was source page 1');
-  await expect(page.locator('.org-stage').nth(1)).toContainText('1,426 bytes');
-  await expect(page.locator('.org-stage').nth(1)).toContainText('(+2 bytes)');
-  await expect(page.locator('.org-facts')).toContainText('240 × 360 pt');
-  await expect(page.locator('.org-facts')).toContainText('copyPages');
+  await expect(page.locator('.org-back')).toHaveCount(1);
 
   // Steps quote the real controls; requirements carry the verified limits.
   const steps = page.locator('.org-steps');
   await expect(steps).toContainText('Choose PDF');
   await expect(steps).toContainText('Move up');
-  await expect(steps).toContainText('Page 4 moved to position 1.');
+  await expect(steps).toContainText('the status line confirms the new position');
   await expect(steps).toContainText('Reset order');
   await expect(steps).toContainText('Page order reset to the original sequence.');
   await expect(steps).toContainText('Save page order');
-  await expect(steps).toContainText('packet-reordered.pdf');
 
   const requirements = page.locator('section[aria-labelledby="file-requirements"]');
   await expect(requirements).toContainText('20 MB');
@@ -115,7 +92,7 @@ test('organize landing shows the worked example, steps, requirements and failure
   await expect(requirements).toContainText('80 MB');
   await expect(requirements).toContainText('The output exceeds 80 MB. Try fewer pages or smaller files.');
   await expect(requirements).toContainText('bookmarks, interactive forms and digital signatures may not carry over');
-  await expect(page.locator('section[aria-labelledby="check-the-download"]')).toContainText('Cover, Alpha, Beta, Appendix');
+  await expect(page.locator('section[aria-labelledby="check-the-download"]')).toContainText('same page count as the original');
   await expect(requirements.locator('a[href="/pdf-tools/delete-pdf-pages/"]')).toBeVisible();
 
   // Failure path: the locked-file message the workspace really shows, and its fix.
@@ -138,7 +115,7 @@ test('organize landing shows the worked example, steps, requirements and failure
   expect(uploads).toEqual([]);
 });
 
-test('organize worked example replays through the real controls: Cover moves to position 1 and the download reads back in the new order', async ({ page }) => {
+test('organize test fixture runs through the real controls: Cover moves to position 1 and the download reads back in the new order', async ({ page }) => {
   test.setTimeout(90_000);
   const uploads = watchUploads(page);
   await page.goto('/pdf-tools/organize-pdf/');
@@ -183,8 +160,7 @@ test('organize landing reflows at tablet and desktop widths without horizontal s
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/organize-pdf/');
-    await expect(page.locator('.org-order-before')).toBeVisible();
-    await expect(page.locator('.org-order-after')).toBeVisible();
+    await expectPublicGuide(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

@@ -14,108 +14,9 @@ const jpgHref = localizedPath('/pdf-tools/pdf-to-jpg/', locale);
 const pngHref = localizedPath('/pdf-tools/pdf-to-png/', locale);
 const unlockHref = localizedPath('/pdf-tools/unlock-pdf/', locale);
 const splitHref = localizedPath('/pdf-tools/split-pdf/', locale);
-const exampleTitle = marketing.example?.title ?? 'One shared JPEG logo on two pages downloads once';
-
-// Verified through the live tool in Chromium (Playwright) on macOS (arm64)
-// against the published synthetic deck in public/examples/extract-pdf-images/:
-// report.pdf is 6,704 bytes, 2 pages of 360 × 480 pt. Each page carries the
-// heading "Harbour at dawn", the caption "Caption: staff photograph stored
-// as a JPEG.", the same embedded 240 × 160 px JPEG drawn on both pages,
-// and a PNG-style graphic stored with FlateDecode. One run produced exactly
-// one download, report-image-1.jpg (4,504 bytes), byte-for-byte equal to the
-// JPEG embedded in the PDF. Text-only and PNG-only PDFs both failed with
-// "No supported JPEG images were found." and offered no download.
-const facts = {
-  pdfBytes: '6,704 bytes',
-  jpgDims: '240 × 160 px',
-  jpgBytes: '4,504 bytes',
-} as const;
 ---
 
-<ToolLandingGuide
-  {marketing}
-  sections={[
-    { id: 'embedded-not-rendered', label: 'Embedded example' },
-    { id: 'supported-jpegs', label: 'Supported JPEGs' },
-    { id: 'whole-page-instead', label: 'Need the whole page?' },
-    { id: 'limits-and-run', label: 'Limits & run' },
-  ]}
->
-  <section class="epi-section" aria-labelledby="embedded-not-rendered">
-    <h2 id="embedded-not-rendered" tabindex="-1">{exampleTitle}</h2>
-    <p class="epi-lede">
-      This tool does not redraw the page. It looks inside the PDF&rsquo;s page resources for image objects that
-      are already stored as JPEGs and copies those bytes out unchanged. The synthetic file below,
-      <code>report.pdf</code> ({facts.pdfBytes}, two pages), shows the difference on one sheet: a heading and
-      caption drawn as page text, a photograph stored as a JPEG, and a smaller PNG-style graphic stored a
-      different way. Only the middle one comes back as a download.
-    </p>
-
-    <div class="epi-worked">
-      <div class="epi-pages" aria-label="The two pages of the synthetic report.pdf. Both pages draw the same embedded JPEG and a PNG-style graphic under the same caption.">
-        {[1, 2].map((n) => (
-          <div class="epi-sheet">
-            <p class="epi-sheet-head">Harbour at dawn - page {n}</p>
-            <p class="epi-sheet-cap">Caption: staff photograph stored as a JPEG.</p>
-            <img
-              src="/examples/extract-pdf-images/report-image-1.jpg"
-              width="240"
-              height="160"
-              loading="lazy"
-              decoding="async"
-              alt={`The embedded JPEG on page ${n} of the synthetic report.pdf: a warm sky gradient with a pale sun over a dark blue harbour band and a red hull stripe`}
-            />
-            <p class="epi-sheet-tag epi-tag-kept">Stored JPEG — extracted once as report-image-1.jpg</p>
-            <p class="epi-sheet-png" aria-hidden="true"><span>PNG-style graphic</span></p>
-            <p class="epi-sheet-tag epi-tag-skipped">FlateDecode graphic — skipped, no download</p>
-            <p class="epi-sheet-tag epi-tag-text">Heading &amp; caption — page text, left behind</p>
-          </div>
-        ))}
-      </div>
-
-      <figure class="epi-fig">
-        <div class="epi-thumb">
-          <img
-            src="/examples/extract-pdf-images/report-image-1.jpg"
-            width="240"
-            height="160"
-            loading="lazy"
-            decoding="async"
-            alt="The actual extracted JPEG at its stored size: a warm sky gradient with a pale sun disc over a dark blue harbour band, a pale mast and a red hull stripe. No heading or caption appears in this file"
-          />
-        </div>
-        <figcaption>
-          <strong>Actual download — <code>report-image-1.jpg</code> · {facts.jpgDims} · {facts.jpgBytes}.</strong>
-          <span>
-            We ran <code>report.pdf</code> through the tool above and compared the download with the JPEG
-            embedded in the file: every byte matched, and the size stayed at its stored {facts.jpgDims} instead
-            of being redrawn at page-render size. The heading and caption are absent — they were never part of
-            the JPEG.
-          </span>
-        </figcaption>
-      </figure>
-    </div>
-
-    <ul class="epi-facts">
-      <li>
-        <strong>One shared resource, one file.</strong> Both pages draw the same JPEG resource, so the run
-        saves it once as <code>report-image-1.jpg</code> — not once per page. A JPEG stored as a separate
-        resource gets its own sequential name, <code>&lt;your-stem&gt;-image-2.jpg</code> and so on.
-      </li>
-      <li>
-        <strong>The PNG-style graphic stays out.</strong> It is drawn on both pages too, but it is stored with
-        FlateDecode rather than as a JPEG, so this tool skips it entirely. Nothing in the result warns per
-        graphic — a missing picture is the only sign (see the exact gate below).
-      </li>
-      <li>
-        <strong>Replay it:</strong> <a href="/examples/extract-pdf-images/report.pdf" download>download the synthetic report.pdf ({facts.pdfBytes})</a>,
-        choose it above, select <strong>Extract JPEGs</strong>, and compare the single JPG download with
-        <a href="/examples/extract-pdf-images/report-image-1.jpg" download>report-image-1.jpg ({facts.jpgBytes})</a>.
-      </li>
-    </ul>
-    {marketing.example?.note && <p class="epi-note">{marketing.example.note}</p>}
-    <a class="back-to-tool" href="#tool-start">Back to tool</a>
-  </section>
+<ToolLandingGuide {marketing}>
 
   <section class="epi-section" aria-labelledby="supported-jpegs">
     <h2 id="supported-jpegs" tabindex="-1">Only some stored images pass — the exact gate</h2>
@@ -196,7 +97,7 @@ const facts = {
       </li>
       <li>
         <strong>Did the run end with no downloads at all?</strong>
-        <span>That is the expected outcome for a text-only or vector-only PDF, and for a PDF whose pictures are all PNG-style, masked, CMYK or otherwise outside the gate above. We confirmed both a text-only PDF and a PNG-only PDF here: each ended with “No supported JPEG images were found. Use PDF to JPG or PDF to PNG to export whole pages.” — recover by rendering the page, not by re-running extraction.</span>
+        <span>Text, vector graphics and images in unsupported formats produce no JPEG downloads. To save the full layout, render the page instead.</span>
       </li>
     </ol>
     {marketing.comparison && (
@@ -294,59 +195,6 @@ const facts = {
   .epi-section a:hover, .epi-section a:focus-visible { text-decoration-thickness: 2px; }
   .epi-section code { font-size: 0.92em; overflow-wrap: anywhere; }
 
-  /* --- worked example: source sheets + actual download --- */
-  .epi-worked { display: grid; gap: 20px; min-inline-size: 0; align-items: start; }
-  .epi-pages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-inline-size: 0; }
-  .epi-sheet {
-    display: grid;
-    gap: 6px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 12px;
-    border: 1px solid var(--line-strong, #d0d0d0);
-    border-block-start: 3px solid var(--control-border, #737c87);
-    background: var(--canvas, #fff);
-  }
-  .epi-sheet-head { margin: 0; font-size: 0.8125rem; font-weight: 700; color: var(--deep-blue, #051c2c); overflow-wrap: anywhere; }
-  .epi-sheet-cap { margin: 0; font-size: 0.6875rem; color: var(--text-muted, #666); overflow-wrap: anywhere; }
-  .epi-sheet img { display: block; inline-size: 100%; block-size: auto; border: 1px solid var(--line-strong, #d0d0d0); }
-  .epi-sheet-tag { margin: 0; font-size: 0.6875rem; font-weight: 650; line-height: 1.4; letter-spacing: 0.02em; overflow-wrap: anywhere; }
-  .epi-tag-kept { color: var(--primary-pressed, #1c44dc); }
-  .epi-tag-skipped { color: var(--error, #d51f31); }
-  .epi-tag-text { color: var(--text-muted, #666); }
-  .epi-sheet-png {
-    display: grid;
-    place-items: center;
-    min-block-size: 3.25rem;
-    margin: 0;
-    border: 1px dashed var(--line-strong, #d0d0d0);
-    background: repeating-linear-gradient(45deg, var(--hairline, #e6e6e6) 0 6px, var(--canvas, #fff) 6px 12px);
-    color: var(--text-muted, #666);
-    font-size: 0.6875rem;
-    font-weight: 650;
-    text-align: center;
-    padding: 8px;
-  }
-  .epi-sheet-png span { background: var(--canvas, #fff); padding: 1px 6px; }
-  .epi-fig {
-    display: grid;
-    gap: 12px;
-    align-content: start;
-    min-inline-size: 0;
-    margin: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 2px solid var(--primary, #2251ff);
-    background: var(--canvas, #fff);
-  }
-  .epi-fig figcaption { display: grid; gap: 4px; font-size: 0.9375rem; line-height: 1.55; }
-  .epi-fig figcaption strong { color: var(--deep-blue, #051c2c); font-weight: 600; }
-  .epi-thumb { line-height: 0; border: 1px solid var(--line-strong, #d0d0d0); background: var(--canvas, #fff); }
-  .epi-thumb img { display: block; inline-size: 100%; block-size: auto; }
-  .epi-facts { display: grid; gap: 10px; margin: 0; padding-inline-start: 1.25rem; max-inline-size: 76ch; }
-  .epi-facts li::marker { color: var(--primary-pressed, #1c44dc); }
-  .epi-note { max-inline-size: 74ch; }
-
   /* --- supported-format gate --- */
   .epi-gate { display: grid; margin: 0; min-inline-size: 0; }
   .epi-gate > div {
@@ -411,11 +259,5 @@ const facts = {
   @media (min-width: 640px) {
     .epi-gate > div { grid-template-columns: 10rem minmax(0, 1fr) minmax(0, 1fr); gap: 8px 20px; align-items: start; }
     .epi-limitlist > div { grid-template-columns: 11rem minmax(0, 1fr); gap: 8px 24px; }
-    .epi-sheet { padding: 16px; }
-    .epi-sheet-head { font-size: 0.9375rem; }
-    .epi-sheet-cap, .epi-sheet-tag, .epi-sheet-png span { font-size: 0.75rem; }
-  }
-  @media (min-width: 900px) {
-    .epi-worked { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 32px; }
   }
 </style>

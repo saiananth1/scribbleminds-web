@@ -1,3 +1,4 @@
+import { expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +13,7 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // file runs serially like tests/unusual-conversions.spec.ts.
 test.describe.configure({ mode: 'serial' });
 
-const exampleDir = fileURLToPath(new URL('../public/examples/zip-to-pdf/', import.meta.url));
+const exampleDir = fileURLToPath(new URL('./fixtures/examples/zip-to-pdf/', import.meta.url));
 const sampleZip = `${exampleDir}sample.zip`;
 
 const expectedOutputs = [
@@ -87,7 +88,7 @@ function craftZip(entries: { name: string; data: Buffer; flags?: number }[]) {
   return Buffer.concat([...chunks, directory, end]);
 }
 
-test('zip-to-pdf landing shows archive-to-separate-PDFs example, steps, requirements and recovery, with aligned FAQs and 320px layout', async ({ page }) => {
+test('zip-to-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
   const uploads: string[] = [];
   page.on('request', (request) => {
     if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
@@ -95,40 +96,17 @@ test('zip-to-pdf landing shows archive-to-separate-PDFs example, steps, requirem
 
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/pdf-tools/zip-to-pdf/');
+  await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/zip-to-pdf\/$/);
   await expect(page.getByRole('heading', { name: 'Convert ZIP Files to PDF', level: 1 })).toBeVisible();
 
-  for (const id of ['archive-to-pdfs', 'convert-steps', 'file-requirements', 'next-step', 'if-it-fails']) {
+  for (const id of ['convert-steps', 'file-requirements', 'next-step', 'if-it-fails']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-    await expect(page.locator(`.tool-section-links a[href="#${id}"]`)).toBeVisible();
   }
   await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Archive panel lists entries in archive order (reverse alphabetical on purpose):
-  // zebra converts, PNG/text skip, the folder entry is ignored, the subfolder RTF flattens.
-  const entriesText = (await page.locator('.zt-entries li').allTextContents()).join('\n');
   const order = ['zebra-letter.rtf', 'scan.png', 'folder/', 'folder/middle-slip.rtf', 'apple-notes.rtf', 'readme.txt'];
   let cursor = -1;
-  for (const name of order) {
-    const at = entriesText.indexOf(name, cursor + 1);
-    expect(at, `${name} in archive order`).toBeGreaterThan(cursor);
-    cursor = at;
-  }
-  await expect(page.locator('.zt-archive')).toContainText('Skipped');
-  await expect(page.locator('.zt-archive')).toContainText('Ignored');
-  await expect(page.locator('a[href="/examples/zip-to-pdf/sample.zip"]')).toBeVisible();
-
-  // Three separate outputs, no merged file, with the probe's sizes and dimensions.
-  await expect(page.locator('.zt-output')).toHaveCount(3);
-  const outputsText = await page.locator('.zt-outputs').innerText();
-  for (const expected of expectedOutputs) {
-    expect(outputsText).toContain(expected.file);
-    expect(outputsText).toContain(expected.marker);
-    expect(outputsText).toContain('612 × 792 pt');
-  }
-  await expect(page.locator('section[aria-labelledby="archive-to-pdfs"]')).toContainText('does not merge');
-  await expect(page.locator('section[aria-labelledby="archive-to-pdfs"]')).toContainText('Skipped 2 unsupported files: scan.png, readme.txt');
 
   // Published assets really are the probe outputs: exact byte sizes, one 612x792 page,
   // and the marker text extracted from each PDF.
@@ -147,8 +125,8 @@ test('zip-to-pdf landing shows archive-to-separate-PDFs example, steps, requirem
   const steps = page.locator('.zt-steps');
   await expect(steps).toContainText('Choose ZIP');
   await expect(steps).toContainText('Convert ZIP to PDFs');
-  await expect(steps).toContainText('Download all (.zip)');
-  await expect(steps).toContainText('sample-pages.zip');
+  await expect(steps).toContainText('individual PDF download links');
+  await expect(steps).toContainText('together as a ZIP');
   await expect(steps).toContainText('243 MB');
   const requirements = page.locator('.zt-rows').first();
   await expect(requirements).toContainText('20 entries');
@@ -176,7 +154,7 @@ test('zip-to-pdf landing shows archive-to-separate-PDFs example, steps, requirem
   expect(uploads).toEqual([]);
 });
 
-test('zip-to-pdf worked example replays through the real controls: separate PDFs in archive order, bundle download, no upload', async ({ page }) => {
+test('zip-to-pdf test fixture runs through the real controls: separate PDFs in archive order, bundle download, no upload', async ({ page }) => {
   test.setTimeout(300_000);
   const apiTraffic: string[] = [];
   page.on('request', (request) => {
@@ -263,8 +241,7 @@ test('zip-to-pdf landing reflows at tablet and desktop widths without horizontal
   for (const width of [768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/zip-to-pdf/');
-    await expect(page.locator('.zt-archive')).toBeVisible();
-    await expect(page.locator('.zt-outputs')).toBeVisible();
+    await expectPublicGuide(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });
