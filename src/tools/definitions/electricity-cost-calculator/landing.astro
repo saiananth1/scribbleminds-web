@@ -1,0 +1,304 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'calculate-cost', label: 'Calculate cost' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-cost-is-counted', label: 'How cost is counted' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Outputs verified by replicating the processor arithmetic in
+// .scratch/electricity-cost-calculator-probe/probe.mjs:
+//   kwhDay = (watts / 1000) * hours; monthly = kwhDay * 30, yearly = kwhDay * 365;
+//   kWh is formatted with at most 2 decimals (daily) and at most 1 (monthly/yearly),
+//   costs with exactly 2 decimals and a "USD " prefix.
+const examples = [
+  {
+    heading: '100 W for 5 hours a day at $0.30/kWh',
+    daily: '0.5 kWh · USD 0.15',
+    monthly: '15 kWh · USD 4.50',
+    yearly: '182.5 kWh · USD 54.75',
+  },
+  {
+    heading: '1,500 W for 6 hours a day at $0.30/kWh',
+    daily: '9 kWh · USD 2.70',
+    monthly: '270 kWh · USD 81.00',
+    yearly: '3,285 kWh · USD 985.50',
+  },
+  {
+    heading: '7.5 W for 5 hours a day at $0.30/kWh',
+    daily: '0.04 kWh · USD 0.01',
+    monthly: '1.1 kWh · USD 0.34',
+    yearly: '13.7 kWh · USD 4.11',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="ec-section" aria-labelledby="calculate-cost">
+    <h2 id="calculate-cost" tabindex="-1">Enter watts, hours and your rate, then read the daily, monthly and yearly rows</h2>
+    <ol class="ec-steps">
+      <li>
+        <span>
+          <strong>Set Power draw (Watts).</strong> Use the wattage on the appliance label or manual.
+          The field starts at 1200.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Hours per day.</strong> Use the hours the appliance draws that power, not the
+          hours it stays plugged in: a cycling fridge or air conditioner draws full power only part
+          of the time it is switched on. The field starts at 5.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Rate ($ / kWh).</strong> Enter the per-kWh price from your own bill — this
+          calculator does not look up your tariff. The field starts at 0.18.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Calculate Energy Cost.</strong> Read the <strong>Daily</strong>,
+          <strong>Monthly (30d)</strong> and <strong>Yearly</strong> rows, each with kWh and cost.
+          The line above the table repeats the daily kWh and cost and the monthly cost.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="ec-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>Each example uses one appliance at one flat rate entered in the three fields.</p>
+    <ul class="ec-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.heading}</h3>
+          <p><strong>Daily {example.daily}</strong>.</p>
+          <p class="ec-meta">
+            Monthly (30d) {example.monthly} · Yearly {example.yearly}
+          </p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      The defaults already in the fields — 1200 W, 5 hours a day at $0.18/kWh — give
+      6 kWh and USD 1.08 a day, 180 kWh and USD 32.40 over 30 days, and 2,190 kWh and
+      USD 394.20 over 365 days. Every figure scales in direct proportion to the hours entered
+      and to the rate entered, which is why the 1,500 W example at $0.30/kWh reaches far higher
+      costs than the 100 W one at the same rate.
+    </p>
+  </section>
+
+  <section class="ec-section" aria-labelledby="how-cost-is-counted">
+    <h2 id="how-cost-is-counted" tabindex="-1">How the kWh and cost figures are counted</h2>
+    <p>
+      Energy first, then price. Divide the wattage by 1,000 to get kilowatts, multiply by the
+      hours per day to get kWh used per day, then multiply the kWh by the rate you entered.
+      The monthly row multiplies the daily kWh by 30 days and the yearly row by 365 days, so the
+      yearly cost is not twelve times the monthly cost (365 days, not 360).
+    </p>
+    <p>
+      Your tariff enters only through the one rate field. There is no tiered or time-of-use
+      pricing in the calculation, and no separate taxes, delivery charges or fixed monthly fees:
+      if your bill bundles those into the price you pay per kWh, enter that single effective
+      rate; if it prices hours or usage blocks differently, one flat rate can only approximate it.
+    </p>
+  </section>
+
+  <section class="ec-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and zero entries</h2>
+    <dl class="ec-rows">
+      <div>
+        <dt>No refusal message</dt>
+        <dd>
+          There is no error text for empty, zero or negative entries. Each input is floored at 0,
+          and an empty field is read as 0, so a blank or zero wattage or hours value gives
+          0 kWh and USD 0.00 in every row, and a blank or zero rate gives the kWh figures with
+          USD 0.00 costs. Use a positive wattage, hours and rate for a priced estimate.
+        </dd>
+      </div>
+      <div>
+        <dt>Outputs</dt>
+        <dd>Daily, Monthly (30d) and Yearly kWh and cost only, for the one appliance described by the three fields. There is no per-hour row, no appliance preset and no second appliance to add.</dd>
+      </div>
+    </dl>
+    <details class="ec-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="ec-rows">
+          <div>
+            <dt>Formula, step by step</dt>
+            <dd>
+              Daily kWh = (watts ÷ 1,000) × hours per day. Daily cost = daily kWh × rate.
+              Monthly (30d) kWh = daily kWh × 30. Yearly kWh = daily kWh × 365. Each cost is
+              that period’s kWh × rate, worked out from the unrounded daily kWh.
+            </dd>
+          </div>
+          <div>
+            <dt>Rounding</dt>
+            <dd>
+              Daily kWh is shown with at most 2 decimal places and monthly and yearly kWh with
+              at most 1, so whole numbers show without a trailing decimal (6, 15, 180). Costs
+              always show 2 decimal places with a USD prefix. Because costs use the unrounded
+              daily kWh, a small load can display as 0 kWh a day while still costing money over
+              a month: 1 W for 1 hour a day at $0.18/kWh shows 0 kWh and USD 0.00 daily, but
+              0 kWh and USD 0.01 monthly (30d) and 0.4 kWh and USD 0.07 yearly.
+            </dd>
+          </div>
+          <div>
+            <dt>Defaults and field bounds</dt>
+            <dd>
+              The fields start at 1200 W, 5 hours and $0.18/kWh. In the calculation code each
+              input is floored at 0 with no upper cap; the Hours per day field is defined with
+              a maximum of 24, which is the continuous-use case (100 W for 24 hours at $0.30/kWh
+              is 2.4 kWh and USD 0.72 a day).
+            </dd>
+          </div>
+          <div>
+            <dt>Currency</dt>
+            <dd>
+              Amounts are shown with a USD prefix and there is no currency field, so enter the
+              rate in dollars per kWh, as the Rate ($ / kWh) label states.
+            </dd>
+          </div>
+          <div>
+            <dt>Empty and negative entries</dt>
+            <dd>
+              An empty field is read as 0 rather than replaced by the starting value, and a
+              negative entry is treated as 0 for that input: −100 W at 5 hours and $0.30/kWh,
+              and 100 W at −2 hours, both give 0 kWh and USD 0.00 in every row, while a negative
+              rate gives the kWh figures with USD 0.00 costs.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .ec-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .ec-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ec-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ec-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .ec-section p { margin: 0; max-inline-size: 74ch; }
+  .ec-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .ec-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: ec-step;
+  }
+  .ec-steps li {
+    counter-increment: ec-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .ec-steps li::before {
+    content: counter(ec-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .ec-steps span { min-inline-size: 0; }
+
+  .ec-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .ec-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .ec-examples h3 { margin: 0; }
+  .ec-examples p { overflow-wrap: anywhere; }
+  .ec-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .ec-rows { display: grid; margin: 0; }
+  .ec-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ec-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ec-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ec-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .ec-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .ec-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .ec-technical summary::-webkit-details-marker { display: none; }
+  .ec-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .ec-technical[open] :global(svg) { transform: rotate(90deg); }
+  .ec-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .ec-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .ec-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ec-section * { transition: none; }
+  }
+</style>
