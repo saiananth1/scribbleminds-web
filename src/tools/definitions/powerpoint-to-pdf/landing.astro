@@ -1,0 +1,378 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const odpHref = localizedPath('/pdf-tools/odp-to-pdf/', locale);
+const examplePptx = '/examples/powerpoint-to-pdf/deck.pptx';
+---
+
+<ToolLandingGuide
+  {marketing}
+  sections={[
+    { id: 'slides-become-pages', label: 'Slides to pages' },
+    { id: 'convert-steps', label: 'Steps' },
+    { id: 'file-requirements', label: 'File requirements' },
+    { id: 'what-stays-static', label: 'What stays static' },
+    { id: 'if-it-fails', label: 'If it fails' },
+  ]}
+>
+  <section class="pp-section" aria-labelledby="slides-become-pages">
+    <h2 id="slides-become-pages" tabindex="-1">One page per slide, in deck order</h2>
+    <p class="pp-lede">
+      This tool turns a <code>.pptx</code> deck into a fixed-layout PDF with one page for each slide.
+      Titles, bullet text and slide order carry over as PDF content — the words stay selectable text,
+      not a picture of the slide. There is no slide-range picker, no notes option and no choice of
+      which slides to include: every slide in the file becomes a page.
+    </p>
+
+    <figure class="pp-example">
+      <div class="pp-example-layout">
+        <div class="pp-slides" aria-label="The two slides of the example deck, shown by their text">
+          <div class="pp-slide pp-slide-first">
+            <span class="pp-tag">Slide 1</span>
+            <span class="pp-slide-title">Scribbleminds Launch Deck</span>
+            <span class="pp-slide-words">First bullet<br />Second bullet</span>
+          </div>
+          <div class="pp-slide">
+            <span class="pp-tag pp-tag-muted">Slide 2</span>
+            <span class="pp-slide-title">Roadmap</span>
+            <span class="pp-slide-words">North · South<br />Reyes · Amelia</span>
+          </div>
+        </div>
+
+        <span class="pp-arrow" aria-hidden="true">→</span>
+
+        <div class="pp-output">
+          <span class="pp-tag">Downloaded PDF</span>
+          <span class="pp-output-name"><code>deck.pdf</code> — 2 pages</span>
+          <span class="pp-output-words">
+            Page 1: Scribbleminds Launch Deck — First bullet — Second bullet<br />
+            Page 2: Roadmap — North — South — Reyes — Amelia
+          </span>
+        </div>
+      </div>
+      <figcaption>
+        The example deck reduced to its two slides’ text, beside the PDF this tool downloads from it.
+        Extracting text from that PDF returns the same words in the same order; the slide cards above are
+        a text summary of the slides, not screenshots.
+      </figcaption>
+    </figure>
+
+    <ul class="pp-facts">
+      <li>
+        <strong>Source:</strong> <code>deck.pptx</code> — 29,354 bytes, 2 slides, no speaker-note slides and
+        no embedded media. <a class="pp-download" href={examplePptx} download>Download the example deck</a> and
+        drop it into the tool above to replay this.
+      </li>
+      <li>
+        <strong>Result:</strong> <code>deck.pdf</code> — the same stem with a <code>.pdf</code> ending, one page
+        per slide. Because this example has no notes, animation or media, it demonstrates the text and order
+        carry-over only; the sections below cover those presentation features.
+      </li>
+      <li>
+        <strong>Your original is untouched:</strong> conversion reads the deck and writes a new PDF. Keep the
+        <code>.pptx</code> as the editable copy — the PDF cannot be turned back into slides here.
+      </li>
+    </ul>
+    <a class="back-to-tool" href="#tool-start">Back to tool</a>
+  </section>
+
+  <section class="pp-section" aria-labelledby="convert-steps">
+    <h2 id="convert-steps" tabindex="-1">Convert PowerPoint to PDF</h2>
+    <ol class="pp-steps">
+      <li>
+        <h3>Choose PowerPoint</h3>
+        <p>
+          Under <strong>PowerPoint file</strong>, select <strong>Choose PowerPoint</strong> or drag one
+          <code>.pptx</code> file into the area above. The picker states the limit on its panel:
+          <code>.pptx · 1 file · 10 MB per file</code>.
+        </p>
+      </li>
+      <li>
+        <h3>Select Convert PowerPoint to PDF</h3>
+        <p>
+          The first conversion in a tab downloads the conversion engine (about 243 MB) and needs about
+          1.3 GB of free memory; later runs reuse it. The deck itself is converted on your device — see
+          “File requirements” below.
+        </p>
+      </li>
+      <li>
+        <h3>Download PDF</h3>
+        <p>
+          Select <strong>Download PDF</strong> to save the result — <code>deck.pdf</code> for the example
+          above, otherwise your deck’s stem with a <code>.pdf</code> ending. Open it and check each page
+          before sending it on.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="pp-section" aria-labelledby="file-requirements">
+    <h2 id="file-requirements" tabindex="-1">PowerPoint to PDF file requirements</h2>
+    <dl class="pp-rows">
+      <div>
+        <dt>Input file</dt>
+        <dd>One modern PowerPoint file (<code>.pptx</code>) up to 10 MB. Legacy <code>.ppt</code> files and
+          <code>.odp</code> decks are not in this tool’s accepted list — an <code>.odp</code> deck has its own
+          <a href={odpHref}>ODP to PDF</a> tool. A password-protected deck is rejected; remove the password in
+          PowerPoint first.</dd>
+      </div>
+      <div>
+        <dt>Slides</dt>
+        <dd>No separate slide-count limit is set in this tool — the enforced limits are one file and 10 MB.
+          Every slide in the file becomes one PDF page, in order, with no range selection.</dd>
+      </div>
+      <div>
+        <dt>Where conversion runs</dt>
+        <dd>In your browser, through a LibreOffice-based engine that runs locally in the tab. Your deck is not
+          uploaded: the only network traffic at conversion time is the engine itself on first run (about
+          243 MB, reused afterwards). Creating a private share link afterwards is a separate, optional action
+          — it is not part of converting.</dd>
+      </div>
+      <div>
+        <dt>Output</dt>
+        <dd>A fixed-layout PDF named after your deck with a <code>.pdf</code> ending — <code>deck.pptx</code>
+          becomes <code>deck.pdf</code>. Slide words remain selectable PDF text, so recipients can search and
+          copy them.</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="pp-section" aria-labelledby="what-stays-static">
+    <h2 id="what-stays-static" tabindex="-1">What becomes a still page</h2>
+    <div class="pp-cards">
+      <div class="pp-card">
+        <h3>Speaker notes are not included</h3>
+        <p>
+          The PDF contains one page per slide with its visible slide content; speaker notes are not exported,
+          and there is no notes-page option in this tool. If the notes matter, send the original
+          <code>.pptx</code> alongside the PDF, or export a notes version from PowerPoint itself.
+        </p>
+      </div>
+      <div class="pp-card">
+        <h3>Animations, transitions and embedded media stop here</h3>
+        <p>
+          Complex transitions, animations and embedded audio or video are not preserved. Each slide exports
+          its resting appearance as a single page, so a click-by-click build does not become a sequence of
+          pages — duplicate the slide for each stage if readers must see the steps. Keep the
+          <code>.pptx</code> as the copy that still plays.
+        </p>
+      </div>
+      <div class="pp-card">
+        <h3>Fonts: check decks in scripts the engine does not cover</h3>
+        <p>
+          Chinese, Japanese and Korean characters may not convert correctly because the built-in fonts do not
+          cover them — that limit is stated on the tool itself. For a deck heavy in those scripts, open the
+          downloaded PDF and read it page by page before sending it; if characters came out wrong, the
+          original <code>.pptx</code> is the safer copy to share.
+        </p>
+      </div>
+      <div class="pp-card">
+        <h3>Over 10 MB? Shrink the deck, not the PDF</h3>
+        <p>
+          The 10 MB cap applies to the <code>.pptx</code> you choose, before conversion. If your deck is over
+          it, reduce embedded media or image sizes in PowerPoint and save again — there is no “convert anyway”
+          setting here, and quietly trimming slides behind your back would change what recipients see.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="pp-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
+    <dl class="pp-rows pp-rows-failures">
+      <div>
+        <dt>“This file could not be converted. Choose a valid, unlocked .pptx file.”</dt>
+        <dd>The file could not be read as an unlocked <code>.pptx</code> — commonly a damaged download, or a
+          file renamed to <code>.pptx</code> whose contents are something else. Re-save it from PowerPoint
+          and convert the fresh copy.</dd>
+      </div>
+      <div>
+        <dt>“This deck is password-protected. Remove the password in PowerPoint before converting.”</dt>
+        <dd>Password-protected decks are rejected rather than prompted for a password. Remove the protection
+          in PowerPoint, save, then convert the unlocked copy.</dd>
+      </div>
+      <div>
+        <dt>“The conversion engine failed to load. Check your connection and try again.”</dt>
+        <dd>The local engine did not load — on a first run that is the roughly 243 MB download, so a stalled
+          or blocked connection is the usual cause. Check the connection and retry; your deck was never
+          uploaded in the attempt.</dd>
+      </div>
+      <div>
+        <dt>“Choose a PowerPoint file to continue.”</dt>
+        <dd>No file was selected when conversion started. Choose one <code>.pptx</code> file (up to 10 MB)
+          under PowerPoint file, then select <strong>Convert PowerPoint to PDF</strong> again.</dd>
+      </div>
+    </dl>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .pp-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .pp-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .pp-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .pp-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .pp-lede { max-inline-size: 72ch; margin: 0; }
+  .pp-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .pp-section a:hover, .pp-section a:focus-visible { text-decoration-thickness: 2px; }
+  .pp-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .pp-download {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+    padding-inline: 4px;
+  }
+
+  /* --- example slides -> PDF --- */
+  .pp-example { display: grid; gap: 12px; min-inline-size: 0; margin: 0; }
+  .pp-example figcaption { max-inline-size: 72ch; font-size: 0.9375rem; color: var(--text-muted, #666); }
+  .pp-example-layout {
+    display: grid;
+    gap: 16px;
+    align-items: center;
+    min-inline-size: 0;
+    padding: clamp(16px, 3vw, 28px);
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+  }
+  .pp-slides { display: grid; gap: 10px; min-inline-size: 0; }
+  .pp-slide, .pp-output { display: grid; gap: 8px; min-inline-size: 0; align-content: start; }
+  .pp-slide {
+    padding: 12px;
+    border: 1px solid var(--hairline-strong, #d0d0d0);
+    background: var(--canvas, #fff);
+    color: var(--text, #333);
+  }
+  .pp-slide-first { border: 2px solid var(--primary, #2251ff); }
+  .pp-tag {
+    justify-self: start;
+    padding: 2px 8px;
+    background: var(--primary, #2251ff);
+    color: var(--on-primary, #fff);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1.35;
+    text-transform: uppercase;
+  }
+  .pp-tag-muted { background: transparent; color: var(--primary-pressed, #1c44dc); border: 1px solid var(--primary, #2251ff); }
+  .pp-slide-title { font-weight: 650; color: var(--deep-blue, #051c2c); overflow-wrap: anywhere; }
+  .pp-slide-words { font-size: 0.9375rem; overflow-wrap: anywhere; }
+  .pp-arrow {
+    justify-self: center;
+    font-size: 1.5rem;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--primary-tint, #d9e8fc);
+    rotate: 90deg;
+  }
+  .pp-output { padding: 12px; border: 1px solid var(--primary-tint, #d9e8fc); background: var(--hover-gray, #f1f3fd); color: var(--text, #333); }
+  .pp-output-name { font-weight: 650; color: var(--deep-blue, #051c2c); overflow-wrap: anywhere; }
+  .pp-output-words { font-size: 0.9375rem; overflow-wrap: anywhere; }
+
+  .pp-facts { display: grid; gap: 10px; margin: 0; padding-inline-start: 1.25rem; max-inline-size: 74ch; }
+  .pp-facts li::marker { color: var(--primary-pressed, #1c44dc); }
+
+  /* --- steps --- */
+  .pp-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: pp-step;
+  }
+  .pp-steps li {
+    counter-increment: pp-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .pp-steps li::before {
+    content: counter(pp-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .pp-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .pp-rows { display: grid; margin: 0; }
+  .pp-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .pp-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .pp-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .pp-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .pp-rows dd { margin: 0; max-inline-size: 76ch; }
+
+  /* --- fidelity cards --- */
+  .pp-cards { display: grid; gap: 16px; min-inline-size: 0; }
+  .pp-card {
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .pp-card p { margin: 0; }
+
+  @media (min-width: 640px) {
+    .pp-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .pp-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (min-width: 768px) {
+    .pp-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .pp-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (min-width: 1024px) {
+    .pp-example-layout { grid-template-columns: minmax(0, 1fr) 2.5rem minmax(240px, 320px); }
+    .pp-arrow { rotate: 0deg; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pp-section * { transition: none; }
+  }
+</style>
