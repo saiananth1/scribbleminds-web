@@ -1,0 +1,318 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const inspectorHref = localizedPath('/media-tools/audio-inspector/', locale);
+const fadeHref = localizedPath('/media-tools/audio-fade/', locale);
+const sections = [
+  { id: 'volume-steps', label: 'Change the volume' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'gain-and-clipping', label: 'Gain and clipping' },
+  { id: 'file-requirements', label: 'File requirements' },
+  { id: 'if-it-fails', label: 'If the run stops' },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="av-section" aria-labelledby="volume-steps">
+    <h2 id="volume-steps" tabindex="-1">Make one clip louder or quieter by decibels</h2>
+    <ol class="av-steps">
+      <li>
+        <h3>Choose file</h3>
+        <p>
+          Under <strong>Choose file</strong>, select one audio file, or drop it into the same area.
+          The picker lists <code>.mp3</code>, <code>.wav</code>, <code>.ogg</code>, <code>.m4a</code>,
+          <code>.flac</code> and <code>.webm</code> files. The file line then shows the chosen name and size.
+        </p>
+      </li>
+      <li>
+        <h3>Set Change (dB), then select Audio Volume</h3>
+        <p>
+          <strong>Change (dB)</strong> starts at −6. Positive values make the clip louder and negative
+          values quieter. Select <strong>Audio Volume</strong>: the output line reports the change used,
+          such as “Volume +6 dB (×2.00).” Download <code>&lt;name&gt;-volume.wav</code> — the chosen
+          file’s name without its final extension, plus <code>-volume.wav</code>. The clip keeps its duration.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="av-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: half-scale tone, +6 dB and +12 dB</h2>
+    <p>
+      The probe clip is a mono 440 Hz tone at half full scale, 2.00 s at 22,050 Hz (44,100 frames).
+      Its peak before any change is 0.5000 (16,383 in 16-bit units) and its RMS is 0.3535.
+      Every sample is multiplied by the same factor, so at +6 dB the whole waveform doubles in
+      amplitude without changing shape — and because it started at half scale, it just reaches full scale.
+    </p>
+    <div class="av-strip" aria-hidden="true">
+      <span class="av-seg av-seg-before">Before · peak 0.5000</span>
+      <span class="av-seg av-seg-gain">+6 dB · ×2.00</span>
+      <span class="av-seg av-seg-after">After · peak 0.9976</span>
+    </div>
+    <dl class="av-rows">
+      <div>
+        <dt>Level measured in the probe at +6 dB</dt>
+        <dd>
+          The multiplier is 10<sup>6/20</sup> = 1.9953, reported as ×2.00. Peak rises from 0.5000 to
+          0.9976 and RMS from 0.3535 to 0.7054. No sample exceeds full scale, so nothing is clipped:
+          0 of the 44,100 samples need clamping.
+        </dd>
+      </div>
+      <div>
+        <dt>The default −6 dB, for contrast</dt>
+        <dd>
+          At the starting value the multiplier is 10<sup>−6/20</sup> = 0.5012, reported as ×0.50.
+          The same probe would read peak 0.2505 and RMS 0.1772, with nothing clipped.
+        </dd>
+      </div>
+      <div>
+        <dt>The same probe at +12 dB</dt>
+        <dd>
+          The multiplier is 3.9811 (reported ×3.98), which would take the peak to 1.9904 — past full
+          scale. In the probe arithmetic 29,320 of the 44,100 samples (66.49%) lie beyond ±1 before
+          writing and are clamped to full scale, so the written RMS reaches only 0.8837 instead of
+          the unclipped 1.4075. The tops of the wave are flattened in the download.
+        </dd>
+      </div>
+      <div>
+        <dt>File written</dt>
+        <dd>
+          <code>quiet-tone-2s-volume.wav</code>, 16-bit PCM WAV. In the probe arithmetic at 22,050 Hz the clip
+          is 44,100 frames — 88,244 bytes including the 44-byte header — before and after the change.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="av-section" aria-labelledby="gain-and-clipping">
+    <h2 id="gain-and-clipping" tabindex="-1">One decibel change for every sample — no measuring, limiting or normalising</h2>
+    <ul class="av-points">
+      <li>
+        <strong>The control is a decibel change, not a percentage or a multiplier.</strong> The processor
+        converts it with gain = 10<sup>dB/20</sup> and sets that as one gain applied to the whole file, in
+        every channel at once. Quiet and loud passages move by the same factor, so the balance between
+        channels and the shape of the waveform are unchanged — only the level moves. Anything already in
+        the recording, including background noise, is multiplied by the same factor.
+      </li>
+      <li>
+        <strong>Values are clamped to −40 to +24 dB, not refused.</strong> A settings value of +30 is
+        applied and reported as +24 dB (×15.85), and −50 as −40 dB (×0.01). At 0 dB the multiplier is
+        ×1.00: the level is unchanged, but the file is still decoded and written out as a WAV.
+      </li>
+      <li>
+        <strong>There is no peak check before boosting.</strong> This page does not measure the peak,
+        normalise to a target, or limit peaks that would pass full scale. A positive change larger than
+        the headroom the clip already has — the distance from its peak up to full scale — pushes the
+        loudest samples past ±1. For the half-scale probe that headroom is about +6 dB, which is why
+        +6 dB passes cleanly and +12 dB does not. To read a file’s peak before choosing a boost, run it
+        through <a href={inspectorHref}>Audio Inspector</a> first.
+      </li>
+      <li>
+        <strong>Clipping here is a hard clamp at WAV writing, not a limiter.</strong> Samples that land
+        beyond ±1 after the gain are stored at full scale — 32,767 on the positive side and −32,768 on
+        the negative side — so peaks come out flat rather than turned down smoothly. Negative changes
+        and 0 dB cannot clip this way, because their multiplier never exceeds 1. Where a clip needs a
+        softer start or finish after its level is set, use <a href={fadeHref}>Audio Fade</a>.
+      </li>
+    </ul>
+  </section>
+
+  <section class="av-section" aria-labelledby="file-requirements">
+    <h2 id="file-requirements" tabindex="-1">File requirements</h2>
+    <p>One audio file is processed. The decibel change is clamped to the range −40 to +24 dB.</p>
+    <details class="av-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="av-rows">
+          <div>
+            <dt>Each file</dt>
+            <dd>A chosen file over 50 MB stops the run with “Choose an audio/media file up to 50 MB.” The picker’s extension list does not guarantee decoding: a file still has to decode in this browser, or the run stops with “Could not decode audio in this browser.” Only the first chosen file is used.</dd>
+          </div>
+          <div>
+            <dt>Output ceiling</dt>
+            <dd>The decoded PCM data — frames × channels × 2 bytes, plus the 44-byte header — must stay within 100 MB. Past that, the run stops with “Output WAV exceeds the 100 MB browser memory ceiling.” A compressed file under 50 MB can still pass the ceiling once decoded if it is long, high-rate or many-channel; shorten the clip to bring the data size down.</dd>
+          </div>
+          <div>
+            <dt>Output format</dt>
+            <dd>16-bit PCM WAV named <code>&lt;name&gt;-volume.wav</code>. The render keeps the decoded buffer’s length, channel count and sample rate, so duration and channel count carry over. Decoding presents audio at the decoding context’s sample rate, which can differ from the file’s nominal rate while the duration stays the same. The WAV writer writes only the RIFF header and PCM data, so titles and artwork from the source file are not carried into the download.</dd>
+          </div>
+          <div>
+            <dt>Change at the edges</dt>
+            <dd>Values outside −40 to +24 dB are clamped before the gain is set, and the output line reports the clamped value — entering +30 reports “Volume +24 dB (×15.85).” A value that is not a finite number falls back to the −6 default before clamping. The gain is a single node shared by every channel, applied at render time; the written samples are then clamped to ±1, with no separate limiting or normalising step.</dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+
+  <section class="av-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If the run stops, read the message literally</h2>
+    <dl class="av-rows av-rows-failures">
+      <div>
+        <dt>“Choose an audio file first.”</dt>
+        <dd>No file was chosen. Choose one audio file, set the decibel change, then select <strong>Audio Volume</strong> again.</dd>
+      </div>
+      <div>
+        <dt>“Choose an audio/media file up to 50 MB.”</dt>
+        <dd>The chosen file is over the 50 MB per-file limit. Shorten or re-export that file, then choose it again.</dd>
+      </div>
+      <div>
+        <dt>“Could not decode audio in this browser.”</dt>
+        <dd>The chosen file could not be decoded — it may be damaged, or a format this browser’s decoder cannot read, whatever its extension. Replace or re-export that file and choose it again.</dd>
+      </div>
+      <div>
+        <dt>“Output WAV exceeds the 100 MB browser memory ceiling.”</dt>
+        <dd>The decoded audio, written out as 16-bit PCM, passes the 100 MB output limit above. Shorten the clip (or use fewer channels) so the data size fits, then run again.</dd>
+      </div>
+    </dl>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .av-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .av-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .av-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .av-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .av-section p { margin: 0; max-inline-size: 76ch; }
+  .av-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .av-section a:hover, .av-section a:focus-visible { text-decoration-thickness: 2px; }
+  .av-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- steps --- */
+  .av-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: av-step;
+  }
+  .av-steps li {
+    counter-increment: av-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .av-steps li::before {
+    content: counter(av-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .av-steps p { margin: 0; }
+
+  /* --- worked example strip --- */
+  .av-strip {
+    display: flex;
+    flex-wrap: wrap;
+    max-inline-size: 36rem;
+    border: 1px solid var(--line-strong, #d4d4d4);
+    border-radius: 0;
+    overflow: hidden;
+  }
+  .av-seg {
+    display: grid;
+    place-items: center;
+    min-block-size: 44px;
+    padding: 8px;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .av-seg-before { flex: 1 1 0; background: #595959; color: #fff; }
+  .av-seg-gain { flex: 1 1 0; background: #2251ff; color: #fff; }
+  .av-seg-after { flex: 1 1 0; background: #009965; color: #fff; }
+
+  /* --- points --- */
+  .av-points { display: grid; gap: 12px; margin: 0; padding-inline-start: 20px; max-inline-size: 76ch; }
+  .av-points li::marker { color: var(--primary, #2251ff); }
+
+  /* --- labelled rows --- */
+  .av-rows { display: grid; margin: 0; }
+  .av-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .av-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .av-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .av-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .av-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  /* --- technical details --- */
+  .av-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-block-end: 1px solid var(--line, #e6e6e6); }
+  .av-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    cursor: pointer;
+  }
+  .av-technical summary::-webkit-details-marker { display: none; }
+  .av-technical summary:hover, .av-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .av-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .av-technical[open] :global(svg) { transform: rotate(90deg); }
+  .av-technical > div { padding-block-end: 8px; }
+
+  @media (min-width: 640px) {
+    .av-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .av-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (min-width: 768px) {
+    .av-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .av-section * { transition: none; }
+  }
+</style>
