@@ -1,0 +1,425 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+
+const sections = [
+  { id: 'convert-steps', label: 'Convert TGA to WebP' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'origin-alpha-quality', label: 'Origin, alpha and quality' },
+  { id: 'rle-and-footer', label: 'RLE and the TGA footer' },
+  { id: 'if-it-fails', label: 'If conversion stops' },
+] as const;
+
+const resizeHref = localizedPath('/image-tools/resize-image/', locale);
+
+// Worked-example numbers verified with .scratch/tga-to-webp-probe/probe.mjs, which mirrors
+// src/tools/image/image-codecs.ts (identifyTga, then readImages + WebP convert: quality = typed
+// value ?? 100, lossless define only when quality is undefined, method 3) using the repo Magick
+// WASM x86 build the worker loads. Fixtures are the hand-built TGAs under
+// tests/fixtures/examples/tga-to-webp/ (byte-identical copies of the tga-to-png fixtures; test
+// assets, never served here). Equivalence limits of the mirror: the Node probe does not install
+// the worker's Magick ResourceLimits (image-worker.ts sets the same 4,096 px / 12.5 MP caps
+// directly), so the oversize refusal was probed through the mirrored checkDimensions plus that
+// code setting. Supplementary probe checks (all four origin corners at 24-bit) matched the
+// logical image exactly; the landing claims only the configurations named in the copy.
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="twg-section" aria-labelledby="convert-steps">
+    <h2 id="convert-steps" tabindex="-1">Convert a TGA texture to WebP</h2>
+    <ol class="twg-steps">
+      <li>
+        <h3>Choose TGA</h3>
+        <p>
+          Under <strong>Source image</strong>, select <strong>Choose TGA</strong> or drag one{' '}
+          <code>.tga</code> file into the area above (<code>.tpic</code> names are accepted too). One
+          TGA image is converted per run.
+        </p>
+      </li>
+      <li>
+        <h3>Leave the size blank for the stored dimensions</h3>
+        <p>
+          Leave <strong>Width (px)</strong> and <strong>Height (px)</strong> empty to keep the size in the
+          TGA header. Set one side to scale the other proportionally, or set both to fit the image inside
+          that box without changing its shape.
+        </p>
+      </li>
+      <li>
+        <h3>Leave WebP quality blank for lossless, or type 1–100 for lossy</h3>
+        <p>
+          Clearing <strong>WebP quality</strong> gives the lossless encode described below. Typing any
+          value from 1 to 100 — 100 included — switches that encode to lossy WebP at that quality.
+        </p>
+      </li>
+      <li>
+        <h3>Convert TGA to WebP, then download</h3>
+        <p>
+          Select <strong>Convert TGA to WebP</strong> and download the WebP, named from your file with the
+          extension changed — <code>texture.tga</code> becomes <code>texture.webp</code>. If the picture
+          looks upside down, the stored-origin flag in the TGA is likely set wrongly by the program that
+          wrote it; see below.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="twg-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: one picture stored from two corners</h2>
+    <p class="twg-lede">
+      Both check pictures are the same logical 8 × 6 px image (red rises left to right, green top to
+      bottom), stored two ways. The 24-bit file (162 B) is uncompressed true-colour with descriptor{' '}
+      <code>0x00</code> — bottom-left origin, so the bottom row is stored first and there is no alpha. The
+      32-bit file (210 B) is uncompressed true-colour with descriptor <code>0x28</code> — top-left origin
+      plus 8 alpha bits, with alpha sweeping by column (0, 32, 64, 96, 128, 160, 192, 255). With size and
+      quality blank, both downloads are lossless WebP (<code>VP8L</code> chunk) and every pixel with alpha
+      above 0, plus every alpha value, matched the logical image exactly:
+    </p>
+    <div class="twg-table-wrap" role="region" aria-label="Worked example TGA to WebP pixels" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">Pixel in WebP</th><th scope="col">24-bit bottom-origin WebP (RGB)</th><th scope="col">32-bit top-origin WebP (RGBA)</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Top-left, (0, 0)</th><td>20, 30, 10</td><td>0, 0, 0, 0 *</td></tr>
+          <tr><th scope="row">Top-right, (7, 0)</th><td>230, 30, 115</td><td>230, 30, 115, 255</td></tr>
+          <tr><th scope="row">Centre, (4, 2)</th><td>140, 110, 110</td><td>140, 110, 110, 128</td></tr>
+          <tr><th scope="row">Bottom-left, (0, 5)</th><td>20, 230, 110</td><td>0, 0, 0, 0 *</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      * The fully transparent column (alpha 0) is stored in the TGA as RGB with alpha 0, but the WebP
+      downloads decode back as <code>0, 0, 0, 0</code> — colour under fully transparent pixels is not
+      carried into this WebP encode. The probe WebPs were 60 B (24-bit source) and 74 B (32-bit source).
+      The same RGB values appear at the same display positions from both storage orders — the first stored
+      row differs, the picture does not. A different WebP encoder writes a different byte count for the
+      same pixels; the sizes here are the measured probe outputs, not a fixed WebP size for every TGA.
+    </p>
+  </section>
+
+  <section class="twg-section" aria-labelledby="origin-alpha-quality">
+    <h2 id="origin-alpha-quality" tabindex="-1">The descriptor picks the corner; alpha is exact, hidden colour is not kept</h2>
+    <dl class="twg-rows">
+      <div>
+        <dt>Bottom-first and top-first rows both come out upright</dt>
+        <dd>
+          TGA usually stores the bottom row first (descriptor bit 5 clear), while WebP rows run top to
+          bottom. The decoder follows the descriptor byte instead of assuming one corner: the worked
+          example's top-right pixel is (230, 30, 115) in both downloads even though that row is stored last
+          in one file and first in the other. Probe checks also stored the same 24-bit picture right-to-left
+          (bit 4) in both row orders, and all four corners produced the same upright WebP. If a result still
+          looks flipped, the writing program set the origin bits wrongly — flip a copy rather than expecting
+          a different reading of the same flag.
+        </dd>
+      </div>
+      <div>
+        <dt>32-bit alpha carries into the WebP exactly, including soft edges</dt>
+        <dd>
+          In a 32-bit TGA the fourth byte of each pixel becomes the WebP alpha value: the sweep columns came
+          out at alpha 0, 32, …, 255 exactly in the blank-quality download, and the same sweep was unchanged
+          in a measured quality-75 run. Nothing is filled white or black behind the picture. The one loss in
+          the lossless download is invisible colour: pixels at alpha 0 decoded back as{' '}
+          <code>0, 0, 0, 0</code> instead of their stored RGB (see the asterisk in the worked example), so
+          data packed under transparent pixels does not survive this conversion even though it stays stored
+          in the source TGA. A typed quality leaves alpha exact in the measured runs but moves visible RGB —
+          by up to 20 units in one channel on the 32-bit check picture at quality 75.
+        </dd>
+      </div>
+      <div>
+        <dt>Blank quality is lossless; any typed quality is lossy</dt>
+        <dd>
+          The encode is chosen by whether the quality field has a value, not by which number you type. Blank
+          sets quality 100 with the WebP lossless setting on and method 3, producing a{' '}
+          <code>VP8L</code> file. Entering 1–100 sets that quality with lossless off and method 3 — so a
+          typed 100 is still the lossy encoder, just at its highest setting. That was measured, not assumed:
+          the 32-bit check picture typed at quality 100 downloaded as a 204 B lossy WebP (<code>VP8</code>{' '}
+          chunk, extended container), with alpha still exact and visible colour moved by up to 25 units.
+        </dd>
+      </div>
+      <div>
+        <dt>24-bit TGA opens opaque</dt>
+        <dd>
+          A 24-bit TGA has no fourth byte to carry over, so the blank-quality WebP is written with no alpha
+          channel (the 60 B probe file) and decoders that pad alpha read those pixels as 255.
+        </dd>
+      </div>
+      <div>
+        <dt>Colour is written as 8-bit sRGB; TGA side data does not carry over</dt>
+        <dd>
+          Decoded pixels are normalized to 8-bit sRGB and embedded metadata is stripped before the WebP write,
+          which is lossless at 8 bits per channel in the blank-quality encode. The TGA image ID and the
+          optional version 2.0 extension, developer and footer areas have no WebP counterpart here and are
+          not copied — keep the TGA if you need that side data. To set an exact output size first, use{' '}
+          <a href={resizeHref}>Resize Image</a> on a copy.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="twg-section" aria-labelledby="rle-and-footer">
+    <h2 id="rle-and-footer" tabindex="-1">RLE TGA is recognised only when it carries the 26-byte footer</h2>
+    <p class="twg-lede">
+      Without a footer, the identifier accepts only uncompressed true-colour files of an exact expected
+      length (details below), so a run-length encoded (type 10) TGA is refused before decoding. The same
+      RLE data ending in the 26-byte TGA 2.0 footer — whose last 18 bytes read{' '}
+      <code>TRUEVISION-XFILE.</code> followed by a zero byte — is identified as TGA first and handed to the
+      decoder.
+    </p>
+    <p>
+      That path was checked with one hand-built fixture: an 8 × 4 px, 24-bit type 10 file (102 B with
+      footer), mixing run packets and raw packets within each row, bottom-row first. Its WebP (100 B in the
+      probe, <code>VP8L</code>) matched the logical image at all 32 pixels — for example (200, 30, 30) at
+      the top-left and (15, 225, 60) repeated across the run-packet row. Only that fixture shape was
+      checked: 24-bit RLE with packets kept inside their rows. RLE files in other shapes, and RLE with no
+      footer, should be re-saved as uncompressed 24-bit or 32-bit TGA.
+    </p>
+  </section>
+
+  <section class="twg-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
+    <p class="twg-lede">
+      A refused run produces no download. The limits, the identification rules and the exact refusal wording
+      are listed below.
+    </p>
+    <details class="twg-technical">
+      <summary>Technical details, limits and failure messages <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="twg-rows twg-rows-failures">
+          <div>
+            <dt>File and dimension limits</dt>
+            <dd>
+              One TGA file up to 16 MB, up to 4,096 px on either side and 12.5 megapixels in total. The caps
+              are checked on the decoded header before any Width or Height resizing, so typing a smaller size
+              here cannot rescue an input that is already over them — shrink a copy first.
+            </dd>
+          </div>
+          <div>
+            <dt>Output name</dt>
+            <dd>
+              The WebP takes your file name with its extension replaced by <code>.webp</code> —{' '}
+              <code>texture.tga</code> becomes <code>texture.webp</code>. Path separators and control characters
+              in the name are replaced with underscores, and a name left empty once its extension is removed
+              falls back to <code>image</code>.
+            </dd>
+          </div>
+          <div>
+            <dt>How a file is recognised as TGA</dt>
+            <dd>
+              A file ending with the footer signature <code>TRUEVISION-XFILE.</code> is identified as TGA
+              outright. Otherwise the header must describe uncompressed true-colour: no colour map, image
+              type 2, 24 or 32 bits per pixel, both sides between 1 and 4,096 px, and a file length of exactly
+              18 bytes plus the image ID plus the pixel bytes (one further 26-byte footer is allowed). A
+              truncated file, or one with trailing bytes and no footer, fails that exact-length check.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This TGA file uses compression or a pixel depth this tool cannot read. Re-save it as an uncompressed 24-bit or 32-bit TGA and try again.&rdquo;</dt>
+            <dd>
+              The bytes look like a TGA (plausible header fields) but are not one of the identified shapes —
+              commonly RLE-compressed with no footer, colour-mapped, grayscale, 16-bit, or a length that does
+              not match the header. Re-save as uncompressed 24-bit or 32-bit true-colour TGA and convert that
+              file instead.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
+            <dd>
+              The bytes are not a readable TGA at all — commonly plain text or a PNG renamed to{' '}
+              <code>.tga</code>. The identifier inspects the header and footer inside the file, not just the
+              extension. Re-export a genuine TGA and check the contents.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
+            <dd>
+              The image is over 4,096 px on a side or over 12.5 megapixels in total, as read from the decoded
+              header. Make a smaller copy and convert that copy.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
+            <dd>
+              A Width or Height value was not a whole number from 1 to 4,096 px, or a WebP quality value was
+              not a whole number from 1 to 100. Clear the field to keep the original side — clearing quality
+              returns you to the blank-field lossless encode — or type a valid value and convert again.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
+            <dd>
+              The WebP encode failed on this device. Reducing Width or Height is the practical next step;
+              clearing a typed quality also changes the encode from lossy to lossless.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
+            <dd>
+              The conversion ran out of time on this device. A smaller image is the reliable fix; retrying the
+              same large file usually reaches the same stop.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
+            <dd>
+              The decoding worker itself failed to start on this device. Reload the page and convert again; a
+              file that stops here never reached the file checks above.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .twg-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .twg-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .twg-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .twg-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .twg-section p { margin: 0; max-inline-size: 76ch; }
+  .twg-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .twg-section a:hover, .twg-section a:focus-visible { text-decoration-thickness: 2px; }
+  .twg-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .twg-lede { max-inline-size: 72ch; }
+
+  /* --- steps --- */
+  .twg-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: twg-step;
+  }
+  .twg-steps li {
+    counter-increment: twg-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .twg-steps li::before {
+    content: counter(twg-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .twg-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .twg-rows { display: grid; margin: 0; }
+  .twg-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .twg-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .twg-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .twg-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .twg-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  /* --- technical details --- */
+  .twg-technical {
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+  }
+  .twg-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    list-style: none;
+    cursor: pointer;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .twg-technical summary::-webkit-details-marker { display: none; }
+  .twg-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .twg-technical[open] :global(svg) { transform: rotate(90deg); }
+  .twg-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .twg-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .twg-technical > div { padding-block-end: 8px; }
+
+  /* --- worked example table --- */
+  .twg-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    max-inline-size: 100%;
+  }
+  .twg-section table {
+    inline-size: 100%;
+    min-inline-size: 34rem;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .twg-section th, .twg-section td {
+    padding: 10px 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+  }
+  .twg-section thead th {
+    background: var(--canvas-soft, #f7f7f7);
+    font-weight: 700;
+    color: var(--ink, #333);
+  }
+  .twg-section tbody th { inline-size: 34%; font-weight: 550; color: var(--deep-blue, #051c2c); }
+  .twg-section td { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .twg-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .twg-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .twg-section * { transition: none; }
+  }
+</style>

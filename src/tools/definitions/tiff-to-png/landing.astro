@@ -1,0 +1,401 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+
+const sections = [
+  { id: 'convert-steps', label: 'Convert TIFF to PNG' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'photometric-acceptance', label: 'Which TIFFs are accepted' },
+  { id: 'multipage-first-page', label: 'Multi-page TIFF' },
+  { id: 'alpha-color-orientation', label: 'Transparency, color and orientation' },
+  { id: 'if-it-fails', label: 'If conversion stops' },
+] as const;
+
+const jpgHref = localizedPath('/image-tools/tiff-to-jpg/', locale);
+const resizeHref = localizedPath('/image-tools/resize-image/', locale);
+
+// Worked-example and acceptance numbers verified with .scratch/tiff-to-png-probe/probe.mjs, which
+// mirrors src/tools/image/image-codecs.ts (identify TIFF gate, frameCount 1 read, depth gate,
+// PNG write with no alpha removal) using the repo Magick WASM x86 build. Fixtures:
+// tests/fixtures/examples/tiff-to-png/*.tiff (test assets, never served here).
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="tp-section" aria-labelledby="convert-steps">
+    <h2 id="convert-steps" tabindex="-1">Convert a TIFF to PNG</h2>
+    <ol class="tp-steps">
+      <li>
+        <h3>Choose TIFF</h3>
+        <p>
+          Under <strong>Source image</strong>, select <strong>Choose TIFF</strong> or drag one{' '}
+          <code>.tif</code> or <code>.tiff</code> file into the area above. One TIFF file is converted per run,
+          and only its first page is read — see the multi-page section below.
+        </p>
+      </li>
+      <li>
+        <h3>Leave the size blank, or set one side</h3>
+        <p>
+          Leave <strong>Width (px)</strong> and <strong>Height (px)</strong> empty to keep the displayed
+          size. Set one side to scale the other proportionally, or set both to fit the image inside
+          that box without changing its shape. There is no quality slider for PNG.
+        </p>
+      </li>
+      <li>
+        <h3>Convert TIFF to PNG, then download</h3>
+        <p>
+          Select <strong>Convert TIFF to PNG</strong> and download the PNG, named from your file with the
+          extension changed — <code>photo.tiff</code> becomes <code>photo.png</code>. Check transparent
+          areas over a contrasting background before you rely on them.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="tp-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: four bands, alpha included</h2>
+    <p class="tp-lede">
+      The check picture is 64 × 32 px (8430 B as an uncompressed RGBA TIFF) made of four 16 px vertical bands: opaque
+      red, opaque blue, half-transparent green and fully transparent. With both size fields blank, the
+      downloaded PNG is also 64 × 32 px (133 B in the processor-equivalent probe), and all 8192 decoded
+      bytes are identical between the TIFF and the PNG:
+    </p>
+    <div class="tp-table-wrap" role="region" aria-label="Worked example TIFF to PNG pixels" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">Pixel</th><th scope="col">Decoded TIFF (RGBA)</th><th scope="col">Downloaded PNG (RGBA)</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Red band, (8, 16)</th><td>220, 36, 34, 255</td><td>220, 36, 34, 255</td></tr>
+          <tr><th scope="row">Blue band, (24, 16)</th><td>34, 84, 220, 255</td><td>34, 84, 220, 255</td></tr>
+          <tr><th scope="row">Half-transparent green, (40, 16)</th><td>36, 180, 90, 128</td><td>36, 180, 90, 128</td></tr>
+          <tr><th scope="row">Transparent band, (56, 16)</th><td>0, 0, 0, 0</td><td>0, 0, 0, 0</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Setting Width to 32 instead fits the same picture to 32 × 16 px (203 B in the probe); the band-centre
+      pixels above — at (4, 8), (12, 8), (20, 8) and (28, 8) — keep the same RGBA values, including alpha
+      128 on the green band and alpha 0 on the transparent band. A different PNG encoder writes a different
+      byte count for the same pixels; the byte counts here are the measured probe output, not a fixed PNG
+      byte count for every TIFF.
+    </p>
+  </section>
+
+  <section class="tp-section" aria-labelledby="photometric-acceptance">
+    <h2 id="photometric-acceptance" tabindex="-1">Only 8-bit RGB (photometric 2) TIFFs are accepted</h2>
+    <p class="tp-lede">
+      The file identifier reads the first page&rsquo;s photometric interpretation tag (262) inside the TIFF
+      and accepts the file only when it is <strong>2 (RGB)</strong>; the first decoded frame must then be
+      8 bits per sample. Other photometric kinds and deeper samples are refused with the same message —
+      &ldquo;Only 8-bit RGB or RGBA TIFF files are supported. Convert this file to 8-bit RGB first and try
+      again.&rdquo; Each row below was checked against a generated file of that kind:
+    </p>
+    <div class="tp-table-wrap" role="region" aria-label="TIFF photometric acceptance table" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">TIFF kind</th><th scope="col">Photometric (tag 262)</th><th scope="col">Bits per sample</th><th scope="col">Result here</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">RGB</th><td>2</td><td>8</td><td>Accepted</td></tr>
+          <tr><th scope="row">RGBA (RGB plus alpha sample)</th><td>2</td><td>8</td><td>Accepted; alpha kept in the PNG</td></tr>
+          <tr><th scope="row">Grayscale (BlackIsZero)</th><td>1</td><td>8</td><td>Refused with the 8-bit RGB message</td></tr>
+          <tr><th scope="row">Palette color</th><td>3</td><td>8</td><td>Refused with the 8-bit RGB message</td></tr>
+          <tr><th scope="row">CMYK (separated)</th><td>5</td><td>8</td><td>Refused with the 8-bit RGB message</td></tr>
+          <tr><th scope="row">RGB, 16-bit samples</th><td>2</td><td>16</td><td>Refused with the 8-bit RGB message</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      A 16-bit TIFF is refused, not reduced to 8 bits: the depth check runs on the file header before any
+      decoding or depth conversion, so there is no 16-to-8-bit mapping to preview or tune. Re-save the
+      picture as an 8-bit RGB or RGBA TIFF in the program that made it — an editor that offers a
+      &ldquo;16-bit to 8-bit&rdquo; conversion will tone-map or scale the values its own way — then convert
+      that copy here. The same applies to grayscale, palette and CMYK scans: convert them to 8-bit RGB
+      first, or keep the original if its color mode matters.
+    </p>
+  </section>
+
+  <section class="tp-section" aria-labelledby="multipage-first-page">
+    <h2 id="multipage-first-page" tabindex="-1">Multi-page TIFF: only the first page is exported</h2>
+    <p class="tp-lede">
+      This converter reads one frame — the first page — and writes one PNG. The remaining pages are not
+      merged, zipped or offered through a page picker, and they do not affect the pixels of page 1. In the
+      probe, a two-page TIFF (64 × 32 px first page; a solid magenta 32 × 16 px second page) produced a
+      64 × 32 px PNG of page 1 only, with no magenta anywhere in it.
+    </p>
+    <p>
+      When the file has more than one page, the download is labelled &ldquo;Exported page 1 of 2 — extra
+      pages were omitted.&rdquo; (with your file&rsquo;s page count). To convert a later page, export that
+      page on its own as a single-page 8-bit RGB TIFF from the program that made the file, then convert
+      that copy here. Keep the multi-page TIFF itself if you still need every page together: the PNG
+      written here holds one still picture.
+    </p>
+  </section>
+
+  <section class="tp-section" aria-labelledby="alpha-color-orientation">
+    <h2 id="alpha-color-orientation" tabindex="-1">Transparency is kept; color is mapped to 8-bit sRGB</h2>
+    <dl class="tp-rows">
+      <div>
+        <dt>Alpha carries into the PNG</dt>
+        <dd>
+          Fully transparent pixels come out with alpha 0 and semi-transparent pixels keep their alpha level —
+          the worked example's green band holds alpha 128 in the download. Nothing is filled white or black
+          behind the picture, which is the difference from <a href={jpgHref}>TIFF to JPG</a>, where JPG has
+          no alpha channel and transparent areas are flattened onto white.
+        </dd>
+      </div>
+      <div>
+        <dt>Embedded profiles are converted to sRGB</dt>
+        <dd>
+          Pixels are normalized to 8-bit sRGB before the lossless PNG write: a file with an embedded color
+          profile is converted to sRGB, and a file without one is treated as sRGB. Saturated colors can
+          therefore look slightly different from the TIFF. Keep the TIFF itself if you need its original
+          color encoding.
+        </dd>
+      </div>
+      <div>
+        <dt>Recorded orientation is applied when decoding</dt>
+        <dd>
+          The decoder applies any recorded orientation to the pixels before sizing and encoding, so a picture
+          stored sideways is written in its displayed orientation — with width and height swapped for a
+          quarter-turn. The orientation tag itself is not copied into the PNG.
+        </dd>
+      </div>
+      <div>
+        <dt>Metadata does not carry over, and PNG size is not promised</dt>
+        <dd>
+          Embedded metadata such as location, camera details and profiles is stripped before the PNG
+          is written. The PNG write itself is lossless, but the PNG can be larger than a compact
+          compressed TIFF source. To set an exact output size first, use{' '}
+          <a href={resizeHref}>Resize Image</a> on a copy.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="tp-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
+    <p class="tp-lede">
+      A refused run produces no download. The limits and the exact refusal wording are listed below.
+    </p>
+    <details class="tp-technical">
+      <summary>Technical details, limits and failure messages <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="tp-rows tp-rows-failures">
+          <div>
+            <dt>File and dimension limits</dt>
+            <dd>
+              One TIFF file up to 16 MB, up to 4,096 px on either side and 12.5 megapixels in total. The
+              caps are checked on the first page before any Width or Height resizing, so typing a smaller
+              size here cannot rescue an input that is already over them — shrink a copy first.
+            </dd>
+          </div>
+          <div>
+            <dt>Output name</dt>
+            <dd>
+              The PNG takes your file name with its last extension replaced by <code>.png</code> —{' '}
+              <code>photo.tiff</code> and <code>photo.tif</code> both become <code>photo.png</code>. Path
+              separators and control characters in the name are replaced with underscores, and a name left
+              empty once its extension is removed falls back to <code>image</code>.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Only 8-bit RGB or RGBA TIFF files are supported. Convert this file to 8-bit RGB first and try again.&rdquo;</dt>
+            <dd>
+              The first page is not 8-bit RGB/RGBA: grayscale (photometric 1), palette (3), CMYK (5) or
+              16-bit samples all land here. Re-save the picture as an 8-bit RGB TIFF and convert that copy.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
+            <dd>
+              The bytes are not a readable TIFF — commonly a damaged download, or a JPG, PNG or WebP renamed
+              to <code>.tiff</code>. The identifier checks the TIFF header and first-page photometric tag
+              inside the file, not just the extension. Re-export a genuine TIFF and check the contents.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
+            <dd>
+              The first page is over 4,096 px on a side or over 12.5 megapixels in total. Make a smaller copy and
+              convert that copy.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
+            <dd>
+              A Width or Height value was not a whole number from 1 to 4,096 px. Clear the field to keep the
+              original side, or type a valid value and convert again.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
+            <dd>
+              The PNG encode failed on this device. Reducing Width or Height is the practical next step.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
+            <dd>
+              The conversion ran out of time on this device. A smaller image is the reliable fix; retrying
+              the same large file usually reaches the same stop.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .tp-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .tp-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .tp-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .tp-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .tp-section p { margin: 0; max-inline-size: 76ch; }
+  .tp-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .tp-section a:hover, .tp-section a:focus-visible { text-decoration-thickness: 2px; }
+  .tp-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .tp-lede { max-inline-size: 72ch; }
+
+  /* --- steps --- */
+  .tp-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: tp-step;
+  }
+  .tp-steps li {
+    counter-increment: tp-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .tp-steps li::before {
+    content: counter(tp-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .tp-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .tp-rows { display: grid; margin: 0; }
+  .tp-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .tp-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .tp-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .tp-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .tp-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  /* --- technical details --- */
+  .tp-technical {
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+  }
+  .tp-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    list-style: none;
+    cursor: pointer;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .tp-technical summary::-webkit-details-marker { display: none; }
+  .tp-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .tp-technical[open] :global(svg) { transform: rotate(90deg); }
+  .tp-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .tp-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .tp-technical > div { padding-block-end: 8px; }
+
+  /* --- worked example / acceptance tables --- */
+  .tp-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    max-inline-size: 100%;
+  }
+  .tp-section table {
+    inline-size: 100%;
+    min-inline-size: 34rem;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .tp-section th, .tp-section td {
+    padding: 10px 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+  }
+  .tp-section thead th {
+    background: var(--canvas-soft, #f7f7f7);
+    font-weight: 700;
+    color: var(--ink, #333);
+  }
+  .tp-section tbody th { inline-size: 34%; font-weight: 550; color: var(--deep-blue, #051c2c); }
+  .tp-section td { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .tp-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .tp-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tp-section * { transition: none; }
+  }
+</style>

@@ -1,0 +1,284 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const tiffPngHref = localizedPath('/image-tools/tiff-to-png/', locale);
+const sections = [
+  { id: 'convert-steps', label: 'Convert the first page' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'pages-palette-alpha', label: 'Pages, palette and alpha' },
+  { id: 'limits-and-failures', label: 'Limits and failures' },
+];
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="tg-section" aria-labelledby="convert-steps">
+    <h2 id="convert-steps" tabindex="-1">Convert the first page of a TIFF</h2>
+    <ol class="tg-steps">
+      <li>
+        <h3>Choose TIFF</h3>
+        <p>Under <strong>Source image</strong>, select <strong>Choose TIFF</strong> or drag one <code>.tif</code> or <code>.tiff</code> file into the area above. The first page has to be 8-bit RGB, with or without an alpha channel — the photometric and depth limits below decide that before anything is decoded.</p>
+      </li>
+      <li>
+        <h3>Leave the size blank, or set one side</h3>
+        <p><strong>Width (px)</strong> and <strong>Height (px)</strong> blank keep the first page at its displayed size. One side set scales the other proportionally; both set fit the page inside them without changing its shape. There is no quality field for a GIF download.</p>
+      </li>
+      <li>
+        <h3>Convert TIFF to GIF, then download</h3>
+        <p>Select <strong>Convert TIFF to GIF</strong>, then use <strong>Download image</strong> for the <code>.gif</code> file. The name keeps the source base name — <code>scan.tiff</code> downloads as <code>scan.gif</code> and <code>scan.tif</code> does too. If the file had more than one page, the result also carries a line such as &ldquo;Exported page 1 of 2 — extra pages were omitted.&rdquo;</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="tg-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: 64 × 32 px, three kinds of pixel</h2>
+    <p>
+      The measured test file is a 64 × 32 px RGBA TIFF of 534 bytes: the left half is opaque
+      <code>24, 132, 96</code>, the top-right quarter is fully transparent, and the bottom-right quarter is
+      <code>196, 84, 32</code> at alpha 128 (half transparent). Its download is a 170-byte GIF89a at
+      64 × 32 px with one frame.
+    </p>
+    <dl class="tg-rows">
+      <div>
+        <dt>Opaque left half</dt>
+        <dd>Reads back as <code>24, 132, 96, 255</code> — the same colour at the same size. An RGB TIFF without an alpha channel converts the same way; its two measured colours came through exactly.</dd>
+      </div>
+      <div>
+        <dt>Fully transparent quarter</dt>
+        <dd>Stays transparent: <code>0, 0, 0, 0</code>. It is not filled with white or black — there is no matte step between this decode and the GIF encode.</dd>
+      </div>
+      <div>
+        <dt>Half-transparent quarter</dt>
+        <dd>Comes out as <code>196, 84, 32, 255</code>. The colour survives and the half alpha does not: a GIF pixel here is either transparent or opaque.</dd>
+      </div>
+      <div>
+        <dt>Width set to 32</dt>
+        <dd>With Height left blank, the same file downloads at 32 × 16 px (152 bytes in the measured probe).</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="tg-section" aria-labelledby="pages-palette-alpha">
+    <h2 id="pages-palette-alpha" tabindex="-1">First page only, at most 256 palette colours, binary alpha</h2>
+    <p>
+      This converter reads one page. A measured two-page TIFF — page 1 at 64 × 32 px, page 2 at
+      32 × 16 px in a solid <code>40, 80, 200</code> — downloads as a 170-byte, single-frame GIF of page 1
+      alone, and the result line reads &ldquo;Exported page 1 of 2 — extra pages were omitted.&rdquo; Pages do
+      not become animation frames. To convert a later page, split the TIFF elsewhere first and convert the
+      single-page file that holds it.
+    </p>
+    <p>
+      A GIF stores pixels as indices into a palette of up to 256 entries. Smooth photo gradients and skin tones
+      can break into visible bands after that reduction. This tool gives you no palette-size, dither or
+      quality control to trade against it — Width and Height are the only settings — so for gradients or soft
+      edges, <a href={tiffPngHref}>TIFF to PNG</a> is the closer copy.
+    </p>
+    <p>
+      Transparency is binary, measured on a strip sharing one colour at seven alpha values: 0, 1, 64 and 127
+      came out transparent, and 128, 192 and 255 came out opaque with the colour kept. Feathered shadows and
+      anti-aliased edges therefore harden instead of fading, and anything below half opacity disappears.
+    </p>
+    <p>
+      Colour is normalised while the TIFF is decoded: recorded orientation is applied to the pixels, an ICC
+      profile is mapped to 8-bit sRGB (otherwise the sRGB space is set), depth becomes 8 bits, and embedded
+      metadata is stripped. HDR and wide-gamut highlights can change in that mapping.
+    </p>
+    <p>
+      Acceptance is narrower than what the decoder can read. Only a first page tagged photometric RGB (value
+      2) counts as a supported TIFF here: a measured grayscale file (photometric 1) and a measured
+      palette-colour file (photometric 3, with a full colour map) are both refused before decoding, and a
+      16-bit RGB file is refused at the depth check. CMYK and other non-RGB photometric tags follow the same
+      rule. Re-save any of those as an 8-bit RGB or RGBA TIFF and convert that instead.
+    </p>
+  </section>
+
+  <section class="tg-section" aria-labelledby="limits-and-failures">
+    <h2 id="limits-and-failures" tabindex="-1">Limits, pages and refusal messages</h2>
+    <p>
+      One TIFF up to 16 MB whose first page is 8-bit RGB or RGBA, up to 4,096 px on either side and
+      12.5 megapixels. A multi-page file is not refused — it is reduced to its first page, with the page-count
+      line on the result.
+    </p>
+    <details class="tg-technical">
+      <summary>Limits, output name and every refusal message <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="tg-rows tg-rows-failures">
+          <div>
+            <dt>Input file and caps</dt>
+            <dd>
+              One <code>.tif</code> or <code>.tiff</code> up to 16 MB. The first page can be up to 4,096 px
+              per side and 12.5 megapixels; those caps are checked before any resizing, so setting a smaller
+              Width cannot rescue a first page that is already over them. Width and Height accept whole
+              numbers from 1 to 4,096 px and fit the page inside the box without changing its shape.
+            </dd>
+          </div>
+          <div>
+            <dt>Multi-page files</dt>
+            <dd>
+              Only page 1 is decoded and written, as a single-frame GIF; later pages are omitted, never
+              turned into frames. When the file holds more than one page the result states the count, for
+              example &ldquo;Exported page 1 of 2 — extra pages were omitted.&rdquo; Split a multi-page TIFF
+              in the program that made it to convert another page.
+            </dd>
+          </div>
+          <div>
+            <dt>Output</dt>
+            <dd>
+              A single-frame GIF named after the source (<code>scan.tiff</code> → <code>scan.gif</code>),
+              verified as GIF data before download. With both size fields blank it keeps the decoded width
+              and height of the first page; metadata stripped at decode time does not carry into the GIF.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Only 8-bit RGB or RGBA TIFF files are supported. Convert this file to 8-bit RGB first and try again.&rdquo;</dt>
+            <dd>The first page is not 8-bit photometric RGB — grayscale (photometric 1), palette colour (3), CMYK or any other non-RGB tag, or a depth over 8 bits per sample. The decoder could read some of these, but this tool stops at the gate. Re-save the page as an 8-bit RGB or RGBA TIFF (an alpha channel is fine) and convert that copy.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
+            <dd>The bytes are not a readable TIFF identified as RGB — commonly a damaged download, or a JPG, PNG or WebP renamed to <code>.tiff</code>. Re-export a genuine TIFF and check the contents, not just the extension.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
+            <dd>The first page is over 4,096 px on a side or over 12.5 megapixels. Make a smaller TIFF copy of the page and retry; the size fields here are applied after this check.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
+            <dd>A Width or Height value was not a whole number between 1 and 4,096. Clear the field to keep the original side, or type a valid size and convert again.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
+            <dd>The GIF encode failed on this device. Reducing Width or Height is the practical next step; <a href={tiffPngHref}>TIFF to PNG</a> avoids the palette encode entirely.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
+            <dd>Conversion ran out of time on this device. A smaller first page is the reliable fix; retrying the same large file usually reaches the same stop.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
+            <dd>The decoding worker itself failed to start on this device. Reload the page and convert again; a file that stops here never reached the file checks above.</dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .tg-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .tg-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .tg-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .tg-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .tg-section p { margin: 0; max-inline-size: 74ch; overflow-wrap: break-word; }
+  .tg-section a {
+    color: var(--primary-pressed, #1c44dc);
+    text-underline-offset: 3px;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+  }
+  .tg-section a:hover, .tg-section a:focus-visible { text-decoration: underline; text-decoration-thickness: 2px; }
+  .tg-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- steps --- */
+  .tg-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: tg-step;
+  }
+  .tg-steps li {
+    counter-increment: tg-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .tg-steps li::before {
+    content: counter(tg-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-variant-numeric: tabular-nums;
+  }
+  .tg-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .tg-rows { display: grid; margin: 0; }
+  .tg-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .tg-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .tg-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .tg-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .tg-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
+
+  /* --- technical details --- */
+  .tg-technical { border-block: 1px solid var(--line, #e6e6e6); }
+  .tg-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+  .tg-technical summary::-webkit-details-marker { display: none; }
+  .tg-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .tg-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .tg-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .tg-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .tg-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .tg-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tg-section * { transition: none; }
+  }
+</style>
