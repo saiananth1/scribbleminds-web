@@ -1,0 +1,374 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'make-bubble-text', label: 'Make bubble text' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'how-bubble-works', label: 'How circled characters are formed' },
+  { id: 'limits-and-edge-cases', label: 'Limits and edge cases' },
+] as const;
+
+// Exact before/after lines, replicated from the bubble-text branch in
+// src/tools/suite/text-extras.ts (A-Z from U+24B6, a-z from U+24D0,
+// 0-9 from U+2460, every other character passed through) and verified
+// with .scratch/bubble-text-probe/probe.mjs.
+const beforeLines = [
+  'Bubble Party 2026!',
+  'Level 10: café open @party #new',
+] as const;
+
+const afterLines = [
+  'Ⓑⓤⓑⓑⓛⓔ Ⓟⓐⓡⓣⓨ ③①③⑦!',
+  'Ⓛⓔⓥⓔⓛ ②①: ⓒⓐⓕé ⓞⓟⓔⓝ @ⓟⓐⓡⓣⓨ #ⓝⓔⓦ',
+] as const;
+
+// Boundary and unchanged-character code points from the same probe run.
+// Note the digit rows: the processor starts digits at U+2460, so 0
+// becomes ① (U+2460) and 9 becomes ⑩ (U+2469).
+const codePointRows = [
+  ['A', 'Ⓐ', 'U+24B6'],
+  ['z', 'ⓩ', 'U+24E9'],
+  ['0', '①', 'U+2460'],
+  ['9', '⑩', 'U+2469'],
+  ['!', '!', 'U+0021 (same character)'],
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="bu-section" aria-labelledby="make-bubble-text">
+    <h2 id="make-bubble-text" tabindex="-1">Type or paste text, then select Bubble Text</h2>
+    <ol class="bu-steps">
+      <li>
+        <span>
+          <strong>Paste or type into Input text.</strong> That textarea is the only field this tool defines —
+          there is no file-import field to use here. Line breaks, spaces and tabs stay where you put them.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Bubble Text.</strong> This page makes white circled letters only. There is no
+          style picker on it for filled circles, squared letters or other looks.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Check the result, then use Copy output.</strong> Plain ASCII letters come back as circled
+          characters of the same letter. Digits need extra care: as the worked example shows, this tool&rsquo;s
+          digits land one step higher than the digit you typed. Read the numbers before copying.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="bu-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: letters keep their identity, digits shift up one</h2>
+    <p>
+      In the first line, every letter is swapped for the circled character with the same letter, while the
+      spaces and the exclamation mark stay as they are. The year does not keep its digits, though:
+      <code>2026</code> becomes <code>③①③⑦</code>. In the second line, <code>10</code> becomes
+      <code>②①</code>, the accented <code>é</code> in <code>café</code> does not change, and the
+      <code>@</code> and <code>#</code> symbols pass through before their circled letters.
+    </p>
+    <div class="bu-example">
+      <figure>
+        <figcaption>Before — Input text</figcaption>
+        <pre>{beforeLines.join('\n')}</pre>
+      </figure>
+      <figure>
+        <figcaption>After — circled Unicode output</figcaption>
+        <pre>{afterLines.join('\n')}</pre>
+      </figure>
+    </div>
+    <p>
+      Letters are one-to-one — <code>B</code> becomes <code>Ⓑ</code> and <code>b</code> becomes
+      <code>ⓑ</code> — but digits start at <code>①</code> for <code>0</code>, so each digit shows the
+      next number up. A few individual characters from the probe run:
+    </p>
+    <dl class="bu-codes">
+      {codePointRows.map(([from, to, code]) => (
+        <div>
+          <dt><code>{from}</code> becomes <code>{to}</code></dt>
+          <dd><code>{code}</code></dd>
+        </div>
+      ))}
+    </dl>
+  </section>
+
+  <section class="bu-section" aria-labelledby="how-bubble-works">
+    <h2 id="how-bubble-works" tabindex="-1">How the circled characters are formed</h2>
+    <dl class="bu-rows">
+      <div>
+        <dt>Three ranges only</dt>
+        <dd>
+          Capital letters <code>A–Z</code> map to the circled capitals starting at <code>U+24B6</code>,
+          small letters <code>a–z</code> map to the circled small letters starting at <code>U+24D0</code>,
+          and digits <code>0–9</code> map starting at <code>U+2460</code>. The last characters of those
+          ranges are <code>Ⓩ</code> at <code>U+24CF</code>, <code>ⓩ</code> at <code>U+24E9</code> and
+          <code>⑩</code> at <code>U+2469</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>Digits start one step up</dt>
+        <dd>
+          The digit range begins at <code>U+2460</code>, which is the circled character showing
+          <code>1</code>. So <code>0</code> becomes <code>①</code>, <code>1</code> becomes <code>②</code>,
+          and <code>9</code> becomes <code>⑩</code>; a two-digit number converts digit by digit the same
+          way, so <code>10</code> becomes <code>②①</code>. Whatever numbers you need readers to read
+          exactly, check them in the output before you copy.
+        </dd>
+      </div>
+      <div>
+        <dt>Different characters, not formatting</dt>
+        <dd>
+          The output does not wrap your letters in a circle graphic. Each converted character is replaced
+          by a separate character from Unicode&rsquo;s Enclosed Alphanumerics, so <code>Ⓑ</code> (U+24B7)
+          is a different character from plain <code>B</code> (U+0042). That is why the circled look can be
+          pasted into plain-text fields, and also why searching for the plain word may not find the
+          circled version (see Limits).
+        </dd>
+      </div>
+      <div>
+        <dt>Everything else passes through</dt>
+        <dd>
+          Punctuation, spaces, tabs and line breaks keep their characters and positions. So do accented
+          and non-Latin letters, emoji, and characters that are already circled — pasting
+          <code>Ⓐ</code> into this tool gives <code>Ⓐ</code> back, because it is outside the three
+          converted ASCII ranges.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="bu-section" aria-labelledby="limits-and-edge-cases">
+    <h2 id="limits-and-edge-cases" tabindex="-1">Limits and edge cases to check</h2>
+    <dl class="bu-rows">
+      <div>
+        <dt>Accented and non-Latin letters stay plain</dt>
+        <dd>
+          Only ASCII letters and digits convert. In <code>café</code> the <code>é</code> stays as it is,
+          and Greek, Cyrillic, CJK and other scripts pass through without a circled form from this tool.
+          Check mixed-language text after converting, because part of a word may look circled while the
+          rest does not.
+        </dd>
+      </div>
+      <div>
+        <dt>Search, hashtags and mentions</dt>
+        <dd>
+          Because circled letters are different characters, a search for <code>party</code> is not the same
+          character sequence as <code>ⓟⓐⓡⓣⓨ</code>. The letters after an <code>@</code> or <code>#</code>
+          are converted like any others, so <code>#ⓝⓔⓦ</code> is not the same sequence as
+          <code>#new</code>. Keep words you need people to search for, mention or follow as plain
+          characters, and circle the display words around them.
+        </dd>
+      </div>
+      <div>
+        <dt>Screen readers</dt>
+        <dd>
+          Assistive technology may read these enclosed characters by their long Unicode names — for
+          example, announcing &ldquo;circled latin capital letter b&rdquo; for each converted letter —
+          rather than reading the word plainly, and behaviour varies by screen reader and settings; some
+          may skip them. A short circled heading or a few emphasised words is one thing; a whole message
+          in circled characters can be slow and hard to follow. Where the place you are writing offers
+          real formatting, keeping the letters themselves plain is easier to follow by ear.
+        </dd>
+      </div>
+      <div>
+        <dt>White circles only on this page</dt>
+        <dd>
+          There is no control here to switch to filled (black) circles, squared letters, or any other
+          enclosed style, and no control to convert only capitals, only digits, or only part of the text.
+          To circle part of a line, convert a separate paste containing just that part — which is also the
+          way to keep digits plain when you need them to read exactly as typed.
+        </dd>
+      </div>
+    </dl>
+    <details class="bu-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="bu-rows">
+          <div>
+            <dt>Offset arithmetic</dt>
+            <dd>
+              The processor iterates over the input&rsquo;s characters and reads each one&rsquo;s first
+              code unit. Codes 65–90 (<code>A–Z</code>) become <code>0x24B6 + code − 65</code>, codes
+              97–122 (<code>a–z</code>) become <code>0x24D0 + code − 97</code>, and codes 48–57
+              (<code>0–9</code>) become <code>0x2460 + code − 48</code>. A space is returned as a space.
+              Any other character is returned as-is, so an astral character such as an emoji, whose first
+              code unit is a surrogate outside those ranges, passes through whole.
+            </dd>
+          </div>
+          <div>
+            <dt>Combining marks</dt>
+            <dd>
+              A combining mark after a converted letter stays where it was: <code>e</code> followed by
+              combining acute (U+0301) comes back as the circled <code>ⓔ</code> followed by the same
+              combining mark. The mark itself is not converted.
+            </dd>
+          </div>
+          <div>
+            <dt>Empty text</dt>
+            <dd>
+              With nothing in Input text, the result is empty text. The processor defines no error
+              message for this tool.
+            </dd>
+          </div>
+          <div>
+            <dt>Long output preview</dt>
+            <dd>
+              The on-screen output preview is truncated after 600 lines or 120,000 characters, with a note
+              naming the total. Copy output still copies the full converted text, so use it rather than
+              selecting from a truncated preview.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .bu-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .bu-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .bu-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .bu-section p { margin: 0; max-inline-size: 74ch; }
+  .bu-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .bu-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: bu-step;
+  }
+  .bu-steps li {
+    counter-increment: bu-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .bu-steps li::before {
+    content: counter(bu-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .bu-steps span { min-inline-size: 0; }
+
+  .bu-example { display: grid; gap: 16px; min-inline-size: 0; }
+  .bu-example figure { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
+  .bu-example figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .bu-example pre {
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-x: auto;
+    min-inline-size: 0;
+  }
+
+  .bu-codes { display: grid; margin: 0; }
+  .bu-codes > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    align-items: baseline;
+    padding-block: 10px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .bu-codes > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .bu-codes dt { font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .bu-codes dd { margin: 0; overflow-wrap: anywhere; }
+
+  .bu-rows { display: grid; margin: 0; }
+  .bu-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .bu-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .bu-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .bu-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .bu-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .bu-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .bu-technical summary::-webkit-details-marker { display: none; }
+  .bu-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .bu-technical[open] :global(svg) { transform: rotate(90deg); }
+  .bu-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .bu-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .bu-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .bu-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bu-section * { transition: none; }
+  }
+</style>
