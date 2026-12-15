@@ -1,0 +1,375 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+
+const sections = [
+  { id: 'convert-steps', label: 'Convert ICO to PNG' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'largest-entry', label: 'Which entry is decoded' },
+  { id: 'bmp-entries', label: 'BMP entries' },
+  { id: 'if-it-fails', label: 'If conversion stops' },
+] as const;
+
+const jpgHref = localizedPath('/image-tools/ico-to-jpg/', locale);
+const resizeHref = localizedPath('/image-tools/resize-image/', locale);
+
+// Worked-example numbers verified with .scratch/ico-to-png-probe/probe.mjs, which mirrors
+// src/tools/image/image-codecs.ts for ICO (largestIcoEntry directory scan, frameIndex decode,
+// autoOrient/sRGB/strip/depth-8 normalization, PNG write) using the repo Magick WASM x86 build.
+// Fixtures: tests/fixtures/examples/ico-to-png/{triple,largest-first,single,bmp}.ico (test assets,
+// never served here).
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="ip-section" aria-labelledby="convert-steps">
+    <h2 id="convert-steps" tabindex="-1">Convert the largest entry in an ICO file</h2>
+    <ol class="ip-steps">
+      <li>
+        <h3>Choose ICO</h3>
+        <p>
+          Under <strong>Source image</strong>, select <strong>Choose ICO</strong> or drag one{' '}
+          <code>.ico</code> file into the area above. An ICO file can hold several sizes of one icon;
+          one PNG is written per run.
+        </p>
+      </li>
+      <li>
+        <h3>Leave the size blank, or set one side</h3>
+        <p>
+          Leave <strong>Width (px)</strong> and <strong>Height (px)</strong> empty to keep the size of
+          the decoded entry unchanged. Set one side to scale the other proportionally, or set both to
+          fit inside that box without changing shape. There is no quality slider for PNG.
+        </p>
+      </li>
+      <li>
+        <h3>Convert ICO to PNG, then download</h3>
+        <p>
+          Select <strong>Convert ICO to PNG</strong> and download the PNG, named from your file with the
+          extension changed — <code>icon.ico</code> becomes <code>icon.png</code>. The other entries in
+          the file are not written alongside it.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="ip-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: the 48 px entry wins</h2>
+    <p class="ip-lede">
+      The check file is a hand-built 501 B ICO holding three complete PNG entries: a 16 × 16 px red
+      entry (107 B), a 32 × 32 px blue entry with a transparent corner pixel (135 B), and a 48 × 48 px
+      green entry (205 B) whose left half is opaque and right half is half-transparent. Listed in that
+      order with both size fields blank, the download is the 48 × 48 px green entry as a 128 B PNG in
+      the probe, and every decoded pixel matches the decoded 48 px entry:
+    </p>
+    <div class="ip-table-wrap" role="region" aria-label="Worked example ICO to PNG pixels" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">Pixel</th><th scope="col">48 px entry (RGBA)</th><th scope="col">Downloaded PNG (RGBA)</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Green, opaque half, (12, 24)</th><td>40, 180, 90, 255</td><td>40, 180, 90, 255</td></tr>
+          <tr><th scope="row">Green, half-transparent half, (36, 24)</th><td>40, 180, 90, 128</td><td>40, 180, 90, 128</td></tr>
+          <tr><th scope="row">Transparent corner, (0, 0)</th><td>0, 0, 0, 0</td><td>0, 0, 0, 0</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      The embedded PNG is 205 B and the download is 128 B: the entry pixels are decoded and written
+      again as a PNG, so the bytes are rewritten rather than copied, even though the pixels are
+      identical. Listing the same three entries in reverse order (48, 32, 16 px) produced the same
+      128 B PNG in the probe. Setting Width to 24 fits the green entry to 24 × 24 px (151 B in the
+      probe); the sampled pixels (6, 12) and (18, 12) keep 40, 180, 90, 255 and 40, 180, 90, 128.
+    </p>
+  </section>
+
+  <section class="ip-section" aria-labelledby="largest-entry">
+    <h2 id="largest-entry" tabindex="-1">The largest directory entry is decoded; the rest are discarded</h2>
+    <dl class="ip-rows">
+      <div>
+        <dt>Largest directory area wins</dt>
+        <dd>
+          An ICO file opens with a directory (ICONDIR) listing each entry's width and height in single
+          bytes, where 0 counts as 256. The converter multiplies the two directory numbers for every
+          entry and decodes only the entry with the largest area — in the worked example 48 × 48 beats
+          32 × 32 and 16 × 16. Where an entry sits in the list does not matter, apart from a tie.
+        </dd>
+      </div>
+      <div>
+        <dt>Equal areas: the first listed entry wins</dt>
+        <dd>
+          Icons often carry the same size twice at different color depths. When two entries tie on
+          area, the first listed one is decoded: in the probe, a green 48 px entry listed before an
+          orange 48 px entry produced green, and reversing that pair produced orange. There is no
+          entry picker here, so a tied second entry cannot be selected directly.
+        </dd>
+      </div>
+      <div>
+        <dt>One PNG out; smaller sizes need a second pass</dt>
+        <dd>
+          Only the chosen entry becomes a PNG — the smaller entries are not exported as extra files.
+          To end up with a 16 px version, convert first and then run{' '}
+          <a href={resizeHref}>Resize Image</a> on the downloaded PNG; a 48 px favicon entry enlarged
+          afterwards stays a 48 px picture stretched larger, with no detail added.
+        </dd>
+      </div>
+      <div>
+        <dt>Transparency is kept, and color is mapped to 8-bit sRGB</dt>
+        <dd>
+          PNG entries store their own alpha channel, and the PNG write removes nothing: the worked
+          example's transparent corner stays alpha 0 and its right half stays at alpha 128 — unlike{' '}
+          <a href={jpgHref}>ICO to JPG</a>, where JPG has no alpha channel and transparent areas are
+          flattened onto white. Pixels are normalized to 8-bit sRGB and embedded metadata is stripped
+          before the lossless PNG write.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="ip-section" aria-labelledby="bmp-entries">
+    <h2 id="bmp-entries" tabindex="-1">BMP-style entries decode too (32-bpp probed)</h2>
+    <p class="ip-lede">
+      Not every entry is a PNG. Older entries store a Windows bitmap (DIB): a 40-byte header whose
+      height is doubled, bottom-up BGRA color rows, then a 1-bit AND mask marking transparent pixels.
+      A PNG entry is recognized by the PNG signature at its offset and needs no AND mask.
+    </p>
+    <p>
+      A hand-built single-entry ICO with a 48 × 48 px 32-bpp DIB entry — magenta, an alpha-0 top-left
+      corner also marked in the AND mask, and an alpha-128 bottom-right corner — decoded to a
+      48 × 48 px PNG (127 B in the probe): (24, 24) is 220, 40, 200, 255, (47, 47) keeps alpha 128,
+      and (0, 0) keeps alpha 0. Listed beside a 16 px PNG entry, that DIB entry was the one decoded,
+      because its directory area was larger. Only that 32-bpp DIB construction was probed here;
+      paletted 1-, 4- and 8-bpp DIB entries were not probed, so this guide makes no claim for them.
+    </p>
+  </section>
+
+  <section class="ip-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
+    <p class="ip-lede">
+      A refused run produces no download. The limits and the exact refusal wording are listed below.
+    </p>
+    <details class="ip-technical">
+      <summary>Technical details, limits and failure messages <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="ip-rows ip-rows-failures">
+          <div>
+            <dt>File and dimension limits</dt>
+            <dd>
+              One ICO file up to 16 MB. The decoded entry must be up to 4,096 px on either side and
+              12.5 megapixels in total. Directory bytes describe at most 256 px per side (0 means
+              256), so the cap bites on the decoded size: a PNG entry whose image data is 4,097 px
+              wide was refused at the dimension check in the probe. The caps are checked before any
+              Width or Height resizing, so typing a smaller size cannot rescue an oversized entry.
+            </dd>
+          </div>
+          <div>
+            <dt>Output name</dt>
+            <dd>
+              The PNG takes your file name with its extension replaced by <code>.png</code> —{' '}
+              <code>icon.ico</code> becomes <code>icon.png</code>. Path separators and control
+              characters in the name are replaced with underscores, and a name left empty once its
+              extension is removed falls back to <code>image</code>.
+            </dd>
+          </div>
+          <div>
+            <dt>Directory size and entry size can disagree</dt>
+            <dd>
+              The directory chooses which entry is decoded, but the entry's own image data sets the
+              output size. In a probe where a 16 px PNG entry was listed in the directory as
+              48 × 48 px, the download was 16 × 16 px. Check the downloaded dimensions when a file's
+              directory does not match its entries.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
+            <dd>
+              The bytes are not a readable ICO — a damaged or truncated file whose directory runs past
+              the end of the file, a Windows cursor (<code>.cur</code>, header type 2 rather than icon
+              type 1), or another format renamed to <code>.ico</code>. The file identifier reads the
+              ICONDIR header inside the bytes, including the entry count. Re-export a genuine ICO and
+              check its contents.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
+            <dd>
+              The decoded entry is over 4,096 px on a side or over 12.5 megapixels in total. Make a
+              smaller copy of that entry's picture and convert the copy.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
+            <dd>
+              A Width or Height value was not a whole number from 1 to 4,096 px. Clear the field to
+              keep the decoded entry's side, or type a valid value and convert again.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
+            <dd>
+              The PNG encode failed on this device. Reducing Width or Height is the practical next step.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
+            <dd>
+              The conversion ran out of time on this device. A smaller decoded entry is the reliable
+              fix; retrying the same large file usually reaches the same stop.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .ip-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .ip-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ip-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ip-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .ip-section p { margin: 0; max-inline-size: 76ch; }
+  .ip-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .ip-section a:hover, .ip-section a:focus-visible { text-decoration-thickness: 2px; }
+  .ip-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .ip-lede { max-inline-size: 72ch; }
+
+  /* --- steps --- */
+  .ip-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: ip-step;
+  }
+  .ip-steps li {
+    counter-increment: ip-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .ip-steps li::before {
+    content: counter(ip-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .ip-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .ip-rows { display: grid; margin: 0; }
+  .ip-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ip-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ip-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ip-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .ip-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  /* --- technical details --- */
+  .ip-technical {
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+  }
+  .ip-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    list-style: none;
+    cursor: pointer;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .ip-technical summary::-webkit-details-marker { display: none; }
+  .ip-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .ip-technical[open] :global(svg) { transform: rotate(90deg); }
+  .ip-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ip-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .ip-technical > div { padding-block-end: 8px; }
+
+  /* --- worked example table --- */
+  .ip-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    max-inline-size: 100%;
+  }
+  .ip-section table {
+    inline-size: 100%;
+    min-inline-size: 34rem;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .ip-section th, .ip-section td {
+    padding: 10px 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+  }
+  .ip-section thead th {
+    background: var(--canvas-soft, #f7f7f7);
+    font-weight: 700;
+    color: var(--ink, #333);
+  }
+  .ip-section tbody th { inline-size: 34%; font-weight: 550; color: var(--deep-blue, #051c2c); }
+  .ip-section td { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .ip-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .ip-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ip-section * { transition: none; }
+  }
+</style>

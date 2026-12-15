@@ -1,0 +1,272 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const icoPngHref = localizedPath('/image-tools/ico-to-png/', locale);
+const sections = [
+  { id: 'convert-steps', label: 'Convert an ICO' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'entry-selection', label: 'Entry selection and palette' },
+  { id: 'limits-and-failures', label: 'Limits and failures' },
+];
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="ag-section" aria-labelledby="convert-steps">
+    <h2 id="convert-steps" tabindex="-1">Convert the largest ICO entry to GIF</h2>
+    <ol class="ag-steps">
+      <li>
+        <h3>Choose ICO</h3>
+        <p>Under <strong>Source image</strong>, select <strong>Choose ICO</strong> or drag one <code>.ico</code> file into the area above. One file holds several sizes; only one of them is exported — see the selection rule below.</p>
+      </li>
+      <li>
+        <h3>Leave the size blank, or set one side</h3>
+        <p><strong>Width (px)</strong> and <strong>Height (px)</strong> blank keep the picked entry at its own size. One side set scales the other proportionally; both set fit the picture inside them without changing its shape. There is no quality field for a GIF download.</p>
+      </li>
+      <li>
+        <h3>Convert ICO to GIF, then download</h3>
+        <p>Select <strong>Convert ICO to GIF</strong>, then use <strong>Download image</strong> for the <code>.gif</code> file. The name keeps the source base name — <code>sizes.ico</code> downloads as <code>sizes.gif</code>.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="ag-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: the 32 × 32 entry wins over the 16 × 16 entry</h2>
+    <p>
+      The measured test file is a 307-byte ICO whose directory lists two PNG entries: a 16 × 16 px all-red
+      image first (<code>220, 36, 34</code>), then a 32 × 32 px image that is mostly blue
+      (<code>32, 120, 208</code>) with a fully transparent 8 × 8 px corner and an alpha-128 patch
+      (<code>16, 200, 96</code>) in the opposite corner. The download is the second entry, not the first:
+      a 106-byte GIF89a at 32 × 32 px with one frame.
+    </p>
+    <dl class="ag-rows">
+      <div>
+        <dt>Chosen entry</dt>
+        <dd>The GIF is 32 × 32 px and blue — <code>32, 120, 208, 255</code>. No red from the 16 × 16 entry appears in it.</dd>
+      </div>
+      <div>
+        <dt>Transparent corner</dt>
+        <dd>Stays transparent: <code>0, 0, 0, 0</code>. It is not filled with white or black.</dd>
+      </div>
+      <div>
+        <dt>Half-transparent patch</dt>
+        <dd>Comes out as <code>16, 200, 96, 255</code>. The colour survives and the half alpha does not: a GIF pixel here is either transparent or opaque.</dd>
+      </div>
+      <div>
+        <dt>Entry order reversed</dt>
+        <dd>Listing the 32 × 32 entry first produces the same 106-byte GIF. Order does not decide the pick; pixel area does.</dd>
+      </div>
+      <div>
+        <dt>Width set to 16</dt>
+        <dd>With Height left blank, the same file downloads at 16 × 16 px (125 bytes in the measured probe).</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="ag-section" aria-labelledby="entry-selection">
+    <h2 id="entry-selection" tabindex="-1">Largest entry by pixel area first, then a 256-colour palette</h2>
+    <p>
+      An ICO header names every entry in its directory with a width and height byte (a byte of 0 means 256).
+      This tool multiplies those two bytes for each entry and decodes the one with the largest area — the
+      32 × 32 entry above beats 16 × 16 whatever order they are stored in. A tie goes to the first entry
+      attaining the largest area. The other sizes are not merged, averaged or exported alongside it: the
+      download is the single chosen entry. To pick a specific smaller size instead, rebuild the ICO with
+      only that size, or set Width and Height here to shrink the largest entry.
+    </p>
+    <p>
+      A GIF stores pixels as indices into a palette of up to 256 entries, so the chosen entry is reduced to
+      at most 256 colours. This tool gives you no palette-size, dither or quality control to trade against
+      it — Width and Height are the only settings — so for smooth gradients or soft alpha edges,
+      <a href={icoPngHref}>ICO to PNG</a> is the closer copy.
+    </p>
+    <p>
+      Transparency is binary. Fully transparent pixels stay transparent, and a partly transparent pixel is
+      treated as opaque or transparent by the encoder, as the alpha-128 patch above shows. Feathered shadows
+      and anti-aliased edges therefore harden instead of fading. While the entry is decoded its recorded
+      orientation is applied, an ICC profile is mapped to 8-bit sRGB (otherwise the sRGB space is set),
+      depth becomes 8 bits, and embedded metadata is stripped.
+    </p>
+  </section>
+
+  <section class="ag-section" aria-labelledby="limits-and-failures">
+    <h2 id="limits-and-failures" tabindex="-1">Limits, entry rules and refusal messages</h2>
+    <p>
+      One ICO file up to 16 MB. The entry picked for export can be up to 4,096 px on either side and
+      12.5 megapixels; those caps are checked on the chosen entry before any resizing, so setting a smaller
+      Width cannot rescue a chosen entry that is already over them.
+    </p>
+    <details class="ag-technical">
+      <summary>Limits, output name and every refusal message <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="ag-rows ag-rows-failures">
+          <div>
+            <dt>Input file and caps</dt>
+            <dd>
+              One <code>.ico</code> up to 16 MB, identified by its <code>00 00 01 00</code> header and a
+              non-zero entry count. The largest directory entry (width × height, with a 0 byte read as 256)
+              is the one decoded, and it can be up to 4,096 px per side and 12.5 megapixels. Width and Height
+              accept whole numbers from 1 to 4,096 px and fit the picture inside the box without changing its
+              shape. A single-entry ICO simply exports that entry.
+            </dd>
+          </div>
+          <div>
+            <dt>Output</dt>
+            <dd>
+              A single-frame GIF named after the source (<code>sizes.ico</code> → <code>sizes.gif</code>),
+              verified as GIF data before download. With both size fields blank it keeps the chosen entry's
+              width and height; metadata stripped at decode time does not carry into the GIF.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Choose a still PNG, AVIF or HEIC image. Image sequences in these formats are unsupported.&rdquo;</dt>
+            <dd>Despite the <code>.ico</code> name, the bytes sniff as an animated sequence — an animated PNG chunk or an <code>avis</code>, <code>hevc</code>, <code>hevx</code> or <code>msf1</code> brand — and the file is rejected before any ICO decoding. Supply a genuine still ICO instead.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
+            <dd>The bytes are not a readable ICO — commonly a damaged download, a cursor file (<code>.cur</code> type 2 rather than ICO type 1), or a PNG, JPG or WebP renamed to <code>.ico</code>. Re-export a genuine ICO and check the contents, not just the extension.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
+            <dd>The chosen entry is over 4,096 px on a side or over 12.5 megapixels. Make a smaller ICO whose largest entry fits, and retry; the size fields here are applied after this check.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
+            <dd>A Width or Height value was not a whole number between 1 and 4,096. Clear the field to keep the entry's own side, or type a valid size and convert again.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
+            <dd>The GIF encode failed on this device. Reducing Width or Height is the practical next step; <a href={icoPngHref}>ICO to PNG</a> avoids the palette encode entirely.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
+            <dd>Conversion ran out of time on this device. A smaller ICO is the reliable fix; retrying the same large file usually reaches the same stop.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
+            <dd>The decoding worker itself failed to start on this device. Reload the page and convert again; a file that stops here never reached the file checks above.</dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .ag-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .ag-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ag-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ag-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .ag-section p { margin: 0; max-inline-size: 74ch; overflow-wrap: break-word; }
+  .ag-section a {
+    color: var(--primary-pressed, #1c44dc);
+    text-underline-offset: 3px;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+  }
+  .ag-section a:hover, .ag-section a:focus-visible { text-decoration-thickness: 2px; }
+  .ag-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- steps --- */
+  .ag-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: ag-step;
+  }
+  .ag-steps li {
+    counter-increment: ag-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .ag-steps li::before {
+    content: counter(ag-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-variant-numeric: tabular-nums;
+  }
+  .ag-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .ag-rows { display: grid; margin: 0; }
+  .ag-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ag-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ag-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ag-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .ag-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
+
+  /* --- technical details --- */
+  .ag-technical { border-block: 1px solid var(--line, #e6e6e6); }
+  .ag-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+  .ag-technical summary::-webkit-details-marker { display: none; }
+  .ag-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .ag-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .ag-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .ag-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .ag-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .ag-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ag-section * { transition: none; }
+  }
+</style>

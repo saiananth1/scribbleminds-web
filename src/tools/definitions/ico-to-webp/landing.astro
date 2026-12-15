@@ -1,0 +1,307 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const icoPngHref = localizedPath('/image-tools/ico-to-png/', locale);
+const resizeHref = localizedPath('/image-tools/resize-image/', locale);
+const sections = [
+  { id: 'convert-steps', label: 'Convert an ICO to WebP' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'entry-and-quality', label: 'Entry selection and WebP quality' },
+  { id: 'limits-and-failures', label: 'Limits and failures' },
+];
+
+// Worked-example numbers verified with .scratch/ico-to-webp-probe/probe.mjs, which mirrors
+// src/tools/image/image-codecs.ts: identify requires reserved 0, type 1 and a count above 0;
+// largestIcoEntry compares each ICONDIRENTRY width x height byte (0 counts as 256), keeps the
+// largest area and the first entry on a tie, and readImages decodes that frameIndex with
+// frameCount 1, autoOrient, ICC to sRGB, strip, depth 8. WebP prepareOutput then sets
+// quality = typed value ?? 100, the lossless define only when quality is undefined, method 3.
+// Fixture: a hand-built 344-byte ICO whose first entry is a 108-byte 16 x 16 px PNG and whose
+// second entry is a 198-byte 64 x 32 px PNG of four 16 px bands. Test asset only, never served
+// here. Probe limits: PNG entries only (no BMP/DIB entry was measured); the reversed-order and
+// single-entry variants produced byte-identical WebP output in the probe.
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="iw-section" aria-labelledby="convert-steps">
+    <h2 id="convert-steps" tabindex="-1">Convert an ICO to WebP</h2>
+    <ol class="iw-steps">
+      <li>
+        <h3>Choose ICO</h3>
+        <p>Under <strong>Source image</strong>, select <strong>Choose ICO</strong> or drag one <code>.ico</code> file into the area above. There is no size picker for what is inside the file — the largest entry is the one decoded, as explained below.</p>
+      </li>
+      <li>
+        <h3>Leave the size blank, or set one side</h3>
+        <p><strong>Width (px)</strong> and <strong>Height (px)</strong> blank keep the decoded entry&rsquo;s size. One side set scales the other proportionally; both set fit the picture inside them without changing its shape.</p>
+      </li>
+      <li>
+        <h3>Leave WebP quality blank for lossless, or type 1&ndash;100</h3>
+        <p>Clearing <strong>WebP quality</strong> gives the lossless encode described below. Typing any value from 1 to 100 switches that encode to lossy WebP at that quality — including 100.</p>
+      </li>
+      <li>
+        <h3>Convert ICO to WebP, then download</h3>
+        <p>Select <strong>Convert ICO to WebP</strong>, then use <strong>Download image</strong> for the <code>.webp</code> file. The name keeps the source base name — <code>icon.ico</code> downloads as <code>icon.webp</code>.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="iw-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: the second, larger entry is the one decoded</h2>
+    <p>
+      The measured test file is a 344-byte ICO with two PNG entries. The first entry is a
+      16 × 16 px, 108-byte PNG of one solid teal colour <code>20, 180, 170, 255</code>. The
+      second entry is a 64 × 32 px, 198-byte PNG of four 16 px vertical bands: opaque magenta
+      <code>200, 30, 160, 255</code>, opaque blue <code>30, 150, 220, 255</code>, half-transparent
+      amber <code>240, 180, 30, 128</code> and fully transparent <code>0, 0, 0, 0</code>. With
+      size and quality blank, the download is a 78-byte WebP (RIFF/WEBP with a <code>VP8L</code>
+      lossless chunk) at 64 × 32 px — the second entry&rsquo;s dimensions, not the first
+      entry&rsquo;s 16 × 16 px — and every decoded pixel matches the decoded large PNG entry
+      exactly, maximum difference 0 across all four channels. No teal pixel from the small
+      entry appears in it.
+    </p>
+    <dl class="iw-rows">
+      <div>
+        <dt>Directory entries at full size</dt>
+        <dd>Entry 0 is 16 × 16 px (area 256) with its PNG at offset 38; entry 1 is 64 × 32 px (area 2,048) with its PNG at offset 146. Entry 1 wins on area, so the WebP centres are magenta <code>200, 30, 160, 255</code>, blue <code>30, 150, 220, 255</code>, amber <code>240, 180, 30, 128</code> and transparent <code>0, 0, 0, 0</code> at (8, 16), (24, 16), (40, 16) and (56, 16), band edges included.</dd>
+      </div>
+      <div>
+        <dt>Order reversed, and single-entry file</dt>
+        <dd>Rebuilding the same ICO with the 64 × 32 px entry first and the 16 × 16 px entry second still downloaded the same 78-byte VP8L WebP, and an ICO holding only the large entry downloaded that identical file too. Position in the directory does not decide the winner; area does.</dd>
+      </div>
+      <div>
+        <dt>Width set to 32, quality still blank</dt>
+        <dd>The same file downloads at 32 × 16 px (120 bytes in the measured probe). The magenta, blue and half-transparent amber centres keep their values, and the transparent centre keeps alpha 0.</dd>
+      </div>
+      <div>
+        <dt>Quality set to 75 instead</dt>
+        <dd>A lossy WebP (184 bytes, <code>VP8X</code> chunk) at the same 64 × 32 px. Alpha values were unchanged in this run, the sampled interior centres moved by at most 3 units in a channel, and pixels on the sharp band edges shifted by up to 64 units in one channel.</dd>
+      </div>
+    </dl>
+    <p>
+      Byte counts are for this flat-band picture in the measured probe, not a promise for a
+      different icon: a photographic entry, or one already compressed lossily inside the ICO,
+      lands at a different size. Lossless here means lossless against the pixels after the
+      chosen entry is decoded and mapped as described below.
+    </p>
+  </section>
+
+  <section class="iw-section" aria-labelledby="entry-and-quality">
+    <h2 id="entry-and-quality" tabindex="-1">Largest directory entry wins; blank quality is lossless, a typed quality is lossy</h2>
+    <p>
+      Entry selection reads only the width and height byte of each directory entry. A byte of
+      0 counts as 256 px, each entry&rsquo;s area is width × height, and the entry with the
+      largest area is decoded — payload size and directory position do not enter the
+      comparison. When two entries have the same area, the first one listed wins: in the
+      measured tie probe, two 32 × 32 px entries of different solid colours decoded as the
+      first entry&rsquo;s colour. Only that one decoded entry becomes the single-frame WebP;
+      the other entries in the ICO are not exported by this tool, and there is no control to
+      pick a smaller entry instead.
+    </p>
+    <p>
+      The WebP encode is chosen by whether the quality field has a value, not by which number
+      you type. Blank sets quality 100 with the WebP lossless setting on and method 3. Entering
+      1–100 sets that quality with lossless off and method 3 — so a typed 100 is still the lossy
+      encoder, just at its highest setting. Transparency is kept either way: the half-transparent
+      band stays at alpha 128 and the fully transparent band at alpha 0 in the lossless example
+      and in the measured quality-75 run, with nothing filled behind the picture. Where exact
+      pixels in a PNG container matter more than WebP, <a href={icoPngHref}>ICO to PNG</a> is
+      the closer sibling.
+    </p>
+    <p>
+      Colour is normalised while the chosen entry is decoded: recorded orientation is applied
+      to the pixels, an ICC profile is mapped to 8-bit sRGB (otherwise the sRGB space is set),
+      depth becomes 8 bits, and embedded metadata is stripped. That mapping happens before
+      either the lossless or the lossy WebP encode runs.
+    </p>
+  </section>
+
+  <section class="iw-section" aria-labelledby="limits-and-failures">
+    <h2 id="limits-and-failures" tabindex="-1">Limits, output name and refusal messages</h2>
+    <p>
+      One ICO up to 16 MB whose largest entry is up to 4,096 px on either side and 12.5
+      megapixels. The measured example above uses PNG entries; its pixel and byte counts prove
+      selection between those entries, not the appearance of a BMP-entry icon.
+    </p>
+    <details class="iw-technical">
+      <summary>Limits, output name and every refusal message <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="iw-rows iw-rows-failures">
+          <div>
+            <dt>Input file and caps</dt>
+            <dd>
+              One <code>.ico</code> up to 16 MB. The header has to mark an icon — reserved
+              value 0, type 1, and an entry count above 0 — and the chosen entry has to be
+              readable. The decoded largest entry can be up to 4,096 px per side and 12.5
+              megapixels; those caps are checked before any resizing, so setting a smaller
+              Width cannot rescue an icon whose largest entry is already over them. Width and
+              Height accept whole numbers from 1 to 4,096 px and fit the picture inside the box
+              without changing its shape. WebP quality accepts a whole number from 1 to 100;
+              clear it to return to the blank-field lossless encode. For an exact output size
+              first, use <a href={resizeHref}>Resize Image</a> on a copy.
+            </dd>
+          </div>
+          <div>
+            <dt>Output</dt>
+            <dd>
+              A single-frame WebP named after the source (<code>icon.ico</code> → <code>icon.webp</code>),
+              verified as WebP data before download. Path separators and control characters in
+              the name are replaced with underscores, and a name left empty once its extension is
+              removed falls back to <code>image</code>. With both size fields blank it keeps the
+              decoded entry&rsquo;s width and height; the remaining entries and any metadata
+              stripped at decode time do not carry into the WebP.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
+            <dd>The bytes do not identify as an ICO (for example a PNG, cursor file or text renamed to <code>.ico</code>, or an icon header with a count of 0), or the chosen entry cannot be decoded. Re-export a genuine ICO and check the contents, not just the extension.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Choose a still PNG, AVIF or HEIC image. Image sequences in these formats are unsupported.&rdquo;</dt>
+            <dd>The bytes identify as an animated PNG, AVIF or HEIC sequence rather than an ICO, and the file is rejected before any icon entry is read. Supply the icon file itself; this tool does not pick a frame from a sequence.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
+            <dd>The decoded largest entry is over 4,096 px on a side or over 12.5 megapixels. Make a smaller icon whose largest entry fits, and retry; the size fields here are applied after this check.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
+            <dd>A Width, Height or WebP quality value was not a whole number in range (1–4,096 px, or 1–100 for quality). Clear the field to keep the decoded entry&rsquo;s side — clearing quality returns you to the lossless encode — or type a valid value and convert again.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
+            <dd>The WebP encode failed on this device. Reducing Width or Height is the practical next step; clearing a typed quality also changes the encode from lossy to lossless.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
+            <dd>Conversion ran out of time on this device. A smaller icon is the reliable fix; retrying the same large file usually reaches the same stop.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
+            <dd>The decoding worker itself failed to start on this device. Reload the page and convert again; an icon that stops here never reached the file checks above.</dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .iw-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .iw-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .iw-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .iw-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .iw-section p { margin: 0; max-inline-size: 74ch; overflow-wrap: break-word; }
+  .iw-section a {
+    color: var(--primary-pressed, #1c44dc);
+    text-underline-offset: 3px;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+  }
+  .iw-section a:hover, .iw-section a:focus-visible { text-decoration-thickness: 2px; }
+  .iw-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- steps --- */
+  .iw-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: iw-step;
+  }
+  .iw-steps li {
+    counter-increment: iw-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .iw-steps li::before {
+    content: counter(iw-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-variant-numeric: tabular-nums;
+  }
+  .iw-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .iw-rows { display: grid; margin: 0; }
+  .iw-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .iw-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .iw-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .iw-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .iw-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
+
+  /* --- technical details --- */
+  .iw-technical { border-block: 1px solid var(--line, #e6e6e6); }
+  .iw-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+  .iw-technical summary::-webkit-details-marker { display: none; }
+  .iw-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .iw-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .iw-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .iw-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .iw-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .iw-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .iw-section * { transition: none; }
+  }
+</style>

@@ -1,0 +1,406 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const resizeHref = localizedPath('/image-tools/resize-image/', locale);
+
+const sections = [
+  { id: 'convert-steps', label: 'Convert ICO to AVIF' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'entry-selection', label: 'Entry selection and alpha' },
+  { id: 'if-it-fails', label: 'If conversion stops' },
+] as const;
+
+// Worked-example numbers verified with .scratch/ico-to-avif-probe/probe.mjs, which mirrors
+// src/tools/image/image-codecs.ts (identify ICONDIR check, largestIcoEntry directory scan,
+// readImages with the ICO format pinned to frameCount 1 / frameIndex = largest entry, ping +
+// read, autoOrient, ICC->sRGB branch, strip, depth 8, resizeConversion, prepareOutput
+// quality ?? 85, AVIF write + brand verify) using the repo Magick WASM x86 build. Fixtures:
+// tests/fixtures/examples/ico-to-avif/multi.ico (three PNG entries) and single.ico (one PNG
+// entry), hand-built with an ICONDIR header and 16-byte entries; test assets, never served here.
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="ia-section" aria-labelledby="convert-steps">
+    <h2 id="convert-steps" tabindex="-1">Convert an ICO to AVIF</h2>
+    <ol class="ia-steps">
+      <li>
+        <h3>Choose ICO</h3>
+        <p>
+          Under <strong>Source image</strong>, select <strong>Choose ICO</strong> or drag one{' '}
+          <code>.ico</code> file into the area above. One ICO file is converted per run, and it produces
+          one AVIF: the largest entry stored inside the icon. There is no entry picker, so a smaller
+          size bundled in the same file is not exported by this tool.
+        </p>
+      </li>
+      <li>
+        <h3>Leave the size blank, or set one side</h3>
+        <p>
+          Leave <strong>Width (px)</strong> and <strong>Height (px)</strong> empty to keep the size of that
+          largest entry. Set one side to scale it proportionally, or set both to fit it inside that box
+          without changing its shape. <strong>AVIF quality</strong> takes a whole number from 1 to 100;
+          left blank it uses the coded default of 85. There is no speed field and no lossless toggle
+          for AVIF here.
+        </p>
+      </li>
+      <li>
+        <h3>Convert ICO to AVIF, then download</h3>
+        <p>
+          Select <strong>Convert ICO to AVIF</strong> and download the AVIF, named from your file with the
+          extension changed — <code>photo.ico</code> becomes <code>photo.avif</code>. The AVIF encode is
+          lossy, so check edges and flat colour at full size before you rely on the copy.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="ia-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: the 48 × 48 px middle entry wins</h2>
+    <p class="ia-lede">
+      The check file is a hand-built 517 B ICO: an ICONDIR header (reserved 0, type 1, count 3) followed
+      by three 16-byte directory entries, each pointing at an embedded PNG. The largest entry is stored
+      in the middle — not first, not last:
+    </p>
+    <div class="ia-table-wrap" role="region" aria-label="Worked example ICO entries" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">Entry in file order</th><th scope="col">Directory size</th><th scope="col">Embedded PNG (209 B is the largest)</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">1st entry</th><td>16 × 16 px, 107 B</td><td>Solid <code>220, 36, 34</code>, opaque</td></tr>
+          <tr><th scope="row">2nd entry</th><td>48 × 48 px, 209 B</td><td>Green quadrants, alpha 255 / 128 / 0 / 255 (see below)</td></tr>
+          <tr><th scope="row">3rd entry</th><td>32 × 32 px, 147 B</td><td>Solid <code>34, 84, 220</code>, opaque</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      The code scans those directory bytes and picks the entry with the largest width × height area —
+      here entry 2, at 48 × 48 px — then reads only that entry (<code>frameCount</code> 1 with{' '}
+      <code>frameIndex</code> set to the winning position). With the size and quality fields blank, the
+      probe download is a 488 B AVIF (brand <code>avif</code>) at 48 × 48 px. Rebuilding the same file with
+      the entries in reverse order (32, 48, 16) produced the same 48 × 48 px winner and the same pixels,
+      so file position alone does not choose the entry. The pixels are not identical to the embedded PNG —
+      the lossy encode moves them by a small, measurable amount:
+    </p>
+    <div class="ia-table-wrap" role="region" aria-label="Worked example ICO to AVIF pixels" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">Sample in the 48 × 48 entry</th><th scope="col">PNG pixel (RGBA)</th><th scope="col">AVIF at default quality 85 (RGBA)</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Opaque green quadrant, (12, 12)</th><td>36, 180, 90, 255</td><td>36, 181, 90, 255</td></tr>
+          <tr><th scope="row">Half-transparent green, (36, 12)</th><td>36, 180, 90, 128</td><td>36, 181, 90, 128</td></tr>
+          <tr><th scope="row">Transparent green, (12, 36)</th><td>36, 180, 90, 0</td><td>36, 180, 90, 0</td></tr>
+          <tr><th scope="row">Opaque yellow quadrant, (36, 36)</th><td>240, 200, 40, 255</td><td>240, 200, 40, 255</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Across the whole 48 × 48 entry at quality 85 the largest channel change was 1 (mean absolute change
+      0.250 per channel), and alpha matched everywhere (largest alpha change 0) — small on this flat
+      picture, but not zero. Setting Width to 24 instead fit the same entry to 24 × 24 px (569 B in the
+      probe). The quality field is the only AVIF setting the code passes through: it assigns{' '}
+      <code>image.quality = quality ?? 85</code>, with no speed setting and no lossless mode. Quality 100
+      is therefore not a lossless switch here — on this picture it still differed from the PNG by up to 1
+      per channel, and quality 50 reached the same maximum of 1. Byte counts for this tiny flat picture
+      barely separated the settings (488 B at 85, 473 B at 100, 489 B at 50 in the probe), so do not judge
+      the quality setting by file size alone.
+    </p>
+  </section>
+
+  <section class="ia-section" aria-labelledby="entry-selection">
+    <h2 id="entry-selection" tabindex="-1">Which entry is decoded, and what happens to alpha</h2>
+    <dl class="ia-rows">
+      <div>
+        <dt>Acceptance is two-stage: ICONDIR signature, then ICO decode</dt>
+        <dd>
+          The file identifier first requires the ICONDIR opening bytes — reserved field 0, type 1 (ICO,
+          not the cursor type 2), a count above 0 — in a file of at least 12 bytes. The decoder is then
+          pinned to the ICO format and must ping and read the selected entry. Bytes that fail the
+          signature check — a renamed JPG or PNG, plain text, a CUR file whose type byte is 2, or a header
+          with a non-zero reserved field or a zero count — are refused as unreadable, and so is an ICO
+          whose selected entry the decoder cannot read. This tool's input note lists the largest embedded
+          image of a Windows icon; the worked fixtures embed PNG entries, and DIB entries were not part
+          of the probe.
+        </dd>
+      </div>
+      <div>
+        <dt>The largest directory size wins; equal sizes keep the first entry</dt>
+        <dd>
+          Before decoding, the code reads each entry's width and height bytes from the directory (a byte
+          value of 0 stands for 256 px, as the ICO format defines it) and keeps the index with the largest
+          area. The comparison is strict, so the first entry wins a tie: in a separate probe pair with two
+          equal 32 × 32 px entries, whichever colour was stored first was the one decoded. A diagnostic
+          read without the pinned frame settings exposed all three entries of the worked file in file
+          order (16, 48, 32); with the code's settings the collection holds exactly one image — the
+          48 × 48 px entry. Because the choice is made from the directory bytes, it is settled before the
+          entry's pixels are read, and if the selected entry is the one that fails, no smaller entry is
+          substituted.
+        </dd>
+      </div>
+      <div>
+        <dt>Dimensions do not rotate; colour is mapped to 8-bit sRGB and metadata stripped</dt>
+        <dd>
+          The shared decode steps call <code>autoOrient()</code> on the decoded entry, but the ICO header
+          and PNG entries in the probes carry no orientation for that call to act on — the 48 × 48 px
+          entry stayed 48 × 48 px. If the decoded image carries an ICC profile it is transformed to sRGB;
+          otherwise a non-sRGB colour space is set to sRGB. The page geometry is reset, embedded metadata
+          is stripped, and depth is set to 8 bits before the AVIF write. The probe entries carried no ICC
+          profile and were already treated as sRGB.
+        </dd>
+      </div>
+      <div>
+        <dt>Alpha in the selected PNG entry survives at full size</dt>
+        <dd>
+          The 48 × 48 entry held alpha 255, 128 and 0 in its green quadrants, and the resulting AVIF
+          kept them: at the quadrant centres alpha read back exactly 255, 128 and 0, with RGB within 1
+          per channel of the PNG — including the fully transparent quadrant, whose RGB also survived at
+          full size in the probe. Do not rely on colour hidden under full transparency after resizing,
+          though: in the Width 24 resize probe that quadrant's centre read <code>0, 0, 0, 0</code>. The
+          separate single-entry fixture (one 24 × 24 px RGBA PNG, every alpha byte 255) also decoded with
+          an alpha channel present, even though nothing in it is transparent.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="ia-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
+    <p class="ia-lede">
+      A refused run produces no download. The limits and the exact refusal wording are listed below.
+    </p>
+    <details class="ia-technical">
+      <summary>Technical details, limits and failure messages <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="ia-rows ia-rows-failures">
+          <div>
+            <dt>File and dimension limits</dt>
+            <dd>
+              One ICO file up to 16 MB. The caps — up to 4,096 px on either side and 12.5 megapixels in
+              total — are checked on the selected (largest) entry when it is pinged and read, before any
+              Width or Height resizing, so typing a smaller size here cannot rescue an icon whose largest
+              entry is already over them — shrink a copy first with{' '}
+              <a href={resizeHref}>Resize Image</a>. Width and Height accept whole numbers from 1 to
+              4,096 px and fit the entry inside the box without changing its shape; AVIF quality accepts a
+              whole number from 1 to 100, blank for the default of 85.
+            </dd>
+          </div>
+          <div>
+            <dt>Output name</dt>
+            <dd>
+              The AVIF takes your file name with its extension replaced by <code>.avif</code> —{' '}
+              <code>photo.ico</code> becomes <code>photo.avif</code>. Path separators and control
+              characters in the name are replaced with underscores, and a name left empty once its
+              extension is removed falls back to <code>image</code>.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
+            <dd>
+              The bytes are not a readable ICO for this tool: no valid ICONDIR signature (for example a
+              JPG, PNG or plain text renamed to <code>.ico</code>, a CUR file with type 2, a non-zero
+              reserved field, a zero entry count, or a file under 12 bytes), or an ICO whose selected
+              largest entry the decoder cannot ping or read. Re-export a genuine ICO and check the
+              contents, not just the extension.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
+            <dd>
+              The selected largest entry is over 4,096 px on a side or over 12.5 megapixels in total.
+              Make a smaller copy of that entry and convert that copy; the size fields here are applied
+              after this check, and smaller bundled entries are not substituted automatically.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
+            <dd>
+              A Width or Height value was not a whole number from 1 to 4,096 px, or the AVIF quality value
+              was not a whole number from 1 to 100. Clear the field to keep the entry's original side, or
+              type a valid value and convert again.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
+            <dd>
+              The AVIF encode or its brand verification failed. Reducing Width or Height is the practical
+              next step; a different output format avoids the AVIF encode entirely.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
+            <dd>
+              The conversion ran out of time. A smaller image is the reliable fix; retrying the same large
+              file usually reaches the same stop.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
+            <dd>
+              The decoding worker itself failed to start. Reload the page and convert again; an ICO that
+              stops here never reached the file checks above.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .ia-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .ia-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ia-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ia-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .ia-section p { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
+  .ia-section a {
+    color: var(--primary-pressed, #1c44dc);
+    text-underline-offset: 3px;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+  }
+  .ia-section a:hover, .ia-section a:focus-visible { text-decoration-thickness: 2px; }
+  .ia-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .ia-lede { max-inline-size: 72ch; }
+
+  /* --- steps --- */
+  .ia-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: ia-step;
+  }
+  .ia-steps li {
+    counter-increment: ia-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .ia-steps li::before {
+    content: counter(ia-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .ia-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .ia-rows { display: grid; margin: 0; }
+  .ia-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ia-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ia-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ia-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .ia-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
+
+  /* --- technical details --- */
+  .ia-technical {
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+  }
+  .ia-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    list-style: none;
+    cursor: pointer;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .ia-technical summary::-webkit-details-marker { display: none; }
+  .ia-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .ia-technical[open] :global(svg) { transform: rotate(90deg); }
+  .ia-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ia-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .ia-technical > div { padding-block-end: 8px; }
+
+  /* --- worked example table --- */
+  .ia-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    max-inline-size: 100%;
+  }
+  .ia-section table {
+    inline-size: 100%;
+    min-inline-size: 34rem;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .ia-section th, .ia-section td {
+    padding: 10px 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+  }
+  .ia-section thead th {
+    background: var(--canvas-soft, #f7f7f7);
+    font-weight: 700;
+    color: var(--ink, #333);
+  }
+  .ia-section tbody th { inline-size: 34%; font-weight: 550; color: var(--deep-blue, #051c2c); }
+  .ia-section td { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .ia-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .ia-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ia-section * { transition: none; }
+  }
+</style>
