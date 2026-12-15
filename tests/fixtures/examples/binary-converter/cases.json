@@ -1,0 +1,263 @@
+{
+  "encode": [
+    {
+      "name": "empty",
+      "input": "",
+      "expected": ""
+    },
+    {
+      "name": "A",
+      "input": "A",
+      "expected": "01000001"
+    },
+    {
+      "name": "Hi",
+      "input": "Hi",
+      "expected": "01001000 01101001"
+    },
+    {
+      "name": "Hi!",
+      "input": "Hi!",
+      "expected": "01001000 01101001 00100001"
+    },
+    {
+      "name": "Hello",
+      "input": "Hello",
+      "expected": "01001000 01100101 01101100 01101100 01101111"
+    },
+    {
+      "name": "single space",
+      "input": " ",
+      "expected": "00100000"
+    },
+    {
+      "name": "A space B",
+      "input": "A B",
+      "expected": "01000001 00100000 01000010"
+    },
+    {
+      "name": "digit 0",
+      "input": "0",
+      "expected": "00110000"
+    },
+    {
+      "name": "lowercase a",
+      "input": "a",
+      "expected": "01100001"
+    },
+    {
+      "name": "tab",
+      "input": "\t",
+      "expected": "00001001"
+    },
+    {
+      "name": "line break inside",
+      "input": "a\nb",
+      "expected": "01100001 00001010 01100010"
+    },
+    {
+      "name": "e-acute U+00E9",
+      "input": "é",
+      "expected": "11000011 10101001"
+    },
+    {
+      "name": "cafe with e-acute",
+      "input": "café",
+      "expected": "01100011 01100001 01100110 11000011 10101001"
+    },
+    {
+      "name": "euro sign",
+      "input": "€",
+      "expected": "11100010 10000010 10101100"
+    },
+    {
+      "name": "grinning face U+1F600",
+      "input": "😀",
+      "expected": "11110000 10011111 10011000 10000000"
+    },
+    {
+      "name": "e + combining acute U+0301",
+      "input": "é",
+      "expected": "01100101 11001100 10000001"
+    }
+  ],
+  "decode": [
+    {
+      "name": "empty",
+      "input": "",
+      "expected": ""
+    },
+    {
+      "name": "spaces only",
+      "input": "   ",
+      "expected": ""
+    },
+    {
+      "name": "A 8-bit",
+      "input": "01000001",
+      "expected": "A"
+    },
+    {
+      "name": "A 7-bit 1000001",
+      "input": "1000001",
+      "expected": "A"
+    },
+    {
+      "name": "Hi space-separated",
+      "input": "01001000 01101001",
+      "expected": "Hi"
+    },
+    {
+      "name": "Hi! space-separated",
+      "input": "01001000 01101001 00100001",
+      "expected": "Hi!"
+    },
+    {
+      "name": "Hi double space",
+      "input": "01001000  01101001",
+      "expected": "Hi"
+    },
+    {
+      "name": "Hi newline separated",
+      "input": "01001000\n01101001",
+      "expected": "Hi"
+    },
+    {
+      "name": "Hi tab separated",
+      "input": "01001000\t01101001",
+      "expected": "Hi"
+    },
+    {
+      "name": "padded Hi",
+      "input": " 01001000 01101001 ",
+      "expected": "Hi"
+    },
+    {
+      "name": "A space B",
+      "input": "01000001 00100000 01000010",
+      "expected": "A B"
+    },
+    {
+      "name": "single space code",
+      "input": "00100000",
+      "expected": " "
+    },
+    {
+      "name": "digit 0 code",
+      "input": "00110000",
+      "expected": "0"
+    },
+    {
+      "name": "lowercase a code",
+      "input": "01100001",
+      "expected": "a"
+    },
+    {
+      "name": "tab code then A",
+      "input": "00001001 01000001",
+      "expected": "\tA"
+    },
+    {
+      "name": "line feed code inside",
+      "input": "01100001 00001010 01100010",
+      "expected": "a\nb"
+    },
+    {
+      "name": "single bit 1",
+      "input": "1",
+      "expected": "\u0001"
+    },
+    {
+      "name": "single bit 0",
+      "input": "0",
+      "expected": "\u0000"
+    },
+    {
+      "name": "short group 101",
+      "input": "101",
+      "expected": "\u0005"
+    },
+    {
+      "name": "e-acute UTF-8 pair",
+      "input": "11000011 10101001",
+      "expected": "é"
+    },
+    {
+      "name": "cafe UTF-8",
+      "input": "01100011 01100001 01100110 11000011 10101001",
+      "expected": "café"
+    },
+    {
+      "name": "euro UTF-8 triple",
+      "input": "11100010 10000010 10101100",
+      "expected": "€"
+    },
+    {
+      "name": "emoji UTF-8 quadruple",
+      "input": "11110000 10011111 10011000 10000000",
+      "expected": "😀"
+    },
+    {
+      "name": "lone byte 11111111",
+      "input": "11111111",
+      "expected": "�"
+    },
+    {
+      "name": "lone lead byte 11000011",
+      "input": "11000011",
+      "expected": "�"
+    },
+    {
+      "name": "lone continuation 10000001",
+      "input": "10000001",
+      "expected": "�"
+    },
+    {
+      "name": "single byte 11101001 (233 alone)",
+      "input": "11101001",
+      "expected": "�"
+    }
+  ],
+  "refusals": [
+    {
+      "name": "digit 2 in group",
+      "input": "01000012",
+      "error": "Invalid binary byte: \"01000012\""
+    },
+    {
+      "name": "single digit 2",
+      "input": "2",
+      "error": "Invalid binary byte: \"2\""
+    },
+    {
+      "name": "nine-bit group",
+      "input": "010000010",
+      "error": "Invalid binary byte: \"010000010\""
+    },
+    {
+      "name": "unseparated 16-bit run",
+      "input": "0100100001101001",
+      "error": "Invalid binary byte: \"0100100001101001\""
+    },
+    {
+      "name": "comma-joined groups",
+      "input": "01001000,01101001",
+      "error": "Invalid binary byte: \"01001000,01101001\""
+    },
+    {
+      "name": "letters",
+      "input": "abc",
+      "error": "Invalid binary byte: \"abc\""
+    },
+    {
+      "name": "plain Hi pasted to decode",
+      "input": "Hi",
+      "error": "Invalid binary byte: \"Hi\""
+    },
+    {
+      "name": "valid then bad digit",
+      "input": "01001000 01101002",
+      "error": "Invalid binary byte: \"01101002\""
+    }
+  ]
+}

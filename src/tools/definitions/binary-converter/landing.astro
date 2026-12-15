@@ -1,0 +1,366 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'convert-text-and-binary', label: 'Convert text and binary' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'how-groups-work', label: 'How groups work' },
+  { id: 'limits-and-edge-cases', label: 'Limits and edge cases' },
+] as const;
+
+// Exact inputs and outputs from the processor in src/tools/suite/dev-suite.ts
+// (binary-converter branch: encode writes each UTF-8 byte as an 8-bit,
+// zero-padded group joined by single spaces; decode splits on whitespace
+// runs and accepts only groups matching /^[01]{1,8}$/), verified with
+// .scratch/binary-converter-probe/probe.mjs.
+const workedCases = [
+  { title: 'Encode — A (byte 65, padded to 8 bits)', before: 'A', after: '01000001' },
+  { title: 'Encode — Hi', before: 'Hi', after: '01001000 01101001' },
+  { title: 'Encode — A B (the space is its own group)', before: 'A B', after: '01000001 00100000 01000010' },
+  { title: 'Decode — two spaced groups', before: '01001000 01101001', after: 'Hi' },
+  { title: 'Decode — é is a pair of UTF-8 groups', before: '11000011 10101001', after: 'é' },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="bc-section" aria-labelledby="convert-text-and-binary">
+    <h2 id="convert-text-and-binary" tabindex="-1">Choose the direction in Mode, then convert</h2>
+    <ol class="bc-steps">
+      <li>
+        <span>
+          <strong>Type or paste into Input text or binary.</strong> In the <code>Text → Binary</code> direction
+          every character counts, including spaces and line breaks. The text is read as UTF-8 bytes, so an
+          accented letter or emoji produces more than one group. There is no file-import field in this tool.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Mode, then select Convert Binary.</strong> The starting choice is
+          <code>Text → Binary</code>. Switch Mode to <code>Binary → Text</code> to turn groups of bits back
+          into text. In the open workspace, editing the field or the Mode re-runs the conversion automatically.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Read the result, then use Copy output.</strong> Encoded output is always groups of exactly
+          8 bits separated by single spaces — check the space group (<code>00100000</code>) is present before
+          copying, and keep the spaces when you paste the result into the decode direction.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="bc-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: A, Hi, and the space group</h2>
+    <p>
+      Read each group left to right with place values 128, 64, 32, 16, 8, 4, 2, 1 and add the values where the
+      bit is 1. <code>A</code> is byte 65 (64 + 1) → <code>01000001</code>. <code>H</code> is 72 (64 + 8) →{' '}
+      <code>01001000</code> and <code>i</code> is 105 (64 + 32 + 8 + 1) → <code>01101001</code>, so{' '}
+      <code>Hi</code> encodes to <code>01001000 01101001</code> and those groups decode back to{' '}
+      <code>Hi</code>. In <code>A B</code> the gap between the letters is a real byte: the middle group{' '}
+      <code>00100000</code> is the space (32).
+    </p>
+    <div class="bc-cases">
+      {workedCases.map((entry) => (
+        <figure class="bc-case">
+          <figcaption>{entry.title}</figcaption>
+          <div class="bc-pair">
+            <div>
+              <span>Input — Input text or binary</span>
+              <pre>{entry.before}</pre>
+            </div>
+            <div>
+              <span>Output</span>
+              <pre>{entry.after}</pre>
+            </div>
+          </div>
+        </figure>
+      ))}
+    </div>
+    <p>
+      The last case is the UTF-8 rule in miniature: <code>é</code> is not one group but two — bytes 195 and
+      169, written <code>11000011 10101001</code> — and the decode direction joins that pair back into the
+      single letter. A lone <code>11101001</code> group is not <code>é</code> (see Limits below).
+    </p>
+  </section>
+
+  <section class="bc-section" aria-labelledby="how-groups-work">
+    <h2 id="how-groups-work" tabindex="-1">How grouping, padding and separators work</h2>
+    <dl class="bc-rows">
+      <div>
+        <dt>Encode format — one 8-bit group per UTF-8 byte</dt>
+        <dd>
+          Each UTF-8 byte becomes its binary value padded on the left with zeros to exactly 8 bits, and the
+          groups are joined by single spaces: <code>Hello</code> gives{' '}
+          <code>01001000 01100101 01101100 01101100 01101111</code>. Useful anchors: space is 32 →{' '}
+          <code>00100000</code>, the digit <code>0</code> is 48 → <code>00110000</code>, <code>A</code> is 65 →{' '}
+          <code>01000001</code> and <code>a</code> is 97 → <code>01100001</code> — exactly 32 more, the 32 bit
+          switched on.
+        </dd>
+      </div>
+      <div>
+        <dt>Decode separators — whitespace runs only</dt>
+        <dd>
+          Groups may be separated by spaces, tabs or line breaks in any mix, repeated as often as you like:
+          <code>01001000 01101001</code>, the same groups with a double space, a tab, or a line break between
+          them all decode to <code>Hi</code>. Whitespace around the whole input is ignored. Commas are not
+          separators — a comma stays inside its group and that group is refused.
+        </dd>
+      </div>
+      <div>
+        <dt>Decode accepts groups of 1 to 8 bits, not exactly 8</dt>
+        <dd>
+          Encoding always writes 8 bits, but decoding reads any group of 1–8 bits as its binary value:
+          the 7-bit group <code>1000001</code> decodes to <code>A</code> just like <code>01000001</code>, and
+          the single bit <code>1</code> decodes to byte 1. Leading zeros are part of the group, so the full
+          8-bit spellings are the form to copy between directions.
+        </dd>
+      </div>
+      <div>
+        <dt>UTF-8 bytes in both directions</dt>
+        <dd>
+          Encoding converts the text to UTF-8 bytes first, and decoding reads the decoded bytes as UTF-8, so
+          text round-trips exactly. <code>é</code> takes two groups (<code>11000011 10101001</code>),{' '}
+          <code>€</code> takes three (<code>11100010 10000010 10101100</code>) and <code>😀</code> takes four (
+          <code>11110000 10011111 10011000 10000000</code>). <code>café</code> therefore encodes to five groups,
+          not four.
+        </dd>
+      </div>
+      <div>
+        <dt>Control bytes decode to real characters</dt>
+        <dd>
+          Short groups are read by value, including invisible ones: <code>00001001</code> is a tab (9) and{' '}
+          <code>00001010</code> is a line break (10), so <code>00001001 01000001</code> decodes to a tab
+          followed by <code>A</code>, and <code>00001010</code> between two letter groups puts a line break
+          between them. These characters are present in the output even though they draw no glyph.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="bc-section" aria-labelledby="limits-and-edge-cases">
+    <h2 id="limits-and-edge-cases" tabindex="-1">Limits to check before you convert back</h2>
+    <dl class="bc-rows">
+      <div>
+        <dt>Decoder refuses any group that is not 1–8 bits of 0 and 1</dt>
+        <dd>
+          A bad group stops the run with the message{' '}
+          <code>{'Invalid binary byte: "<group>"'}</code> — the quoted text is the offending group itself.
+          That covers a digit other than 0 or 1 (<code>01000012</code>, <code>2</code>), letters such as{' '}
+          <code>abc</code> or plain text pasted into decode, a group of 9 or more bits (
+          <code>010000010</code>), the two bytes of <code>Hi</code> written without a space (
+          <code>0100100001101001</code> — read as one 16-bit group), and comma-joined groups (
+          <code>01001000,01101001</code>). One bad group refuses the whole input; earlier valid groups in the
+          same run are not returned on their own.
+        </dd>
+      </div>
+      <div>
+        <dt>Valid groups that are not valid UTF-8 become �</dt>
+        <dd>
+          Groups of 8 bits are always accepted as bytes, but bytes that do not form valid UTF-8 text are
+          shown as the replacement character <code>�</code> (U+FFFD) instead of raising the error above:{' '}
+          <code>11111111</code> decodes to a single <code>�</code>, as does a lone lead byte{' '}
+          <code>11000011</code>. That is why <code>11101001</code> on its own gives <code>�</code>, not{' '}
+          <code>é</code>: 233 as a single byte is an incomplete UTF-8 sequence, and only the pair{' '}
+          <code>11000011 10101001</code> forms the letter.
+        </dd>
+      </div>
+      <div>
+        <dt>Short and zero groups decode to unseen characters</dt>
+        <dd>
+          Because groups of 1–8 bits are read by value, <code>1</code> decodes to the single byte 1 and{' '}
+          <code>0</code> to one NUL byte — both present in the output text even though nothing is drawn.
+          Encoding never writes these short forms; it always pads to 8 bits.
+        </dd>
+      </div>
+      <div>
+        <dt>Empty field gives empty output</dt>
+        <dd>
+          With nothing in Input text or binary, both directions return empty text and define no error — a
+          field holding only spaces also decodes to empty text. Encode has no refusal case; the error above
+          exists only in the decode direction.
+        </dd>
+      </div>
+    </dl>
+    <details class="bc-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="bc-rows">
+          <div>
+            <dt>How each direction is computed</dt>
+            <dd>
+              Encoding passes the input through <code>TextEncoder().encode()</code>, writes each byte with{' '}
+              <code>toString(2).padStart(8, '0')</code> and joins the groups with single spaces. Decoding
+              trims the input, splits it on runs of whitespace, drops empty pieces, checks each piece against{' '}
+              <code>{'/^[01]{1,8}$/'}</code>, reads the survivors with <code>parseInt(group, 2)</code> into a{' '}
+              <code>Uint8Array</code> and reads the bytes back with <code>TextDecoder().decode()</code>. Groups
+              are checked in order, so the group quoted in the error is the first bad one.
+            </dd>
+          </div>
+          <div>
+            <dt>Accented letters, byte by byte</dt>
+            <dd>
+              The composed <code>é</code> (U+00E9) used above is one character but two UTF-8 bytes, so it
+              encodes to two groups — never to the single 8-bit binary of its code point 233 (
+              <code>11101001</code>). The same visible letter typed as <code>e</code> plus a combining acute
+              accent (U+0301) is two code points and three UTF-8 bytes, encoding to{' '}
+              <code>01100101 11001100 10000001</code>. ASCII text stays one byte per character, which is why
+              the longer UTF-8 sequences only start above byte 127.
+            </dd>
+          </div>
+          <div>
+            <dt>Text result with Copy output</dt>
+            <dd>
+              The result is text on screen with a Copy output button; this tool offers no file download. The
+              on-screen preview is truncated after 600 lines or 120,000 characters with a note naming the
+              total, while Copy output still copies the full converted text — use it rather than selecting
+              from a truncated preview.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .bc-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .bc-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .bc-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .bc-section p { margin: 0; max-inline-size: 74ch; }
+  .bc-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .bc-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: bc-step;
+  }
+  .bc-steps li {
+    counter-increment: bc-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .bc-steps li::before {
+    content: counter(bc-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .bc-steps span { min-inline-size: 0; }
+
+  .bc-cases { display: grid; gap: 16px; min-inline-size: 0; }
+  .bc-case { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
+  .bc-case figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .bc-pair { display: grid; gap: 12px; min-inline-size: 0; }
+  .bc-pair > div { display: grid; gap: 6px; min-inline-size: 0; }
+  .bc-pair span {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted, #5b6b7a);
+  }
+  .bc-pair pre {
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-x: auto;
+    min-inline-size: 0;
+  }
+
+  .bc-rows { display: grid; margin: 0; }
+  .bc-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .bc-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .bc-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .bc-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .bc-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .bc-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .bc-technical summary::-webkit-details-marker { display: none; }
+  .bc-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .bc-technical[open] :global(svg) { transform: rotate(90deg); }
+  .bc-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .bc-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .bc-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .bc-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bc-section * { transition: none; }
+  }
+</style>

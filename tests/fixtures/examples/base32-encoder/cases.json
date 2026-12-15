@@ -1,0 +1,278 @@
+{
+  "encode": [
+    {
+      "name": "empty",
+      "input": "",
+      "expected": ""
+    },
+    {
+      "name": "f",
+      "input": "f",
+      "expected": "MY======"
+    },
+    {
+      "name": "fo",
+      "input": "fo",
+      "expected": "MZXQ===="
+    },
+    {
+      "name": "foo",
+      "input": "foo",
+      "expected": "MZXW6==="
+    },
+    {
+      "name": "foob",
+      "input": "foob",
+      "expected": "MZXW6YQ="
+    },
+    {
+      "name": "fooba",
+      "input": "fooba",
+      "expected": "MZXW6YTB"
+    },
+    {
+      "name": "foobar",
+      "input": "foobar",
+      "expected": "MZXW6YTBOI======"
+    },
+    {
+      "name": "Hello",
+      "input": "Hello",
+      "expected": "JBSWY3DP"
+    },
+    {
+      "name": "Hello!",
+      "input": "Hello!",
+      "expected": "JBSWY3DPEE======"
+    },
+    {
+      "name": "Hi",
+      "input": "Hi",
+      "expected": "JBUQ===="
+    },
+    {
+      "name": "single space",
+      "input": " ",
+      "expected": "EA======"
+    },
+    {
+      "name": "Scribbleminds fixture",
+      "input": "Scribbleminds",
+      "expected": "KNRXE2LCMJWGK3LJNZSHG==="
+    },
+    {
+      "name": "e-acute U+00E9",
+      "input": "é",
+      "expected": "YOUQ===="
+    },
+    {
+      "name": "euro sign",
+      "input": "€",
+      "expected": "4KBKY==="
+    },
+    {
+      "name": "cafe with e-acute",
+      "input": "café",
+      "expected": "MNQWNQ5J"
+    },
+    {
+      "name": "grinning face U+1F600",
+      "input": "😀",
+      "expected": "6CPZRAA="
+    },
+    {
+      "name": "a newline b",
+      "input": "a\nb",
+      "expected": "MEFGE==="
+    }
+  ],
+  "decode": [
+    {
+      "name": "empty",
+      "input": "",
+      "expected": ""
+    },
+    {
+      "name": "spaces only",
+      "input": "   ",
+      "expected": ""
+    },
+    {
+      "name": "f padded",
+      "input": "MY======",
+      "expected": "f"
+    },
+    {
+      "name": "f missing padding",
+      "input": "MY",
+      "expected": "f"
+    },
+    {
+      "name": "f lowercase padded",
+      "input": "my======",
+      "expected": "f"
+    },
+    {
+      "name": "f lowercase unpadded",
+      "input": "my",
+      "expected": "f"
+    },
+    {
+      "name": "fo padded",
+      "input": "MZXQ====",
+      "expected": "fo"
+    },
+    {
+      "name": "fo missing padding",
+      "input": "MZXQ",
+      "expected": "fo"
+    },
+    {
+      "name": "foo padded",
+      "input": "MZXW6===",
+      "expected": "foo"
+    },
+    {
+      "name": "foob",
+      "input": "MZXW6YQ=",
+      "expected": "foob"
+    },
+    {
+      "name": "fooba unpadded 8 chars",
+      "input": "MZXW6YTB",
+      "expected": "fooba"
+    },
+    {
+      "name": "foobar",
+      "input": "MZXW6YTBOI======",
+      "expected": "foobar"
+    },
+    {
+      "name": "Hello! encoded",
+      "input": "JBSWY3DPEE======",
+      "expected": "Hello!"
+    },
+    {
+      "name": "whitespace inside unpadded",
+      "input": "MZ XQ",
+      "expected": "fo"
+    },
+    {
+      "name": "tab inside unpadded",
+      "input": "MZ\tXQ",
+      "expected": "fo"
+    },
+    {
+      "name": "newline inside padded-at-end",
+      "input": "MZ\nXQ====",
+      "expected": "fo"
+    },
+    {
+      "name": "space before padding",
+      "input": "MY ======",
+      "expected": "f"
+    },
+    {
+      "name": "excess trailing padding",
+      "input": "MY==========",
+      "expected": "f"
+    },
+    {
+      "name": "short padding MY=",
+      "input": "MY=",
+      "expected": "f"
+    },
+    {
+      "name": "padding only",
+      "input": "========",
+      "expected": ""
+    },
+    {
+      "name": "single char M",
+      "input": "M",
+      "expected": ""
+    },
+    {
+      "name": "three chars MZX",
+      "input": "MZX",
+      "expected": "f"
+    },
+    {
+      "name": "non-zero pad bits MZ",
+      "input": "MZ======",
+      "expected": "f"
+    },
+    {
+      "name": "invalid UTF-8 byte via 74",
+      "input": "74",
+      "expected": "�"
+    },
+    {
+      "name": "unpadded with surrounding spaces",
+      "input": "  MY  ",
+      "expected": "f"
+    },
+    {
+      "name": "padded with leading space",
+      "input": " MY======",
+      "expected": "f"
+    },
+    {
+      "name": "six chars MZXW6Y (invalid canonical length)",
+      "input": "MZXW6Y",
+      "expected": "foo"
+    }
+  ],
+  "refusals": [
+    {
+      "name": "digit 1",
+      "input": "M1======",
+      "error": "Invalid Base32 character: 1"
+    },
+    {
+      "name": "digit 0",
+      "input": "M0",
+      "error": "Invalid Base32 character: 0"
+    },
+    {
+      "name": "digit 8",
+      "input": "M8",
+      "error": "Invalid Base32 character: 8"
+    },
+    {
+      "name": "digit 9",
+      "input": "M9",
+      "error": "Invalid Base32 character: 9"
+    },
+    {
+      "name": "bang",
+      "input": "MY!",
+      "error": "Invalid Base32 character: !"
+    },
+    {
+      "name": "hyphen",
+      "input": "MY-",
+      "error": "Invalid Base32 character: -"
+    },
+    {
+      "name": "padded trailing space",
+      "input": "MY====== ",
+      "error": "Invalid Base32 character: ="
+    },
+    {
+      "name": "padded trailing newline",
+      "input": "MY======\n",
+      "error": "Invalid Base32 character: ="
+    },
+    {
+      "name": "padded both sides spaced",
+      "input": " MY====== ",
+      "error": "Invalid Base32 character: ="
+    },
+    {
+      "name": "two padded values",
+      "input": "MY======MY======",
+      "error": "Invalid Base32 character: ="
+    }
+  ]
+}

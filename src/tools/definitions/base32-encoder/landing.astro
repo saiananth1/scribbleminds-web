@@ -1,0 +1,350 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'choose-direction-and-convert', label: 'Choose direction and convert' },
+  { id: 'worked-vectors', label: 'Worked vectors' },
+  { id: 'alphabet-and-padding', label: 'Alphabet and padding' },
+  { id: 'limits-and-failures', label: 'Limits and failures' },
+] as const;
+
+// Exact inputs and outputs from the processor in src/tools/suite/dev-suite.ts
+// (base32-encoder branch: standard A-Z2-7 alphabet, TextEncoder UTF-8 bytes,
+// '=' padding to a multiple of 8), verified with
+// .scratch/base32-encoder-probe/probe.mjs.
+const workedCases = [
+  { direction: 'Encode', before: 'f', after: 'MY======' },
+  { direction: 'Encode', before: 'fo', after: 'MZXQ====' },
+  { direction: 'Encode', before: 'foo', after: 'MZXW6===' },
+  { direction: 'Encode', before: 'foobar', after: 'MZXW6YTBOI======' },
+  { direction: 'Encode', before: 'Hello!', after: 'JBSWY3DPEE======' },
+  { direction: 'Decode', before: 'JBSWY3DPEE======', after: 'Hello!' },
+  { direction: 'Decode', before: 'my', after: 'f' },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="b32-section" aria-labelledby="choose-direction-and-convert">
+    <h2 id="choose-direction-and-convert" tabindex="-1">Pick Encode or Decode in Mode, then convert</h2>
+    <ol class="b32-steps">
+      <li>
+        <span>
+          <strong>Type or paste into Input text or Base32.</strong> In the <code>Encode Base32</code> direction
+          the field is read as UTF-8 text; in <code>Decode Base32</code> it is read as a Base32 string.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Mode, then select Convert Base32.</strong> The starting choice is
+          <code>Encode Base32</code>. Switch Mode to <code>Decode Base32</code> to turn a Base32 string back
+          into text. In the open workspace, editing the field or the Mode re-runs the conversion automatically.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Read the result, then use Copy output.</strong> Encoded output always ends at a multiple of
+          8 characters, padding included. Before decoding a pasted value, check the very end of the field —
+          a trailing space or line break after the padding stops the decode (see Limits below).
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="b32-section" aria-labelledby="worked-vectors">
+    <h2 id="worked-vectors" tabindex="-1">Worked vectors: f, fo, foo, foobar and Hello!</h2>
+    <p>
+      Each encoded character carries 5 bits, so 8 encoded characters carry 40 bits — exactly 5 bytes. Short
+      inputs fill a partial group and are finished with <code>=</code> pads: <code>f</code> (1 byte) becomes
+      2 characters plus 6 pads, while <code>fooba</code> (5 bytes) needs no pads at all.
+    </p>
+    <div class="b32-table-wrap">
+      <table class="b32-table">
+        <caption>Probe-verified conversions — encode <code>f</code> → <code>MY======</code>, decode it back</caption>
+        <thead>
+          <tr><th scope="col">Direction</th><th scope="col">Input</th><th scope="col">Output</th></tr>
+        </thead>
+        <tbody>
+          {workedCases.map((entry) => (
+            <tr>
+              <td>{entry.direction}</td>
+              <td><code>{entry.before}</code></td>
+              <td><code>{entry.after}</code></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p>
+      The last row is the decoder being lenient in two ways at once: <code>my</code> has no padding and is
+      lowercase, and it still decodes to <code>f</code>. Padding is optional on decode, never on encode.
+    </p>
+  </section>
+
+  <section class="b32-section" aria-labelledby="alphabet-and-padding">
+    <h2 id="alphabet-and-padding" tabindex="-1">The A–Z2–7 alphabet, and how padding is counted</h2>
+    <dl class="b32-rows">
+      <div>
+        <dt>Standard alphabet — A–Z, then 2–7</dt>
+        <dd>
+          Encoded characters come only from <code>A</code>–<code>Z</code> followed by <code>2</code>–<code>7</code>,
+          in that order — 32 symbols for 32 five-bit values. The digits <code>0</code>, <code>1</code>,{' '}
+          <code>8</code> and <code>9</code> are not in this alphabet. There is no extended-hex (base32hex)
+          selector and no other variant choice in either direction.
+        </dd>
+      </div>
+      <div>
+        <dt>Pad counts by byte count — 6, 4, 3, 1 or none</dt>
+        <dd>
+          Encoding pads with <code>=</code> until the output length is a multiple of 8. A final group of
+          1 byte gives 2 characters + 6 pads (<code>f</code>), 2 bytes gives 4 + 4 (<code>fo</code> →{' '}
+          <code>MZXQ====</code>), 3 bytes gives 5 + 3 (<code>foo</code> → <code>MZXW6===</code>), 4 bytes
+          gives 7 + 1 (<code>foob</code> → <code>MZXW6YQ=</code>), and a multiple of 5 bytes gives 8
+          characters with no pads (<code>fooba</code> → <code>MZXW6YTB</code>).
+        </dd>
+      </div>
+      <div>
+        <dt>Encoding reads UTF-8 bytes, not characters</dt>
+        <dd>
+          Accented and emoji input is encoded as its UTF-8 byte sequence: <code>é</code> is 2 bytes and
+          encodes to <code>YOUQ====</code>, <code>€</code> is 3 bytes → <code>4KBKY===</code>, and{' '}
+          <code>café</code> is 5 bytes (the <code>é</code> counts twice) → <code>MNQWNQ5J</code> with no
+          padding. Decoding reverses this, so accented text round-trips exactly.
+        </dd>
+      </div>
+      <div>
+        <dt>Decode accepts lowercase, inner whitespace and missing padding</dt>
+        <dd>
+          Decoding uppercases the input first, removes every space, tab and line break, and strips a trailing
+          run of <code>=</code> before reading symbols: <code>my======</code>, <code>my</code>,{' '}
+          <code>MZ XQ</code>, short padding (<code>MY=</code>) and excess trailing pads
+          (<code>MY==========</code>) all decode to <code>f</code> or <code>fo</code> as appropriate.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="b32-section" aria-labelledby="limits-and-failures">
+    <h2 id="limits-and-failures" tabindex="-1">Limits: invalid characters, stray padding, leftover bits</h2>
+    <dl class="b32-rows">
+      <div>
+        <dt>Any symbol outside A–Z2–7 stops the decode</dt>
+        <dd>
+          The decoder refuses the whole run with <code>Invalid Base32 character: X</code>, where X is the
+          offending character after uppercasing — for example <code>Invalid Base32 character: 1</code> for{' '}
+          <code>M1======</code>, and likewise <code>0</code>, <code>8</code>, <code>9</code>,{' '}
+          <code>!</code> or <code>-</code>. One bad character refuses the entire input; no partial text is
+          returned. Encoding has no refusal case.
+        </dd>
+      </div>
+      <div>
+        <dt>A space or line break after the padding is an error</dt>
+        <dd>
+          Trailing <code>=</code> padding is stripped only when it sits at the very end of the field, before
+          whitespace removal runs. So <code>MY======</code> followed by a trailing space or line break fails
+          with <code>Invalid Base32 character: =</code>, and two padded values joined end to end
+          (<code>MY======MY======</code>) fail the same way at the inner <code>=</code>. A leading space, or a
+          space before the padding (<code>MY ======</code>), is fine. Trim copied values at the end before
+          decoding.
+        </dd>
+      </div>
+      <div>
+        <dt>Leftover bits and pad bits are not checked</dt>
+        <dd>
+          The decoder does not validate the symbol count: a single <code>M</code> decodes to empty text, and
+          the six-character <code>MZXW6Y</code> decodes to <code>foo</code>, silently dropping the bits that
+          do not complete a byte. Non-zero pad bits pass too — <code>MZ======</code> decodes to{' '}
+          <code>f</code>, exactly like <code>MY======</code>. Treat encode output as the canonical form; the
+          decoder accepts more than the encoder produces.
+        </dd>
+      </div>
+      <div>
+        <dt>Decoded bytes that are not valid UTF-8 become replacement characters</dt>
+        <dd>
+          Decoding always interprets the bytes as UTF-8 text. A value whose bytes are not valid UTF-8 —
+          <code>74</code> decodes to the single byte 0xFF — comes out as the replacement character{' '}
+          <code>�</code> instead of an error, so arbitrary binary data fed through Decode can be mangled
+          silently. Text produced by Encode always decodes back intact. An empty field, spaces only, or
+          padding only (<code>========</code>) decodes to empty text with no error.
+        </dd>
+      </div>
+    </dl>
+    <details class="b32-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="b32-rows">
+          <div>
+            <dt>How each direction is computed</dt>
+            <dd>
+              The alphabet string is <code>ABCDEFGHIJKLMNOPQRSTUVWXYZ234567</code>. Encoding runs the input
+              through <code>TextEncoder</code> (UTF-8 bytes), accumulates 5-bit groups, appends one final
+              character for any leftover bits, then pads with <code>=</code> to a multiple of 8. Decoding
+              uppercases the input, strips a <code>/=+$/</code> run only at the very end, removes all
+              whitespace, accumulates 5 bits per symbol into bytes, and runs the bytes through{' '}
+              <code>TextDecoder</code>; leftover bits below a full byte are dropped.
+            </dd>
+          </div>
+          <div>
+            <dt>Do not feed extended-hex (base32hex) output to Decode</dt>
+            <dd>
+              Base32hex uses the alphabet 0–9A–V, which overlaps this alphabet on A–V and 2–7. Hex values made
+              only of overlapping characters are accepted but decode to different bytes: <code>CO======</code>,
+              the base32hex encoding of <code>f</code>, decodes here to the control character U+0013 rather
+              than <code>f</code> or an error. Hex values containing <code>0</code>, <code>1</code>,{' '}
+              <code>8</code> or <code>9</code> do stop with <code>Invalid Base32 character: X</code>. There is
+              no variant setting to switch between the two alphabets.
+            </dd>
+          </div>
+          <div>
+            <dt>Text result with Copy output</dt>
+            <dd>
+              The result is text on screen with a Copy output button. The on-screen preview is truncated after
+              600 lines or 120,000 characters, while Copy output still copies the full converted text — use it
+              rather than selecting from a truncated preview.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .b32-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .b32-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .b32-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .b32-section p { margin: 0; max-inline-size: 74ch; }
+  .b32-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .b32-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: b32-step;
+  }
+  .b32-steps li {
+    counter-increment: b32-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .b32-steps li::before {
+    content: counter(b32-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .b32-steps span { min-inline-size: 0; }
+
+  .b32-table-wrap { min-inline-size: 0; overflow-x: auto; border: 1px solid var(--line, #e6e6e6); border-radius: 0; background: var(--canvas, #fff); }
+  .b32-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+  .b32-table caption {
+    padding: 12px 16px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    color: var(--muted, #5b6b7a);
+  }
+  .b32-table th, .b32-table td {
+    padding: 10px 16px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+  .b32-table tbody tr:last-child td { border-block-end: 0; }
+  .b32-table th {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .b32-table code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; }
+
+  .b32-rows { display: grid; margin: 0; }
+  .b32-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .b32-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .b32-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .b32-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .b32-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .b32-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .b32-technical summary::-webkit-details-marker { display: none; }
+  .b32-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .b32-technical[open] :global(svg) { transform: rotate(90deg); }
+  .b32-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .b32-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .b32-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .b32-section * { transition: none; }
+  }
+</style>
