@@ -1,0 +1,422 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'generate-scale', label: 'Generate the scale' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-the-steps-work', label: 'How the steps work' },
+  { id: 'limits-and-output', label: 'Limits and output' },
+] as const;
+
+// Inputs, meta lines and rows verified by replicating the type-scale
+// branch in .scratch/type-scale-probe/probe.mjs
+// (src/tools/suite/design-suite.ts lines 109-119, with field defaults
+// from src/tools/suite/registry.ts lines 1656-1673). The named choices
+// below are the registry labels verbatim; the processor uses the
+// numeric part of each label as its ratio.
+const ratios = [
+  { label: '1.125 (Major Second)', used: '1.125' },
+  { label: '1.200 (Minor Third)', used: '1.2' },
+  { label: '1.250 (Major Third)', used: '1.25' },
+  { label: '1.333 (Perfect Fourth)', used: '1.333' },
+  { label: '1.414 (Augmented Fourth)', used: '1.414' },
+  { label: '1.500 (Perfect Fifth)', used: '1.5' },
+  { label: '1.618 (Golden Ratio)', used: '1.618' },
+] as const;
+
+const examples = [
+  {
+    title: 'Defaults — base 16px, ratio 1.250 (Major Third)',
+    inputs: 'Base font size (px): 16 · Scale ratio: 1.250 (Major Third)',
+    meta: 'Base 16px · Ratio 1.25',
+    rows: [
+      ['xs', '10.24px', '0.640rem'],
+      ['sm', '12.80px', '0.800rem'],
+      ['base', '16.00px', '1.000rem'],
+      ['lg', '20.00px', '1.250rem'],
+      ['xl', '25.00px', '1.563rem'],
+      ['2xl', '31.25px', '1.953rem'],
+      ['3xl', '39.06px', '2.441rem'],
+      ['4xl', '48.83px', '3.052rem'],
+    ],
+    note: 'The xl step by hand: 16 × 1.25² = 16 × 1.5625 = 25px before formatting, shown as 25.00px. Its unrounded rem value is 25 ÷ 16 = 1.5625, shown as 1.563rem. The two smallest steps divide instead: xs is 16 ÷ 1.25 ÷ 1.25 = 10.24px.',
+  },
+  {
+    title: 'Golden Ratio — base 16px, ratio 1.618',
+    inputs: 'Base font size (px): 16 · Scale ratio: 1.618 (Golden Ratio)',
+    meta: 'Base 16px · Ratio 1.618',
+    rows: [
+      ['xs', '6.11px', '0.382rem'],
+      ['sm', '9.89px', '0.618rem'],
+      ['base', '16.00px', '1.000rem'],
+      ['lg', '25.89px', '1.618rem'],
+      ['xl', '41.89px', '2.618rem'],
+      ['2xl', '67.77px', '4.236rem'],
+      ['3xl', '109.66px', '6.854rem'],
+      ['4xl', '177.42px', '11.089rem'],
+    ],
+    note: 'Same base, wider jumps: five steps up already reaches 177.42px. A ratio this large suits very few levels — most of these eight sizes are display sizes, not a dense heading ladder.',
+  },
+  {
+    title: 'Larger base — base 20px, ratio 1.250 (Major Third)',
+    inputs: 'Base font size (px): 20 · Scale ratio: 1.250 (Major Third)',
+    meta: 'Base 20px · Ratio 1.25',
+    rows: [
+      ['xs', '12.80px', '0.800rem'],
+      ['sm', '16.00px', '1.000rem'],
+      ['base', '20.00px', '1.250rem'],
+      ['lg', '25.00px', '1.563rem'],
+      ['xl', '31.25px', '1.953rem'],
+      ['2xl', '39.06px', '2.441rem'],
+      ['3xl', '48.83px', '3.052rem'],
+      ['4xl', '61.04px', '3.815rem'],
+    ],
+    note: 'Every px value scales up from the defaults, but rem still divides by 16 — never by the base. The base row therefore reads 20.00px / 1.250rem, not 1.000rem. If your tokens assume the base is 1rem, this table is telling you it is not.',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="tscale-section" aria-labelledby="generate-scale">
+    <h2 id="generate-scale" tabindex="-1">Set a base and a ratio, then read the eight-step table</h2>
+    <ol class="tscale-steps">
+      <li>
+        <span>
+          <strong>Set Base font size (px).</strong> It starts at 16 and is the primary field shown
+          before the first run. Treat it as step 0 of your scale — typically your body-text size.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Choose Scale ratio, then select Generate Scale.</strong> The ratio select opens
+          with the workspace and starts at 1.250 (Major Third). There are seven named choices and
+          no custom-ratio field, so the steepness of the hierarchy is a choice from that list.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Read the meta line and the Step/px/rem table.</strong> At the defaults the meta
+          line reads “Base 16px · Ratio 1.25”, followed by eight rows from xs to 4xl. Those rows
+          are your design-token values: write the px or rem column into your own token names.
+        </span>
+      </li>
+    </ol>
+    <p>
+      The output is a table, not a CSS block. There are no CSS variable declarations and no
+      copyable text block in the result — if you want token variables in your own stylesheet, you
+      write them from the Step, px and rem values in the rows.
+    </p>
+  </section>
+
+  <section class="tscale-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>
+      Each example gives the two field values, the exact result line and the exact Step/px/rem
+      rows the processor assembles, header row included in the live table.
+    </p>
+    <ul class="tscale-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p class="tscale-inputs">{example.inputs}</p>
+          <p><strong>{example.meta}</strong></p>
+          <table class="tscale-table">
+            <thead>
+              <tr><th scope="col">Step</th><th scope="col">px</th><th scope="col">rem</th></tr>
+            </thead>
+            <tbody>
+              {example.rows.map((row) => (
+                <tr>{row.map((cell) => <td>{cell}</td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+          <p class="tscale-meta">{example.note}</p>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="tscale-section" aria-labelledby="how-the-steps-work">
+    <h2 id="how-the-steps-work" tabindex="-1">How base, ratio and the step names work</h2>
+    <dl class="tscale-rows">
+      <div>
+        <dt>Every size is base × ratioⁿ</dt>
+        <dd>
+          Each row multiplies the base by the chosen ratio raised to that step's exponent. The
+          eight steps are xs, sm, base, lg, xl, 2xl, 3xl and 4xl, with exponents −2, −1, 0, 1, 2,
+          3, 4 and 5. So the defaults climb 16, 20, 25, 31.25px and beyond, while xs and sm sit
+          below the base at 10.24px and 12.80px. The step names are fixed labels — the tool does
+          not map them to heading levels; you assign roles to them yourself.
+        </dd>
+      </div>
+      <div>
+        <dt>px is always shown to two decimals</dt>
+        <dd>
+          The px cell formats the multiplied value to two decimal places, trailing zeros kept:
+          16 becomes 16.00px, 12.8 becomes 12.80px and the unrounded 39.0625 becomes 39.06px.
+        </dd>
+      </div>
+      <div>
+        <dt>rem is px ÷ 16, always to three decimals</dt>
+        <dd>
+          The rem cell divides the px value by a fixed 16 and formats it to three decimal places,
+          trailing zeros kept: 16px becomes 1.000rem and 20px becomes 1.250rem. There is no root
+          font-size field, so 16 is always the divisor — if your project sets a different root
+          size, these rem values will not match it, whatever base you chose.
+        </dd>
+      </div>
+      <div>
+        <dt>The seven named ratios</dt>
+        <dd>
+          The Scale ratio select offers exactly these choices. The padded labels (1.200, 1.250,
+          1.500) are display text; the processor uses the plain number, which is why the result
+          line can read “Ratio 1.2” or “Ratio 1.5”.
+        </dd>
+      </div>
+    </dl>
+    <table class="tscale-table">
+      <thead>
+        <tr><th scope="col">Scale ratio choice</th><th scope="col">Number used</th></tr>
+      </thead>
+      <tbody>
+        {ratios.map((ratio) => (
+          <tr><td>{ratio.label}</td><td>{ratio.used}</td></tr>
+        ))}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="tscale-section" aria-labelledby="limits-and-output">
+    <h2 id="limits-and-output" tabindex="-1">Limits and output: a nine-row table, a 10px floor</h2>
+    <dl class="tscale-rows">
+      <div>
+        <dt>Output</dt>
+        <dd>
+          A meta line (“Base 16px · Ratio 1.25” at the defaults) plus one table: a Step/px/rem
+          header row and the eight step rows. There is no CSS text block, no variable syntax, no
+          copy button for the table and no download.
+        </dd>
+      </div>
+      <div>
+        <dt>The base floors at 10px, with no coded ceiling</dt>
+        <dd>
+          A base of 10 is the smallest the scale will use. Values below it — 5, 0, or an emptied
+          base field — are raised to 10, so the result line reads “Base 10px · Ratio 1.25” and
+          the base row is 10.00px / 0.625rem. Above that floor the base is used as entered: the
+          20px example above, and larger bases still, build the same eight steps.
+        </dd>
+      </div>
+      <div>
+        <dt>The base is not rounded</dt>
+        <dd>
+          A fractional base stays fractional: 16.5 gives the result line “Base 16.5px · Ratio
+          1.25” and a base row of 16.50px / 1.031rem. Only the printed px and rem cells are
+          rounded, to two and three decimals.
+        </dd>
+      </div>
+      <div>
+        <dt>Fixed steps, fixed divisor</dt>
+        <dd>
+          You cannot add, remove or rename steps, set a custom ratio, or change the rem divisor.
+          The eight step names, their exponents −2 to +5, and the divisor 16 are the same on
+          every run; only the base number and the ratio choice move the values.
+        </dd>
+      </div>
+    </dl>
+    <details class="tscale-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="tscale-rows">
+          <div>
+            <dt>Exact assembly</dt>
+            <dd>
+              The effective base is Math.max(10, num('base', 16)) and the effective ratio is
+              Math.max(1.05, num('ratio', 1.25)), where num converts the field value with
+              Number(...) and returns its fallback when that is not a finite number. Each row
+              pairs a step name with base × ratio raised to (row index − 2): the px cell is that
+              value formatted with toFixed(2) plus px, and the rem cell is the same px value
+              divided by 16, formatted with toFixed(3) plus rem, under the header
+              ['Step', 'px', 'rem'] — nine rows in total, always. The result line reads the word
+              Base, the effective base number, px, then the word Ratio and the effective ratio
+              number. This branch returns only that meta line and those rows.
+            </dd>
+          </div>
+          <div>
+            <dt>Defaults, empty fields and the floor</dt>
+            <dd>
+              A missing or non-numeric base falls back to 16 (and a non-numeric ratio to 1.25),
+              reproducing the defaults table. An empty base field is different: the workbench
+              collects an empty number field as null, Number(null) is 0, and the 10px floor then
+              applies — so an emptied field reads “Base 10px · Ratio 1.25”, not the defaults.
+              This branch throws no error for any of these inputs.
+            </dd>
+          </div>
+          <div>
+            <dt>The ratio select is the only live constraint</dt>
+            <dd>
+              On this page the ratio can only be one of the seven choices listed above. At
+              processor level there is no list check: a numeric value of 2 would be used as-is
+              (result line “Base 16px · Ratio 2”, top step 512.00px), a value below the floor
+              such as 0.5 is raised to 1.05, and a non-numeric value falls back to 1.25. None of
+              those reach the processor from the select control.
+            </dd>
+          </div>
+          <div>
+            <dt>Rounding at a glance</dt>
+            <dd>
+              Formatting rounds only the printed cells: the defaults' xl step is 25px before
+              formatting and 1.5625rem unrounded, shown as 25.00px / 1.563rem, while 3xl is
+              39.0625px before formatting, shown as 39.06px / 2.441rem. Trailing zeros are kept,
+              so whole values still print two or three decimals: 16.00px and 1.000rem.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .tscale-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .tscale-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .tscale-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .tscale-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .tscale-section p { margin: 0; max-inline-size: 74ch; }
+  .tscale-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .tscale-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: tscale-step;
+  }
+  .tscale-steps li {
+    counter-increment: tscale-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .tscale-steps li::before {
+    content: counter(tscale-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .tscale-steps span { min-inline-size: 0; }
+
+  .tscale-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .tscale-examples li {
+    display: grid;
+    gap: 8px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .tscale-examples h3 { margin: 0; }
+  .tscale-examples p { overflow-wrap: anywhere; }
+  .tscale-inputs { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+  .tscale-meta { color: var(--muted, #5a6b7a); }
+
+  .tscale-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .tscale-table th,
+  .tscale-table td {
+    padding: 6px 10px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .tscale-table thead th { color: var(--deep-blue, #051c2c); font-weight: 700; }
+  .tscale-table tbody tr:last-child td { border-block-end: 0; }
+
+  .tscale-rows { display: grid; margin: 0; }
+  .tscale-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .tscale-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .tscale-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .tscale-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .tscale-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .tscale-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .tscale-technical summary::-webkit-details-marker { display: none; }
+  .tscale-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .tscale-technical[open] :global(svg) { transform: rotate(90deg); }
+  .tscale-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .tscale-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .tscale-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tscale-section * { transition: none; }
+  }
+</style>

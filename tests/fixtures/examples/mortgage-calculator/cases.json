@@ -1,0 +1,372 @@
+{
+  "cases": [
+    {
+      "name": "defaults unchanged: 300000 at 4.5% for 30 years",
+      "input": {
+        "principal": "300000",
+        "rate": "4.5",
+        "years": "30"
+      },
+      "expected": {
+        "meta": "Monthly payment: 1,520.06",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Monthly Payment",
+            "1,520.06"
+          ],
+          [
+            "Total Repayment",
+            "547,220.13"
+          ],
+          [
+            "Total Interest",
+            "247,220.13"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "same loan over 15 years: 300000 at 4.5% for 15 years",
+      "input": {
+        "principal": "300000",
+        "rate": "4.5",
+        "years": "15"
+      },
+      "expected": {
+        "meta": "Monthly payment: 2,294.98",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Monthly Payment",
+            "2,294.98"
+          ],
+          [
+            "Total Repayment",
+            "413,096.38"
+          ],
+          [
+            "Total Interest",
+            "113,096.38"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "zero rate branch: 12000 at 0% for 1 year",
+      "input": {
+        "principal": "12000",
+        "rate": "0",
+        "years": "1"
+      },
+      "expected": {
+        "meta": "Monthly payment: 1,000.00",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Monthly Payment",
+            "1,000.00"
+          ],
+          [
+            "Total Repayment",
+            "12,000.00"
+          ],
+          [
+            "Total Interest",
+            "0.00"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "zero rate over the default term: 300000 at 0% for 30 years",
+      "input": {
+        "principal": "300000",
+        "rate": "0",
+        "years": "30"
+      },
+      "expected": {
+        "meta": "Monthly payment: 833.33",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Monthly Payment",
+            "833.33"
+          ],
+          [
+            "Total Repayment",
+            "300,000.00"
+          ],
+          [
+            "Total Interest",
+            "0.00"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "fractional years fractional months: 120000 at 9% for 2.54 years",
+      "input": {
+        "principal": "120000",
+        "rate": "9",
+        "years": "2.54"
+      },
+      "expected": {
+        "meta": "Monthly payment: 4,418.82",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Monthly Payment",
+            "4,418.82"
+          ],
+          [
+            "Total Repayment",
+            "134,685.62"
+          ],
+          [
+            "Total Interest",
+            "14,685.62"
+          ]
+        ]
+      },
+      "error": null,
+      "live": false
+    },
+    {
+      "name": "missing keys use the coded fallbacks 300000 / 5 / 30",
+      "input": {},
+      "expected": {
+        "meta": "Monthly payment: 1,610.46",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Monthly Payment",
+            "1,610.46"
+          ],
+          [
+            "Total Repayment",
+            "579,767.35"
+          ],
+          [
+            "Total Interest",
+            "279,767.35"
+          ]
+        ]
+      },
+      "error": null,
+      "live": false
+    },
+    {
+      "name": "all fields empty strings read as 0 then floored",
+      "input": {
+        "principal": "",
+        "rate": "",
+        "years": ""
+      },
+      "expected": {
+        "meta": "Monthly payment: 0.08",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Monthly Payment",
+            "0.08"
+          ],
+          [
+            "Total Repayment",
+            "1.00"
+          ],
+          [
+            "Total Interest",
+            "0.00"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "principal zero floored to 1: 0 at 4.5% for 30 years",
+      "input": {
+        "principal": "0",
+        "rate": "4.5",
+        "years": "30"
+      },
+      "expected": {
+        "meta": "Monthly payment: 0.01",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Monthly Payment",
+            "0.01"
+          ],
+          [
+            "Total Repayment",
+            "1.82"
+          ],
+          [
+            "Total Interest",
+            "0.82"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "principal negative floored to 1: -5000 at 4.5% for 30 years",
+      "input": {
+        "principal": "-5000",
+        "rate": "4.5",
+        "years": "30"
+      },
+      "expected": {
+        "meta": "Monthly payment: 0.01",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Monthly Payment",
+            "0.01"
+          ],
+          [
+            "Total Repayment",
+            "1.82"
+          ],
+          [
+            "Total Interest",
+            "0.82"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "rate negative clamped to the zero branch: 12000 at -3% for 1 year",
+      "input": {
+        "principal": "12000",
+        "rate": "-3",
+        "years": "1"
+      },
+      "expected": {
+        "meta": "Monthly payment: 1,000.00",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Monthly Payment",
+            "1,000.00"
+          ],
+          [
+            "Total Repayment",
+            "12,000.00"
+          ],
+          [
+            "Total Interest",
+            "0.00"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "years zero floored to 1: 12000 at 12% for 0 years",
+      "input": {
+        "principal": "12000",
+        "rate": "12",
+        "years": "0"
+      },
+      "expected": {
+        "meta": "Monthly payment: 1,066.19",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Monthly Payment",
+            "1,066.19"
+          ],
+          [
+            "Total Repayment",
+            "12,794.23"
+          ],
+          [
+            "Total Interest",
+            "794.23"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "years negative floored to 1: 12000 at 12% for -2 years",
+      "input": {
+        "principal": "12000",
+        "rate": "12",
+        "years": "-2"
+      },
+      "expected": {
+        "meta": "Monthly payment: 1,066.19",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Monthly Payment",
+            "1,066.19"
+          ],
+          [
+            "Total Repayment",
+            "12,794.23"
+          ],
+          [
+            "Total Interest",
+            "794.23"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    }
+  ]
+}

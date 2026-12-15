@@ -1,0 +1,434 @@
+{
+  "cases": [
+    {
+      "name": "defaults unchanged: 500 at 12% for 10 years",
+      "input": {
+        "monthly": "500",
+        "rate": "12",
+        "years": "10"
+      },
+      "expected": {
+        "meta": "Future Value: USD 116,169.54",
+        "rows": [
+          [
+            "Metric",
+            "Amount"
+          ],
+          [
+            "Invested",
+            "USD 60,000.00"
+          ],
+          [
+            "Estimated Returns",
+            "USD 56,169.54"
+          ],
+          [
+            "Total Value",
+            "USD 116,169.54"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "zero rate branch: 500 at 0% for 10 years",
+      "input": {
+        "monthly": "500",
+        "rate": "0",
+        "years": "10"
+      },
+      "expected": {
+        "meta": "Future Value: USD 60,000.00",
+        "rows": [
+          [
+            "Metric",
+            "Amount"
+          ],
+          [
+            "Invested",
+            "USD 60,000.00"
+          ],
+          [
+            "Estimated Returns",
+            "USD 0.00"
+          ],
+          [
+            "Total Value",
+            "USD 60,000.00"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "hand-checkable small sip: 100 at 12% for 1 year",
+      "input": {
+        "monthly": "100",
+        "rate": "12",
+        "years": "1"
+      },
+      "expected": {
+        "meta": "Future Value: USD 1,280.93",
+        "rows": [
+          [
+            "Metric",
+            "Amount"
+          ],
+          [
+            "Invested",
+            "USD 1,200.00"
+          ],
+          [
+            "Estimated Returns",
+            "USD 80.93"
+          ],
+          [
+            "Total Value",
+            "USD 1,280.93"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "fractional years whole months: 500 at 12% for 1.5 years",
+      "input": {
+        "monthly": "500",
+        "rate": "12",
+        "years": "1.5"
+      },
+      "expected": {
+        "meta": "Future Value: USD 9,905.45",
+        "rows": [
+          [
+            "Metric",
+            "Amount"
+          ],
+          [
+            "Invested",
+            "USD 9,000.00"
+          ],
+          [
+            "Estimated Returns",
+            "USD 905.45"
+          ],
+          [
+            "Total Value",
+            "USD 9,905.45"
+          ]
+        ]
+      },
+      "error": null,
+      "live": false
+    },
+    {
+      "name": "fractional years fractional months: 500 at 8% for 2.54 years",
+      "input": {
+        "monthly": "500",
+        "rate": "8",
+        "years": "2.54"
+      },
+      "expected": {
+        "meta": "Future Value: USD 16,949.11",
+        "rows": [
+          [
+            "Metric",
+            "Amount"
+          ],
+          [
+            "Invested",
+            "USD 15,240.00"
+          ],
+          [
+            "Estimated Returns",
+            "USD 1,709.11"
+          ],
+          [
+            "Total Value",
+            "USD 16,949.11"
+          ]
+        ]
+      },
+      "error": null,
+      "live": false
+    },
+    {
+      "name": "missing keys use the coded fallbacks 500 / 12 / 10",
+      "input": {},
+      "expected": {
+        "meta": "Future Value: USD 116,169.54",
+        "rows": [
+          [
+            "Metric",
+            "Amount"
+          ],
+          [
+            "Invested",
+            "USD 60,000.00"
+          ],
+          [
+            "Estimated Returns",
+            "USD 56,169.54"
+          ],
+          [
+            "Total Value",
+            "USD 116,169.54"
+          ]
+        ]
+      },
+      "error": null,
+      "live": false
+    },
+    {
+      "name": "all fields empty strings read as 0 then floored",
+      "input": {
+        "monthly": "",
+        "rate": "",
+        "years": ""
+      },
+      "expected": {
+        "meta": "Future Value: USD 0.00",
+        "rows": [
+          [
+            "Metric",
+            "Amount"
+          ],
+          [
+            "Invested",
+            "USD 0.00"
+          ],
+          [
+            "Estimated Returns",
+            "USD 0.00"
+          ],
+          [
+            "Total Value",
+            "USD 0.00"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "blank rate reads as 0%: 500 at blank% for 10 years",
+      "input": {
+        "monthly": "500",
+        "rate": "",
+        "years": "10"
+      },
+      "expected": {
+        "meta": "Future Value: USD 60,000.00",
+        "rows": [
+          [
+            "Metric",
+            "Amount"
+          ],
+          [
+            "Invested",
+            "USD 60,000.00"
+          ],
+          [
+            "Estimated Returns",
+            "USD 0.00"
+          ],
+          [
+            "Total Value",
+            "USD 60,000.00"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "monthly zero: 0 at 12% for 10 years",
+      "input": {
+        "monthly": "0",
+        "rate": "12",
+        "years": "10"
+      },
+      "expected": {
+        "meta": "Future Value: USD 0.00",
+        "rows": [
+          [
+            "Metric",
+            "Amount"
+          ],
+          [
+            "Invested",
+            "USD 0.00"
+          ],
+          [
+            "Estimated Returns",
+            "USD 0.00"
+          ],
+          [
+            "Total Value",
+            "USD 0.00"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "monthly negative floored to 0: -200 at 12% for 10 years",
+      "input": {
+        "monthly": "-200",
+        "rate": "12",
+        "years": "10"
+      },
+      "expected": {
+        "meta": "Future Value: USD 0.00",
+        "rows": [
+          [
+            "Metric",
+            "Amount"
+          ],
+          [
+            "Invested",
+            "USD 0.00"
+          ],
+          [
+            "Estimated Returns",
+            "USD 0.00"
+          ],
+          [
+            "Total Value",
+            "USD 0.00"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "rate negative clamped to the zero branch: 500 at -3% for 10 years",
+      "input": {
+        "monthly": "500",
+        "rate": "-3",
+        "years": "10"
+      },
+      "expected": {
+        "meta": "Future Value: USD 60,000.00",
+        "rows": [
+          [
+            "Metric",
+            "Amount"
+          ],
+          [
+            "Invested",
+            "USD 60,000.00"
+          ],
+          [
+            "Estimated Returns",
+            "USD 0.00"
+          ],
+          [
+            "Total Value",
+            "USD 60,000.00"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "years zero floored to 1: 100 at 12% for 0 years",
+      "input": {
+        "monthly": "100",
+        "rate": "12",
+        "years": "0"
+      },
+      "expected": {
+        "meta": "Future Value: USD 1,280.93",
+        "rows": [
+          [
+            "Metric",
+            "Amount"
+          ],
+          [
+            "Invested",
+            "USD 1,200.00"
+          ],
+          [
+            "Estimated Returns",
+            "USD 80.93"
+          ],
+          [
+            "Total Value",
+            "USD 1,280.93"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "years negative floored to 1: 100 at 12% for -2 years",
+      "input": {
+        "monthly": "100",
+        "rate": "12",
+        "years": "-2"
+      },
+      "expected": {
+        "meta": "Future Value: USD 1,280.93",
+        "rows": [
+          [
+            "Metric",
+            "Amount"
+          ],
+          [
+            "Invested",
+            "USD 1,200.00"
+          ],
+          [
+            "Estimated Returns",
+            "USD 80.93"
+          ],
+          [
+            "Total Value",
+            "USD 1,280.93"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "years beyond the field maximum: 100 at 5% for 61 years",
+      "input": {
+        "monthly": "100",
+        "rate": "5",
+        "years": "61"
+      },
+      "expected": {
+        "meta": "Future Value: USD 481,565.44",
+        "rows": [
+          [
+            "Metric",
+            "Amount"
+          ],
+          [
+            "Invested",
+            "USD 73,200.00"
+          ],
+          [
+            "Estimated Returns",
+            "USD 408,365.44"
+          ],
+          [
+            "Total Value",
+            "USD 481,565.44"
+          ]
+        ]
+      },
+      "error": null,
+      "live": false
+    }
+  ]
+}

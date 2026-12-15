@@ -1,0 +1,236 @@
+{
+  "encode": [
+    {
+      "name": "empty",
+      "input": "",
+      "expected": ""
+    },
+    {
+      "name": "spaces only",
+      "input": "   ",
+      "expected": ""
+    },
+    {
+      "name": "SOS",
+      "input": "SOS",
+      "expected": "... --- ..."
+    },
+    {
+      "name": "full alphabet A-Z",
+      "input": "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+      "expected": ".- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--. --.- .-. ... - ..- ...- .-- -..- -.-- --.."
+    },
+    {
+      "name": "all digits 0-9",
+      "input": "0123456789",
+      "expected": "----- .---- ..--- ...-- ....- ..... -.... --... ---.. ----."
+    },
+    {
+      "name": "lowercase sos",
+      "input": "sos",
+      "expected": "... --- ..."
+    },
+    {
+      "name": "lowercase Hello",
+      "input": "Hello",
+      "expected": ".... . .-.. .-.. ---"
+    },
+    {
+      "name": "HELLO WORLD two words",
+      "input": "HELLO WORLD",
+      "expected": ".... . .-.. .-.. --- / .-- --- .-. .-.. -.."
+    },
+    {
+      "name": "HI YOU two words",
+      "input": "HI YOU",
+      "expected": ".... .. / -.-- --- ..-"
+    },
+    {
+      "name": "newline between words",
+      "input": "HI\nYOU",
+      "expected": ".... .. / -.-- --- ..-"
+    },
+    {
+      "name": "tab between words",
+      "input": "HI\tYOU",
+      "expected": ".... .. / -.-- --- ..-"
+    },
+    {
+      "name": "multiple spaces between words",
+      "input": "HI   YOU",
+      "expected": ".... .. / -.-- --- ..-"
+    },
+    {
+      "name": "padded SOS",
+      "input": "  SOS  ",
+      "expected": "... --- ..."
+    },
+    {
+      "name": "punctuation exclamation dropped",
+      "input": "HELLO!",
+      "expected": ".... . .-.. .-.. ---"
+    },
+    {
+      "name": "punctuation question dropped",
+      "input": "HI?",
+      "expected": ".... .."
+    },
+    {
+      "name": "punctuation full stop dropped",
+      "input": "SOS.",
+      "expected": "... --- ..."
+    },
+    {
+      "name": "full stop inside a word",
+      "input": "A.B",
+      "expected": ".- -..."
+    },
+    {
+      "name": "slash inside a word dropped",
+      "input": "A/B",
+      "expected": ".- -..."
+    },
+    {
+      "name": "at sign dropped",
+      "input": "@SOS@",
+      "expected": "... --- ..."
+    },
+    {
+      "name": "café - e-acute dropped",
+      "input": "café",
+      "expected": "-.-. .- ..-."
+    },
+    {
+      "name": "unsupported-only word between words",
+      "input": "HI @ YOU",
+      "expected": ".... .. /  / -.-- --- ..-"
+    },
+    {
+      "name": "punctuation only",
+      "input": "!?@",
+      "expected": ""
+    }
+  ],
+  "decode": [
+    {
+      "name": "empty",
+      "input": "",
+      "expected": "?"
+    },
+    {
+      "name": "spaces only",
+      "input": "   ",
+      "expected": "?"
+    },
+    {
+      "name": "SOS letters",
+      "input": "... --- ...",
+      "expected": "SOS"
+    },
+    {
+      "name": "SOS run together is one invalid token",
+      "input": "...---...",
+      "expected": "?"
+    },
+    {
+      "name": "HI",
+      "input": ".... ..",
+      "expected": "HI"
+    },
+    {
+      "name": "HELLO WORLD encoder output",
+      "input": ".... . .-.. .-.. --- / .-- --- .-. .-.. -..",
+      "expected": "HELLO WORLD"
+    },
+    {
+      "name": "slash word separator",
+      "input": ".... .. / -.-- --- ..-",
+      "expected": "HI YOU"
+    },
+    {
+      "name": "slash without surrounding spaces merges groups",
+      "input": "....../.--",
+      "expected": "? W"
+    },
+    {
+      "name": "triple-space word separator",
+      "input": ".... ..   -.-- --- ..-",
+      "expected": "HI YOU"
+    },
+    {
+      "name": "double space is a letter separator only",
+      "input": "....  ..",
+      "expected": "HI"
+    },
+    {
+      "name": "single space letter separator",
+      "input": ".... ..",
+      "expected": "HI"
+    },
+    {
+      "name": "tab letter separator",
+      "input": "....\t..",
+      "expected": "HI"
+    },
+    {
+      "name": "newline letter separator",
+      "input": "....\n..",
+      "expected": "HI"
+    },
+    {
+      "name": "padded HI",
+      "input": "  .... ..  ",
+      "expected": "HI"
+    },
+    {
+      "name": "digits 2026",
+      "input": "..--- ----- ..--- -....",
+      "expected": "2026"
+    },
+    {
+      "name": "invalid token six dots",
+      "input": "......",
+      "expected": "?"
+    },
+    {
+      "name": "valid then invalid token",
+      "input": ".... .. ......",
+      "expected": "HI?"
+    },
+    {
+      "name": "invalid token between valid tokens",
+      "input": ".... ...... ..",
+      "expected": "H?I"
+    },
+    {
+      "name": "period pattern not in map",
+      "input": ".-.-.-",
+      "expected": "?"
+    },
+    {
+      "name": "slash punctuation pattern not in map",
+      "input": "-..-.",
+      "expected": "?"
+    },
+    {
+      "name": "bullet dots U+2022 not normalised",
+      "input": "••• --- •••",
+      "expected": "?O?"
+    },
+    {
+      "name": "middle dots U+00B7 not normalised",
+      "input": "···",
+      "expected": "?"
+    },
+    {
+      "name": "em dash U+2014 not a dash",
+      "input": "—",
+      "expected": "?"
+    },
+    {
+      "name": "letters as tokens are invalid",
+      "input": "SOS",
+      "expected": "?"
+    }
+  ]
+}

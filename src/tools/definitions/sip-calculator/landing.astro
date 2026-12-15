@@ -1,0 +1,335 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'calculate-sip', label: 'Calculate SIP' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-sip-is-counted', label: 'How SIP is counted' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Every figure below is a probe output: .scratch/sip-calculator-probe/probe.mjs
+// replicates the sip-calculator branch of src/tools/suite/calc-suite.ts
+// (money() plus the annuity-due formula with its trailing (1 + r) factor)
+// and writes tests/fixtures/examples/sip-calculator/cases.json. Each case
+// was cross-checked there with an independent month-by-month accumulation
+// loop (deposit at the start of each month, then growth).
+const examples = [
+  {
+    title: 'Defaults left unchanged: 500 a month at 12% for 10 years',
+    calculation:
+      'Monthly rate 12 ÷ 100 ÷ 12 = 0.01, and 10 × 12 = 120 monthly deposits. You put in 500 × 120 = USD 60,000.00; the remaining USD 56,169.54 of the USD 116,169.54 total is the growth part at that assumed rate — just under half of the final figure.',
+    result: 'Future Value: USD 116,169.54',
+    meta: 'Invested USD 60,000.00 · Estimated Returns USD 56,169.54 · Total Value USD 116,169.54',
+  },
+  {
+    title: 'One year by hand: 100 a month at 12% for 1 year',
+    calculation:
+      '12 deposits of 100 = USD 1,200.00 invested. At 0.01 a month the first deposit grows for all 12 months and the last for one month, giving USD 1,280.93 in total and USD 80.93 of growth.',
+    result: 'Future Value: USD 1,280.93',
+    meta: 'Invested USD 1,200.00 · Estimated Returns USD 80.93 · Total Value USD 1,280.93',
+  },
+  {
+    title: 'Zero rate identity check: 500 a month at 0% for 10 years',
+    calculation:
+      'At an expected return of exactly 0% there is no growth part: the future value is just the deposits added up, 500 × 120 = USD 60,000.00, identical to the Invested row.',
+    result: 'Future Value: USD 60,000.00',
+    meta: 'Invested USD 60,000.00 · Estimated Returns USD 0.00 · Total Value USD 60,000.00',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="sc-section" aria-labelledby="calculate-sip">
+    <h2 id="calculate-sip" tabindex="-1">Enter a monthly contribution, an expected return and years, then read invested against growth</h2>
+    <ol class="sc-steps">
+      <li>
+        <span>
+          <strong>Set Monthly contribution ($).</strong> It starts at 500. Enter the fixed
+          amount you put in each month, in the same unit for every month.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Expected return (%) and Duration (years).</strong> They start at 12 and
+          10. Expected return is the yearly rate you assume, held at that same rate for the
+          whole span. On the landing stage only Monthly contribution ($) shows — select
+          <strong>Calculate SIP</strong> once to open the workspace, where the expected return
+          and duration fields appear, then set them.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Calculate SIP, then read the line and the three rows.</strong> The line
+          above the table reads “Future Value: USD …”. The rows split that total into
+          <strong>Invested</strong> (the deposits themselves),
+          <strong>Estimated Returns</strong> (the growth part at your assumed rate) and
+          <strong>Total Value</strong> (the same figure as the line above the table).
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="sc-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <ul class="sc-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p>{example.calculation}</p>
+          <p><strong>{example.result}</strong>.</p>
+          <p class="sc-meta">{example.meta}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      The split is the point of the exercise: most of the early total is your own deposits,
+      and the growth part only becomes the larger share over long spans. Compare the defaults
+      with the one-year case above — after 12 deposits the growth part is USD 80.93 against
+      USD 1,200.00 invested, while after 120 deposits at the same assumed rate it is
+      USD 56,169.54 against USD 60,000.00. Change one field at a time to see which part moves.
+    </p>
+  </section>
+
+  <section class="sc-section" aria-labelledby="how-sip-is-counted">
+    <h2 id="how-sip-is-counted" tabindex="-1">How the monthly total is counted</h2>
+    <p>
+      Convert the yearly assumption to a monthly rate, <code>r</code>:
+      <code>Expected return (%) ÷ 1200</code> (divide by 100, then by 12). The number of
+      deposits is <code>n = Duration (years) × 12</code>, with no rounding. Each deposit
+      then compounds for its own span — the first for the full period, the last for one
+      month — and the sum is written in one line:
+      <code>Monthly contribution ($) × ((1 + r)^n − 1) ÷ r × (1 + r)</code>. The trailing
+      <code>× (1 + r)</code> is the timing the code uses: each deposit is treated as made at
+      the <strong>start of its month</strong> (an annuity due), so every deposit earns one
+      extra month of growth compared with deposits at the end of the month. Two rows follow
+      directly: <strong>Invested</strong> is <code>Monthly contribution ($) × n</code>, and
+      <strong>Estimated Returns</strong> is the future value minus Invested.
+    </p>
+    <p>
+      At an expected return of exactly 0% the formula would divide by zero, so it is replaced
+      by the plain deposit total, <code>Monthly contribution ($) × n</code>: the future value
+      then equals Invested exactly and Estimated Returns is USD 0.00. There is no separate
+      zero-rate setting — enter 0 in Expected return (%) to read that identity check. The
+      calculation holds one constant assumed rate for every month of the span; read the output
+      as scenario arithmetic under that assumption — “if deposits of this size grew at this
+      rate every month, then…” — not as a forecast, and not financial advice.
+    </p>
+  </section>
+
+  <section class="sc-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and the assumed rate</h2>
+    <dl class="sc-rows">
+      <div>
+        <dt>No refusal message</dt>
+        <dd>
+          There is no error text for empty, zero or negative entries. Monthly contribution ($)
+          and Expected return (%) are floored at 0, and Duration (years) is floored at 1. An
+          empty field is read as 0 rather than replaced by its starting value: all fields empty
+          returns USD 0.00 in every row, and a blank Expected return (%) is counted as 0%, so
+          the future value equals the deposits alone. Treat a row built on a blank or floored
+          entry as no figure at all, and re-enter the values instead.
+        </dd>
+      </div>
+      <div>
+        <dt>Outputs</dt>
+        <dd>
+          One summary line and three rows only: Invested, Estimated Returns and Total Value.
+          There is no year-by-year breakdown, no yearly step-up of the monthly amount, no
+          starting lump sum, and no inflation, tax, fee or charge input — the amount, rate and
+          duration you enter are the whole calculation. To see an intermediate point such as
+          1 year, run the tool again with that duration.
+        </dd>
+      </div>
+    </dl>
+    <details class="sc-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="sc-rows">
+          <div>
+            <dt>Rounding and display</dt>
+            <dd>
+              Every figure carries a USD prefix and shows two decimals, whether it is a whole
+              amount such as USD 60,000.00 or a fraction such as USD 80.93. There is no
+              currency selector, so keep the monthly contribution in one unit throughout. The
+              figures are worked out before display rounding; the split between Invested and
+              Estimated Returns is taken from the unrounded future value.
+            </dd>
+          </div>
+          <div>
+            <dt>Defaults</dt>
+            <dd>
+              The three fields start at 500 monthly contribution, 12% expected return and
+              10 years, so selecting Calculate SIP without changing anything gives
+              “Future Value: USD 116,169.54” above the rows Invested USD 60,000.00,
+              Estimated Returns USD 56,169.54 and Total Value USD 116,169.54. If a value is
+              missing or not a number, the coded fallbacks 500 / 12 / 10 apply — but an empty
+              field does not: it parses to 0 and is then floored, as described above.
+            </dd>
+          </div>
+          <div>
+            <dt>Fractional durations</dt>
+            <dd>
+              Duration is multiplied by 12 with no rounding, so a fractional duration gives a
+              fractional month count in the exponent: 500 at 12% for 1.5 years counts
+              n = 18 deposits and gives USD 9,905.45, while 2.54 years at 8% counts
+              n = 30.48 and gives USD 16,949.11 from USD 15,240.00 invested. Read the second
+              kind of figure as the formula evaluated at a fractional exponent, not as a whole
+              number of deposits. The duration field is stepped by whole years; the
+              calculation itself imposes no upper limit, so 61 years at 5% on 100 a month
+              still computes (USD 481,565.44 from USD 73,200.00 invested).
+            </dd>
+          </div>
+          <div>
+            <dt>Negative entries</dt>
+            <dd>
+              A negative monthly contribution or a negative expected return is floored to 0:
+              a −200 monthly contribution at 12% for 10 years returns USD 0.00 in every row,
+              and −3% on 500 a month for 10 years is counted as 0%, returning the deposits
+              alone (USD 60,000.00, Estimated Returns USD 0.00). There is no way to model a
+              shrinking pot with a negative rate — the growth part can be zero but never
+              negative in this tool. A zero or negative duration is counted as 1 year.
+            </dd>
+          </div>
+          <div>
+            <dt>One constant rate, start-of-month timing</dt>
+            <dd>
+              The same assumed monthly rate is applied to every deposit for its whole span,
+              and every deposit is treated as made at the start of its month. Real deposits
+              may land on a different day, and a real invested pot does not grow at one steady
+              rate — fees, charges, taxes and inflation, where they apply, are not in the
+              calculation. Small changes in the assumed rate matter more over long spans, so
+              try a second rate alongside the first when the answer hinges on it, and read
+              either run as arithmetic on its assumption.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .sc-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .sc-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .sc-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .sc-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .sc-section p { margin: 0; max-inline-size: 74ch; }
+  .sc-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .sc-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: sc-step;
+  }
+  .sc-steps li {
+    counter-increment: sc-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .sc-steps li::before {
+    content: counter(sc-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .sc-steps span { min-inline-size: 0; }
+
+  .sc-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .sc-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .sc-examples h3 { margin: 0; }
+  .sc-examples p { overflow-wrap: anywhere; }
+  .sc-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .sc-rows { display: grid; margin: 0; }
+  .sc-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .sc-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .sc-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .sc-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .sc-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .sc-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .sc-technical summary::-webkit-details-marker { display: none; }
+  .sc-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .sc-technical[open] :global(svg) { transform: rotate(90deg); }
+  .sc-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .sc-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .sc-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sc-section * { transition: none; }
+  }
+</style>

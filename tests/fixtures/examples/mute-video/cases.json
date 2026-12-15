@@ -1,0 +1,126 @@
+{
+  "tool": "mute-video",
+  "title": "Mute Video",
+  "route": "/media-tools/mute-video/",
+  "registry": {
+    "file": "src/tools/suite/registry.ts",
+    "line": 4050,
+    "entry": "makeJellyTool({ slug: 'mute-video', category: 'media', suite: 'media', title: 'Mute Video', description: 'Remove Audio from Video — A silent copy of your video.', action: 'Mute Video', fields: [{ kind: 'file', id: 'file', accept: [\".mp4\",\".webm\",\".mov\",\".mkv\"] }], liveRun: false }),",
+    "accept": [
+      ".mp4",
+      ".webm",
+      ".mov",
+      ".mkv"
+    ],
+    "liveRun": false,
+    "hasLimitationsField": false,
+    "flag": "Registry entry has no limitations array although the shared recorder caps runs at 120 s; the guide states the cap from the processor."
+  },
+  "processor": {
+    "file": "src/tools/suite/media-extras.ts",
+    "decodePath": "loadVideo(): hidden <video> element (preload=auto, muted), resolves on loadeddata; onerror rejects. recordFromVideo() seeks to start, plays at playbackRate 1 (default for mute), draws each frame to a canvas via requestAnimationFrame, and records canvas.captureStream(30) with MediaRecorder.",
+    "mimeCandidates": [
+      "video/webm;codecs=vp9,opus",
+      "video/webm;codecs=vp8,opus",
+      "video/webm",
+      "video/mp4"
+    ],
+    "mimeRule": "pickMime returns the first candidate MediaRecorder.isTypeSupported() accepts; ext is mp4 only when the chosen mime includes mp4, otherwise the caller ext (webm).",
+    "canvasSizing": "Math.max(2, Math.round(width / 2) * 2) x Math.max(2, Math.round(height / 2) * 2), with width/height = videoWidth/videoHeight for mute-video (even-rounded).",
+    "canvasExamples": [
+      {
+        "input": [
+          320,
+          180
+        ],
+        "canvas": [
+          320,
+          180
+        ]
+      },
+      {
+        "input": [
+          321,
+          181
+        ],
+        "canvas": [
+          322,
+          182
+        ]
+      },
+      {
+        "input": [
+          639,
+          479
+        ],
+        "canvas": [
+          640,
+          480
+        ]
+      }
+    ],
+    "videoBitsPerSecondDefault": 2500000,
+    "captureFps": 30,
+    "realtime": true,
+    "maxRecordSeconds": 120,
+    "durationRule": "Recording follows playback from 0 at 1x until currentTime reaches end (the full duration for mute-video) or 120 s of wall-clock elapsed time pass, whichever comes first.",
+    "audioTrackGuarantee": "Structural: the recorder stream is canvas.captureStream(30) only; the mute-video branch sets includeAudio:false, so the source video audio tracks are never added. The output therefore has no audio track at all (not a silent audio track).",
+    "alreadySilent": "No audio-track inspection in the mute branch: an already-silent clip is re-recorded the same way and produces the same video-only copy, meta and filename.",
+    "fileSizeCap": "None in the mute path: neither loadVideo nor recordFromVideo checks file.size.",
+    "filenameTemplate": "<stem>-mute-video.<ext> (stem = chosen name without its final extension; suffix is slug.replace('video-', '') which leaves \"mute-video\" unchanged because the slug contains no \"video-\" substring; ext is webm unless the supported recorder mime is mp4)",
+    "meta": "Removed the audio track (re-recorded video only).",
+    "errors": {
+      "noFile": "Choose a video file first.",
+      "decode": "Could not decode this media file in the current browser.",
+      "noVideoTrack": "Selected file has no video track.",
+      "noMediaRecorder": "This browser has no MediaRecorder — video export needs Chrome, Edge, Firefox, or Safari 17+.",
+      "canvasUnavailable": "Canvas unavailable.",
+      "playbackBlocked": "Playback was blocked — interact with the page, then run again.",
+      "noData": "Recording produced no data.",
+      "seekAtZero": "Could not seek to 0.00s."
+    }
+  },
+  "workedTrace": {
+    "note": "Code trace only (no measured fixture in this environment; see ffmpeg gap). A clip named clip.mp4 with a 320x180 picture: canvas 320x180, seek to 0, play at 1x, record the canvas stream; with a webm recorder mime the download is clip-mute-video.webm and the output line reads the meta above; no audio track is present because only the canvas track is recorded. Processing takes about the clip length (realtime), capped at 120 s.",
+    "inputName": "clip.mp4",
+    "inputSize": [
+      320,
+      180
+    ],
+    "canvasSize": [
+      320,
+      180
+    ],
+    "filenameWebm": "clip-mute-video.webm",
+    "filenameMp4": "clip-mute-video.mp4",
+    "meta": "Removed the audio track (re-recorded video only)."
+  },
+  "ffmpeg": {
+    "onPath": false,
+    "ffprobeOnPath": false,
+    "fixtureGenerated": false,
+    "gap": "ffmpeg/ffprobe are absent from PATH in this environment, so no tiny testsrc+sine fixture was generated and no ffprobe stream facts (duration/resolution/streams) are claimed. The landing worked example is a code trace and the spec covers refusal/structure paths only; a live success replay (upload, realtime record, download, in-page no-audio-track probe) remains a gap to close when a decodable fixture can be generated."
+  },
+  "existingVideoFilesFound": [
+    "tests/fixtures/examples/extract-audio/clip-audio.webm",
+    "tests/fixtures/examples/extract-audio/clip-silent.webm",
+    "tests/fixtures/examples/file-info/movie.mp4",
+    "tests/fixtures/examples/file-size-analyzer/holiday-video.mp4",
+    "tests/fixtures/examples/file-type-detector/clip.mp4",
+    "tests/fixtures/examples/file-type-detector/movie.webm",
+    ".scratch/downloads/mute-video/customer-mute-qa-7741-mute-video.webm",
+    ".scratch/downloads/screen-recorder/recording-1797096647752.webm",
+    ".scratch/downloads/video-compress/custom-video-compress-source-compress.webm",
+    ".scratch/downloads/video-converter/customer-video-converter-7741-converter.mp4",
+    ".scratch/downloads/video-crop/video-crop-custom-cropped.webm",
+    ".scratch/downloads/video-resize/customer-resize-clip-resize.webm",
+    ".scratch/downloads/video-rotate/customer-rotate-clip-rotated-270.webm",
+    ".scratch/downloads/video-speed/custom-speed-qa-speed.webm",
+    ".scratch/downloads/video-trim/custom-trim-source-trim.webm",
+    ".scratch/downloads/voice-recorder/recording-1797096816832.webm",
+    ".scratch/downloads/voice-recorder/recording-1797096843876.webm",
+    ".scratch/downloads/voice-recorder/recording-1797096880121.webm",
+    ".scratch/downloads/webcam-recorder/recording-1797096817848.webm",
+    ".scratch/fixtures/custom-customer-qa-640-fixed.webm"
+  ]
+}
