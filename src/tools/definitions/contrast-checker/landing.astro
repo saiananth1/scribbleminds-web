@@ -1,0 +1,337 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'compare-pair', label: 'Compare a pair' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-contrast-is-calculated', label: 'How contrast is calculated' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Outputs verified against the slug === 'contrast-checker' branch of
+// src/tools/suite/design-extras.ts (hexToRgb, relativeLuminance and
+// contrastRatio) in .scratch/contrast-checker-probe/probe.mjs.
+const examples = [
+  {
+    title: '#111827 on #ffffff — the starting pair',
+    meta: 'Contrast 17.74:1 — AA normal text: Pass, AA large text: Pass · AA — normal text (required 4.5:1) Pass · AA — large text (24px+) (required 3:1) Pass · AAA — normal text (required 7:1) Pass · AAA — large text (required 4.5:1) Pass · Non-text UI components (required 3:1) Pass',
+  },
+  {
+    title: '#000000 on #ffffff — black on white',
+    meta: 'Contrast 21.00:1 — AA normal text: Pass, AA large text: Pass · AA — normal text (required 4.5:1) Pass · AA — large text (24px+) (required 3:1) Pass · AAA — normal text (required 7:1) Pass · AAA — large text (required 4.5:1) Pass · Non-text UI components (required 3:1) Pass',
+  },
+  {
+    title: '#2251ff on #2251ff — a color against itself',
+    meta: 'Contrast 1.00:1 — AA normal text: Fail, AA large text: Fail · AA — normal text (required 4.5:1) Fail · AA — large text (24px+) (required 3:1) Fail · AAA — normal text (required 7:1) Fail · AAA — large text (required 4.5:1) Fail · Non-text UI components (required 3:1) Fail',
+  },
+  {
+    title: '#2251ff on #ffffff — brand blue on white',
+    meta: 'Contrast 5.69:1 — AA normal text: Pass, AA large text: Pass · AA — normal text (required 4.5:1) Pass · AA — large text (24px+) (required 3:1) Pass · AAA — normal text (required 7:1) Fail · AAA — large text (required 4.5:1) Pass · Non-text UI components (required 3:1) Pass',
+  },
+  {
+    title: '#777777 on #ffffff — gray below the 4.5 row',
+    meta: 'Contrast 4.48:1 — AA normal text: Fail, AA large text: Pass · AA — normal text (required 4.5:1) Fail · AA — large text (24px+) (required 3:1) Pass · AAA — normal text (required 7:1) Fail · AAA — large text (required 4.5:1) Fail · Non-text UI components (required 3:1) Pass',
+  },
+  {
+    title: '#767676 on #ffffff — one step darker, above the 4.5 row',
+    meta: 'Contrast 4.54:1 — AA normal text: Pass, AA large text: Pass · AA — normal text (required 4.5:1) Pass · AA — large text (24px+) (required 3:1) Pass · AAA — normal text (required 7:1) Fail · AAA — large text (required 4.5:1) Pass · Non-text UI components (required 3:1) Pass',
+  },
+  {
+    title: '#959595 on #ffffff — displays 3.00:1, still below the 3 rows',
+    meta: 'Contrast 3.00:1 — AA normal text: Fail, AA large text: Fail · AA — normal text (required 4.5:1) Fail · AA — large text (24px+) (required 3:1) Fail · AAA — normal text (required 7:1) Fail · AAA — large text (required 4.5:1) Fail · Non-text UI components (required 3:1) Fail',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="cck-section" aria-labelledby="compare-pair">
+    <h2 id="compare-pair" tabindex="-1">Set two colors, then select Contrast Checker</h2>
+    <ol class="cck-steps">
+      <li>
+        <span>
+          <strong>Set Foreground and Background color.</strong> Choose both colors with their
+          pickers. Foreground starts at #111827 and Background color at #ffffff. There is no text
+          field for a HEX, rgb() or named color, and no text-size control: the two picker values
+          are the whole input.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Contrast Checker.</strong> One ratio is computed from the pair and the
+          result line reads “Contrast …:1 — AA normal text: …, AA large text: …”.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Read the Check table.</strong> The columns are Check, Required, Result and
+          Yours. All five rows compare the same ratio with a different Required figure, and
+          Yours repeats the same displayed ratio in every row. The swatch behind the result uses
+          the background color as its background and the foreground color as its color.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="cck-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>Set Foreground and Background color as shown:</p>
+    <ul class="cck-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p class="cck-meta">{example.meta}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      Black on white reaches 21.00:1 and every row reads Pass; swapping the pair —
+      #ffffff on #000000 — gives the same 21.00:1, because the code puts the lighter luminance
+      on top of the division either way. A color against itself is 1.00:1 with every row Fail.
+      The two mid grays sit either side of the coded 4.5 comparison on white: #777777 displays
+      4.48:1 and fails the 4.5 rows, while #767676 displays 4.54:1 and passes them. One step
+      darker than the last example, #949494 on #ffffff displays 3.03:1 and passes the two rows
+      that require 3:1.
+    </p>
+  </section>
+
+  <section class="cck-section" aria-labelledby="how-contrast-is-calculated">
+    <h2 id="how-contrast-is-calculated" tabindex="-1">Each color gets a luminance, then the two are divided</h2>
+    <p>
+      Each picker value is read as three decimal channels from 0 to 255, and the same steps are
+      applied to the foreground and to the background:
+    </p>
+    <ul class="cck-units">
+      <li><strong>Scale</strong> — each channel is divided by 255, giving a value between 0 and 1</li>
+      <li><strong>Linearise</strong> — a scaled value at or below 0.03928 is divided by 12.92; a larger value becomes ((value + 0.055) ÷ 1.055) raised to the power 2.4</li>
+      <li><strong>Weight</strong> — luminance is 0.2126 × red + 0.7152 × green + 0.0722 × blue, using the linearised channels</li>
+      <li><strong>Divide</strong> — the larger luminance is put first: (lighter + 0.05) ÷ (darker + 0.05), so swapping foreground and background leaves the ratio unchanged</li>
+      <li><strong>Display</strong> — the ratio is shown rounded to two decimal places, such as 5.69:1</li>
+      <li><strong>Label each row</strong> — the unrounded ratio is compared with the row’s Required figure: at or above it the row reads “Pass”, below it “Fail”</li>
+    </ul>
+    <p>
+      The Pass and Fail words are those per-row comparisons of this pair’s ratio against the
+      coded Required figures listed below. Nothing else is measured, and no row says anything
+      about a page beyond the two colors entered here.
+    </p>
+  </section>
+
+  <section class="cck-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and rounding</h2>
+    <dl class="cck-rows">
+      <div>
+        <dt>Five rows, one ratio</dt>
+        <dd>
+          The table always shows the same five checks: “AA — normal text” required 4.5:1,
+          “AA — large text (24px+)” required 3:1, “AAA — normal text” required 7:1,
+          “AAA — large text” required 4.5:1, and “Non-text UI components” required 3:1. The
+          result line reports only the first two of these, as “AA normal text” and
+          “AA large text”.
+        </dd>
+      </div>
+      <div>
+        <dt>No text-size input</dt>
+        <dd>
+          There is no control for font size or weight, and the pair does not change when you
+          read a “large” row instead of a “normal” row. Both sizes are labelled against the
+          same ratio every time; which row applies to your content is for you to pick from the
+          labels as coded — including that the AAA large row carries no “(24px+)” suffix in the
+          table, while the AA large row does.
+        </dd>
+      </div>
+      <div>
+        <dt>Outputs</dt>
+        <dd>
+          A result line such as “Contrast 17.74:1 — AA normal text: Pass, AA large text: Pass”,
+          a swatch using the background color as its background and the foreground color as its
+          color, and the Check/Required/Result/Yours table. Nothing else is shown.
+        </dd>
+      </div>
+    </dl>
+    <details class="cck-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="cck-rows">
+          <div>
+            <dt>Display rounding, row labels</dt>
+            <dd>
+              The ratio is displayed with two decimal places, but each Pass/Fail is decided by
+              the unrounded ratio against its Required figure. Three pairs show the gap:
+              #697b70 on #ffffff displays “4.50:1” yet fails the 4.5 rows; #959595 on #ffffff
+              displays “3.00:1” yet fails the 3 rows; and #455c6c on #ffffff displays “7.00:1”
+              yet fails AAA — normal text, while #595959 on #ffffff also displays 7.00:1 and
+              passes that row because its unrounded ratio is at or above 7.
+            </dd>
+          </div>
+          <div>
+            <dt>Picker values only</dt>
+            <dd>
+              Both controls are color pickers supplying a six-digit HEX value. There is no way
+              to type rgb(), hsl(), a color name, a 3-digit or 8-digit HEX value, or an alpha
+              value, and transparency, gradients and images of text do not enter the ratio —
+              only the two solid picker colors are read.
+            </dd>
+          </div>
+          <div>
+            <dt>Missing values at processor level</dt>
+            <dd>
+              If a foreground value is missing or empty the processor substitutes #111827, and
+              if a background value is missing or empty it substitutes #ffffff, so an empty
+              pair gives the starting pair’s 17.74:1 rows. The pickers always supply a value,
+              so ordinary use does not reach that substitution.
+            </dd>
+          </div>
+          <div>
+            <dt>Refused values at processor level</dt>
+            <dd>
+              The processor’s HEX reader trims the value, removes a leading #, accepts 3 digits
+              (each doubled, so #f00 is read as #ff0000) or 6 digits, and stops anything else
+              — including 8-digit #ff000080, 4-digit #f008, rgb(255, 0, 0) and the name red —
+              with “Enter a hex color like #2251ff.” The pickers supply six digits, so no
+              control on this page reaches that refusal.
+            </dd>
+          </div>
+          <div>
+            <dt>Linearisation cut-off as coded</dt>
+            <dd>
+              The scaling step divides by 12.92 when the scaled channel is at or below 0.03928,
+              otherwise it raises ((value + 0.055) ÷ 1.055) to the power 2.4. Those constants
+              are the ones in the code for this tool.
+            </dd>
+          </div>
+          <div>
+            <dt>Invalid color</dt>
+            <dd>“Enter a hex color like #2251ff.”</dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .cck-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .cck-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .cck-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .cck-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .cck-section p { margin: 0; max-inline-size: 74ch; }
+  .cck-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .cck-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: cck-step;
+  }
+  .cck-steps li {
+    counter-increment: cck-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .cck-steps li::before {
+    content: counter(cck-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .cck-steps span { min-inline-size: 0; }
+
+  .cck-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .cck-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .cck-examples h3 { margin: 0; }
+  .cck-examples p { overflow-wrap: anywhere; }
+  .cck-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .cck-units { display: grid; gap: 6px; margin: 0; padding-inline-start: 1.25rem; }
+  .cck-units li { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+  .cck-rows { display: grid; margin: 0; }
+  .cck-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .cck-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .cck-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cck-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .cck-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .cck-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .cck-technical summary::-webkit-details-marker { display: none; }
+  .cck-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .cck-technical[open] :global(svg) { transform: rotate(90deg); }
+  .cck-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .cck-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .cck-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cck-section * { transition: none; }
+  }
+</style>

@@ -1,0 +1,406 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const sections = [
+  { id: 'sheet-steps', label: 'Make a contact sheet' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'grid-fit-labels', label: 'Grid, fit and labels' },
+  { id: 'limits-downloads', label: 'Limits and downloads' },
+  { id: 'if-it-fails', label: 'If a run stops' },
+] as const;
+const combineHref = localizedPath('/image-tools/image-combine/', locale);
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="cs-section" aria-labelledby="sheet-steps">
+    <h2 id="sheet-steps" tabindex="-1">Lay many images out in one labelled grid</h2>
+    <ol class="cs-steps">
+      <li>
+        <h3>Choose images</h3>
+        <p>
+          Under <strong>Choose file(s)</strong>, select several files at once or drop them into the
+          area above. At least two images are required, and they are placed in the order chosen —
+          left to right, then top row to bottom row — so choosing them in a different order is how
+          the sheet is rearranged. Only the first 20 chosen files are used: see Limits and downloads
+          for what happens to later files.
+        </p>
+      </li>
+      <li>
+        <h3>Set Columns and Cell width</h3>
+        <p>
+          The field labelled <strong>Columns (comma-separated)</strong> starts at 3; despite the
+          suffix it takes a single number, which is rounded and held between 1 and 6.
+          <strong>Cell width</strong> starts at 320 and is rounded and held between 120 and 600.
+          There is no rows setting — rows follow from the image count — and no control for spacing
+          between cells, outer padding, background colour, label on/off, or sorting.
+        </p>
+      </li>
+      <li>
+        <h3>Select Contact Sheet</h3>
+        <p>
+          Select <strong>Contact Sheet</strong>. The result line reads “Contact sheet of 3 images
+          (2 columns).” for the worked example below, and the single download is
+          <code>contact-sheet.png</code> whatever the source files were called or formatted as.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="cs-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: three shapes at 2 columns, Cell width 200</h2>
+    <p class="cs-lede">
+      A landscape, a portrait and a small square go in together. Each one is fitted whole inside a
+      square area, centred, with its file name under it. Rows are derived — ceil(3 ÷ 2) = 2 — so the
+      second row holds one picture and one empty slot.
+    </p>
+    <div class="cs-table-wrap" role="region" aria-label="Worked example contact sheet layout" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">Input</th><th scope="col">Where it lands at Columns 2, Cell width 200</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row"><code>landscape-red.png</code> — PNG, 400 × 200 px, 2,297 B. Red, with a blue 40 × 40 px marker in its top-left corner.</th>
+            <td>First cell at (10, 10). Scale is min(200 ÷ 400, 200 ÷ 200) = 0.5, so it is drawn 200 × 100 px at (10, 60), centred in the square — white shows above and below it. Its blue marker lands as a 20 × 20 px block at the drawn top-left.</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>portrait-green.png</code> — PNG, 200 × 400 px, 2,663 B. Green, with an amber 40 × 40 px marker in its bottom-right corner.</th>
+            <td>Second cell at (210, 10). Scale is 0.5, so it is drawn 100 × 200 px at (260, 10) — white shows to its left and right. Its amber marker lands at the drawn bottom-right corner (359, 209).</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>square-purple.png</code> — PNG, 100 × 100 px, 487 B. Purple, smaller than the cell, with a black 20 × 20 px marker in its bottom-left corner.</th>
+            <td>Third cell at (10, 238), first in row two. Scale is 2, so the small square is enlarged to fill the whole 200 × 200 px area at (10, 238); its black marker lands 40 × 40 px at the drawn bottom-left corner (10, 437). The fourth slot at (210, 238) stays white. Output: <code>contact-sheet.png</code>, 420 × 476 px, 4,613 B in the probe.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="cs-note">
+      Probe byte counts come from a Node run (sharp) resizing each picture by the same scale rule and
+      compositing it at the same offsets over white. The probe draws no label text — canvas lettering
+      cannot be mirrored exactly — so its byte count is lower than the sheet from the tool, which adds
+      the file names. Dimensions and thumbnail pixels are the invariants to check in the downloaded file.
+      At the starting settings (Columns 3, Cell width 320) the same three pictures would instead make a
+      single-row sheet of 980 × 368 px.
+    </p>
+  </section>
+
+  <section class="cs-section" aria-labelledby="grid-fit-labels">
+    <h2 id="grid-fit-labels" tabindex="-1">Columns set the width; rows, fit and labels are fixed rules</h2>
+    <dl class="cs-rows">
+      <div>
+        <dt>Sheet dimensions</dt>
+        <dd>
+          Width is <code>columns × cellWidth + 20</code> and height is
+          <code>rows × (cellWidth + 28) + 20</code>, where rows is the image count divided by the
+          columns, rounded up. The extra 20 on each axis is a fixed 10 px margin around the whole
+          grid — it is not a padding setting. The worked example is therefore
+          (2 × 200 + 20) × (2 × 228 + 20) = 420 × 476 px, and its last row keeps the full width even
+          though only one of its two slots holds a picture.
+        </dd>
+      </div>
+      <div>
+        <dt>Fit whole, centred, never cropped</dt>
+        <dd>
+          Each picture is scaled by <code>min(cellWidth ÷ width, cellWidth ÷ height)</code> and drawn
+          centred in the square <code>cellWidth × cellWidth</code> area at the top of its cell, so the
+          whole frame stays visible at its own proportions — there is no fill or cover choice that
+          crops edges away. A picture smaller than the cell is enlarged to touch two sides of the
+          square, as the 100 × 100 px square in the worked example is enlarged to 200 × 200 px; a
+          wide or tall picture leaves white on the other two sides. For edge-to-edge joining at natural
+          size instead, with no labels, use <a href={combineHref}>Combine images</a>.
+        </dd>
+      </div>
+      <div>
+        <dt>File-name labels always, cut at 40 characters</dt>
+        <dd>
+          Under every square is a fixed 28 px label strip holding the file name, centred in 15 px
+          dark slate text with its baseline 20 px below the square. Names are cut to their first
+          40 characters — no ellipsis is added, so a long name loses whatever falls after character 40,
+          extension included — and nothing shrinks, wraps or clips the result to the cell width.
+          There is no way to turn labels off, add numbers, or write custom captions.
+        </dd>
+      </div>
+      <div>
+        <dt>Cells side by side, empty slots left white</dt>
+        <dd>
+          Pictures are placed row by row in chosen order: the next cell starts exactly one
+          <code>cellWidth</code> to the right, or one <code>cellWidth + 28</code> down, with no gap
+          control between cells. A short final row is not centred — its trailing slots stay empty and
+          white, label strips included. There is no drag-to-reorder or sort setting; choose the files
+          again in the wanted order.
+        </dd>
+      </div>
+      <div>
+        <dt>White ground; stored orientation decoded as-is</dt>
+        <dd>
+          The sheet is filled white before any picture is drawn, so transparent pixels in a source PNG
+          show white through instead of staying transparent, and there is no background colour to pick.
+          Decoding passes no orientation option, so the bitmap sizes used for fitting are whatever the
+          browser’s default decode returns for a file with a stored orientation tag, and no metadata
+          from a source file is copied into the PNG of pixels.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="cs-section" aria-labelledby="limits-downloads">
+    <h2 id="limits-downloads" tabindex="-1">Limits and the single download</h2>
+    <details class="cs-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="cs-rows">
+          <div>
+            <dt>Files per run</dt>
+            <dd>
+              At least 2 files are required, and only the first 20 chosen files are decoded and placed.
+              A 21st file onward is silently ignored — no error, and the result line counts only the
+              pictures used (“Contact sheet of 20 images …”). Split a longer set into runs of 20 or
+              fewer, then place those sheets side by side if a single picture is still needed.
+            </dd>
+          </div>
+          <div>
+            <dt>Columns and cell width ranges</dt>
+            <dd>
+              Columns is rounded and held between 1 and 6 (3 at the start); Cell width is rounded and
+              held between 120 and 600 (320 at the start). Values outside those ranges are clamped when
+              the sheet is made, not rejected: Columns 99 gives 6 across, Cell width 1000 gives 600 px
+              cells. Asking for more columns than pictures still makes the sheet that wide, with empty
+              white slots filling the row.
+            </dd>
+          </div>
+          <div>
+            <dt>Sheet-size cap</dt>
+            <dd>
+              The shared canvas helper caps a sheet at 40,000,000 pixels. With at most 20 pictures,
+              6 columns and 600 px cells, the largest sheet those controls can make is
+              3,620 × 2,532 px (9,165,840 px), so the cap cannot be reached through this tool — the
+              20-file limit and the clamps bind long before it.
+            </dd>
+          </div>
+          <div>
+            <dt>Accepted files</dt>
+            <dd>
+              The picker lists <code>.png</code>, <code>.jpg</code>, <code>.jpeg</code>, <code>.webp</code>,
+              <code>.gif</code>, <code>.avif</code>, <code>.bmp</code>, <code>.svg</code>, <code>.tiff</code>,
+              <code>.heic</code>, <code>.ico</code> and <code>.tga</code>, and allows several files at
+              once. Whether a chosen file can be used is decided when it is decoded as an image, not by
+              its name — a format the current browser cannot decode fails the run. Mixed formats in one
+              run are fine: each decoded picture is fitted into its own cell.
+            </dd>
+          </div>
+          <div>
+            <dt>Output</dt>
+            <dd>
+              Always one PNG named <code>contact-sheet.png</code>, whatever the input formats were,
+              with no format, quality, naming or background choice. Labels are part of that PNG, drawn
+              under each thumbnail.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+
+  <section class="cs-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If a run stops, it stops for the whole set</h2>
+    <p class="cs-lede">
+      There is no skip-and-continue and no partial sheet: the first 20 files are all decoded before any
+      drawing starts, and <code>contact-sheet.png</code> is only handed back once the last one is placed.
+      Remove or replace the offending file, then run the rest again.
+    </p>
+    <details class="cs-technical">
+      <summary>Failure messages <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="cs-rows cs-rows-failures">
+          <div>
+            <dt>“Choose two or more images for a contact sheet.”</dt>
+            <dd>Fewer than two files are selected. Choose at least two images, then select Contact Sheet again.</dd>
+          </div>
+          <div>
+            <dt>A file that cannot be decoded as an image</dt>
+            <dd>
+              The decode error is shown (wording varies by browser) and nothing is downloaded. Usual causes: a
+              damaged file, a file renamed to an image extension whose contents are something else, or a format
+              the current browser cannot decode. Re-export the file, check its contents rather than its name, then
+              rerun the set without it — or with a converted copy in its place. A bad file after the 20th is never
+              decoded, because only the first 20 are read.
+            </dd>
+          </div>
+          <div>
+            <dt>“Image exceeds the 40-megapixel browser canvas limit.”</dt>
+            <dd>
+              The shared canvas helper’s cap. The controls here cannot reach it — at most 20 pictures,
+              6 columns and 600 px cells make at most 9,165,840 px — so a run through the tool should
+              not produce it.
+            </dd>
+          </div>
+          <div>
+            <dt>“Could not encode image.”</dt>
+            <dd>
+              The canvas encoder returned nothing for the sheet. Retry; if it repeats, try fewer pictures
+              or a smaller Cell width.
+            </dd>
+          </div>
+          <div>
+            <dt>“Canvas 2D context is unavailable.”</dt>
+            <dd>The current tab cannot create a drawing canvas. Reload the page and run the set again.</dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .cs-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .cs-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .cs-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .cs-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .cs-section p { margin: 0; max-inline-size: 76ch; }
+  .cs-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .cs-section a:hover, .cs-section a:focus-visible { text-decoration-thickness: 2px; }
+  .cs-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .cs-lede { max-inline-size: 72ch; }
+  .cs-note { max-inline-size: 72ch; font-size: 0.9375rem; color: var(--muted, #555); }
+
+  /* --- steps --- */
+  .cs-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: cs-step;
+  }
+  .cs-steps li {
+    counter-increment: cs-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .cs-steps li::before {
+    content: counter(cs-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .cs-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .cs-rows { display: grid; margin: 0; }
+  .cs-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .cs-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .cs-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cs-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .cs-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  /* --- technical details --- */
+  .cs-technical {
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+  }
+  .cs-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    list-style: none;
+    cursor: pointer;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .cs-technical summary::-webkit-details-marker { display: none; }
+  .cs-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .cs-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .cs-technical[open] :global(svg) { transform: rotate(90deg); }
+  .cs-technical > div { padding-block-end: 8px; }
+  .cs-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+
+  /* --- worked example table --- */
+  .cs-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    max-inline-size: 100%;
+  }
+  .cs-section table {
+    inline-size: 100%;
+    min-inline-size: 34rem;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .cs-section th, .cs-section td {
+    padding: 10px 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+  }
+  .cs-section thead th {
+    background: var(--canvas-soft, #f7f7f7);
+    font-weight: 700;
+    color: var(--ink, #333);
+  }
+  .cs-section tbody th { inline-size: 30%; font-weight: 550; color: var(--deep-blue, #051c2c); }
+  .cs-section td { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .cs-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .cs-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cs-section * { transition: none; }
+  }
+</style>

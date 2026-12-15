@@ -1,0 +1,362 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+
+const sections = [
+  { id: 'convert-steps', label: 'Convert AVIF to PNG' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'alpha-color-orientation', label: 'Transparency, color and orientation' },
+  { id: 'animated-avif', label: 'Animated AVIF' },
+  { id: 'if-it-fails', label: 'If conversion stops' },
+] as const;
+
+const jpgHref = localizedPath('/image-tools/avif-to-jpg/', locale);
+const resizeHref = localizedPath('/image-tools/resize-image/', locale);
+
+// Worked-example numbers verified with .scratch/avif-to-png-probe/probe.mjs, which mirrors
+// src/tools/image/image-codecs.ts (readImages + convert to PNG) using the repo Magick WASM x86
+// build. Fixture: tests/fixtures/examples/avif-to-png/bands.avif (test asset, never served here).
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="ap-section" aria-labelledby="convert-steps">
+    <h2 id="convert-steps" tabindex="-1">Convert a still AVIF to PNG</h2>
+    <ol class="ap-steps">
+      <li>
+        <h3>Choose AVIF</h3>
+        <p>
+          Under <strong>Source image</strong>, select <strong>Choose AVIF</strong> or drag one{' '}
+          <code>.avif</code> file into the area above. One still AVIF image is converted per run.
+        </p>
+      </li>
+      <li>
+        <h3>Leave the size blank, or set one side</h3>
+        <p>
+          Leave <strong>Width (px)</strong> and <strong>Height (px)</strong> empty to keep the displayed
+          size. Set one side to scale the other proportionally, or set both to fit the image inside
+          that box without changing its shape. There is no quality slider for PNG.
+        </p>
+      </li>
+      <li>
+        <h3>Convert AVIF to PNG, then download</h3>
+        <p>
+          Select <strong>Convert AVIF to PNG</strong> and download the PNG, named from your file with the
+          extension changed — <code>photo.avif</code> becomes <code>photo.png</code>. Check transparent
+          areas over a contrasting background before you rely on them.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="ap-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: four bands, alpha included</h2>
+    <p class="ap-lede">
+      The check picture is 64 × 32 px (528 B as a lossless AVIF) made of four 16 px vertical bands: opaque
+      red, opaque blue, half-transparent green and fully transparent. With both size fields blank, the
+      downloaded PNG is also 64 × 32 px (133 B in the processor-equivalent probe), and the sampled pixels
+      are identical in the decoded AVIF and the PNG:
+    </p>
+    <div class="ap-table-wrap" role="region" aria-label="Worked example AVIF to PNG pixels" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">Pixel</th><th scope="col">Decoded AVIF (RGBA)</th><th scope="col">Downloaded PNG (RGBA)</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Red band, (8, 16)</th><td>220, 36, 34, 255</td><td>220, 36, 34, 255</td></tr>
+          <tr><th scope="row">Blue band, (24, 16)</th><td>34, 84, 220, 255</td><td>34, 84, 220, 255</td></tr>
+          <tr><th scope="row">Half-transparent green, (40, 16)</th><td>36, 180, 90, 128</td><td>36, 180, 90, 128</td></tr>
+          <tr><th scope="row">Transparent band, (56, 16)</th><td>0, 0, 0, 0</td><td>0, 0, 0, 0</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Setting Width to 32 instead fits the same picture to 32 × 16 px (203 B in the probe); the band-centre
+      pixels above — at (4, 8), (12, 8), (20, 8) and (28, 8) — keep the same RGBA values, including alpha
+      128 on the green band and alpha 0 on the transparent band. A different PNG encoder writes a different
+      byte count for the same pixels (195 B for this picture); size here means the measured probe output,
+      not a fixed PNG byte count for every AVIF.
+    </p>
+  </section>
+
+  <section class="ap-section" aria-labelledby="alpha-color-orientation">
+    <h2 id="alpha-color-orientation" tabindex="-1">Transparency is kept; color is mapped to 8-bit sRGB</h2>
+    <dl class="ap-rows">
+      <div>
+        <dt>Alpha carries into the PNG</dt>
+        <dd>
+          Fully transparent pixels come out with alpha 0 and semi-transparent pixels keep their alpha level —
+          the worked example's green band holds alpha 128 in the download. Nothing is filled white or black
+          behind the picture, which is the difference from <a href={jpgHref}>AVIF to JPG</a>, where JPG has
+          no alpha channel and transparent areas are flattened onto white.
+        </dd>
+      </div>
+      <div>
+        <dt>Wide-gamut and HDR color can shift</dt>
+        <dd>
+          Pixels are normalized to 8-bit sRGB before the lossless PNG write: an embedded color profile is
+          converted to sRGB, and files without one are treated as sRGB. Highlights, saturated colors and
+          10-bit or HDR originals can therefore look different from the AVIF. Keep the AVIF itself if you
+          need its original color range.
+        </dd>
+      </div>
+      <div>
+        <dt>Recorded orientation is applied when decoding</dt>
+        <dd>
+          The decoder applies any recorded orientation to the pixels before sizing and encoding, so a picture
+          stored sideways is written in its displayed orientation — with width and height swapped for a
+          quarter-turn. The orientation tag itself is not copied into the PNG.
+        </dd>
+      </div>
+      <div>
+        <dt>Metadata does not carry over, and PNG size is not promised</dt>
+        <dd>
+          Embedded metadata such as location, camera details and color profiles is stripped before the PNG
+          is written. The PNG write itself is lossless, but the PNG can be larger than the compact AVIF
+          source. To set an exact output size first, use{' '}
+          <a href={resizeHref}>Resize Image</a> on a copy.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="ap-section" aria-labelledby="animated-avif">
+    <h2 id="animated-avif" tabindex="-1">Animated AVIF is refused, not reduced to its first frame</h2>
+    <p class="ap-lede">
+      This converter accepts one still AVIF image. Animated AVIF is stored as an image sequence (the{' '}
+      <code>avis</code> container brand), and the file identifier reads the container brands inside the
+      file and turns sequence files away before any decoding — this tool does not pick a frame for you, and
+      no PNG is produced from a sequence.
+    </p>
+    <p>
+      To convert part of an animation, export the single frame you want as a still AVIF from the program
+      that made the sequence, then convert that still here. Keep the sequence in its original file if you
+      still need the movement: a PNG written here holds one still picture.
+    </p>
+  </section>
+
+  <section class="ap-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
+    <p class="ap-lede">
+      A refused run produces no download. The limits and the exact refusal wording are listed below.
+    </p>
+    <details class="ap-technical">
+      <summary>Technical details, limits and failure messages <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="ap-rows ap-rows-failures">
+          <div>
+            <dt>File and dimension limits</dt>
+            <dd>
+              One AVIF file up to 16 MB, up to 4,096 px on either side and 12.5 megapixels in total. The
+              caps are checked before any Width or Height resizing, so typing a smaller size here cannot
+              rescue an input that is already over them — shrink a copy first.
+            </dd>
+          </div>
+          <div>
+            <dt>Output name</dt>
+            <dd>
+              The PNG takes your file name with its extension replaced by <code>.png</code> —{' '}
+              <code>photo.avif</code> becomes <code>photo.png</code>. Path separators and control characters
+              in the name are replaced with underscores, and a name left empty once its extension is removed
+              falls back to <code>image</code>.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Choose a still PNG, AVIF or HEIC image. Image sequences in these formats are unsupported.&rdquo;</dt>
+            <dd>
+              The container brands mark a sequence — <code>avis</code> for animated AVIF, or another sequence
+              brand. Export a single still frame as a still AVIF and convert that instead.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
+            <dd>
+              The bytes are not a readable AVIF — commonly a damaged download, or a JPG, PNG or WebP renamed
+              to <code>.avif</code>. The identifier checks the container brand inside the file, not just the
+              extension. Re-export a genuine AVIF and check the contents.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
+            <dd>
+              The image is over 4,096 px on a side or over 12.5 megapixels in total. Make a smaller copy and
+              convert that copy.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
+            <dd>
+              A Width or Height value was not a whole number from 1 to 4,096 px. Clear the field to keep the
+              original side, or type a valid value and convert again.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
+            <dd>
+              The PNG encode failed on this device. Reducing Width or Height is the practical next step.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
+            <dd>
+              The conversion ran out of time on this device. A smaller image is the reliable fix; retrying
+              the same large file usually reaches the same stop.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .ap-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .ap-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ap-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ap-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .ap-section p { margin: 0; max-inline-size: 76ch; }
+  .ap-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .ap-section a:hover, .ap-section a:focus-visible { text-decoration-thickness: 2px; }
+  .ap-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .ap-lede { max-inline-size: 72ch; }
+
+  /* --- steps --- */
+  .ap-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: ap-step;
+  }
+  .ap-steps li {
+    counter-increment: ap-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .ap-steps li::before {
+    content: counter(ap-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .ap-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .ap-rows { display: grid; margin: 0; }
+  .ap-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ap-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ap-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ap-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .ap-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  /* --- technical details --- */
+  .ap-technical {
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+  }
+  .ap-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    list-style: none;
+    cursor: pointer;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .ap-technical summary::-webkit-details-marker { display: none; }
+  .ap-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .ap-technical[open] :global(svg) { transform: rotate(90deg); }
+  .ap-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ap-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .ap-technical > div { padding-block-end: 8px; }
+
+  /* --- worked example table --- */
+  .ap-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    max-inline-size: 100%;
+  }
+  .ap-section table {
+    inline-size: 100%;
+    min-inline-size: 34rem;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .ap-section th, .ap-section td {
+    padding: 10px 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+  }
+  .ap-section thead th {
+    background: var(--canvas-soft, #f7f7f7);
+    font-weight: 700;
+    color: var(--ink, #333);
+  }
+  .ap-section tbody th { inline-size: 34%; font-weight: 550; color: var(--deep-blue, #051c2c); }
+  .ap-section td { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .ap-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .ap-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ap-section * { transition: none; }
+  }
+</style>

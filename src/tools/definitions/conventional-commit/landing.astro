@@ -1,0 +1,363 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'build-the-header', label: 'Build the header' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-the-header-is-assembled', label: 'How the header is assembled' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Exact headers verified against the conventional-commit branch in
+// src/tools/suite/dev-suite.ts with .scratch/conventional-commit-probe/probe.mjs.
+// The branch emits one header line only: no body, no footer, no trailing newline.
+const workedExamples = [
+  {
+    title: 'feat with a scope',
+    inputs: 'Commit type feat · Scope (optional) api · Short summary “add token refresh” · Breaking change off',
+    output: 'feat(api): add token refresh',
+  },
+  {
+    title: 'feat with a scope and breaking change',
+    inputs: 'Commit type feat · Scope (optional) api · Short summary “send an email when an order ships” · Breaking change on',
+    output: 'feat(api)!: send an email when an order ships',
+  },
+  {
+    title: 'fix with no scope',
+    inputs: 'Commit type fix · Scope (optional) empty · Short summary “correct null check on empty cart” · Breaking change off',
+    output: 'fix: correct null check on empty cart',
+  },
+  {
+    title: 'chore breaking, no scope',
+    inputs: 'Commit type chore · Scope (optional) empty · Short summary “drop Node 14 support” · Breaking change on',
+    output: 'chore!: drop Node 14 support',
+  },
+] as const;
+
+const headerTemplate = "${type}${scope ? `(${scope})` : ''}${breaking ? '!' : ''}: ${subject}";
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="cc-section" aria-labelledby="build-the-header">
+    <h2 id="build-the-header" tabindex="-1">Write the summary, then format the header</h2>
+    <ol class="cc-steps">
+      <li>
+        <span>
+          <strong>Type the summary in Short summary, then select Format Commit.</strong> Short summary is the field
+          shown first. That first <strong>Format Commit</strong> opens the workspace and formats a header with the
+          starting values — type <code>feat</code>, no scope, breaking change off — so the fields below are there
+          to set next.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Commit type, Scope (optional) and Breaking change (!) in the workspace.</strong> Commit type
+          starts on <code>feat</code> and offers <code>feat</code>, <code>fix</code>, <code>docs</code>,{' '}
+          <code>style</code>, <code>refactor</code>, <code>perf</code>, <code>test</code> and <code>chore</code>.
+          Scope (optional) names the affected area, such as <code>api</code> or <code>parser</code>. Tick{' '}
+          <strong>Breaking change (!)</strong> only when the change is incompatible. In the workspace, edits
+          re-format the header automatically; the <strong>Format Commit</strong> button formats on demand too.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Copy the single header line with Copy output.</strong> The result is one line of code text — the
+          header only, with no body or footer lines attached and no download offered. Add a body or footers in
+          your commit editor afterwards if your workflow uses them (see Limits below).
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="cc-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>Each header below is the exact output for the stated field values.</p>
+    <div class="cc-examples">
+      {workedExamples.map((example) => (
+        <figure class="cc-example">
+          <figcaption>{example.title}</figcaption>
+          <p class="cc-inputs">{example.inputs}</p>
+          <pre class="cc-snippet">{example.output}</pre>
+        </figure>
+      ))}
+    </div>
+    <p>
+      Notice where the breaking marker lands: with a scope it follows the closing parenthesis —
+      <code>feat(api)!:</code> — and without a scope it follows the type directly — <code>chore!:</code>. In both
+      cases it sits immediately before the colon, with no space around it.
+    </p>
+  </section>
+
+  <section class="cc-section" aria-labelledby="how-the-header-is-assembled">
+    <h2 id="how-the-header-is-assembled" tabindex="-1">How the header is assembled</h2>
+    <p>
+      Every run joins the same parts in the same order: the type, the scope in parentheses when one is set, a{' '}
+      <code>!</code> when the breaking-change box is ticked, then <code>:</code> plus one space, then the summary.
+      There is nowhere for a body or footer to go — the fields for later commit-message sections are not part of
+      this builder, so the output always ends at the summary.
+    </p>
+    <dl class="cc-rows">
+      <div>
+        <dt>Commit type — eight values, starting on feat</dt>
+        <dd>
+          The select offers <code>feat</code>, <code>fix</code>, <code>docs</code>, <code>style</code>,{' '}
+          <code>refactor</code>, <code>perf</code>, <code>test</code> and <code>chore</code>, and starts on{' '}
+          <code>feat</code>. The chosen value is copied into the header exactly as listed, in lower case. There is
+          no free-text type field, so values the wider specification allows are not offered here — pick the
+          closest of the eight.
+        </dd>
+      </div>
+      <div>
+        <dt>Scope (optional) — parentheses only when set</dt>
+        <dd>
+          A non-empty scope is wrapped in parentheses straight after the type: <code>feat(api):</code>. The scope
+          field holds up to 40 characters. Both ends of the scope are trimmed before assembly, so a scope typed
+          with spaces around <code>api</code> becomes <code>(api)</code>, and a scope of only spaces is treated as no scope at all
+          — the parentheses are omitted entirely rather than emitted empty. Inside text is kept as typed: a scope
+          of <code>my scope</code> comes out as <code>(my scope)</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>Breaking change (!) — a marker before the colon, nothing else</dt>
+        <dd>
+          Ticking <strong>Breaking change (!)</strong> inserts a single <code>!</code> immediately before the
+          colon, after the scope when there is one: <code>feat(api)!:</code> with a scope, <code>fix!:</code>{' '}
+          without. Leave it unticked and nothing is inserted. No <code>BREAKING CHANGE:</code> footer line is
+          generated in either case — the <code>!</code> is the only breaking-change signal this builder emits, so
+          add a footer afterwards if your release tooling reads one.
+        </dd>
+      </div>
+      <div>
+        <dt>Short summary — required, trimmed at the ends only</dt>
+        <dd>
+          The summary follows the colon and the single space after it: <code>fix: correct null check</code>. The
+          field holds up to 120 characters. Leading and trailing spaces are trimmed, then the text is kept
+          character for character — an inner colon stays (<code>handle edge: empty cart</code>) and a trailing
+          period you type is kept too (<code>add thing.</code>). Nothing rewrites the wording, capitalisation or
+          punctuation of the summary for you.
+        </dd>
+      </div>
+      <div>
+        <dt>Colon spacing and line breaks</dt>
+        <dd>
+          The separator is exactly one colon followed by one space, with no space before the colon. The output is
+          that single header line on its own: no trailing newline, no blank line, and no body or footer lines
+          after it. The body and footer sections described by the Conventional Commits format are yours to add
+          when you commit, one blank line below the header.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="cc-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits and errors</h2>
+    <dl class="cc-rows">
+      <div>
+        <dt>An empty summary is refused</dt>
+        <dd>
+          A blank or whitespace-only Short summary stops the run with the message <code>Enter a commit subject.</code>{' '}
+          Scope and breaking-change settings do not bypass it: with no summary there is no header, whatever the
+          other fields hold. Type a summary and format again.
+        </dd>
+      </div>
+      <div>
+        <dt>Header only — no body, footers or issue references</dt>
+        <dd>
+          There is no field for a commit body, a <code>BREAKING CHANGE:</code> footer, issue references or other
+          footers, and the builder never appends those lines itself. The copied output is the header and nothing
+          after it. Write any body or footer text in your commit editor, separated from the header by a blank
+          line, if your project’s format calls for it.
+        </dd>
+      </div>
+      <div>
+        <dt>Type list and field lengths are fixed</dt>
+        <dd>
+          Commit type is limited to the eight listed values, Scope (optional) to 40 characters and Short summary
+          to 120 characters as typed into the fields. A scope or summary is otherwise passed through as typed
+          after its ends are trimmed — parentheses, colons and repeated inner spaces are not cleaned up — so
+          check the single output line before copying it into a commit.
+        </dd>
+      </div>
+    </dl>
+    <details class="cc-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="cc-rows">
+          <div>
+            <dt>Assembly, character for character</dt>
+            <dd>
+              The header is built as <code>{headerTemplate}</code>. The middle parts appear only when their field
+              is set: <code>(scope)</code> when the trimmed scope is non-empty, and <code>!</code> when the
+              breaking-change box is ticked. The result is returned as code text with no meta line and a Copy
+              output button; the branch returns no file download.
+            </dd>
+          </div>
+          <div>
+            <dt>Starting values and fallbacks</dt>
+            <dd>
+              Commit type starts on <code>feat</code>, Breaking change (!) starts unticked, and Scope (optional)
+              and Short summary start empty. If a type value ever arrived empty, the processor would fall back to{' '}
+              <code>feat</code>; through the select on screen a value is always present. Trimming applies to the
+              scope and the summary only — the type value is used exactly as selected.
+            </dd>
+          </div>
+          <div>
+            <dt>Length limits live in the fields</dt>
+            <dd>
+              The 40-character scope limit and 120-character summary limit are set on the input fields themselves.
+              The processor adds no further length check of its own: it assembles whatever field values it
+              receives, so with the fields filled to their limits the longest possible header is the type, a
+              40-character scope in parentheses, the <code>!</code> marker, the colon-and-space separator
+              and a 120-character summary on one line.
+            </dd>
+          </div>
+          <div>
+            <dt>Where this builder stops short of the full format</dt>
+            <dd>
+              The Conventional Commits specification describes a message of header, optional body and optional
+              footers, with breaking changes signalled by <code>!</code> in the header, a{' '}
+              <code>BREAKING CHANGE:</code> footer, or both. This builder covers the header only: it emits the{' '}
+              <code>!</code> form when ticked and never writes body or footer lines. Treat its output as the first
+              line of the commit message, not the whole message, when your workflow needs those sections.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .cc-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .cc-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .cc-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .cc-section p { margin: 0; max-inline-size: 74ch; }
+  .cc-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .cc-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: cc-step;
+  }
+  .cc-steps li {
+    counter-increment: cc-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .cc-steps li::before {
+    content: counter(cc-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .cc-steps span { min-inline-size: 0; }
+
+  .cc-examples { display: grid; gap: 16px; min-inline-size: 0; }
+  .cc-example { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
+  .cc-example figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cc-inputs { color: var(--muted, #5b6b7a); overflow-wrap: anywhere; }
+  .cc-snippet {
+    margin: 0;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-x: auto;
+    white-space: pre;
+  }
+
+  .cc-rows { display: grid; margin: 0; }
+  .cc-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .cc-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .cc-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cc-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .cc-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .cc-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .cc-technical summary::-webkit-details-marker { display: none; }
+  .cc-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .cc-technical[open] :global(svg) { transform: rotate(90deg); }
+  .cc-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .cc-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .cc-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cc-section * { transition: none; }
+  }
+</style>
