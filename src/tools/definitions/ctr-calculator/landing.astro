@@ -1,0 +1,337 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'calculate-ctr', label: 'Calculate CTR' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-ctr-is-counted', label: 'How CTR is counted' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Outputs verified against the processor code with the node probe in
+// .scratch/ctr-calculator-probe/probe.mjs (same arithmetic as
+// src/tools/suite/calc-suite.ts, shared ctr/cpm/cpc branch). This slug's
+// registry defaults differ from its siblings: 100000 impressions, 2400
+// clicks and 500 total ad spend, with the button labelled Calculate Ad
+// Metrics. The meta line shows CTR to two decimals and the CTR row to
+// three; CPM and CPC are bare two-decimal numbers with no currency prefix.
+const examples = [
+  {
+    title: 'Defaults left unchanged: 100,000 impressions, 2,400 clicks, 500 total ad spend',
+    calculation:
+      '2,400 ÷ 100,000 × 100 = 2.400%. The same totals give CPM as 500 ÷ 100,000 × 1,000 = 5.00, and CPC as 500 ÷ 2,400 = 0.20833…, shown rounded to 0.21.',
+    result: 'CTR: 2.400%',
+    meta: 'CTR 2.40% · CPM 5.00 · CPC 0.21',
+  },
+  {
+    title: 'A smaller run: 50,000 impressions, 600 clicks, 300 total ad spend',
+    calculation:
+      '600 ÷ 50,000 × 100 = 1.200%. Here CPM is 300 ÷ 50,000 × 1,000 = 6.00, and CPC is 300 ÷ 600 = 0.50 — a lower CTR alongside a higher CPM than the defaults, because spend fell less than impressions did.',
+    result: 'CTR: 1.200%',
+    meta: 'CTR 1.20% · CPM 6.00 · CPC 0.50',
+  },
+  {
+    title: 'A rate that does not divide evenly: 900 impressions, 7 clicks, 70 total ad spend',
+    calculation:
+      '7 ÷ 900 × 100 = 0.777…, shown as 0.778% in the row and 0.78% on the line above the table. CPM is 70 ÷ 900 × 1,000 = 77.777…, shown as 77.78, and CPC is 70 ÷ 7 = 10.00.',
+    result: 'CTR: 0.778%',
+    meta: 'CTR 0.78% · CPM 77.78 · CPC 10.00',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="ctr-section" aria-labelledby="calculate-ctr">
+    <h2 id="calculate-ctr" tabindex="-1">Enter impressions and clicks, then read the CTR row</h2>
+    <ol class="ctr-steps">
+      <li>
+        <span>
+          <strong>Set Impressions.</strong> It starts at 100000. Enter the total number of times
+          the ad was shown for the same campaign and reporting period as the clicks below. On the
+          landing stage only Impressions shows — select <strong>Calculate Ad Metrics</strong> once
+          to open the workspace, where the Clicks and Total ad spend fields appear, then set them.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Clicks and Total ad spend.</strong> They start at 2400 and 500. Clicks is
+          the numerator of the CTR division. Total ad spend does not enter that division at all —
+          it sets the CPM and CPC rows, so changing spend alone cannot change CTR.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Calculate Ad Metrics, then read the line and the three rows.</strong> The
+          line above the table reads <strong>CTR …% · CPM … · CPC …</strong>. The rows are
+          <strong>CTR (Click-Through Rate)</strong>, <strong>CPM (Cost per 1,000 Impr.)</strong>
+          and <strong>CPC (Cost per Click)</strong>. There is no currency field: the money rows are
+          bare numbers in the same unit you entered for Total ad spend.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="ctr-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <ul class="ctr-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p>{example.calculation}</p>
+          <p><strong>{example.result}</strong>.</p>
+          <p class="ctr-meta">{example.meta}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      Each metric uses only two of the three totals, so a change lands on at most two rows.
+      Doubling Total ad spend to 1,000 at the defaults leaves CTR at 2.400% while CPM rises to
+      10.00 and CPC to 0.42. Doubling Impressions to 200,000 instead halves CTR to 1.200% and CPM
+      to 2.50 while CPC stays at 0.21. Doubling Clicks to 4,800 at the defaults doubles CTR to
+      4.800%, leaves CPM at 5.00, and brings CPC down to 0.10 because the same spend is spread
+      over twice as many clicks.
+    </p>
+  </section>
+
+  <section class="ctr-section" aria-labelledby="how-ctr-is-counted">
+    <h2 id="how-ctr-is-counted" tabindex="-1">How CTR is counted</h2>
+    <p>
+      Divide Clicks by Impressions, then multiply by 100:
+      <code>CTR = Clicks ÷ Impressions × 100</code>. In words, the percentage reads as clicks per
+      100 impressions — 2.400% at the defaults means 2.4 clicks for every 100 showings in the
+      totals entered. The companion rows between them cover the third total: CPM divides Total ad
+      spend by Impressions and multiplies by 1,000, and CPC divides Total ad spend by Clicks, so
+      every row is built from the same three totals paired differently. CTR alone says nothing
+      about cost: the defaults with 0 total ad spend still read CTR 2.400% while CPM and CPC
+      both read 0.00. Only the totals behind the three fields enter the arithmetic — there are no
+      date, campaign, placement or audience fields to split clicks or impressions, and nothing
+      here judges whether a rate is good, what a platform will charge next, or whether anyone
+      went on to buy anything.
+    </p>
+  </section>
+
+  <section class="ctr-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and zero impressions</h2>
+    <dl class="ctr-rows">
+      <div>
+        <dt>No refusal message — zero impressions floors to 1</dt>
+        <dd>
+          There is no error text for empty, zero or negative entries. Impressions are floored at
+          1 and Clicks and Total ad spend at 0, and an empty field is read as 0 before that floor
+          is applied — so 0 impressions at the defaults is counted as 1 impression and returns a
+          CTR row of 240000.000% (240000.00% on the line above the table) with CPM 500,000.00,
+          while CPC stays at 0.21. Treat a row built on a floored entry as invalid and re-enter
+          the actual impression count instead.
+        </dd>
+      </div>
+      <div>
+        <dt>Outputs</dt>
+        <dd>
+          The line above the table plus the CTR, CPM and CPC rows only. There is no clicks-needed
+          or impressions-needed figure for a target CTR, no benchmark or verdict on whether a rate
+          is good, no conversion, cost-per-acquisition or revenue figure, and no date fields.
+        </dd>
+      </div>
+    </dl>
+    <details class="ctr-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="ctr-rows">
+          <div>
+            <dt>Rounding and display</dt>
+            <dd>
+              The line above the table shows CTR to two decimal places and CPM and CPC to two
+              decimals with a thousands separator once a value reaches four figures and no
+              currency prefix. The CTR row shows three decimals and, because it uses plain
+              fixed-point formatting, no thousands comma — the floored-impressions case above
+              reads 240000.000%, not 240,000.000%. Each figure is worked out before display
+              rounding: 7 ÷ 900 × 100 = 0.777… shows as a CTR row of 0.778% and a line value of
+              0.78%, while 1 click in 100,000 impressions is 0.001% in the row but 0.00% on the
+              line.
+            </dd>
+          </div>
+          <div>
+            <dt>Defaults</dt>
+            <dd>
+              The three fields start at 100000 impressions, 2400 clicks and 500 total ad spend,
+              so selecting Calculate Ad Metrics without changing anything gives the line
+              “CTR 2.40% · CPM 5.00 · CPC 0.21” and rows of 2.400%, 5.00 and 0.21.
+            </dd>
+          </div>
+          <div>
+            <dt>Empty and negative entries</dt>
+            <dd>
+              An empty field is read as 0 rather than replaced by its starting value. Total ad
+              spend and Clicks are then floored at 0, while Impressions is floored at 1. So an
+              empty Clicks at the defaults gives CTR 0.000% and CPC 0.00 with CPM still 5.00, a
+              negative Total ad spend such as −50 is counted as 0 — CTR stays at 2.400% while CPM
+              and CPC read 0.00 — and an empty, zero or negative Impressions gives the floored
+              240000.000% CTR row above. If all three fields are blank, the rows read CTR 0.000%,
+              CPM 0.00 and CPC 0.00 — calm-looking figures built entirely on floored entries.
+            </dd>
+          </div>
+          <div>
+            <dt>Zero clicks</dt>
+            <dd>
+              With 0 clicks the CTR division gives 0%, and CPC is guarded separately — it returns
+              0 instead of dividing by zero — so at the defaults the rows read CTR 0.000%, CPM
+              5.00 and CPC 0.00. That CPC 0.00 means no clicks were entered, not that clicks were
+              free. A genuinely zero Clicks count is also what a CTR of 0.000% reports, whereas a
+              single click in 100,000 impressions still shows 0.001% in the CTR row.
+            </dd>
+          </div>
+          <div>
+            <dt>More clicks than impressions is not capped</dt>
+            <dd>
+              Nothing limits CTR to 100%. Entering more Clicks than Impressions — 250 clicks in
+              100 impressions with the default spend — reads CTR 250.000% with CPM 5,000.00 and
+              CPC 2.00, with no error. A percentage above 100 here means the two totals do not
+              belong to the same showings, so check that Clicks and Impressions cover the same
+              campaign and period before using the row.
+            </dd>
+          </div>
+          <div>
+            <dt>Same totals, same period</dt>
+            <dd>
+              CTR divides the clicks total by the impressions total exactly as entered. There are
+              no date, placement or audience fields, no weighting, and no deduplication —
+              impressions count every showing, including repeat showings to the same person, and
+              reach (unique people) is not an input. Keep impressions, clicks and total ad spend
+              from the same campaign and reporting period, or the percentage mixes totals that do
+              not belong together. Fractional entries are likewise divided as parsed rather than
+              rounded to whole counts first: 2,400.5 clicks at the defaults still shows CTR 2.40%
+              on the line but 2.401% in the row, and 100000.5 impressions still displays the
+              default rows because the fraction is smaller than the display rounding. Enter whole
+              counts from your report when you have them.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .ctr-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .ctr-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ctr-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ctr-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .ctr-section p { margin: 0; max-inline-size: 74ch; }
+  .ctr-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .ctr-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: ctr-step;
+  }
+  .ctr-steps li {
+    counter-increment: ctr-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .ctr-steps li::before {
+    content: counter(ctr-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .ctr-steps span { min-inline-size: 0; }
+
+  .ctr-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .ctr-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .ctr-examples h3 { margin: 0; }
+  .ctr-examples p { overflow-wrap: anywhere; }
+  .ctr-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .ctr-rows { display: grid; margin: 0; }
+  .ctr-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ctr-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ctr-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ctr-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .ctr-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .ctr-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .ctr-technical summary::-webkit-details-marker { display: none; }
+  .ctr-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .ctr-technical[open] :global(svg) { transform: rotate(90deg); }
+  .ctr-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .ctr-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .ctr-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ctr-section * { transition: none; }
+  }
+</style>

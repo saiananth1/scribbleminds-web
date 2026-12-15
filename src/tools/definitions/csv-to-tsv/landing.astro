@@ -1,0 +1,350 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+// Worked examples are kept as string literals so the separator in each
+// output is a real tab character, not spaces (probe cases registered in
+// tests/fixtures/examples/csv-to-tsv/cases.json).
+const quotedCommaInput = 'customer,city,note\n"Lopez, Marta",Porto,"Said ""ready"" on Monday"\nKenji,Kyoto,plain';
+const quotedCommaOutput = 'customer\tcity\tnote\nLopez, Marta\tPorto\t"Said ""ready"" on Monday"\nKenji\tKyoto\tplain';
+const semiInput = 'name;city;note\n"Ana; Maria";Porto;"paid, in full"\nBob;Oslo;plain';
+const semiOutput = 'name\tcity\tnote\nAna; Maria\tPorto\tpaid, in full\nBob\tOslo\tplain';
+const tabInput = 'name,note\nMara,"has\ttab"\nOtto,"has,comma"\nCid,"line1\nline2"';
+const tabOutput = 'name\tnote\nMara\t"has\ttab"\nOtto\thas,comma\nCid\t"line1\nline2"';
+---
+
+<ToolLandingGuide
+  {marketing}
+  singleColumn
+  sections={[
+    { id: 'convert-steps', label: 'Convert' },
+    { id: 'source-reading', label: 'Reading the source' },
+    { id: 'tab-writing', label: 'Writing tabs' },
+    { id: 'file-requirements', label: 'Requirements' },
+    { id: 'if-it-fails', label: 'If it fails' },
+  ]}
+>
+  <div class="ctv-guide">
+    <section class="ctv-section" aria-labelledby="convert-steps">
+      <h2 id="convert-steps" tabindex="-1">Turn comma-separated rows into tab-separated rows</h2>
+      <ol class="ctv-steps">
+        <li>
+          <h3>Paste rows or import a CSV file</h3>
+          <p>
+            Paste into <strong>CSV input</strong>, or use <strong>Or import CSV file</strong> for a
+            <code>.csv</code> or <code>.txt</code> file — the file&rsquo;s text is loaded into the same box
+            and converted from there. There is no output-delimiter field to set: the output is always a tab
+            character. The source separator is detected from the first line (see below).
+          </p>
+        </li>
+        <li>
+          <h3>Select Convert to TSV</h3>
+          <p>
+            The status line reads <code>Converted 3 row(s).</code> for three kept rows, and the tab-separated
+            text appears in the output panel. Select <strong>Copy output</strong> to copy that text — this tool
+            returns text to copy, not a download file. Check the quoting in the first rows against the rules
+            below before pasting the result anywhere.
+          </p>
+        </li>
+      </ol>
+
+      <div class="ctv-example">
+        <h3>Worked example — quoted commas become bare</h3>
+        <p class="ctv-example-label">Input (comma)</p>
+        <pre class="ctv-input"><code>{quotedCommaInput}</code></pre>
+        <p class="ctv-example-label">Output (tab)</p>
+        <pre class="ctv-output"><code>{quotedCommaOutput}</code></pre>
+        <p>
+          <code>Lopez, Marta</code> loses its quotes because a comma inside a tab-separated field needs no
+          protection, while <code>Said "ready" on Monday</code> keeps quotes with each inner quote doubled,
+          because the field contains double quotes. The output ends at <code>plain</code> — there is no trailing
+          newline, even when the input ends with one.
+        </p>
+      </div>
+
+      <div class="ctv-example">
+        <h3>Worked example — a semicolon source still ends as tabs</h3>
+        <p class="ctv-example-label">Input (semicolon)</p>
+        <pre class="ctv-input"><code>{semiInput}</code></pre>
+        <p class="ctv-example-label">Output (tab)</p>
+        <pre class="ctv-output"><code>{semiOutput}</code></pre>
+        <p>
+          The source separator is detected, but the output separator is not a choice: both fields come out
+          tab-separated and bare. <code>Ana; Maria</code> needs no quotes once the semicolon is no longer the
+          separator, and <code>paid, in full</code> needs none because the comma is not either.
+        </p>
+      </div>
+
+      <div class="ctv-example">
+        <h3>Worked example — only tab-bearing and line-break fields stay quoted</h3>
+        <p class="ctv-example-label">Input (comma)</p>
+        <pre class="ctv-input"><code>{tabInput}</code></pre>
+        <p class="ctv-example-label">Output (tab), shown with tab spacing</p>
+        <pre class="ctv-output"><code>{tabOutput}</code></pre>
+        <p>
+          Fields are separated by a tab character. A field containing a tab or a line feed is wrapped in double
+          quotes, with the tab or line break written as itself inside the quotes — never as backslash text.
+          <code>has,comma</code> is written bare because a comma needs no protection once tabs separate the fields.
+        </p>
+      </div>
+    </section>
+
+    <section class="ctv-section" aria-labelledby="source-reading">
+      <h2 id="source-reading" tabindex="-1">How the source text is read</h2>
+      <p class="ctv-lede">
+        The source delimiter is auto-detected and cannot be chosen, while the output delimiter is fixed as a
+        tab. Everything else — quote handling, row filtering and ragged rows — follows the fixed rules below.
+      </p>
+      <dl class="ctv-rows">
+        <div>
+          <dt>Source delimiter detection</dt>
+          <dd>Only the <strong>first line</strong> is examined. Comma, tab, semicolon and pipe are each counted on that line and the most frequent wins; ties keep the earlier candidate in the order comma, tab, semicolon, pipe. If none of the four appears — or the first line is blank — the source is read as comma-separated. Later lines play no part in the choice, and there is no source-delimiter setting to override it.</dd>
+        </div>
+        <div>
+          <dt>Quoted fields</dt>
+          <dd>A double quote anywhere enters quoted reading, not only at the start of a field. Inside quotes, two double quotes (<code>""</code>) read as one <code>"</code>, and delimiters and line breaks are ordinary characters. The closing quote is dropped; characters after it, up to the next delimiter, belong to the same field. A quote that is never closed keeps swallowing the rest of the input into that field.</dd>
+        </div>
+        <div>
+          <dt>Line endings</dt>
+          <dd>Outside quotes, CRLF, LF and a lone CR each end a row, and a CRLF pair counts as one ending. Inside a quoted field, line breaks are kept as part of the field.</dd>
+        </div>
+        <div>
+          <dt>Blank rows</dt>
+          <dd>Rows whose cells are all empty or whitespace — blank lines and lines such as <code>,,</code> — are dropped before conversion, and the <code>Converted N row(s).</code> count excludes them. A row with at least one non-empty cell is kept whole.</dd>
+        </div>
+        <div>
+          <dt>Spaces and values as written</dt>
+          <dd>Kept rows are not trimmed: <code>  spaced  </code> stays <code>  spaced  </code> in the output. Values are never retyped — <code>00123</code> stays <code>00123</code>, and dates and numbers keep their written form, because a delimited file is parsed and written back as text.</dd>
+        </div>
+        <div>
+          <dt>Ragged rows</dt>
+          <dd>Rows keep their own field counts. Nothing is padded or truncated to match the first row: a two-field row between three-field rows converts to two tab-separated fields, and a four-field row converts to four.</dd>
+        </div>
+      </dl>
+      <details class="ctv-technical">
+        <summary>Detection traps in the first line <Icon name="chevron" size={20} /></summary>
+        <div>
+          <ul>
+            <li>Counting is not quote-aware. <code>"a,b";name</code> on the first line contains one comma and one semicolon, the tie keeps comma, and the whole source reads as single comma-separated fields — <code>a,b;name</code> becomes one field, written bare in the tab output because neither character is a tab. If that happens, edit the first line so the intended separator is the most frequent of the four characters on it (delimiters inside quotes in that line still count).</li>
+            <li>A leading blank line makes detection read the source as comma, whatever separator the rows below use.</li>
+            <li>A stray quote in the middle of a value toggles quoted reading until the next quote, swallowing delimiters and line breaks that follow it. Remove stray quotes from the source text and convert again.</li>
+            <li>The parser does not strip a byte-order mark: a leading U+FEFF in pasted text stays attached to the first field and is written back out with it.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <section class="ctv-section" aria-labelledby="tab-writing">
+      <h2 id="tab-writing" tabindex="-1">How the tab output is written</h2>
+      <p class="ctv-lede">
+        The parsed fields are joined with a tab character and a fresh quoting decision is made for every field.
+        Input quoting is not preserved.
+      </p>
+      <dl class="ctv-rows">
+        <div>
+          <dt>Output delimiter</dt>
+          <dd>Always a real tab character between fields — there is no delimiter choice on this page. A comma, semicolon, pipe or already tab-separated source is parsed first, then written out tab-separated.</dd>
+        </div>
+        <div>
+          <dt>When a field is quoted</dt>
+          <dd>A field is wrapped in double quotes only when it contains a tab, a double quote, or a line feed (<code>\n</code>). Quotes inside a quoted field are doubled. A field containing a comma, semicolon or pipe is written bare, and empty fields are written bare.</dd>
+        </div>
+        <div>
+          <dt>Tabs and line breaks inside fields</dt>
+          <dd>No backslash escaping is used. A tab inside a field is written as an actual tab character inside double quotes, and a line feed inside a field stays a real line feed inside double quotes — neither becomes the two characters <code>\t</code> or <code>\n</code>. If your receiving tool expects backslash-escaped tab text, this output is not in that style.</dd>
+        </div>
+        <div>
+          <dt>Line endings</dt>
+          <dd>Rows are joined with a line feed (<code>\n</code>) and there is no trailing line feed after the last row. CRLF and lone-CR row endings in the source therefore become LF in the output. A line break inside a quoted field is written as the line break it was read with.</dd>
+        </div>
+        <div>
+          <dt>Getting the text out</dt>
+          <dd>The converted text is shown in the output panel and <strong>Copy output</strong> copies it in full. No download file is offered for this tool.</dd>
+        </div>
+      </dl>
+      <details class="ctv-technical">
+        <summary>Quoting details behind the writer <Icon name="chevron" size={20} /></summary>
+        <div>
+          <ul>
+            <li>The quote check tests for the tab delimiter, the double-quote character and <code>\n</code> only. Leading or trailing spaces do not trigger quoting, and a field containing a lone carriage return — with no tab or quote in it — is written without quotes.</li>
+            <li>An already tab-separated source is still rewritten from scratch: <code>"has,comma"</code> read as tab fields comes out bare as <code>has,comma</code>, while a field that genuinely contains a tab stays quoted.</li>
+            <li>On-screen previews are trimmed, the copied text is not: the text preview is cut after 600 lines or 120,000 characters with a truncation note, while <strong>Copy output</strong> still copies the full converted text. The table shown under the text lists only the first 100 parsed rows; the <code>Converted N row(s).</code> status counts every kept row.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <section class="ctv-section" aria-labelledby="file-requirements">
+      <h2 id="file-requirements" tabindex="-1">CSV to TSV requirements</h2>
+      <dl class="ctv-rows">
+        <div>
+          <dt>Input</dt>
+          <dd>Pasted text in <strong>CSV input</strong>, or a <code>.csv</code> or <code>.txt</code> file chosen with <strong>Or import CSV file</strong>; an imported file&rsquo;s text replaces what is in the box and is then converted. The converter applies no row, column or size cap of its own — the limits that exist are the on-screen preview limits listed above.</dd>
+        </div>
+        <div>
+          <dt>Rows counted</dt>
+          <dd>The status line counts rows kept after blank and all-empty rows are dropped, header row included when present. There is no header-row setting: every kept row is converted the same way.</dd>
+        </div>
+        <div>
+          <dt>Output</dt>
+          <dd>Tab-delimited text with LF row endings and no trailing line feed, copied with <strong>Copy output</strong>. If you save the copied text to a file, give it the name and <code>.tsv</code> extension your receiving tool expects.</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="ctv-section" aria-labelledby="if-it-fails">
+      <h2 id="if-it-fails" tabindex="-1">If the result looks wrong, read the status literally</h2>
+      <dl class="ctv-rows ctv-rows-failures">
+        <div>
+          <dt>&ldquo;Converted 0 row(s).&rdquo; with empty output</dt>
+          <dd>This is a completed conversion, not an error: the input was empty, whitespace only, or every row was all-empty (for example <code>,,</code> lines). Add at least one row with a non-empty cell and convert again.</dd>
+        </div>
+        <div>
+          <dt>Everything lands in one column</dt>
+          <dd>The source was read with the wrong separator. Detection uses only the first line, counts quotes-blind, and cannot be overridden on this page. Edit the source so its first line is a typical row — no leading blank line, and the intended separator occurring more often than comma, tab, semicolon or pipe rival characters on that line — then convert again.</dd>
+        </div>
+        <div>
+          <dt>&ldquo;Could not read this file. Choose another file or paste the text.&rdquo;</dt>
+          <dd>The imported file could not be read as text. Choose a different <code>.csv</code> or <code>.txt</code> file, or paste its rows into <strong>CSV input</strong> instead.</dd>
+        </div>
+        <div>
+          <dt>&ldquo;Clipboard access is blocked. Select the output text and copy manually.&rdquo;</dt>
+          <dd><strong>Copy output</strong> could not use the clipboard. Select the converted text in the output panel and copy it by hand.</dd>
+        </div>
+      </dl>
+    </section>
+  </div>
+</ToolLandingGuide>
+
+<style>
+  .ctv-guide {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .ctv-section { display: grid; gap: 20px; min-inline-size: 0; }
+  .ctv-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ctv-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ctv-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .ctv-section p { max-inline-size: 72ch; margin: 0; }
+  .ctv-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .ctv-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: ctv-step; }
+  .ctv-steps li {
+    counter-increment: ctv-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .ctv-steps li::before {
+    content: counter(ctv-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .ctv-steps p { margin: 0; }
+
+  .ctv-example {
+    display: grid;
+    gap: 12px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .ctv-example-label {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ctv-example pre {
+    margin: 0;
+    padding: 12px;
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    background: var(--canvas, #fff);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    white-space: pre;
+  }
+
+  .ctv-rows { display: grid; margin: 0; }
+  .ctv-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ctv-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ctv-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ctv-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .ctv-rows dd { margin: 0; max-inline-size: 76ch; }
+
+  .ctv-technical { border-block: 1px solid var(--line, #e6e6e6); }
+  .ctv-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    font-weight: 600;
+    color: var(--deep-blue, #051c2c);
+    cursor: pointer;
+    list-style: none;
+  }
+  .ctv-technical summary::-webkit-details-marker { display: none; }
+  .ctv-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .ctv-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .ctv-technical summary:hover, .ctv-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
+  .ctv-technical > div { display: grid; gap: 12px; padding-block-end: 20px; max-inline-size: 76ch; }
+  .ctv-technical ul { margin: 0; padding-inline-start: 20px; }
+  .ctv-technical li + li { margin-block-start: 8px; }
+  .ctv-technical code { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .ctv-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .ctv-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ctv-guide * { transition: none; }
+  }
+</style>

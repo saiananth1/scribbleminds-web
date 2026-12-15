@@ -1,0 +1,304 @@
+{
+  "cases": [
+    {
+      "name": "GET without a body",
+      "input": {
+        "url": "https://api.example.com/v1/documents",
+        "method": "GET",
+        "body": ""
+      },
+      "expected": "curl -X GET \"https://api.example.com/v1/documents\" \\\n  -H \"Content-Type: application/json\"",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "POST default method without a body",
+      "input": {
+        "url": "https://api.example.com/v1/documents",
+        "method": "POST",
+        "body": ""
+      },
+      "expected": "curl -X POST \"https://api.example.com/v1/documents\" \\\n  -H \"Content-Type: application/json\"",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "POST with JSON body",
+      "input": {
+        "url": "https://api.example.com/v1/documents",
+        "method": "POST",
+        "body": "{\"format\":\"pdf\",\"local\":true}"
+      },
+      "expected": "curl -X POST \"https://api.example.com/v1/documents\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"format\":\"pdf\",\"local\":true}'",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "PUT with JSON body",
+      "input": {
+        "url": "https://api.example.com/v1/documents/42",
+        "method": "PUT",
+        "body": "{\"title\":\"Updated title\",\"published\":true}"
+      },
+      "expected": "curl -X PUT \"https://api.example.com/v1/documents/42\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"title\":\"Updated title\",\"published\":true}'",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "PATCH with single quote in body",
+      "input": {
+        "url": "https://api.example.com/v1/people/7",
+        "method": "PATCH",
+        "body": "{\"name\":\"St. Mary's\"}"
+      },
+      "expected": "curl -X PATCH \"https://api.example.com/v1/people/7\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"name\":\"St. Mary'\\''s\"}'",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "DELETE with body included",
+      "input": {
+        "url": "https://api.example.com/v1/documents/42",
+        "method": "DELETE",
+        "body": "{\"reason\":\"duplicate upload\"}"
+      },
+      "expected": "curl -X DELETE \"https://api.example.com/v1/documents/42\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"reason\":\"duplicate upload\"}'",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "DELETE without a body",
+      "input": {
+        "url": "https://api.example.com/v1/documents/42",
+        "method": "DELETE",
+        "body": ""
+      },
+      "expected": "curl -X DELETE \"https://api.example.com/v1/documents/42\" \\\n  -H \"Content-Type: application/json\"",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "GET with body typed but omitted",
+      "input": {
+        "url": "https://api.example.com/v1/status",
+        "method": "GET",
+        "body": "{\"ignored\":true}"
+      },
+      "expected": "curl -X GET \"https://api.example.com/v1/status\" \\\n  -H \"Content-Type: application/json\"",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "whitespace-only body omitted on POST",
+      "input": {
+        "url": "https://api.example.com/v1/documents",
+        "method": "POST",
+        "body": "   "
+      },
+      "expected": "curl -X POST \"https://api.example.com/v1/documents\" \\\n  -H \"Content-Type: application/json\"",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "padded URL and body trimmed",
+      "input": {
+        "url": "  https://api.example.com/v1/documents  ",
+        "method": "POST",
+        "body": "  {\"a\":1}  "
+      },
+      "expected": "curl -X POST \"https://api.example.com/v1/documents\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"a\":1}'",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "multiple single quotes in body",
+      "input": {
+        "url": "https://api.example.com/v1/notes",
+        "method": "POST",
+        "body": "{\"a\":\"O'Brien\",\"b\":\"it's fine\"}"
+      },
+      "expected": "curl -X POST \"https://api.example.com/v1/notes\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"a\":\"O'\\''Brien\",\"b\":\"it'\\''s fine\"}'",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "dollar and backticks in body kept verbatim",
+      "input": {
+        "url": "https://api.example.com/v1/eval",
+        "method": "POST",
+        "body": "{\"expr\":\"$HOME `date`\"}"
+      },
+      "expected": "curl -X POST \"https://api.example.com/v1/eval\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"expr\":\"$HOME `date`\"}'",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "backslash in body kept verbatim",
+      "input": {
+        "url": "https://api.example.com/v1/files",
+        "method": "POST",
+        "body": "{\"path\":\"C:\\temp\"}"
+      },
+      "expected": "curl -X POST \"https://api.example.com/v1/files\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"path\":\"C:\\temp\"}'",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "body starting with @ passed through",
+      "input": {
+        "url": "https://api.example.com/v1/documents",
+        "method": "POST",
+        "body": "@payload.txt"
+      },
+      "expected": "curl -X POST \"https://api.example.com/v1/documents\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '@payload.txt'",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "multiline body inner newlines kept",
+      "input": {
+        "url": "https://api.example.com/v1/documents",
+        "method": "POST",
+        "body": "{\n  \"format\": \"pdf\"\n}"
+      },
+      "expected": "curl -X POST \"https://api.example.com/v1/documents\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n  \"format\": \"pdf\"\n}'",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "double quote and dollar in URL kept verbatim",
+      "input": {
+        "url": "https://example.com/search?q=\"open\"&tag=$HOME",
+        "method": "GET",
+        "body": ""
+      },
+      "expected": "curl -X GET \"https://example.com/search?q=\"open\"&tag=$HOME\" \\\n  -H \"Content-Type: application/json\"",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "single quote in URL kept verbatim",
+      "input": {
+        "url": "https://example.com/users/O'Brien",
+        "method": "GET",
+        "body": ""
+      },
+      "expected": "curl -X GET \"https://example.com/users/O'Brien\" \\\n  -H \"Content-Type: application/json\"",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "URL without scheme kept verbatim",
+      "input": {
+        "url": "example.com/v1/items",
+        "method": "GET",
+        "body": ""
+      },
+      "expected": "curl -X GET \"example.com/v1/items\" \\\n  -H \"Content-Type: application/json\"",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "empty URL refused",
+      "input": {
+        "url": "",
+        "method": "POST",
+        "body": "{\"a\":1}"
+      },
+      "expected": null,
+      "error": "Enter a URL.",
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "whitespace-only URL refused",
+      "input": {
+        "url": "   ",
+        "method": "GET",
+        "body": ""
+      },
+      "expected": null,
+      "error": "Enter a URL.",
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "missing method falls back to POST",
+      "input": {
+        "url": "https://api.example.com/v1/documents",
+        "method": "",
+        "body": ""
+      },
+      "expected": "curl -X POST \"https://api.example.com/v1/documents\" \\\n  -H \"Content-Type: application/json\"",
+      "error": null,
+      "format": "code",
+      "live": false
+    },
+    {
+      "name": "lowercase method uppercased",
+      "input": {
+        "url": "https://api.example.com/v1/documents",
+        "method": "post",
+        "body": "{\"a\":1}"
+      },
+      "expected": "curl -X POST \"https://api.example.com/v1/documents\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"a\":1}'",
+      "error": null,
+      "format": "code",
+      "live": false
+    },
+    {
+      "name": "lowercase get uppercased and body omitted",
+      "input": {
+        "url": "https://api.example.com/v1/status",
+        "method": "get",
+        "body": "{\"a\":1}"
+      },
+      "expected": "curl -X GET \"https://api.example.com/v1/status\" \\\n  -H \"Content-Type: application/json\"",
+      "error": null,
+      "format": "code",
+      "live": false
+    },
+    {
+      "name": "HEAD not in select and body omitted",
+      "input": {
+        "url": "https://api.example.com/v1/documents",
+        "method": "HEAD",
+        "body": "{\"a\":1}"
+      },
+      "expected": "curl -X HEAD \"https://api.example.com/v1/documents\" \\\n  -H \"Content-Type: application/json\"",
+      "error": null,
+      "format": "code",
+      "live": false
+    },
+    {
+      "name": "method not trimmed by processor",
+      "input": {
+        "url": "https://api.example.com/v1/documents",
+        "method": " post",
+        "body": ""
+      },
+      "expected": "curl -X  POST \"https://api.example.com/v1/documents\" \\\n  -H \"Content-Type: application/json\"",
+      "error": null,
+      "format": "code",
+      "live": false
+    }
+  ]
+}
