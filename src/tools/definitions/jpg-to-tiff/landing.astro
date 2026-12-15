@@ -1,0 +1,396 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+
+const sections = [
+  { id: 'convert-steps', label: 'Convert JPG to TIFF' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'lossless-container', label: 'Lossless container, lossy source' },
+  { id: 'orientation', label: 'EXIF orientation' },
+  { id: 'if-it-fails', label: 'If conversion stops' },
+] as const;
+
+const jpgToPngHref = localizedPath('/image-tools/jpg-to-png/', locale);
+
+// Worked-example numbers verified with .scratch/jpg-to-tiff-probe/probe.mjs, which mirrors
+// src/tools/image/image-codecs.ts (identify FF D8 FF; readImages frameCount 1, ping +
+// dimension check, autoOrient, ICC-to-sRGB, strip, depth 8; resize fit-inside Lanczos; TIFF
+// encode sets CompressionMethod.Zip only) using the repo Magick WASM x86 build. Fixtures are
+// test assets under tests/fixtures/examples/jpg-to-tiff/ and are never served here. In the
+// probe the TIFF raw pixels equal the Magick-decoded JPEG pixels exactly (compared through a
+// lossless PNG write of the same decoded image) for the flat, gradient and oriented pictures.
+// Equivalence limit: the Node probe does not by itself prove the in-browser worker writes
+// byte-identical output, so the spec asserts Chromium-only byte lengths and, for every
+// project, TIFF header/tags, format, dimensions and exact pixels. The worker also sets
+// resource limits (4,096 px per side) that the Node probe does not, so an over-cap ping can
+// stop earlier in the browser than in the probe.
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="jt-section" aria-labelledby="convert-steps">
+    <h2 id="convert-steps" tabindex="-1">Convert a JPG to TIFF</h2>
+    <ol class="jt-steps">
+      <li>
+        <h3>Choose JPG</h3>
+        <p>Under <strong>Source image</strong>, select <strong>Choose JPG</strong> or drag one <code>.jpg</code> file into the area above. One JPG image is converted per run.</p>
+      </li>
+      <li>
+        <h3>Leave the size blank, or set one side</h3>
+        <p><strong>Width (px)</strong> and <strong>Height (px)</strong> blank keep the displayed size. One side set scales the other proportionally; both set fit the picture inside them without changing its shape. There is no quality slider for TIFF.</p>
+      </li>
+      <li>
+        <h3>Convert JPG to TIFF, then download</h3>
+        <p>Select <strong>Convert JPG to TIFF</strong>, then use <strong>Download image</strong> for the <code>.tiff</code> file. The name keeps the source base name with the extension changed — <code>photo.jpg</code> downloads as <code>photo.tiff</code>.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="jt-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: flat bands survive the JPEG, then a ZIP strip</h2>
+    <p class="jt-lede">
+      The check picture is 64 × 32 px (355 B as a JPG) in four 16 px vertical bands: red, blue, a
+      third band that is green in its top half and magenta in its bottom half, and amber. With both
+      size fields blank, the downloaded TIFF is also 64 × 32 px (368 B in the processor-equivalent
+      probe), one page. The table compares the band colours put into the JPEG with the pixels that
+      come back out of the TIFF — the one-step differences are the JPEG's own doing, already baked
+      in before this tool ran:
+    </p>
+    <div class="jt-table-wrap" role="region" aria-label="Worked example JPG to TIFF pixels" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">Pixel</th><th scope="col">Band fill put into the JPG (RGB)</th><th scope="col">Downloaded TIFF (RGBA sample)</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Red band, (8, 8)</th><td>200, 30, 30</td><td>200, 30, 30, 255</td></tr>
+          <tr><th scope="row">Blue band, (24, 8)</th><td>30, 70, 200</td><td>30, 70, 201, 255</td></tr>
+          <tr><th scope="row">Third band, top half, (40, 8)</th><td>30, 170, 80</td><td>30, 170, 81, 255</td></tr>
+          <tr><th scope="row">Third band, bottom half, (40, 24)</th><td>150, 40, 160</td><td>150, 41, 160, 255</td></tr>
+          <tr><th scope="row">Amber band, (56, 8)</th><td>235, 190, 30</td><td>235, 190, 29, 255</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Setting Width to 32 instead fits the same picture to 32 × 16 px (454 B in the probe — more
+      bytes than the full-size file, because at this tiny size the TIFF directory outweighs the
+      shorter strip); the band-centre pixels above — at (4, 4), (12, 4), (20, 4) and (28, 4), with
+      magenta still at (20, 12) — keep the same decoded values. Byte counts here are the measured
+      probe output for these pictures, not a fixed TIFF size for every JPG: flat bands compress
+      well, a detailed picture will not shrink by a promised ratio.
+    </p>
+    <p>
+      That TIFF's directory tags read: Compression 8 (ZIP/Deflate), Predictor 2, BitsPerSample 8, 8, 8,
+      SamplesPerPixel 3, Photometric 2 (RGB), and no ExtraSamples tag, because a JPG has no alpha
+      to write. Its single compressed strip is 91 bytes of the 368-byte file.
+    </p>
+  </section>
+
+  <section class="jt-section" aria-labelledby="lossless-container">
+    <h2 id="lossless-container" tabindex="-1">A lossless container holding lossy pixels</h2>
+    <dl class="jt-rows">
+      <div>
+        <dt>ZIP after decoding, not a second JPEG pass</dt>
+        <dd>
+          The JPG is decoded first, and the TIFF encoder sets ZIP (Deflate) compression and nothing
+          else — there is no quality setting to tune, and no LZW, PackBits or JPEG-in-TIFF option
+          offered here. ZIP compression of the decoded pixels is lossless, so this write adds no
+          lossy step. In the probe the TIFF pixels matched the decoded JPG pixels exactly, byte for
+          byte over the whole picture. What ZIP cannot do is undo the lossy step that already
+          happened when the JPG was saved: the table above shows one-step shifts that no container
+          change can take back.
+        </dd>
+      </div>
+      <div>
+        <dt>Three samples, fully opaque</dt>
+        <dd>
+          The worked example comes out with three samples per pixel and no alpha sample at all.
+          Nothing is made transparent and nothing is painted behind the picture — a JPG stores
+          three colour channels per pixel and no transparency to carry over.
+        </dd>
+      </div>
+      <div>
+        <dt>Size follows the decoded pixels, not the JPG</dt>
+        <dd>
+          A second check picture — the same 64 × 32 px size as a smooth red/green gradient — is
+          638 B as a JPG and 2,344 B as a TIFF, with a 2,068-byte strip: a gradient has no flat
+          runs for ZIP to squeeze, so the strip stays close to the raw pixel data. The flat bands
+          above needed only 91 strip bytes. Expect the TIFF to track what the decoded picture
+          contains rather than the JPG byte count, and do not read a bigger file as better quality
+          — the pixels are the JPG's pixels either way. For a file that must display in a browser
+          rather than open in print or archive software,{' '}
+          <a href={jpgToPngHref}>JPG to PNG</a> writes the same decoded pixels in a format browsers display.
+        </dd>
+      </div>
+      <div>
+        <dt>One page from one JPG frame</dt>
+        <dd>
+          TIFF files can contain several pages, but this tool writes a single page from the one
+          JPG image it decoded. Choose TIFF here when a printer, archive or downstream program
+          asks for a TIFF; converting does not make the picture sharper than the JPG it came from,
+          and no output byte size is promised from the source size.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="jt-section" aria-labelledby="orientation">
+    <h2 id="orientation" tabindex="-1">Orientation is applied before the TIFF is sized</h2>
+    <p>
+      Phone photos often store their pixels sideways and carry an EXIF orientation tag recording
+      how they should be turned up. That rotation is applied to the pixels before any sizing or
+      encoding, so a stored portrait picture comes out landscape in the TIFF rather than arriving
+      with a tag that tells viewers to rotate it. A check picture stored as 32 × 64 px (987 B,
+      orientation 6) converted to a 64 × 32 px TIFF (432 B in the probe): the stored bottom half
+      (blue) sits on the left at (16, 16) with decoded values 30, 81, 199, and the stored top
+      half (red) sits on the right at (48, 16) with 210, 40, 40. Its Orientation tag reads 1 —
+      the turn is baked into the pixels, not left as an instruction. The dimension caps are
+      checked on the stored size before that turn, and any Width/Height resizing happens after it.
+    </p>
+    <p>
+      The TIFF holds the pixels <em>after</em> decoding, and decoding is not a straight copy.
+      Pixels are normalized to 8-bit sRGB: an embedded ICC profile is converted to the sRGB
+      profile, and a file recorded in another colour space is set to sRGB, so wider colour ranges
+      can look different from the JPG — the oriented check picture took the ICC branch, and its
+      TIFF carries XResolution and YResolution tags with ResolutionUnit 2 (inch) alongside the
+      usual Compression 8 and Predictor 2. Embedded metadata such as location and camera details
+      is stripped before the write, and the depth is set to 8 bits per sample — which is why every
+      TIFF tag above reads 8.
+    </p>
+  </section>
+
+  <section class="jt-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
+    <p class="jt-lede">
+      A refused run produces no download. The limits and the exact refusal wording are listed below.
+    </p>
+    <details class="jt-technical">
+      <summary>Technical details, limits and failure messages <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="jt-rows jt-rows-failures">
+          <div>
+            <dt>File and dimension limits</dt>
+            <dd>
+              One JPG file up to 16 MB, up to 4,096 px on either side and 12.5 megapixels in total.
+              The caps are checked before any orientation or Width/Height resizing, so typing a
+              smaller size here cannot rescue an input that is already over them — shrink a copy
+              first. Width and Height accept whole numbers from 1 to 4,096 px and fit the picture
+              inside the box, without changing its shape.
+            </dd>
+          </div>
+          <div>
+            <dt>Output name and check</dt>
+            <dd>
+              The TIFF takes your file name with its extension replaced by <code>.tiff</code> —{' '}
+              <code>photo.jpg</code> (or <code>photo.jpeg</code>) becomes <code>photo.tiff</code>.
+              Path separators and control characters in the name are replaced with underscores, and
+              a name left empty once its extension is removed falls back to <code>image</code>. The
+              encoded bytes are re-checked as a TIFF before the download is offered; a failed check
+              stops the run with the encode message below.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
+            <dd>
+              The bytes are not a readable JPG — commonly a different format renamed to{' '}
+              <code>.jpg</code>, a file shorter than the 12-byte minimum, or a JPG whose scan is
+              damaged or truncated (a probe file cut to its first 100 bytes stopped at the
+              decoder's scan read with InsufficientImageDataInFile). The check looks for the
+              <code>FF D8 FF</code> start bytes
+              inside the file, not just the extension. Re-export a genuine JPG and check that it
+              opens outside this tool.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
+            <dd>
+              The image is over 4,096 px on a side or over 12.5 megapixels in total. Make a
+              smaller copy and convert that copy. (In the probe, a 4,097 px-wide JPG reported its
+              size at the ping step and was then refused by the dimension check; the worker's own
+              resource limits can stop an oversized file at the same decision — either way there
+              is no download, and resizing here cannot rescue it.)
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
+            <dd>
+              A Width or Height value was not a whole number from 1 to 4,096 px. Clear the field to
+              keep the original side, or type a valid value and convert again.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
+            <dd>
+              The TIFF encode failed on this device, or the encoded bytes did not re-check as TIFF.
+              Reducing Width or Height is the practical next step.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
+            <dd>
+              The conversion ran out of time on this device. A smaller image is the reliable fix;
+              retrying the same large file usually reaches the same stop.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
+            <dd>
+              The decoding worker itself failed to start on this device. Reload the page and convert
+              again; a JPG that stops here never reached the file checks above.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .jt-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .jt-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .jt-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .jt-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .jt-section p { margin: 0; max-inline-size: 74ch; overflow-wrap: break-word; }
+  .jt-section a {
+    color: var(--primary-pressed, #1c44dc);
+    text-underline-offset: 3px;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+  }
+  .jt-section a:hover, .jt-section a:focus-visible { text-decoration-thickness: 2px; }
+  .jt-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .jt-lede { max-inline-size: 72ch; }
+
+  /* --- steps --- */
+  .jt-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: jt-step;
+  }
+  .jt-steps li {
+    counter-increment: jt-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .jt-steps li::before {
+    content: counter(jt-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-variant-numeric: tabular-nums;
+  }
+  .jt-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .jt-rows { display: grid; margin: 0; }
+  .jt-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .jt-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .jt-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .jt-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .jt-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
+
+  /* --- technical details --- */
+  .jt-technical { border-block: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .jt-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+  .jt-technical summary::-webkit-details-marker { display: none; }
+  .jt-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .jt-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .jt-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .jt-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  /* --- worked example table --- */
+  .jt-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    max-inline-size: 100%;
+  }
+  .jt-section table {
+    inline-size: 100%;
+    min-inline-size: 34rem;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .jt-section th, .jt-section td {
+    padding: 10px 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+  }
+  .jt-section thead th {
+    background: var(--canvas-soft, #f7f7f7);
+    font-weight: 700;
+    color: var(--ink, #333);
+  }
+  .jt-section tbody th { inline-size: 34%; font-weight: 550; color: var(--deep-blue, #051c2c); }
+  .jt-section td { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .jt-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .jt-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .jt-section * { transition: none; }
+  }
+</style>

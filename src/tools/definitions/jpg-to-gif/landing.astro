@@ -1,0 +1,268 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const jpgPngHref = localizedPath('/image-tools/jpg-to-png/', locale);
+const sections = [
+  { id: 'convert-steps', label: 'Convert a JPG' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'palette-orientation', label: 'Palette and orientation' },
+  { id: 'limits-and-failures', label: 'Limits and failures' },
+];
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="jg-section" aria-labelledby="convert-steps">
+    <h2 id="convert-steps" tabindex="-1">Convert a JPG to GIF</h2>
+    <ol class="jg-steps">
+      <li>
+        <h3>Choose JPG</h3>
+        <p>Under <strong>Source image</strong>, select <strong>Choose JPG</strong> or drag one <code>.jpg</code>, <code>.jpeg</code>, <code>.jfif</code> or <code>.jpe</code> file into the area above. The contents are checked as JPEG data, so a PNG renamed to <code>.jpg</code> is refused rather than converted.</p>
+      </li>
+      <li>
+        <h3>Leave the size blank, or set one side</h3>
+        <p><strong>Width (px)</strong> and <strong>Height (px)</strong> blank keep the displayed size. One side set scales the other proportionally; both set fit the picture inside them without changing its shape. There is no quality field for a GIF download.</p>
+      </li>
+      <li>
+        <h3>Convert JPG to GIF, then download</h3>
+        <p>Select <strong>Convert JPG to GIF</strong>, then use <strong>Download image</strong> for the <code>.gif</code> file. The name keeps the source base name — <code>photo.jpg</code> downloads as <code>photo.gif</code>.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="jg-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: 256 × 64 px, flat blocks over a gradient strip</h2>
+    <p>
+      The measured test file is a 256 × 64 px JPG of 4,155 bytes. The top 32 rows are two flat halves —
+      <code>220, 36, 34</code> on the left and <code>32, 120, 208</code> on the right as written — and the
+      bottom 32 rows are a gradient strip whose red channel runs 0 to 255 while the green channel steps
+      as you go down the strip. Its download is a 4,855-byte GIF89a at 256 × 64 px with one frame and a 256-entry
+      colour table.
+    </p>
+    <dl class="jg-rows">
+      <div>
+        <dt>Flat top rows</dt>
+        <dd>After JPEG decoding the top rows hold exactly two colours: the gradient half reads <code>220, 36, 34, 255</code> and the right half <code>32, 120, 209, 255</code> (blue one step up from the 208 written before encoding). In the GIF every one of the 8,192 top-row pixels matches that decoded JPG value exactly — the palette had room for both flat colours.</dd>
+      </div>
+      <div>
+        <dt>Gradient strip colours</dt>
+        <dd>The decoded JPG strip holds 7,288 distinct RGB colours. The GIF strip holds 254. Whole GIF: 255 distinct RGBA colours, all opaque.</dd>
+      </div>
+      <div>
+        <dt>Gradient pixels move</dt>
+        <dd>At (0, 48) the decoded JPG pixel <code>0, 136, 254</code> comes out <code>7, 136, 248</code>; at (128, 48), <code>129, 136, 128</code> becomes <code>119, 136, 136</code>; at (255, 48), <code>255, 136, 0</code> becomes <code>247, 136, 8</code>. Across the strip the largest single-channel shift from the decoded JPG is 23, with a mean shift of about 3.8. The first 15 pixels of row 48 all share one GIF colour (<code>7, 136, 248</code>) while the decoded red channel rises from 0 to 13 across them — that flat step is the palette merging neighbouring shades.</dd>
+      </div>
+      <div>
+        <dt>Not a smaller file here</dt>
+        <dd>This JPG downloads as a larger GIF: 4,155 bytes in, 4,855 bytes out. Fixed blocks compress well either way; thousands of strip colours do not.</dd>
+      </div>
+      <div>
+        <dt>Width set to 128</dt>
+        <dd>With Height left blank, the same file downloads at 128 × 32 px (2,215 bytes in the measured probe).</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="jg-section" aria-labelledby="palette-orientation">
+    <h2 id="palette-orientation" tabindex="-1">At most 256 palette colours, and orientation applied first</h2>
+    <p>
+      A GIF stores pixels as indices into a palette of up to 256 entries. A JPG photo can carry thousands of
+      colours, so converting means merging nearby shades into shared palette entries — the strip above goes
+      from 7,288 decoded colours to 254. Smooth skies, skin tones and soft shadows can break into visible
+      bands where those entries step. This tool gives you no palette-size, dither or quality control to trade
+      against it — Width and Height are the only settings — so where a smooth gradient matters,
+      <a href={jpgPngHref}>JPG to PNG</a> keeps the decoded colours instead.
+    </p>
+    <p>
+      JPEG has no alpha channel, and no pixel is made transparent here: the measured GIFs are fully opaque.
+      Detail already lost when the JPG was first encoded is not restored either; those decoded pixels are what
+      the palette is built from.
+    </p>
+    <p>
+      Recorded EXIF orientation is applied to the pixels before anything else, so a sideways phone photo
+      exports right-side up. In the measured oriented test file — stored 96 × 48 px with orientation 6 — the
+      download is a 151-byte GIF at 48 × 96 px: the stored left half (red <code>220, 36, 34</code>) appears
+      across the top and the stored right half (blue <code>32, 120, 209</code> as decoded) across the bottom,
+      in a two-entry palette. Colour is then normalised: an embedded ICC profile is mapped to 8-bit sRGB
+      (otherwise the sRGB space is set when it differs), depth becomes 8 bits, and embedded metadata is
+      stripped, so the GIF carries no EXIF orientation of its own.
+    </p>
+  </section>
+
+  <section class="jg-section" aria-labelledby="limits-and-failures">
+    <h2 id="limits-and-failures" tabindex="-1">Limits and refusal messages</h2>
+    <p>
+      One JPG up to 16 MB, 4,096 px on either side and 12.5 megapixels, checked before any resizing.
+    </p>
+    <details class="jg-technical">
+      <summary>Limits, output name and every refusal message <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="jg-rows jg-rows-failures">
+          <div>
+            <dt>Input file and caps</dt>
+            <dd>
+              One <code>.jpg</code>, <code>.jpeg</code>, <code>.jfif</code> or <code>.jpe</code> file up to
+              16 MB whose bytes identify as JPEG. The picture can be up to 4,096 px per side and
+              12.5 megapixels; those caps are checked before any resizing, so setting a smaller Width cannot
+              rescue an input that is already over them. Width and Height accept whole numbers from 1 to
+              4,096 px and fit the picture inside the box without changing its shape.
+            </dd>
+          </div>
+          <div>
+            <dt>Output</dt>
+            <dd>
+              A single-frame GIF named after the source (<code>photo.jpg</code> → <code>photo.gif</code>),
+              verified as GIF data before download. With both size fields blank it keeps the displayed width
+              and height — the oriented size when EXIF orientation applies — and metadata stripped at decode
+              time does not carry into the GIF.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
+            <dd>The bytes do not identify as a JPEG, or the JPEG cannot be decoded — commonly a damaged download, or a PNG or WebP renamed to <code>.jpg</code>. Re-export a genuine JPG and check the contents, not just the extension.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
+            <dd>The picture is over 4,096 px on a side or over 12.5 megapixels. Make a smaller JPG copy and retry; the size fields here are applied after this check.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
+            <dd>A Width or Height value was not a whole number between 1 and 4,096. Clear the field to keep the original side, or type a valid size and convert again.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
+            <dd>The GIF encode failed on this device. Reducing Width or Height is the practical next step; <a href={jpgPngHref}>JPG to PNG</a> avoids the palette encode entirely.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
+            <dd>Conversion ran out of time on this device. A smaller JPG is the reliable fix; retrying the same large file usually reaches the same stop.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
+            <dd>The decoding worker itself failed to start on this device. Reload the page and convert again; a file that stops here never reached the file checks above.</dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .jg-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .jg-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .jg-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .jg-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .jg-section p { margin: 0; max-inline-size: 74ch; overflow-wrap: break-word; }
+  .jg-section a {
+    color: var(--primary-pressed, #1c44dc);
+    text-underline-offset: 3px;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+  }
+  .jg-section a:hover, .jg-section a:focus-visible { text-decoration-thickness: 2px; }
+  .jg-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- steps --- */
+  .jg-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: jg-step;
+  }
+  .jg-steps li {
+    counter-increment: jg-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .jg-steps li::before {
+    content: counter(jg-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-variant-numeric: tabular-nums;
+  }
+  .jg-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .jg-rows { display: grid; margin: 0; }
+  .jg-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .jg-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .jg-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .jg-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .jg-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
+
+  /* --- technical details --- */
+  .jg-technical { border-block: 1px solid var(--line, #e6e6e6); }
+  .jg-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+  .jg-technical summary::-webkit-details-marker { display: none; }
+  .jg-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .jg-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .jg-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .jg-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .jg-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .jg-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .jg-section * { transition: none; }
+  }
+</style>
