@@ -1,0 +1,380 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+
+const sections = [
+  { id: 'convert-steps', label: 'Convert BMP to TIFF' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'zip-one-page', label: 'ZIP, one page, alpha' },
+  { id: 'bmp-decoding', label: 'Reading the BMP' },
+  { id: 'if-it-fails', label: 'If conversion stops' },
+] as const;
+
+const bmpToPngHref = localizedPath('/image-tools/bmp-to-png/', locale);
+
+// Worked-example numbers verified with .scratch/bmp-to-tiff-probe/probe.mjs, which mirrors
+// src/tools/image/image-codecs.ts (identify 'BM' + >54 bytes; readImages frameCount 1, ping +
+// dimension check, autoOrient, ICC-to-sRGB, strip, depth 8; resize fit-inside Lanczos; TIFF
+// encode sets CompressionMethod.Zip only) using the repo Magick WASM x86 build. Fixtures are
+// test assets under tests/fixtures/examples/bmp-to-tiff/ (identical bytes to the bmp-to-png
+// fixtures, copied as starting bytes) and are never served here. Equivalence limit: the Node
+// probe does not by itself prove the in-browser worker writes byte-identical output, so the
+// spec asserts Chromium-only byte lengths and, for every project, TIFF header/tags, format,
+// dimensions and exact pixels. In the probe, a 4,097 px-wide BMP failed at the ping step
+// (InsufficientImageDataInFile) before any dimension check ran.
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="btt-section" aria-labelledby="convert-steps">
+    <h2 id="convert-steps" tabindex="-1">Convert a BMP to TIFF</h2>
+    <ol class="btt-steps">
+      <li>
+        <h3>Choose BMP</h3>
+        <p>Under <strong>Source image</strong>, select <strong>Choose BMP</strong> or drag one <code>.bmp</code> file into the area above. One BMP image is converted per run.</p>
+      </li>
+      <li>
+        <h3>Leave the size blank, or set one side</h3>
+        <p><strong>Width (px)</strong> and <strong>Height (px)</strong> blank keep the displayed size. One side set scales the other proportionally; both set fit the picture inside them without changing its shape. There is no quality slider for TIFF.</p>
+      </li>
+      <li>
+        <h3>Convert BMP to TIFF, then download</h3>
+        <p>Select <strong>Convert BMP to TIFF</strong>, then use <strong>Download image</strong> for the <code>.tiff</code> file. The name keeps the source base name with the extension changed — <code>photo.bmp</code> downloads as <code>photo.tiff</code>.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="btt-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: bottom-up rows, then a compressed strip</h2>
+    <p class="btt-lede">
+      The check picture is 64 × 32 px (6,198 B as a 24-bit BMP) in four 16 px vertical bands: red, blue, a
+      third band that is green in its top half and purple in its bottom half, and amber. A positive BMP
+      height stores the bottom row first, so that split band shows the row order was honoured. With both
+      size fields blank, the downloaded TIFF is also 64 × 32 px (462 B in the processor-equivalent probe),
+      one page, and the sampled pixels match:
+    </p>
+    <div class="btt-table-wrap" role="region" aria-label="Worked example BMP to TIFF pixels" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">Pixel</th><th scope="col">Decoded BMP (RGB)</th><th scope="col">Downloaded TIFF (RGBA sample)</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Red band, (8, 8)</th><td>220, 36, 34</td><td>220, 36, 34, 255</td></tr>
+          <tr><th scope="row">Blue band, (24, 8)</th><td>34, 84, 220</td><td>34, 84, 220, 255</td></tr>
+          <tr><th scope="row">Third band, top half, (40, 8)</th><td>36, 180, 90</td><td>36, 180, 90, 255</td></tr>
+          <tr><th scope="row">Third band, bottom half, (40, 24)</th><td>120, 50, 160</td><td>120, 50, 160, 255</td></tr>
+          <tr><th scope="row">Amber band, (56, 8)</th><td>240, 200, 40</td><td>240, 200, 40, 255</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Setting Width to 32 instead fits the same picture to 32 × 16 px (532 B in the probe — more bytes than
+      the full-size file, because at this tiny size the TIFF directory outweighs the shorter strip); the
+      band-centre pixels above — at (4, 4), (12, 4), (20, 4) and (28, 4), with purple still at (20, 12) —
+      keep the same values. Byte counts here are the measured probe output for this picture, not a fixed
+      TIFF size for every BMP: flat bands compress well, a detailed picture will not shrink by a promised
+      ratio.
+    </p>
+    <p>
+      That TIFF's directory tags read: Compression 8 (ZIP/Deflate), Predictor 2, BitsPerSample 8, 8, 8,
+      SamplesPerPixel 3, Photometric 2 (RGB), and no ExtraSamples tag, because a 24-bit BMP has no alpha
+      to write. Its single compressed strip is 94 bytes of the 462-byte file.
+    </p>
+  </section>
+
+  <section class="btt-section" aria-labelledby="zip-one-page">
+    <h2 id="zip-one-page" tabindex="-1">ZIP compression on a single page; alpha only when the BMP carries it</h2>
+    <dl class="btt-rows">
+      <div>
+        <dt>ZIP is the only compression choice</dt>
+        <dd>
+          For TIFF the encoder sets ZIP (Deflate) compression and nothing else — there is no quality setting
+          to tune, and no LZW, PackBits or JPEG-in-TIFF option offered here. ZIP compression of the decoded
+          pixels is lossless, so this write adds no lossy step after decoding. It cannot restore detail the
+          BMP never held, or colour range removed earlier in decoding (below).
+        </dd>
+      </div>
+      <div>
+        <dt>24-bit BMP: three samples, fully opaque</dt>
+        <dd>
+          The worked example comes out with three samples per pixel and no alpha sample at all. Nothing is
+          made transparent and nothing is painted behind the picture — a 24-bit BMP stores three bytes per
+          pixel and no transparency to carry over.
+        </dd>
+      </div>
+      <div>
+        <dt>Plain 32-bit BMP: alpha written as a fourth sample</dt>
+        <dd>
+          A second check picture — 64 × 32 px, 8,246 B, 32-bit with an ordinary 40-byte header and no colour
+          masks — has four bands with alpha 255, 255, 128 and 0. Its TIFF (472 B in the probe, 478 B fitted
+          to Width 32) keeps those levels exactly: four samples per pixel, BitsPerSample 8, 8, 8, 8,
+          ExtraSamples 2 (unassociated alpha), a 90-byte strip, and alpha 128 on the third band with alpha
+          0 on the fourth. Check transparent areas over a contrasting background before relying on them.
+          For a file that must open on the web rather than in print or archive software,{' '}
+          <a href={bmpToPngHref}>BMP to PNG</a> writes the same decoded pixels in the format browsers display.
+        </dd>
+      </div>
+      <div>
+        <dt>One page from one BMP frame</dt>
+        <dd>
+          TIFF files can contain several pages, but this tool writes a single page from the one BMP image it
+          decoded. Choose TIFF here when a printer, archive or downstream program asks for a TIFF;
+          converting does not make the picture sharper than the BMP it came from, and no output byte size is
+          promised from the source size.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="btt-section" aria-labelledby="bmp-decoding">
+    <h2 id="bmp-decoding" tabindex="-1">Reading the BMP: BM header, BGR bytes, padding and 8-bit sRGB</h2>
+    <p>
+      The file check looks only for the <code>BM</code> header on a file longer than 54 bytes, so the
+      decoder decides the rest. BMP pixels are stored blue, green, red — not red, green, blue — and each
+      row is padded out to a multiple of four bytes. A 5 × 3 px check file (102 B: three 15-byte pixel rows
+      plus one padding byte each) converted to a 410 B TIFF with its corners exact, top-left 255, 0, 0 and
+      bottom-left 200, 100, 50: the padding byte was skipped and the row stored first appeared at the
+      bottom.
+    </p>
+    <p>
+      The TIFF holds the pixels <em>after</em> decoding, and decoding is not a straight copy. Any recorded
+      orientation is applied to the pixels before sizing and encoding. Pixels are normalized to 8-bit sRGB:
+      an embedded ICC profile is converted to the sRGB profile, and a file recorded in another colour space
+      is set to sRGB, so wider colour ranges can look different from the BMP. Embedded metadata such as
+      location and camera details is stripped before the write, and the depth is set to 8 bits per sample —
+      which is why every TIFF tag above reads 8.
+    </p>
+  </section>
+
+  <section class="btt-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
+    <p class="btt-lede">
+      A refused run produces no download. The limits and the exact refusal wording are listed below.
+    </p>
+    <details class="btt-technical">
+      <summary>Technical details, limits and failure messages <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="btt-rows btt-rows-failures">
+          <div>
+            <dt>File and dimension limits</dt>
+            <dd>
+              One BMP file up to 16 MB, up to 4,096 px on either side and 12.5 megapixels in total. The caps
+              are checked before any Width or Height resizing, so typing a smaller size here cannot rescue an
+              input that is already over them — shrink a copy first. Width and Height accept whole numbers
+              from 1 to 4,096 px and fit the picture inside the box, without changing its shape.
+            </dd>
+          </div>
+          <div>
+            <dt>Output name and check</dt>
+            <dd>
+              The TIFF takes your file name with its extension replaced by <code>.tiff</code> —{' '}
+              <code>photo.bmp</code> becomes <code>photo.tiff</code>. Path separators and control characters
+              in the name are replaced with underscores, and a name left empty once its extension is removed
+              falls back to <code>image</code>. The encoded bytes are re-checked as a TIFF before the download
+              is offered; a failed check stops the run with the encode message below.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
+            <dd>
+              The bytes are not a readable BMP — commonly a different format renamed to <code>.bmp</code>, a
+              file of 54 bytes or fewer, or a BMP whose header or pixel rows are damaged or truncated (a probe
+              file cut to its first 100 bytes stopped at the decoder's header read with this message). The
+              check reads the <code>BM</code> header inside the file, not just the extension. Re-export a
+              genuine BMP and check that it opens outside this tool.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
+            <dd>
+              The image is over 4,096 px on a side or over 12.5 megapixels in total. Make a smaller copy and
+              convert that copy. (A BMP over the side cap can be stopped earlier: in the probe, the decoder
+              ping on a 4,097 px-wide BMP failed with InsufficientImageDataInFile before the dimension check
+              ran, which the tool reports with the could-not-be-read message above instead — either way there
+              is no download, and resizing here cannot rescue it.)
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
+            <dd>
+              A Width or Height value was not a whole number from 1 to 4,096 px. Clear the field to keep the
+              original side, or type a valid value and convert again.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
+            <dd>
+              The TIFF encode failed on this device, or the encoded bytes did not re-check as TIFF. Reducing
+              Width or Height is the practical next step.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
+            <dd>
+              The conversion ran out of time on this device. A smaller image is the reliable fix; retrying the
+              same large file usually reaches the same stop.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
+            <dd>
+              The decoding worker itself failed to start on this device. Reload the page and convert again; a
+              BMP that stops here never reached the file checks above.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .btt-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .btt-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .btt-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .btt-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .btt-section p { margin: 0; max-inline-size: 74ch; overflow-wrap: break-word; }
+  .btt-section a {
+    color: var(--primary-pressed, #1c44dc);
+    text-underline-offset: 3px;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+  }
+  .btt-section a:hover, .btt-section a:focus-visible { text-decoration-thickness: 2px; }
+  .btt-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .btt-lede { max-inline-size: 72ch; }
+
+  /* --- steps --- */
+  .btt-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: btt-step;
+  }
+  .btt-steps li {
+    counter-increment: btt-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .btt-steps li::before {
+    content: counter(btt-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-variant-numeric: tabular-nums;
+  }
+  .btt-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .btt-rows { display: grid; margin: 0; }
+  .btt-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .btt-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .btt-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .btt-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .btt-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
+
+  /* --- technical details --- */
+  .btt-technical { border-block: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .btt-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+  .btt-technical summary::-webkit-details-marker { display: none; }
+  .btt-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .btt-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .btt-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .btt-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  /* --- worked example table --- */
+  .btt-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    max-inline-size: 100%;
+  }
+  .btt-section table {
+    inline-size: 100%;
+    min-inline-size: 34rem;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .btt-section th, .btt-section td {
+    padding: 10px 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+  }
+  .btt-section thead th {
+    background: var(--canvas-soft, #f7f7f7);
+    font-weight: 700;
+    color: var(--ink, #333);
+  }
+  .btt-section tbody th { inline-size: 34%; font-weight: 550; color: var(--deep-blue, #051c2c); }
+  .btt-section td { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .btt-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .btt-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .btt-section * { transition: none; }
+  }
+</style>

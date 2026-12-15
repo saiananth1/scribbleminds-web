@@ -1,0 +1,386 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+
+const sections = [
+  { id: 'convert-steps', label: 'Develop CR2 to PNG' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'developed-color', label: 'Development, color and orientation' },
+  { id: 'caps-and-variants', label: 'Size caps and unsupported variants' },
+  { id: 'if-it-fails', label: 'If conversion stops' },
+] as const;
+
+const jpgHref = localizedPath('/image-tools/cr2-to-jpg/', locale);
+
+// Worked-example numbers verified with .scratch/cr2-to-png-probe/probe.mjs (plus
+// probe-preview.mjs and probe-fitted-points.mjs), which mirrors src/tools/image/image-codecs.ts
+// (readImages with format CR2, then convert to PNG) using the repo Magick WASM x86 build.
+// Fixture: tests/fixtures/examples/cr2-to-png/canon-eos-20d.cr2 (test asset, never served here).
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="cr-section" aria-labelledby="convert-steps">
+    <h2 id="convert-steps" tabindex="-1">Develop a Canon CR2 to PNG</h2>
+    <ol class="cr-steps">
+      <li>
+        <h3>Choose CR2</h3>
+        <p>
+          Under <strong>Source image</strong>, select <strong>Choose CR2</strong> or drag one{' '}
+          <code>.cr2</code> file into the area above. One CR2 file is developed per run.
+        </p>
+      </li>
+      <li>
+        <h3>Leave the size blank, or set one side</h3>
+        <p>
+          Leave <strong>Width (px)</strong> and <strong>Height (px)</strong> empty to keep the developed
+          size. Set one side to scale the other proportionally, or set both to fit the image inside
+          that box without changing its shape. There is no quality slider for PNG, and no exposure or
+          white-balance controls — how the sensor data is interpreted is fixed by the coded settings.
+        </p>
+      </li>
+      <li>
+        <h3>Convert CR2 to PNG, then download</h3>
+        <p>
+          Select <strong>Convert CR2 to PNG</strong> and download the PNG, named from your file with the
+          extension changed — <code>photo.cr2</code> becomes <code>photo.png</code>. Developing RAW sensor
+          data takes longer than converting an already-rendered JPG or PNG, so give the run time to finish
+          and check the downloaded dimensions before you rely on them.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="cr-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: a real CR2, developed in full</h2>
+    <p class="cr-lede">
+      The check file is a real full-size Canon CR2 photograph, 7,489,116 B. With both size fields blank,
+      the probe-equivalent download is a 3,522 × 2,348 px PNG (8,269,656 pixels) of 13,312,843 B —
+      larger than the CR2 it came from, which is normal: the PNG stores a developed red, green and blue
+      value for every pixel with lossless compression, while the CR2 stores one packed sensor value per
+      photosite. Sampled pixels in the full-size PNG, and at the corresponding positions when Width is
+      set to 1200 (a 1,200 × 800 px, 1,472,744 B PNG):
+    </p>
+    <div class="cr-table-wrap" role="region" aria-label="Worked example CR2 to PNG pixels" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">Sample</th><th scope="col">Full-size PNG (RGBA)</th><th scope="col">Width 1200 PNG (RGBA)</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Centre — (1,761, 1,174) / (600, 400)</th><td>84, 95, 76, 255</td><td>76, 92, 83, 255</td></tr>
+          <tr><th scope="row">Quarter across and down — (881, 587) / (300, 200)</th><td>224, 172, 138, 255</td><td>227, 171, 132, 255</td></tr>
+          <tr><th scope="row">Three-quarter across and down — (2,641, 1,761) / (900, 600)</th><td>134, 88, 67, 255</td><td>132, 93, 61, 255</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      The fitted-size samples are Lanczos-resampled values, so they sit close to — but not exactly on —
+      the full-size pixels. This download is developed sensor data, not the camera preview copied out of
+      the file: the embedded JPEG preview stored in this sample is only 1,536 × 1,024 px, and its centre
+      pixel reads 47, 62, 55, 255 where the developed centre above reads 84, 95, 76, 255 at
+      3,522 × 2,348 px.
+    </p>
+  </section>
+
+  <section class="cr-section" aria-labelledby="developed-color">
+    <h2 id="developed-color" tabindex="-1">Sensor data is developed to 8-bit sRGB and kept opaque</h2>
+    <dl class="cr-rows">
+      <div>
+        <dt>Lossless PNG, after a lossy-of-latitude development</dt>
+        <dd>
+          The Bayer sensor mosaic is interpreted into RGB pixels, mapped to 8-bit sRGB and reduced to
+          depth 8 before the PNG write. PNG compression itself is lossless for those developed pixels,
+          but the interpretation is not reversible: highlight and shadow latitude stored in the CR2 does
+          not carry into an 8-bit PNG, and there is no way back from the PNG to editable RAW values.
+          Keep the CR2 itself as the master file.
+        </dd>
+      </div>
+      <div>
+        <dt>Color is converted to sRGB; exposure is baked in</dt>
+        <dd>
+          If the decoded image carries an ICC profile, it is converted to the bundled sRGB profile; a
+          non-sRGB image without one is labelled sRGB, and profiles are then stripped, so the PNG
+          carries no profile. In the worked example no ICC profile was present and the decoded image
+          already reported sRGB. Brightness and color are fixed at development time — expect differences
+          from the camera LCD preview, which was rendered by the camera with its own processing.
+        </dd>
+      </div>
+      <div>
+        <dt>The PNG is opaque, and often larger than the CR2</dt>
+        <dd>
+          The developed photo has no alpha channel (three channels in the worked example), and the PNG
+          step neither adds nor removes transparency — there is none in a camera photograph to keep.
+          A full-size photo PNG is usually much larger than its CR2, as the worked example shows. If
+          file size matters more than losslessness, use <a href={jpgHref}>CR2 to JPG</a> instead.
+        </dd>
+      </div>
+      <div>
+        <dt>Orientation is applied to the pixels; metadata is stripped</dt>
+        <dd>
+          Recorded orientation is applied when decoding, before sizing and encoding, so a sideways
+          stored photo is written in its displayed orientation. The worked example was already upright,
+          so its dimensions did not change. Embedded metadata such as location and camera details is
+          stripped before the PNG is written and is not copied into the download.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="cr-section" aria-labelledby="caps-and-variants">
+    <h2 id="caps-and-variants" tabindex="-1">Bigger CR2 files can stop at the caps</h2>
+    <p class="cr-lede">
+      This converter develops one supported full-size Bayer-mosaic Canon CR2 whose developed size fits
+      the limits below. CR2 files from higher-resolution Canon bodies routinely develop to more than
+      4,096 px on a side or more than 12.5 megapixels, and those stop with the dimension message — the
+      caps are checked before any Width or Height resizing, so typing a smaller size here cannot rescue
+      an over-cap input. Develop a smaller copy with RAW software first, then convert that copy.
+    </p>
+    <p>
+      There is no preview fallback in the coded path: if the sensor data cannot be decoded, no PNG is
+      produced, even when the embedded camera preview in the same file still looks fine in a viewer.
+      Keep the original CR2 for any re-editing — a PNG written here holds developed 8-bit pixels only.
+    </p>
+  </section>
+
+  <section class="cr-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
+    <p class="cr-lede">
+      A refused run produces no download. The limits, the exact read settings and the refusal wording
+      are listed below.
+    </p>
+    <details class="cr-technical">
+      <summary>Technical details, limits and failure messages <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="cr-rows cr-rows-failures">
+          <div>
+            <dt>File and dimension limits</dt>
+            <dd>
+              One CR2 file up to 16 MB; the developed image up to 4,096 px on either side and
+              12.5 megapixels in total (12,500,000 pixels). The caps are checked on the decoded size
+              before any Width or Height resizing. The worked example develops to 3,522 × 2,348 px
+              (8,269,656 pixels), inside both caps.
+            </dd>
+          </div>
+          <div>
+            <dt>How the file is identified and read, exactly as coded</dt>
+            <dd>
+              The identifier requires a TIFF header with the bytes <code>CR\x02\x00</code> at offset 8
+              (this sample is little-endian, <code>II*</code>). Read settings are format CR2 with one frame,
+              plus a <code>use-camera-wb</code> define registered under the DNG format — as coded, not
+              under CR2. In the processor-equivalent probe the output was byte-identical with that
+              define set that way, with it set under CR2, and with no define at all, so no pixel effect
+              is claimed for it. Decoding is then followed by auto-orientation, ICC-to-sRGB conversion
+              when a profile is present (otherwise an sRGB label), metadata stripping and depth 8.
+              The PNG output step adds nothing: no alpha removal and no quality setting.
+            </dd>
+          </div>
+          <div>
+            <dt>Output name</dt>
+            <dd>
+              The PNG takes your file name with its extension replaced by <code>.png</code> —{' '}
+              <code>photo.cr2</code> becomes <code>photo.png</code>. Path separators and control characters
+              in the name are replaced with underscores, and a name left empty once its extension is removed
+              falls back to <code>image</code>.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
+            <dd>
+              The bytes are not a readable supported CR2 — commonly a damaged download, a JPG or PNG
+              renamed to <code>.cr2</code>, or a CR2 variant the decoder cannot develop. The identifier
+              checks the <code>CR\x02\x00</code> bytes inside the file, not just the extension.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
+            <dd>
+              The developed image is over 4,096 px on a side or over 12.5 megapixels in total. Develop a
+              smaller copy first and convert that copy; setting Width here cannot rescue this input.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
+            <dd>
+              A Width or Height value was not a whole number from 1 to 4,096 px. Clear the field to keep
+              the developed side, or type a valid value and convert again.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
+            <dd>
+              The PNG encode failed on this device after development. Reducing Width or Height is the
+              practical next step.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
+            <dd>
+              RAW development ran past the coded 35-second worker limit on this device. A smaller
+              developed size is set only after the caps pass — retrying the same file usually reaches
+              the same stop.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
+            <dd>
+              The processing worker could not start on this device. Reload the page and try again, or
+              use a current browser.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .cr-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .cr-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .cr-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .cr-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .cr-section p { margin: 0; max-inline-size: 76ch; }
+  .cr-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .cr-section a:hover, .cr-section a:focus-visible { text-decoration-thickness: 2px; }
+  .cr-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .cr-lede { max-inline-size: 72ch; }
+
+  /* --- steps --- */
+  .cr-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: cr-step;
+  }
+  .cr-steps li {
+    counter-increment: cr-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .cr-steps li::before {
+    content: counter(cr-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .cr-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .cr-rows { display: grid; margin: 0; }
+  .cr-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .cr-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .cr-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cr-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .cr-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  /* --- technical details --- */
+  .cr-technical {
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+  }
+  .cr-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    list-style: none;
+    cursor: pointer;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .cr-technical summary::-webkit-details-marker { display: none; }
+  .cr-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .cr-technical[open] :global(svg) { transform: rotate(90deg); }
+  .cr-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .cr-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .cr-technical > div { padding-block-end: 8px; }
+
+  /* --- worked example table --- */
+  .cr-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    max-inline-size: 100%;
+  }
+  .cr-section table {
+    inline-size: 100%;
+    min-inline-size: 34rem;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .cr-section th, .cr-section td {
+    padding: 10px 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+  }
+  .cr-section thead th {
+    background: var(--canvas-soft, #f7f7f7);
+    font-weight: 700;
+    color: var(--ink, #333);
+  }
+  .cr-section tbody th { inline-size: 34%; font-weight: 550; color: var(--deep-blue, #051c2c); }
+  .cr-section td { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .cr-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .cr-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cr-section * { transition: none; }
+  }
+</style>
