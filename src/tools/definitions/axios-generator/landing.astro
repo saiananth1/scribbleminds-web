@@ -1,0 +1,391 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'generate-axios-code', label: 'Generate Axios code' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-request-is-assembled', label: 'How the request is assembled' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Exact generated snippets verified against the axios-generator branch in
+// src/tools/suite/dev-extras.ts with
+// .scratch/axios-generator-probe/probe.mjs. Note the data object in the
+// POST example: JSON.stringify(..., null, 2) output is inserted after
+// `data: ` and its inner lines are not re-indented to match.
+const workedExamples = [
+  {
+    title: 'POST with JSON body and two headers',
+    inputs: 'URL https://example.test/api/users · Method POST · Headers: Content-Type: application/json, Accept: application/json · Body {"name":"Sam","role":"admin"}',
+    code: [
+      "import axios from 'axios';",
+      '',
+      'const response = await axios({',
+      '  url: "https://example.test/api/users",',
+      '  method: "post",',
+      '  headers: {',
+      '    "Content-Type": "application/json",',
+      '    "Accept": "application/json"',
+      '  },',
+      '  data: {',
+      '  "name": "Sam",',
+      '  "role": "admin"',
+      '}',
+      '});',
+      'console.log(response.data);',
+    ].join('\n'),
+  },
+  {
+    title: 'GET with a query string in the URL and one header',
+    inputs: 'URL https://example.test/api/search?q=axios&page=2 · Method GET · Headers: Accept: application/json · Body empty',
+    code: [
+      "import axios from 'axios';",
+      '',
+      'const response = await axios({',
+      '  url: "https://example.test/api/search?q=axios&page=2",',
+      '  method: "get",',
+      '  headers: {',
+      '    "Accept": "application/json"',
+      '  }',
+      '});',
+      'console.log(response.data);',
+    ].join('\n'),
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="ax-section" aria-labelledby="generate-axios-code">
+    <h2 id="generate-axios-code" tabindex="-1">Fill in the request, then generate the Axios call</h2>
+    <ol class="ax-steps">
+      <li>
+        <span>
+          <strong>Set URL, then select Axios Code Generator.</strong> The URL is trimmed at both ends and
+          copied into the <code>url</code> field exactly as typed, including any <code>?q=axios&amp;page=2</code>{' '}
+          query string — this tool has no separate params field, so query text belongs in the URL itself.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Method, Body and Headers in the workspace.</strong> Method starts on <code>GET</code> and
+          offers <code>GET</code>, <code>POST</code>, <code>PUT</code>, <code>PATCH</code> and <code>DELETE</code>.
+          Body is the request body text. Headers takes one <code>Name: value</code> line per line. Once the
+          workspace is open, edits re-run the generator automatically; the <code>Axios Code Generator</code>{' '}
+          button runs it on demand too.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Copy the snippet from the output.</strong> The result is code text headed by the import line
+          and ending with <code>console.log(response.data);</code>, with a Copy output button beside it. Read
+          the <code>headers</code> and <code>data</code> blocks before copying — they appear only when their
+          fields produce content (see below).
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="ax-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>Both snippets below are the exact generated text for the stated inputs.</p>
+    <div class="ax-examples">
+      {workedExamples.map((example) => (
+        <figure class="ax-example">
+          <figcaption>{example.title}</figcaption>
+          <p class="ax-inputs">{example.inputs}</p>
+          <pre class="ax-snippet">{example.code}</pre>
+        </figure>
+      ))}
+    </div>
+    <p>
+      In the POST example the body was typed as compact JSON, <code>{'{"name":"Sam","role":"admin"}'}</code>.
+      Because it parses as JSON, the generator re-prints it with two-space JSON indentation and places it after{' '}
+      <code>data:</code> — which is why the <code>"name"</code> and <code>"role"</code> lines line up under the{' '}
+      <code>data:</code> line instead of inside it, and the closing brace sits at the start of its own line.
+      That spacing is the generator's generated format, not a copying error in this guide.
+    </p>
+  </section>
+
+  <section class="ax-section" aria-labelledby="how-request-is-assembled">
+    <h2 id="how-request-is-assembled" tabindex="-1">How the request config is assembled</h2>
+    <p>
+      Every run follows the same fixed template: an <code>import axios from 'axios';</code> line with single
+      quotes, a blank line, then <code>const response = await axios({'{'}</code> … <code>{'}'});</code> followed
+      by <code>console.log(response.data);</code>. Inside the braces the order is always <code>url</code>,{' '}
+      <code>method</code>, then a <code>headers</code> block if there is anything to put in it, then a{' '}
+      <code>data</code> field if the Body field is not blank. The call always uses the{' '}
+      <code>axios({'{...}'})</code> config form — there is no <code>axios.get</code> or{' '}
+      <code>axios.post</code> shorthand setting.
+    </p>
+    <dl class="ax-rows">
+      <div>
+        <dt>URL — always present, trimmed only</dt>
+        <dd>
+          The <code>url</code> value is the trimmed URL field passed through JSON string quoting, so double
+          quotes inside it are escaped: a URL containing <code>q="x"</code> is emitted as{' '}
+          <code>"https://example.test/search?q=\"x\""</code>. The ends are trimmed, nothing else is checked or
+          rewritten; a relative value such as <code>/api/users</code> keeps its form.
+        </dd>
+      </div>
+      <div>
+        <dt>Method — one of five, emitted lowercase</dt>
+        <dd>
+          The Method select defaults to <code>GET</code>. Whichever of <code>GET</code>, <code>POST</code>,{' '}
+          <code>PUT</code>, <code>PATCH</code> or <code>DELETE</code> is chosen is emitted lowercase as the{' '}
+          second config field, for example <code>method: "post"</code>. It is present even for a plain GET.
+        </dd>
+      </div>
+      <div>
+        <dt>Headers — one Name: value per line, or the block is omitted</dt>
+        <dd>
+          Each Headers line is trimmed, split at its first colon, and both sides are trimmed again. The name
+          and value are JSON-quoted, so header names are always double-quoted and a value containing double
+          quotes is escaped: <code>X-Note: say "hi"</code> becomes <code>"X-Note": "say \"hi\""</code>. A value
+          may itself contain colons — a stamp such as <code>2026-01-01T10:30:00Z</code> stays whole because only
+          the first colon separates name from value. Blank lines, lines with no colon, and lines starting with a
+          colon are dropped silently. An empty value is kept, as <code>"X-Empty": ""</code>. Repeated names are
+          kept in order, with no de-duplication. If no line survives, there is no <code>headers</code> block at
+          all — not even an empty one.
+        </dd>
+      </div>
+      <div>
+        <dt>Body — JSON is re-printed; other text is quoted or kept verbatim</dt>
+        <dd>
+          A blank or whitespace-only Body adds no <code>data</code> field. A Body that parses as JSON is
+          re-printed with two-space indentation; object and array results are placed after <code>data:</code>{' '}
+          as that re-printed JSON. A Body that does not parse is kept as its trimmed raw text: if that text
+          starts with <code>{'{'}</code> or <code>[</code> it is inserted verbatim, so{' '}
+          <code>{"{name: 'Sam'}"}</code> becomes <code>data: {'{name: \'Sam\'}'}</code> exactly as typed; anything
+          else is JSON-quoted as a string, so <code>name=Sam&amp;role=admin</code> becomes{' '}
+          <code>data: "name=Sam&amp;role=admin"</code> and <code>say "hello" now</code> becomes{' '}
+          <code>data: "say \"hello\" now"</code> with the inner quotes escaped.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="ax-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits and errors</h2>
+    <dl class="ax-rows">
+      <div>
+        <dt>No URL or body refusal</dt>
+        <dd>
+          This generator defines no error message for a bad URL or a malformed body — it does not refuse those
+          inputs. An empty URL still generates a snippet with <code>url: ""</code>, and a body that is not
+          valid JSON still generates, following the verbatim and quoted rules above. Check the generated{' '}
+          <code>url</code> and <code>data</code> lines yourself before using the snippet elsewhere.
+        </dd>
+      </div>
+      <div>
+        <dt>No params, timeout, auth or shorthand options</dt>
+        <dd>
+          There is no field for query params, <code>baseURL</code>, <code>timeout</code>, auth,{' '}
+          <code>responseType</code> or any other config key, and no choice of promise style: the snippet always
+          uses top-level <code>await</code>, has no <code>try</code>/<code>catch</code> or{' '}
+          <code>.then(...)</code> chain of its own, and ends with <code>console.log(response.data);</code>. Add
+          handling around the call when you paste it in.
+        </dd>
+      </div>
+    </dl>
+    <details class="ax-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="ax-rows">
+          <div>
+            <dt>Template, character for character</dt>
+            <dd>
+              The generated text is <code>import axios from 'axios';</code>, a blank line,{' '}
+              <code>const response = await axios({'{'}</code>, two-space-indented <code>url</code> and{' '}
+              <code>method</code> lines, an optional <code>headers</code> block whose entries are indented four
+              spaces, an optional <code>data</code> field, a closing <code>{'}'});</code> line, and{' '}
+              <code>console.log(response.data);</code> with no trailing newline added by the generator. The
+              result is returned as code text with the meta line “Axios snippet generated.” and a Copy output
+              button; the branch returns no file download.
+            </dd>
+          </div>
+          <div>
+            <dt>JSON scalar bodies become strings</dt>
+            <dd>
+              Valid JSON that is not an object or array is re-printed first and then quoted again, because the
+              re-printed text starts with neither <code>{'{'}</code> nor <code>[</code>. A Body of{' '}
+              <code>123</code> therefore generates <code>data: "123"</code> — a string, not the number 123 — and
+              a Body of <code>"hi"</code> (with its quotes) generates <code>data: "\"hi\""</code>. Write bodies
+              as objects or arrays if you want an object or array in the snippet.
+            </dd>
+          </div>
+          <div>
+            <dt>Verbatim bodies are not repaired</dt>
+            <dd>
+              When a non-JSON Body starts with <code>{'{'}</code> or <code>[</code>, the trimmed text is inserted
+              character for character, even when it is not valid JavaScript: <code>[alpha, beta</code> generates{' '}
+              <code>data: [alpha, beta</code> followed by the template's closing lines. Only the ends of the Body
+              are trimmed; inner spacing and quoting are exactly what was typed.
+            </dd>
+          </div>
+          <div>
+            <dt>Header lines that produce nothing</dt>
+            <dd>
+              Header parsing drops a line when it trims to empty, when it contains no colon, or when its first
+              colon is the first character — <code>: orphan</code> is dropped, while <code>X-Empty:</code> is
+              kept with an empty value. Because both sides are JSON-quoted, backslashes and control characters
+              in a name or value are escaped in the output just as they are in the <code>url</code> field.
+            </dd>
+          </div>
+          <div>
+            <dt>Empty URL and other non-refusals</dt>
+            <dd>
+              An empty URL generates <code>url: ""</code>; surrounding spaces are trimmed from the URL, the
+              Method value (any casing is normalised, then emitted lowercase), each header line and its two
+              sides, and the Body. A whitespace-only Body or Headers field adds neither <code>data</code> nor a{' '}
+              <code>headers</code> block. There is no error text to quote for these cases because the branch
+              never raises one.
+            </dd>
+          </div>
+          <div>
+            <dt>Long snippets and the on-screen preview</dt>
+            <dd>
+              The workspace preview truncates code text after 600 lines or 120,000 characters and names the
+              total line count, while Copy output still copies the full generated text. Use Copy output rather
+              than selecting from a truncated preview for long header or body blocks.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .ax-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .ax-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ax-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ax-section p { margin: 0; max-inline-size: 74ch; }
+  .ax-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .ax-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: ax-step;
+  }
+  .ax-steps li {
+    counter-increment: ax-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .ax-steps li::before {
+    content: counter(ax-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .ax-steps span { min-inline-size: 0; }
+
+  .ax-examples { display: grid; gap: 16px; min-inline-size: 0; }
+  .ax-example { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
+  .ax-example figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ax-inputs { color: var(--muted, #5b6b7a); overflow-wrap: anywhere; }
+  .ax-snippet {
+    margin: 0;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-x: auto;
+    white-space: pre;
+  }
+
+  .ax-rows { display: grid; margin: 0; }
+  .ax-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ax-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ax-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ax-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .ax-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .ax-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .ax-technical summary::-webkit-details-marker { display: none; }
+  .ax-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .ax-technical[open] :global(svg) { transform: rotate(90deg); }
+  .ax-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .ax-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .ax-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ax-section * { transition: none; }
+  }
+</style>

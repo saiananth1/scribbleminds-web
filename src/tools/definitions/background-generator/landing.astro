@@ -1,0 +1,350 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'generate-steps', label: 'Generate a background' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-gradient-is-drawn', label: 'How the gradient is drawn' },
+  { id: 'limits-and-output', label: 'Limits and output' },
+] as const;
+
+// Inputs, geometry and output names verified by replicating the processor
+// arithmetic in .scratch/background-generator-probe/probe.mjs (the
+// background-generator branch in src/tools/suite/images-extras.ts, with the
+// field defaults from src/tools/suite/registry.ts). Endpoint coordinates in
+// the examples are rounded to two decimal places for display.
+const examples = [
+  {
+    title: 'Defaults — linear, 1920 × 1080, angle 135',
+    inputs: 'Style linear · Color #2251ff · Second color #00a9f4 · Width 1920 · Height 1080 · Angle (deg) 135',
+    meta: 'Generated 1920 × 1080 background.',
+    filename: 'background-1920x1080.png',
+    geometry: 'Stops 0 → #2251ff and 1 → #00a9f4, drawn from (0, 0) to (−1,357.65, 763.68).',
+    c1: '#2251ff',
+    c2: '#00a9f4',
+  },
+  {
+    title: 'Custom radial — centre colour out to a pink edge',
+    inputs: 'Style radial · Color #ff6a00 · Second color #ee0979 · Width 800 · Height 600 · Angle (deg) 45',
+    meta: 'Generated 800 × 600 background.',
+    filename: 'background-800x600.png',
+    geometry: 'Stops 0 → #ff6a00 at the centre (400, 300) and 1 → #ee0979 at radius 560 (0.7 × 800). The angle is set but not used in radial style.',
+    c1: '#ff6a00',
+    c2: '#ee0979',
+  },
+  {
+    title: 'Same colours and size, linear at angle 45',
+    inputs: 'Style linear · Color #ff6a00 · Second color #ee0979 · Width 800 · Height 600 · Angle (deg) 45',
+    meta: 'Generated 800 × 600 background.',
+    filename: 'background-800x600.png',
+    geometry: 'Stops 0 → #ff6a00 and 1 → #ee0979, drawn from (0, 0) to (565.69, 424.26). Changing only Style moves the same two colours from a centre-out blend to a straight-line blend.',
+    c1: '#ff6a00',
+    c2: '#ee0979',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="bgen-section" aria-labelledby="generate-steps">
+    <h2 id="generate-steps" tabindex="-1">Set Style and colours, then generate one PNG</h2>
+    <ol class="bgen-steps">
+      <li>
+        <span>
+          <strong>Set Style, Color and Second color.</strong> Style is <strong>linear</strong> by default, with
+          <strong>radial</strong> and <strong>noise</strong> as the other choices. Color starts at #2251ff and
+          Second color at #00a9f4.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Width, Height and Angle (deg).</strong> Width starts at 1920 and Height at 1080;
+          Angle (deg) starts at 135 and only affects the linear style.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Background Generator.</strong> The result line reads, for example,
+          “Generated 800 × 600 background.” Download the single PNG named for its size, such as
+          <code>background-800x600.png</code>. A preview of that PNG is shown with the result.
+        </span>
+      </li>
+    </ol>
+    <p>
+      This tool draws a picture and downloads it as a PNG. No CSS text is output: there is no copyable
+      declaration, and no positions or extra colours to copy out with it.
+    </p>
+  </section>
+
+  <section class="bgen-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>
+      Each example gives the field values, the exact result line, the download name and the two-stop
+      geometry the processor uses. Coordinates are pixels from the top-left corner.
+    </p>
+    <ul class="bgen-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p class="bgen-inputs">{example.inputs}</p>
+          <p>
+            <span class="bgen-chip" style={`background:${example.c1}`} aria-hidden="true"></span>
+            <span class="bgen-chip" style={`background:${example.c2}`} aria-hidden="true"></span>
+            <strong>{example.meta}</strong> File: <code>{example.filename}</code>.
+          </p>
+          <p class="bgen-meta">{example.geometry}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      A noise example has no second gradient colour to name: with Color #2251ff every pixel starts from
+      RGB 34, 81, 255 and is shifted by a random amount of up to 32 per channel, so two runs at the same
+      settings give different speckle.
+    </p>
+  </section>
+
+  <section class="bgen-section" aria-labelledby="how-gradient-is-drawn">
+    <h2 id="how-gradient-is-drawn" tabindex="-1">How the linear, radial and noise styles are drawn</h2>
+    <dl class="bgen-rows">
+      <div>
+        <dt>Linear — a straight line from the top-left</dt>
+        <dd>
+          The gradient starts at (0, 0) in Color and ends at
+          (Width × cos(angle), Height × sin(angle)) in Second color, with the angle rounded to a whole
+          degree. Angle (deg) 0 therefore runs to the right, 90 runs down, and the default 135 sends the
+          end point to negative x and positive y — outside the left edge — so the Second color fills up
+          that side. This is not the CSS <code>linear-gradient()</code> angle convention, where 0deg
+          points up and 90deg points right: do not carry this tool’s angle number into CSS and expect
+          the same direction.
+        </dd>
+      </div>
+      <div>
+        <dt>Radial — out from the centre</dt>
+        <dd>
+          The gradient starts at the centre (Width ÷ 2, Height ÷ 2) in Color and reaches Second color at
+          a radius of 0.7 × the larger of Width and Height. Angle (deg) is ignored in this style, so
+          leaving it at 45 or 135 changes nothing.
+        </dd>
+      </div>
+      <div>
+        <dt>Noise — one colour, shifted per pixel</dt>
+        <dd>
+          Only Color is used. Each pixel channel takes the Color value plus a random shift between −32
+          and +32, clamped to 0–255, at full opacity. Second color and Angle (deg) are ignored, and
+          the random shift means a repeat run is not identical.
+        </dd>
+      </div>
+      <div>
+        <dt>Stops — two fixed stops, no stop controls</dt>
+        <dd>
+          Linear and radial use exactly two stops: 0 in Color and 1 in Second color. There is no field
+          for a third colour, a stop position, a hard edge or a solid band, so every blend between the
+          two colours is a smooth mix of those two only.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="bgen-section" aria-labelledby="limits-and-output">
+    <h2 id="limits-and-output" tabindex="-1">Limits and output: one PNG, clamped sizes</h2>
+    <dl class="bgen-rows">
+      <div>
+        <dt>Output</dt>
+        <dd>
+          One PNG download named <code>background-&lt;width&gt;x&lt;height&gt;.png</code> using the clamped
+          pixel size, plus a preview. There is no JPG or WebP choice, no CSS text, and no second file.
+        </dd>
+      </div>
+      <div>
+        <dt>Width and Height clamp instead of refusing</dt>
+        <dd>
+          Width and Height are rounded, then clamped to between 64 and 3,840 px each. Width 5000 with
+          Height 10 therefore produces a 3840 × 64 PNG named <code>background-3840x64.png</code>, not an
+          error. The result line and filename always use the clamped size.
+        </dd>
+      </div>
+      <div>
+        <dt>No file input, no stop list</dt>
+        <dd>
+          There is no file field. Its six fields are Style, Color, Second color, Width, Height
+          and Angle (deg) — that is the whole input set.
+        </dd>
+      </div>
+    </dl>
+    <details class="bgen-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="bgen-rows">
+          <div>
+            <dt>Linear endpoint, step by step</dt>
+            <dd>
+              Angle = rounded Angle (deg), with no minimum or maximum clamp in the processor. The end
+              point is <code>width × cos(angle × π ÷ 180)</code> by
+              <code>height × sin(angle × π ÷ 180)</code>, starting from (0, 0). Values past 360° land on
+              the same direction as their remainder, by trigonometry.
+            </dd>
+          </div>
+          <div>
+            <dt>Sizes, fallbacks and rounding</dt>
+            <dd>
+              Width defaults to 1920, Height to 1080 and Angle (deg) to 135 when a value is not a finite
+              number. Each is passed through <code>Math.round</code> (Width and Height before clamping to
+              64–3,840) — for example Width 800.5 becomes 801 in the processor.
+            </dd>
+          </div>
+          <div>
+            <dt>Noise base colour</dt>
+            <dd>
+              The processor reads Color as six hexadecimal digits; anything else falls back to RGB
+              5, 28, 44 before the per-pixel ±32 shift. The colour pickers supply six-digit values, so
+              that fallback is a processor default rather than a field you can type into.
+            </dd>
+          </div>
+          <div>
+            <dt>Canvas errors, verbatim</dt>
+            <dd>
+              If drawing itself fails, the messages are “Image exceeds the 40-megapixel browser canvas
+              limit.”, “Canvas 2D context is unavailable.” and “Could not encode image.” The size clamp
+              keeps the canvas at most 3,840 × 3,840 = 14,745,600 pixels, so the 40-megapixel guard
+              cannot be reached from the Width and Height fields.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .bgen-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .bgen-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .bgen-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .bgen-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .bgen-section p { margin: 0; max-inline-size: 74ch; }
+  .bgen-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .bgen-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: bgen-step;
+  }
+  .bgen-steps li {
+    counter-increment: bgen-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .bgen-steps li::before {
+    content: counter(bgen-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .bgen-steps span { min-inline-size: 0; }
+
+  .bgen-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .bgen-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .bgen-examples h3 { margin: 0; }
+  .bgen-examples p { overflow-wrap: anywhere; }
+  .bgen-inputs { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+  .bgen-meta { color: var(--muted, #5a6b7a); }
+  .bgen-chip {
+    display: inline-block;
+    inline-size: 1rem;
+    block-size: 1rem;
+    margin-inline-end: 6px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    vertical-align: -0.15em;
+  }
+
+  .bgen-rows { display: grid; margin: 0; }
+  .bgen-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .bgen-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .bgen-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .bgen-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .bgen-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .bgen-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .bgen-technical summary::-webkit-details-marker { display: none; }
+  .bgen-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .bgen-technical[open] :global(svg) { transform: rotate(90deg); }
+  .bgen-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .bgen-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .bgen-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bgen-section * { transition: none; }
+  }
+</style>
