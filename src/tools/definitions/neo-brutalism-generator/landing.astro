@@ -1,0 +1,374 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'generate-neo-brutal-css', label: 'Generate Neo-Brutal CSS' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-output-is-assembled', label: 'How the output is assembled' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// CSS blocks verified against the slug === 'neo-brutalism-generator'
+// branch of src/tools/suite/design-suite.ts in
+// .scratch/neo-brutalism-generator-probe/probe.mjs (plain-JS replication
+// of the branch assembly), with field labels, starting values and ranges
+// from src/tools/suite/registry.ts.
+const examples = [
+  {
+    title: 'Starting values — fill #fadd7c, ink #111111, offset 6',
+    inputs: 'Surface fill #fadd7c · Border & shadow ink #111111 · Shadow offset (px) 6',
+    meta: '6px offset neo-brutal card',
+    css: [
+      'background: #fadd7c;',
+      'border: 2px solid #111111;',
+      'box-shadow: 6px 6px 0 #111111;',
+      'border-radius: 4px;',
+    ].join('\n'),
+  },
+  {
+    title: 'Smallest offset — 2px',
+    inputs: 'Surface fill #fadd7c · Border & shadow ink #111111 · Shadow offset (px) 2',
+    meta: '2px offset neo-brutal card',
+    css: [
+      'background: #fadd7c;',
+      'border: 2px solid #111111;',
+      'box-shadow: 2px 2px 0 #111111;',
+      'border-radius: 4px;',
+    ].join('\n'),
+  },
+  {
+    title: 'Largest field offset — 20px',
+    inputs: 'Surface fill #fadd7c · Border & shadow ink #111111 · Shadow offset (px) 20',
+    meta: '20px offset neo-brutal card',
+    css: [
+      'background: #fadd7c;',
+      'border: 2px solid #111111;',
+      'box-shadow: 20px 20px 0 #111111;',
+      'border-radius: 4px;',
+    ].join('\n'),
+  },
+  {
+    title: 'Below-minimum offset clamps — 1 becomes 2',
+    inputs: 'Surface fill #fadd7c · Border & shadow ink #111111 · Shadow offset (px) 1',
+    meta: '2px offset neo-brutal card',
+    css: [
+      'background: #fadd7c;',
+      'border: 2px solid #111111;',
+      'box-shadow: 2px 2px 0 #111111;',
+      'border-radius: 4px;',
+    ].join('\n'),
+  },
+  {
+    title: 'Custom pair — fill #ff6b6b, ink #051c2c, offset 8',
+    inputs: 'Surface fill #ff6b6b · Border & shadow ink #051c2c · Shadow offset (px) 8',
+    meta: '8px offset neo-brutal card',
+    css: [
+      'background: #ff6b6b;',
+      'border: 2px solid #051c2c;',
+      'box-shadow: 8px 8px 0 #051c2c;',
+      'border-radius: 4px;',
+    ].join('\n'),
+  },
+] as const;
+
+const template = [
+  'background: <fill>;',
+  'border: 2px solid <ink>;',
+  'box-shadow: <offset>px <offset>px 0 <ink>;',
+  'border-radius: 4px;',
+].join('\n');
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="nbg-section" aria-labelledby="generate-neo-brutal-css">
+    <h2 id="generate-neo-brutal-css" tabindex="-1">Set fill and ink, then select Generate Neo-Brutal CSS</h2>
+    <ol class="nbg-steps">
+      <li>
+        <span>
+          <strong>Set Surface fill.</strong> It starts at #fadd7c and is the field shown
+          on the landing stage. The other two controls appear in the workspace after
+          the first run.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Border &amp; shadow ink and Shadow offset (px).</strong> Ink starts
+          at #111111 and offset starts at 6. Ink is used twice: once in the border
+          line and once as the shadow colour. Offset sets both shadow lengths to the
+          same number of pixels.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Generate Neo-Brutal CSS.</strong> The result line reads
+          <code>6px offset neo-brutal card</code> at the starting values, and the code
+          block shows the four declarations as a block. A filled swatch carrying the
+          same background, border and shadow appears above the code. <strong>Copy output</strong>
+          copies the four-line block, and edits in the workspace re-run the generator.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="nbg-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>Set the fields as shown. Each run emits exactly this block:</p>
+    <ul class="nbg-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <pre class="nbg-css"><code>{example.css}</code></pre>
+          <p class="nbg-meta">{example.inputs} · {example.meta}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      Notice what stays fixed across every example: the border is always 2px solid,
+      the shadow always has a zero third length, and the last line is always
+      <code>border-radius: 4px;</code> Only the fill, the ink and the offset number change.
+    </p>
+  </section>
+
+  <section class="nbg-section" aria-labelledby="how-output-is-assembled">
+    <h2 id="how-output-is-assembled" tabindex="-1">Fill plus ink plus one offset number</h2>
+    <p>Every result is assembled in this order, joined by line breaks:</p>
+    <pre class="nbg-css"><code>{template}</code></pre>
+    <ul class="nbg-units">
+      <li><strong>Surface fill</strong> — written verbatim into the <code>background</code> line, such as <code>background: #ff6b6b;</code> in the custom example. There is no text-colour, padding or font declaration.</li>
+      <li><strong>Border &amp; shadow ink</strong> — written verbatim twice: <code>border: 2px solid</code> plus the ink, and the shadow colour after the zero. The border width is fixed at 2px; there is no width field.</li>
+      <li><strong>Shadow offset (px)</strong> — rounded to a whole number and held at 2 or above, then written twice with a zero blur: <code>box-shadow: 8px 8px 0 #051c2c;</code> in the custom example. The two lengths always match.</li>
+      <li><strong>Border radius</strong> — always <code>border-radius: 4px;</code> There is no radius field, so sharper or rounder corners are an edit to make after copying.</li>
+    </ul>
+    <p>
+      The fields carry these ranges: Surface fill and Border &amp; shadow ink are colour
+      pickers starting at #fadd7c and #111111, and Shadow offset (px) runs from 2 to 20
+      in steps of 1 starting at 6. The result line is a summary, not CSS: it names the
+      rounded offset, as in <code>8px offset neo-brutal card</code> for the custom example.
+    </p>
+  </section>
+
+  <section class="nbg-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and the fixed lines</h2>
+    <dl class="nbg-rows">
+      <div>
+        <dt>Hard shadow only — no blur layer</dt>
+        <dd>
+          The shadow value is always two equal offsets plus a zero, with the ink as the
+          colour. The output never contains a blur length other than 0, never contains a
+          spread length, and never contains a second comma-separated shadow, so a soft or
+          layered shadow has to be written by hand in your stylesheet.
+        </dd>
+      </div>
+      <div>
+        <dt>No text, padding or font lines</dt>
+        <dd>
+          The block carries background, border, box-shadow and border-radius only. It never
+          contains a <code>color</code>, <code>padding</code> or <code>font</code> declaration,
+          so legibility of text placed on the fill is something to check in your own stylesheet.
+        </dd>
+      </div>
+      <div>
+        <dt>Outputs</dt>
+        <dd>
+          The result-line summary, a filled swatch preview at 75% width and 72px height
+          with 12px auto margins, the four-line code block and Copy output. The result line
+          and the code block are different text: the line names the offset, and the block
+          carries the declarations. There is no download and no table.
+        </dd>
+      </div>
+    </dl>
+    <details class="nbg-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="nbg-rows">
+          <div>
+            <dt>Assembly, step by step</dt>
+            <dd>
+              The fill is the Surface fill value verbatim, falling back to #fadd7c when
+              missing or empty; the ink is the Border &amp; shadow ink value verbatim,
+              falling back to #111111. The offset is
+              held at 2 or above after rounding, with 6 as the fallback when the value is
+              missing or not a number. The block is then the four lines in the order shown
+              above, joined by line breaks.
+            </dd>
+          </div>
+          <div>
+            <dt>Offset rounding and floor</dt>
+            <dd>
+              Processor-level checks: 6.6 rounds to 7px, 1 rounds to 1px and is then raised
+              to 2px, and a negative value is raised to 2px. The branch sets no upper limit:
+              the field itself is shaped from 2 to 20, and a value above that range would
+              pass through unchanged rather than being capped by the processor.
+            </dd>
+          </div>
+          <div>
+            <dt>Cleared and missing values</dt>
+            <dd>
+              Clearing the offset field sends it through as null, which the processor reads
+              as 0 and then raises to the 2px floor, so a cleared offset with the starting
+              colours produces the 2px block. Missing numeric values at processor level
+              instead fall back to the starting value, 6. Missing or empty colours fall back
+              to #fadd7c and #111111.
+            </dd>
+          </div>
+          <div>
+            <dt>Preview swatch</dt>
+            <dd>
+              The preview is a single swatch box at 75% width and 72px height with 12px auto
+              margins, carrying the same background, 2px solid border and hard shadow as the
+              code block. It is a fill sample, not a text card mockup: it shows no text,
+              padding or type treatment.
+            </dd>
+          </div>
+          <div>
+            <dt>Errors</dt>
+            <dd>
+              This branch defines no refusal: any three values produce the four-line block.
+              If copying is blocked, the message is “Clipboard access is blocked. Select the
+              output text and copy manually.”
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .nbg-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .nbg-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .nbg-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .nbg-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .nbg-section p { margin: 0; max-inline-size: 74ch; }
+  .nbg-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .nbg-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: nbg-step;
+  }
+  .nbg-steps li {
+    counter-increment: nbg-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .nbg-steps li::before {
+    content: counter(nbg-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .nbg-steps span { min-inline-size: 0; }
+
+  .nbg-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .nbg-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .nbg-examples h3 { margin: 0; }
+  .nbg-examples p { overflow-wrap: anywhere; }
+  .nbg-css {
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+    font-variant-numeric: tabular-nums;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .nbg-section .nbg-css code { font-size: 0.875rem; line-height: 1.55; }
+  .nbg-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .nbg-units { display: grid; gap: 6px; margin: 0; padding-inline-start: 1.25rem; }
+  .nbg-units li { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+  .nbg-rows { display: grid; margin: 0; }
+  .nbg-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .nbg-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .nbg-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .nbg-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .nbg-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .nbg-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .nbg-technical summary::-webkit-details-marker { display: none; }
+  .nbg-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .nbg-technical[open] :global(svg) { transform: rotate(90deg); }
+  .nbg-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .nbg-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .nbg-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .nbg-section * { transition: none; }
+  }
+</style>

@@ -1,0 +1,80 @@
+{
+  "source": "src/tools/suite/media-suite.ts normalize-audio branch + decodeAudioFile/encodeWavPcm16, replicated in .scratch/normalize-audio-probe/probe.mjs",
+  "target": 0.95,
+  "targetDb": -0.44552789422304506,
+  "targetDbNote": "20*log10(0.95) = -0.4455 dB; registry description rounds the label to -0.4 dB, code constant is exactly 0.95",
+  "caps": {
+    "maxInputBytes": 52428800,
+    "maxWavBytes": 104857600,
+    "inputError": "Choose an audio/media file up to 50 MB.",
+    "decodeError": "Could not decode audio in this browser.",
+    "noFileError": "Choose a local audio or video file first.",
+    "ceilingError": "Output WAV exceeds the 100 MB browser memory ceiling."
+  },
+  "cases": [
+    {
+      "name": "quiet mono tone normalized up to 0.95",
+      "live": true,
+      "input": "quiet-tone-0-5s.wav",
+      "fixture": {
+        "bytes": 22094,
+        "header": {
+          "riff": "RIFF",
+          "wave": "WAVE",
+          "riffSize": 22086,
+          "fmtSize": 16,
+          "audioFormat": 1,
+          "channels": 1,
+          "sampleRate": 22050,
+          "byteRate": 44100,
+          "blockAlign": 2,
+          "bits": 16,
+          "dataBytes": 22050
+        },
+        "frames": 11025,
+        "durationSec": 0.5,
+        "floatPeak": 0.25,
+        "floatPeakDb": -12.04
+      },
+      "expectedGain": 3.800464,
+      "expectedGainFixed2": "3.80",
+      "expectedPeakOut": 0.95,
+      "expectedEncodedPeakInt16": 31128,
+      "expectedWaveParserPeak": 0.949951,
+      "meta": "Normalized peak (0.250 → 0.95, 3.80× gain).",
+      "filename": "quiet-tone-0-5s-normalized.wav"
+    },
+    {
+      "name": "mono buffer peaking at 0.5 gains 1.9 to 0.95",
+      "live": false,
+      "peakIn": 0.5,
+      "expectedGain": 1.9,
+      "expectedPeakOut": 0.95,
+      "meta": "Normalized peak (0.500 → 0.95, 1.90× gain)."
+    },
+    {
+      "name": "full-scale buffer peaking at 1.0 gains 0.95 down to 0.95",
+      "live": false,
+      "peakIn": 1,
+      "expectedGain": 0.95,
+      "expectedPeakOut": 0.95
+    },
+    {
+      "name": "silent buffer takes the zero-guard gain of 1 and passes through",
+      "live": false,
+      "peakIn": 0,
+      "expectedGain": 1,
+      "expectedPeakOut": 0,
+      "meta": "Normalized peak (0.000 → 0.95, 1.00× gain)."
+    },
+    {
+      "name": "stereo shares one global gain, balance preserved",
+      "live": false,
+      "peakLeftIn": 0.25,
+      "peakRightIn": 0.5,
+      "expectedGain": 1.9,
+      "expectedPeakLeftOut": 0.475,
+      "expectedPeakRightOut": 0.95
+    }
+  ]
+}

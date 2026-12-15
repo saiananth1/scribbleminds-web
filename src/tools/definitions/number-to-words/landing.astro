@@ -1,0 +1,329 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'spell-the-number', label: 'Spell the number' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-scales-work', label: 'How the scales work' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Outputs verified by replicating the number-to-words branch in
+// src/tools/suite/calc-suite.ts (lines 232-236, intToWords lines 24-56)
+// in .scratch/number-to-words-probe/probe.mjs.
+const examples = [
+  { digits: '2026', words: 'Two thousand twenty-six' },
+  { digits: '21', words: 'Twenty-one' },
+  { digits: '101', words: 'One hundred one' },
+  { digits: '1,000,000', words: 'One million' },
+  { digits: '123,456,789', words: 'One hundred twenty-three million four hundred fifty-six thousand seven hundred eighty-nine' },
+  { digits: '-42', words: 'Minus forty-two' },
+] as const;
+
+const scales = [
+  { word: 'thousand', value: '1,000' },
+  { word: 'million', value: '1,000,000' },
+  { word: 'billion', value: '1,000,000,000' },
+  { word: 'trillion', value: '1,000,000,000,000' },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="nw-section" aria-labelledby="spell-the-number">
+    <h2 id="spell-the-number" tabindex="-1">Type the digits, select Spell Number, copy the line</h2>
+    <ol class="nw-steps">
+      <li>
+        <span>
+          <strong>Set Integer.</strong> It starts at 2026 and is the only field on this
+          page. Whole numbers, decimals and a leading minus can all be typed; a
+          decimal is cut down to its whole part before spelling, so 3.7 reads as Three.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Spell Number.</strong> The Output line spells the value in
+          plain English words. The strip above it repeats the truncated digits, so
+          3.7 shows 3 there while the words read Three.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Copy the Output line into the document or check.</strong> Only the
+          first letter is capitalised — the rest stays lower case, including the
+          minus in Minus forty-two.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="nw-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>Each row shows the digits typed and the exact Output line they produce.</p>
+    <div class="nw-table-wrap">
+      <table class="nw-table">
+        <thead>
+          <tr><th scope="col">Digits</th><th scope="col">Words in Output</th></tr>
+        </thead>
+        <tbody>
+          {examples.map((example) => (
+            <tr>
+              <td>{example.digits}</td>
+              <td>{example.words}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p>
+      With the starting value 2026 still in place, selecting Spell Number gives
+      “Two thousand twenty-six”. The anchors 0 and 1,000 read “Zero” and
+      “One thousand”.
+    </p>
+  </section>
+
+  <section class="nw-section" aria-labelledby="how-scales-work">
+    <h2 id="how-scales-work" tabindex="-1">How the scales work</h2>
+    <p>
+      The whole part is split into groups of three digits from the right, each
+      group is spelled like a number under one thousand, and the groups are named
+      in order from this table. A group of all zeros is skipped, so empty slots
+      say nothing.
+    </p>
+    <div class="nw-table-wrap">
+      <table class="nw-table">
+        <thead>
+          <tr><th scope="col">Scale word</th><th scope="col">Value</th></tr>
+        </thead>
+        <tbody>
+          {scales.map((scale) => (
+            <tr>
+              <td>{scale.word}</td>
+              <td>{scale.value}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Inside each group the pattern is “one hundred” followed straight by the
+      remainder: 101 is “one hundred one”, with no “and” inserted. Compound tens
+      from twenty-one to ninety-nine are hyphenated, while round tens stand
+      bare — “twenty”, not “twenty-”. Forty is spelled without a u, and a
+      negative value takes “minus” in front of the words for its absolute value,
+      as in “minus forty-two”.
+    </p>
+  </section>
+
+  <section class="nw-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits and errors</h2>
+    <dl class="nw-rows">
+      <div>
+        <dt>Blank field</dt>
+        <dd>
+          There is no refusal on this tool: clearing Integer reads as 0 and gives
+          “Zero”. Any finite entry, negative included, produces a line.
+        </dd>
+      </div>
+      <div>
+        <dt>Fractions are cut, not rounded</dt>
+        <dd>
+          Decimals are truncated toward zero before spelling: 3.7 gives the digit
+          strip 3 and the words “Three”, never “Four”.
+        </dd>
+      </div>
+      <div>
+        <dt>Trillion is the last named scale</dt>
+        <dd>
+          999,999,999,999,999 — nine hundred ninety-nine trillion through nine
+          hundred ninety-nine — is the largest value whose every group is named.
+          At 1,000,000,000,000,000 the top group has no scale word left in the
+          list, so check any figure that large against the digits.
+        </dd>
+      </div>
+      <div>
+        <dt>Words line only</dt>
+        <dd>
+          The result is a single words line plus its digit strip: no table rows
+          and no file to download.
+        </dd>
+      </div>
+    </dl>
+    <details class="nw-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="nw-rows">
+          <div>
+            <dt>The over-limit reading</dt>
+            <dd>
+              Past the trillion slot the grouping keeps running but the scale
+              list is exhausted, so the top group is spelled with no scale word:
+              1,000,000,000,000,000 reads “One” with the digit strip
+              1000000000000000. Treat that line as a signal to shorten the figure,
+              not as a correct spelling.
+            </dd>
+          </div>
+          <div>
+            <dt>Hyphens and “and”</dt>
+            <dd>
+              A tens word gains a hyphen and the ones word only when the ones
+              digit is present: “twenty-one”, but “twenty”. “Hundred” is followed
+              directly by the remainder (“one hundred one”), and “and” never
+              appears anywhere in the words.
+            </dd>
+          </div>
+          <div>
+            <dt>Capitalisation</dt>
+            <dd>
+              The digit strip above Output is the truncated number as typed
+              (3.7 shows 3, -42 shows -42). The Output line capitalises only its
+              first letter: positives start lower case in the strip and upper
+              case in Output, while “Minus forty-two” starts upper case in both.
+            </dd>
+          </div>
+          <div>
+            <dt>The 2026 fallback</dt>
+            <dd>
+              The calculation falls back to 2026 only when the stored value is
+              missing or not a finite number. The Integer field always submits a
+              number — a cleared field submits the equivalent of 0, giving
+              “Zero” — so typing cannot reach the fallback; it matches the
+              starting value by construction.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .nw-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .nw-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .nw-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .nw-section p { margin: 0; max-inline-size: 74ch; }
+  .nw-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .nw-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: nw-step;
+  }
+  .nw-steps li {
+    counter-increment: nw-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .nw-steps li::before {
+    content: counter(nw-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .nw-steps span { min-inline-size: 0; }
+
+  .nw-table-wrap { overflow-x: auto; min-inline-size: 0; }
+  .nw-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+    font-variant-numeric: tabular-nums;
+  }
+  .nw-table th,
+  .nw-table td {
+    padding: 10px 12px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+  .nw-table th { background: var(--canvas-soft, #f7f7f7); color: var(--deep-blue, #051c2c); font-weight: 700; }
+  .nw-table th:first-child, .nw-table td:first-child { inline-size: 30%; }
+  .nw-table tbody tr:last-child td { border-block-end: 0; }
+
+  .nw-rows { display: grid; margin: 0; }
+  .nw-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .nw-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .nw-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .nw-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .nw-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .nw-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .nw-technical summary::-webkit-details-marker { display: none; }
+  .nw-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .nw-technical[open] :global(svg) { transform: rotate(90deg); }
+  .nw-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .nw-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .nw-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .nw-section * { transition: none; }
+  }
+</style>

@@ -1,0 +1,233 @@
+{
+  "note": "Cases for the number-to-words branch in src/tools/suite/calc-suite.ts (lines 232-236) with the intToWords helper (lines 24-56) and num() helper (lines 75-78). n = num(\"value\", 2026): Number(values.value), finite ? value : 2026 fallback; meta is the truncated digit string String(Math.trunc(n)); text is intToWords(n) with only its first letter capitalised. Spelling rules as coded: ones/teens tables, tens with \"forty\" (no u), hyphenated compounds only when the ones digit is non-zero (\"twenty-one\" vs \"twenty\"), \"X hundred\" with NO \"and\" (\"one hundred one\"), scales [\"\", \"thousand\", \"million\", \"billion\", \"trillion\"] so trillion is the last named scale and 10^15 reads \"One\". Zero groups are skipped; negatives read \"minus ...\"; fractions truncate via Math.trunc; no rows, no downloads, no thrown errors in this branch. Registry defaults: Integer field starts at 2026, step 1 (src/tools/suite/registry.ts lines 1140-1150). A cleared field submits \"\" (workbench client: null); Number(\"\") and Number(null) are both 0, so blank reads as zero — the 2026 fallback only fires when the stored value is missing/non-finite (processor-only shape, live:false). Expectations verified by replicating that branch exactly in .scratch/number-to-words-probe/probe.mjs.",
+  "cases": [
+    {
+      "name": "zero",
+      "input": {
+        "value": "0"
+      },
+      "expected": {
+        "meta": "0",
+        "text": "Zero"
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "five",
+      "input": {
+        "value": "5"
+      },
+      "expected": {
+        "meta": "5",
+        "text": "Five"
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "thirteen (teen is one word)",
+      "input": {
+        "value": "13"
+      },
+      "expected": {
+        "meta": "13",
+        "text": "Thirteen"
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "twenty (round ten, no hyphen)",
+      "input": {
+        "value": "20"
+      },
+      "expected": {
+        "meta": "20",
+        "text": "Twenty"
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "twenty-one (hyphen)",
+      "input": {
+        "value": "21"
+      },
+      "expected": {
+        "meta": "21",
+        "text": "Twenty-one"
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "one hundred",
+      "input": {
+        "value": "100"
+      },
+      "expected": {
+        "meta": "100",
+        "text": "One hundred"
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "101: no and (American style as coded)",
+      "input": {
+        "value": "101"
+      },
+      "expected": {
+        "meta": "101",
+        "text": "One hundred one"
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "one thousand",
+      "input": {
+        "value": "1000"
+      },
+      "expected": {
+        "meta": "1000",
+        "text": "One thousand"
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "registry default 2026",
+      "input": {
+        "value": "2026"
+      },
+      "expected": {
+        "meta": "2026",
+        "text": "Two thousand twenty-six"
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "one million (scale composition)",
+      "input": {
+        "value": "1000000"
+      },
+      "expected": {
+        "meta": "1000000",
+        "text": "One million"
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "123456789 scale composition",
+      "input": {
+        "value": "123456789"
+      },
+      "expected": {
+        "meta": "123456789",
+        "text": "One hundred twenty-three million four hundred fifty-six thousand seven hundred eighty-nine"
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "negative: minus prefix, forty without u",
+      "input": {
+        "value": "-42"
+      },
+      "expected": {
+        "meta": "-42",
+        "text": "Minus forty-two"
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "fractional input is truncated, not rounded",
+      "input": {
+        "value": "3.7"
+      },
+      "expected": {
+        "meta": "3",
+        "text": "Three"
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "cleared field reads as 0 (Number(\"\") === 0), NOT the fallback",
+      "input": {
+        "value": ""
+      },
+      "expected": {
+        "meta": "0",
+        "text": "Zero"
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "workbench-client null also reads as 0 (Number(null) === 0)",
+      "input": {
+        "value": "null"
+      },
+      "expected": {
+        "meta": "0",
+        "text": "Zero"
+      },
+      "error": null,
+      "live": false
+    },
+    {
+      "name": "missing/non-finite value falls back to 2026 default",
+      "input": {
+        "value": null
+      },
+      "expected": {
+        "meta": "2026",
+        "text": "Two thousand twenty-six"
+      },
+      "error": null,
+      "live": false
+    },
+    {
+      "name": "non-numeric stored value falls back to 2026 default",
+      "input": {
+        "value": "abc"
+      },
+      "expected": {
+        "meta": "2026",
+        "text": "Two thousand twenty-six"
+      },
+      "error": null,
+      "live": false
+    },
+    {
+      "name": "largest fully named value (all groups labelled)",
+      "input": {
+        "value": "999999999999999"
+      },
+      "expected": {
+        "meta": "999999999999999",
+        "text": "Nine hundred ninety-nine trillion nine hundred ninety-nine billion nine hundred ninety-nine million nine hundred ninety-nine thousand nine hundred ninety-nine"
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "over-limit: 10^15 drops the scale word, reads One",
+      "input": {
+        "value": "1000000000000000"
+      },
+      "expected": {
+        "meta": "1000000000000000",
+        "text": "One"
+      },
+      "error": null,
+      "live": true
+    }
+  ]
+}
