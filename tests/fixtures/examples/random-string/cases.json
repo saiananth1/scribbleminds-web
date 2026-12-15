@@ -1,0 +1,68 @@
+{
+  "note": "Structural cases only. Output is nondeterministic by design, so no case stores generated values. Each case stores the typed field values plus the exact meta line, line count, per-line length and per-line charset pattern the shared nanoid-generator/random-string branch in src/tools/suite/dev-suite.ts (lines 552-569) guarantees. Expectations were verified by replicating that branch with Node crypto.getRandomValues in .scratch/random-string-probe/probe.mjs. The branch throws no errors: empty/zero length falls back to 21, empty/zero count to 5, and other out-of-range values clamp to length 4-128 / count 1-50. 'pattern' is an anchored per-line regular expression source.",
+  "cases": [
+    {
+      "name": "registry defaults",
+      "input": { "length": "32", "count": "5", "alphabet": "alphanumeric" },
+      "expected": { "meta": "Generated 5 ID(s) (32 chars).", "lines": 5, "lineLength": 32, "pattern": "^[A-Za-z0-9]{32}$" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "standard charset 24 by 3",
+      "input": { "length": "24", "count": "3", "alphabet": "standard" },
+      "expected": { "meta": "Generated 3 ID(s) (24 chars).", "lines": 3, "lineLength": 24, "pattern": "^[A-Za-z0-9_-]{24}$" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "hex charset 24 by 3",
+      "input": { "length": "24", "count": "3", "alphabet": "hex" },
+      "expected": { "meta": "Generated 3 ID(s) (24 chars).", "lines": 3, "lineLength": 24, "pattern": "^[0-9a-f]{24}$" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "minimum length and count",
+      "input": { "length": "4", "count": "1", "alphabet": "hex" },
+      "expected": { "meta": "Generated 1 ID(s) (4 chars).", "lines": 1, "lineLength": 4, "pattern": "^[0-9a-f]{4}$" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "maximum length",
+      "input": { "length": "128", "count": "2", "alphabet": "alphanumeric" },
+      "expected": { "meta": "Generated 2 ID(s) (128 chars).", "lines": 2, "lineLength": 128, "pattern": "^[A-Za-z0-9]{128}$" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "above maximum clamps instead of refusing",
+      "input": { "length": "999", "count": "99", "alphabet": "hex" },
+      "expected": { "meta": "Generated 50 ID(s) (128 chars).", "lines": 50, "lineLength": 128, "pattern": "^[0-9a-f]{128}$" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "below minimum clamps instead of refusing",
+      "input": { "length": "2", "count": "1", "alphabet": "standard" },
+      "expected": { "meta": "Generated 1 ID(s) (4 chars).", "lines": 1, "lineLength": 4, "pattern": "^[A-Za-z0-9_-]{4}$" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "empty length and count fall back to 21 and 5",
+      "input": { "length": "", "count": "", "alphabet": "alphanumeric" },
+      "expected": { "meta": "Generated 5 ID(s) (21 chars).", "lines": 5, "lineLength": 21, "pattern": "^[A-Za-z0-9]{21}$" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "zero length and count fall back to 21 and 5",
+      "input": { "length": "0", "count": "0", "alphabet": "standard" },
+      "expected": { "meta": "Generated 5 ID(s) (21 chars).", "lines": 5, "lineLength": 21, "pattern": "^[A-Za-z0-9_-]{21}$" },
+      "error": null,
+      "live": true
+    }
+  ]
+}

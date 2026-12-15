@@ -1,0 +1,373 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'generate-blob', label: 'Generate a blob' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-eight-values-work', label: 'How the eight values work' },
+  { id: 'limits-and-output', label: 'Limits and output' },
+] as const;
+
+// Inputs and output strings verified by replicating the processor branch
+// in .scratch/css-blob-generator-probe/probe.mjs (the css-blob-generator
+// branch in src/tools/suite/design-extras.ts, with the field defaults
+// from src/tools/suite/registry.ts). The same seed-42 percentages
+// (36% 44% 61% 32% / 45% 66% 59% 53%) were also recorded from the live
+// tool at Size 317 in .scratch/results/css-blob-generator.json.
+const examples = [
+  {
+    title: 'Defaults — seed 7, size 220',
+    inputs: 'Color #2251ff · Size 220 · Seed 7',
+    meta: 'Organic blob (seed 7), 220px.',
+    color: '#2251ff',
+    blob: '46% 55% 49% 53% / 39% 70% 66% 62%',
+    css: '.blob {\n  width: 220px;\n  height: 220px;\n  border-radius: 46% 55% 49% 53% / 39% 70% 66% 62%;\n}',
+    note: 'The starting shape: eight seeded percentages in a square 220px box.',
+  },
+  {
+    title: 'Seed 12 at size 300, orange preview',
+    inputs: 'Color #ff6a00 · Size 300 · Seed 12',
+    meta: 'Organic blob (seed 12), 300px.',
+    color: '#ff6a00',
+    blob: '50% 36% 39% 55% / 62% 46% 65% 43%',
+    css: '.blob {\n  width: 300px;\n  height: 300px;\n  border-radius: 50% 36% 39% 55% / 62% 46% 65% 43%;\n}',
+    note: 'Changing the seed changes all eight percentages; changing Size changes only the two px lengths. The orange is the preview colour only — it is not in the CSS text.',
+  },
+  {
+    title: 'Size 10 is lifted to the 50px floor',
+    inputs: 'Color #2251ff · Size 10 · Seed 7',
+    meta: 'Organic blob (seed 7), 50px.',
+    color: '#2251ff',
+    blob: '46% 55% 49% 53% / 39% 70% 66% 62%',
+    css: '.blob {\n  width: 50px;\n  height: 50px;\n  border-radius: 46% 55% 49% 53% / 39% 70% 66% 62%;\n}',
+    note: 'Size is rounded, then clamped up to a minimum of 50. The percentages are the seed 7 set from the first example, unchanged.',
+  },
+  {
+    title: 'Seed 999 at the 50px floor — a wide spread',
+    inputs: 'Color #2251ff · Size 50 · Seed 999',
+    meta: 'Organic blob (seed 999), 50px.',
+    color: '#2251ff',
+    blob: '32% 66% 34% 65% / 63% 57% 40% 47%',
+    css: '.blob {\n  width: 50px;\n  height: 50px;\n  border-radius: 32% 66% 34% 65% / 63% 57% 40% 47%;\n}',
+    note: 'Seed 999 spreads from 32% to 66%, which is why the outline leans so unevenly. Every value still sits inside the coded 30–70 range.',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="cbgen-section" aria-labelledby="generate-blob">
+    <h2 id="generate-blob" tabindex="-1">Set Color, Size and Seed, then read the CSS</h2>
+    <ol class="cbgen-steps">
+      <li>
+        <span>
+          <strong>Set Color, Size and Seed.</strong> Color starts at #2251ff, Size at 220 and
+          Seed at 7. These three are the whole input set: there are no per-corner sliders, no
+          preset list and no randomize button.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select CSS Blob Generator.</strong> The result line reads, for example,
+          “Organic blob (seed 7), 220px.” A preview shape is shown in the Color you picked, and
+          the CSS text block starts <code>.blob &#123;</code> with <code>width</code> and
+          <code>height</code> both set to the Size in px.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Change Seed for a new outline.</strong> The same seed always gives the same
+          eight percentages, so seed 7 repeats the first worked example below. A different seed
+          gives a different set — nothing is reshuffled unless the seed changes.
+        </span>
+      </li>
+    </ol>
+    <p>
+      The CSS text is a square box plus one <code>border-radius</code> line. It contains no
+      background declaration, so the preview colour does not travel with the copied text: add
+      your own <code>background</code> if you want that colour in your stylesheet.
+    </p>
+  </section>
+
+  <section class="cbgen-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>
+      Each example gives the field values, the exact result line and the exact CSS text the
+      processor assembles. The small shape matches the Color and percentages in that row.
+    </p>
+    <ul class="cbgen-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p class="cbgen-inputs">{example.inputs}</p>
+          <p>
+            <span class="cbgen-shape" style={`background:${example.color};border-radius:${example.blob}`} aria-hidden="true"></span>
+            <strong>{example.meta}</strong>
+          </p>
+          <pre class="cbgen-code">{example.css}</pre>
+          <p class="cbgen-meta">{example.note}</p>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="cbgen-section" aria-labelledby="how-eight-values-work">
+    <h2 id="how-eight-values-work" tabindex="-1">How the eight values make the blob</h2>
+    <dl class="cbgen-rows">
+      <div>
+        <dt>Before the slash — four horizontal radii</dt>
+        <dd>
+          The generator writes four percentages, a slash, then four more:
+          <code>46% 55% 49% 53% / 39% 70% 66% 62%</code> in the defaults example. Before the
+          slash are the horizontal radii in corner order — top-left, top-right, bottom-right,
+          bottom-left. A horizontal percentage refers to the element’s width.
+        </dd>
+      </div>
+      <div>
+        <dt>After the slash — four vertical radii</dt>
+        <dd>
+          After the slash are the vertical radii in the same corner order — top-left, top-right,
+          bottom-right, bottom-left. A vertical percentage refers to the element’s height. Giving
+          a corner different horizontal and vertical radii makes its curve an ellipse quarter
+          rather than a circle quarter, and different values per corner are what make the outline
+          irregular. This tool always sets width and height to the same Size, so the box is square.
+        </dd>
+      </div>
+      <div>
+        <dt>Seeded, not slid, and not paired to 100</dt>
+        <dd>
+          There is no slider for any of the eight values. A seeded pseudo-random sequence fills
+          all eight at once, each one rounded to a whole percentage between 30 and 70. The code
+          does not pair neighbours so they add up to 100: in the defaults, the top horizontal
+          pair is 46% + 55% = 101% and the right-hand vertical pair is 70% + 66% = 136%. The
+          browser scales overlapping radii down when drawing, so the rendered outline need not
+          match the raw arithmetic exactly.
+        </dd>
+      </div>
+      <div>
+        <dt>Preview and text differ</dt>
+        <dd>
+          The preview style combines the Color as background, the blob as
+          <code>border-radius</code>, and the Size for both width and height. The CSS text output
+          repeats only width, height and border-radius. Neither output includes an animation,
+          so this tool produces one still shape; morphing would be keyframes you add yourself
+          between two generated radius sets.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="cbgen-section" aria-labelledby="limits-and-output">
+    <h2 id="limits-and-output" tabindex="-1">Limits and output: one CSS block, a 50px floor</h2>
+    <dl class="cbgen-rows">
+      <div>
+        <dt>Output</dt>
+        <dd>
+          One <code>.blob</code> block: <code>width</code>, <code>height</code> and
+          <code>border-radius</code>, each ending with a semicolon, then the closing brace.
+          There is no file output, no background line and no second shape.
+        </dd>
+      </div>
+      <div>
+        <dt>Size floors at 50, with no coded ceiling</dt>
+        <dd>
+          Size is rounded to a whole number and then raised to at least 50px, so Size 10 draws a
+          50px box. The processor applies no maximum: Size 5000 stays 5000px in the width, height
+          and result line. Size 220.5 rounds to 221px.
+        </dd>
+      </div>
+      <div>
+        <dt>Seed is rounded, with no range clamp</dt>
+        <dd>
+          Seed is rounded to a whole number before use — Seed 7.6 behaves as seed 8 — and the
+          processor sets no minimum or maximum. Seed −1 is accepted and reads
+          “Organic blob (seed -1), 220px.” at Size 220.
+        </dd>
+      </div>
+    </dl>
+    <details class="cbgen-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="cbgen-rows">
+          <div>
+            <dt>Generator, step by step</dt>
+            <dd>
+              The starting state is <code>seed × 2654435761 % 4294967296</code>. Each step sets
+              <code>s = (s × 1664525 + 1013904223) &gt;&gt;&gt; 0</code> and returns
+              <code>s ÷ 4294967296</code>. Each percentage is
+              <code>Math.round(30 + rand() × 40)</code>, called eight times in output order.
+              Replaying that arithmetic for seeds 0 to 9,999 produced no percentage below 30 or
+              above 70, and the same seed always repeats the same eight values because the
+              sequence is seeded rather than drawn afresh.
+            </dd>
+          </div>
+          <div>
+            <dt>Defaults when a value is not a number</dt>
+            <dd>
+              At processor level, a non-finite Seed falls back to 7 and a non-finite Size to 220.
+              An empty Size is different: it converts to 0, so the 50px floor applies instead.
+              An empty or missing Color falls back to #2251ff for the preview. This branch throws
+              no error, and it does not validate the Color string: whatever non-empty value it
+              receives is passed to the preview background.
+            </dd>
+          </div>
+          <div>
+            <dt>Exact output assembly</dt>
+            <dd>
+              The text is <code>.blob &#123;</code>, newline, two spaces,
+              <code>width: &lt;size&gt;px;</code>, newline, two spaces,
+              <code>height: &lt;size&gt;px;</code>, newline, two spaces,
+              <code>border-radius: &lt;blob&gt;;</code>, newline, then <code>&#125;</code> with
+              no trailing semicolon or newline. The <code>&lt;blob&gt;</code> part is always four
+              percentages, space, slash, space, four percentages — never collapsed to fewer
+              values, even when neighbours repeat.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .cbgen-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .cbgen-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .cbgen-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .cbgen-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .cbgen-section p { margin: 0; max-inline-size: 74ch; }
+  .cbgen-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .cbgen-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: cbgen-step;
+  }
+  .cbgen-steps li {
+    counter-increment: cbgen-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .cbgen-steps li::before {
+    content: counter(cbgen-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .cbgen-steps span { min-inline-size: 0; }
+
+  .cbgen-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .cbgen-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .cbgen-examples h3 { margin: 0; }
+  .cbgen-examples p { overflow-wrap: anywhere; }
+  .cbgen-inputs { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+  .cbgen-meta { color: var(--muted, #5a6b7a); }
+  .cbgen-shape {
+    display: inline-block;
+    inline-size: 3rem;
+    block-size: 3rem;
+    margin-inline-end: 10px;
+    vertical-align: -0.9em;
+  }
+  .cbgen-code {
+    margin: 0;
+    padding: 12px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .cbgen-rows { display: grid; margin: 0; }
+  .cbgen-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .cbgen-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .cbgen-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cbgen-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .cbgen-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .cbgen-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .cbgen-technical summary::-webkit-details-marker { display: none; }
+  .cbgen-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .cbgen-technical[open] :global(svg) { transform: rotate(90deg); }
+  .cbgen-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .cbgen-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .cbgen-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cbgen-section * { transition: none; }
+  }
+</style>

@@ -1,0 +1,356 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'generate-strings', label: 'Generate strings' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-characters-are-chosen', label: 'How characters are chosen' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Example-format lines only. Each line was checked for length and charset
+// membership (24 characters, in the stated set), but none of them is a
+// claimed output: a real run draws new characters every time. See
+// .scratch/random-string-probe/probe.mjs.
+const exampleLines = [
+  'K7mQ2xR9pL4wZ8vN3bT6yH15',
+  'm4T8xK1pR7wZ2vN9bL5qA3dX',
+  'X9cV4bN7mQ2wR5tY8uI3oP6a',
+] as const;
+const standardExample = 'aB3_K9x-2Lp7Qw8Z4mN6rT5v';
+const hexExample = '9f2ac41e07bd8635a1c09e4f';
+const samplingShape = 'alph[v % alph.length]';
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="rs-section" aria-labelledby="generate-strings">
+    <h2 id="generate-strings" tabindex="-1">Set a length, then generate the strings</h2>
+    <ol class="rs-steps">
+      <li>
+        <span>
+          <strong>Set String length, then select Generate Strings.</strong> String length is the
+          field shown first. It starts at 32 and accepts 4 to 128. That first{' '}
+          <strong>Generate Strings</strong> opens the workspace and generates with the starting
+          values, so the fields below are there to set next.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set How many and Charset in the workspace.</strong> How many starts at 5 and
+          accepts 1 to 50. Charset starts on <code>alphanumeric</code> and also offers{' '}
+          <code>standard</code> and <code>hex</code>. In the workspace, edits generate again
+          automatically; the <strong>Generate Strings</strong> button generates on demand too.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Copy the lines with Copy output.</strong> The result is one string per line —
+          How many lines of String length characters — with a line above them reading, for
+          example, <code>Generated 3 ID(s) (24 chars).</code> There is no download offered.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="rs-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>
+      Random output has no fixed result to show. The blocks below show the <em>format</em> a run
+      produces for the stated settings: the same line count, the same per-line length, and
+      characters from the same set. The characters themselves are invented examples — a real run
+      produces different ones every time, so do not copy these expecting them to match your run.
+    </p>
+    <figure class="rs-example">
+      <figcaption>String length 24 · How many 3 · Charset alphanumeric</figcaption>
+      <pre class="rs-snippet">{exampleLines.join('\n')}</pre>
+      <p class="rs-meta">3 lines · 24 characters each · letters (A–Z, a–z) and digits (0–9) only</p>
+    </figure>
+    <figure class="rs-example">
+      <figcaption>String length 24 · How many 1 · Charset standard</figcaption>
+      <pre class="rs-snippet">{standardExample}</pre>
+      <p class="rs-meta">1 line · 24 characters · the alphanumeric set plus <code>_</code> and <code>-</code></p>
+    </figure>
+    <figure class="rs-example">
+      <figcaption>String length 24 · How many 1 · Charset hex</figcaption>
+      <pre class="rs-snippet">{hexExample}</pre>
+      <p class="rs-meta">1 line · 24 characters · digits (0–9) and lower-case a–f only</p>
+    </figure>
+    <dl class="rs-rows">
+      <div>
+        <dt>alphanumeric — 62 characters</dt>
+        <dd>
+          Upper-case A–Z, lower-case a–z and digits 0–9. Underscore and hyphen never appear.
+          Look-alike characters are kept: <code>O</code> and <code>0</code>, <code>l</code> and{' '}
+          <code>1</code>, and <code>I</code> can all appear, so nothing here is safe to read aloud
+          without checking each character.
+        </dd>
+      </div>
+      <div>
+        <dt>standard — 64 characters</dt>
+        <dd>
+          The same 62 characters with <code>_</code> and <code>-</code> added at the end of the
+          set. No other punctuation is offered — there is no symbols or custom-character option,
+          and no digits-only option.
+        </dd>
+      </div>
+      <div>
+        <dt>hex — 16 characters</dt>
+        <dd>
+          Digits 0–9 and lower-case a–f. Upper-case letters, the letters g–z, underscore and
+          hyphen never appear. This is the only set made of digits and letters a–f.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="rs-section" aria-labelledby="how-characters-are-chosen">
+    <h2 id="how-characters-are-chosen" tabindex="-1">How each character is chosen</h2>
+    <p>
+      For every character position, the generator fills a 32-bit value with{' '}
+      <code>crypto.getRandomValues</code> and uses <code>{samplingShape}</code> to pick from the
+      selected set. There is no <code>Math.random</code> call in this path and no fallback to one
+      is coded. Each position is drawn independently from the full selected set, so a short{' '}
+      <code>alphanumeric</code> string is not guaranteed to contain a digit, an upper-case letter
+      or any particular character — chance alone decides the mix.
+    </p>
+    <p>
+      Values are <strong>not</strong> discarded and redrawn: the code applies the modulo directly,
+      with no rejection step. For <code>standard</code> (64 characters) and <code>hex</code> (16),
+      the set size divides the 32-bit range exactly, so that mapping leaves no remainder. For{' '}
+      <code>alphanumeric</code> (62 characters) it does — 2<sup>32</sup> leaves a remainder of 4 —
+      so the first four characters, <code>A</code>, <code>B</code>, <code>C</code> and{' '}
+      <code>D</code>, each have one extra raw value out of roughly 69 million. This guide makes no
+      uniformity or strength claim beyond that arithmetic, and the tool reports no odds or rating
+      for its output.
+    </p>
+    <p>
+      Lines are generated one after another with no comparison between them. The tool does not
+      promise that lines differ from each other — at very short lengths, such as 4-character{' '}
+      <code>hex</code> strings, repeats are expected across many lines. Check the copied lines
+      before you rely on any one of them being unique.
+    </p>
+  </section>
+
+  <section class="rs-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits and errors</h2>
+    <dl class="rs-rows">
+      <div>
+        <dt>Nothing is refused — out-of-range values are adjusted</dt>
+        <dd>
+          This generator has no error message of its own. An empty or zero String length produces
+          21-character strings, and an empty or zero How many produces 5 lines. Any other length
+          outside 4–128 is clamped to 4 or 128, and any other count outside 1–50 is clamped to 1
+          or 50. The fields carry the same 4–128 and 1–50 bounds, so typed values are adjusted
+          rather than rejected.
+        </dd>
+      </div>
+      <div>
+        <dt>No empty-charset error is possible</dt>
+        <dd>
+          Charset is a single select with exactly one value chosen at all times —{' '}
+          <code>alphanumeric</code>, <code>standard</code> or <code>hex</code> — so there is no
+          “no characters selected” state to refuse. Lower-case-only, digits-only and custom sets
+          are not offered.
+        </dd>
+      </div>
+      <div>
+        <dt>Output shape</dt>
+        <dd>
+          A meta line (<code>Generated N ID(s) (L chars).</code>) plus one string per line, with
+          Copy output for the lines. No file download, no separators option and no per-line
+          numbering is produced.
+        </dd>
+      </div>
+    </dl>
+    <details class="rs-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="rs-rows">
+          <div>
+            <dt>Sampling, as coded</dt>
+            <dd>
+              The branch shared with the NanoID generator reads{' '}
+              <code>new Uint32Array(len)</code>, fills it with <code>crypto.getRandomValues</code>{' '}
+              and maps each value with <code>{samplingShape}</code>. No value is rejected or
+              redrawn, and no <code>Math.random</code> fallback branch is coded. Lines are joined
+              with a newline and the meta line is <code>Generated {'{count}'} ID(s) ({'{len}'} chars).</code>
+            </dd>
+          </div>
+          <div>
+            <dt>Exact character sets, in order</dt>
+            <dd>
+              <code>alphanumeric</code>: <code>ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789</code>{' '}
+              (62). <code>standard</code>: the same 62 characters followed by <code>_</code> and{' '}
+              <code>-</code> (64). <code>hex</code>: <code>0123456789abcdef</code> (16, lower case
+              only). No character is removed from any set.
+            </dd>
+          </div>
+          <div>
+            <dt>Modulo arithmetic, exactly</dt>
+            <dd>
+              The draw range is 2<sup>32</sup> values. 2<sup>32</sup> mod 64 = 0 and 2<sup>32</sup>{' '}
+              mod 16 = 0, so <code>standard</code> and <code>hex</code> divide the range evenly.
+              2<sup>32</sup> mod 62 = 4: indices 0–3 (<code>A</code>–<code>D</code>) are reachable
+              from 69,273,667 raw values each, the remaining 58 characters from 69,273,666 each —
+              a relative difference of about 1 in 69 million for those four. Nothing in the guide
+              or tool claims the output is exactly uniform.
+            </dd>
+          </div>
+          <div>
+            <dt>Starting values versus fallbacks</dt>
+            <dd>
+              Through the fields, String length starts at 32, How many at 5 and Charset on{' '}
+              <code>alphanumeric</code>. The shared processor branch falls back differently if a
+              value were ever missing: length 21, count 5 and the <code>standard</code> set. It
+              also contains a lower-case-plus-digits mode that the Charset select never offers,
+              so that mode cannot be selected here.
+            </dd>
+          </div>
+          <div>
+            <dt>Lengths are clamped, with one quirk</dt>
+            <dd>
+              Length is clamped to 4–128 and count to 1–50 after the empty/zero fallback above.
+              A fractional length typed into the field is truncated by the typed-array length
+              (24.5 produces 24-character lines) while the meta line still prints the untruncated
+              value — use whole numbers.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .rs-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .rs-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .rs-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .rs-section p { margin: 0; max-inline-size: 74ch; }
+  .rs-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .rs-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: rs-step;
+  }
+  .rs-steps li {
+    counter-increment: rs-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .rs-steps li::before {
+    content: counter(rs-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .rs-steps span { min-inline-size: 0; }
+
+  .rs-example { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
+  .rs-example figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .rs-snippet {
+    margin: 0;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-x: auto;
+    white-space: pre;
+  }
+  .rs-meta { color: var(--muted, #5b6b7a); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+  .rs-rows { display: grid; margin: 0; }
+  .rs-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .rs-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .rs-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .rs-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .rs-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .rs-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .rs-technical summary::-webkit-details-marker { display: none; }
+  .rs-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .rs-technical[open] :global(svg) { transform: rotate(90deg); }
+  .rs-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .rs-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .rs-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rs-section * { transition: none; }
+  }
+</style>
