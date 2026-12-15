@@ -104,7 +104,8 @@ test('PDF Converter opens Smallpdf-style workspace after upload', async ({ page 
   await page.getByRole('button', { name: 'Upload again' }).click();
   await (await reupload).setFiles({ name: 'next.txt', mimeType: 'text/plain', buffer: Buffer.from('Second upload.') });
   await expect(page.locator('[data-converter-meta]')).toContainText('next.txt');
-  await expect(page.locator('[data-panel="document"]')).toBeVisible();
+  await expect(page.locator('[data-converter-heading]')).toContainText('Convert to PDF');
+  await expect(page.locator('[data-panel]:visible')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Reset tool' }).click();
   await expect(page.locator('.converter-workspace')).toBeHidden();
@@ -139,10 +140,10 @@ test('image tools open a separate workspace screen after upload', async ({ page,
   const railOffset = isMobile ? 0 : 76;
   expect(workspaceBox!.x).toBeGreaterThanOrEqual(railOffset);
   expect(workspaceBox!.width).toBeGreaterThan(viewport!.width - railOffset - 48);
-  if (!isMobile) {
-    const zoomOutBox = await page.locator('[data-zoom-out]').boundingBox();
-    expect(zoomOutBox!.x).toBeGreaterThan(railOffset + 16);
-  }
+  const resetBox = await page.locator('[data-app-reset]').boundingBox();
+  const zoomOutBox = await page.locator('[data-zoom-out]').boundingBox();
+  expect(zoomOutBox!.x).toBe(resetBox!.x);
+  expect(zoomOutBox!.width).toBe(resetBox!.width);
 
   // App-style header: reset button + tool title + Sign in, with no Tools menu or footer.
   await expect(page.locator('.site-header .desktop-nav')).toBeHidden();
@@ -173,6 +174,9 @@ test('image tools open a separate workspace screen after upload', async ({ page,
   await expect(page.locator('[data-zoom-label]')).toHaveText('100%');
   await page.getByRole('button', { name: 'Zoom in' }).click();
   await expect(page.locator('[data-zoom-label]')).toHaveText('125%');
+  expect(await page.locator('[data-generic-preview]').evaluate(stage =>
+    getComputedStyle(stage).maxHeight === 'none' && stage.scrollHeight <= stage.clientHeight + 1,
+  )).toBe(true);
   await page.getByRole('button', { name: 'Fit to width' }).click();
   await expect(page.locator('[data-zoom-label]')).toHaveText('100%');
 
@@ -202,7 +206,7 @@ test('image tools open a separate workspace screen after upload', async ({ page,
   await expect(page.locator('.site-header [data-app-reset]')).toBeVisible();
 });
 
-test('PDF previews paginate, zoom, and scroll inside the workspace', async ({ page }) => {
+test('PDF previews paginate, zoom, and scroll with the document', async ({ page }) => {
   await page.goto('/pdf-tools/compress-pdf/');
   const sourcePdf = await PDFDocument.create();
   for (let index = 0; index < 3; index += 1) {
@@ -211,22 +215,41 @@ test('PDF previews paginate, zoom, and scroll inside the workspace', async ({ pa
   const picker = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Choose PDF' }).click();
   await (await picker).setFiles({
-    name: 'three-pages.pdf',
+    name: 'three-pages-with-a-very-long-descriptive-name-for-testing-truncation.pdf',
     mimeType: 'application/pdf',
     buffer: Buffer.from(await sourcePdf.save()),
   });
   await expect(page.locator('[data-generic-workspace]')).toBeVisible();
-  await expect(page.locator('[data-preview-count]')).toContainText('3 pages');
+  const toolbar = page.locator('[data-generic-preview] .preview-toolbar');
+  await expect(toolbar).not.toContainText('3 pages');
+  await expect(toolbar.getByRole('button', { name: 'Upload again' })).toBeVisible();
+  const filename = toolbar.locator('[data-generic-meta]');
+  await expect(filename).toHaveAttribute('title', 'three-pages-with-a-very-long-descriptive-name-for-testing-truncation.pdf');
+  expect(await filename.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
   await expect(page.locator('[data-generic-preview] .preview-page')).toHaveCount(3);
-  const scrollable = await page.locator('[data-generic-preview]').evaluate((stage) =>
-    stage.scrollHeight > stage.clientHeight + 4,
-  );
-  expect(scrollable).toBe(true);
+  const offsets = await page.locator('.preview-toolbar').evaluate((bar) => {
+    const column = bar.closest('.converter-preview')!.getBoundingClientRect();
+    const rect = bar.getBoundingClientRect();
+    return [rect.left - column.left, rect.top - column.top, column.right - rect.right];
+  });
+  // Only the column's one-pixel border may separate the toolbar from its edges.
+  for (const offset of offsets) expect(Math.abs(offset)).toBeLessThanOrEqual(1);
   await page.getByRole('button', { name: 'Zoom in' }).click();
   await expect(page.locator('[data-zoom-label]')).toHaveText('125%');
+  for (const zoom of ['150%', '200%']) {
+    await page.getByRole('button', { name: 'Zoom in' }).click();
+    await expect(page.locator('[data-zoom-label]')).toHaveText(zoom);
+  }
+  const last = page.locator('.preview-page figcaption').last();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  expect(await page.locator('[data-generic-preview]').evaluate(stage =>
+    stage.scrollHeight <= stage.clientHeight + 1 && stage.scrollTop === 0,
+  )).toBe(true);
 });
 
-test('workspace shows an app rail with tool shortcuts on desktop', async ({ page, isMobile }) => {
+test('workspace rail groups every tool by category with hover previews and click-to-pin lists', async ({ page, isMobile }) => {
   await page.goto('/pdf-tools/compress-pdf/');
   const sourcePdf = await PDFDocument.create();
   sourcePdf.addPage([200, 200]);
@@ -247,12 +270,41 @@ test('workspace shows an app rail with tool shortcuts on desktop', async ({ page
   const railBox = await rail.boundingBox();
   expect(railBox!.y).toBe(0);
   await expect(rail.getByRole('link', { name: 'Scribbleminds home' })).toHaveAttribute('href', /\/app\/$/);
-  for (const name of ['Compress', 'Convert', 'Organize', 'Edit', 'Sign', 'More', 'Documents', 'Account']) {
-    await expect(rail.getByRole('link', { name })).toBeVisible();
+  for (const id of ['pdf', 'image', 'files', 'security', 'text', 'data', 'developer', 'utilities', 'design', 'business', 'social', 'media', 'career']) {
+    await expect(rail.locator(`[data-category="${id}"] summary`)).toBeVisible();
   }
-  await expect(rail.getByRole('link', { name: 'Compress' })).toHaveAttribute('aria-current', 'page');
-  await expect(rail.getByRole('link', { name: 'Compress' })).toHaveAttribute('href', /\/app\/compress-pdf\/$/);
-  await expect(rail.getByRole('link', { name: 'More' })).toHaveAttribute('href', /\/app\/$/);
+  const pdfGroup = rail.locator('[data-category="pdf"]');
+  const pdfSummary = pdfGroup.locator('summary');
+  await expect(pdfSummary).toHaveAttribute('aria-current', 'page');
+  await expect(pdfSummary).toHaveAttribute('aria-expanded', 'false');
+  await expect(rail.getByRole('link', { name: 'More', exact: true })).toHaveCount(0);
+
+  // Hover opens the actual tool list without pinning it; moving away closes it.
+  await pdfSummary.hover();
+  await expect(pdfGroup.locator('details')).toHaveAttribute('open', '');
+  await expect(pdfSummary).toHaveAttribute('aria-expanded', 'true');
+  await expect(pdfGroup.getByRole('link', { name: 'Compress PDF', exact: true })).toBeVisible();
+  await page.locator('.site-header .app-header-title').hover();
+  await expect(pdfGroup.locator('details')).not.toHaveAttribute('open', '');
+
+  // Click pins the list open; another group replaces it and stays open on mouse leave.
+  await pdfSummary.click();
+  await expect(pdfGroup.locator('details')).toHaveAttribute('open', '');
+  const imageSummary = rail.locator('[data-category="image"] summary');
+  await imageSummary.click();
+  await expect(pdfGroup.locator('details')).not.toHaveAttribute('open', '');
+  const imageGroup = rail.locator('[data-category="image"]');
+  await expect(imageGroup.locator('details')).toHaveAttribute('open', '');
+  await expect(imageGroup.getByRole('link', { name: 'Resize image', exact: true })).toBeVisible();
+  await page.locator('.site-header .app-header-title').hover();
+  await expect(imageGroup.locator('details')).toHaveAttribute('open', '');
+  await page.keyboard.press('Escape');
+  await expect(imageGroup.locator('details')).not.toHaveAttribute('open', '');
+  await expect(imageSummary).toBeFocused();
+
+  // The current tool remains identifiable inside its category list.
+  await pdfSummary.click();
+  await expect(pdfGroup.getByRole('link', { name: 'Compress PDF', exact: true })).toHaveAttribute('aria-current', 'page');
 });
 
 test('app workspace lists every tool in card grids inside the app shell', async ({ page, isMobile }) => {
@@ -336,7 +388,9 @@ test('app workspace lists every tool in card grids inside the app shell', async 
   await expect(page.getByRole('button', { name: 'Choose PDFs' })).toBeVisible();
 
   if (!isMobile) {
-    await page.locator('.workspace-rail').getByRole('link', { name: 'Compress' }).click();
+    const pdfRailGroup = page.locator('.workspace-rail [data-category="pdf"]');
+    await pdfRailGroup.locator('summary').click();
+    await pdfRailGroup.getByRole('link', { name: 'Compress PDF', exact: true }).click();
     await expect(page).toHaveURL(/\/app\/compress-pdf\/$/);
     await expect(page.locator('.site-header .app-header-title')).toHaveText('Compress PDF');
     await expect(page.locator('body')).toHaveClass(/app-empty/);
@@ -374,12 +428,11 @@ test('tool pages keep the picker first and match visible copy to structured data
     // Keep controls and validation beside the picker, before the reading section.
     const panelPosition = await page.evaluate(() => {
       const marketing = document.querySelector('.tool-marketing-stack');
-      const panel = document.querySelector('.tool-workflow-panel, .pdf-drawer.tool-workflow-panel');
+      const panel = document.querySelector('.converter-workspace, .pdf-drawer');
       if (!marketing || !panel) return 'missing';
       return (marketing.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 ? 'after' : 'before';
     });
-    const expectedPosition = path === '/pdf-tools/pdf-converter/' ? 'missing' : 'before';
-    expect(panelPosition).toBe(expectedPosition);
+    expect(panelPosition).toBe('before');
     const optionsBeforeMarketing = await page.evaluate(() => {
       const options = document.querySelector('.tool-hero-options');
       const marketing = document.querySelector('.tool-marketing-stack');
@@ -610,6 +663,15 @@ test('app crop-pdf-pages uses a 3-column studio with draggable crop handles and 
     const viewportHeight = await page.evaluate(() => window.innerHeight);
     expect(floatingBottom).toBeLessThanOrEqual(viewportHeight);
   }
+
+  const sheet = page.locator('.pdf-stage .pdf-sheet');
+  const initialHeight = (await sheet.boundingBox())!.height;
+  for (let step = 0; step < 4; step++) await page.locator('[data-zoom-in]').click();
+  await expect(page.locator('[data-zoom]')).toHaveText('200%');
+  await expect.poll(async () => (await sheet.boundingBox())!.height).toBeGreaterThan(initialHeight * 1.9);
+  expect(await page.locator('.pdf-stage').evaluate(stage =>
+    stage.scrollHeight <= stage.clientHeight + 1,
+  )).toBe(true);
 
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Crop selected pages' }).click();

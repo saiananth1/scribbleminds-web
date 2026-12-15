@@ -1,76 +1,83 @@
 ---
 import Icon from './Icon.astro';
-import { defaultLocale, localizedPath, type Locale } from '../i18n';
-import type { IconName } from '../tools/types';
+import { defaultLocale, localizedPath, messages, type Locale } from '../i18n';
+import { listTools } from '../tools/catalog';
+import { toolCategories, type ToolCategory } from '../tools/types';
 
 interface Props {
   slug: string;
-  category: string;
+  category: ToolCategory;
   locale?: Locale;
-  active?: Family | null;
+  active?: 'documents' | 'account' | null;
 }
 
-const { slug, locale = defaultLocale, active: activeOverride } = Astro.props;
-
-type Family = 'compress' | 'convert' | 'organize' | 'edit' | 'sign' | 'more' | 'documents' | 'account';
-
-function familyFor(toolSlug: string): Family {
-  if (toolSlug === 'compress-pdf' || toolSlug === 'compress-image') return 'compress';
-  if (
-    toolSlug === 'pdf-converter'
-    || toolSlug.includes('-to-')
-    || ['images-to-pdf', 'scan-to-pdf', 'txt-to-pdf', 'csv-to-pdf', 'html-to-pdf'].includes(toolSlug)
-  ) return 'convert';
-  if (
-    ['merge-pdf', 'split-pdf', 'organize-pdf', 'rotate-pdf-pages', 'crop-pdf-pages', 'extract-pdf-pages',
-      'delete-pdf-pages', 'number-pdf-pages', 'watermark-pdf'].includes(toolSlug)
-  ) return 'organize';
-  if (['edit-pdf', 'pdf-viewer', 'redact-pdf'].includes(toolSlug)) return 'edit';
-  if (['sign-pdf', 'protect-pdf', 'unlock-pdf'].includes(toolSlug)) return 'sign';
-  return 'more';
-}
-
-const active = activeOverride === null ? undefined : (activeOverride ?? familyFor(slug));
+const { slug, category, locale = defaultLocale, active: activeOverride } = Astro.props;
+const activeCategory = activeOverride === null ? undefined : category;
+const secondaryActive = activeOverride ?? undefined;
+const text = messages(locale);
+const tools = listTools(locale);
 const toolPath = (toolSlug: string) => localizedPath(`/app/${toolSlug}/`, locale);
 
-interface RailLink {
-  family?: Family;
-  label: string;
-  href: string;
-  icon: IconName;
-}
+const shortLabels: Record<ToolCategory, string> = {
+  pdf: 'PDF',
+  image: 'Images',
+  files: 'Files',
+  security: 'Security',
+  text: 'Text',
+  data: 'Data',
+  developer: 'Developer',
+  utilities: 'Utilities',
+  design: 'Design',
+  business: 'Business',
+  social: 'Social',
+  media: 'Media',
+  career: 'Career',
+};
 
-const primary: RailLink[] = [
-  { family: 'compress', label: 'Compress', href: toolPath('compress-pdf'), icon: 'compress' },
-  { family: 'convert', label: 'Convert', href: toolPath('pdf-converter'), icon: 'convert' },
-  { family: 'organize', label: 'Organize', href: toolPath('organize-pdf'), icon: 'grid' },
-  { family: 'edit', label: 'Edit', href: toolPath('edit-pdf'), icon: 'pen' },
-  { family: 'sign', label: 'Sign', href: toolPath('sign-pdf'), icon: 'signature' },
-  {
-    family: 'more',
-    label: 'More',
-    href: localizedPath('/app/', locale),
-    icon: 'layers',
-  },
-];
+const groups = toolCategories.map((id) => ({
+  id,
+  heading: text.categories[id].title,
+  short: shortLabels[id],
+  items: tools
+    .filter((tool) => tool.category === id)
+    .sort((a, b) => a.copy[locale].title.localeCompare(b.copy[locale].title, locale)),
+}));
 
-const secondary: RailLink[] = [
-  { family: 'documents', label: 'Documents', href: localizedPath('/app/documents/', locale), icon: 'file-text' },
-  { family: 'account', label: 'Account', href: localizedPath('/app/sign-in/', locale), icon: 'user' },
-];
+const secondary = [
+  { id: 'documents', label: 'Documents', href: localizedPath('/app/documents/', locale), icon: 'file-text' },
+  { id: 'account', label: 'Account', href: localizedPath('/app/sign-in/', locale), icon: 'user' },
+] as const;
 ---
 <nav class="workspace-rail" aria-label="Workspace tools">
   <div class="rail-upper">
     <a href={localizedPath('/app/', locale)} class="rail-brand" aria-label="Scribbleminds home">
       <span class="rail-brand-mark"><Icon name="mark" size={22} /></span>
     </a>
-    <ul class="rail-group">
-      {primary.map((item) => (
-        <li>
-          <a href={item.href} aria-current={item.family === active ? 'page' : undefined}>
-            <Icon name={item.icon} size={22} />
-            <span>{item.label}</span>
-          </a>
+    <ul class="rail-group rail-categories">
+      {groups.map((group) => (
+        <li class="rail-item" data-rail-group data-category={group.id}>
+          <details>
+            <summary
+              aria-label={`${group.heading}, ${group.items.length} tools`}
+              aria-expanded="false"
+              aria-current={group.id === activeCategory ? 'page' : undefined}
+            >
+              <Icon name={group.id} size={22} />
+              <span>{group.short}</span>
+            </summary>
+            <div class="rail-flyout" aria-label={group.heading}>
+              <p class="rail-flyout-title">{group.heading}<span>{group.items.length} tools</span></p>
+              <ul>
+                {group.items.map((tool) => (
+                  <li>
+                    <a href={toolPath(tool.slug)} aria-current={tool.slug === slug ? 'page' : undefined}>
+                      {tool.copy[locale].title}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </details>
         </li>
       ))}
     </ul>
@@ -78,7 +85,7 @@ const secondary: RailLink[] = [
   <ul class="rail-group rail-foot">
     {secondary.map((item) => (
       <li>
-        <a href={item.href} aria-current={item.family === active ? 'page' : undefined}>
+        <a href={item.href} aria-current={item.id === secondaryActive ? 'page' : undefined}>
           <Icon name={item.icon} size={22} />
           <span>{item.label}</span>
         </a>
@@ -86,6 +93,75 @@ const secondary: RailLink[] = [
     ))}
   </ul>
 </nav>
+
+<script>
+  const railGroups = [...document.querySelectorAll<HTMLElement>('[data-rail-group]')];
+  const hoverMedia = window.matchMedia('(hover: hover) and (pointer: fine)');
+
+  const setOpen = (group: HTMLElement, open: boolean, pinned = false) => {
+    const details = group.querySelector('details')!;
+    const summary = group.querySelector('summary')!;
+    details.open = open;
+    summary.setAttribute('aria-expanded', String(open));
+    if (pinned) group.dataset.pinned = 'true';
+    else delete group.dataset.pinned;
+  };
+
+  const closeOthers = (except?: HTMLElement) => {
+    for (const group of railGroups) {
+      if (group !== except) setOpen(group, false);
+    }
+  };
+
+  for (const group of railGroups) {
+    const summary = group.querySelector('summary')!;
+
+    group.addEventListener('pointerenter', () => {
+      if (!hoverMedia.matches || group.dataset.pinned) return;
+      closeOthers(group);
+      setOpen(group, true);
+    });
+
+    group.addEventListener('pointerleave', () => {
+      if (!hoverMedia.matches || group.dataset.pinned) return;
+      setOpen(group, false);
+    });
+
+    group.addEventListener('focusin', () => {
+      if (group.dataset.pinned) return;
+      closeOthers(group);
+      setOpen(group, true);
+    });
+
+    group.addEventListener('focusout', (event) => {
+      if (group.dataset.pinned) return;
+      if (event.relatedTarget instanceof Node && group.contains(event.relatedTarget)) return;
+      setOpen(group, false);
+    });
+
+    summary.addEventListener('click', (event) => {
+      event.preventDefault();
+      const wasPinned = group.dataset.pinned === 'true';
+      closeOthers(group);
+      setOpen(group, !wasPinned, !wasPinned);
+      if (wasPinned) summary.focus();
+    });
+  }
+
+  document.addEventListener('click', (event) => {
+    if (!(event.target instanceof Node)) return;
+    if (!(event.target as Element).closest('[data-rail-group]')) closeOthers();
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    const openGroup = railGroups.find((group) => group.querySelector('details')!.open);
+    if (!openGroup) return;
+    closeOthers();
+    openGroup.querySelector('summary')!.focus();
+  });
+</script>
+
 <style>
   .workspace-rail {
     display: none;
@@ -147,11 +223,13 @@ const secondary: RailLink[] = [
     display: grid;
     gap: 2px;
   }
-  .rail-group a {
+  .rail-group a,
+  .rail-item summary {
     display: grid;
     justify-items: center;
+    align-content: center;
     gap: 4px;
-    padding-block: 10px;
+    padding-block: 8px;
     min-block-size: var(--touch);
     color: rgb(255 255 255 / 72%);
     text-decoration: none;
@@ -162,17 +240,108 @@ const secondary: RailLink[] = [
     text-align: center;
     border-radius: 0;
   }
-  .rail-group a:hover {
+  .rail-item summary {
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+  }
+  .rail-item summary::-webkit-details-marker {
+    display: none;
+  }
+  .rail-item summary::marker {
+    display: none;
+  }
+  .rail-group a:hover,
+  .rail-item summary:hover,
+  .rail-item details[open] summary {
     color: #fff;
     background: rgb(255 255 255 / 8%);
   }
-  .rail-group a[aria-current='page'] {
+  .rail-group a[aria-current='page'],
+  .rail-item summary[aria-current='page'] {
     color: #fff;
     background: rgb(255 255 255 / 14%);
     box-shadow: inset 3px 0 0 var(--accent-pale-blue);
   }
-  .rail-group a:focus-visible {
+  .rail-group a:focus-visible,
+  .rail-item summary:focus-visible {
     outline: 2px solid var(--accent-pale-blue);
     outline-offset: -2px;
+  }
+
+  /* The list lives beside the rail, so the narrow scrollable rail never clips it. */
+  .rail-item .rail-flyout {
+    display: block;
+    position: fixed;
+    inset-inline-start: 84px;
+    top: 50%;
+    translate: 0 -50%;
+    z-index: 60;
+    inline-size: min(22rem, calc(100vw - 96px));
+    max-block-size: min(80vh, 40rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 0;
+    background: var(--canvas);
+    color: var(--ink);
+    box-shadow: 0 16px 48px rgb(5 28 44 / 24%);
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .rail-item:is(:hover, :focus-within) .rail-flyout,
+  .rail-item details[open] .rail-flyout {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .rail-flyout-title {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0;
+    padding: 4px 8px 12px;
+    border-block-end: 1px solid var(--line);
+    font-weight: 650;
+  }
+  .rail-flyout-title span {
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .rail-flyout ul {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 2px;
+  }
+  .rail-flyout a {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--touch);
+    padding: 8px;
+    color: var(--ink);
+    font-size: 0.875rem;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .rail-flyout a:hover,
+  .rail-flyout a:focus-visible {
+    color: var(--primary);
+    background: var(--hover);
+    outline: 0;
+  }
+  .rail-flyout a[aria-current='page'] {
+    color: var(--primary);
+    background: var(--primary-tint);
+    box-shadow: inset 3px 0 0 var(--primary);
+    font-weight: 600;
   }
 </style>
