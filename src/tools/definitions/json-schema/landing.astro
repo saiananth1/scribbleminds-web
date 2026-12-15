@@ -1,0 +1,414 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'infer-a-schema', label: 'Infer a schema' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'what-each-value-becomes', label: 'What each value becomes' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Exact before/after text, replicated from the json-schema branch in
+// src/tools/suite/data-extras.ts (lines 221-242: JSON.parse, a recursive
+// infer(), $schema prepended, JSON.stringify with a two-space indent) and
+// verified with .scratch/json-schema-probe/probe.mjs.
+const workedInput = [
+  '{',
+  '  "id": 7,',
+  '  "name": "Ada",',
+  '  "price": 9.5,',
+  '  "active": true,',
+  '  "note": null,',
+  '  "tags": ["admin", "beta"]',
+  '}',
+].join('\n');
+
+const workedOutput = [
+  '{',
+  '  "$schema": "https://json-schema.org/draft/2020-12/schema",',
+  '  "type": "object",',
+  '  "properties": {',
+  '    "id": {',
+  '      "type": "integer"',
+  '    },',
+  '    "name": {',
+  '      "type": "string"',
+  '    },',
+  '    "price": {',
+  '      "type": "number"',
+  '    },',
+  '    "active": {',
+  '      "type": "boolean"',
+  '    },',
+  '    "note": {',
+  '      "type": "null"',
+  '    },',
+  '    "tags": {',
+  '      "type": "array",',
+  '      "items": {',
+  '        "type": "string"',
+  '      },',
+  '      "minItems": 2',
+  '    }',
+  '  },',
+  '  "required": [',
+  '    "id",',
+  '    "name",',
+  '    "price",',
+  '    "active",',
+  '    "note",',
+  '    "tags"',
+  '  ]',
+  '}',
+].join('\n');
+
+const arraysInput = '[{"id":1,"name":"Ada"},{"id":2,"extra":true,"score":9.5}]';
+
+const arraysOutput = [
+  '{',
+  '  "$schema": "https://json-schema.org/draft/2020-12/schema",',
+  '  "type": "array",',
+  '  "items": {',
+  '    "type": "object",',
+  '    "properties": {',
+  '      "id": {',
+  '        "type": "integer"',
+  '      },',
+  '      "name": {',
+  '        "type": "string"',
+  '      }',
+  '    },',
+  '    "required": [',
+  '      "id",',
+  '      "name"',
+  '    ]',
+  '  },',
+  '  "minItems": 2',
+  '}',
+].join('\n');
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <div class="js-guide">
+    <section class="js-section" aria-labelledby="infer-a-schema">
+      <h2 id="infer-a-schema" tabindex="-1">Paste a sample, then select JSON Schema</h2>
+      <ol class="js-steps">
+        <li>
+          <span>
+            <strong>Paste into Input text.</strong> That textarea is the only field — there is no draft
+            choice, no strictness setting and no file-import field to choose first. Paste one JSON value:
+            an object, an array, or a single scalar.
+          </span>
+        </li>
+        <li>
+          <span>
+            <strong>Select JSON Schema.</strong> The sample is parsed and described recursively. The result
+            always starts with <code>"$schema": "https://json-schema.org/draft/2020-12/schema"</code> and the
+            meta line reads <code>Inferred JSON Schema (draft 2020-12).</code>
+          </span>
+        </li>
+        <li>
+          <span>
+            <strong>Read it as a starter schema, then Copy output or Download schema.json.</strong> Before
+            relying on it, check the two points below: every key of the sample is required, and an array is
+            described from its first element only.
+          </span>
+        </li>
+      </ol>
+    </section>
+
+    <section class="js-section" aria-labelledby="worked-examples">
+      <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+      <p>
+        <code>id</code> is a whole number, so it becomes <code>integer</code>; <code>price</code> has a
+        fraction, so it becomes <code>number</code>. <code>note</code> is <code>null</code>, and every key of
+        the object is listed in <code>required</code>.
+      </p>
+      <div class="js-example">
+        <figure>
+          <figcaption>Before — sample JSON</figcaption>
+          <pre class="js-input">{workedInput}</pre>
+        </figure>
+        <figure>
+          <figcaption>After — inferred schema</figcaption>
+          <pre class="js-output">{workedOutput}</pre>
+        </figure>
+      </div>
+      <p>
+        Arrays are not merged. Only the first element is described: the second object’s <code>extra</code> and
+        <code>score</code> keys never appear in the schema. The one trace of the later element is the count —
+        <code>minItems</code> is the array’s actual length.
+      </p>
+      <div class="js-example">
+        <figure>
+          <figcaption>Before — sample JSON</figcaption>
+          <pre class="js-input">{arraysInput}</pre>
+        </figure>
+        <figure>
+          <figcaption>After — inferred schema</figcaption>
+          <pre class="js-output">{arraysOutput}</pre>
+        </figure>
+      </div>
+    </section>
+
+    <section class="js-section" aria-labelledby="what-each-value-becomes">
+      <h2 id="what-each-value-becomes" tabindex="-1">What each JSON value becomes</h2>
+      <dl class="js-rows">
+        <div>
+          <dt>Object → object with properties and required</dt>
+          <dd>
+            Each key becomes a <code>properties</code> entry inferred from its value, recursively, and every
+            key is also listed in <code>required</code> — at every nesting level. Keys keep sample order,
+            except integer-like keys, which enumerate in numeric order first.
+          </dd>
+        </div>
+        <div>
+          <dt>String → string, with no format guessed</dt>
+          <dd>
+            A string that looks like an email, a date or a URL stays a plain <code>string</code>. No
+            <code>format</code>, <code>pattern</code> or <code>enum</code> is inferred from its content.
+          </dd>
+        </div>
+        <div>
+          <dt>Whole number → integer, fractional number → number</dt>
+          <dd>
+            The distinction is made after parsing, so the written spelling is lost: <code>42</code> and
+            <code>1e2</code> are <code>integer</code>, <code>2.0</code> parses to <code>2</code> and is also
+            <code>integer</code>, while <code>4.5</code> is <code>number</code>.
+          </dd>
+        </div>
+        <div>
+          <dt>Boolean → boolean, null → null</dt>
+          <dd>
+            <code>true</code> and <code>false</code> both become <code>boolean</code>. A <code>null</code> value
+            becomes <code>null</code> and is still a required key of its object.
+          </dd>
+        </div>
+        <div>
+          <dt>Array → array with first-element items and minItems</dt>
+          <dd>
+            <code>items</code> is inferred from the first element only, and <code>minItems</code> is the
+            array’s length. An empty array gets unconstrained <code>items</code> (an empty schema) and
+            <code>minItems: 0</code>. Nested arrays repeat the same first-element rule at each level.
+          </dd>
+        </div>
+        <div>
+          <dt>Any top-level value works</dt>
+          <dd>
+            The sample does not have to be an object. A top-level array becomes an <code>array</code> schema,
+            and a top-level scalar or <code>null</code> becomes just its <code>type</code> next to
+            <code>$schema</code> — no wrapping object is invented around it.
+          </dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="js-section" aria-labelledby="limits-and-errors">
+      <h2 id="limits-and-errors" tabindex="-1">Limits: required, array items and invalid JSON</h2>
+      <dl class="js-rows">
+        <div>
+          <dt>Every sampled key is required</dt>
+          <dd>
+            One sample cannot show which keys may be absent, so the generator requires all of them. Remove a
+            key from <code>required</code> by hand where your data allows it to be missing. An empty object is
+            the exception that proves the rule: it gets empty <code>properties</code> and an empty
+            <code>required</code> list.
+          </dd>
+        </div>
+        <div>
+          <dt>Later array elements are not described</dt>
+          <dd>
+            Elements after the first contribute only to <code>minItems</code> — their extra keys and differing
+            types are invisible, as the second worked example shows. If your array holds varied records, infer
+            from a first element that carries the keys you care about, or fix up <code>items</code> by hand.
+          </dd>
+        </div>
+        <div>
+          <dt>Nothing beyond the shape is inferred</dt>
+          <dd>
+            The schema contains only <code>$schema</code>, <code>type</code>, <code>properties</code>,
+            <code>required</code>, <code>items</code> and <code>minItems</code>. There is no <code>$id</code>,
+            <code>title</code> or <code>description</code>, no <code>additionalProperties</code> (so extra keys
+            are not rejected by the generated schema), and no ranges, lengths, patterns or defaults. Add those
+            rules yourself where your contract needs them.
+          </dd>
+        </div>
+        <div>
+          <dt>Invalid JSON stops the run with a fixed message</dt>
+          <dd>
+            Text that does not parse — including an empty field and a trailing comma such as
+            <code>{'{"a":1,}'}</code> — produces no schema. The error box shows exactly
+            <code>Enter valid JSON to infer a schema.</code>; it does not add the parser’s own message. Fix
+            the JSON and select JSON Schema again.
+          </dd>
+        </div>
+      </dl>
+      <details class="js-technical">
+        <summary>Technical details <Icon name="chevron" size={20} /></summary>
+        <div>
+          <dl class="js-rows">
+            <div>
+              <dt>The inference walk</dt>
+              <dd>
+                Arrays are handled first, then plain objects, then an explicit <code>null</code> check, then
+                the remaining scalars (numbers split into <code>integer</code> versus <code>number</code> with
+                <code>Number.isInteger</code>, everything else uses its JavaScript type name). The inferred
+                value is spread after <code>$schema</code>, so <code>$schema</code> is always the first key,
+                and the result is printed with <code>JSON.stringify(schema, null, 2)</code> — a fixed
+                two-space indent with no options.
+              </dd>
+            </div>
+            <div>
+              <dt>Duplicate keys in the JSON text</dt>
+              <dd>
+                Parsing happens before the walk, so a repeated key keeps only its last value:
+                <code>{'{"a":1,"a":"two"}'}</code> gives a <code>string</code> property <code>a</code>.
+              </dd>
+            </div>
+            <div>
+              <dt>Long output preview</dt>
+              <dd>
+                The on-screen preview is truncated after 600 lines or 120,000 characters, with a note naming
+                the total line count. <strong>Copy output</strong> and <strong>Download schema.json</strong>
+                always contain the full schema rather than selecting from a truncated preview.
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </details>
+    </section>
+  </div>
+</ToolLandingGuide>
+
+<style>
+  .js-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .js-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .js-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .js-section p { margin: 0; max-inline-size: 74ch; }
+  .js-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .js-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: js-step;
+  }
+  .js-steps li {
+    counter-increment: js-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .js-steps li::before {
+    content: counter(js-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .js-steps span { min-inline-size: 0; }
+
+  .js-example { display: grid; gap: 16px; min-inline-size: 0; }
+  .js-example figure { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
+  .js-example figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .js-example pre {
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-x: auto;
+    min-inline-size: 0;
+  }
+
+  .js-rows { display: grid; margin: 0; }
+  .js-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .js-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .js-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .js-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .js-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .js-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .js-technical summary::-webkit-details-marker { display: none; }
+  .js-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .js-technical[open] :global(svg) { transform: rotate(90deg); }
+  .js-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .js-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .js-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .js-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .js-section * { transition: none; }
+  }
+</style>

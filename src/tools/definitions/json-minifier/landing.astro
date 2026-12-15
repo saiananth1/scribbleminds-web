@@ -1,0 +1,341 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'minify-json', label: 'Minify the JSON' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Exact before/after text, replicated from the json-minifier branch in
+// src/tools/suite/data-suite.ts (lines 438-442: JSON.parse, then
+// JSON.stringify with no indent argument) and verified with
+// .scratch/json-minifier-probe/probe.mjs, which also measured the counts
+// quoted below. The worked example is plain ASCII, so its character counts
+// and its UTF-8 byte counts are the same numbers: 156 -> 99 in both.
+const workedInput = [
+  '{',
+  '  "user": {',
+  '    "id": 42,',
+  '    "name": "Ada Lovelace",',
+  '    "city": "New York",',
+  '    "roles": [',
+  '      "admin",',
+  '      "editor"',
+  '    ],',
+  '    "active": true',
+  '  }',
+  '}',
+].join('\n');
+
+const workedOutput =
+  '{"user":{"id":42,"name":"Ada Lovelace","city":"New York","roles":["admin","editor"],"active":true}}';
+
+const nestedInput =
+  '{\n  "tags": ["admin", "beta"],\n  "matrix": [[1, 2], [3]],\n  "items": [{"sku": "A-1", "qty": 2}, {"sku": "B-2", "qty": 1}]\n}';
+
+const nestedOutput =
+  '{"tags":["admin","beta"],"matrix":[[1,2],[3]],"items":[{"sku":"A-1","qty":2},{"sku":"B-2","qty":1}]}';
+
+const metaTemplate = '`${out.length.toLocaleString()} chars`';
+const returnSnippet =
+  "{ meta: `${out.length.toLocaleString()} chars`, text: out, format: 'json' }";
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <div class="jm-guide">
+    <section class="jm-section" aria-labelledby="minify-json">
+      <h2 id="minify-json" tabindex="-1">Paste formatted JSON, then select Minify JSON</h2>
+      <ol class="jm-steps">
+        <li>
+          <span>
+            <strong>Paste into Formatted JSON.</strong> That textarea is the only field — there is no
+            file-import field and no indent, sorting or spacing setting to choose first. The text is
+            parsed as JSON, then written again in compact form, so the input layout does not carry
+            through: every space, tab and line break between tokens goes, and the result is one line.
+          </span>
+        </li>
+        <li>
+          <span>
+            <strong>Select Minify JSON, then read the meta line.</strong> The meta line reports the
+            output length only, in the form <code>99 chars</code> for the worked example below. It does
+            not report the input length, the saving, or a byte count — measure those yourself if a
+            payload limit depends on them.
+          </span>
+        </li>
+        <li>
+          <span>
+            <strong>Copy output, after comparing it with your formatted text.</strong>{' '}
+            Minifying is parse-then-stringify, not just deleting gaps: repeated keys collapse and
+            number spellings are re-rendered (see Limits below). That matters when the compact line
+            replaces a formatted payload you still need to send, store or diff.
+          </span>
+        </li>
+      </ol>
+    </section>
+
+    <section class="jm-section" aria-labelledby="worked-examples">
+      <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+      <p>
+        A formatted payload becomes a single compact line with the same parsed data. This example is
+        plain ASCII, so the measured character counts and UTF-8 byte counts agree: 156 in, 99 out,
+        57 fewer either way, under a meta line reading <code>99 chars</code>.
+      </p>
+      <div class="jm-example">
+        <figure>
+          <figcaption>Before — Formatted JSON, 156 chars</figcaption>
+          <pre class="jm-input">{workedInput}</pre>
+        </figure>
+        <figure>
+          <figcaption>After — minified output, 99 chars</figcaption>
+          <pre class="jm-output">{workedOutput}</pre>
+        </figure>
+      </div>
+      <p>
+        Nested arrays and arrays of objects compact the same way — the bracket structure stays, only
+        the space between tokens goes. This pair measures 123 chars in and 100 out.
+      </p>
+      <div class="jm-example">
+        <figure>
+          <figcaption>Before — Formatted JSON, 123 chars</figcaption>
+          <pre class="jm-input">{nestedInput}</pre>
+        </figure>
+        <figure>
+          <figcaption>After — minified output, 100 chars</figcaption>
+          <pre class="jm-output">{nestedOutput}</pre>
+        </figure>
+      </div>
+      <p>
+        Space inside a string value is data, not formatting, and it is kept exactly:{' '}
+        <code>{'{"city":"New York","note":"keep  double  spaces"}'}</code> keeps the single space in
+        the city and both double spaces in the note. JSON already compact comes back byte for byte
+        unchanged, and a top-level value is fine too: <code>42</code>, <code>"hi there"</code>,{' '}
+        <code>true</code> and <code>null</code> each minify to themselves.
+      </p>
+    </section>
+
+    <section class="jm-section" aria-labelledby="limits-and-errors">
+      <h2 id="limits-and-errors" tabindex="-1">Limits and errors</h2>
+      <dl class="jm-rows">
+        <div>
+          <dt>Invalid, empty or whitespace-only JSON stops the run</dt>
+          <dd>
+            Nothing is minified when the text does not parse. An empty field, a field holding only
+            spaces and line breaks, and a trailing comma such as <code>{'{"a":1,}'}</code> are all
+            refused. The error box shows the browser’s own <code>JSON.parse</code> message exactly as
+            reported; this tool adds no wording or prefix of its own. Fix the JSON and select Minify
+            JSON again. A byte-order mark at the start is not stripped before parsing either, so
+            BOM-prefixed text is refused the same way.
+          </dd>
+        </div>
+        <div>
+          <dt>Duplicate keys keep only the last value</dt>
+          <dd>
+            Parsing happens before printing, so a repeated key collapses to its final value, kept at
+            the position where it first appeared: <code>{'{"a":1,"b":9,"a":2}'}</code> minifies to{' '}
+            <code>{'{"a":2,"b":9}'}</code>. The earlier value is not in the output in any form — do
+            not minify JSON whose repeated keys you still need.
+          </dd>
+        </div>
+        <div>
+          <dt>Numbers are re-rendered, not copied</dt>
+          <dd>
+            Because the output is a fresh serialization of the parsed values, number spellings
+            change: <code>1e2</code> comes back as <code>100</code>, <code>1.50</code> as{' '}
+            <code>1.5</code>, <code>1.0</code> as <code>1</code> and <code>0.10</code> as{' '}
+            <code>0.1</code>. Integers past the safe range lose precision through the parse:{' '}
+            <code>{'{"id":9007199254740993}'}</code> minifies to{' '}
+            <code>{'{"id":9007199254740992}'}</code>. Check identifiers and amounts against the
+            formatted text before sending the compact line onward.
+          </dd>
+        </div>
+        <div>
+          <dt>String escapes are normalized</dt>
+          <dd>
+            Escape spellings in the input are not copied through. <code>{'"\\u0041"'}</code> comes
+            back as <code>{'"A"'}</code>, <code>{'"caf\\u00e9"'}</code> as{' '}
+            <code>{'"café"'}</code>, <code>{'"a\\/b"'}</code> as <code>{'"a/b"'}</code>, and{' '}
+            <code>{'"x\\ny"'}</code> stays <code>{'"x\\ny"'}</code> because a raw line break cannot
+            appear inside a JSON string. The string values are unchanged; only how they are written
+            differs.
+          </dd>
+        </div>
+        <div>
+          <dt>Key order follows the parse, with one exception</dt>
+          <dd>
+            Keys print in the order they were parsed — nothing is sorted. The exception is
+            integer-like keys, which JavaScript enumerates in numeric order before other string
+            keys: <code>{'{"b":1,"2":"two","10":"ten","a":3}'}</code> minifies to{' '}
+            <code>{'{"2":"two","10":"ten","b":1,"a":3}'}</code>.
+          </dd>
+        </div>
+      </dl>
+      <details class="jm-technical">
+        <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+        <div>
+          <dl class="jm-rows">
+            <div>
+              <dt>The parse-then-stringify path</dt>
+              <dd>
+                The registry entry for JSON Minifier (src/tools/suite/registry.ts, lines 3123–3134,
+                slug <code>json-minifier</code>) defines a single textarea field with id{' '}
+                <code>input</code> (7 rows), labelled Formatted JSON, with the action Minify JSON
+                and no file-import field. The processor branch in src/tools/suite/data-suite.ts
+                (lines 438–442) reads the field as <code>String(values.input || '')</code> (line
+                238 — no trim), parses it, and returns code text:{' '}
+                <code>{returnSnippet}</code>. The meta line is built as <code>{metaTemplate}</code>,
+                so its count is the JavaScript string length of the minified output: characters,
+                not bytes, and output only. For the é case probed alongside the examples, 69 input
+                chars became 58 output chars but 59 UTF-8 bytes, because é takes two bytes.
+              </dd>
+            </div>
+            <div>
+              <dt>What minifying does not do</dt>
+              <dd>
+                It does not sort keys (that is the separate JSON Recursive Key Sorter), choose an
+                indent width, repair invalid JSON, strip a leading byte-order mark, report input
+                length or bytes saved, or keep duplicate keys. Valid JSON of any shape — object,
+                array, or a top-level string, number, boolean or <code>null</code> — minifies by
+                the same parse-then-stringify round trip, and an already compact text comes back
+                unchanged.
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </details>
+    </section>
+  </div>
+</ToolLandingGuide>
+
+<style>
+  .jm-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .jm-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .jm-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .jm-section p { margin: 0; max-inline-size: 74ch; }
+  .jm-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .jm-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: jm-step;
+  }
+  .jm-steps li {
+    counter-increment: jm-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .jm-steps li::before {
+    content: counter(jm-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .jm-steps span { min-inline-size: 0; }
+
+  .jm-example { display: grid; gap: 16px; min-inline-size: 0; }
+  .jm-example figure { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
+  .jm-example figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .jm-example pre {
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-x: auto;
+    min-inline-size: 0;
+  }
+
+  .jm-rows { display: grid; margin: 0; }
+  .jm-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .jm-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .jm-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .jm-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .jm-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .jm-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .jm-technical summary::-webkit-details-marker { display: none; }
+  .jm-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .jm-technical[open] :global(svg) { transform: rotate(90deg); }
+  .jm-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .jm-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .jm-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .jm-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .jm-section * { transition: none; }
+  }
+</style>

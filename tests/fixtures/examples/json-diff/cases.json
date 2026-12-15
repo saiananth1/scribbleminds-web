@@ -1,0 +1,593 @@
+{
+  "source": "src/tools/suite/data-extras.ts json-diff branch (lines 245-275), replicated verbatim in .scratch/json-diff-probe/probe.mjs",
+  "workedLeft": "{\n  \"name\": \"orders-api\",\n  \"replicas\": 2,\n  \"env\": { \"LOG_LEVEL\": \"info\", \"DEBUG\": true },\n  \"ports\": [8080, 9090],\n  \"owner\": \"platform\",\n  \"region\": \"eu-west-1\"\n}",
+  "workedRight": "{\n  \"region\": \"eu-west-1\",\n  \"ports\": [8080, 9090, 9100],\n  \"env\": { \"LOG_LEVEL\": \"warn\" },\n  \"replicas\": 3,\n  \"name\": \"orders-api\",\n  \"tls\": true\n}",
+  "workedOutput": "$.replicas: 2 → 3\n$.env.LOG_LEVEL: \"info\" → \"warn\"\n$.env.DEBUG: true → undefined\n$.ports[2]: undefined → 9100\n$.owner: \"platform\" → undefined\n$.tls: undefined → true",
+  "workedMeta": "6 difference(s) (key order ignored).",
+  "cases": [
+    {
+      "name": "worked example: changed, nested, added and removed lines with reordered keys",
+      "live": true,
+      "left": "{\n  \"name\": \"orders-api\",\n  \"replicas\": 2,\n  \"env\": { \"LOG_LEVEL\": \"info\", \"DEBUG\": true },\n  \"ports\": [8080, 9090],\n  \"owner\": \"platform\",\n  \"region\": \"eu-west-1\"\n}",
+      "right": "{\n  \"region\": \"eu-west-1\",\n  \"ports\": [8080, 9090, 9100],\n  \"env\": { \"LOG_LEVEL\": \"warn\" },\n  \"replicas\": 3,\n  \"name\": \"orders-api\",\n  \"tls\": true\n}",
+      "expectedText": "$.replicas: 2 → 3\n$.env.LOG_LEVEL: \"info\" → \"warn\"\n$.env.DEBUG: true → undefined\n$.ports[2]: undefined → 9100\n$.owner: \"platform\" → undefined\n$.tls: undefined → true",
+      "expectedMeta": "6 difference(s) (key order ignored).",
+      "expectedRows": [
+        [
+          "Path",
+          "Change"
+        ],
+        [
+          "$.replicas",
+          "2 → 3"
+        ],
+        [
+          "$.env.LOG_LEVEL",
+          "\"info\" → \"warn\""
+        ],
+        [
+          "$.env.DEBUG",
+          "true → undefined"
+        ],
+        [
+          "$.ports[2]",
+          "undefined → 9100"
+        ],
+        [
+          "$.owner",
+          "\"platform\" → undefined"
+        ],
+        [
+          "$.tls",
+          "undefined → true"
+        ]
+      ]
+    },
+    {
+      "name": "reordered object keys are equal at every depth",
+      "live": true,
+      "left": "{\"a\":1,\"b\":{\"c\":2,\"d\":[1,2]}}",
+      "right": "{\"b\":{\"d\":[1,2],\"c\":2},\"a\":1}",
+      "expectedText": "No differences.",
+      "expectedMeta": "Documents are equal (key order ignored).",
+      "expectedRows": [
+        [
+          "Path",
+          "Change"
+        ]
+      ]
+    },
+    {
+      "name": "identical documents produce no differences",
+      "live": true,
+      "left": "{\"a\":1,\"b\":[true,null]}",
+      "right": "{\"a\":1,\"b\":[true,null]}",
+      "expectedText": "No differences.",
+      "expectedMeta": "Documents are equal (key order ignored).",
+      "expectedRows": [
+        [
+          "Path",
+          "Change"
+        ]
+      ]
+    },
+    {
+      "name": "changed scalar shows both values on one line",
+      "live": true,
+      "left": "{\"name\":\"Ada\",\"age\":36}",
+      "right": "{\"name\":\"Ada\",\"age\":37}",
+      "expectedText": "$.age: 36 → 37",
+      "expectedMeta": "1 difference(s) (key order ignored).",
+      "expectedRows": [
+        [
+          "Path",
+          "Change"
+        ],
+        [
+          "$.age",
+          "36 → 37"
+        ]
+      ]
+    },
+    {
+      "name": "added key shows undefined on the left side",
+      "live": true,
+      "left": "{\"a\":1}",
+      "right": "{\"a\":1,\"b\":\"new\"}",
+      "expectedText": "$.b: undefined → \"new\"",
+      "expectedMeta": "1 difference(s) (key order ignored).",
+      "expectedRows": [
+        [
+          "Path",
+          "Change"
+        ],
+        [
+          "$.b",
+          "undefined → \"new\""
+        ]
+      ]
+    },
+    {
+      "name": "removed key shows undefined on the right side",
+      "live": true,
+      "left": "{\"a\":1,\"b\":\"new\"}",
+      "right": "{\"a\":1}",
+      "expectedText": "$.b: \"new\" → undefined",
+      "expectedMeta": "1 difference(s) (key order ignored).",
+      "expectedRows": [
+        [
+          "Path",
+          "Change"
+        ],
+        [
+          "$.b",
+          "\"new\" → undefined"
+        ]
+      ]
+    },
+    {
+      "name": "nested change carries the full dotted path",
+      "live": true,
+      "left": "{\"user\":{\"address\":{\"city\":\"London\",\"zip\":\"E1\"}}}",
+      "right": "{\"user\":{\"address\":{\"city\":\"Cambridge\",\"zip\":\"E1\"}}}",
+      "expectedText": "$.user.address.city: \"London\" → \"Cambridge\"",
+      "expectedMeta": "1 difference(s) (key order ignored).",
+      "expectedRows": [
+        [
+          "Path",
+          "Change"
+        ],
+        [
+          "$.user.address.city",
+          "\"London\" → \"Cambridge\""
+        ]
+      ]
+    },
+    {
+      "name": "array element change is reported at its bracket index",
+      "live": true,
+      "left": "{\"tags\":[\"a\",\"b\",\"c\"]}",
+      "right": "{\"tags\":[\"a\",\"x\",\"c\"]}",
+      "expectedText": "$.tags[1]: \"b\" → \"x\"",
+      "expectedMeta": "1 difference(s) (key order ignored).",
+      "expectedRows": [
+        [
+          "Path",
+          "Change"
+        ],
+        [
+          "$.tags[1]",
+          "\"b\" → \"x\""
+        ]
+      ]
+    },
+    {
+      "name": "inserting at the front of an array shifts every index",
+      "live": true,
+      "left": "{\"roles\":[\"admin\",\"dev\"]}",
+      "right": "{\"roles\":[\"ops\",\"admin\",\"dev\"]}",
+      "expectedText": "$.roles[0]: \"admin\" → \"ops\"\n$.roles[1]: \"dev\" → \"admin\"\n$.roles[2]: undefined → \"dev\"",
+      "expectedMeta": "3 difference(s) (key order ignored).",
+      "expectedRows": [
+        [
+          "Path",
+          "Change"
+        ],
+        [
+          "$.roles[0]",
+          "\"admin\" → \"ops\""
+        ],
+        [
+          "$.roles[1]",
+          "\"dev\" → \"admin\""
+        ],
+        [
+          "$.roles[2]",
+          "undefined → \"dev\""
+        ]
+      ]
+    },
+    {
+      "name": "removing the last array element shows undefined on the right",
+      "live": true,
+      "left": "[1,2,3]",
+      "right": "[1,2]",
+      "expectedText": "$[2]: 3 → undefined",
+      "expectedMeta": "1 difference(s) (key order ignored).",
+      "expectedRows": [
+        [
+          "Path",
+          "Change"
+        ],
+        [
+          "$[2]",
+          "3 → undefined"
+        ]
+      ]
+    },
+    {
+      "name": "array order matters: swapping elements is a change at each index",
+      "live": true,
+      "left": "[1,2]",
+      "right": "[2,1]",
+      "expectedText": "$[0]: 1 → 2\n$[1]: 2 → 1",
+      "expectedMeta": "2 difference(s) (key order ignored).",
+      "expectedRows": [
+        [
+          "Path",
+          "Change"
+        ],
+        [
+          "$[0]",
+          "1 → 2"
+        ],
+        [
+          "$[1]",
+          "2 → 1"
+        ]
+      ]
+    },
+    {
+      "name": "type change from string to number is one changed line, not remove plus add",
+      "live": true,
+      "left": "{\"seats\":\"5\"}",
+      "right": "{\"seats\":5}",
+      "expectedText": "$.seats: \"5\" → 5",
+      "expectedMeta": "1 difference(s) (key order ignored).",
+      "expectedRows": [
+        [
+          "Path",
+          "Change"
+        ],
+        [
+          "$.seats",
+          "\"5\" → 5"
+        ]
+      ]
+    },
+    {
+      "name": "null present on the left and missing on the right is a change to undefined",
+      "live": true,
+      "left": "{\"note\":null,\"keep\":1}",
+      "right": "{\"keep\":1}",
+      "expectedText": "$.note: null → undefined",
+      "expectedMeta": "1 difference(s) (key order ignored).",
+      "expectedRows": [
+        [
+          "Path",
+          "Change"
+        ],
+        [
+          "$.note",
+          "null → undefined"
+        ]
+      ]
+    },
+    {
+      "name": "missing on the left and null on the right is a change from undefined",
+      "live": true,
+      "left": "{\"keep\":1}",
+      "right": "{\"keep\":1,\"note\":null}",
+      "expectedText": "$.note: undefined → null",
+      "expectedMeta": "1 difference(s) (key order ignored).",
+      "expectedRows": [
+        [
+          "Path",
+          "Change"
+        ],
+        [
+          "$.note",
+          "undefined → null"
+        ]
+      ]
+    },
+    {
+      "name": "null against null is equal, and empty objects are equal",
+      "live": true,
+      "left": "{\"note\":null,\"empty\":{}}",
+      "right": "{\"empty\":{},\"note\":null}",
+      "expectedText": "No differences.",
+      "expectedMeta": "Documents are equal (key order ignored).",
+      "expectedRows": [
+        [
+          "Path",
+          "Change"
+        ]
+      ]
+    },
+    {
+      "name": "numbers 1 and 1.0 parse to the same value and are equal",
+      "live": true,
+      "left": "{\"n\":1,\"m\":1.50}",
+      "right": "{\"n\":1.0,\"m\":1.5}",
+      "expectedText": "No differences.",
+      "expectedMeta": "Documents are equal (key order ignored).",
+      "expectedRows": [
+        [
+          "Path",
+          "Change"
+        ]
+      ]
+    },
+    {
+      "name": "empty documents are equal",
+      "live": true,
+      "left": "{}",
+      "right": "{}",
+      "expectedText": "No differences.",
+      "expectedMeta": "Documents are equal (key order ignored).",
+      "expectedRows": [
+        [
+          "Path",
+          "Change"
+        ]
+      ]
+    },
+    {
+      "name": "empty arrays are equal",
+      "live": true,
+      "left": "{\"list\":[]}",
+      "right": "{\"list\":[]}",
+      "expectedText": "No differences.",
+      "expectedMeta": "Documents are equal (key order ignored).",
+      "expectedRows": [
+        [
+          "Path",
+          "Change"
+        ]
+      ]
+    },
+    {
+      "name": "top-level scalars differ at the root path",
+      "live": true,
+      "left": "1",
+      "right": "2",
+      "expectedText": "$: 1 → 2",
+      "expectedMeta": "1 difference(s) (key order ignored).",
+      "expectedRows": [
+        [
+          "Path",
+          "Change"
+        ],
+        [
+          "$",
+          "1 → 2"
+        ]
+      ]
+    },
+    {
+      "name": "object against array at the root is one whole-value line",
+      "live": true,
+      "left": "{\"a\":1}",
+      "right": "[1]",
+      "expectedText": "$: {\"a\":1} → [1]",
+      "expectedMeta": "1 difference(s) (key order ignored).",
+      "expectedRows": [
+        [
+          "Path",
+          "Change"
+        ],
+        [
+          "$",
+          "{\"a\":1} → [1]"
+        ]
+      ]
+    },
+    {
+      "name": "object replaced by an empty array at a key is one line, not per-leaf lines",
+      "live": true,
+      "left": "{\"a\":{}}",
+      "right": "{\"a\":[]}",
+      "expectedText": "$.a: {} → []",
+      "expectedMeta": "1 difference(s) (key order ignored).",
+      "expectedRows": [
+        [
+          "Path",
+          "Change"
+        ],
+        [
+          "$.a",
+          "{} → []"
+        ]
+      ]
+    },
+    {
+      "name": "an added whole subtree is one line with the subtree as JSON text",
+      "live": true,
+      "left": "{\"a\":1}",
+      "right": "{\"a\":1,\"meta\":{\"x\":1,\"y\":2}}",
+      "expectedText": "$.meta: undefined → {\"x\":1,\"y\":2}",
+      "expectedMeta": "1 difference(s) (key order ignored).",
+      "expectedRows": [
+        [
+          "Path",
+          "Change"
+        ],
+        [
+          "$.meta",
+          "undefined → {\"x\":1,\"y\":2}"
+        ]
+      ]
+    },
+    {
+      "name": "a removed whole subtree is one line with the subtree as JSON text",
+      "live": true,
+      "left": "{\"a\":1,\"meta\":{\"x\":1,\"y\":2}}",
+      "right": "{\"a\":1}",
+      "expectedText": "$.meta: {\"x\":1,\"y\":2} → undefined",
+      "expectedMeta": "1 difference(s) (key order ignored).",
+      "expectedRows": [
+        [
+          "Path",
+          "Change"
+        ],
+        [
+          "$.meta",
+          "{\"x\":1,\"y\":2} → undefined"
+        ]
+      ]
+    },
+    {
+      "name": "difference order follows left keys first, then right-only keys",
+      "live": true,
+      "left": "{\"z\":1,\"a\":2}",
+      "right": "{\"a\":20,\"m\":3,\"z\":10}",
+      "expectedText": "$.z: 1 → 10\n$.a: 2 → 20\n$.m: undefined → 3",
+      "expectedMeta": "3 difference(s) (key order ignored).",
+      "expectedRows": [
+        [
+          "Path",
+          "Change"
+        ],
+        [
+          "$.z",
+          "1 → 10"
+        ],
+        [
+          "$.a",
+          "2 → 20"
+        ],
+        [
+          "$.m",
+          "undefined → 3"
+        ]
+      ]
+    },
+    {
+      "name": "integer-like keys enumerate in numeric order before other keys",
+      "live": true,
+      "left": "{\"10\":\"a\",\"2\":\"b\",\"z\":1}",
+      "right": "{\"10\":\"A\",\"2\":\"B\",\"z\":2}",
+      "expectedText": "$.2: \"b\" → \"B\"\n$.10: \"a\" → \"A\"\n$.z: 1 → 2",
+      "expectedMeta": "3 difference(s) (key order ignored).",
+      "expectedRows": [
+        [
+          "Path",
+          "Change"
+        ],
+        [
+          "$.2",
+          "\"b\" → \"B\""
+        ],
+        [
+          "$.10",
+          "\"a\" → \"A\""
+        ],
+        [
+          "$.z",
+          "1 → 2"
+        ]
+      ]
+    },
+    {
+      "name": "duplicate keys in the JSON text keep only the last value from JSON.parse",
+      "live": true,
+      "left": "{\"a\":1,\"a\":2}",
+      "right": "{\"a\":2}",
+      "expectedText": "No differences.",
+      "expectedMeta": "Documents are equal (key order ignored).",
+      "expectedRows": [
+        [
+          "Path",
+          "Change"
+        ]
+      ]
+    },
+    {
+      "name": "a key containing a dot is not escaped and reads like a nested path",
+      "live": true,
+      "left": "{\"a.b\":1}",
+      "right": "{\"a\":{\"b\":2}}",
+      "expectedText": "$.a.b: 1 → undefined\n$.a: undefined → {\"b\":2}",
+      "expectedMeta": "2 difference(s) (key order ignored).",
+      "expectedRows": [
+        [
+          "Path",
+          "Change"
+        ],
+        [
+          "$.a.b",
+          "1 → undefined"
+        ],
+        [
+          "$.a",
+          "undefined → {\"b\":2}"
+        ]
+      ]
+    },
+    {
+      "name": "a string value containing a colon-space survives the rows split rejoined",
+      "live": true,
+      "left": "{\"note\":\"a: b\"}",
+      "right": "{\"note\":\"c\"}",
+      "expectedText": "$.note: \"a: b\" → \"c\"",
+      "expectedMeta": "1 difference(s) (key order ignored).",
+      "expectedRows": [
+        [
+          "Path",
+          "Change"
+        ],
+        [
+          "$.note",
+          "\"a: b\" → \"c\""
+        ]
+      ]
+    },
+    {
+      "name": "a key containing colon-space breaks the rows Path cell at the first colon-space",
+      "live": true,
+      "left": "{\"a: b\":1}",
+      "right": "{\"a: b\":2}",
+      "expectedText": "$.a: b: 1 → 2",
+      "expectedMeta": "1 difference(s) (key order ignored).",
+      "expectedRows": [
+        [
+          "Path",
+          "Change"
+        ],
+        [
+          "$.a",
+          "b: 1 → 2"
+        ]
+      ]
+    }
+  ],
+  "errorCases": [
+    {
+      "name": "invalid JSON on the left is refused with the one shared message",
+      "left": "{\"a\":1,}",
+      "right": "{\"a\":1}",
+      "expectedError": "Both inputs must be valid JSON."
+    },
+    {
+      "name": "invalid JSON on the right is refused with the same message and no side named",
+      "left": "{\"a\":1}",
+      "right": "{\"a\":2,}",
+      "expectedError": "Both inputs must be valid JSON."
+    },
+    {
+      "name": "an empty first text is refused",
+      "left": "",
+      "right": "{}",
+      "expectedError": "Both inputs must be valid JSON."
+    },
+    {
+      "name": "an empty second text is refused",
+      "left": "{}",
+      "right": "",
+      "expectedError": "Both inputs must be valid JSON."
+    },
+    {
+      "name": "both texts empty are refused",
+      "left": "",
+      "right": "",
+      "expectedError": "Both inputs must be valid JSON."
+    },
+    {
+      "name": "plain text on both sides is refused",
+      "left": "hello",
+      "right": "world",
+      "expectedError": "Both inputs must be valid JSON."
+    }
+  ]
+}

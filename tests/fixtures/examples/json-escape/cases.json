@@ -1,0 +1,193 @@
+{
+  "source": "src/tools/suite/data-suite.ts json-escape branch (lines 477-484), replicated in .scratch/json-escape-probe/probe.mjs",
+  "workedInput": "She said \"ready\"\nPath: C:\\temp\\notes.txt",
+  "workedOutput": "\"She said \\\"ready\\\"\\nPath: C:\\\\temp\\\\notes.txt\"",
+  "htmlInput": "<a href=\"/guide\" class=\"note\">Read & learn</a>",
+  "htmlOutput": "\"<a href=\\\"/guide\\\" class=\\\"note\\\">Read & learn</a>\"",
+  "cases": [
+    {
+      "name": "plain text is wrapped in double quotes and otherwise unchanged",
+      "live": true,
+      "input": "Ready in five minutes.",
+      "expected": "\"Ready in five minutes.\""
+    },
+    {
+      "name": "double quotes gain a backslash",
+      "live": true,
+      "input": "She said \"ready\" twice",
+      "expected": "\"She said \\\"ready\\\" twice\""
+    },
+    {
+      "name": "each backslash is doubled",
+      "live": true,
+      "input": "C:\\temp\\notes.txt",
+      "expected": "\"C:\\\\temp\\\\notes.txt\""
+    },
+    {
+      "name": "worked example combining quotes, a line feed and backslashes",
+      "live": true,
+      "input": "She said \"ready\"\nPath: C:\\temp\\notes.txt",
+      "expected": "\"She said \\\"ready\\\"\\nPath: C:\\\\temp\\\\notes.txt\""
+    },
+    {
+      "name": "a line feed becomes the two characters backslash-n",
+      "live": true,
+      "input": "Line one\nLine two",
+      "expected": "\"Line one\\nLine two\"",
+      "inputCodePoints": [
+        "U+004C",
+        "U+0069",
+        "U+006E",
+        "U+0065",
+        "U+0020",
+        "U+006F",
+        "U+006E",
+        "U+0065",
+        "U+000A",
+        "U+004C",
+        "U+0069",
+        "U+006E",
+        "U+0065",
+        "U+0020",
+        "U+0074",
+        "U+0077",
+        "U+006F"
+      ]
+    },
+    {
+      "name": "CRLF at function level becomes backslash-r backslash-n (textarea normalises to LF in the browser)",
+      "live": false,
+      "input": "Line one\r\nLine two",
+      "expected": "\"Line one\\r\\nLine two\"",
+      "inputCodePoints": [
+        "U+004C",
+        "U+0069",
+        "U+006E",
+        "U+0065",
+        "U+0020",
+        "U+006F",
+        "U+006E",
+        "U+0065",
+        "U+000D",
+        "U+000A",
+        "U+004C",
+        "U+0069",
+        "U+006E",
+        "U+0065",
+        "U+0020",
+        "U+0074",
+        "U+0077",
+        "U+006F"
+      ]
+    },
+    {
+      "name": "a tab becomes backslash-t",
+      "live": true,
+      "input": "Name\tValue",
+      "expected": "\"Name\\tValue\"",
+      "inputCodePoints": [
+        "U+004E",
+        "U+0061",
+        "U+006D",
+        "U+0065",
+        "U+0009",
+        "U+0056",
+        "U+0061",
+        "U+006C",
+        "U+0075",
+        "U+0065"
+      ]
+    },
+    {
+      "name": "HTML snippet: attribute quotes escaped, slash, ampersand and angle brackets literal",
+      "live": true,
+      "input": "<a href=\"/guide\" class=\"note\">Read & learn</a>",
+      "expected": "\"<a href=\\\"/guide\\\" class=\\\"note\\\">Read & learn</a>\""
+    },
+    {
+      "name": "forward slash and single quote are not escaped",
+      "live": true,
+      "input": "a/b 'quoted' <tag>",
+      "expected": "\"a/b 'quoted' <tag>\""
+    },
+    {
+      "name": "non-ASCII letters, the euro sign and emoji stay literal",
+      "live": true,
+      "input": "Café € 😀",
+      "expected": "\"Café € 😀\"",
+      "inputCodePoints": [
+        "U+0043",
+        "U+0061",
+        "U+0066",
+        "U+00E9",
+        "U+0020",
+        "U+20AC",
+        "U+0020",
+        "U+1F600"
+      ]
+    },
+    {
+      "name": "other C0 controls U+0001 and U+001F become \\u0001 and \\u001f at function level",
+      "live": false,
+      "input": "A\u0001B\u001fC",
+      "expected": "\"A\\u0001B\\u001fC\"",
+      "inputCodePoints": [
+        "U+0041",
+        "U+0001",
+        "U+0042",
+        "U+001F",
+        "U+0043"
+      ]
+    },
+    {
+      "name": "backspace and form feed become \\b and \\f at function level",
+      "live": false,
+      "input": "A\bB\fC",
+      "expected": "\"A\\bB\\fC\"",
+      "inputCodePoints": [
+        "U+0041",
+        "U+0008",
+        "U+0042",
+        "U+000C",
+        "U+0043"
+      ]
+    },
+    {
+      "name": "a lone carriage return becomes \\r at function level",
+      "live": false,
+      "input": "A\rB",
+      "expected": "\"A\\rB\"",
+      "inputCodePoints": [
+        "U+0041",
+        "U+000D",
+        "U+0042"
+      ]
+    },
+    {
+      "name": "DEL U+007F stays a literal DEL character at function level",
+      "live": false,
+      "input": "AB",
+      "expected": "\"AB\"",
+      "inputCodePoints": [
+        "U+0041",
+        "U+007F",
+        "U+0042"
+      ]
+    },
+    {
+      "name": "a lone surrogate U+D800 becomes \\ud800 at function level",
+      "live": false,
+      "input": "\ud800",
+      "expected": "\"\\ud800\"",
+      "inputCodePoints": [
+        "U+D800"
+      ]
+    },
+    {
+      "name": "empty input becomes two double quotes",
+      "live": true,
+      "input": "",
+      "expected": "\"\""
+    }
+  ]
+}

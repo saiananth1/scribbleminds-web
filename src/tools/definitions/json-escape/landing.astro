@@ -1,0 +1,348 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'escape-a-string', label: 'Escape a string' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'escape-table', label: 'What changes, what stays literal' },
+  { id: 'limits-and-embedding', label: 'Limits and embedding' },
+] as const;
+
+// Exact before/after text, replicated from the json-escape branch in
+// src/tools/suite/data-suite.ts (return { text: JSON.stringify(input) }) and
+// verified with .scratch/json-escape-probe/probe.mjs. In these JavaScript
+// strings, \\n is a real line feed in the input and the two characters
+// backslash-n in the output; \\\\ is two literal backslashes in the output.
+const workedInput = 'She said "ready"\nPath: C:\\temp\\notes.txt';
+const workedOutput = '"She said \\"ready\\"\\nPath: C:\\\\temp\\\\notes.txt"';
+
+const htmlInput = '<a href="/guide" class="note">Read & learn</a>';
+const htmlOutput = '"<a href=\\"/guide\\" class=\\"note\\">Read & learn</a>"';
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <div class="je-guide">
+    <section class="je-section" aria-labelledby="escape-a-string">
+      <h2 id="escape-a-string" tabindex="-1">Paste raw text, then select Escape String</h2>
+      <ol class="je-steps">
+        <li>
+          <span>
+            <strong>Paste into Raw string.</strong> That textarea is the only field — there is no file-import
+            field and no option to strip the quotes, escape slashes or escape non-ASCII characters. Paste the
+            text exactly as it should appear inside the JSON value, including any real line breaks.
+          </span>
+        </li>
+        <li>
+          <span>
+            <strong>Select Escape String.</strong> The result is a complete JSON string literal: double quotes
+            around the whole value, with the characters in the table below escaped inside. Use it as a value —
+            for example after <code>"note": </code> — rather than pasting the raw text between quotes yourself.
+          </span>
+        </li>
+        <li>
+          <span>
+            <strong>Read the literal, then use Copy output.</strong> Every real line break becomes the two
+            characters <code>\n</code>, so the output is always one line. Check <code>\\</code> sequences by
+            eye: a doubled backslash in the output means one literal backslash in your text.
+          </span>
+        </li>
+      </ol>
+    </section>
+
+    <section class="je-section" aria-labelledby="worked-examples">
+      <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+      <p>
+        A quote, a line break and Windows path backslashes in one value. The input has a real line feed after
+        <code>"ready"</code>; the output wraps everything in quotes and shows that break as <code>\n</code>.
+      </p>
+      <div class="je-example">
+        <figure>
+          <figcaption>Before — Raw string</figcaption>
+          <pre class="je-input">{workedInput}</pre>
+        </figure>
+        <figure>
+          <figcaption>After — escaped JSON string literal</figcaption>
+          <pre class="je-output">{workedOutput}</pre>
+        </figure>
+      </div>
+      <p>
+        HTML is treated as ordinary text: only the double quotes in the attributes change. The slash in
+        <code>/guide</code>, the ampersand and the angle brackets stay exactly as written.
+      </p>
+      <div class="je-example">
+        <figure>
+          <figcaption>Before — Raw string</figcaption>
+          <pre class="je-input">{htmlInput}</pre>
+        </figure>
+        <figure>
+          <figcaption>After — escaped JSON string literal</figcaption>
+          <pre class="je-output">{htmlOutput}</pre>
+        </figure>
+      </div>
+    </section>
+
+    <section class="je-section" aria-labelledby="escape-table">
+      <h2 id="escape-table" tabindex="-1">What changes, what stays literal</h2>
+      <dl class="je-rows">
+        <div>
+          <dt>Double quote and backslash</dt>
+          <dd>
+            A double quote (<code>"</code>, U+0022) becomes <code>\"</code> and a backslash (<code>\</code>,
+            U+005C) becomes <code>\\</code>. These two are why hand-built JSON breaks: the first would end the
+            string early, and the second starts an escape sequence the parser then reinterprets.
+          </dd>
+        </div>
+        <div>
+          <dt>Line feed, tab and other short escapes</dt>
+          <dd>
+            A line feed (U+000A) becomes <code>\n</code> and a tab (U+0009) becomes <code>\t</code>. At the
+            function level a carriage return (U+000D) becomes <code>\r</code>, backspace (U+0008) becomes
+            <code>\b</code> and form feed (U+000C) becomes <code>\f</code> — see the textarea note in the
+            technical details for why a pasted CR does not reach the output as <code>\r</code> here.
+          </dd>
+        </div>
+        <div>
+          <dt>Other control characters</dt>
+          <dd>
+            Every other control character from U+0000 to U+001F is written as <code>\u</code> followed by four
+            hex digits: U+0001 becomes <code>\u0001</code> and U+001F becomes <code>\u001f</code>. You cannot
+            type these into the Raw string box, so this row is verified at the function level.
+          </dd>
+        </div>
+        <div>
+          <dt>Everything else stays literal</dt>
+          <dd>
+            The forward slash (<code>/</code>) is not escaped to <code>\/</code>, a single quote stays a single
+            quote, and <code>&lt;</code>, <code>&gt;</code> and <code>&amp;</code> pass through unchanged.
+            Non-ASCII letters, the euro sign and emoji also stay as literal characters — this tool never
+            rewrites them as <code>\uXXXX</code> sequences.
+          </dd>
+        </div>
+        <div>
+          <dt>Empty input</dt>
+          <dd>
+            An empty Raw string box gives exactly <code>""</code> — the two surrounding quotes with nothing
+            between them.
+          </dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="je-section" aria-labelledby="limits-and-embedding">
+      <h2 id="limits-and-embedding" tabindex="-1">Limits and embedding</h2>
+      <dl class="je-rows">
+        <div>
+          <dt>The quotes are part of the output</dt>
+          <dd>
+            <code>JSON.stringify(input)</code> always adds the surrounding double quotes, so the output is a
+            complete string literal ready to drop in as a value. There is no setting to return only the escaped
+            body between quotes; remove the outer quotes only if the place you are pasting into adds its own.
+          </dd>
+        </div>
+        <div>
+          <dt>Escape raw text once, not twice</dt>
+          <dd>
+            The input must be raw text. If you paste text that already contains <code>\"</code> or
+            <code>\n</code> as backslash sequences, each backslash is doubled again and a parser will later
+            read the backslashes themselves as part of the value. To reverse an escaped literal back into raw
+            text, use <a href="/data-tools/json-unescape/">JSON String Unescape</a> instead.
+          </dd>
+        </div>
+        <div>
+          <dt>Valid JSON is not automatically safe HTML</dt>
+          <dd>
+            Because <code>&lt;</code> and <code>/</code> pass through unchanged, an escaped value can still
+            contain a literal closing script tag as text. That is fine inside a JSON document or value, but do
+            not paste the literal into an inline HTML script block expecting the escaping to neutralise it —
+            that context needs its own escaping step.
+          </dd>
+        </div>
+        <div>
+          <dt>Nothing is trimmed or reformatted</dt>
+          <dd>
+            Leading and trailing spaces, blank lines and punctuation reach the output exactly as pasted, apart
+            from the escapes above. A value that is only spaces or line breaks still escapes to a quoted
+            literal of those same characters.
+          </dd>
+        </div>
+      </dl>
+      <details class="je-technical">
+        <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+        <div>
+          <dl class="je-rows">
+            <div>
+              <dt>How the escaping is done</dt>
+              <dd>
+                The processor returns <code>JSON.stringify(input)</code> on the raw textarea value — no custom
+                replacement chain, no trimming and no meta line. That is why the escape set is exactly the JSON
+                one: <code>\"</code>, <code>\\</code>, the short escapes <code>\b</code>, <code>\f</code>,
+                <code>\n</code>, <code>\r</code> and <code>\t</code>, other U+0000–U+001F controls as
+                <code>\u00XX</code>, and everything else literal, including DEL (U+007F).
+              </dd>
+            </div>
+            <div>
+              <dt>Textarea line endings</dt>
+              <dd>
+                At the function level, <code>JSON.stringify</code> turns a CR LF pair into <code>\r\n</code>.
+                A textarea value normalises CR and CRLF to a line feed before this tool reads it, so text
+                pasted into Raw string escapes each line ending as <code>\n</code> only. The CR and CRLF rows
+                in the probe fixture record that function-level truth; they are not replayed live.
+              </dd>
+            </div>
+            <div>
+              <dt>Lone surrogates</dt>
+              <dd>
+                A lone surrogate such as U+D800 cannot be typed or pasted into a textarea. At the function
+                level <code>JSON.stringify</code> writes it as <code>\ud800</code>, so the output text stays
+                encodable; this is verified at the function level only.
+              </dd>
+            </div>
+            <div>
+              <dt>Long output preview</dt>
+              <dd>
+                The escaped output is always a single line. The on-screen preview is truncated after 600 lines
+                or 120,000 characters, with a note naming the total line count. This tool returns text only and
+                offers no download, so use <strong>Copy output</strong> for the full literal rather than
+                selecting from a truncated preview.
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </details>
+    </section>
+  </div>
+</ToolLandingGuide>
+
+<style>
+  .je-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .je-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .je-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .je-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .je-section p { margin: 0; max-inline-size: 74ch; }
+  .je-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .je-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: je-step;
+  }
+  .je-steps li {
+    counter-increment: je-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .je-steps li::before {
+    content: counter(je-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .je-steps span { min-inline-size: 0; }
+
+  .je-example { display: grid; gap: 16px; min-inline-size: 0; }
+  .je-example figure { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
+  .je-example figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .je-example pre {
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-x: auto;
+    min-inline-size: 0;
+  }
+
+  .je-rows { display: grid; margin: 0; }
+  .je-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .je-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .je-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .je-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .je-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .je-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .je-technical summary::-webkit-details-marker { display: none; }
+  .je-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .je-technical[open] :global(svg) { transform: rotate(90deg); }
+  .je-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .je-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .je-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .je-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .je-section * { transition: none; }
+  }
+</style>

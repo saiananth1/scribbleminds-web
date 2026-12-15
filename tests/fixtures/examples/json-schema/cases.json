@@ -1,0 +1,147 @@
+{
+  "source": "src/tools/suite/data-extras.ts json-schema branch (lines 221-242), replicated in .scratch/json-schema-probe/probe.mjs",
+  "meta": "Inferred JSON Schema (draft 2020-12).",
+  "downloadFilename": "schema.json",
+  "errorText": "Enter valid JSON to infer a schema.",
+  "workedInput": "{\n  \"id\": 7,\n  \"name\": \"Ada\",\n  \"price\": 9.5,\n  \"active\": true,\n  \"note\": null,\n  \"tags\": [\"admin\", \"beta\"]\n}",
+  "workedOutput": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"id\": {\n      \"type\": \"integer\"\n    },\n    \"name\": {\n      \"type\": \"string\"\n    },\n    \"price\": {\n      \"type\": \"number\"\n    },\n    \"active\": {\n      \"type\": \"boolean\"\n    },\n    \"note\": {\n      \"type\": \"null\"\n    },\n    \"tags\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      },\n      \"minItems\": 2\n    }\n  },\n  \"required\": [\n    \"id\",\n    \"name\",\n    \"price\",\n    \"active\",\n    \"note\",\n    \"tags\"\n  ]\n}",
+  "cases": [
+    {
+      "name": "flat object with mixed types",
+      "live": true,
+      "input": "{\n  \"id\": 7,\n  \"name\": \"Ada\",\n  \"price\": 9.5,\n  \"active\": true,\n  \"note\": null,\n  \"tags\": [\"admin\", \"beta\"]\n}",
+      "expected": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"id\": {\n      \"type\": \"integer\"\n    },\n    \"name\": {\n      \"type\": \"string\"\n    },\n    \"price\": {\n      \"type\": \"number\"\n    },\n    \"active\": {\n      \"type\": \"boolean\"\n    },\n    \"note\": {\n      \"type\": \"null\"\n    },\n    \"tags\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      },\n      \"minItems\": 2\n    }\n  },\n  \"required\": [\n    \"id\",\n    \"name\",\n    \"price\",\n    \"active\",\n    \"note\",\n    \"tags\"\n  ]\n}"
+    },
+    {
+      "name": "nested object recurses and requires keys at every level",
+      "live": true,
+      "input": "{\"user\":{\"name\":\"Ada\",\"address\":{\"city\":\"Paris\",\"zip\":\"75001\"}},\"count\":2}",
+      "expected": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"user\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"name\": {\n          \"type\": \"string\"\n        },\n        \"address\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"city\": {\n              \"type\": \"string\"\n            },\n            \"zip\": {\n              \"type\": \"string\"\n            }\n          },\n          \"required\": [\n            \"city\",\n            \"zip\"\n          ]\n        }\n      },\n      \"required\": [\n        \"name\",\n        \"address\"\n      ]\n    },\n    \"count\": {\n      \"type\": \"integer\"\n    }\n  },\n  \"required\": [\n    \"user\",\n    \"count\"\n  ]\n}"
+    },
+    {
+      "name": "array of objects uses only the first element, later keys are invisible",
+      "live": true,
+      "input": "[{\"id\":1,\"name\":\"Ada\"},{\"id\":2,\"extra\":true,\"score\":9.5}]",
+      "expected": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"array\",\n  \"items\": {\n    \"type\": \"object\",\n    \"properties\": {\n      \"id\": {\n        \"type\": \"integer\"\n      },\n      \"name\": {\n        \"type\": \"string\"\n      }\n    },\n    \"required\": [\n      \"id\",\n      \"name\"\n    ]\n  },\n  \"minItems\": 2\n}"
+    },
+    {
+      "name": "empty object gives empty properties and an empty required list",
+      "live": true,
+      "input": "{}",
+      "expected": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {},\n  \"required\": []\n}"
+    },
+    {
+      "name": "empty array gives unconstrained items and minItems 0",
+      "live": true,
+      "input": "[]",
+      "expected": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"array\",\n  \"items\": {},\n  \"minItems\": 0\n}"
+    },
+    {
+      "name": "empty containers nested inside an object keep that shape",
+      "live": true,
+      "input": "{\"meta\":{},\"list\":[]}",
+      "expected": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"meta\": {\n      \"type\": \"object\",\n      \"properties\": {},\n      \"required\": []\n    },\n    \"list\": {\n      \"type\": \"array\",\n      \"items\": {},\n      \"minItems\": 0\n    }\n  },\n  \"required\": [\n    \"meta\",\n    \"list\"\n  ]\n}"
+    },
+    {
+      "name": "whole numbers are integer and fractional numbers are number, spelling is lost",
+      "live": true,
+      "input": "{\"whole\":42,\"fraction\":4.5,\"exp\":1e2,\"trailing\":2.0}",
+      "expected": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"whole\": {\n      \"type\": \"integer\"\n    },\n    \"fraction\": {\n      \"type\": \"number\"\n    },\n    \"exp\": {\n      \"type\": \"integer\"\n    },\n    \"trailing\": {\n      \"type\": \"integer\"\n    }\n  },\n  \"required\": [\n    \"whole\",\n    \"fraction\",\n    \"exp\",\n    \"trailing\"\n  ]\n}"
+    },
+    {
+      "name": "null and false keep their own types",
+      "live": true,
+      "input": "{\"note\":null,\"active\":false}",
+      "expected": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"note\": {\n      \"type\": \"null\"\n    },\n    \"active\": {\n      \"type\": \"boolean\"\n    }\n  },\n  \"required\": [\n    \"note\",\n    \"active\"\n  ]\n}"
+    },
+    {
+      "name": "top-level array of scalars describes the first scalar and counts all items",
+      "live": true,
+      "input": "[1,2,3]",
+      "expected": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"array\",\n  \"items\": {\n    \"type\": \"integer\"\n  },\n  \"minItems\": 3\n}"
+    },
+    {
+      "name": "mixed-type array still describes only the first element",
+      "live": true,
+      "input": "[1,\"two\",true]",
+      "expected": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"array\",\n  \"items\": {\n    \"type\": \"integer\"\n  },\n  \"minItems\": 3\n}"
+    },
+    {
+      "name": "nested arrays recurse with the first-element rule at each level",
+      "live": true,
+      "input": "[[1,2],[3.5]]",
+      "expected": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"array\",\n  \"items\": {\n    \"type\": \"array\",\n    \"items\": {\n      \"type\": \"integer\"\n    },\n    \"minItems\": 2\n  },\n  \"minItems\": 2\n}"
+    },
+    {
+      "name": "top-level string scalar",
+      "live": true,
+      "input": "\"hi\"",
+      "expected": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"string\"\n}"
+    },
+    {
+      "name": "top-level integer scalar",
+      "live": true,
+      "input": "42",
+      "expected": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"integer\"\n}"
+    },
+    {
+      "name": "top-level fractional scalar is number",
+      "live": true,
+      "input": "4.5",
+      "expected": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"number\"\n}"
+    },
+    {
+      "name": "top-level null",
+      "live": true,
+      "input": "null",
+      "expected": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"null\"\n}"
+    },
+    {
+      "name": "top-level boolean",
+      "live": true,
+      "input": "true",
+      "expected": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"boolean\"\n}"
+    },
+    {
+      "name": "email and date looking strings stay plain strings with no format",
+      "live": true,
+      "input": "{\"email\":\"ada@example.com\",\"when\":\"2026-01-01\"}",
+      "expected": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"email\": {\n      \"type\": \"string\"\n    },\n    \"when\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"email\",\n    \"when\"\n  ]\n}"
+    },
+    {
+      "name": "key order follows the sample and required follows the same order",
+      "live": true,
+      "input": "{\"z\":1,\"a\":2}",
+      "expected": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"z\": {\n      \"type\": \"integer\"\n    },\n    \"a\": {\n      \"type\": \"integer\"\n    }\n  },\n  \"required\": [\n    \"z\",\n    \"a\"\n  ]\n}"
+    },
+    {
+      "name": "integer-like keys enumerate in numeric order before string keys",
+      "live": true,
+      "input": "{\"10\":\"ten\",\"2\":\"two\",\"a\":1}",
+      "expected": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"2\": {\n      \"type\": \"string\"\n    },\n    \"10\": {\n      \"type\": \"string\"\n    },\n    \"a\": {\n      \"type\": \"integer\"\n    }\n  },\n  \"required\": [\n    \"2\",\n    \"10\",\n    \"a\"\n  ]\n}"
+    },
+    {
+      "name": "duplicate keys in the JSON text keep only the last value from JSON.parse",
+      "live": true,
+      "input": "{\"a\":1,\"a\":\"two\"}",
+      "expected": "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"type\": \"object\",\n  \"properties\": {\n    \"a\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"a\"\n  ]\n}"
+    }
+  ],
+  "errorCases": [
+    {
+      "name": "empty input is refused with the fixed tool message",
+      "input": "",
+      "error": "Enter valid JSON to infer a schema."
+    },
+    {
+      "name": "a trailing comma is refused with the fixed tool message",
+      "input": "{\"a\":1,}",
+      "error": "Enter valid JSON to infer a schema."
+    },
+    {
+      "name": "plain text is refused with the fixed tool message",
+      "input": "not json",
+      "error": "Enter valid JSON to infer a schema."
+    }
+  ]
+}

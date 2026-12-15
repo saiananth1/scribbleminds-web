@@ -1,0 +1,222 @@
+{
+  "source": "src/tools/suite/data-suite.ts json-minifier branch (lines 438-442, input coercion line 238), replicated in .scratch/json-minifier-probe/probe.mjs",
+  "workedInput": "{\n  \"user\": {\n    \"id\": 42,\n    \"name\": \"Ada Lovelace\",\n    \"city\": \"New York\",\n    \"roles\": [\n      \"admin\",\n      \"editor\"\n    ],\n    \"active\": true\n  }\n}",
+  "workedOutput": "{\"user\":{\"id\":42,\"name\":\"Ada Lovelace\",\"city\":\"New York\",\"roles\":[\"admin\",\"editor\"],\"active\":true}}",
+  "workedMeta": "99 chars",
+  "workedInputChars": 156,
+  "workedOutputChars": 99,
+  "workedInputBytes": 156,
+  "workedOutputBytes": 99,
+  "workedSavedChars": 57,
+  "workedSavedBytes": 57,
+  "cases": [
+    {
+      "name": "pretty object becomes one compact line",
+      "live": true,
+      "input": "{\n  \"user\": {\n    \"id\": 42,\n    \"name\": \"Ada Lovelace\",\n    \"city\": \"New York\",\n    \"roles\": [\n      \"admin\",\n      \"editor\"\n    ],\n    \"active\": true\n  }\n}",
+      "expected": "{\"user\":{\"id\":42,\"name\":\"Ada Lovelace\",\"city\":\"New York\",\"roles\":[\"admin\",\"editor\"],\"active\":true}}",
+      "meta": "99 chars",
+      "inputChars": 156,
+      "outputChars": 99,
+      "inputBytes": 156,
+      "outputBytes": 99,
+      "savedChars": 57,
+      "savedBytes": 57
+    },
+    {
+      "name": "nested arrays and arrays of objects lose only between-token space",
+      "live": true,
+      "input": "{\n  \"tags\": [\"admin\", \"beta\"],\n  \"matrix\": [[1, 2], [3]],\n  \"items\": [{\"sku\": \"A-1\", \"qty\": 2}, {\"sku\": \"B-2\", \"qty\": 1}]\n}",
+      "expected": "{\"tags\":[\"admin\",\"beta\"],\"matrix\":[[1,2],[3]],\"items\":[{\"sku\":\"A-1\",\"qty\":2},{\"sku\":\"B-2\",\"qty\":1}]}",
+      "meta": "100 chars",
+      "inputChars": 123,
+      "outputChars": 100,
+      "inputBytes": 123,
+      "outputBytes": 100,
+      "savedChars": 23,
+      "savedBytes": 23
+    },
+    {
+      "name": "spaces inside string values are data and stay",
+      "live": true,
+      "input": "{ \"city\" : \"New York\" , \"note\" : \"keep  double  spaces\" }",
+      "expected": "{\"city\":\"New York\",\"note\":\"keep  double  spaces\"}",
+      "meta": "49 chars",
+      "inputChars": 57,
+      "outputChars": 49,
+      "inputBytes": 57,
+      "outputBytes": 49,
+      "savedChars": 8,
+      "savedBytes": 8
+    },
+    {
+      "name": "unicode and slash escapes are normalized by JSON.stringify",
+      "live": true,
+      "input": "{\"letter\":\"\\u0041\",\"accent\":\"caf\\u00e9\",\"slash\":\"a\\/b\",\"line\":\"x\\ny\"}",
+      "expected": "{\"letter\":\"A\",\"accent\":\"café\",\"slash\":\"a/b\",\"line\":\"x\\ny\"}",
+      "meta": "58 chars",
+      "inputChars": 69,
+      "outputChars": 58,
+      "inputBytes": 69,
+      "outputBytes": 59,
+      "savedChars": 11,
+      "savedBytes": 10
+    },
+    {
+      "name": "numbers are re-rendered: exponent and trailing zeros go",
+      "live": true,
+      "input": "{\"exp\":1e2,\"dec\":1.50,\"one\":1.0,\"small\":0.10}",
+      "expected": "{\"exp\":100,\"dec\":1.5,\"one\":1,\"small\":0.1}",
+      "meta": "41 chars",
+      "inputChars": 45,
+      "outputChars": 41,
+      "inputBytes": 45,
+      "outputBytes": 41,
+      "savedChars": 4,
+      "savedBytes": 4
+    },
+    {
+      "name": "duplicate keys keep the last value at the first position",
+      "live": true,
+      "input": "{\"a\":1,\"b\":9,\"a\":2}",
+      "expected": "{\"a\":2,\"b\":9}",
+      "meta": "13 chars",
+      "inputChars": 19,
+      "outputChars": 13,
+      "inputBytes": 19,
+      "outputBytes": 13,
+      "savedChars": 6,
+      "savedBytes": 6
+    },
+    {
+      "name": "top-level number minifies to itself without surrounding space",
+      "live": true,
+      "input": " 42\n",
+      "expected": "42",
+      "meta": "2 chars",
+      "inputChars": 4,
+      "outputChars": 2,
+      "inputBytes": 4,
+      "outputBytes": 2,
+      "savedChars": 2,
+      "savedBytes": 2
+    },
+    {
+      "name": "top-level string minifies to itself",
+      "live": true,
+      "input": "\"hi there\"",
+      "expected": "\"hi there\"",
+      "meta": "10 chars",
+      "inputChars": 10,
+      "outputChars": 10,
+      "inputBytes": 10,
+      "outputBytes": 10,
+      "savedChars": 0,
+      "savedBytes": 0
+    },
+    {
+      "name": "top-level boolean minifies to itself",
+      "live": true,
+      "input": "true",
+      "expected": "true",
+      "meta": "4 chars",
+      "inputChars": 4,
+      "outputChars": 4,
+      "inputBytes": 4,
+      "outputBytes": 4,
+      "savedChars": 0,
+      "savedBytes": 0
+    },
+    {
+      "name": "top-level null minifies to itself",
+      "live": true,
+      "input": "null",
+      "expected": "null",
+      "meta": "4 chars",
+      "inputChars": 4,
+      "outputChars": 4,
+      "inputBytes": 4,
+      "outputBytes": 4,
+      "savedChars": 0,
+      "savedBytes": 0
+    },
+    {
+      "name": "already compact JSON comes back unchanged",
+      "live": true,
+      "input": "{\"a\":1,\"b\":[2,3]}",
+      "expected": "{\"a\":1,\"b\":[2,3]}",
+      "meta": "17 chars",
+      "inputChars": 17,
+      "outputChars": 17,
+      "inputBytes": 17,
+      "outputBytes": 17,
+      "savedChars": 0,
+      "savedBytes": 0
+    },
+    {
+      "name": "key order is parse order, never sorted",
+      "live": true,
+      "input": "{\"z\":1,\"a\":2,\"m\":3}",
+      "expected": "{\"z\":1,\"a\":2,\"m\":3}",
+      "meta": "19 chars",
+      "inputChars": 19,
+      "outputChars": 19,
+      "inputBytes": 19,
+      "outputBytes": 19,
+      "savedChars": 0,
+      "savedBytes": 0
+    },
+    {
+      "name": "integer-like keys enumerate in numeric order before string keys",
+      "live": true,
+      "input": "{\"b\":1,\"2\":\"two\",\"10\":\"ten\",\"a\":3}",
+      "expected": "{\"2\":\"two\",\"10\":\"ten\",\"b\":1,\"a\":3}",
+      "meta": "34 chars",
+      "inputChars": 34,
+      "outputChars": 34,
+      "inputBytes": 34,
+      "outputBytes": 34,
+      "savedChars": 0,
+      "savedBytes": 0
+    },
+    {
+      "name": "integers past the safe range lose precision through JSON.parse",
+      "live": true,
+      "input": "{\"id\":9007199254740993}",
+      "expected": "{\"id\":9007199254740992}",
+      "meta": "23 chars",
+      "inputChars": 23,
+      "outputChars": 23,
+      "inputBytes": 23,
+      "outputBytes": 23,
+      "savedChars": 0,
+      "savedBytes": 0
+    }
+  ],
+  "errorCases": [
+    {
+      "name": "empty input is refused by JSON.parse",
+      "input": "",
+      "live": true,
+      "nodeError": "Unexpected end of JSON input"
+    },
+    {
+      "name": "whitespace-only input is refused by JSON.parse",
+      "input": "  \n\t ",
+      "live": true,
+      "nodeError": "Unexpected end of JSON input"
+    },
+    {
+      "name": "a trailing comma is refused by JSON.parse",
+      "input": "{\"a\":1,}",
+      "live": true,
+      "nodeError": "Expected double-quoted property name in JSON at position 7 (line 1 column 8)"
+    },
+    {
+      "name": "a BOM-prefixed text is refused: nothing strips it before JSON.parse",
+      "input": "﻿{\"a\":1}",
+      "live": false,
+      "nodeError": "Unexpected token '﻿', \"﻿{\"a\":1}\" is not valid JSON"
+    }
+  ]
+}
