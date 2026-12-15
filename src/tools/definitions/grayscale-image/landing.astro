@@ -1,0 +1,405 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+const sections = [
+  { id: 'grayscale-steps', label: 'Convert to grayscale' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'how-grayscale-works', label: 'How the filter works' },
+  { id: 'limits-and-output', label: 'Limits and output' },
+];
+
+// Worked-example pixels measured by .scratch/grayscale-image-probe/probe.mjs. The processor in
+// src/tools/suite/images-workbench-suite.ts (slug 'grayscale-image') contains no weights and no
+// per-pixel loop: it sets ctx.filter = 'grayscale(100%)' and draws the decoded bitmap once onto a
+// same-size canvas. At 100% the CSS grayscale() matrix reduces to one weighted sum,
+//   gray = round(0.2126*R + 0.7152*G + 0.0722*B),
+// which the probe checked three ways on this fixture (sharp raw input -> Node candidate sums ->
+// headless Chromium canvas replay incl. a toBlob PNG round-trip). All three agree exactly for
+// these opaque blocks. Fixture: tests/fixtures/examples/grayscale-image/swatches.png
+// (480 x 60 px, eight opaque 60 px blocks). It is a test fixture only, not served from this page.
+const blocks = [
+  { name: 'Black', input: 'rgb(0, 0, 0)', inputHex: '#000000', sum: '0', output: 'rgb(0, 0, 0)', outputHex: '#000000' },
+  { name: 'Red', input: 'rgb(255, 0, 0)', inputHex: '#ff0000', sum: '54.213', output: 'rgb(54, 54, 54)', outputHex: '#363636' },
+  { name: 'Green', input: 'rgb(0, 255, 0)', inputHex: '#00ff00', sum: '182.376', output: 'rgb(182, 182, 182)', outputHex: '#b6b6b6' },
+  { name: 'Blue', input: 'rgb(0, 0, 255)', inputHex: '#0000ff', sum: '18.411', output: 'rgb(18, 18, 18)', outputHex: '#121212' },
+  { name: 'Gray', input: 'rgb(128, 128, 128)', inputHex: '#808080', sum: '128', output: 'rgb(128, 128, 128)', outputHex: '#808080' },
+  { name: 'Rust', input: 'rgb(200, 120, 60)', inputHex: '#c8783c', sum: '132.676', output: 'rgb(133, 133, 133)', outputHex: '#858585' },
+  { name: 'Orange', input: 'rgb(255, 128, 0)', inputHex: '#ff8000', sum: '145.759', output: 'rgb(146, 146, 146)', outputHex: '#929292' },
+  { name: 'White', input: 'rgb(255, 255, 255)', inputHex: '#ffffff', sum: '255', output: 'rgb(255, 255, 255)', outputHex: '#ffffff' },
+] as const;
+---
+
+<ToolLandingGuide {marketing} {sections} singleColumn>
+
+  <section class="gs-section" aria-labelledby="grayscale-steps">
+    <h2 id="grayscale-steps" tabindex="-1">One picture in, one gray picture out — no strength dial</h2>
+    <p>
+      Each run draws your picture once onto a canvas of the same width and height with a single
+      canvas filter applied, <code>grayscale(100%)</code>, and writes that canvas out as a PNG.
+      There is no partial-strength setting and no second adjustment: <code>100%</code> is fixed, so
+      every hue is collapsed to the one gray value its weighted sum produces, at every pixel alike.
+    </p>
+    <ol class="gs-steps">
+      <li>
+        <h3>Choose image</h3>
+        <p>
+          Select <strong>Choose image</strong> or drag one image file into the area above. The file field
+          accepts <code>image/*</code> and is the only field this tool registers. One image is converted
+          per run — the processor reads the first file it is given, at its original width and height.
+        </p>
+      </li>
+      <li>
+        <h3>Convert Grayscale</h3>
+        <p>
+          Select <strong>Convert Grayscale</strong>. There is no slider, number or colour choice to set
+          first: the code assigns <code>ctx.filter = 'grayscale(100%)'</code> and draws the bitmap at
+          (0, 0). Because the amount is hard-coded at full strength, a re-run of the same file is the
+          same conversion again.
+        </p>
+      </li>
+      <li>
+        <h3>Download the PNG</h3>
+        <p>
+          Download the PNG named from your file plus <code>-grayscale-image</code>, such as
+          <code>swatches-grayscale-image.png</code>. The result line reads &ldquo;Applied grayscale
+          filter.&rdquo; whatever the picture&rsquo;s size.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="gs-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: pure red, green and blue do not land together</h2>
+    <p>
+      A 480 &times; 60 px picture made of eight opaque 60 px blocks — black, pure red, pure green,
+      pure blue, gray <code>rgb(128, 128, 128)</code>, rust <code>rgb(200, 120, 60)</code>, orange
+      <code>rgb(255, 128, 0)</code> and white — converted unchanged in size. Centre pixels of the
+      downloaded PNG (Chromium measurement, see the equivalence note below), with the weighted sum
+      before rounding:
+    </p>
+    <div class="gs-scroll" role="region" aria-labelledby="worked-example" tabindex="0">
+      <table>
+        <caption class="visually-hidden">
+          Input centre pixel, weighted sum and output centre pixel for the eight colour blocks
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Block</th>
+            <th scope="col">Input centre pixel</th>
+            <th scope="col">Weighted sum before rounding</th>
+            <th scope="col">Output centre pixel</th>
+          </tr>
+        </thead>
+        <tbody>
+          {blocks.map(({ name, input, inputHex, sum, output, outputHex }) => (
+            <tr>
+              <th scope="row">{name}</th>
+              <td><span class="gs-swatch" style={`background:${inputHex}`} aria-hidden="true"></span>{input}</td>
+              <td>{sum}</td>
+              <td><span class="gs-swatch" style={`background:${outputHex}`} aria-hidden="true"></span>{output}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Read the three pure blocks across the middle: saturated red falls to <strong>54</strong>,
+      saturated green stays bright at <strong>182</strong>, and saturated blue drops to
+      <strong>18</strong>. That spread is the fingerprint of this filter. A plain average
+      <code>(R + G + B) / 3</code> would put all three at <code>85</code>; lightness
+      <code>(max + min) / 2</code> would put all three at <code>128</code>; the older Rec. 601 weights
+      would give <code>76 / 150 / 29</code>. None of those is what comes out — <code>54 / 182 / 18</code>
+      is the CSS <code>grayscale()</code> matrix at full strength. Black, the mid gray and white pass
+      through unchanged, because the three weights add to exactly 1.
+    </p>
+    <p>
+      <strong>Equivalence, stated plainly:</strong> this tool&rsquo;s code contains no weights at all —
+      it only sets the filter string above and draws once, so every number in the table comes from the
+      engine&rsquo;s implementation of <code>grayscale()</code>. The probe reproduced all eight Chromium
+      centre pixels exactly with the candidate sum
+      <code>round(0.2126R + 0.7152G + 0.0722B)</code> applied to the sharp-decoded input, including the
+      PNG round-trip, so that formula is exact for opaque pixels in that measurement. An engine whose
+      canvas filter behaves differently is not bound by this code: in the Playwright WebKit build used
+      for the tests the same draw came out unfiltered, colours unchanged. Black, white and any existing
+      gray are fixed points under either behaviour, since their weights sum to 1.
+    </p>
+  </section>
+
+  <section class="gs-section" aria-labelledby="how-grayscale-works">
+    <h2 id="how-grayscale-works" tabindex="-1">How the conversion is computed, pixel by pixel</h2>
+    <dl class="gs-rows">
+      <div>
+        <dt>The whole mechanism, as coded</dt>
+        <dd>
+          The processor creates a canvas at the decoded picture&rsquo;s width and height, sets
+          <code>{'ctx.filter = \'grayscale(100%)\''}</code>, draws the bitmap once at (0, 0), and encodes
+          the canvas as PNG. There is no per-pixel loop, no weight array and no strength variable in
+          this tool&rsquo;s code — pass structure and rounding are entirely inside the engine doing the
+          drawing.
+        </dd>
+      </div>
+      <div>
+        <dt>One weighted sum per pixel</dt>
+        <dd>
+          At 100% the CSS <code>grayscale()</code> definition collapses to
+          <code>round(0.2126R + 0.7152G + 0.0722B)</code> on the ordinary 0–255 channel values, the
+          same arithmetic the probe verified. Green counts most and blue least — roughly three reds or
+          ten blues to one green — so a bright blue object can go almost black while a green one stays
+          light, even at the same channel value of 255.
+        </dd>
+      </div>
+      <div>
+        <dt>Different colours, same gray</dt>
+        <dd>
+          That single number is all the filter keeps from the input colour, so any two colours whose
+          weighted sums round to the same integer become the identical output pixel, and hue and
+          saturation information is gone from the PNG. A gray pixel is its own output (the weights sum
+          to 1), so black, gray 128 and white in the table pass through unchanged, and a second run
+          over the gray result would leave those pixels where they are.
+        </dd>
+      </div>
+      <div>
+        <dt>Width, height and alpha</dt>
+        <dd>
+          The output PNG is the same width and height as the decoded picture — no resizing, cropping or
+          padding — and this code writes no alpha handling of its own because there is no pixel loop.
+          For the opaque worked example the alpha byte stayed <code>255</code> at every centre. Semi-
+          transparent pixels go through the engine&rsquo;s drawing as well; the closed detail below
+          records what was actually measured there.
+        </dd>
+      </div>
+    </dl>
+    <details class="gs-technical">
+      <summary>Hand arithmetic, an unused radius variable, and semi-transparent pixels <Icon name="chevron" size={20} /></summary>
+      <div>
+        <p>
+          Rust worked through by hand: <code>0.2126 &times; 200 + 0.7152 &times; 120 + 0.0722 &times; 60
+          = 42.52 + 85.824 + 4.332 = 132.676</code>, which rounds to <code>133</code> — rounding to the
+          nearest integer, not truncation (truncation would leave <code>132</code>). Orange:
+          <code>0.2126 &times; 255 + 0.7152 &times; 128 = 54.213 + 91.546 = 145.759</code>, rounding to
+          <code>146</code>. No block in the table lands near a .5 boundary, so the table itself cannot
+          distinguish tie-breaking rules.
+        </p>
+        <p>
+          The branch this slug shares with three sibling filters first computes a clamped radius,
+          <code>Math.max(1, Math.min(40, Math.round(num('radius', 8))))</code>, but the grayscale string
+          never uses it — only the blur sibling interpolates it into its filter. This tool registers no
+          radius field, so nothing a user can set reaches that variable.
+        </p>
+        <p>
+          Semi-transparent probe (Chromium, same canvas steps): pure red at alpha 128 came out
+          <code>rgb(54, 54, 54)</code> with alpha still <code>128</code>, matching its opaque value;
+          pure green at alpha 128 came out <code>183</code> where opaque green is <code>182</code>; and
+          rust at alpha 64 came out <code>131</code> where opaque rust is <code>133</code>. The alpha
+          bytes were preserved in each case, but the gray can move by a unit or two at low alpha, so
+          the exact table above is claimed for opaque pixels only.
+        </p>
+      </div>
+    </details>
+  </section>
+
+  <section class="gs-section" aria-labelledby="limits-and-output">
+    <h2 id="limits-and-output" tabindex="-1">Limits and output</h2>
+    <p class="gs-lede">
+      The picture is capped at 40 megapixels, the download is always a same-size PNG, and the stop
+      messages below are the processor&rsquo;s own words.
+    </p>
+    <details class="gs-technical">
+      <summary>Limits, output naming and stop messages <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="gs-rows gs-rows-failures">
+          <div>
+            <dt>Pixel cap</dt>
+            <dd>
+              Width &times; height may not pass 40,000,000 pixels (40 megapixels): a 6,324 &times; 6,324 px
+              picture (39,992,976 px) is under it, while 6,325 &times; 6,325 px (40,005,625 px) is refused
+              with &ldquo;Image dimensions exceed the 40-megapixel browser canvas limit.&rdquo; rather
+              than shrunk. This processor sets no byte-size or per-side limit of its own in code.
+            </dd>
+          </div>
+          <div>
+            <dt>Output</dt>
+            <dd>
+              One PNG at the same width and height as the decoded picture, named
+              <code>your-file-grayscale-image.png</code>, for example
+              <code>swatches-grayscale-image.png</code> for the worked example. The result line reads
+              &ldquo;Applied grayscale filter.&rdquo; for any size. A re-run of the same source suggests
+              the same name again — the name carries no amount value, because the amount is fixed.
+            </dd>
+          </div>
+          <div>
+            <dt>Decoding</dt>
+            <dd>
+              The picture is decoded as a single bitmap from the first file supplied, and the canvas is
+              sized from that bitmap. The code passes no options object to the bitmap decoder, so no
+              explicit orientation or resize option is applied by this processor.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Choose an image file first.&rdquo;</dt>
+            <dd>The processor&rsquo;s guard for a run with no file supplied. Choose an image, then select Convert Grayscale again.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Canvas 2D context is unavailable.&rdquo;</dt>
+            <dd>The browser could not provide a canvas drawing context for the decoded picture.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Could not encode image.&rdquo;</dt>
+            <dd>The filtered canvas could not be written out as a PNG.</dd>
+          </div>
+          <div>
+            <dt>A file that cannot be decoded</dt>
+            <dd>
+              The bytes are not a readable image — commonly a damaged download, or a file renamed to an
+              image extension whose contents are something else. Re-export it as an image and check the
+              contents, not just the extension.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .gs-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .gs-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .gs-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .gs-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .gs-section p { margin: 0; overflow-wrap: break-word; }
+  .gs-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .gs-lede { max-inline-size: 72ch; }
+
+  /* --- steps --- */
+  .gs-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: gs-step;
+  }
+  .gs-steps li {
+    counter-increment: gs-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .gs-steps li::before {
+    content: counter(gs-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .gs-steps p { margin: 0; }
+
+  /* --- worked-example table --- */
+  .gs-scroll { overflow-x: auto; min-inline-size: 0; }
+  .gs-scroll:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
+  .gs-section table { inline-size: 100%; min-inline-size: 30rem; border-collapse: collapse; }
+  .gs-section :is(td, th) {
+    text-align: start;
+    vertical-align: top;
+    padding: 12px 16px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    line-height: 1.55;
+    font-variant-numeric: tabular-nums;
+  }
+  .gs-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
+  .gs-section thead { background: var(--hover-gray, #f1f3fd); }
+  .gs-swatch {
+    display: inline-block;
+    inline-size: 14px;
+    block-size: 14px;
+    margin-inline-end: 8px;
+    border: 1px solid var(--line-strong, #d0d0d0);
+    border-radius: 0;
+    vertical-align: -2px;
+  }
+
+  /* --- labelled rows --- */
+  .gs-rows { display: grid; margin: 0; }
+  .gs-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .gs-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .gs-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .gs-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .gs-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
+
+  /* --- technical details --- */
+  .gs-technical { border-block: 1px solid var(--line, #e6e6e6); }
+  .gs-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+  .gs-technical summary::-webkit-details-marker { display: none; }
+  .gs-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .gs-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .gs-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .gs-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .gs-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .gs-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (min-width: 768px) {
+    .gs-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .gs-section * { transition: none; }
+  }
+</style>

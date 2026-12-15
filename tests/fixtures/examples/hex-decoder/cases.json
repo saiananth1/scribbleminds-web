@@ -1,0 +1,191 @@
+{
+  "decode": [
+    {
+      "name": "empty",
+      "input": "",
+      "expected": ""
+    },
+    {
+      "name": "spaces only",
+      "input": "   ",
+      "expected": ""
+    },
+    {
+      "name": "non-hex letters only",
+      "input": "ZZZZ",
+      "expected": ""
+    },
+    {
+      "name": "punctuation only",
+      "input": "!!!",
+      "expected": ""
+    },
+    {
+      "name": "bare 0x",
+      "input": "0x",
+      "expected": ""
+    },
+    {
+      "name": "Hello contiguous lowercase",
+      "input": "48656c6c6f",
+      "expected": "Hello"
+    },
+    {
+      "name": "Hello space-separated",
+      "input": "48 65 6c 6c 6f",
+      "expected": "Hello"
+    },
+    {
+      "name": "Hello uppercase",
+      "input": "48656C6C6F",
+      "expected": "Hello"
+    },
+    {
+      "name": "Hello 0x-prefixed continuous",
+      "input": "0x48656c6c6f",
+      "expected": "Hello"
+    },
+    {
+      "name": "Hello 0X-prefixed continuous",
+      "input": "0X48656c6C6F",
+      "expected": "Hello"
+    },
+    {
+      "name": "Hello 0x per byte spaced",
+      "input": "0x48 0x65 0x6c 0x6c 0x6f",
+      "expected": "Hello"
+    },
+    {
+      "name": "Hello commas colons dashes newline",
+      "input": "48,65:6c-6c\n6f",
+      "expected": "Hello"
+    },
+    {
+      "name": "Hello tabs and newlines between pairs",
+      "input": "48\t65\n6c 6c\t6f",
+      "expected": "Hello"
+    },
+    {
+      "name": "Hello invalid G stripped",
+      "input": "48GG65GG6cGG6cGG6f",
+      "expected": "Hello"
+    },
+    {
+      "name": "He 0x per byte",
+      "input": "0x48 0x65",
+      "expected": "He"
+    },
+    {
+      "name": "AB internal 0x between bytes",
+      "input": "410x42",
+      "expected": "AB"
+    },
+    {
+      "name": "Scribbleminds spaced",
+      "input": "53 63 72 69 62 62 6c 65 6d 69 6e 64 73",
+      "expected": "Scribbleminds"
+    },
+    {
+      "name": "cafe with e-acute UTF-8",
+      "input": "636166c3a9",
+      "expected": "café"
+    },
+    {
+      "name": "euro sign UTF-8",
+      "input": "e282ac",
+      "expected": "€"
+    },
+    {
+      "name": "CJK UTF-8",
+      "input": "e4b8ade69687",
+      "expected": "中文"
+    },
+    {
+      "name": "grinning face 4-byte UTF-8",
+      "input": "f09f9880",
+      "expected": "😀"
+    },
+    {
+      "name": "A space B via 20 byte",
+      "input": "412042",
+      "expected": "A B"
+    },
+    {
+      "name": "a newline b via 0a byte",
+      "input": "610a62",
+      "expected": "a\nb"
+    },
+    {
+      "name": "tab then A via 09 byte",
+      "input": "0941",
+      "expected": "\tA"
+    },
+    {
+      "name": "NUL then A via 00 byte",
+      "input": "0041",
+      "expected": "\u0000A"
+    },
+    {
+      "name": "single ff lossy",
+      "input": "ff",
+      "expected": "�"
+    },
+    {
+      "name": "ff then A lossy",
+      "input": "ff41",
+      "expected": "�A"
+    },
+    {
+      "name": "truncated c3 lead lossy",
+      "input": "c3",
+      "expected": "�"
+    },
+    {
+      "name": "c3 28 invalid continuation lossy",
+      "input": "c328",
+      "expected": "�("
+    },
+    {
+      "name": "e9 Latin-1 e-acute attempt lossy",
+      "input": "e9",
+      "expected": "�"
+    },
+    {
+      "name": "deadbeef word bytes lossy",
+      "input": "deadbeef",
+      "expected": "ޭ��"
+    }
+  ],
+  "refusals": [
+    {
+      "name": "odd Hello missing digit",
+      "input": "48656c6c6",
+      "error": "Hex string must have an even number of hex digits."
+    },
+    {
+      "name": "single digit",
+      "input": "4",
+      "error": "Hex string must have an even number of hex digits."
+    },
+    {
+      "name": "spaced odd tail",
+      "input": "48 65 6",
+      "error": "Hex string must have an even number of hex digits."
+    },
+    {
+      "name": "0x then single digit",
+      "input": "0x4",
+      "error": "Hex string must have an even number of hex digits."
+    },
+    {
+      "name": "plain word hello leaves one hex digit e",
+      "input": "hello",
+      "error": "Hex string must have an even number of hex digits."
+    },
+    {
+      "name": "three digits",
+      "input": "4A6",
+      "error": "Hex string must have an even number of hex digits."
+    }
+  ]
+}
