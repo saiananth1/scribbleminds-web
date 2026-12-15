@@ -1,0 +1,309 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const speedHref = localizedPath('/media-tools/audio-speed/', locale);
+const sections = [
+  { id: 'pitch-steps', label: 'Shift the pitch' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'detune-and-duration', label: 'Detune and duration' },
+  { id: 'file-requirements', label: 'File requirements' },
+  { id: 'if-it-fails', label: 'If the run stops' },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="ap-section" aria-labelledby="pitch-steps">
+    <h2 id="pitch-steps" tabindex="-1">Shift one file by a set number of semitones</h2>
+    <ol class="ap-steps">
+      <li>
+        <h3>Choose file</h3>
+        <p>
+          Under <strong>Choose file</strong>, select one audio file, or drop it into the same area.
+          The picker lists <code>.mp3</code>, <code>.wav</code>, <code>.ogg</code>, <code>.m4a</code>,
+          <code>.flac</code> and <code>.webm</code> files. The file line then shows the chosen name and size.
+        </p>
+      </li>
+      <li>
+        <h3>Set Semitones, then select Audio Pitch</h3>
+        <p>
+          <strong>Semitones</strong> starts at 2. Positive values raise pitch, negative values lower it,
+          and the value is clamped to −24…+24 before use. Select <strong>Audio Pitch</strong>: the output
+          line reports the clamped shift, such as “Pitch shifted +2 semitone(s) (200 cents), duration unchanged.”
+          Download <code>&lt;name&gt;-pitch.wav</code> — the chosen file’s name without its final extension,
+          plus <code>-pitch.wav</code>. Read the end of the file before using it: how far the source gets
+          through the fixed-length render depends on the direction of the shift (see <a href="#detune-and-duration">Detune and duration</a>).
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="ap-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: 440 Hz tone at +2 semitones becomes 493.88 Hz</h2>
+    <p>
+      The probe clip is a mono 440 Hz tone at half full scale, 4.00 s at 22,050 Hz (88,200 frames).
+      The default shift of +2 semitones is +200 cents, a frequency factor of 2^(200/1200) =
+      2^(2/12) ≈ 1.12246, so every frequency is scaled by that factor: 440 × 1.12246 ≈ 493.88 Hz.
+      In the probe mirror, an upward-zero-crossing count over the 1.50–2.50 s window estimates 494 Hz.
+    </p>
+    <div class="ap-strip" aria-hidden="true">
+      <span class="ap-seg ap-seg-sound">493.88 Hz · 0–3.56 s</span>
+      <span class="ap-seg ap-seg-silent">Silence · 0.44 s</span>
+    </div>
+    <dl class="ap-rows">
+      <div>
+        <dt>Why the last 0.44 s is silent</dt>
+        <dd>
+          The render is allocated at the input length — 88,200 frames, still 4.00 s — but the single
+          source is consumed at 1.12246× speed to get the higher pitch, so it reaches its end at
+          4.00 / 1.12246 ≈ 3.56 s and no source plays after that. The mirror peaks at 0.4999 in the
+          middle window (the probe level, while the source is sounding) and 0 in the 3.80–4.00 s tail.
+        </dd>
+      </div>
+      <div>
+        <dt>The downward direction</dt>
+        <dd>
+          At −12 semitones the same clip would sound at 220 Hz (440 × 2^(−12/12)). The source is
+          then consumed at half speed, so only its first 2.00 s fits inside the 4.00 s render; the rest
+          of the source never appears, and the render is still sounding when the window ends.
+        </dd>
+      </div>
+      <div>
+        <dt>File written</dt>
+        <dd>
+          <code>tone-4s-pitch.wav</code>, 16-bit PCM WAV. At the probe rate of 22,050 Hz mono, the frame
+          count is unchanged — 88,200 frames, 176,444 bytes including the 44-byte header — because the
+          render length is the decoded input length, whatever the shift.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="ap-section" aria-labelledby="detune-and-duration">
+    <h2 id="detune-and-duration" tabindex="-1">Detune only: pitch and source progress move together</h2>
+    <ul class="ap-points">
+      <li>
+        <strong>No time-stretch stage.</strong> The processor decodes the file, starts one buffer source
+        in an offline render with <code>detune</code> set to the shift in cents, and writes that render
+        out. There is no phase-vocoder, WSOLA or overlap-add stage in this branch, and the source is not
+        looped. Detune compounds with the (here untampered) playback rate to set how fast the buffer is
+        consumed, so getting a higher pitch means passing through the source faster — the same
+        tape-style coupling as a speed change, not a pitch-only transpose with timing held.
+      </li>
+      <li>
+        <strong>The file length is fixed, the content through it is not.</strong> The offline render is
+        allocated at exactly the decoded input length in frames, channels and sample rate. A positive
+        shift therefore ends the source early and leaves silence for the rest of the file (0.44 s of a
+        4.00 s clip at +2; half the file at +12). A negative shift is cut off at the render end, so the
+        tail of the source is missing (only the first 2.00 s of source at −12 on a 4.00 s clip). “Duration
+        unchanged” in the output line describes the allocated render length, not how much of the source
+        survives inside it. Short samples used as one-shots are affected least; check both ends of a
+        full-length track.
+      </li>
+      <li>
+        <strong>Large shifts move the whole spectrum.</strong> Every frequency scales by 2^(semitones/12),
+        formants included: a voice raised a long way goes thin and chipmunk-like, and lowered a long way
+        goes deep and heavy. That is the expected sound of this method at ±12 to ±24 semitones, where the
+        factor is 2 or 4 up (880 Hz, 1,760 Hz from a 440 Hz tone) or ½ or ¼ down (220 Hz, 110 Hz). If you
+        want pitch and speed to move together <em>and</em> the file length to follow the speed,
+        <a href={speedHref}>Audio Speed</a> sets its render length from the speed factor instead.
+      </li>
+    </ul>
+  </section>
+
+  <section class="ap-section" aria-labelledby="file-requirements">
+    <h2 id="file-requirements" tabindex="-1">File requirements</h2>
+    <p>One audio file is pitch-shifted. Semitones are clamped to the range −24…+24.</p>
+    <details class="ap-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="ap-rows">
+          <div>
+            <dt>Semitones value</dt>
+            <dd>Starts at 2. The entered value is used as a number (decimals are not rounded), clamped to −24…+24, then multiplied by 100 to give the detune in cents (−2,400…+2,400). The output line reports the clamped semitones and cents.</dd>
+          </div>
+          <div>
+            <dt>Each file</dt>
+            <dd>A chosen file over 50 MB stops the run with “Choose an audio/media file up to 50 MB.” The picker’s extension list does not guarantee decoding: a file still has to decode in this browser, or the run stops with “Could not decode audio in this browser.” Only the first chosen file is used.</dd>
+          </div>
+          <div>
+            <dt>Output ceiling</dt>
+            <dd>The rendered PCM data — frames × channels × 2 bytes, plus the 44-byte header — must stay within 100 MB. Past that, the run stops with “Output WAV exceeds the 100 MB browser memory ceiling.” Because the render keeps the input frame count, a long or many-channel clip can pass this once decoded even when the compressed file is under 50 MB; shorten the clip or use fewer channels.</dd>
+          </div>
+          <div>
+            <dt>Output format</dt>
+            <dd>16-bit PCM WAV named <code>&lt;name&gt;-pitch.wav</code>. The render keeps the decoded buffer’s frame count, channel count and sample rate, so duration and channel count carry over. Decoding presents audio at the decoding context’s sample rate, which can differ from the file’s nominal rate while the duration stays the same. The WAV writer writes only the RIFF header and PCM data, so titles and artwork from the source file are not carried into the download.</dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+
+  <section class="ap-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If the run stops, read the message literally</h2>
+    <dl class="ap-rows ap-rows-failures">
+      <div>
+        <dt>“Choose an audio file first.”</dt>
+        <dd>No file was chosen. Choose one audio file, set Semitones, then select <strong>Audio Pitch</strong> again.</dd>
+      </div>
+      <div>
+        <dt>“Choose an audio/media file up to 50 MB.”</dt>
+        <dd>The chosen file is over the 50 MB per-file limit. Shorten or re-export that file, then choose it again.</dd>
+      </div>
+      <div>
+        <dt>“Could not decode audio in this browser.”</dt>
+        <dd>The chosen file could not be decoded — it may be damaged, or a format this browser’s decoder cannot read, whatever its extension. Replace or re-export that file and choose it again.</dd>
+      </div>
+      <div>
+        <dt>“Output WAV exceeds the 100 MB browser memory ceiling.”</dt>
+        <dd>The decoded audio, written out as 16-bit PCM at the same frame count, passes the 100 MB output limit above. Shorten the clip (or use fewer channels) so the data size fits, then run again.</dd>
+      </div>
+    </dl>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .ap-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .ap-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ap-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ap-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .ap-section p { margin: 0; max-inline-size: 76ch; }
+  .ap-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .ap-section a:hover, .ap-section a:focus-visible { text-decoration-thickness: 2px; }
+  .ap-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- steps --- */
+  .ap-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: ap-step;
+  }
+  .ap-steps li {
+    counter-increment: ap-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .ap-steps li::before {
+    content: counter(ap-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .ap-steps p { margin: 0; }
+
+  /* --- worked example strip --- */
+  .ap-strip {
+    display: flex;
+    max-inline-size: 36rem;
+    border: 1px solid var(--line-strong, #d4d4d4);
+    border-radius: 0;
+    overflow: hidden;
+  }
+  .ap-seg {
+    display: grid;
+    place-items: center;
+    min-block-size: 44px;
+    padding: 8px;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .ap-seg-sound { flex: 356 1 0; background: #2251ff; color: #fff; }
+  .ap-seg-silent { flex: 44 1 0; background: #b45309; color: #fff; }
+
+  /* --- points --- */
+  .ap-points { display: grid; gap: 12px; margin: 0; padding-inline-start: 20px; max-inline-size: 76ch; }
+  .ap-points li::marker { color: var(--primary, #2251ff); }
+
+  /* --- labelled rows --- */
+  .ap-rows { display: grid; margin: 0; }
+  .ap-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ap-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ap-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ap-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .ap-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  /* --- technical details --- */
+  .ap-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ap-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    cursor: pointer;
+  }
+  .ap-technical summary::-webkit-details-marker { display: none; }
+  .ap-technical summary:hover, .ap-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .ap-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .ap-technical[open] :global(svg) { transform: rotate(90deg); }
+  .ap-technical > div { padding-block-end: 8px; }
+
+  @media (min-width: 640px) {
+    .ap-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .ap-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (min-width: 768px) {
+    .ap-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ap-section * { transition: none; }
+  }
+</style>
