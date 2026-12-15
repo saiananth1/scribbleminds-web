@@ -1,0 +1,334 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'inspect-color', label: 'Inspect a color' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-contrast-is-calculated', label: 'How contrast is calculated' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Outputs verified against the slug === 'color-converter' branch of
+// src/tools/suite/dev-suite.ts (parseHexRgb, rgbToHsl and
+// relativeLuminance) in .scratch/color-converter-probe/probe-dev.mjs.
+const examples = [
+  {
+    title: '#2251ff brand blue — the starting value',
+    meta: '#2251FF · rgb(34, 81, 255) · HEX #2251FF · RGB rgb(34, 81, 255) · HSL hsl(227, 100%, 57%) · Contrast vs #FFFFFF 5.69:1 (WCAG AA Pass) · Contrast vs #000000 3.69:1 (Fail AA)',
+  },
+  {
+    title: '#000000 black',
+    meta: '#000000 · rgb(0, 0, 0) · HEX #000000 · RGB rgb(0, 0, 0) · HSL hsl(0, 0%, 0%) · Contrast vs #FFFFFF 21.00:1 (WCAG AA Pass) · Contrast vs #000000 1.00:1 (Fail AA)',
+  },
+  {
+    title: '#ffffff white',
+    meta: '#FFFFFF · rgb(255, 255, 255) · HEX #FFFFFF · RGB rgb(255, 255, 255) · HSL hsl(0, 0%, 100%) · Contrast vs #FFFFFF 1.00:1 (Fail AA) · Contrast vs #000000 21.00:1 (WCAG AA Pass)',
+  },
+  {
+    title: '#777777 gray — below the coded 4.5 cut-off on white',
+    meta: '#777777 · rgb(119, 119, 119) · HEX #777777 · RGB rgb(119, 119, 119) · HSL hsl(0, 0%, 47%) · Contrast vs #FFFFFF 4.48:1 (Fail AA) · Contrast vs #000000 4.69:1 (WCAG AA Pass)',
+  },
+  {
+    title: '#767676 gray — one step darker, above the cut-off on white',
+    meta: '#767676 · rgb(118, 118, 118) · HEX #767676 · RGB rgb(118, 118, 118) · HSL hsl(0, 0%, 46%) · Contrast vs #FFFFFF 4.54:1 (WCAG AA Pass) · Contrast vs #000000 4.62:1 (WCAG AA Pass)',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="cv-section" aria-labelledby="inspect-color">
+    <h2 id="inspect-color" tabindex="-1">Enter one color, then select Inspect Color</h2>
+    <ol class="cv-steps">
+      <li>
+        <span>
+          <strong>Set HEX or rgb() color.</strong> Type a color into the text field. It starts
+          at #2251ff. There is no separate foreground picker and background picker, and no second
+          color field: every ratio is worked out from this one color.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Inspect Color.</strong> The conversion runs with the value in the
+          field and shows a swatch above the Format/Value table.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Read the two contrast rows.</strong> The table lists HEX, RGB and HSL, then
+          “Contrast vs #FFFFFF” and “Contrast vs #000000”. Each contrast row shows a ratio to
+          two decimal places followed by a label in brackets, such as
+          “5.69:1 (WCAG AA Pass)” or “3.69:1 (Fail AA)”. Those labels are the tool’s own
+          comparison of the computed ratio against 4.5, described below — they are arithmetic
+          labels for these two fixed pairings, not a verdict on any page.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="cv-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>Set HEX or rgb() color as shown:</p>
+    <ul class="cv-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p class="cv-meta">{example.meta}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      Black reaches 21.00:1 against white and 1.00:1 against black, because the second pairing
+      compares black with itself. White is the mirror image: 1.00:1 against white and 21.00:1
+      against black. The two grays sit either side of the coded cut-off on white — #777777
+      displays 4.48:1 (Fail AA) against white but 4.69:1 (WCAG AA Pass) against black, while
+      #767676 displays above 4.5 against both backgrounds.
+    </p>
+  </section>
+
+  <section class="cv-section" aria-labelledby="how-contrast-is-calculated">
+    <h2 id="how-contrast-is-calculated" tabindex="-1">Each channel is scaled, weighted, then divided</h2>
+    <p>
+      The entered color is first read as three decimal channels from 0 to 255. For the contrast
+      rows the code turns those channels into a single luminance number:
+    </p>
+    <ul class="cv-units">
+      <li><strong>Scale</strong> — each channel is divided by 255, giving a value between 0 and 1</li>
+      <li><strong>Linearise</strong> — a scaled value at or below 0.03928 is divided by 12.92; a larger value becomes ((value + 0.055) ÷ 1.055) raised to the power 2.4</li>
+      <li><strong>Weight</strong> — luminance is 0.2126 × red + 0.7152 × green + 0.0722 × blue, using the linearised channels</li>
+      <li><strong>Against white</strong> — 1.05 ÷ (luminance + 0.05)</li>
+      <li><strong>Against black</strong> — (luminance + 0.05) ÷ 0.05</li>
+      <li><strong>Label</strong> — the unrounded ratio is compared with 4.5: at or above 4.5 the row reads “WCAG AA Pass”, below 4.5 it reads “Fail AA”</li>
+    </ul>
+    <p>
+      The white and black rows write those fixed pairings directly as the constants 1.05 and 0.05,
+      rather than computing each background color’s luminance again. The same single 4.5 comparison
+      is applied to both rows: the output contains no AAA label and no separate large-text row.
+      Ratios are displayed rounded to two decimal places, but the label comparison uses the
+      unrounded ratio, as the technical details below show.
+    </p>
+  </section>
+
+  <section class="cv-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and rounding</h2>
+    <dl class="cv-rows">
+      <div>
+        <dt>One color, two fixed backgrounds</dt>
+        <dd>
+          There is one text field, starting at #2251ff. Contrast is only ever calculated against
+          #FFFFFF and against #000000. The tool does not accept a foreground/background pair of
+          your choosing, so a ratio between two other colors cannot be read from it.
+        </dd>
+      </div>
+      <div>
+        <dt>One coded cut-off</dt>
+        <dd>
+          Both contrast rows use the same comparison: an unrounded ratio of 4.5 or more is
+          labelled “WCAG AA Pass”, and below 4.5 it is labelled “Fail AA”. No other threshold
+          and no text-size distinction is applied in the output.
+        </dd>
+      </div>
+      <div>
+        <dt>Outputs</dt>
+        <dd>
+          A result line such as “#2251FF · rgb(34, 81, 255)”, a swatch, and the Format/Value
+          table with HEX, RGB, HSL and the two contrast rows. Nothing else is shown, and no
+          pair of colors is checked beyond the two fixed backgrounds.
+        </dd>
+      </div>
+    </dl>
+    <details class="cv-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="cv-rows">
+          <div>
+            <dt>Accepted HEX forms</dt>
+            <dd>
+              A 6-digit HEX value with or without #, such as #2251ff, #2251FF or 2251ff, and a
+              3-digit value such as #f00, whose digits are doubled to #ff0000. HEX output is
+              uppercase, such as #FF0000.
+            </dd>
+          </div>
+          <div>
+            <dt>Accepted rgb() forms</dt>
+            <dd>
+              rgb(r, g, b) with integer channels is read directly, so rgb(34, 81, 255) gives
+              the same rows as #2251ff. Channel numbers above 255 are clamped to 255 —
+              rgb(300, 999, 255) becomes rgb(255, 255, 255). An rgba() value is matched only
+              up to its third channel, so rgba(255, 0, 0, 0.5) is read as rgb(255, 0, 0) and
+              the alpha is ignored.
+            </dd>
+          </div>
+          <div>
+            <dt>Refused values</dt>
+            <dd>
+              An hsl() value, a color name such as red, rgb() percentages, an incomplete
+              rgb(255, 0), and HEX values that are not 3 or 6 digits — including 4-digit #f008
+              and 8-digit #ff000080 — stop with “Enter a valid HEX (#2251ff) or rgb(r, g, b)
+              color.”
+            </dd>
+          </div>
+          <div>
+            <dt>Empty field</dt>
+            <dd>
+              An entirely empty field is replaced with #2251ff before parsing, so it converts
+              to the brand blue rows above. A field containing only spaces is not empty at that
+              step: it trims to nothing inside the parser and stops with the error message
+              above.
+            </dd>
+          </div>
+          <div>
+            <dt>Display rounding, label comparison</dt>
+            <dd>
+              HSL channels are rounded to whole numbers, and each contrast ratio is displayed
+              with two decimal places, so black shows 21.00:1 against white and 1.00:1 against
+              black. The “WCAG AA Pass” / “Fail AA” label is decided by the unrounded ratio
+              against 4.5, not by the displayed figure: #697B70 displays “4.50:1 (Fail AA)”
+              against #FFFFFF, because its unrounded ratio is below 4.5 even though the rounded
+              display reads 4.50:1.
+            </dd>
+          </div>
+          <div>
+            <dt>Linearisation cut-off as coded</dt>
+            <dd>
+              The scaling step divides by 12.92 when the scaled channel is at or below 0.03928,
+              otherwise it raises ((value + 0.055) ÷ 1.055) to the power 2.4. Those constants
+              are the ones in the code for this tool.
+            </dd>
+          </div>
+          <div>
+            <dt>Invalid color</dt>
+            <dd>“Enter a valid HEX (#2251ff) or rgb(r, g, b) color.”</dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .cv-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .cv-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .cv-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .cv-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .cv-section p { margin: 0; max-inline-size: 74ch; }
+  .cv-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .cv-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: cv-step;
+  }
+  .cv-steps li {
+    counter-increment: cv-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .cv-steps li::before {
+    content: counter(cv-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .cv-steps span { min-inline-size: 0; }
+
+  .cv-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .cv-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .cv-examples h3 { margin: 0; }
+  .cv-examples p { overflow-wrap: anywhere; }
+  .cv-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .cv-units { display: grid; gap: 6px; margin: 0; padding-inline-start: 1.25rem; }
+  .cv-units li { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+  .cv-rows { display: grid; margin: 0; }
+  .cv-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .cv-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .cv-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cv-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .cv-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .cv-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .cv-technical summary::-webkit-details-marker { display: none; }
+  .cv-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .cv-technical[open] :global(svg) { transform: rotate(90deg); }
+  .cv-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .cv-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .cv-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cv-section * { transition: none; }
+  }
+</style>

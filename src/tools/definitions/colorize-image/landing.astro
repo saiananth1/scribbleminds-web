@@ -1,0 +1,385 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+const sections = [
+  { id: 'colorize-steps', label: 'Colorize one image' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'tint-math', label: 'How the tint is computed' },
+  { id: 'limits-output', label: 'Limits and output' },
+  { id: 'if-it-fails', label: 'If it stops' },
+];
+
+const blocks = [
+  { name: 'Red', input: 'rgb(255, 0, 0)', inputHex: '#ff0000', output: 'rgb(0, 125, 25)', outputHex: '#007d19' },
+  { name: 'Green', input: 'rgb(0, 255, 0)', inputHex: '#00ff00', output: 'rgb(0, 246, 49)', outputHex: '#00f631' },
+  { name: 'Blue', input: 'rgb(0, 0, 255)', inputHex: '#0000ff', output: 'rgb(0, 46, 9)', outputHex: '#002e09' },
+  { name: 'Gray', input: 'rgb(128, 128, 128)', inputHex: '#808080', output: 'rgb(0, 209, 42)', outputHex: '#00d12a' },
+  { name: 'Black', input: 'rgb(0, 0, 0)', inputHex: '#000000', output: 'rgb(0, 0, 0)', outputHex: '#000000' },
+  { name: 'White', input: 'rgb(255, 255, 255)', inputHex: '#ffffff', output: 'rgb(255, 255, 255)', outputHex: '#ffffff' },
+] as const;
+---
+
+<ToolLandingGuide {marketing} {sections} singleColumn>
+
+  <section class="cz-section" aria-labelledby="colorize-steps">
+    <h2 id="colorize-steps" tabindex="-1">Fill one image with one colour</h2>
+    <p>
+      Each run draws your picture on a canvas, fills the whole canvas with the chosen <strong>Color</strong>
+      using the canvas <code>color</code> blend mode at <strong>Strength</strong> opacity, and downloads the
+      result as a PNG. That fill is the entire transform: the code has no region selection, no object
+      detection and no model behind it — every pixel is blended with the same single tint.
+    </p>
+    <ol class="cz-steps">
+      <li>
+        <h3>Choose file</h3>
+        <p>
+          Under <strong>Choose file(s)</strong>, select <strong>Choose file</strong> or drag one image into
+          the area above: PNG, JPG, JPEG, WebP, GIF, AVIF, BMP, SVG, TIFF, HEIC, ICO or TGA. One image per
+          run — the processor reads the first file it is given.
+        </p>
+      </li>
+      <li>
+        <h3>Set Color and Strength</h3>
+        <p>
+          <strong>Color</strong> starts at <code>#2251ff</code> (<code>rgb(34, 81, 255)</code>) and is a
+          colour-picker input. <strong>Strength</strong> starts at <code>45</code> and is a typed number, not
+          a slider; the code clamps it to 0–100 and uses it as a percentage opacity, so <code>0</code> leaves
+          pixels unchanged and <code>100</code> applies the tint blend in full. There is no second colour and
+          no mode selector in this tool.
+        </p>
+      </li>
+      <li>
+        <h3>Colorize Image, then download</h3>
+        <p>
+          Select <strong>Colorize Image</strong> and download the PNG named from your file plus
+          <code>-colorized</code>, such as <code>swatches-colorized.png</code>. The result line reads, for
+          example, &ldquo;swatches-colorized.png (360 &times; 60).&rdquo;
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="cz-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: six solid blocks at Strength 100</h2>
+    <p>
+      A 360 &times; 60 px picture made of six opaque 60 px blocks — red, green, blue, gray
+      <code>rgb(128, 128, 128)</code>, black and white — with <strong>Color</strong> set to
+      <code>#00ff33</code> (<code>rgb(0, 255, 51)</code>) and <strong>Strength</strong> set to
+      <code>100</code>, unchanged in size. Centre pixels of the downloaded PNG read exactly:
+    </p>
+    <div class="cz-scroll" role="region" aria-labelledby="worked-example" tabindex="0">
+      <table>
+        <caption class="visually-hidden">
+          Input and output centre-pixel values for the six colour blocks at Color #00ff33 and Strength 100
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Block</th>
+            <th scope="col">Input centre pixel</th>
+            <th scope="col">Output centre pixel</th>
+          </tr>
+        </thead>
+        <tbody>
+          {blocks.map(({ name, input, inputHex, output, outputHex }) => (
+            <tr>
+              <th scope="row">{name}</th>
+              <td><span class="cz-swatch" style={`background:${inputHex}`} aria-hidden="true"></span>{input}</td>
+              <td><span class="cz-swatch" style={`background:${outputHex}`} aria-hidden="true"></span>{output}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p>
+      The gray block becomes green — <code>rgb(0, 209, 42)</code> — because the blend takes hue and
+      saturation from the tint and luminosity from the input pixel, and gray still has a luminosity to
+      keep. Black and white do not move: pure black inputs blend to black and pure white to white at
+      Strength 100, and mixing any blend result back toward black or white at a lower Strength cannot
+      move them either. At the starting values (<code>#2251ff</code> at <code>45</code>) the blue
+      block&rsquo;s centre reads <code>rgb(0, 11, 194)</code> instead, with black and white still unchanged.
+    </p>
+  </section>
+
+  <section class="cz-section" aria-labelledby="tint-math">
+    <h2 id="tint-math" tabindex="-1">How the tint is computed, colour or gray input</h2>
+    <p>
+      For an opaque input pixel, the canvas <code>color</code> blend first computes a blended colour
+      <code>B = SetLum(tint, Lum(input))</code>, where the luminosity here is the blend mode&rsquo;s own
+      weighting, <code>Lum = 0.3R + 0.59G + 0.11B</code>, and <code>SetLum</code> shifts every tint channel
+      by <code>Lum(input) &minus; Lum(tint)</code> and then clips back into range while keeping that
+      luminosity. Strength then mixes that blend with the untouched input:
+      <code>output = (Strength/100) &times; B + (1 &minus; Strength/100) &times; input</code>.
+    </p>
+    <dl class="cz-rows">
+      <div>
+        <dt>Colour inputs</dt>
+        <dd>
+          At Strength 100 the input&rsquo;s own hue and saturation do not survive: the output hue and
+          saturation are the tint&rsquo;s, and only the input luminosity is carried over. Pure blue
+          (<code>rgb(0, 0, 255)</code>, luminosity 28.05) becomes <code>rgb(0, 46, 9)</code> under
+          <code>#00ff33</code> — the same tint, set to a luminosity of 28.05 instead of the gray
+          block&rsquo;s 128. Below 100, the alpha mix blends part of the original colour back in.
+        </dd>
+      </div>
+      <div>
+        <dt>Grayscale inputs</dt>
+        <dd>
+          A gray pixel has one luminosity and no hue of its own, so the same formula simply dresses that
+          luminosity in the tint&rsquo;s hue and saturation. Gray 128 under <code>#00ff33</code> at
+          Strength 100 gives <code>rgb(0, 209, 42)</code>; under the starting tint at Strength 45 the
+          original gray is mixed back in at 55%, softening the result toward gray.
+        </dd>
+      </div>
+      <div>
+        <dt>Clipping</dt>
+        <dd>
+          Shifting the tint can push a channel below 0 or above 255. The blend&rsquo;s clip step scales
+          the shifted colour back toward its target luminosity instead of clamping each channel
+          independently, which is why channel values such as the 0 in <code>rgb(0, 209, 42)</code> appear
+          where a plain per-channel clamp would have produced a different (and wrong-luminosity) colour.
+        </dd>
+      </div>
+    </dl>
+    <details class="cz-technical">
+      <summary>Blend formula, exactly as the canvas applies it <Icon name="chevron" size={20} /></summary>
+      <div>
+        <p>
+          The processor sets <code>globalCompositeOperation = 'color'</code>, <code>globalAlpha</code> to
+          the clamped Strength divided by 100, and fills the whole canvas with the tint. There is no
+          per-pixel JavaScript loop and no grayscale pre-conversion step in the code: the values in the
+          worked example are the W3C <code>color</code> blend, <code>B(Cb, Cs) = SetLum(Cs, Lum(Cb))</code>
+          with <code>Lum(C) = 0.3R + 0.59G + 0.11B</code>, rounded to 8-bit channels. The formula stated in
+          this guide is the opaque-pixel form, which is the case the worked example uses; semi-transparent
+          pixels blend with their backdrop alpha as well, so their outputs are not given by the simple
+          Strength mix alone.
+        </p>
+        <p>
+          Gray worked through by hand: <code>#00ff33</code> has luminosity
+          <code>0.59 &times; 255 + 0.11 &times; 51 = 156.06</code>; gray 128 has luminosity 128, so each
+          tint channel shifts by <code>128 &minus; 156.06 = &minus;28.06</code> to
+          (<code>&minus;28.06, 226.94, 22.94</code>), and the clip step rescales that to
+          (<code>0, 209.15, 41.83</code>) — <code>rgb(0, 209, 42)</code> rounded. If the Color value were
+          missing or empty, the processor falls back to <code>#2251ff</code>; the control above always
+          supplies a colour, so that fallback is not reachable through it.
+        </p>
+      </div>
+    </details>
+  </section>
+
+  <section class="cz-section" aria-labelledby="limits-output">
+    <h2 id="limits-output" tabindex="-1">Limits and output</h2>
+    <dl class="cz-rows">
+      <div>
+        <dt>Input file</dt>
+        <dd>
+          One image in the formats listed in step 1, decoded by the browser as a single bitmap. This
+          processor sets no byte-size limit of its own in code; the binding cap is the decoded pixel
+          count below.
+        </dd>
+      </div>
+      <div>
+        <dt>Pixel cap</dt>
+        <dd>
+          Width &times; height may not pass 40,000,000 pixels (40 megapixels): a 6,324 &times; 6,324 px
+          picture (39,992,976 px) is under it, while 6,325 &times; 6,325 px (40,005,625 px) is refused
+          rather than shrunk.
+        </dd>
+      </div>
+      <div>
+        <dt>Output</dt>
+        <dd>
+          One PNG at the same width and height as the decoded picture — no resizing, cropping or padding —
+          named <code>your-file-colorized.png</code>, for example <code>swatches-colorized.png</code> for
+          the worked example. The canvas is sized from the decoded bitmap, and the code passes no options
+          object to the bitmap decoder, so no explicit orientation or resize option is applied by this
+          processor.
+        </dd>
+      </div>
+      <div>
+        <dt>One tint per run</dt>
+        <dd>
+          A single download carries the single Color and Strength that were set, applied to every pixel.
+          To compare tints side by side, run again with new values and keep each download — the file
+          name does not include the colour or strength, so a re-run of the same source file suggests
+          the same name again and the downloads need renaming to tell them apart.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="cz-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If colorizing stops, read the message literally</h2>
+    <dl class="cz-rows cz-rows-failures">
+      <div>
+        <dt>&ldquo;Image exceeds the 40-megapixel browser canvas limit.&rdquo;</dt>
+        <dd>The decoded picture is over 40,000,000 pixels. Resize a copy below that cap first, then colorize the copy.</dd>
+      </div>
+      <div>
+        <dt>The file cannot be decoded</dt>
+        <dd>
+          The bytes are not a readable image — commonly a damaged download, or a file renamed to an image
+          extension whose contents are something else. Re-export it in one of the listed formats and check
+          the contents, not just the extension.
+        </dd>
+      </div>
+    </dl>
+    <details class="cz-technical">
+      <summary>Other stop messages in the code <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="cz-rows cz-rows-failures">
+          <div>
+            <dt>&ldquo;Choose an image first.&rdquo;</dt>
+            <dd>The processor&rsquo;s guard for a run with no file supplied, quoted here from the processor code.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Canvas 2D context is unavailable.&rdquo;</dt>
+            <dd>The browser could not provide a canvas drawing context for the decoded picture.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Could not encode image.&rdquo;</dt>
+            <dd>The tinted canvas could not be written out as a PNG.</dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .cz-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .cz-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .cz-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .cz-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .cz-section p { margin: 0; overflow-wrap: break-word; }
+  .cz-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- steps --- */
+  .cz-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: cz-step;
+  }
+  .cz-steps li {
+    counter-increment: cz-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .cz-steps li::before {
+    content: counter(cz-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .cz-steps p { margin: 0; }
+
+  /* --- worked-example table --- */
+  .cz-scroll { overflow-x: auto; min-inline-size: 0; }
+  .cz-scroll:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
+  .cz-section table { inline-size: 100%; min-inline-size: 30rem; border-collapse: collapse; }
+  .cz-section :is(td, th) {
+    text-align: start;
+    vertical-align: top;
+    padding: 12px 16px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    line-height: 1.55;
+    font-variant-numeric: tabular-nums;
+  }
+  .cz-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
+  .cz-section thead { background: var(--hover-gray, #f1f3fd); }
+  .cz-swatch {
+    display: inline-block;
+    inline-size: 14px;
+    block-size: 14px;
+    margin-inline-end: 8px;
+    border: 1px solid var(--line-strong, #d0d0d0);
+    vertical-align: -2px;
+  }
+
+  /* --- labelled rows --- */
+  .cz-rows { display: grid; margin: 0; }
+  .cz-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .cz-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .cz-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cz-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .cz-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
+
+  /* --- technical details --- */
+  .cz-technical { border-block: 1px solid var(--line, #e6e6e6); }
+  .cz-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+  .cz-technical summary::-webkit-details-marker { display: none; }
+  .cz-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .cz-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .cz-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .cz-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .cz-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .cz-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (min-width: 768px) {
+    .cz-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cz-section * { transition: none; }
+  }
+</style>

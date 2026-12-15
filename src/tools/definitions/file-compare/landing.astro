@@ -1,0 +1,364 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'compare-files', label: 'Compare two files' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'how-comparison-works', label: 'How comparison works' },
+  { id: 'limits-and-edge-cases', label: 'Limits and edge cases' },
+] as const;
+
+// Exact output rows and hashes, replicated from the file-compare branch of
+// src/tools/suite/files-suite.ts (SHA-256 over the full bytes, size equality,
+// then a byte-by-byte scan for the first difference) and verified with
+// .scratch/file-compare-probe/probe.mjs against the fixture files in
+// tests/fixtures/examples/file-compare/.
+const workedRows = [
+  ['Attribute', 'differ-a.txt', 'differ-b.txt'],
+  ['Size', '67 B (67 B)', '67 B (67 B)'],
+  [
+    'SHA-256',
+    '0e7fdbdce837754284dc1438eb4cc6c0b9ff3d884b49625610ed525f534be63b',
+    '91ba56dcdb05b92e417fde8ce406667a718c9623e51bed59cba86d3631916081',
+  ],
+  ['Result', 'First byte diff at offset 44', ''],
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="fc-section" aria-labelledby="compare-files">
+    <h2 id="compare-files" tabindex="-1">Choose two files, then select Compare Files</h2>
+    <ol class="fc-steps">
+      <li>
+        <span>
+          <strong>Choose 2 files to compare.</strong> That single multiple-file field is the only input there is —
+          no text boxes and no separate left/right pickers. Select or drop both files together; the first file
+          takes the middle column of the result table and the second takes the right-hand column.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Compare Files in the workspace.</strong> Choosing files opens the workspace but does not
+          run the comparison on its own — the run happens when you select <strong>Compare Files</strong>.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Read the verdict line, then the Result row.</strong> The verdict is either
+          <code>Files are byte-for-byte identical.</code> or <code>Files differ.</code>, and the table under it
+          shows each file's size and SHA-256 hash so you can see why.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="fc-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: one changed digit</h2>
+    <p>
+      <code>differ-a.txt</code> and <code>differ-b.txt</code> both hold four lines ending in LF, and both are
+      67 B. The only difference is on line 3: <code>replicas: 3</code> in the first file is
+      <code>replicas: 4</code> in the second. The result is not a line-by-line diff — it is this four-row table:
+    </p>
+    <div class="fc-example">
+      <figure>
+        <figcaption>Output — verdict “Files differ.”</figcaption>
+        <div class="fc-table-wrap">
+          <table class="fc-table">
+            <tbody>
+              {workedRows.map((row, rowIndex) => (
+                <tr>
+                  {row.map((cell) => rowIndex === 0 ? <th scope="col">{cell}</th> : <td>{cell}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </figure>
+    </div>
+    <p>
+      Offset 44 counts bytes from 0, so it is the 45th byte: the <code>3</code> in
+      <code>replicas: 3</code> against the <code>4</code> in <code>replicas: 4</code>. Nothing in the output
+      quotes the changed line, and there are no added, removed or changed line counts — the same pair of files
+      would give the same table whatever the contents are, because only sizes, hashes and that first differing
+      byte are reported.
+    </p>
+    <p>
+      The identical case looks different only in the verdict and the Result cell: two files with the same bytes
+      under different names — <code>copy-one.txt</code> and <code>copy-two.txt</code>, 41 B each — report
+      <code>Files are byte-for-byte identical.</code> with <code>Identical</code> in the Result row and the same
+      SHA-256 hash in both columns.
+    </p>
+  </section>
+
+  <section class="fc-section" aria-labelledby="how-comparison-works">
+    <h2 id="how-comparison-works" tabindex="-1">How the comparison is decided</h2>
+    <dl class="fc-rows">
+      <div>
+        <dt>Full-byte SHA-256, plus size</dt>
+        <dd>
+          Each file's bytes are hashed in full with SHA-256 <code>(bytes → 64 lowercase hex characters)</code>,
+          and the two hashes are compared together with the two sizes. The files count as identical only when
+          both the hash and the byte size match; the displayed hashes are the ones that were compared, so a
+          mismatch shows two different hashes in the SHA-256 row.
+        </dd>
+      </div>
+      <div>
+        <dt>First differing byte, counted from 0</dt>
+        <dd>
+          When the files differ, the bytes are scanned from the start and the Result row names the first position
+          where they disagree: <code>First byte diff at offset 44</code> above. Offset 0 is the very first byte,
+          so a difference in the first byte reports offset 0, and offsets count bytes, not characters, lines or
+          words — in a UTF-8 file a multi-byte character occupies several of them.
+        </dd>
+      </div>
+      <div>
+        <dt>Same start, different length</dt>
+        <dd>
+          If every byte of the shorter file matches the longer one, there is no differing byte to point at, and
+          the Result row says <code>Length differs at byte N</code>, where N is the shorter file's size. An empty
+          file against a non-empty one therefore reports byte 0, and a file that only gained a final line break
+          is a length difference, not an identical copy (see Limits below).
+        </dd>
+      </div>
+      <div>
+        <dt>Names are headings, not evidence</dt>
+        <dd>
+          File names appear only as the two column headings of the table. They are not compared: identical bytes
+          under different names still report <code>Identical</code>, and different bytes under the same name
+          still report <code>Files differ.</code> Nothing about file type, dates or other metadata enters the
+          verdict.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="fc-section" aria-labelledby="limits-and-edge-cases">
+    <h2 id="limits-and-edge-cases" tabindex="-1">Limits and edge cases to check</h2>
+    <dl class="fc-rows">
+      <div>
+        <dt>Every byte counts — no normalising, no ignore options</dt>
+        <dd>
+          There are no settings to ignore whitespace, case, blank lines or line endings, and nothing is trimmed
+          or re-encoded before hashing. CRLF against LF differs at the first carriage return (offset 5 for
+          <code>alpha</code> followed by CRLF against LF), a trailing space differs, a tab differs from spaces,
+          and upper case differs from lower case — each shows as <code>Files differ.</code> even when the files
+          look the same in a text view.
+        </dd>
+      </div>
+      <div>
+        <dt>A trailing line break is a real difference</dt>
+        <dd>
+          <code>alpha</code> and <code>beta</code> on two lines with a final LF (11 B) against the same text
+          without that last LF (10 B) is not identical: every shared byte matches, so the Result row reads
+          <code>Length differs at byte 10</code>. Add or remove the final break in one file and the pair stops
+          being byte-identical, however the text reads.
+        </dd>
+      </div>
+      <div>
+        <dt>Any file type, compared as bytes only</dt>
+        <dd>
+          The field sets no file-type restriction, and the contents are never decoded as text: a PDF, an image or
+          any other binary file is hashed and scanned byte by byte exactly like a <code>.txt</code> file. That
+          answers “are these the same bytes?” for any pair — it cannot say whether two different PDFs or
+          documents hold the same words, layout or pages.
+        </dd>
+      </div>
+      <div>
+        <dt>Only the first two files are compared</dt>
+        <dd>
+          The comparison takes the first two files from the selection. If a third (or further) file is selected
+          as well, it is not compared and does not appear in the table — keep the selection to the intended pair.
+        </dd>
+      </div>
+    </dl>
+    <details class="fc-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="fc-rows">
+          <div>
+            <dt>Two files required</dt>
+            <dd>
+              Running with fewer than two files selected stops with <code>Select two files to compare.</code>
+            </dd>
+          </div>
+          <div>
+            <dt>100 MB per file</dt>
+            <dd>
+              Each file may be at most 100 MB (104,857,600 bytes). A larger file stops the comparison with
+              <code>Each file must be 100 MB or smaller.</code> — either file over the limit refuses the pair.
+            </dd>
+          </div>
+          <div>
+            <dt>Empty files</dt>
+            <dd>
+              Empty files are accepted. Two empty files are identical: the size cell reads
+              <code>0 B (0 B)</code> for both, the hashes match, and the Result row reads <code>Identical</code>.
+              An empty file against any non-empty file reports <code>Length differs at byte 0</code>.
+            </dd>
+          </div>
+          <div>
+            <dt>How sizes are shown</dt>
+            <dd>
+              Each size cell repeats the byte count in parentheses through a formatter that shows plain
+              <code>B</code> below 1,024 bytes (<code>67 B (67 B)</code>), KB with one decimal below 1,048,576
+              bytes, and MB with two decimals at or above that. The repetition is only in the display; the
+              verdict itself uses the exact byte sizes.
+            </dd>
+          </div>
+          <div>
+            <dt>No diff output</dt>
+            <dd>
+              There is no line listing, highlighting, similarity score or counts of added, removed or changed
+              lines, and no file is produced: the complete output is the verdict line plus the Attribute, Size,
+              SHA-256 and Result rows shown in the worked example. For a line-by-line text diff you need a
+              different tool.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .fc-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .fc-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .fc-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .fc-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .fc-section p { margin: 0; max-inline-size: 74ch; }
+  .fc-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .fc-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: fc-step;
+  }
+  .fc-steps li {
+    counter-increment: fc-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .fc-steps li::before {
+    content: counter(fc-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .fc-steps span { min-inline-size: 0; }
+
+  .fc-example { display: grid; gap: 16px; min-inline-size: 0; }
+  .fc-example figure { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
+  .fc-example figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .fc-table-wrap {
+    overflow-x: auto;
+    min-inline-size: 0;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .fc-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .fc-table th, .fc-table td {
+    padding: 8px 12px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+  .fc-table tr:last-child :is(th, td) { border-block-end: 0; }
+  .fc-table th { font-weight: 700; color: var(--ink, #333); background: var(--canvas-soft, #f7f7f7); }
+
+  .fc-rows { display: grid; margin: 0; }
+  .fc-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .fc-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .fc-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .fc-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .fc-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .fc-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .fc-technical summary::-webkit-details-marker { display: none; }
+  .fc-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .fc-technical[open] :global(svg) { transform: rotate(90deg); }
+  .fc-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .fc-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .fc-rows > div { grid-template-columns: 14rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fc-section * { transition: none; }
+  }
+</style>

@@ -3298,7 +3298,7 @@ export const workbenchTools: readonly WorkbenchTool[] = [
     category: 'design',
     suite: 'design',
     title: 'Color Tint & Shade Scale Generator',
-    description: 'Generate a 9-step CSS custom property ramp (`100` to `900`) from a single brand hex.',
+    description: 'Generate a five-stop CSS custom property ramp (100, 300, 500, 700, 900) from a single brand hex.',
     action: 'Generate Palette',
     searchTerms: ['palette generator', 'color shades', 'css color ramp'],
     fields: [{ kind: 'color', id: 'base', initial: '#2251ff' }],

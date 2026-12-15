@@ -1,0 +1,315 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'generate-palette', label: 'Generate palette' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-mixing-works', label: 'How mixing works' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Outputs verified against the slug === 'palette-generator' branch of
+// src/tools/suite/design-suite.ts in
+// .scratch/palette-generator-probe/probe.mjs (plain-JS replication of the
+// channel parsing, Math.round mixing toward 255/0, uppercase hex output
+// and the five fixed stops).
+const examples = [
+  {
+    title: '#2251ff brand blue',
+    result: '5-step tonal ramp from #2251FF',
+    sequence: '#D7E0FF → #91A8FF → #2251FF → #1635A6 → #0B1A52',
+    meta: '100 (Lightest) #D7E0FF · 300 (Tint) #91A8FF · 500 (Base) #2251FF · 700 (Shade) #1635A6 · 900 (Darkest) #0B1A52',
+  },
+  {
+    title: '#ffffff white',
+    result: '5-step tonal ramp from #FFFFFF',
+    sequence: '#FFFFFF → #FFFFFF → #FFFFFF → #A6A6A6 → #525252',
+    meta: '100 (Lightest) #FFFFFF · 300 (Tint) #FFFFFF · 500 (Base) #FFFFFF · 700 (Shade) #A6A6A6 · 900 (Darkest) #525252',
+  },
+  {
+    title: '#808080 mid-gray',
+    result: '5-step tonal ramp from #808080',
+    sequence: '#E8E8E8 → #C0C0C0 → #808080 → #535353 → #292929',
+    meta: '100 (Lightest) #E8E8E8 · 300 (Tint) #C0C0C0 · 500 (Base) #808080 · 700 (Shade) #535353 · 900 (Darkest) #292929',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="pg-section" aria-labelledby="generate-palette">
+    <h2 id="generate-palette" tabindex="-1">Pick a base color, then select Generate Palette</h2>
+    <ol class="pg-steps">
+      <li>
+        <span>
+          <strong>Set Brand base hex.</strong> Choose a color with the picker. It starts at
+          #2251ff, and this is the only field on the landing stage. There is no step-count
+          control and no tint-only or shade-only choice to set.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Generate Palette.</strong> It runs straight away with the starting
+          color #2251ff and opens the workspace, where a five-band tonal strip appears. The
+          result line reads “5-step tonal ramp from #2251FF”.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Read the Stop/HEX table.</strong> Five rows run from light to dark: 100
+          (Lightest), 300 (Tint), 500 (Base), 700 (Shade) and 900 (Darkest). Five CSS lines
+          follow the table, from <code>--color-100</code> to <code>--color-900</code>.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="pg-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>Set Brand base hex as shown. Each ramp runs 100 → 300 → 500 → 700 → 900:</p>
+    <ul class="pg-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p><strong>{example.result}</strong>.</p>
+          <p>{example.sequence}</p>
+          <p class="pg-meta">{example.meta}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      The first example is the starting palette: Brand base hex #2251ff, with the base color
+      unchanged at 500. The white example is the endpoint case: every channel is already 255,
+      so both tints stay #FFFFFF and only the two shades darken. The gray example has equal
+      channels, so every stop stays a neutral gray with equal hex pairs.
+    </p>
+  </section>
+
+  <section class="pg-section" aria-labelledby="how-mixing-works">
+    <h2 id="how-mixing-works" tabindex="-1">Five fixed stops, mixed toward white and black</h2>
+    <p>
+      Each channel (red, green, blue) is mixed on its own in straight linear RGB: the new
+      channel value is the base channel plus the fraction of the distance to the target —
+      white (255) for tints, black (0) for shades — rounded to a whole number. The fractions
+      and stops are fixed, in output order:
+    </p>
+    <ul class="pg-units">
+      <li><strong>100 (Lightest)</strong> — 82% of the way toward white, such as #D7E0FF for #2251ff</li>
+      <li><strong>300 (Tint)</strong> — 50% of the way toward white, such as #91A8FF</li>
+      <li><strong>500 (Base)</strong> — the base color unchanged, such as #2251FF</li>
+      <li><strong>700 (Shade)</strong> — 35% of the way toward black, such as #1635A6</li>
+      <li><strong>900 (Darkest)</strong> — 68% of the way toward black, such as #0B1A52</li>
+    </ul>
+    <p>
+      Neither end reaches the pure endpoint for an ordinary base color: 100 stops 18% short
+      of white and 900 stops 32% short of black, so the brand ramp ends at #D7E0FF and
+      #0B1A52 rather than #FFFFFF or #000000. Output HEX values are uppercase six-digit
+      values, even though the picker value is written #2251ff.
+    </p>
+  </section>
+
+  <section class="pg-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and a black base</h2>
+    <dl class="pg-rows">
+      <div>
+        <dt>One picker only</dt>
+        <dd>
+          Brand base hex is a color picker supplying a six-digit HEX value. There is no text
+          box for rgb(), hsl(), a color name or an alpha value to pick, and no control for
+          the number of stops or the mix percentages.
+        </dd>
+      </div>
+      <div>
+        <dt>Outputs</dt>
+        <dd>
+          The result line (“5-step tonal ramp from …”), a five-band tonal strip, the Stop/HEX
+          table with five rows, and five CSS lines: <code>--color-100</code>, <code>--color-300</code>,
+          <code>--color-500</code>, <code>--color-700</code> and <code>--color-900</code>. Stops 200, 400, 600 and 800
+          are not produced.
+        </dd>
+      </div>
+      <div>
+        <dt>A black base gives the brand ramp</dt>
+        <dd>
+          A channel that reads as 0 is replaced with the starting brand channel (red 34,
+          green 81, blue 255). Setting Brand base hex to #000000 therefore produces the
+          #2251FF ramp — #D7E0FF, #91A8FF, #2251FF, #1635A6, #0B1A52 — not a ramp from black.
+          The same rule applies to any single zero channel.
+        </dd>
+      </div>
+    </dl>
+    <details class="pg-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="pg-rows">
+          <div>
+            <dt>Mixing, step by step</dt>
+            <dd>
+              For each channel the mixed value is
+              <code>Math.round(channel + (target − channel) × fraction)</code>, with target 255 for
+              100 (fraction 0.82) and 300 (0.50), the base itself at 500, and target 0 for 700
+              (0.35) and 900 (0.68). Each mixed channel is then clamped to 0–255 and written
+              as a two-digit uppercase hex pair.
+            </dd>
+          </div>
+          <div>
+            <dt>Endpoints</dt>
+            <dd>
+              Pure white appears only when a channel is already 255 — for a #ffffff base,
+              stops 100, 300 and 500 are all #FFFFFF, while 700 is #A6A6A6 and 900 is
+              #525252. Pure black is never produced by the shade mixes, because the largest
+              fraction toward black is 0.68. The tonal strip is a hard-stop gradient with
+              five equal bands; it changes no values.
+            </dd>
+          </div>
+          <div>
+            <dt>Zero and non-hex channels</dt>
+            <dd>
+              The processor strips the first #, reads each two-digit pair in base 16, and
+              substitutes 34, 81 or 255 for red, green or blue whenever a pair parses to 0 or
+              to nothing. That is why #000000 gives the #2251FF ramp, and why a processor-level
+              #ff0000 would show #FF51FF at 500: its green 0 and blue 0 are replaced. An empty
+              base value falls back to #2251ff outright. The picker supplies six digits, so
+              the reachable case on this page is the zero-channel substitution above.
+            </dd>
+          </div>
+          <div>
+            <dt>Errors</dt>
+            <dd>
+              This branch throws no error: there is no refusal message for an invalid base
+              value. Every value produces a five-stop ramp, with any unusable channel replaced
+              as described above.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .pg-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .pg-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .pg-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .pg-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .pg-section p { margin: 0; max-inline-size: 74ch; }
+  .pg-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .pg-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: pg-step;
+  }
+  .pg-steps li {
+    counter-increment: pg-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .pg-steps li::before {
+    content: counter(pg-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .pg-steps span { min-inline-size: 0; }
+
+  .pg-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .pg-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .pg-examples h3 { margin: 0; }
+  .pg-examples p { overflow-wrap: anywhere; }
+  .pg-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .pg-units { display: grid; gap: 6px; margin: 0; padding-inline-start: 1.25rem; }
+  .pg-units li { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+  .pg-rows { display: grid; margin: 0; }
+  .pg-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .pg-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .pg-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .pg-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .pg-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .pg-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .pg-technical summary::-webkit-details-marker { display: none; }
+  .pg-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .pg-technical[open] :global(svg) { transform: rotate(90deg); }
+  .pg-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .pg-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .pg-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pg-section * { transition: none; }
+  }
+</style>
