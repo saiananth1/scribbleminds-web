@@ -1,0 +1,358 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'make-bold-text', label: 'Make bold text' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'how-bold-works', label: 'How bold characters are formed' },
+  { id: 'limits-and-edge-cases', label: 'Limits and edge cases' },
+] as const;
+
+// Exact before/after lines, replicated from fancyStyles.bold in
+// src/tools/suite/text-extras.ts (A-Z from U+1D400, a-z from U+1D41A,
+// 0-9 from U+1D7CE, every other character passed through) and verified
+// with .scratch/bold-text-generator-probe/probe.mjs.
+const beforeLines = [
+  'Bold Sale 2026!',
+  'Launch: café @sale #sale',
+] as const;
+
+const afterLines = [
+  '𝐁𝐨𝐥𝐝 𝐒𝐚𝐥𝐞 𝟐𝟎𝟐𝟔!',
+  '𝐋𝐚𝐮𝐧𝐜𝐡: 𝐜𝐚𝐟é @𝐬𝐚𝐥𝐞 #𝐬𝐚𝐥𝐞',
+] as const;
+
+// Boundary and unchanged-character code points from the same probe run.
+const codePointRows = [
+  ['A', '𝐀', 'U+1D400'],
+  ['z', '𝐳', 'U+1D433'],
+  ['9', '𝟗', 'U+1D7D7'],
+  ['!', '!', 'U+0021 (same character)'],
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="bt-section" aria-labelledby="make-bold-text">
+    <h2 id="make-bold-text" tabindex="-1">Type or paste text, then select Bold Text Generator</h2>
+    <ol class="bt-steps">
+      <li>
+        <span>
+          <strong>Paste or type into Input text.</strong> That textarea is the only field this tool defines —
+          there is no file-import field to use here. Line breaks, spaces and tabs stay where you put them.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Bold Text Generator.</strong> This page makes bold characters only. There is no
+          style picker on it for italic, script, monospace or other looks.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Check the result, then use Copy output.</strong> Plain ASCII letters and digits come back
+          as different Unicode characters. Read the output before copying, especially for accented letters
+          and symbols, which are not converted (see Limits below).
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="bt-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: letters and digits change, punctuation stays</h2>
+    <p>
+      In the first line, every letter and digit is swapped for its bold counterpart, while the spaces and
+      the exclamation mark stay as they are. In the second line the same swap happens, but the accented
+      <code>é</code> in <code>café</code> does not change: only plain ASCII <code>A–Z</code>, <code>a–z</code>
+      and <code>0–9</code> are converted.
+    </p>
+    <div class="bt-example">
+      <figure>
+        <figcaption>Before — Input text</figcaption>
+        <pre>{beforeLines.join('\n')}</pre>
+      </figure>
+      <figure>
+        <figcaption>After — bold Unicode output</figcaption>
+        <pre>{afterLines.join('\n')}</pre>
+      </figure>
+    </div>
+    <p>
+      The <code>@</code> and <code>#</code> in the second line pass through as the same characters, so the
+      letters after them are bold but the symbols are not. A few individual characters from the probe run:
+    </p>
+    <dl class="bt-codes">
+      {codePointRows.map(([from, to, code]) => (
+        <div>
+          <dt><code>{from}</code> becomes <code>{to}</code></dt>
+          <dd><code>{code}</code></dd>
+        </div>
+      ))}
+    </dl>
+  </section>
+
+  <section class="bt-section" aria-labelledby="how-bold-works">
+    <h2 id="how-bold-works" tabindex="-1">How the bold characters are formed</h2>
+    <dl class="bt-rows">
+      <div>
+        <dt>Three ranges only</dt>
+        <dd>
+          Capital letters <code>A–Z</code> map to the bold capitals starting at <code>U+1D400</code>,
+          small letters <code>a–z</code> map to the bold small letters starting at <code>U+1D41A</code>,
+          and digits <code>0–9</code> map to the bold digits starting at <code>U+1D7CE</code>. The last
+          characters of those ranges are <code>𝐙</code> at <code>U+1D419</code>, <code>𝐳</code> at
+          <code>U+1D433</code> and <code>𝟗</code> at <code>U+1D7D7</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>Different characters, not formatting</dt>
+        <dd>
+          The output does not wrap your letters in bold formatting. Each converted letter or digit is
+          replaced by a separate character from Unicode&rsquo;s Mathematical Alphanumeric Symbols, so
+          <code>𝐀</code> (U+1D400) is a different character from plain <code>A</code> (U+0041). That is
+          why the bold look can be pasted into plain-text fields, and also why searching for the plain
+          word may not find the bold version (see Limits).
+        </dd>
+      </div>
+      <div>
+        <dt>Everything else passes through</dt>
+        <dd>
+          Punctuation, spaces, tabs and line breaks keep their characters and positions. So do accented
+          and non-Latin letters, emoji, and characters that are already mathematical bold — pasting
+          <code>𝐀</code> into this tool gives <code>𝐀</code> back, because it is outside the three
+          converted ASCII ranges.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="bt-section" aria-labelledby="limits-and-edge-cases">
+    <h2 id="limits-and-edge-cases" tabindex="-1">Limits and edge cases to check</h2>
+    <dl class="bt-rows">
+      <div>
+        <dt>Search, hashtags and mentions</dt>
+        <dd>
+          Because bold letters are different characters, a search for <code>sale</code> is not the same
+          character sequence as <code>𝐬𝐚𝐥𝐞</code>. The letters after an <code>@</code> or <code>#</code>
+          are converted like any others, so <code>#𝐬𝐚𝐥𝐞</code> is not the same sequence as
+          <code>#sale</code>. Keep words you need people to search for, mention or follow as plain
+          characters, and bold the display words around them.
+        </dd>
+      </div>
+      <div>
+        <dt>Screen readers</dt>
+        <dd>
+          Assistive technology may read these mathematical characters by their long Unicode names —
+          for example, announcing &ldquo;mathematical bold capital a&rdquo; for each converted letter —
+          rather than reading the word plainly, and behaviour varies by screen reader and settings. A
+          short bold heading or a few emphasised words is one thing; a whole message in bold characters
+          can be slow and hard to follow. Where the place you are writing offers real bold formatting,
+          that keeps the letters themselves plain.
+        </dd>
+      </div>
+      <div>
+        <dt>Accented and non-Latin letters stay plain</dt>
+        <dd>
+          Only ASCII letters and digits convert. In <code>café</code> the <code>é</code> stays as it is,
+          and Greek, Cyrillic, CJK and other scripts pass through without a bold form from this tool.
+          Check mixed-language text after converting, because part of a word may look bold while the
+          rest does not.
+        </dd>
+      </div>
+      <div>
+        <dt>Bold only on this page</dt>
+        <dd>
+          There is no control here to switch to italic, script, bold italic or monospace characters, and
+          no control to convert only capitals, only digits, or only part of the text. To bold part of a
+          line, convert a separate paste containing just that part.
+        </dd>
+      </div>
+    </dl>
+    <details class="bt-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="bt-rows">
+          <div>
+            <dt>Offset arithmetic</dt>
+            <dd>
+              The processor iterates over the input&rsquo;s characters and reads each one&rsquo;s first
+              code unit. Codes 65–90 (<code>A–Z</code>) become <code>0x1D400 + code − 65</code>, codes
+              97–122 (<code>a–z</code>) become <code>0x1D41A + code − 97</code>, and codes 48–57
+              (<code>0–9</code>) become <code>0x1D7CE + code − 48</code>. Any other character is returned
+              as-is, so an astral character such as an emoji, whose first code unit is a surrogate
+              outside those ranges, passes through whole.
+            </dd>
+          </div>
+          <div>
+            <dt>Combining marks</dt>
+            <dd>
+              A combining mark after a converted letter stays where it was: <code>e</code> followed by
+              combining acute (U+0301) comes back as the bold <code>𝐞</code> followed by the same
+              combining mark. The mark itself is not converted.
+            </dd>
+          </div>
+          <div>
+            <dt>Empty text</dt>
+            <dd>
+              With nothing in Input text, the result is empty text. The processor defines no error
+              message for this tool.
+            </dd>
+          </div>
+          <div>
+            <dt>Long output preview</dt>
+            <dd>
+              The on-screen output preview is truncated after 600 lines or 120,000 characters, with a note
+              naming the total. Copy output still copies the full converted text, so use it rather than
+              selecting from a truncated preview.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .bt-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .bt-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .bt-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .bt-section p { margin: 0; max-inline-size: 74ch; }
+  .bt-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .bt-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: bt-step;
+  }
+  .bt-steps li {
+    counter-increment: bt-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .bt-steps li::before {
+    content: counter(bt-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .bt-steps span { min-inline-size: 0; }
+
+  .bt-example { display: grid; gap: 16px; min-inline-size: 0; }
+  .bt-example figure { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
+  .bt-example figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .bt-example pre {
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-x: auto;
+    min-inline-size: 0;
+  }
+
+  .bt-codes { display: grid; margin: 0; }
+  .bt-codes > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    align-items: baseline;
+    padding-block: 10px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .bt-codes > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .bt-codes dt { font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .bt-codes dd { margin: 0; overflow-wrap: anywhere; }
+
+  .bt-rows { display: grid; margin: 0; }
+  .bt-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .bt-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .bt-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .bt-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .bt-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .bt-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .bt-technical summary::-webkit-details-marker { display: none; }
+  .bt-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .bt-technical[open] :global(svg) { transform: rotate(90deg); }
+  .bt-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .bt-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .bt-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .bt-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bt-section * { transition: none; }
+  }
+</style>
