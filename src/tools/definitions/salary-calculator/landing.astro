@@ -1,0 +1,322 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'enter-annual-salary-and-weekly-hours', label: 'Enter annual salary and weekly hours' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-salary-breakdown-is-counted', label: 'How the salary breakdown is counted' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Outputs verified against the processor code with the node probe in
+// .scratch/salary-calculator-probe/probe.mjs (same arithmetic as
+// src/tools/suite/calc-suite.ts, salary-calculator branch).
+// Amounts carry no currency symbol or code in the outputs: the processor
+// formats them as bare two-decimal numbers under a "Gross Pay" heading.
+const examples = [
+  {
+    title: 'Defaults left unchanged: 80,000 annual salary, 40 hours per week',
+    calculation:
+      '40 × 52 = 2,080 hours in the divisor. 80,000 ÷ 2,080 = 38.4615…, shown to two decimals as 38.46 per hour. The other rows divide the same 80,000 by 52, 26 and 12.',
+    result: '38.46/hr',
+    meta: 'Hourly 38.46 · Weekly 1,538.46 · Bi-weekly 3,076.92 · Monthly 6,666.67 · Annual 80,000.00',
+  },
+  {
+    title: '104,000 annual salary, 40 hours per week — exact division',
+    calculation:
+      '104,000 ÷ (40 × 52) = 104,000 ÷ 2,080 = 50.00 exactly, so display rounding changes nothing. Weekly is 104,000 ÷ 52 and bi-weekly is 104,000 ÷ 26.',
+    result: '50.00/hr',
+    meta: 'Hourly 50.00 · Weekly 2,000.00 · Bi-weekly 4,000.00 · Monthly 8,666.67 · Annual 104,000.00',
+  },
+  {
+    title: 'Fractional weekly hours: 70,000 annual salary, 37.5 hours per week',
+    calculation:
+      '37.5 × 52 = 1,950. 70,000 ÷ 1,950 = 35.8974…, shown as 35.90 per hour. The hours entry is used as typed, not rounded to a whole number first.',
+    result: '35.90/hr',
+    meta: 'Hourly 35.90 · Weekly 1,346.15 · Bi-weekly 2,692.31 · Monthly 5,833.33 · Annual 70,000.00',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="sc-section" aria-labelledby="enter-annual-salary-and-weekly-hours">
+    <h2 id="enter-annual-salary-and-weekly-hours" tabindex="-1">Enter an annual salary and weekly hours, then read the gross pay breakdown</h2>
+    <ol class="sc-steps">
+      <li>
+        <span>
+          <strong>Set Annual salary.</strong> It starts at 80000. This is the only pay amount you
+          type — there is no field for typing an hourly rate. Enter the annual amount in the money
+          unit you are working in; the outputs carry no currency symbol or code.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Hours per week.</strong> It starts at 40. On the landing stage only Annual
+          salary shows — select <strong>Convert Salary</strong> once to open the workspace, where
+          the hours field appears, then set it. There is no weeks-per-year field to set.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Convert Salary, then read the hourly line and the five rows.</strong> The
+          line above the table is the hourly figure ending in <strong>/hr</strong>. The rows are
+          <strong>Hourly</strong>, <strong>Weekly</strong>, <strong>Bi-weekly</strong>,
+          <strong>Monthly</strong> and <strong>Annual</strong>, under the headings Period and
+          Gross Pay.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="sc-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <ul class="sc-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p>{example.calculation}</p>
+          <p><strong>{example.result}</strong>.</p>
+          <p class="sc-meta">{example.meta}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      Changing only the weekly-hours entry rescales the hourly row and leaves the other rows alone:
+      with the default 80,000 annual salary, entering 30.5 hours instead of 40 moves the hourly
+      figure from 38.46 to 50.44, while Weekly stays 1,538.46, Bi-weekly stays 3,076.92, Monthly
+      stays 6,666.67 and Annual stays 80,000.00. Weekly, Bi-weekly, Monthly and Annual are formed
+      from the annual salary alone, so the hours entry never reaches them.
+    </p>
+  </section>
+
+  <section class="sc-section" aria-labelledby="how-salary-breakdown-is-counted">
+    <h2 id="how-salary-breakdown-is-counted" tabindex="-1">How the salary breakdown is counted</h2>
+    <p>
+      Divide the entered annual salary by the weekly hours multiplied by a fixed 52 weeks for the
+      hourly figure: <code>Hourly = Annual salary ÷ (Hours per week × 52)</code>. The remaining rows
+      divide the same annual salary directly: <code>Weekly = Annual salary ÷ 52</code>,
+      <code>Bi-weekly = Annual salary ÷ 26</code> and <code>Monthly = Annual salary ÷ 12</code>;
+      the Annual row repeats the entered salary. The 52 is hard-coded in the calculation — 2,080
+      is not a typed constant, it is only what 40 × 52 comes to at the default hours entry. Rows
+      are headed Gross Pay and no tax, withholding, deduction, benefit or overtime-premium entry
+      exists, so nothing is taken off or added to the entered annual salary before these divisions.
+    </p>
+  </section>
+
+  <section class="sc-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and zero weekly hours</h2>
+    <dl class="sc-rows">
+      <div>
+        <dt>No refusal message — weekly hours floor at 1</dt>
+        <dd>
+          There is no error text for empty, zero or negative entries. Hours per week is floored at
+          1 before the division, so the defaults with 0 hours give an hourly figure of 1,538.46/hr —
+          the 80,000 salary divided by 1 × 52, which is also the Weekly row. That equality is the
+          floor showing through, not a usable hourly rate for a 1-hour week. Re-enter a positive
+          weekly-hours figure for a rate over your intended hours. A genuinely zero annual salary
+          also shows 0.00 in every row, by division rather than by the floor.
+        </dd>
+      </div>
+      <div>
+        <dt>Outputs</dt>
+        <dd>
+          Hourly, Weekly, Bi-weekly, Monthly and Annual only, under an hourly line ending in /hr.
+          There is no daily row, no semi-monthly row, no take-home or net-pay figure, no overtime
+          calculation, and no field for typing a weeks-per-year figure — the 52-week divisor cannot
+          be shortened for unpaid weeks away.
+        </dd>
+      </div>
+    </dl>
+    <details class="sc-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="sc-rows">
+          <div>
+            <dt>Rounding and display</dt>
+            <dd>
+              Every amount is shown to two decimal places with a thousands separator once a value
+              reaches four figures, and with no currency symbol or code. Each row is divided
+              directly from the entered annual salary and formatted separately, so displayed rows
+              need not multiply back exactly: at 60,000 and 40 hours the hourly figure is 28.85 and
+              Weekly shows 1,153.85, but Bi-weekly shows 2,307.69 from 60,000 ÷ 26, not 1,153.85 × 2.
+              A very small salary can show an hourly figure of zero while other rows do not: 1 at
+              40 hours gives 0.00/hr with a Weekly row of 0.02.
+            </dd>
+          </div>
+          <div>
+            <dt>Defaults</dt>
+            <dd>
+              The two fields start at 80000 annual salary and 40 hours per week, so selecting
+              Convert Salary without changing anything gives 38.46/hr and rows of 38.46, 1,538.46,
+              3,076.92, 6,666.67 and 80,000.00.
+            </dd>
+          </div>
+          <div>
+            <dt>Empty and negative entries</dt>
+            <dd>
+              An empty field is read as 0 rather than replaced by its starting value. Annual salary
+              is then floored at 0, while Hours per week is floored at 1. So an empty or negative
+              annual salary with the default 40 hours gives 0.00/hr and 0.00 in every row; an empty,
+              zero or negative hours entry with the default salary lands on the floored-at-1 hourly
+              figure of 1,538.46/hr above, with the other rows unchanged. Both fields empty gives
+              0.00 in every row. None of these is an error message.
+            </dd>
+          </div>
+          <div>
+            <dt>Fractional entries are divided as typed</dt>
+            <dd>
+              The annual salary and weekly hours are not rounded to whole numbers before the
+              divisions: 70,000 at 37.5 hours gives 35.90/hr as in the worked examples, and 80,000
+              at 30.5 hours gives 50.44/hr. A fractional entry therefore stays in its quotient
+              exactly as parsed, subject only to the floors above.
+            </dd>
+          </div>
+          <div>
+            <dt>Fixed 52 weeks, fixed 26 bi-weekly periods</dt>
+            <dd>
+              Hours per week is the only schedule entry. The calculation always uses 52 weeks for
+              the hourly and weekly rows, 26 for bi-weekly and 12 for monthly, so a schedule with
+              unpaid weeks away, a compressed pattern spanning a different number of weeks, or more
+              than one pay frequency cannot be entered — the entered annual salary is spread over
+              those fixed period counts as they stand.
+            </dd>
+          </div>
+          <div>
+            <dt>Gross pay from the entered salary only</dt>
+            <dd>
+              Every row is a division of the one entered annual salary. This calculator has no
+              hourly-rate entry, tax, withholding, benefits, bonus or overtime field and produces
+              no take-home figure or comparison between offers — to model an amount that is only
+              part of a year’s pay, that amount would first have to be the annual salary you enter.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .sc-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .sc-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .sc-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .sc-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .sc-section p { margin: 0; max-inline-size: 74ch; }
+  .sc-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .sc-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: sc-step;
+  }
+  .sc-steps li {
+    counter-increment: sc-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .sc-steps li::before {
+    content: counter(sc-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .sc-steps span { min-inline-size: 0; }
+
+  .sc-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .sc-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .sc-examples h3 { margin: 0; }
+  .sc-examples p { overflow-wrap: anywhere; }
+  .sc-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .sc-rows { display: grid; margin: 0; }
+  .sc-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .sc-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .sc-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .sc-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .sc-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .sc-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .sc-technical summary::-webkit-details-marker { display: none; }
+  .sc-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .sc-technical[open] :global(svg) { transform: rotate(90deg); }
+  .sc-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .sc-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .sc-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sc-section * { transition: none; }
+  }
+</style>

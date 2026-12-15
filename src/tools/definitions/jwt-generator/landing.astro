@@ -1,0 +1,333 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'sign-steps', label: 'Sign the JWT' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'token-assembly', label: 'How the token is assembled' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Fixture verified with the mirrored signing code in
+// .scratch/jwt-generator-probe/probe.mjs (cases in
+// tests/fixtures/examples/jwt-generator/cases.json). The secret this fixture
+// was signed with is a throwaway test value and is not quoted here. The
+// iat/exp values below are ordinary claims written in the payload itself;
+// the tool adds no timestamps of its own.
+const payloadInput =
+  '{"sub":"user_123","role":"editor","iat":1700000000,"exp":1893456000}';
+const headerJson = '{"alg":"HS256","typ":"JWT"}';
+const headerSegment = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9';
+const payloadSegment =
+  'eyJzdWIiOiJ1c2VyXzEyMyIsInJvbGUiOiJlZGl0b3IiLCJpYXQiOjE3MDAwMDAwMDAsImV4cCI6MTg5MzQ1NjAwMH0';
+const signaturePrefix = 'qmnEHJT4cqw5QdN0';
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <div class="jwt-guide">
+    <section class="jwt-section" aria-labelledby="sign-steps">
+      <h2 id="sign-steps" tabindex="-1">Enter payload JSON and a secret, then sign</h2>
+      <ol class="jwt-steps">
+        <li>
+          <span>
+            <strong>Put the claims JSON in JWT payload JSON.</strong> The claims in the token are
+            exactly the keys and values in this JSON. The tool adds no claims of its own: if the
+            token needs <code>iss</code>, <code>sub</code>, <code>aud</code>, <code>iat</code> or
+            <code>exp</code>, write them into the payload yourself.
+          </span>
+        </li>
+        <li>
+          <span>
+            <strong>Type the signing secret into HS256 secret.</strong> There is no algorithm choice
+            and no header field: the header is fixed and the algorithm is HS256. The secret is a
+            plain text field, so what you type is shown as typed text rather than masked.
+          </span>
+        </li>
+        <li>
+          <span>
+            <strong>Select Sign JWT and read the output.</strong> On success the output is one token
+            made of three dot-separated segments — header, payload, signature — and nothing else.
+            On failure no token is shown; the errors are listed under Limits and errors.
+          </span>
+        </li>
+      </ol>
+    </section>
+
+    <section class="jwt-section" aria-labelledby="worked-example">
+      <h2 id="worked-example" tabindex="-1">Worked example</h2>
+      <p>
+        Enter this JSON in <strong>JWT payload JSON</strong> and the throwaway fixture secret
+        (described generically here; it is not printed on this page) in
+        <strong>HS256 secret</strong>, then select <strong>Sign JWT</strong>:
+      </p>
+      <p><code class="jwt-code">{payloadInput}</code></p>
+      <p>The three segments are:</p>
+      <dl class="jwt-rows">
+        <div>
+          <dt>Header segment</dt>
+          <dd><code class="jwt-code">{headerSegment}</code></dd>
+        </div>
+        <div>
+          <dt>Payload segment</dt>
+          <dd><code class="jwt-code">{payloadSegment}</code></dd>
+        </div>
+        <div>
+          <dt>Signature segment</dt>
+          <dd>
+            Begins <code class="jwt-code">{signaturePrefix}</code> and is 43 characters long in
+            total. Decoding the header segment gives <code>{headerJson}</code>; decoding the
+            payload segment gives the payload JSON above.
+          </dd>
+        </div>
+      </dl>
+      <p>
+        Indentation in the payload field does not change the result: the same JSON spread over
+        several lines produces the same token, because the entered text is parsed and then
+        re-emitted as compact JSON before it is encoded.
+      </p>
+    </section>
+
+    <section class="jwt-section" aria-labelledby="token-assembly">
+      <h2 id="token-assembly" tabindex="-1">How the three segments are assembled</h2>
+      <dl class="jwt-rows">
+        <div>
+          <dt>Header: fixed, two keys</dt>
+          <dd>
+            The header text is always <code>{headerJson}</code> — <code>alg</code> first, then
+            <code>typ</code>, with no spaces. It is built in the code as one fixed object, so the
+            header segment is the same for every token this tool signs.
+          </dd>
+        </div>
+        <div>
+          <dt>Payload: parsed, then compact JSON</dt>
+          <dd>
+            The code parses the JWT payload JSON field and then applies
+            <code>JSON.stringify</code> to the parsed value with no spacing argument. Whitespace
+            and line breaks you typed are discarded; the payload segment encodes that compact
+            JSON text.
+          </dd>
+        </div>
+        <div>
+          <dt>Encoding: base64url, no padding</dt>
+          <dd>
+            Header and payload texts are encoded as UTF-8 bytes, then base64 with
+            <code>+</code> replaced by <code>-</code>, <code>/</code> replaced by
+            <code>_</code>, and trailing <code>=</code> characters removed. The signature bytes
+            are encoded the same way.
+          </dd>
+        </div>
+        <div>
+          <dt>Signature: HMAC-SHA-256 over the first two segments</dt>
+          <dd>
+            The signing input is the header segment, a dot, and the payload segment. The secret
+            text is encoded as UTF-8 bytes and imported as a raw HMAC key with SHA-256 (not
+            exportable, sign-only), and that key signs the signing input. The token is the signing
+            input, a dot, and the encoded signature. A 32-byte HMAC-SHA-256 result gives the
+            43-character signature segment seen in the worked example.
+          </dd>
+        </div>
+        <div>
+          <dt>Encoding is not encryption</dt>
+          <dd>
+            Header and payload segments are base64url encodings of JSON text. Anyone with the
+            token can decode them back to the JSON above; the signature covers those exact
+            encoded segments, it does not hide them.
+          </dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="jwt-section" aria-labelledby="limits-and-errors">
+      <h2 id="limits-and-errors" tabindex="-1">Limits and errors</h2>
+      <dl class="jwt-rows">
+        <div>
+          <dt>HS256 only</dt>
+          <dd>
+            The two fields are the payload JSON and the HS256 secret. There is no algorithm
+            select, no header editor, and no key-pair input, so other algorithms and other header
+            parameters cannot be produced here.
+          </dd>
+        </div>
+        <div>
+          <dt>No claims added or checked</dt>
+          <dd>
+            Between parsing the payload and signing it, the code does not insert
+            <code>iat</code> or <code>exp</code>, does not fill in any other claim, and does not
+            check claim values: a payload with no <code>exp</code> is signed without one.
+          </dd>
+        </div>
+        <div>
+          <dt>Secret handling, as coded</dt>
+          <dd>
+            HS256 secret is a plain text input. Its value is used exactly as entered — the code
+            does not trim it — encoded as UTF-8, and imported as the raw HMAC-SHA-256 key
+            described above, non-exportable and sign-only, for that signing operation. An empty
+            secret is rejected before the payload is parsed.
+          </dd>
+        </div>
+      </dl>
+      <details class="jwt-technical">
+        <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+        <div>
+          <dl class="jwt-rows">
+            <div>
+              <dt>Error messages, verbatim</dt>
+              <dd>
+                Empty secret: “Enter an HS256 signing secret.” Payload text that is not valid
+                JSON: “Payload must be valid JSON.” The secret is checked first, so an empty
+                secret together with invalid JSON reports the secret message.
+              </dd>
+            </div>
+            <div>
+              <dt>Empty payload field</dt>
+              <dd>
+                An empty JWT payload JSON field is parsed as <code>{'{}'}</code>, so with a
+                non-empty secret it signs the empty-object payload — payload segment
+                <code>e30</code> — rather than reporting a JSON error.
+              </dd>
+            </div>
+            <div>
+              <dt>Any valid JSON value is signed</dt>
+              <dd>
+                The branch checks that the payload text parses; it does not check that the parsed
+                value is an object. Valid JSON that is not an object, such as
+                <code>123</code>, is re-emitted by <code>JSON.stringify</code> and signed in the
+                same way.
+              </dd>
+            </div>
+            <div>
+              <dt>Key order and spacing</dt>
+              <dd>
+                The header object is written in the code as <code>alg</code> then
+                <code>typ</code>. For the payload, the segment encodes
+                <code>JSON.stringify</code> of the parsed value in the order that call emits —
+                the code does not sort payload keys.
+              </dd>
+            </div>
+            <div>
+              <dt>Output</dt>
+              <dd>
+                The signed token as a single text value: header segment, dot, payload segment,
+                dot, signature segment. This branch returns no decoded or pretty-printed view of
+                the segments alongside it.
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </details>
+    </section>
+  </div>
+</ToolLandingGuide>
+
+<style>
+  .jwt-guide { display: grid; gap: 40px; min-inline-size: 0; }
+  .jwt-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .jwt-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .jwt-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .jwt-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .jwt-section p { margin: 0; max-inline-size: 74ch; }
+  .jwt-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .jwt-code { overflow-wrap: anywhere; word-break: break-all; }
+
+  .jwt-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: jwt-step;
+  }
+  .jwt-steps li {
+    counter-increment: jwt-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .jwt-steps li::before {
+    content: counter(jwt-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .jwt-steps span { min-inline-size: 0; }
+
+  .jwt-rows { display: grid; margin: 0; }
+  .jwt-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .jwt-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .jwt-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .jwt-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .jwt-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .jwt-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .jwt-technical summary::-webkit-details-marker { display: none; }
+  .jwt-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .jwt-technical[open] :global(svg) { transform: rotate(90deg); }
+  .jwt-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .jwt-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .jwt-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .jwt-section * { transition: none; }
+  }
+</style>

@@ -1,0 +1,396 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'write-the-whole-page', label: 'Write the whole page' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-the-source-becomes-the-preview', label: 'How the source becomes the preview' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Assembled documents verified against the tool's own code (PlaygroundStudio.astro,
+// html-playground branch of buildDoc) in .scratch/html-playground-probe/probe.mjs,
+// which reproduced the exact string for each fixed field value below. For this
+// slug buildDoc returns the HTML textarea value unchanged, and that same string
+// is assigned to the preview iframe srcdoc and saved by Download HTML.
+const buildDoc = (html: string) => html;
+
+const STYLED = [
+  '<style>.card { border: 2px solid #051c2c; padding: 16px; }</style>',
+  '<p class="card">Preview card</p>',
+].join('\n');
+
+const COUNTER = [
+  '<p id="count">Count: 0</p>',
+  '<button id="inc" type="button">Add one</button>',
+  "<script>let n = 0; document.getElementById('inc').addEventListener('click', () => { n += 1; document.getElementById('count').textContent = 'Count: ' + n; });</script>",
+].join('\n');
+
+const FULL_DOC = [
+  '<!doctype html>',
+  '<html><head><title>Counter page</title><style>.card { background: #2251ff; }</style></head>',
+  '<body><p class="card">Full document card</p><script>document.title = "Counter page updated";</script></body></html>',
+].join('\n');
+
+const examples = [
+  {
+    title: 'Field empty (the opening defaults)',
+    note: 'On a plain open the single workspace field starts empty, so the document is the empty string.',
+    doc: buildDoc(''),
+  },
+  {
+    title: 'Fragment with a style block in the same field',
+    note: 'Field used: a <style> block followed by <p class="card">Preview card</p>, both typed into the one HTML field — this tool has no separate CSS pane to fill.',
+    doc: buildDoc(STYLED),
+  },
+  {
+    title: 'Click counter with a script block in the same field',
+    note: 'Field used: a count paragraph, an “Add one” button and a <script> that increments the count on click, all in the one field. In the preview, clicking the button changes the paragraph to “Count: 1”.',
+    doc: buildDoc(COUNTER),
+  },
+  {
+    title: 'Full document, typed in full',
+    note: 'Field used: a complete document with its own doctype, head, style block and closing script. It reaches the preview exactly as typed, because the tool adds no document structure of its own.',
+    doc: buildDoc(FULL_DOC),
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="hp-section" aria-labelledby="write-the-whole-page">
+    <h2 id="write-the-whole-page" tabindex="-1">Write the whole page in one field</h2>
+    <ol class="hp-steps">
+      <li>
+        <span>
+          <strong>Open HTML / CSS / JS Playground.</strong> The opening panel has
+          one field, labelled <strong>HTML</strong> (6 rows) with the placeholder
+          “Paste your code”, and an <strong>Open HTML / CSS / JS Playground</strong>
+          button. If you fill that field before opening, its text is carried into
+          the workspace HTML field and the opening field is cleared.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Put markup, styles and script in the single workspace field.</strong>
+          The workspace has one editor, labelled <strong>HTML</strong> (14 rows),
+          and it starts empty. There are no separate CSS or JavaScript panes and
+          no controls that generate code: a <code>&lt;style&gt;</code> block and a
+          <code>&lt;script&gt;</code> block are typed into this same field, in the
+          document where you want them to take effect.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Read the Preview, or select Run Preview.</strong> The preview
+          rebuilds itself 250 ms after you stop typing; Run Preview rebuilds it
+          immediately. The status line then reads “Preview updated just now.”
+          Before the first rebuild it reads “Live preview below — scripts run in a
+          sandboxed frame with no access to this page.”
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Save the current source with Download HTML.</strong> It saves
+          the field text exactly as it stands, as <code>html-playground.html</code>.
+          There are no separate CSS or JavaScript files and no copy button: the
+          one field is the whole page.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="hp-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>
+      Each example gives the exact text placed in the field, followed by the exact
+      document the playground previews from it — the string set as the preview
+      iframe <code>srcdoc</code>. For this tool the two are the same string:
+      nothing is inserted before, between or after your text.
+    </p>
+    <ul class="hp-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p class="hp-note">{example.note}</p>
+          <code class="hp-doc">{example.doc}</code>
+        </li>
+      ))}
+    </ul>
+    <p>
+      Compare the fragment and full-document examples: the first has no doctype
+      or <code>&lt;html&gt;</code> wrapper, the second keeps the ones typed in
+      full. The difference comes from the field text alone — the playground
+      neither supplies the missing structure nor strips the supplied structure.
+    </p>
+  </section>
+
+  <section class="hp-section" aria-labelledby="how-the-source-becomes-the-preview">
+    <h2 id="how-the-source-becomes-the-preview" tabindex="-1">How the source becomes the preview</h2>
+    <dl class="hp-rows">
+      <div>
+        <dt>No template is wrapped around your text</dt>
+        <dd>
+          The assembly for this slug returns the field value itself. The literal
+          text added by the tool is nothing: no doctype, no
+          <code>&lt;html&gt;</code>, <code>&lt;head&gt;</code> or
+          <code>&lt;body&gt;</code> wrapper, no generated
+          <code>&lt;style&gt;</code> or <code>&lt;script&gt;</code> element, and
+          no added charset, title or viewport element.
+        </dd>
+      </div>
+      <div>
+        <dt>Anything typed is passed unchanged</dt>
+        <dd>
+          Characters, line breaks and order are preserved exactly, including a
+          literal <code>&lt;/script&gt;</code> inside a JavaScript string: the
+          assembly performs no escaping or replacement on the field text. A
+          fragment stays a fragment as a string, and the frame’s document parser
+          places it in the frame body; a full document stays a full document.
+        </dd>
+      </div>
+      <div>
+        <dt>Preview is an iframe srcdoc</dt>
+        <dd>
+          On each rebuild the field string is assigned to the
+          <code>data-preview</code> iframe’s <code>srcdoc</code>. The iframe is
+          titled “Playground preview” and sandboxed with
+          <code>allow-scripts allow-modals</code>, so script text in your field
+          can run inside the preview frame.
+        </dd>
+      </div>
+      <div>
+        <dt>When a rebuild happens</dt>
+        <dd>
+          Typing in the field schedules a rebuild 250 ms later, resetting that
+          delay on every further keystroke. Run Preview rebuilds immediately.
+          Opening the workspace also rebuilds immediately and cancels any pending
+          delayed rebuild.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="hp-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and empty fields</h2>
+    <dl class="hp-rows">
+      <div>
+        <dt>Empty field still renders</dt>
+        <dd>
+          With the field empty the preview document is the empty string
+          <code>{buildDoc('')}</code> and the status still becomes “Preview
+          updated just now.” — there is no “enter some code first” refusal.
+        </dd>
+      </div>
+      <div>
+        <dt>No HTML, CSS or JavaScript validation</dt>
+        <dd>
+          The tool checks nothing before assembling the document and has no error
+          message for bad code. Incomplete markup is passed into the document
+          verbatim; how the preview frame parses it is left to that frame’s HTML
+          parsing. Because no escaping is applied either, a literal closing
+          script tag inside a JavaScript string reaches the frame unchanged,
+          where that frame’s parser treats it as the end of the script element.
+        </dd>
+      </div>
+      <div>
+        <dt>Sandbox tokens are limited</dt>
+        <dd>
+          Only <code>allow-scripts</code> and <code>allow-modals</code> are
+          granted. Tokens for same-origin access, form submission, popups and
+          top-level navigation are absent, so the frame is not given those
+          capabilities.
+        </dd>
+      </div>
+      <div>
+        <dt>External references load in the preview</dt>
+        <dd>
+          Scripts, stylesheets, fonts and images referenced by URLs in your code
+          may make network requests from the preview frame, as the tool’s own
+          processing note states. Only the text of the one field is built by the
+          tool, and it adds no base element for resolving relative references.
+        </dd>
+      </div>
+      <div>
+        <dt>Reset clears the document</dt>
+        <dd>
+          The tool’s reset cancels any pending rebuild, clears the field and
+          removes the preview iframe’s <code>srcdoc</code>, leaving an empty
+          frame. It does not change the status text.
+        </dd>
+      </div>
+    </dl>
+    <details class="hp-technical">
+      <summary>Technical details <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="hp-rows">
+          <div>
+            <dt>Download HTML identity</dt>
+            <dd>
+              The button saves the current field text as a
+              <code>text/html</code> blob named <code>html-playground.html</code>
+              — byte for byte the same string assigned to the preview, including
+              the empty-field form. The temporary object URL is revoked
+              4,000 ms after the click.
+            </dd>
+          </div>
+          <div>
+            <dt>Opening-panel carry-over</dt>
+            <dd>
+              Only the HTML entry field exists on the opening panel. A non-empty
+              entry is copied to the workspace HTML field and an
+              <code>input</code> event is dispatched on it; the opening field is
+              then cleared. An empty entry copies nothing.
+            </dd>
+          </div>
+          <div>
+            <dt>No defaults are seeded</dt>
+            <dd>
+              The workspace field has no preset value in the studio code, and
+              there is no separate CSS field for this slug. The only pre-filled
+              path is the optional opening-panel entry described above; otherwise
+              the first preview document is the empty one in the worked examples.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .hp-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .hp-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .hp-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .hp-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .hp-section p { margin: 0; max-inline-size: 74ch; }
+  .hp-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .hp-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: hp-step;
+  }
+  .hp-steps li {
+    counter-increment: hp-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .hp-steps li::before {
+    content: counter(hp-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .hp-steps span { min-inline-size: 0; }
+
+  .hp-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .hp-examples li {
+    display: grid;
+    gap: 8px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .hp-examples h3 { margin: 0; }
+  .hp-examples p { overflow-wrap: anywhere; }
+  .hp-note { color: var(--muted, #5a6b7a); overflow-wrap: anywhere; }
+  .hp-doc {
+    display: block;
+    min-inline-size: 0;
+    padding: 12px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+    color: var(--deep-blue, #051c2c);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .hp-rows { display: grid; margin: 0; }
+  .hp-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .hp-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .hp-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .hp-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .hp-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .hp-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .hp-technical summary::-webkit-details-marker { display: none; }
+  .hp-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .hp-technical[open] :global(svg) { transform: rotate(90deg); }
+  .hp-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .hp-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .hp-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hp-section * { transition: none; }
+  }
+</style>

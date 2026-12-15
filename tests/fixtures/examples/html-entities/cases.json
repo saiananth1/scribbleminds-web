@@ -1,0 +1,196 @@
+{
+  "encode": [
+    {
+      "name": "empty",
+      "input": "",
+      "expected": ""
+    },
+    {
+      "name": "plain text unchanged",
+      "input": "Hello world",
+      "expected": "Hello world"
+    },
+    {
+      "name": "all five special characters",
+      "input": "&<>\"'",
+      "expected": "&amp;&lt;&gt;&quot;&#39;"
+    },
+    {
+      "name": "workbench sample div",
+      "input": "<div class=\"card\">Scribbleminds & \"Local Tools\"</div>",
+      "expected": "&lt;div class=&quot;card&quot;&gt;Scribbleminds &amp; &quot;Local Tools&quot;&lt;/div&gt;"
+    },
+    {
+      "name": "note paragraph with apostrophe and quotes",
+      "input": "<p class=\"note\">Tom & Jerry's \"Best\" Picks > Others</p>",
+      "expected": "&lt;p class=&quot;note&quot;&gt;Tom &amp; Jerry&#39;s &quot;Best&quot; Picks &gt; Others&lt;/p&gt;"
+    },
+    {
+      "name": "apostrophe with non-ASCII unchanged",
+      "input": "Tom & Jerry's café € 😀",
+      "expected": "Tom &amp; Jerry&#39;s café € 😀"
+    },
+    {
+      "name": "already-encoded input double-encodes",
+      "input": "&lt;tag&gt; &amp;",
+      "expected": "&amp;lt;tag&amp;gt; &amp;amp;"
+    },
+    {
+      "name": "bare ampersand between words",
+      "input": "Fish & chips",
+      "expected": "Fish &amp; chips"
+    },
+    {
+      "name": "comparison symbols",
+      "input": "5 > 3 & 2 < 4",
+      "expected": "5 &gt; 3 &amp; 2 &lt; 4"
+    },
+    {
+      "name": "slash backtick equals untouched",
+      "input": "a/b `c` = 5%",
+      "expected": "a/b `c` = 5%"
+    },
+    {
+      "name": "tab and line break untouched",
+      "input": "a\nb\tc",
+      "expected": "a\nb\tc"
+    },
+    {
+      "name": "non-ASCII only unchanged",
+      "input": "café € — 中文 😀",
+      "expected": "café € — 中文 😀"
+    }
+  ],
+  "decode": [
+    {
+      "name": "empty",
+      "input": "",
+      "expected": ""
+    },
+    {
+      "name": "plain text unchanged",
+      "input": "Hello world",
+      "expected": "Hello world"
+    },
+    {
+      "name": "the five encoded characters",
+      "input": "&amp;&lt;&gt;&quot;&#39;",
+      "expected": "&<>\"'"
+    },
+    {
+      "name": "workbench sample encoded",
+      "input": "&lt;div class=&quot;card&quot;&gt;Scribbleminds &amp; &quot;Local Tools&quot;&lt;/div&gt;",
+      "expected": "<div class=\"card\">Scribbleminds & \"Local Tools\"</div>"
+    },
+    {
+      "name": "section with encoded quotes decoded to tags as text",
+      "input": "&lt;section id=&quot;hero&quot;&gt;Fish &amp; Chips &#39;Deluxe&#39;&lt;/section&gt;",
+      "expected": "<section id=\"hero\">Fish & Chips 'Deluxe'</section>"
+    },
+    {
+      "name": "named references beyond the five",
+      "input": "&copy; &eacute; &mdash; &euro; &pound;",
+      "expected": "© é — € £"
+    },
+    {
+      "name": "apos named reference",
+      "input": "&apos;quoted&apos;",
+      "expected": "'quoted'"
+    },
+    {
+      "name": "named ligature expands to two characters",
+      "input": "a&fjlig;b",
+      "expected": "afjb"
+    },
+    {
+      "name": "decimal numeric references",
+      "input": "&#169; &#233; &#8364; &#65;",
+      "expected": "© é € A"
+    },
+    {
+      "name": "hex numeric references",
+      "input": "&#xA9; &#xe9; &#X41;",
+      "expected": "© é A"
+    },
+    {
+      "name": "emoji decimal and hex",
+      "input": "&#128512; &#x1F600;",
+      "expected": "😀 😀"
+    },
+    {
+      "name": "decimal with leading zeros",
+      "input": "&#0065;",
+      "expected": "A"
+    },
+    {
+      "name": "numeric without semicolon",
+      "input": "&#169 2026",
+      "expected": "© 2026"
+    },
+    {
+      "name": "legacy named without semicolon",
+      "input": "&copy 2026",
+      "expected": "© 2026"
+    },
+    {
+      "name": "legacy prefix longest match notit",
+      "input": "&notit;",
+      "expected": "¬it;"
+    },
+    {
+      "name": "real notin name beats legacy not",
+      "input": "&notin;",
+      "expected": "∉"
+    },
+    {
+      "name": "unknown entities left as typed",
+      "input": "&bogus; &xyzzy;",
+      "expected": "&bogus; &xyzzy;"
+    },
+    {
+      "name": "bare ampersand left as typed",
+      "input": "Fish & chips, R&D",
+      "expected": "Fish & chips, R&D"
+    },
+    {
+      "name": "double-encoded decodes one level only",
+      "input": "&amp;lt;",
+      "expected": "&lt;"
+    },
+    {
+      "name": "names are case sensitive, COPY works",
+      "input": "&COPY; &Copy;",
+      "expected": "© &Copy;"
+    },
+    {
+      "name": "uppercase legacy named references",
+      "input": "&AMP; &LT;",
+      "expected": "& <"
+    },
+    {
+      "name": "nbsp becomes U+00A0",
+      "input": "a&nbsp;b",
+      "expected": "a b"
+    },
+    {
+      "name": "tags in decode input stay literal text",
+      "input": "<b>bold</b> &amp; <i>x</i>",
+      "expected": "<b>bold</b> & <i>x</i>"
+    },
+    {
+      "name": "numeric with no digits left as typed",
+      "input": "&#; &#x;",
+      "expected": "&#; &#x;"
+    },
+    {
+      "name": "zero surrogate and out-of-range become replacement",
+      "input": "&#0; &#xD800; &#x110000;",
+      "expected": "� � �"
+    },
+    {
+      "name": "C1 numeric values remap through windows-1252",
+      "input": "&#128;&#150;",
+      "expected": "€–"
+    }
+  ]
+}

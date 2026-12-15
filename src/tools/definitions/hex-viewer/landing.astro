@@ -1,0 +1,337 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+// Exact dump lines verified with .scratch/hex-viewer-probe/probe.mjs, which
+// replicates the hex-viewer branch of src/tools/suite/dev-extras.ts verbatim
+// (lines 710-727: 16 bytes per row, 8-digit lowercase hex offset, hex field
+// padded to 47 chars, bytes 32-126 as-is else '·', cap of 4096 bytes) against
+// the fixture files in tests/fixtures/examples/hex-viewer/.
+const workedDump = [
+  '00000000  48 65 6c 6c 6f 2c 20 68 65 78 20 77 6f 72 6c 64  Hello, hex world',
+  '00000010  21 0a                                            !·',
+].join('\n');
+const edgesDump = '00000000  00 1f 20 7e 7f 80 ff 0a 09 41 61 30 7d 5c 00 ff  ·· ~·····Aa0}\\··';
+---
+
+<ToolLandingGuide
+  marketing={marketing}
+  sections={[
+    { id: 'view-steps', label: 'View' },
+    { id: 'worked-example', label: 'Worked example' },
+    { id: 'how-each-row-is-built', label: 'Row by row' },
+    { id: 'limits-and-errors', label: 'Limits and errors' },
+  ]}
+  singleColumn
+>
+  <div class="hv-guide">
+    <section class="hv-section" aria-labelledby="view-steps">
+      <h2 id="view-steps" tabindex="-1">View a file&rsquo;s bytes as offset, hex and ASCII rows</h2>
+      <ol class="hv-steps">
+        <li>
+          <h3>Choose a file, or drop one</h3>
+          <p>
+            Use the <strong>Choose file(s)</strong> field — its <strong>Choose file</strong> button, or drop one
+            file where it says <strong>Or drop a file here</strong>. The field takes a single file of any type.
+            Choosing or dropping a file opens the workspace; it does not start the dump on its own, because this
+            tool waits for the run button.
+          </p>
+        </li>
+        <li>
+          <h3>Or type text in Input text when no file is chosen</h3>
+          <p>
+            The <strong>Input text</strong> box (four rows) sits in the workspace next to the file field. With no
+            file chosen, the typed text is encoded as UTF-8 bytes and dumped instead of a file. If a file is
+            chosen at the same time, the file&rsquo;s bytes are dumped and the typed text is ignored. Pressing
+            <strong>Clear</strong> empties both fields, which is the way back to a text-only dump after a file was
+            chosen on this page.
+          </p>
+        </li>
+        <li>
+          <h3>Press Hex Viewer, then read the meta line and the dump</h3>
+          <p>
+            The run button is labelled <strong>Hex Viewer</strong>. The meta line reads
+            <code>&lt;byte count&gt; byte(s).</code>, followed by the dump itself: plain text lines in a code
+            block, with a <strong>Copy output</strong> button that copies the dump text. The tool produces no
+            download for it.
+          </p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="hv-section" aria-labelledby="worked-example">
+      <h2 id="worked-example" tabindex="-1">Worked example</h2>
+      <p>
+        An 18-byte text file holding <code>Hello, hex world!</code> followed by a line feed — hex
+        <code>48 65 6c</code> through <code>64</code>, then <code>21 0a</code> — gives the meta line
+        <code>18 byte(s).</code> and exactly:
+      </p>
+      <figure class="hv-example">
+        <figcaption>Output &mdash; meta line &ldquo;18 byte(s).&rdquo;</figcaption>
+        <div class="hv-pre-wrap"><pre class="hv-pre">{workedDump}</pre></div>
+      </figure>
+      <p>
+        The second byte row is a partial row: only <code>21 0a</code> remain, so the hex field is padded with
+        spaces and the ASCII gutter holds just two characters, <code>!</code> for byte <code>21</code> and
+        <code>·</code> for the line feed <code>0a</code>. The same bytes typed into Input text produce the same
+        two lines and the same meta line.
+      </p>
+      <p>
+        A 16-byte binary file holding <code>00 1f 20 7e 7f 80 ff 0a 09 41 61 30 7d 5c 00 ff</code> gives one full
+        row, <code>16 byte(s).</code> as its meta line:
+      </p>
+      <figure class="hv-example">
+        <figcaption>Output &mdash; one full row of binary bytes</figcaption>
+        <div class="hv-pre-wrap"><pre class="hv-pre">{edgesDump}</pre></div>
+      </figure>
+      <p>
+        In that gutter, byte <code>20</code> shows as a space and <code>7e</code> as <code>~</code> &mdash; the
+        ends of the printable range &mdash; while <code>00</code>, <code>1f</code>, <code>7f</code>,
+        <code>80</code>, <code>ff</code>, <code>0a</code> and <code>09</code> each show as <code>·</code>. The
+        middle dot is only a display placeholder: the real byte value stays readable in the hex column.
+      </p>
+    </section>
+
+    <section class="hv-section" aria-labelledby="how-each-row-is-built">
+      <h2 id="how-each-row-is-built" tabindex="-1">How each row is built</h2>
+      <p class="hv-lede">
+        Every row shows the same 16 bytes three ways: where they start, their hex values, and their ASCII
+        characters. There are no settings for row width, hex case, offset format or grouping &mdash; the layout
+        below is the only one this tool produces.
+      </p>
+      <dl class="hv-rows">
+        <div>
+          <dt>Offset column</dt>
+          <dd>The index of the row&rsquo;s first byte, in lowercase hex zero-padded to eight digits (&mdash; the
+          second row reads <code>00000010</code>, byte 16), followed by two spaces. Rows step by 16 bytes, so
+          offsets land on <code>00000000</code>, <code>00000010</code>, <code>00000020</code> and so on.</dd>
+        </div>
+        <div>
+          <dt>Hex column</dt>
+          <dd>Each byte as two lowercase hex digits, joined by single spaces, with no extra gap between the
+          eighth and ninth byte. The column is padded with trailing spaces to a fixed width (47 characters, the
+          width of a full row&rsquo;s hex), so the ASCII gutter starts in the same place on every row &mdash;
+          including the short last row of the worked example.</dd>
+        </div>
+        <div>
+          <dt>ASCII gutter</dt>
+          <dd>One character per byte present: bytes 32 to 126 (<code>20</code> to <code>7e</code>, space through
+          tilde) appear as their ASCII character, and every other byte appears as <code>·</code> (middle dot).
+          That means control bytes such as <code>00</code>, <code>09</code> and <code>0a</code>, the
+          <code>7f</code> delete byte, and every byte from <code>80</code> up all collapse to the same dot in
+          the gutter. The gutter is not wrapped in pipe characters.</dd>
+        </div>
+        <div>
+          <dt>Short last row</dt>
+          <dd>Missing bytes get no hex pair and no gutter character: their hex slots become spaces, keeping the
+          gutter aligned, but nothing stands in for bytes that are not there. A file whose size is an exact
+          multiple of 16 ends after its last full row &mdash; there is no trailing offset-only line.</dd>
+        </div>
+        <div>
+          <dt>Meta line</dt>
+          <dd>The total byte count of the whole input (chosen file, or encoded text) as
+          <code>&lt;count&gt; byte(s).</code> &mdash; <code>18 byte(s).</code> on the worked file,
+          <code>16 byte(s).</code> on the binary one. The grouping separator in large counts follows the
+          runtime locale, because the count is rendered with a locale-aware call that names no locale.</dd>
+        </div>
+      </dl>
+      <details class="hv-technical">
+        <summary>Rendering details behind the rows <Icon name="chevron" size={20} /></summary>
+        <div>
+          <ul>
+            <li>Row assembly: offset padded to 8 digits, two spaces, hex padded to 47 characters, two spaces,
+            gutter. A full row is therefore 8 + 2 + 47 + 2 + 16 characters.</li>
+            <li>Typed text is encoded with UTF-8 before dumping, so a character such as <code>é</code> occupies
+            two bytes (<code>c3 a9</code>) and shows as <code>··</code> in the gutter: typing
+            <code>café</code> gives meta <code>5 byte(s).</code> and the row
+            <code>00000000  63 61 66 c3 a9</code> followed by spaces and <code>caf··</code>.</li>
+            <li>Copy output copies the dump text exactly as produced, padding spaces included. No download is
+            attached to the result.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <section class="hv-section" aria-labelledby="limits-and-errors">
+      <h2 id="limits-and-errors" tabindex="-1">Limits and edge cases to check</h2>
+      <dl class="hv-rows">
+        <div>
+          <dt>Only the first 4,096 bytes are shown</dt>
+          <dd>The dump stops after 256 rows. The meta line still counts every byte and adds
+          <code>(first 4096 shown)</code>: a 4,097-byte file reads <code>4,097 byte(s) (first 4096 shown).</code>
+          and its last row is the one starting at <code>00000ff0</code>. Bytes past the cap change the meta
+          count but never appear in the dump.</dd>
+        </div>
+        <div>
+          <dt>A chosen file overrides typed text</dt>
+          <dd>Whenever a file is chosen, its first file&rsquo;s bytes are dumped and Input text is not read at
+          all &mdash; typing over a chosen file changes nothing until the file is cleared. Only the first chosen
+          or dropped file is used; the field is not a multiple selection.</dd>
+        </div>
+        <div>
+          <dt>&ldquo;(empty input)&rdquo; is output, not an error</dt>
+          <dd>With nothing chosen and nothing typed &mdash; or with a 0-byte file &mdash; the meta line reads
+          <code>0 byte(s).</code> and the output is the single line <code>(empty input)</code>. The processor
+          defines no error message for this tool: empty input still produces a result.</dd>
+        </div>
+        <div>
+          <dt>Field labels and fixed layout</dt>
+          <dd>The two fields are <strong>Choose file(s)</strong> (accepting any file type) and
+          <strong>Input text</strong>, and the run button is <strong>Hex Viewer</strong>. There is no choice of
+          bytes per row, offset base or case, no halfway gap in the hex column, and no search or byte
+          inspector on this page, whatever the one-line description suggests.</dd>
+        </div>
+        <div>
+          <dt>Output</dt>
+          <dd>The meta line and the dump lines described above, as code-formatted text with a Copy output
+          button. No download is produced for this dump.</dd>
+        </div>
+      </dl>
+      <details class="hv-technical">
+        <summary>Cap and meta arithmetic <Icon name="chevron" size={20} /></summary>
+        <div>
+          <ul>
+            <li>Shown bytes = the smaller of the input size and 4,096; rows = shown bytes in blocks of 16, so
+            the cap gives exactly 256 rows and the last row starts at offset <code>00000ff0</code> (byte
+            4,080).</li>
+            <li>The <code>(first 4096 shown)</code> suffix appears only when the byte count is greater than the
+            cap: a file of exactly 4,096 bytes reads plain <code>4,096 byte(s).</code> with no suffix.</li>
+            <li>The count in the meta line is the full input size even when the dump is capped, and its
+            thousands grouping follows the runtime locale rather than a fixed format.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+  </div>
+</ToolLandingGuide>
+
+<style>
+  .hv-guide {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .hv-section { display: grid; gap: 20px; min-inline-size: 0; }
+  .hv-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .hv-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .hv-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .hv-section p { max-inline-size: 72ch; margin: 0; }
+  .hv-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .hv-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: hv-step; }
+  .hv-steps li {
+    counter-increment: hv-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .hv-steps li::before {
+    content: counter(hv-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .hv-steps p { margin: 0; }
+
+  .hv-example { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
+  .hv-example figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .hv-pre-wrap {
+    overflow-x: auto;
+    min-inline-size: 0;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .hv-pre {
+    margin: 0;
+    padding: 12px 16px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    white-space: pre;
+  }
+
+  .hv-rows { display: grid; margin: 0; }
+  .hv-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .hv-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .hv-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .hv-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .hv-technical { border-block: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .hv-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    font-weight: 600;
+    color: var(--deep-blue, #051c2c);
+    cursor: pointer;
+    list-style: none;
+  }
+  .hv-technical summary::-webkit-details-marker { display: none; }
+  .hv-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .hv-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .hv-technical summary:hover, .hv-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
+  .hv-technical > div { display: grid; gap: 12px; padding-block-end: 20px; max-inline-size: 76ch; }
+  .hv-technical ul { margin: 0; padding-inline-start: 20px; }
+  .hv-technical li + li { margin-block-start: 8px; }
+  .hv-technical code { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .hv-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hv-guide * { transition: none; }
+  }
+</style>

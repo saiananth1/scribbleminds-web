@@ -1,0 +1,385 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'convert-entities', label: 'Convert entities' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-conversion-works', label: 'How conversion works' },
+  { id: 'limits-and-edge-cases', label: 'Limits and edge cases' },
+] as const;
+
+// Exact inputs and outputs from the processor in src/tools/suite/dev-suite.ts
+// (html-entities branch: encode replaces &, <, >, " and ' in that order;
+// decode assigns the input to a textarea's innerHTML and reads its value),
+// verified with .scratch/html-entities-probe/probe.mjs, which replicates the
+// encode chain verbatim and ports the browser's character-reference rules
+// for decode.
+const workedCases = [
+  {
+    title: 'Encode — a line of markup',
+    before: '<div class="card">Scribbleminds & "Local Tools"</div>',
+    after: '&lt;div class=&quot;card&quot;&gt;Scribbleminds &amp; &quot;Local Tools&quot;&lt;/div&gt;',
+  },
+  {
+    title: "Encode — apostrophe escaped, café, € and the emoji untouched",
+    before: "Tom & Jerry's café € 😀",
+    after: 'Tom &amp; Jerry&#39;s café € 😀',
+  },
+  {
+    title: 'Decode — the five encoded characters back to characters',
+    before: '&amp;&lt;&gt;&quot;&#39;',
+    after: '&<>"\'',
+  },
+  {
+    title: 'Decode — three spellings of the copyright sign',
+    before: '&copy; &#169; &#xA9;',
+    after: '© © ©',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="he-section" aria-labelledby="convert-entities">
+    <h2 id="convert-entities" tabindex="-1">Choose the direction in Operation, then convert</h2>
+    <ol class="he-steps">
+      <li>
+        <span>
+          <strong>Type or paste into HTML or plain text.</strong> This is the only input field.
+          For encode, paste the raw text or markup whose special characters should become
+          entities; for decode, paste text containing entities.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Operation, then select Convert Entities.</strong> The starting choice is
+          <code>Encode HTML entities</code>. Switch Operation to{' '}
+          <code>Decode HTML entities</code> to turn entities back into characters.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Read the result, then use Copy output.</strong> Before copying an encode result,
+          check the five replacements (see How conversion works) — and check whether your input was
+          already encoded text, which encodes a second time.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="he-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>
+      Encoding replaces exactly five characters and leaves the rest of the string as typed. Decoding
+      resolves named, decimal and hexadecimal references alike, so{' '}
+      <code>{'&copy;'}</code>, <code>{'&#169;'}</code> and <code>{'&#xA9;'}</code> all come back as
+      the same copyright sign.
+    </p>
+    <div class="he-cases">
+      {workedCases.map((entry) => (
+        <figure class="he-case">
+          <figcaption>{entry.title}</figcaption>
+          <div class="he-pair">
+            <div>
+              <span>Input — HTML or plain text</span>
+              <pre>{entry.before}</pre>
+            </div>
+            <div>
+              <span>Output</span>
+              <pre>{entry.after}</pre>
+            </div>
+          </div>
+        </figure>
+      ))}
+    </div>
+    <p>
+      The second case shows the apostrophe rule: <code>{'Jerry\'s'}</code> becomes{' '}
+      <code>{'Jerry&#39;s'}</code> — a numeric reference, never <code>{'&apos;'}</code> — while{' '}
+      <code>café</code>, <code>€</code> and the emoji pass through unchanged. There is no option to
+      escape non-ASCII characters as numbers.
+    </p>
+  </section>
+
+  <section class="he-section" aria-labelledby="how-conversion-works">
+    <h2 id="how-conversion-works" tabindex="-1">How encoding and decoding actually work</h2>
+    <dl class="he-rows">
+      <div>
+        <dt>Encode — five characters, ampersand first</dt>
+        <dd>
+          Each <code>&amp;</code> becomes <code>{'&amp;'}</code>, each <code>&lt;</code> becomes{' '}
+          <code>{'&lt;'}</code>, each <code>&gt;</code> becomes <code>{'&gt;'}</code>, each{' '}
+          <code>"</code> becomes <code>{'&quot;'}</code> and each <code>'</code> becomes{' '}
+          <code>{'&#39;'}</code>. The ampersand replacement runs first, so the ampersands the later
+          replacements insert are not escaped again — but an ampersand already in your input is.
+        </dd>
+      </div>
+      <div>
+        <dt>Encode — everything else stays as typed</dt>
+        <dd>
+          Letters, digits, spaces, tabs, line breaks, <code>/</code>, backticks and{' '}
+          <code>=</code> are untouched, and so is every non-ASCII character: <code>café € —</code>,{' '}
+          Chinese text and emoji come out exactly as they went in. Four of the five replacements are
+          named references; the apostrophe is the one numeric exception, written{' '}
+          <code>{'&#39;'}</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>Decode — resolved by a textarea, not a built-in table</dt>
+        <dd>
+          Decoding creates a textarea element, assigns your input to its{' '}
+          <code>innerHTML</code> and reads back its <code>value</code>. The browser's own parser
+          therefore resolves the full range of references it knows: named ones beyond the five
+          encoded characters (<code>{'&copy;'}</code>, <code>{'&eacute;'}</code>,{' '}
+          <code>{'&mdash;'}</code>, <code>{'&euro;'}</code>), decimal references such as{' '}
+          <code>{'&#233;'}</code>, and hexadecimal ones such as <code>{'&#xA9;'}</code> or{' '}
+          <code>{'&#X41;'}</code> with a capital X. Markup in the decode input is not turned into
+          elements: <code>&lt;b&gt;bold&lt;/b&gt;</code> typed into decode comes back as the same
+          characters, with only the references inside it resolved.
+        </dd>
+      </div>
+      <div>
+        <dt>Decode — one pass only</dt>
+        <dd>
+          Each reference is resolved once, left to right: <code>{'&amp;lt;'}</code> decodes to{' '}
+          <code>{'&lt;'}</code>, not to <code>&lt;</code>. A double-encoded string needs one decode
+          run per level, and encoding already-encoded text adds a level instead of removing one
+          (see Limits).
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="he-section" aria-labelledby="limits-and-edge-cases">
+    <h2 id="limits-and-edge-cases" tabindex="-1">Limits: no refusals, but some surprises</h2>
+    <dl class="he-rows">
+      <div>
+        <dt>Neither direction refuses input</dt>
+        <dd>
+          An empty field gives empty output in both directions, and no input produces an error.
+          Names the parser does not know stay exactly as typed —{' '}
+          <code>{'&bogus;'}</code> and <code>{'&xyzzy;'}</code> come back unchanged, as do a bare{' '}
+          <code>&amp;</code> in <code>Fish &amp; chips, R&amp;D</code> and digit-free references
+          such as <code>{'&#;'}</code> and <code>{'&#x;'}</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>Semicolons are optional for some references</dt>
+        <dd>
+          <code>{'&#169 2026'}</code> and <code>{'&copy 2026'}</code> both decode to{' '}
+          <code>© 2026</code> even without the closing semicolon. The catch is the longest-match
+          rule for legacy names: <code>{'&notit;'}</code> decodes to <code>¬it;</code> because{' '}
+          <code>{'&not'}</code> is itself a legacy name, while the real name{' '}
+          <code>{'&notin;'}</code> decodes to <code>∉</code>. Names are also case sensitive:{' '}
+          <code>{'&COPY;'}</code> gives <code>©</code> but <code>{'&Copy;'}</code> stays as typed.
+        </dd>
+      </div>
+      <div>
+        <dt>Invalid numeric values are repaired by the parser</dt>
+        <dd>
+          <code>{'&#0;'}</code>, the surrogate <code>{'&#xD800;'}</code> and the out-of-range{' '}
+          <code>{'&#x110000;'}</code> each decode to the replacement character <code>�</code>{' '}
+          instead of stopping the run. Values from 128 to 159 are remapped as if they were
+          Windows-1252: <code>{'&#128;'}</code> gives <code>€</code> and{' '}
+          <code>{'&#150;'}</code> gives <code>–</code>. Valid astral references are kept intact:{' '}
+          <code>{'&#x1F600;'}</code> gives <code>😀</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>Encoding already-encoded text double-encodes it</dt>
+        <dd>
+          Because the ampersand replacement runs on every <code>&amp;</code>, encoding{' '}
+          <code>{'&lt;tag&gt; &amp;'}</code> gives{' '}
+          <code>{'&amp;lt;tag&amp;gt; &amp;amp;'}</code>. Decode text that is already encoded first
+          if you meant the characters behind the entities; encode raw text once.
+        </dd>
+      </div>
+    </dl>
+    <details class="he-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="he-rows">
+          <div>
+            <dt>How each direction is computed</dt>
+            <dd>
+              Encoding chains five global replacements in this order: ampersand to{' '}
+              <code>{'&amp;'}</code>, then <code>&lt;</code> to <code>{'&lt;'}</code>,{' '}
+              <code>&gt;</code> to <code>{'&gt;'}</code>, <code>"</code> to{' '}
+              <code>{'&quot;'}</code> and <code>'</code> to <code>{'&#39;'}</code>. Decoding is three
+              statements: <code>document.createElement('textarea')</code>,{' '}
+              <code>textarea.innerHTML = input</code>, then reading{' '}
+              <code>textarea.value</code>. This tool's code contains no named-entity table of its
+              own — the set of names resolved on decode is the browser parser's.
+            </dd>
+          </div>
+          <div>
+            <dt>Encoder and decoder disagree on the apostrophe name</dt>
+            <dd>
+              The encoder writes <code>{'&#39;'}</code> for every apostrophe and never writes{' '}
+              <code>{'&apos;'}</code>. The decoder accepts both forms:{' '}
+              <code>{'&apos;quoted&apos;'}</code> decodes to <code>'quoted'</code>, so encoded text
+              from other tools that uses <code>{'&apos;'}</code> still decodes here.
+            </dd>
+          </div>
+          <div>
+            <dt>Named references can expand to more than one character</dt>
+            <dd>
+              Not every name stands for a single character: <code>{'&fjlig;'}</code> decodes to the
+              two characters <code>fj</code>, and <code>{'&nbsp;'}</code> decodes to U+00A0, an
+              invisible no-break space rather than an ordinary space.
+            </dd>
+          </div>
+          <div>
+            <dt>Text result with Copy output</dt>
+            <dd>
+              The result is text on screen with a Copy output button; this tool offers no file
+              download. The on-screen preview is truncated after 600 lines or 120,000 characters
+              with a note naming the total, while Copy output still copies the full converted text —
+              use it rather than selecting from a truncated preview.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .he-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .he-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .he-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .he-section p { margin: 0; max-inline-size: 74ch; }
+  .he-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .he-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: he-step;
+  }
+  .he-steps li {
+    counter-increment: he-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .he-steps li::before {
+    content: counter(he-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .he-steps span { min-inline-size: 0; }
+
+  .he-cases { display: grid; gap: 16px; min-inline-size: 0; }
+  .he-case { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
+  .he-case figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .he-pair { display: grid; gap: 12px; min-inline-size: 0; }
+  .he-pair > div { display: grid; gap: 6px; min-inline-size: 0; }
+  .he-pair span {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted, #5b6b7a);
+  }
+  .he-pair pre {
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-x: auto;
+    min-inline-size: 0;
+  }
+
+  .he-rows { display: grid; margin: 0; }
+  .he-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .he-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .he-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .he-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .he-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .he-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .he-technical summary::-webkit-details-marker { display: none; }
+  .he-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .he-technical[open] :global(svg) { transform: rotate(90deg); }
+  .he-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .he-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .he-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .he-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .he-section * { transition: none; }
+  }
+</style>
