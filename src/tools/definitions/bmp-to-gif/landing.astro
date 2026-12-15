@@ -1,0 +1,265 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const bmpPngHref = localizedPath('/image-tools/bmp-to-png/', locale);
+const sections = [
+  { id: 'convert-steps', label: 'Convert a BMP' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'palette-transparency', label: 'Palette and transparency' },
+  { id: 'limits-and-failures', label: 'Limits and failures' },
+];
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="bg-section" aria-labelledby="convert-steps">
+    <h2 id="convert-steps" tabindex="-1">Convert a BMP to GIF</h2>
+    <ol class="bg-steps">
+      <li>
+        <h3>Choose BMP</h3>
+        <p>Under <strong>Source image</strong>, select <strong>Choose BMP</strong> or drag one <code>.bmp</code> file into the area above. A 24-bit BMP holds colour only; a 32-bit BMP can also carry an alpha value per pixel — see the transparency note below.</p>
+      </li>
+      <li>
+        <h3>Leave the size blank, or set one side</h3>
+        <p><strong>Width (px)</strong> and <strong>Height (px)</strong> blank keep the displayed size. One side set scales the other proportionally; both set fit the picture inside them without changing its shape. There is no quality field for a GIF download.</p>
+      </li>
+      <li>
+        <h3>Convert BMP to GIF, then download</h3>
+        <p>Select <strong>Convert BMP to GIF</strong>, then use <strong>Download image</strong> for the <code>.gif</code> file. The name keeps the source base name — <code>picture.bmp</code> downloads as <code>picture.gif</code>.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="bg-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: 64 × 32 px, three flat colours</h2>
+    <p>
+      The measured test file is a 64 × 32 px, 24-bit BMP of 6,198 bytes: the left half is
+      <code>220, 36, 34</code>, the top-right quarter is <code>32, 120, 208</code>, and the bottom-right
+      quarter is <code>24, 168, 84</code>. Its download is a 170-byte GIF89a at 64 × 32 px with one frame,
+      a four-entry colour table and all three colours unchanged.
+    </p>
+    <dl class="bg-rows">
+      <div>
+        <dt>Left half</dt>
+        <dd>Reads back as <code>220, 36, 34, 255</code> — the same colour at the same size, fully opaque.</dd>
+      </div>
+      <div>
+        <dt>Top-right quarter</dt>
+        <dd>Reads back as <code>32, 120, 208, 255</code>. A 24-bit BMP has no alpha channel, so nothing here can be transparent.</dd>
+      </div>
+      <div>
+        <dt>Bottom-right quarter</dt>
+        <dd>Reads back as <code>24, 168, 84, 255</code>. Three input colours need only three palette entries, so this file loses no colour detail.</dd>
+      </div>
+      <div>
+        <dt>Width set to 32</dt>
+        <dd>With Height left blank, the same file downloads at 32 × 16 px (239 bytes in the measured probe), with the three zone colours still exact away from the edges.</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="bg-section" aria-labelledby="palette-transparency">
+    <h2 id="palette-transparency" tabindex="-1">At most 256 palette colours, and transparency that is on or off</h2>
+    <p>
+      A GIF stores pixels as indices into a palette of up to 256 entries. Flat BMP artwork with a handful of
+      colours survives that step exactly, as the worked example shows. A measured 512 × 16 px BMP gradient
+      with 512 distinct opaque colours came out as a 3,053-byte GIF89a whose colour table holds the full 256
+      entries, yet decoded back to only 89 distinct colours — neighbouring colours were merged, and sampled
+      pixels shifted by up to 5 units per channel (for example <code>0, 100, 255</code> came back as
+      <code>3, 100, 251</code>). Smooth gradients and skin tones can therefore band. This tool gives you no
+      palette-size or quality control to trade against it — Width and Height are the only settings — so for
+      gradients or soft edges, <a href={bmpPngHref}>BMP to PNG</a> is the closer copy.
+    </p>
+    <p>
+      Transparency is binary. A measured 32-bit BMP probe kept its alpha through decoding: fully transparent
+      pixels stayed transparent (<code>0, 0, 0, 0</code>), while a pixel at alpha 128 came out as
+      <code>32, 120, 208, 255</code> — colour kept, half transparency gone. A GIF marks a single palette
+      entry as the transparent one, so feathered shadows and anti-aliased edges harden instead of fading.
+    </p>
+    <p>
+      Colour is normalised while the BMP is decoded: recorded orientation is applied to the pixels, an ICC
+      profile is mapped to 8-bit sRGB (otherwise the sRGB space is set), depth becomes 8 bits, and embedded
+      metadata is stripped.
+    </p>
+  </section>
+
+  <section class="bg-section" aria-labelledby="limits-and-failures">
+    <h2 id="limits-and-failures" tabindex="-1">Limits and refusal messages</h2>
+    <p>
+      One BMP up to 16 MB, 4,096 px on either side and 12.5 megapixels. The download is always a single
+      still GIF frame — a BMP holds one picture, not an animation.
+    </p>
+    <details class="bg-technical">
+      <summary>Limits, output name and every refusal message <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="bg-rows bg-rows-failures">
+          <div>
+            <dt>Input file and caps</dt>
+            <dd>
+              One <code>.bmp</code> up to 16 MB, read as a single still frame. This pair is documented as
+              reading uncompressed or run-length encoded 24-bit and 32-bit BMPs; the measured files here are
+              uncompressed 24-bit (no alpha) and 32-bit (alpha kept through decoding, then binary in the GIF).
+              BMP rows are stored bottom-up in BGR order in the file — the decoder reads them in the right
+              order, as the worked example&rsquo;s top and bottom quarters confirm. The picture can be up to
+              4,096 px per side and 12.5 megapixels; those caps are checked before any resizing, so setting a
+              smaller Width cannot rescue an input that is already over them. Width and Height accept whole
+              numbers from 1 to 4,096 px and fit the picture inside the box without changing its shape.
+            </dd>
+          </div>
+          <div>
+            <dt>Output</dt>
+            <dd>
+              A single-frame GIF named after the source (<code>picture.bmp</code> → <code>picture.gif</code>),
+              verified as GIF data before download. With both size fields blank it keeps the decoded width and
+              height; metadata stripped at decode time does not carry into the GIF.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
+            <dd>The bytes do not identify as a BMP — the file starts without the <code>BM</code> signature, is too short to hold a header, or the pixel data is damaged. A JPG, PNG or GIF renamed to <code>.bmp</code> lands here too, as does a BMP whose pixel data cannot be read. Re-export a genuine BMP and check the contents, not just the extension.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
+            <dd>The BMP header reports over 4,096 px on a side or over 12.5 megapixels. Make a smaller BMP copy and retry; the size fields here are applied after this check.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
+            <dd>A Width or Height value was not a whole number between 1 and 4,096. Clear the field to keep the original side, or type a valid size and convert again.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
+            <dd>The GIF encode failed on this device. Reducing Width or Height is the practical next step; <a href={bmpPngHref}>BMP to PNG</a> avoids the palette encode entirely.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
+            <dd>Conversion ran out of time on this device. A smaller BMP is the reliable fix; retrying the same large file usually reaches the same stop.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
+            <dd>The decoding worker itself failed to start on this device. Reload the page and convert again; a file that stops here never reached the file checks above.</dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .bg-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .bg-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .bg-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .bg-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .bg-section p { margin: 0; max-inline-size: 74ch; overflow-wrap: break-word; }
+  .bg-section a {
+    color: var(--primary-pressed, #1c44dc);
+    text-underline-offset: 3px;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+  }
+  .bg-section a:hover, .bg-section a:focus-visible { text-decoration-thickness: 2px; }
+  .bg-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- steps --- */
+  .bg-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: bg-step;
+  }
+  .bg-steps li {
+    counter-increment: bg-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .bg-steps li::before {
+    content: counter(bg-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-variant-numeric: tabular-nums;
+  }
+  .bg-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .bg-rows { display: grid; margin: 0; }
+  .bg-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .bg-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .bg-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .bg-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .bg-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
+
+  /* --- technical details --- */
+  .bg-technical { border-block: 1px solid var(--line, #e6e6e6); }
+  .bg-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+  .bg-technical summary::-webkit-details-marker { display: none; }
+  .bg-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .bg-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .bg-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .bg-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .bg-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .bg-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bg-section * { transition: none; }
+  }
+</style>

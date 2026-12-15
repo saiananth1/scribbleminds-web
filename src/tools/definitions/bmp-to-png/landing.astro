@@ -1,0 +1,376 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+
+const sections = [
+  { id: 'convert-steps', label: 'Convert BMP to PNG' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'alpha-rows-color', label: '32-bit alpha, rows and color' },
+  { id: 'if-it-fails', label: 'If conversion stops' },
+] as const;
+
+const jpgHref = localizedPath('/image-tools/bmp-to-jpg/', locale);
+const resizeHref = localizedPath('/image-tools/resize-image/', locale);
+
+// Worked-example numbers verified with .scratch/bmp-to-png-probe/probe.mjs, which mirrors
+// src/tools/image/image-codecs.ts (identify, readImages, convert to PNG) using the repo Magick
+// WASM x86 build. Fixtures are test assets under tests/fixtures/examples/bmp-to-png/ and are
+// never served here. Equivalence limit: sharp cannot decode BMP in this environment, so the
+// cross-check was sharp decoding of the probe PNG outputs against the hand-built logical
+// pixels, not a second BMP decoder. Palette-8, 16-bit, RLE8, top-down and V4/V5/bitfield-mask
+// variants below are probe results only; the live-tested replay covers the 24-bit bands file,
+// the padded 5 x 3 file and the plain 32-bit alpha file.
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="bp-section" aria-labelledby="convert-steps">
+    <h2 id="convert-steps" tabindex="-1">Convert a BMP to PNG</h2>
+    <ol class="bp-steps">
+      <li>
+        <h3>Choose BMP</h3>
+        <p>
+          Under <strong>Source image</strong>, select <strong>Choose BMP</strong> or drag one{' '}
+          <code>.bmp</code> file into the area above. One BMP image is converted per run.
+        </p>
+      </li>
+      <li>
+        <h3>Leave the size blank, or set one side</h3>
+        <p>
+          Leave <strong>Width (px)</strong> and <strong>Height (px)</strong> empty to keep the displayed
+          size. Set one side to scale the other proportionally, or set both to fit the image inside
+          that box without changing its shape. There is no quality slider for PNG.
+        </p>
+      </li>
+      <li>
+        <h3>Convert BMP to PNG, then download</h3>
+        <p>
+          Select <strong>Convert BMP to PNG</strong> and download the PNG, named from your file with the
+          extension changed — <code>photo.bmp</code> becomes <code>photo.png</code>. If transparency
+          matters, check the transparent areas over a contrasting background before you rely on them.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="bp-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: bottom-up rows land the right way up</h2>
+    <p class="bp-lede">
+      The check picture is 64 × 32 px, 6,198 B as a 24-bit BMP, in four 16 px vertical bands: red, blue,
+      a third band that is green in its top half and purple in its bottom half, and amber. BMP rows are
+      stored bottom row first, so that split band is the tell: a decoder that ignored the row order
+      would swap the green and purple. With both size fields blank, the downloaded PNG is also
+      64 × 32 px (129 B in the processor-equivalent probe), and the sampled pixels match the BMP:
+    </p>
+    <div class="bp-table-wrap" role="region" aria-label="Worked example BMP to PNG pixels" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">Pixel</th><th scope="col">Decoded BMP (RGB)</th><th scope="col">Downloaded PNG (RGBA)</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Red band, (8, 8)</th><td>220, 36, 34</td><td>220, 36, 34, 255</td></tr>
+          <tr><th scope="row">Blue band, (24, 8)</th><td>34, 84, 220</td><td>34, 84, 220, 255</td></tr>
+          <tr><th scope="row">Third band, top half, (40, 8)</th><td>36, 180, 90</td><td>36, 180, 90, 255</td></tr>
+          <tr><th scope="row">Third band, bottom half, (40, 24)</th><td>120, 50, 160</td><td>120, 50, 160, 255</td></tr>
+          <tr><th scope="row">Amber band, (56, 8)</th><td>240, 200, 40</td><td>240, 200, 40, 255</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Setting Width to 32 instead fits the same picture to 32 × 16 px (355 B in the probe); the band-centre
+      pixels — at (4, 4), (12, 4), (20, 4) and (28, 4), with purple still at (20, 12) — keep the same
+      values. A different PNG encoder writes a different byte count for the same pixels (192 B for the
+      full-size picture through a sharp re-encode); size here means the measured probe output, not a
+      fixed PNG byte count for every BMP. Flat bands like these compress far below the uncompressed BMP,
+      but a detailed picture does not shrink by a promised ratio.
+    </p>
+  </section>
+
+  <section class="bp-section" aria-labelledby="alpha-rows-color">
+    <h2 id="alpha-rows-color" tabindex="-1">32-bit alpha can carry over; rows, padding and BGR order are handled</h2>
+    <dl class="bp-rows">
+      <div>
+        <dt>Alpha in a plain 32-bit BMP came through exactly</dt>
+        <dd>
+          A second check picture — 64 × 32 px, 8,246 B, 32-bit with an ordinary 40-byte header — has four
+          bands with alpha 255, 255, 128 and 0. Its PNG (133 B in the probe) keeps those levels at the
+          same sample points, including alpha 128 on the third band and alpha 0 on the fourth, with
+          nothing filled behind the picture. That is the difference from{' '}
+          <a href={jpgHref}>BMP to JPG</a>, where JPG has no alpha channel and transparent areas are
+          flattened onto white.
+        </dd>
+      </div>
+      <div>
+        <dt>The header form can change the alpha result</dt>
+        <dd>
+          In probes, 32-bit files whose newer V4 or V5 header declares red, green, blue and alpha masks
+          kept the same alpha levels, while a 40-byte header followed by separate trailing colour masks
+          lost them: the half-transparent band came out opaque and the transparent band came out opaque
+          black. BMP's fourth byte is officially unused in a plain header and readers differ on it, so
+          treat a transparent BMP as a file to check, not a master — if the transparency must survive in
+          other programs too, export a PNG from the program that made the picture.
+        </dd>
+      </div>
+      <div>
+        <dt>24-bit BMP has no alpha to keep</dt>
+        <dd>
+          The worked-example PNG is fully opaque, because a 24-bit BMP stores three bytes per pixel and
+          no transparency. Converting does not invent a transparent background.
+        </dd>
+      </div>
+      <div>
+        <dt>Bottom-up rows, BGR bytes and row padding</dt>
+        <dd>
+          Pixels are stored blue, green, red — not red, green, blue — and each row is padded out to a
+          multiple of four bytes. A 5 × 3 px probe file (102 B: three 15-byte rows plus one padding byte
+          each) converted to a 147 B PNG with its corners exact, top-left 255, 0, 0, 255 and bottom-left
+          200, 100, 50, 255: the padding byte was skipped and the bottom row stored first appeared at the
+          bottom. A matching top-down file (negative height) decoded to the same pixels in the probe.
+        </dd>
+      </div>
+      <div>
+        <dt>Other BMP depths decoded in probes; color is not promised beyond 8-bit sRGB</dt>
+        <dd>
+          The file check looks only for the <code>BM</code> header on a file longer than 54 bytes, so the
+          decoder decides the rest. Small 8-bit palette, 16-bit and RLE8 probe files also decoded to
+          their expected pixels — palette colours expanded, 5-bit channels expanded to 8-bit, RLE runs
+          unwound — but the forms tested through the controls here are the 24-bit and 32-bit files above,
+          so do not rely on every file of another depth. Whatever the source, pixels are normalized to
+          8-bit sRGB (an embedded profile is converted; files without one are treated as sRGB), embedded
+          metadata is stripped, and any recorded orientation is applied before sizing. At blank size the
+          PNG write adds no quality loss on top of that mapping; setting a size resamples the picture.
+          To set an exact output size first, use <a href={resizeHref}>Resize Image</a> on a copy.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="bp-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
+    <p class="bp-lede">
+      A refused run produces no download. The limits and the exact refusal wording are listed below.
+    </p>
+    <details class="bp-technical">
+      <summary>Technical details, limits and failure messages <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="bp-rows bp-rows-failures">
+          <div>
+            <dt>File and dimension limits</dt>
+            <dd>
+              One BMP file up to 16 MB, up to 4,096 px on either side and 12.5 megapixels in total. The
+              caps are checked before any Width or Height resizing, so typing a smaller size here cannot
+              rescue an input that is already over them — shrink a copy first.
+            </dd>
+          </div>
+          <div>
+            <dt>Output name</dt>
+            <dd>
+              The PNG takes your file name with its extension replaced by <code>.png</code> —{' '}
+              <code>photo.bmp</code> becomes <code>photo.png</code>. Path separators and control characters
+              in the name are replaced with underscores, and a name left empty once its extension is removed
+              falls back to <code>image</code>.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
+            <dd>
+              The bytes are not a readable BMP — commonly a different format renamed to <code>.bmp</code>,
+              a file of 54 bytes or fewer, or a BMP whose header or pixel rows are damaged or truncated
+              (a probe file cut to its first 100 bytes stopped with this message). The check reads the{' '}
+              <code>BM</code> header inside the file, not just the extension. Re-export a genuine BMP and
+              check that it opens outside this tool.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
+            <dd>
+              The image is over 4,096 px on a side or over 12.5 megapixels in total. Make a smaller copy and
+              convert that copy. (A BMP over the side cap can be stopped earlier by the decoder ping with the
+              could-not-be-read message above instead — either way there is no download, and resizing cannot
+              rescue it.)
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
+            <dd>
+              A Width or Height value was not a whole number from 1 to 4,096 px. Clear the field to keep the
+              original side, or type a valid value and convert again.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
+            <dd>
+              The PNG encode failed on this device. Reducing Width or Height is the practical next step.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
+            <dd>
+              The conversion ran out of time on this device. A smaller image is the reliable fix; retrying
+              the same large file usually reaches the same stop.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
+            <dd>
+              The converter itself failed to start, before any file was read. Reloading the page is the
+              first step; if it keeps happening, a current browser is the next.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .bp-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .bp-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .bp-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .bp-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .bp-section p { margin: 0; max-inline-size: 76ch; }
+  .bp-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .bp-section a:hover, .bp-section a:focus-visible { text-decoration-thickness: 2px; }
+  .bp-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .bp-lede { max-inline-size: 72ch; }
+
+  /* --- steps --- */
+  .bp-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: bp-step;
+  }
+  .bp-steps li {
+    counter-increment: bp-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .bp-steps li::before {
+    content: counter(bp-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .bp-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .bp-rows { display: grid; margin: 0; }
+  .bp-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .bp-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .bp-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .bp-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .bp-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  /* --- technical details --- */
+  .bp-technical {
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+  }
+  .bp-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    list-style: none;
+    cursor: pointer;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .bp-technical summary::-webkit-details-marker { display: none; }
+  .bp-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .bp-technical[open] :global(svg) { transform: rotate(90deg); }
+  .bp-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .bp-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .bp-technical > div { padding-block-end: 8px; }
+
+  /* --- worked example table --- */
+  .bp-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    max-inline-size: 100%;
+  }
+  .bp-section table {
+    inline-size: 100%;
+    min-inline-size: 34rem;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .bp-section th, .bp-section td {
+    padding: 10px 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+  }
+  .bp-section thead th {
+    background: var(--canvas-soft, #f7f7f7);
+    font-weight: 700;
+    color: var(--ink, #333);
+  }
+  .bp-section tbody th { inline-size: 34%; font-weight: 550; color: var(--deep-blue, #051c2c); }
+  .bp-section td { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .bp-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .bp-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bp-section * { transition: none; }
+  }
+</style>
