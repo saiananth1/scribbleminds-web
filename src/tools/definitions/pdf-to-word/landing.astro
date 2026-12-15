@@ -1,0 +1,446 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const wordToPdfHref = localizedPath('/pdf-tools/word-to-pdf/', locale);
+const ocrHref = localizedPath('/pdf-tools/pdf-ocr/', locale);
+const unlockHref = localizedPath('/pdf-tools/unlock-pdf/', locale);
+const compressHref = localizedPath('/pdf-tools/compress-pdf/', locale);
+const unavailableMessage =
+  'PDF to Word conversion is not configured on this server yet. Your upload is kept temporarily so you can retry later, and no file was produced.';
+---
+
+<ToolLandingGuide
+  {marketing}
+  singleColumn
+  sections={[
+    { id: 'convert-steps', label: 'Convert' },
+    { id: 'current-state', label: 'Current state' },
+    { id: 'upload-cleanup', label: 'Upload & cleanup' },
+    { id: 'worked-example', label: 'Fixture check' },
+    { id: 'layout-limits', label: 'Layout limits' },
+    { id: 'file-requirements', label: 'File requirements' },
+    { id: 'if-it-fails', label: 'If it fails' },
+  ]}
+>
+  <div class="pw-guide">
+    <section class="pw-section" aria-labelledby="convert-steps">
+      <h2 id="convert-steps" tabindex="-1">Convert a PDF to Word on the server</h2>
+      <ol class="pw-steps">
+        <li>
+          <h3>Choose PDF</h3>
+          <p>
+            Select <strong>Choose PDF</strong> or drop one file into the area above. The picker
+            takes one file at a time and shows its limit as &ldquo;PDF (.pdf) · 1 file · 10 MB per
+            file&rdquo;. Choosing a file only fills in the panel heading <strong>Export to editable
+            Word</strong> and a selection line such as &ldquo;notes.pdf · 2 KB — uploads only when
+            you choose Upload and convert.&rdquo; No bytes are sent at this point.
+          </p>
+        </li>
+        <li>
+          <h3>Read the disclosure, then Upload and convert</h3>
+          <p>
+            The panel states: &ldquo;This uploads your file to Scribbleminds for a conversion
+            service to process. Retryable uploads and downloads are stored temporarily and removed
+            by scheduled cleanup.&rdquo; Only when you select <strong>Upload and convert</strong>
+            does the page post the file to the server job endpoint. The status line then reads
+            &ldquo;Uploading and starting the conversion job&hellip;&rdquo; and polls until the job
+            reaches a terminal state.
+          </p>
+        </li>
+        <li>
+          <h3>Read the terminal message before expecting a file</h3>
+          <p>
+            On this server today, step 2 ends with the unavailable message in the next section and
+            no download is offered. On a server where a converter is configured, a finished job
+            would show a <strong>Result</strong> panel with a <strong>Download Word file</strong>
+            link naming the file with a <code>.docx</code> ending. Do not plan on that download
+            from this server yet — judge the run by the message it actually shows.
+          </p>
+        </li>
+      </ol>
+      <p>
+        Need the opposite direction? <a href={wordToPdfHref}>Word to PDF</a> is a separate page;
+        this picker takes only <code>.pdf</code> files.
+      </p>
+    </section>
+
+    <section class="pw-section" aria-labelledby="current-state">
+      <h2 id="current-state" tabindex="-1">The converter is not configured on this server yet</h2>
+      <div class="pw-state">
+        <p>
+          No conversion provider key is set on this server, so every new PDF to Word job ends in
+          the published unavailable state. The server&rsquo;s exact message is:
+        </p>
+        <p class="pw-state-message">&ldquo;{unavailableMessage}&rdquo;</p>
+        <p>
+          After that message the page shows <strong>Conversion failed.</strong> in the status line
+          and offers <strong>Retry conversion</strong>, because the upload is kept temporarily for
+          a later retry. No <code>.docx</code> file is produced and no download link appears.
+          Retrying before a provider is configured simply reaches the same message again.
+        </p>
+      </div>
+    </section>
+
+    <section class="pw-section" aria-labelledby="upload-cleanup">
+      <h2 id="upload-cleanup" tabindex="-1">Upload, retention and cleanup — as coded</h2>
+      <dl class="pw-rows">
+        <div>
+          <dt>When bytes leave your device</dt>
+          <dd>
+            Only when you select <strong>Upload and convert</strong> (or
+            <strong>Retry conversion</strong> for an already-uploaded job). Selecting, previewing
+            or dropping a file into the picker sends nothing; the client checks the name, size and
+            first bytes locally first.
+          </dd>
+        </div>
+        <div>
+          <dt>What the server keeps</dt>
+          <dd>
+            The accepted upload is stored with its job record while the job is queued, processing,
+            or failed-but-retryable. A successful job deletes the upload as soon as its result file
+            is written; a non-retryable failure deletes it promptly. Retryable failures — including
+            the unconfigured message above — keep the upload so
+            <strong>Retry conversion</strong> can rerun the job without picking the file again.
+          </dd>
+        </div>
+        <div>
+          <dt>When cleanup removes files</dt>
+          <dd>
+            A scheduled sweep (<code>scripts/cleanup-office-jobs.mjs</code>) deletes finished or
+            failed jobs older than 24 hours, and abandoned queued or processing jobs older than 2
+            hours. A stale processing job whose upload is still present is requeued instead of
+            deleted, so a server restart does not strand it.
+          </dd>
+        </div>
+        <div>
+          <dt>Sensitive documents</dt>
+          <dd>
+            Because this tool uploads by design, do not send a PDF you would not entrust to a
+            server. If the document must stay with you alone, use a desktop program that performs
+            the conversion locally instead.
+          </dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="pw-section" aria-labelledby="worked-example">
+      <h2 id="worked-example" tabindex="-1">Fixture check: what the test PDF proves</h2>
+      <p class="pw-lede">
+        The test fixture for this page is a 2,021-byte <code>notes.pdf</code> with one page. It was
+        built with fixed dates and standard fonts so every run produces the same bytes. Nothing
+        about it is offered as a download here.
+      </p>
+      <div class="pw-example">
+        <h3>The four lines drawn on the page</h3>
+        <ul>
+          <li>A heading in a larger bold font: <strong>Scribbleminds PDF to Word Notes</strong>.</li>
+          <li>One paragraph line: <strong>Summary line for the pdf to word export check.</strong></li>
+          <li>Two list lines: <strong>- First export item</strong> and <strong>- Second export
+            item</strong>.</li>
+        </ul>
+        <p>
+          Replaying this fixture through the real controls exercises the pick-time checks, the
+          upload disclosure, the job poll and the terminal message. On this server the expected
+          end state is the unavailable message above with no download — the fixture proves the
+          flow reaches the server honestly, not that a Word file comes back. Its first five bytes
+          are the <code>%PDF-</code> check both the page and the server apply before any job
+          starts.
+        </p>
+      </div>
+    </section>
+
+    <section class="pw-section" aria-labelledby="layout-limits">
+      <h2 id="layout-limits" tabindex="-1">Editable export rebuilds structure — expect differences</h2>
+      <p class="pw-lede">
+        A PDF stores positioned characters on a page; a Word document stores flowing paragraphs,
+        headings, lists and tables. Converting therefore rebuilds structure by inference rather
+        than copying it. The tool&rsquo;s own limits state the consequence plainly: editable export
+        rebuilds document structure, so complex layouts, charts, and fonts may differ from the PDF.
+      </p>
+      <dl class="pw-rows">
+        <div>
+          <dt>Paragraphs, headings and lists</dt>
+          <dd>
+            Simple single-column text converts most reliably. Where lines sit close together the
+            converter must guess paragraph breaks, joins and heading levels from size and spacing;
+            proofread the result and fix any merged or split paragraphs by hand.
+          </dd>
+        </div>
+        <div>
+          <dt>Tables and columns</dt>
+          <dd>
+            Ruled, evenly aligned tables rebuild best. Borderless tables, merged cells and
+            multi-column pages are the usual cleanup points: columns can merge, reading order can
+            shift, and a borderless table can arrive as plain paragraphs. Check every cell against
+            the PDF before reusing numbers.
+          </dd>
+        </div>
+        <div>
+          <dt>Charts, headers and fonts</dt>
+          <dd>
+            Charts and diagrams typically arrive as pictures rather than editable chart data, and
+            running headers or footers may land in the body text. If a font named in the PDF is
+            missing on the machine that opens the Word file, that machine substitutes a similar
+            font and line lengths shift. Always proofread the Word file before using it.
+          </dd>
+        </div>
+        <div>
+          <dt>Scanned pages</dt>
+          <dd>
+            Scanned pages need searchable text first — try
+            <a href={ocrHref}>Make searchable (OCR)</a>. An image-only page has no text layer to
+            rebuild, so OCR comes first and its recognition mistakes come with it.
+          </dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="pw-section" aria-labelledby="file-requirements">
+      <h2 id="file-requirements" tabindex="-1">PDF to Word file requirements</h2>
+      <dl class="pw-rows">
+        <div>
+          <dt>Input file</dt>
+          <dd>One unlocked <code>.pdf</code> file up to 10 MB (10 × 1,024 × 1,024 bytes). The picker
+            format reads &ldquo;PDF (.pdf) · 1 file · 10 MB per file&rdquo;. A larger file is
+            stopped when chosen, before any upload.</dd>
+        </div>
+        <div>
+          <dt>Validity check</dt>
+          <dd>Both the page and the server require the first five bytes to be
+            <code>%PDF-</code>. A file renamed to <code>.pdf</code> whose contents are something
+            else is refused with the &ldquo;not a valid PDF&rdquo; message below.</dd>
+        </div>
+        <div>
+          <dt>Page count</dt>
+          <dd>No separate page cap is set for this tool — the 10 MB file cap above is the stated
+            limit, so a long document is stopped by size, not by a page number.</dd>
+        </div>
+        <div>
+          <dt>Passwords</dt>
+          <dd>Choose an unlocked PDF. Password-protected files cannot be converted here; remove
+            the protection first with <a href={unlockHref}>Unlock PDF</a>, or in the program that
+            wrote the file, then upload the unlocked copy. A file over the cap can first be
+            reduced with <a href={compressHref}>Compress PDF</a>.</dd>
+        </div>
+        <div>
+          <dt>Output name (configured servers)</dt>
+          <dd>One Word file named by replacing the <code>.pdf</code> ending with
+            <code>.docx</code> — <code>notes.pdf</code> downloads as <code>notes.docx</code> and
+            <code>my.notes.pdf</code> as <code>my.notes.docx</code>. On this server no output file
+            is produced while the converter stays unconfigured.</dd>
+        </div>
+        <div>
+          <dt>Server job limits</dt>
+          <dd>Jobs run as accept, enqueue and poll with per-address and monthly caps, a small
+            concurrent-job limit, and at most three attempts per job. When a cap is reached the
+            job is refused with the busy or budget messages below, before any conversion starts.</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="pw-section" aria-labelledby="if-it-fails">
+      <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
+      <p class="pw-lede">
+        Each stop below names its own cause. Open the matching entry before changing anything —
+        the fix for one message does not fix another.
+      </p>
+      <details class="pw-technical">
+        <summary>{unavailableMessage} <Icon name="chevron" size={20} /></summary>
+        <div>
+          <p>This is the current state of this server: no conversion provider key is set, so the
+            job fails as unconfigured and no file is produced. The upload is kept temporarily so
+            the same job can be retried later without uploading again, and scheduled cleanup
+            removes it if it is never retried. Uploading a different PDF reaches the same message
+            until a provider is configured.</p>
+        </div>
+      </details>
+      <details class="pw-technical">
+        <summary>&ldquo;Conversions are busy right now. Try again in a moment.&rdquo; <Icon name="chevron" size={20} /></summary>
+        <div>
+          <p>The server already has its small limit of concurrent jobs running. Wait a moment and
+            upload again; this refusal happens before a job is created, so nothing was queued or
+            kept from the refused attempt.</p>
+        </div>
+      </details>
+      <details class="pw-technical">
+        <summary>&ldquo;Conversion is unavailable right now. Try again later.&rdquo; <Icon name="chevron" size={20} /></summary>
+        <div>
+          <p>The job endpoint could not complete the request — for example a poll that failed
+            before any terminal state was recorded. This is a service-availability message, not a
+            verdict on your PDF. Try again; if the job had already been accepted, its upload is
+            still held for a retry within the cleanup window above.</p>
+        </div>
+      </details>
+      <details class="pw-technical">
+        <summary>&ldquo;Choose a PDF file (.pdf).&rdquo; / empty / exceeds / not valid <Icon name="chevron" size={20} /></summary>
+        <div>
+          <p>These appear when the file is chosen, before any upload. A wrong extension is refused
+            by name (&ldquo;Choose a PDF file (.pdf).&rdquo;), an empty file is told to choose a
+            file that contains data, a file over 10 MB reads &ldquo;exceeds the 10 MB limit.
+            Choose a smaller file.&rdquo;, and contents failing the <code>%PDF-</code> check read
+            &ldquo;This file is not a valid PDF. Choose an unlocked .pdf file.&rdquo; Fix the file
+            — re-save it as a real, unlocked PDF under the cap — then pick it again.</p>
+        </div>
+      </details>
+      <details class="pw-technical">
+        <summary>&ldquo;The conversion was interrupted before it finished. You can retry this job without uploading again.&rdquo; <Icon name="chevron" size={20} /></summary>
+        <div>
+          <p>The job was still running when its server lease expired, for example after a server
+            restart. The upload is kept and <strong>Retry conversion</strong> reruns the same job.
+            The retry budget is three attempts in total; after that the page asks you to upload
+            the file again to start over.</p>
+        </div>
+      </details>
+      <details class="pw-technical">
+        <summary>&ldquo;This job has used all of its retries.&rdquo; / cleaned up <Icon name="chevron" size={20} /></summary>
+        <div>
+          <p>Either the job reached its three-attempt limit (&ldquo;This job has used all of its
+            retries. Upload the file again to start over.&rdquo;) or scheduled cleanup already
+            removed its upload (&ldquo;The uploaded file has already been cleaned up. Upload the
+            file again to start over.&rdquo;). In both cases the fix is the same: choose the PDF
+            again and start a fresh job.</p>
+        </div>
+      </details>
+      <details class="pw-technical">
+        <summary>&ldquo;Unknown conversion job.&rdquo; <Icon name="chevron" size={20} /></summary>
+        <div>
+          <p>The page lost track of the job identifier — for example the job record was cleaned up
+            while polling, or a fresh page was loaded mid-run. Nothing can be resumed from that
+            identifier; choose the PDF again and start a new job with
+            <strong>Upload and convert</strong>.</p>
+        </div>
+      </details>
+    </section>
+  </div>
+</ToolLandingGuide>
+
+<style>
+  .pw-guide {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .pw-section { display: grid; gap: 20px; min-inline-size: 0; }
+  .pw-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .pw-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .pw-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .pw-section p { max-inline-size: 72ch; margin: 0; }
+  .pw-lede { max-inline-size: 72ch; margin: 0; }
+  .pw-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .pw-section a:hover, .pw-section a:focus-visible { text-decoration-thickness: 2px; }
+  .pw-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .pw-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: pw-step; }
+  .pw-steps li {
+    counter-increment: pw-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .pw-steps li::before {
+    content: counter(pw-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .pw-steps p { margin: 0; }
+
+  .pw-state {
+    display: grid;
+    gap: 12px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-inline-start: 3px solid var(--error, #b42318);
+    background: var(--error-surface, #fef3f2);
+  }
+  .pw-state p { margin: 0; }
+  .pw-state-message { font-weight: 600; color: var(--deep-blue, #051c2c); overflow-wrap: anywhere; }
+
+  .pw-example {
+    display: grid;
+    gap: 12px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .pw-example ul { margin: 0; padding-inline-start: 20px; max-inline-size: 76ch; }
+  .pw-example li + li { margin-block-start: 8px; }
+  .pw-example p { margin: 0; }
+
+  .pw-rows { display: grid; margin: 0; }
+  .pw-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .pw-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .pw-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .pw-rows dd { margin: 0; max-inline-size: 76ch; }
+
+  .pw-technical { border-block-start: 1px solid var(--line, #e6e6e6); }
+  .pw-technical:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .pw-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    font-weight: 600;
+    color: var(--deep-blue, #051c2c);
+    cursor: pointer;
+    list-style: none;
+  }
+  .pw-technical summary::-webkit-details-marker { display: none; }
+  .pw-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .pw-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .pw-technical summary:hover, .pw-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
+  .pw-technical > div { display: grid; gap: 12px; padding-block-end: 20px; max-inline-size: 76ch; }
+  .pw-technical code { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .pw-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pw-guide * { transition: none; }
+  }
+</style>

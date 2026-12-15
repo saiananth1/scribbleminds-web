@@ -1,0 +1,373 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const unlockHref = localizedPath('/pdf-tools/unlock-pdf/', locale);
+const ocrHref = localizedPath('/pdf-tools/pdf-ocr/', locale);
+---
+
+<ToolLandingGuide
+  {marketing}
+  singleColumn
+  sections={[
+    { id: 'convert-steps', label: 'Convert' },
+    { id: 'worked-example', label: 'Worked example' },
+    { id: 'pdfa-checks', label: 'PDF/A-2b checks' },
+    { id: 'file-requirements', label: 'File requirements' },
+    { id: 'if-it-fails', label: 'If it fails' },
+  ]}
+>
+  <div class="pa-guide">
+    <section class="pa-section" aria-labelledby="convert-steps">
+      <h2 id="convert-steps" tabindex="-1">Convert a PDF to a PDF/A-2b-targeted copy</h2>
+      <ol class="pa-steps">
+        <li>
+          <h3>Choose PDF</h3>
+          <p>
+            Under <strong>PDF file</strong>, select <strong>Choose PDF</strong> or drop one
+            <code>.pdf</code> file into the area above. The picker takes one file at a time and
+            shows its limit as &ldquo;.pdf · 1 file · 10 MB per file&rdquo; — there is no profile
+            picker and no page-setup field to set here. PDF/A-2b is the only profile this tool
+            exports.
+          </p>
+        </li>
+        <li>
+          <h3>Convert to PDF/A-2b — first run loads the engine</h3>
+          <p>
+            Select <strong>Convert to PDF/A-2b</strong>. On the first run the page first fetches the
+            conversion engine (about 243 MB) and needs about 1.3 GB of free memory; later runs
+            reuse it. The long wait on a first conversion is that engine arriving and starting,
+            before any document work happens.
+          </p>
+        </li>
+        <li>
+          <h3>Download PDF/A, then open it before archiving it</h3>
+          <p>
+            Select <strong>Download PDF/A</strong> with the new name (see File requirements below).
+            Open the download and check every page before you file it. If the result carries a
+            notice about page images, read the PDF/A-2b checks section before relying on it —
+            that copy has no selectable text.
+          </p>
+        </li>
+      </ol>
+      <p>
+        Locked file? <a href={unlockHref}>Unlock PDF</a> removes a password first. Scanned pages
+        with no text layer? <a href={ocrHref}>Make searchable (OCR)</a> adds a text layer before
+        conversion; this page&rsquo;s picker only takes <code>.pdf</code>.
+      </p>
+    </section>
+
+    <section class="pa-section" aria-labelledby="worked-example">
+      <h2 id="worked-example" tabindex="-1">Worked example: what is inside meeting.pdf</h2>
+      <p class="pa-lede">
+        The test fixture used for this page is a 13,638-byte <code>meeting.pdf</code>. It opens
+        with a <code>%PDF-1.7</code> header and carries no <code>OutputIntents</code> entry and no
+        <code>pdfaid</code> marker — an ordinary PDF, not already a PDF/A export. It has two
+        pages, both 612 × 792 points with no rotation.
+      </p>
+      <div class="pa-example">
+        <h3>The document content, page by page</h3>
+        <ul>
+          <li>
+            Page 1 heading: <strong>Scribbleminds Meeting Notes</strong>, followed by
+            <strong>Café summary line for the word conversion check.</strong> The same page also
+            carries the words <code>Name</code>, <code>City</code>, <code>Reyes, Amelia</code>,
+            <code>Lisbon</code>, <code>Jonas</code> and <code>Oslo</code>.
+          </li>
+          <li>
+            Page 2 carries one line: <strong>Second page closing line.</strong>
+          </li>
+          <li>
+            Its two fonts — <code>CAAAAA+Caladea-Regular</code> and
+            <code>BAAAAA+Carlito-Bold</code>, both TrueType — already carry embedded font
+            programs in this file.
+          </li>
+        </ul>
+        <p>
+          Converting this fixture exercises exactly those parts: two pages at the same size, with
+          embedded fonts. Look for both pages and their lines in the downloaded copy. Corrections
+          belong in the source <code>.pdf</code>, followed by a fresh conversion — this page has
+          no editing controls of its own, and its checks (next section) can still route a
+          conversion to the image-based copy.
+        </p>
+      </div>
+    </section>
+
+    <section class="pa-section" aria-labelledby="pdfa-checks">
+      <h2 id="pdfa-checks" tabindex="-1">What PDF/A-2b means in this tool&rsquo;s implementation</h2>
+      <p class="pa-lede">
+        Outputs are PDF/A-2b-targeted exports checked structurally in-tool. The export asks the
+        engine for the PDF/A-2b profile, then this tool checks the returned bytes before offering
+        a download. That gate is structural only — it is not a full conformance test, and it makes
+        no compliance guarantee. Use a dedicated validator such as veraPDF to verify compliance
+        for an archive submission.
+      </p>
+      <dl class="pa-rows">
+        <div>
+          <dt>The structural gate</dt>
+          <dd>Three checks on the exported file&rsquo;s bytes: the first eight bytes must read
+            <code>%PDF-1.7</code>; the file text must contain <code>OutputIntents</code>; and the
+            lower-cased file text must contain the <code>pdfaid</code> marker. The gate looks for
+            that marker&rsquo;s presence — it does not parse the XMP values behind it. Any check
+            failing stops the conversion with the conformance message below and produces no file.</dd>
+        </div>
+        <div>
+          <dt>The font scan</dt>
+          <dd>Separately, the tool walks the export&rsquo;s font dictionaries. A font other than
+            Type0 or Type3 whose font descriptor carries no embedded font program
+            (<code>FontFile</code>, <code>FontFile2</code> or <code>FontFile3</code>) counts as
+            unembedded and triggers the image-based copy below.</dd>
+        </div>
+        <div>
+          <dt>When pages become images</dt>
+          <dd>If the export&rsquo;s page count differs from the source, if its fonts fail the scan
+            above, or if any page size moves by more than 1 point from the source page, the tool
+            rebuilds up to 30 pages as page images instead, carrying the export&rsquo;s
+            <code>Metadata</code> and <code>OutputIntents</code> onto the rebuilt file. It warns:
+            &ldquo;This archival copy contains page images to preserve the layout. It has no
+            selectable text or interactive fields.&rdquo; A source over 30 pages that needs this
+            rebuild is refused with the split message below.</dd>
+        </div>
+        <div>
+          <dt>What the gate does not do</dt>
+          <dd>No dedicated conformance checker runs here. A download that passes the three
+            structural checks and the font scan has passed this tool&rsquo;s checks only — run the
+            downloaded file through veraPDF (2b profile) before submitting it to an archive that
+            requires conformance, and keep the source <code>.pdf</code> until that external check
+            passes.</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="pa-section" aria-labelledby="file-requirements">
+      <h2 id="file-requirements" tabindex="-1">PDF to PDF/A file requirements</h2>
+      <dl class="pa-rows">
+        <div>
+          <dt>Input file</dt>
+          <dd>One <code>.pdf</code> file up to 10 MB (10 × 1,024 × 1,024 bytes). The picker format
+            reads &ldquo;.pdf · 1 file · 10 MB per file&rdquo;. A larger file is stopped when
+            chosen, before conversion.</dd>
+        </div>
+        <div>
+          <dt>Header check</dt>
+          <dd>Before the engine runs, the file name must end in <code>.pdf</code> and its first
+            bytes must read <code>%PDF-</code>. A file renamed to <code>.pdf</code> whose contents
+            are something else fails that check and is refused with the &ldquo;could not be
+            converted&rdquo; message below, before any conversion starts.</dd>
+        </div>
+        <div>
+          <dt>Page count</dt>
+          <dd>No separate page cap is set for the direct export — the 10 MB file cap above is the
+            stated limit. The 30-page limit applies only when the image-based rebuild described
+            above is needed.</dd>
+        </div>
+        <div>
+          <dt>Passwords</dt>
+          <dd>Password-protected documents are rejected. The file is scanned for an encryption
+            entry before the engine loads, and a password demand from the engine is refused the
+            same way. Remove the password first — <a href={unlockHref}>Unlock PDF</a> — then
+            convert the unlocked copy.</dd>
+        </div>
+        <div>
+          <dt>Output</dt>
+          <dd>One PDF named by replacing the trailing <code>.pdf</code> with <code>-pdfa.pdf</code> —
+            <code>meeting.pdf</code> downloads as <code>meeting-pdfa.pdf</code> and
+            <code>my.report.pdf</code> as <code>my.report-pdfa.pdf</code>. The download control
+            reads <code>Download PDF/A</code> followed by that name.</dd>
+        </div>
+        <div>
+          <dt>Engine on first run</dt>
+          <dd>About 243 MB of engine files download on the first run and about 1.3 GB of free
+            memory is needed; later runs reuse the engine. On a phone or a low-memory device, that
+            first load is the usual reason a conversion stalls — see the engine message below.</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="pa-section" aria-labelledby="if-it-fails">
+      <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
+      <p class="pa-lede">
+        Each stop below names its own cause. Open the matching entry before changing anything —
+        the fix for one message does not fix another.
+      </p>
+      <details class="pa-technical">
+        <summary>&ldquo;This file could not be converted. Choose a valid, unlocked .pdf file.&rdquo; <Icon name="chevron" size={20} /></summary>
+        <div>
+          <p>The file is not a readable, unlocked PDF — commonly a damaged download, a file renamed
+            to <code>.pdf</code> whose first bytes fail the <code>%PDF-</code> check above, or a
+            file the engine cannot parse. Re-save it from the program that wrote it and check the
+            contents, not just the extension.</p>
+        </div>
+      </details>
+      <details class="pa-technical">
+        <summary>&ldquo;This PDF is password-protected. Unlock it first — try Unlock PDF — then convert the unlocked copy.&rdquo; <Icon name="chevron" size={20} /></summary>
+        <div>
+          <p>The document needs its password removed first. Open it with <a href={unlockHref}>Unlock PDF</a>
+            or in the program that wrote it, save that unlocked copy, and convert the copy — this
+            tool does not decrypt files.</p>
+        </div>
+      </details>
+      <details class="pa-technical">
+        <summary>&ldquo;The archival export did not pass structural validation for PDF/A-2b, so no file was produced. Try Make searchable (OCR) for scanned pages, or a simpler source PDF.&rdquo; <Icon name="chevron" size={20} /></summary>
+        <div>
+          <p>The export missed one of the structural markers in the PDF/A-2b checks section, so no
+            file was offered. For scanned pages, make them searchable first with
+            <a href={ocrHref}>Make searchable (OCR)</a>; otherwise try a simpler source PDF saved
+            again from its writing program.</p>
+        </div>
+      </details>
+      <details class="pa-technical">
+        <summary>&ldquo;This PDF needs an image-based archival copy. Split it into files of up to 30 pages and try again.&rdquo; <Icon name="chevron" size={20} /></summary>
+        <div>
+          <p>This file&rsquo;s export changed its page count, a page size, or its font embedding, so
+            it would need the image-based rebuild — which stops at 30 pages. Split the source into
+            files of up to 30 pages and convert each part.</p>
+        </div>
+      </details>
+      <details class="pa-technical">
+        <summary>&ldquo;The conversion engine failed to load. Check your connection and try again.&rdquo; <Icon name="chevron" size={20} /></summary>
+        <div>
+          <p>The roughly 243 MB engine did not arrive or did not start on this device. Check the
+            connection and free memory, then try again; this message is about the engine load, not
+            about the condition of your <code>.pdf</code> file.</p>
+        </div>
+      </details>
+      <details class="pa-technical">
+        <summary>&ldquo;Choose a PDF file to continue.&rdquo; <Icon name="chevron" size={20} /></summary>
+        <div>
+          <p>No file is loaded yet. Choose a <code>.pdf</code> file up to 10 MB, then select
+            <strong>Convert to PDF/A-2b</strong>.</p>
+        </div>
+      </details>
+      <details class="pa-technical">
+        <summary>&ldquo;is not a supported file type&rdquo; / &ldquo;exceeds&rdquo; <Icon name="chevron" size={20} /></summary>
+        <div>
+          <p>These appear when the file is chosen, before conversion: a wrong extension is refused
+            by name, and a file over 10 MB is told to choose a smaller one. Shorten or re-save the
+            document under the cap, then pick it again — nothing was converted from the refused
+            file.</p>
+        </div>
+      </details>
+    </section>
+  </div>
+</ToolLandingGuide>
+
+<style>
+  .pa-guide {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .pa-section { display: grid; gap: 20px; min-inline-size: 0; }
+  .pa-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .pa-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .pa-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .pa-section p { max-inline-size: 72ch; margin: 0; }
+  .pa-lede { max-inline-size: 72ch; margin: 0; }
+  .pa-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .pa-section a:hover, .pa-section a:focus-visible { text-decoration-thickness: 2px; }
+  .pa-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .pa-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: pa-step; }
+  .pa-steps li {
+    counter-increment: pa-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .pa-steps li::before {
+    content: counter(pa-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .pa-steps p { margin: 0; }
+
+  .pa-example {
+    display: grid;
+    gap: 12px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .pa-example ul { margin: 0; padding-inline-start: 20px; max-inline-size: 76ch; }
+  .pa-example li + li { margin-block-start: 8px; }
+  .pa-example p { margin: 0; }
+
+  .pa-rows { display: grid; margin: 0; }
+  .pa-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .pa-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .pa-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .pa-rows dd { margin: 0; max-inline-size: 76ch; }
+
+  .pa-technical { border-block-start: 1px solid var(--line, #e6e6e6); }
+  .pa-technical:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .pa-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    font-weight: 600;
+    color: var(--deep-blue, #051c2c);
+    cursor: pointer;
+    list-style: none;
+  }
+  .pa-technical summary::-webkit-details-marker { display: none; }
+  .pa-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .pa-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .pa-technical summary:hover, .pa-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
+  .pa-technical > div { display: grid; gap: 12px; padding-block-end: 20px; max-inline-size: 76ch; }
+  .pa-technical ul { margin: 0; padding-inline-start: 20px; }
+  .pa-technical li + li { margin-block-start: 8px; }
+  .pa-technical code { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .pa-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pa-guide * { transition: none; }
+  }
+</style>

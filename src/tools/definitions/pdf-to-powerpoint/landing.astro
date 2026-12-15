@@ -1,0 +1,407 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const wordHref = localizedPath('/pdf-tools/pdf-to-word/', locale);
+const excelHref = localizedPath('/pdf-tools/pdf-to-excel/', locale);
+const ocrHref = localizedPath('/pdf-tools/pdf-ocr/', locale);
+const unlockHref = localizedPath('/pdf-tools/unlock-pdf/', locale);
+const compressHref = localizedPath('/pdf-tools/compress-pdf/', locale);
+
+const sections = [
+  { id: 'convert-steps', label: 'Convert' },
+  { id: 'file-requirements', label: 'File requirements' },
+  { id: 'upload-and-retention', label: 'Upload and retention' },
+  { id: 'if-it-fails', label: 'If it fails' },
+];
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <div class="ppt-guide">
+    <section class="ppt-section" aria-labelledby="convert-steps">
+      <h2 id="convert-steps" tabindex="-1">Convert a PDF to PowerPoint</h2>
+      <ol class="ppt-steps">
+        <li>
+          <h3>Choose PDF</h3>
+          <p>
+            Under the drop area, select <strong>Choose PDF</strong> or drag one
+            <code>.pdf</code> file into it. The panel states its limit:
+            <code>PDF (.pdf) · 1 file · 10 MB per file</code>. Choosing a file
+            only shows a selection line such as
+            <code>slides.pdf · 2 KB — uploads only when you choose Upload and convert.</code>
+            Nothing is sent at this step.
+          </p>
+        </li>
+        <li>
+          <h3>Read the upload notice, then Upload and convert</h3>
+          <p>
+            The panel headed <strong>Export to editable PowerPoint</strong> states:
+            &ldquo;This uploads your file to Scribbleminds for a conversion service
+            to process. Retryable uploads and downloads are stored temporarily
+            and removed by scheduled cleanup.&rdquo; Only when you select
+            <strong>Upload and convert</strong> is the file posted as a server job
+            and polled. The status line moves through
+            <code>Uploading and starting the conversion job…</code>,
+            <code>Job queued — waiting for the converter…</code> and
+            <code>Converting on the server…</code>
+          </p>
+        </li>
+        <li>
+          <h3>Current state on this server: unavailable, no file offered</h3>
+          <p>
+            The converter is <strong>not configured on this server yet</strong>, so a
+            new job ends with this message and no download:
+            &ldquo;PDF to PowerPoint conversion is not configured on this server
+            yet. Your upload is kept temporarily so you can retry later, and no
+            file was produced.&rdquo; <strong>Retry conversion</strong> re-runs
+            the kept upload without uploading again;
+            <strong>Choose another PDF</strong> starts over. If the service is
+            configured later and a job succeeds, the result note reads
+            &ldquo;Your editable PowerPoint file is ready to download.&rdquo; and
+            <strong>Download PowerPoint file</strong> saves
+            <code>slides.pdf</code> as <code>slides.pptx</code>.
+          </p>
+        </li>
+      </ol>
+
+      <div class="ppt-example">
+        <h3>Test file used to check this page</h3>
+        <p>
+          The automated check chooses a 1,626-byte <code>slides.pdf</code> with
+          three text pages: <code>Scribbleminds PDF Slides</code> on page 1,
+          <code>Second page heading</code> on page 2 and <code>Closing page</code>
+          on page 3. Choosing it shows the selection line above; selecting
+          <strong>Upload and convert</strong> ends with the unavailable message
+          quoted above and offers no download. Have a Word or Excel export in
+          mind instead? <a href={wordHref}>PDF to Word</a> targets
+          <code>.docx</code> and <a href={excelHref}>PDF to Excel</a> targets
+          <code>.xlsx</code> through the same server jobs. This picker accepts
+          only <code>.pdf</code>.
+        </p>
+      </div>
+    </section>
+
+    <section class="ppt-section" aria-labelledby="file-requirements">
+      <h2 id="file-requirements" tabindex="-1">PDF to PowerPoint file requirements</h2>
+      <dl class="ppt-rows">
+        <div>
+          <dt>Input file</dt>
+          <dd>One unlocked <code>.pdf</code> up to 10 MB. The picker accepts
+            <code>.pdf,application/pdf</code> and the panel states
+            <code>1 file · 10 MB per file</code>. There is no page-range field:
+            the whole chosen file is uploaded as one job.</dd>
+        </div>
+        <div>
+          <dt>File bytes check</dt>
+          <dd>Before anything uploads, the page checks the name ends in
+            <code>.pdf</code>, the file is not empty and not over 10 MB, and the
+            first five bytes read <code>%PDF-</code>. A failure stops there with
+            the messages listed under <em>If it fails</em> — no job is created.</dd>
+        </div>
+        <div>
+          <dt>Passwords</dt>
+          <dd>There is no password field anywhere in this tool, and the definition
+            asks for an <strong>unlocked</strong> PDF. If yours needs a password to
+            open, remove it first — for example with
+            <a href={unlockHref}>Unlock PDF</a> — then choose the unlocked copy.
+            A file that is not really a PDF is refused by the bytes check above.</dd>
+        </div>
+        <div>
+          <dt>Scanned pages</dt>
+          <dd>Scanned pages need searchable text first. Run
+            <a href={ocrHref}>Make searchable (OCR)</a> on the scan, then convert
+            the OCR copy here. Over the cap? <a href={compressHref}>Compress PDF</a>
+            can shrink the file before you retry.</dd>
+        </div>
+        <div>
+          <dt>Rebuilt slides differ</dt>
+          <dd>Editable export rebuilds slide structure from fixed page positions,
+            so complex layouts, charts, and fonts may differ from the PDF. When a
+            deck ever downloads, proofread it slide by slide against the PDF
+            before using it — titles, bullets, tables and pictures included.</dd>
+        </div>
+        <div>
+          <dt>Output naming</dt>
+          <dd>On success the download replaces the last extension:
+            <code>slides.pdf</code> becomes <code>slides.pptx</code>, offered as
+            <strong>Download PowerPoint file</strong> <code>slides.pptx</code>.
+            Keep the PDF as the reference and correct the deck in PowerPoint.</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="ppt-section" aria-labelledby="upload-and-retention">
+      <h2 id="upload-and-retention" tabindex="-1">Upload, retention and cleanup</h2>
+      <p class="ppt-lede">
+        This is a server tool: the file leaves this device only when you select
+        <strong>Upload and convert</strong>. Selecting or replacing a file never
+        sends bytes. The workspace repeats the notice before the upload button:
+        &ldquo;This tool uploads your file to Scribbleminds for conversion.&rdquo;
+      </p>
+      <dl class="ppt-rows">
+        <div>
+          <dt>Kept for retry</dt>
+          <dd>Retryable failures — including the current unconfigured state and an
+            interrupted job — keep the upload temporarily so
+            <strong>Retry conversion</strong> can re-run it without uploading
+            again. The unavailable message says so plainly: &ldquo;Your upload is
+            kept temporarily so you can retry later.&rdquo;</dd>
+        </div>
+        <div>
+          <dt>Deleted promptly</dt>
+          <dd>On success the upload is deleted once the PowerPoint file is stored,
+            and a non-retryable failure deletes it promptly too, adding
+            &ldquo;Your upload was deleted and no file was produced.&rdquo; to its
+            message. The finished file itself is stored only temporarily.</dd>
+        </div>
+        <div>
+          <dt>Scheduled cleanup</dt>
+          <dd>Everything left behind expires by scheduled cleanup: finished jobs
+            older than a day are deleted, abandoned queued or processing jobs
+            older than two hours are deleted, and a stale processing job whose
+            upload still exists is requeued instead of stranded.</dd>
+        </div>
+        <div>
+          <dt>Server caps</dt>
+          <dd>Jobs are accepted one file at a time and capped per address per day,
+            per month, and for concurrent jobs. Hitting a cap ends the attempt
+            with its verbatim message under <em>If it fails</em> and no file —
+            wait for the stated window, then upload again.</dd>
+        </div>
+      </dl>
+
+      <details class="ppt-technical">
+        <summary>Job flow endpoints, in order <Icon name="chevron" size={20} /></summary>
+        <div>
+          <ul>
+            <li><strong>Upload and convert</strong> posts <code>document</code> plus
+              <code>direction=pdf-to-powerpoint</code> to
+              <code>/api/office-jobs/</code> and gets a job id back (202). The page
+              then polls <code>/api/office-jobs/?id=…</code> with backoff.</li>
+            <li>The first poll claims the job; the server hands the bytes to the
+              configured provider with output <code>pptx</code>. Without
+              <code>OFFICE_CONVERT_API_KEY</code> it fails as
+              <code>provider-unconfigured</code> before any conversion is attempted.</li>
+            <li><strong>Retry conversion</strong> posts the job id to
+              <code>/api/office-jobs/retry/</code>; the download comes from
+              <code>/api/office-jobs/download?id=…</code> only after success.
+              Limit values are server-tunable; the 10 MB file cap is the one
+              stated in the panel.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <section class="ppt-section" aria-labelledby="if-it-fails">
+      <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
+      <details class="ppt-technical ppt-failures">
+        <summary>Error messages and what to do <Icon name="chevron" size={20} /></summary>
+        <div>
+          <dl class="ppt-rows ppt-rows-failures">
+            <div>
+              <dt>&ldquo;PDF to PowerPoint conversion is not configured on this server yet. Your upload is kept temporarily so you can retry later, and no file was produced.&rdquo;</dt>
+              <dd>The current state on this server. No deck was made and none is
+                offered. Your upload is kept temporarily, so
+                <strong>Retry conversion</strong> re-runs it later without
+                uploading again; <strong>Choose another PDF</strong> discards the
+                selection and starts over.</dd>
+            </div>
+            <div>
+              <dt>&ldquo;Conversions are busy right now. Try again in a moment.&rdquo;</dt>
+              <dd>Too many jobs are already running. Nothing was queued and no file
+                was produced — select <strong>Upload and convert</strong> again in
+                a moment with the same file still chosen.</dd>
+            </div>
+            <div>
+              <dt>&ldquo;Conversion is temporarily unavailable because the monthly budget is spent. Try again next month.&rdquo; / &ldquo;Too many conversions from this address today. Try again tomorrow.&rdquo;</dt>
+              <dd>Server caps were reached before your job was accepted. Wait for
+                the stated window, then choose the file again. Shrinking the PDF
+                does not reset either cap.</dd>
+            </div>
+            <div>
+              <dt>&ldquo;The conversion provider is misconfigured. An administrator needs to set the provider endpoint.&rdquo;</dt>
+              <dd>A provider key exists but its endpoint does not. This is a server
+                setting, not your file: retrying the same job cannot fix it, and
+                no download is offered.</dd>
+            </div>
+            <div>
+              <dt>&ldquo;The conversion provider could not be reached. You can retry this job.&rdquo;</dt>
+              <dd>The provider did not answer. The upload is kept, so select
+                <strong>Retry conversion</strong> without uploading again. The
+                same applies to &ldquo;The conversion provider failed (429). You
+                can retry this job.&rdquo; (or another 5xx status in place of
+                429) and to &ldquo;The conversion provider returned an invalid
+                file. You can retry this job.&rdquo;</dd>
+            </div>
+            <div>
+              <dt>&ldquo;The conversion provider rejected the file (400).&rdquo;</dt>
+              <dd>The provider refused the upload — the number varies. This failure
+                is not retryable and the upload is deleted. Re-save an unlocked
+                copy of the PDF, keep it under 10 MB, and upload that copy.</dd>
+            </div>
+            <div>
+              <dt>&ldquo;The conversion was interrupted before it finished. You can retry this job without uploading again.&rdquo;</dt>
+              <dd>The job was cut short, for example by a server restart, before it
+                finished. The upload is kept: select
+                <strong>Retry conversion</strong>. If instead you read
+                &ldquo;The uploaded file expired before conversion finished.&rdquo;
+                or &ldquo;The job took too long. You can retry it without uploading
+                again.&rdquo;, retry at once in the second case and upload again
+                in the first.</dd>
+            </div>
+            <div>
+              <dt>&ldquo;Unknown conversion job.&rdquo; / &ldquo;This job cannot be retried.&rdquo;</dt>
+              <dd>The job id is gone or the job is not in a retryable state, so
+                there is nothing to re-run. Choose the PDF again and select
+                <strong>Upload and convert</strong>. After repeated failures you
+                may instead read &ldquo;This job has used all of its retries.
+                Upload the file again to start over.&rdquo; or &ldquo;The uploaded
+                file has already been cleaned up. Upload the file again to start
+                over.&rdquo; — both mean the same fresh start.</dd>
+            </div>
+            <div>
+              <dt>&ldquo;Choose a PDF file (.pdf).&rdquo; / &ldquo;&lt;name&gt; is empty. Choose a file that contains data.&rdquo;</dt>
+              <dd>Shown when the file is chosen, before any upload: the name does
+                not end in <code>.pdf</code>, or the file holds no bytes. Pick the
+                real PDF export, not a shortcut or empty placeholder.</dd>
+            </div>
+            <div>
+              <dt>&ldquo;&lt;name&gt; exceeds the 10 MB limit. Choose a smaller file.&rdquo;</dt>
+              <dd>The chosen file is over the 10 MB cap stated on the panel.
+                Shrink it or split it, for example with
+                <a href={compressHref}>Compress PDF</a>, then choose it again.
+                Nothing was uploaded for the oversize attempt.</dd>
+            </div>
+            <div>
+              <dt>&ldquo;This file is not a valid PDF. Choose an unlocked .pdf file.&rdquo;</dt>
+              <dd>The first bytes do not read <code>%PDF-</code> — renamed bytes,
+                a damaged download, or a non-PDF named <code>.pdf</code>. Re-export
+                or re-save the document as a real unlocked PDF and choose that
+                file. Scanned pages still need
+                <a href={ocrHref}>Make searchable (OCR)</a> first so their text can
+                become slides.</dd>
+            </div>
+          </dl>
+        </div>
+      </details>
+    </section>
+  </div>
+</ToolLandingGuide>
+
+<style>
+  .ppt-guide {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .ppt-section { display: grid; gap: 20px; min-inline-size: 0; }
+  .ppt-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ppt-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ppt-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .ppt-section p { max-inline-size: 72ch; margin: 0; }
+  .ppt-lede { max-inline-size: 72ch; margin: 0; }
+  .ppt-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .ppt-section a:hover, .ppt-section a:focus-visible { text-decoration-thickness: 2px; }
+  .ppt-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .ppt-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: ppt-step; }
+  .ppt-steps li {
+    counter-increment: ppt-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .ppt-steps li::before {
+    content: counter(ppt-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .ppt-steps p { margin: 0; }
+
+  .ppt-example {
+    display: grid;
+    gap: 12px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    background: var(--canvas-soft, #f7f7f7);
+  }
+
+  .ppt-rows { display: grid; margin: 0; }
+  .ppt-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ppt-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ppt-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ppt-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .ppt-rows dd { margin: 0; max-inline-size: 76ch; }
+
+  .ppt-technical { border-block: 1px solid var(--line, #e6e6e6); }
+  .ppt-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    font-weight: 600;
+    color: var(--deep-blue, #051c2c);
+    cursor: pointer;
+    list-style: none;
+  }
+  .ppt-technical summary::-webkit-details-marker { display: none; }
+  .ppt-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .ppt-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .ppt-technical summary:hover, .ppt-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
+  .ppt-technical > div { display: grid; gap: 12px; padding-block-end: 20px; max-inline-size: 76ch; }
+  .ppt-technical ul { margin: 0; padding-inline-start: 20px; }
+  .ppt-technical li + li { margin-block-start: 8px; }
+  .ppt-technical code { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .ppt-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .ppt-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ppt-guide * { transition: none; }
+  }
+</style>
