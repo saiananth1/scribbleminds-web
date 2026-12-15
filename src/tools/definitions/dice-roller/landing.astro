@@ -1,0 +1,351 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'roll-the-dice', label: 'Roll the dice' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-each-die-is-drawn', label: 'How each die is drawn' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Example-format blocks only. Each block was checked for shape (right roll
+// count, every value in 1..sides, total equal to the sum), but none of them
+// is a claimed output: a real run draws new faces every time. See
+// .scratch/dice-roller-probe/probe.mjs.
+const example2d6 = 'Rolls: 4, 2\nTotal: 6';
+const example1d20 = 'Rolls: 17\nTotal: 17';
+const example3d6 = 'Rolls: 5, 3, 6\nTotal: 14';
+const samplingShape = '(crypto.getRandomValues(new Uint32Array(1))[0] % sides) + 1';
+const countCode = "Math.max(1, Math.min(20, Math.round(num('count', 2))))";
+const sidesCode = "Math.max(2, Math.min(100, Math.round(num('sides', 6))))";
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="dr-section" aria-labelledby="roll-the-dice">
+    <h2 id="roll-the-dice" tabindex="-1">Set the dice count and sides, then roll</h2>
+    <ol class="dr-steps">
+      <li>
+        <span>
+          <strong>Set Number of dice, then select Roll Dice.</strong> Number of dice is the field
+          shown first. It starts at 2 and accepts 1 to 20. That first{' '}
+          <strong>Roll Dice</strong> opens the workspace and rolls with the starting values, so
+          the field below is there to set next.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Sides per die in the workspace.</strong> Sides per die starts at 6 and
+          accepts 2 to 100 — any whole number in that range, not only the familiar d4, d6, d10,
+          d20 or d100, so a d7, d12 or d30 works the same way. In the workspace, edits roll
+          again automatically; the <strong>Roll Dice</strong> button rolls on demand too.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Read the individual rolls and the total.</strong> The result is two lines:
+          a <code>Rolls:</code> line listing every die in the order it was drawn, then a{' '}
+          <code>Total:</code> line. The line above them reads, for example,{' '}
+          <code>Rolled 2d6 · Sum = 6.</code> Copy output copies those two lines. There is no
+          download offered.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="dr-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>
+      Random output has no fixed result to show. The blocks below show the <em>format</em> a run
+      produces for the stated settings: the same roll count, every value between 1 and the side
+      count, and a total equal to their sum. The faces themselves are invented examples — a real
+      run produces different ones every time, so do not copy these expecting them to match your
+      run.
+    </p>
+    <figure class="dr-example">
+      <figcaption>Number of dice 2 · Sides per die 6</figcaption>
+      <pre class="dr-snippet">{example2d6}</pre>
+      <p class="dr-meta">Rolled 2d6 · Sum = 6 · 2 rolls, each 1–6 · total can only be 2–12</p>
+    </figure>
+    <figure class="dr-example">
+      <figcaption>Number of dice 1 · Sides per die 20</figcaption>
+      <pre class="dr-snippet">{example1d20}</pre>
+      <p class="dr-meta">Rolled 1d20 · Sum = 17 · 1 roll, 1–20 · total can only be 1–20</p>
+    </figure>
+    <figure class="dr-example">
+      <figcaption>Number of dice 3 · Sides per die 6</figcaption>
+      <pre class="dr-snippet">{example3d6}</pre>
+      <p class="dr-meta">Rolled 3d6 · Sum = 14 · 3 rolls, each 1–6 · total can only be 3–18</p>
+    </figure>
+    <dl class="dr-rows">
+      <div>
+        <dt>The Rolled NdS label</dt>
+        <dd>
+          The meta line names the clamped settings as <code>Rolled NdS</code>: N dice, S sides
+          each. That label is built from the two fields for display — it is not a text field
+          you type a roll into.
+        </dd>
+      </div>
+      <div>
+        <dt>Where the total can land</dt>
+        <dd>
+          For N dice with S sides, every roll is between 1 and S, so the total is between N and
+          N×S. With the largest settings allowed, 20 dice of 100 sides, that range is 20 to
+          2,000. No roll or total outside those bounds is produced.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="dr-section" aria-labelledby="how-each-die-is-drawn">
+    <h2 id="how-each-die-is-drawn" tabindex="-1">How each die is drawn</h2>
+    <p>
+      For every die, the code fills a fresh one-element array with{' '}
+      <code>crypto.getRandomValues</code> and uses <code>{samplingShape}</code> to turn it into a
+      face between 1 and the side count. There is no <code>Math.random</code> call in this path
+      and no fallback to one is coded. Each die is drawn on its own, so a short roll is not
+      guaranteed to contain any particular face — chance alone decides whether a maximum, a
+      minimum, or neither appears.
+    </p>
+    <p>
+      Values are <strong>not</strong> discarded and redrawn: the code applies the modulo directly,
+      with no rejection step. For side counts that divide the 32-bit range exactly — 2, 4, 8, 16,
+      32 and 64 within the allowed range — that mapping leaves no remainder. For a d6 it does:
+      2<sup>32</sup> mod 6 = 4, so faces 1–4 each have one extra raw value out of about 716
+      million. This guide makes no uniformity or fairness claim beyond that arithmetic, and the
+      tool reports no odds or rating for its output.
+    </p>
+    <p>
+      Dice are drawn one after another and shown in that order. Nothing sorts them, holds any
+      back, or draws a replacement: every die rolled counts toward the total, which is their
+      plain sum.
+    </p>
+  </section>
+
+  <section class="dr-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits and errors</h2>
+    <dl class="dr-rows">
+      <div>
+        <dt>Nothing is refused — values are rounded and clamped</dt>
+        <dd>
+          This roller has no error message of its own. An empty or zero Number of dice produces
+          a single die, and an empty or zero Sides per die produces 2-sided dice — that is
+          1d2, not the starting 2d6. Any other count outside 1–20 is clamped to 1 or 20, and
+          any other side count outside 2–100 is clamped to 2 or 100. The fields carry the same
+          1–20 and 2–100 bounds, so typed values are adjusted rather than rejected.
+        </dd>
+      </div>
+      <div>
+        <dt>One kind of die per roll, and no modifier</dt>
+        <dd>
+          A roll is a single count of a single side count. Shorthands common in other rollers —
+          a flat modifier (<code>2d6+3</code>), keep or drop (<code>4d6kh3</code>,{' '}
+          <code>4d6dl1</code>), exploding dice (<code>8d6!</code>), mixed groups (
+          <code>2d6+1d8</code>) — are not offered here, and there is no notation field to type
+          them into. Add any modifier the game needs yourself after reading the total.
+        </dd>
+      </div>
+      <div>
+        <dt>Output shape</dt>
+        <dd>
+          A meta line (<code>Rolled NdS · Sum = T.</code>) plus two text lines (
+          <code>Rolls: …</code> and <code>Total: T</code>), with Copy output for the two lines.
+          No file download, no success counting and no per-die adjustment is produced.
+        </dd>
+      </div>
+    </dl>
+    <details class="dr-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="dr-rows">
+          <div>
+            <dt>The roll, as coded</dt>
+            <dd>
+              Count is <code>{countCode}</code> and sides is <code>{sidesCode}</code>. Each die
+              is <code>{samplingShape}</code>, evaluated with a fresh{' '}
+              <code>new Uint32Array(1)</code> per die. The meta line is built as{' '}
+              <code>Rolled {'{count}'}d{'{sides}'} · Sum = {'{sum}'}</code> and the text is the{' '}
+              <code>Rolls:</code> line joined with <code>, </code> followed by <code>Total:</code>{' '}
+              and the sum. No value is rejected or redrawn, and no <code>Math.random</code>{' '}
+              fallback branch is coded.
+            </dd>
+          </div>
+          <div>
+            <dt>Modulo arithmetic, exactly</dt>
+            <dd>
+              The draw range is 2<sup>32</sup> values. For 6 sides, 2<sup>32</sup> mod 6 = 4:
+              faces 1–4 are reachable from 715,827,883 raw values each, faces 5–6 from
+              715,827,882 each. For 20 sides the remainder is 16 (faces 1–16 get 214,748,365
+              raw values against 214,748,364), and for 100 sides it is 96 (42,949,673 against
+              42,949,672). Side counts 2, 4, 8, 16, 32 and 64 divide 2<sup>32</sup> exactly. In
+              every case the difference is one raw value in tens or hundreds of millions —
+              nothing here claims the faces are exactly uniform.
+            </dd>
+          </div>
+          <div>
+            <dt>Starting values versus fallbacks</dt>
+            <dd>
+              Through the fields, Number of dice starts at 2 and Sides per die at 6. In the
+              processor, those same numbers are used only when a value is missing or not a
+              finite number. An empty or zero field reads as the finite number 0, rounds to 0,
+              and then clamps up to the minimum — 1 die, 2 sides — so clearing a field does
+              not restore the starting 2d6.
+            </dd>
+          </div>
+          <div>
+            <dt>Rounding before clamping</dt>
+            <dd>
+              Both fields are rounded with <code>Math.round</code> before they are clamped, so
+              a fractional count of 2.5 rolls 3 dice and a fractional side count of 6.5 rolls
+              7-sided dice. Use whole numbers — the fields step by 1 — if you want the fields
+              and the <code>Rolled NdS</code> label to say exactly what was rolled.
+            </dd>
+          </div>
+          <div>
+            <dt>No parser is coded</dt>
+            <dd>
+              The branch reads two numbers and nothing else: there is no notation grammar, no
+              operator handling and no modifier, keep, drop, re-roll or exploding rule in the
+              code. Text that looks like dice notation is never interpreted as one — at the
+              processor level it simply is not a finite number and takes the 2 / 6 fallback
+              described above.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .dr-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .dr-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .dr-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .dr-section p { margin: 0; max-inline-size: 74ch; }
+  .dr-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .dr-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: dr-step;
+  }
+  .dr-steps li {
+    counter-increment: dr-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .dr-steps li::before {
+    content: counter(dr-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .dr-steps span { min-inline-size: 0; }
+
+  .dr-example { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
+  .dr-example figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .dr-snippet {
+    margin: 0;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-x: auto;
+    white-space: pre;
+  }
+  .dr-meta { color: var(--muted, #5b6b7a); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+  .dr-rows { display: grid; margin: 0; }
+  .dr-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .dr-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .dr-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .dr-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .dr-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .dr-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .dr-technical summary::-webkit-details-marker { display: none; }
+  .dr-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .dr-technical[open] :global(svg) { transform: rotate(90deg); }
+  .dr-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .dr-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .dr-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dr-section * { transition: none; }
+  }
+</style>

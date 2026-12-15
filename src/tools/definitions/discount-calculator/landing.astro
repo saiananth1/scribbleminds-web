@@ -1,0 +1,324 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'calculate-discount', label: 'Calculate discount' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-discount-is-counted', label: 'How the discount is counted' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Outputs verified against the processor code with the node probe in
+// .scratch/discount-calculator-probe/probe.mjs (same arithmetic as
+// src/tools/suite/calc-suite.ts, discount-calculator branch).
+// Amounts carry no currency symbol or code in the outputs: the processor
+// formats them as bare two-decimal numbers.
+const examples = [
+  {
+    title: 'Defaults left unchanged: an original price of 100 at 20% off',
+    calculation:
+      '100 × 20 ÷ 100 = 20.00 saved. 100 − 20 = 80.00 final price.',
+    result: 'Final price: 80.00',
+    meta: 'Original Price 100.00 · Discount (20%) -20.00 · Final Price 80.00',
+  },
+  {
+    title: '59.99 at 15% off — fractional cents',
+    calculation:
+      '59.99 × 15 ÷ 100 = 8.9985 saved before display rounding, shown as 9.00. 59.99 − 8.9985 = 50.9915, shown as 50.99.',
+    result: 'Final price: 50.99',
+    meta: 'Original Price 59.99 · Discount (15%) -9.00 · Final Price 50.99',
+  },
+  {
+    title: '250 at 40% off',
+    calculation:
+      '250 × 40 ÷ 100 = 100.00 saved. 250 − 100 = 150.00 final price.',
+    result: 'Final price: 150.00',
+    meta: 'Original Price 250.00 · Discount (40%) -100.00 · Final Price 150.00',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="dc-section" aria-labelledby="calculate-discount">
+    <h2 id="calculate-discount" tabindex="-1">Enter the original price and discount percentage, then read the final price</h2>
+    <ol class="dc-steps">
+      <li>
+        <span>
+          <strong>Set Original price.</strong> It starts at 100. Enter the price before any
+          discount, in whatever money unit you are comparing — there is no currency field, and
+          the amounts come back as plain numbers.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Discount (%).</strong> It starts at 20, typed in percentage points: enter
+          20 for 20% off, not 0.20 (0.2 would mean 0.2% off). On the landing stage only Original
+          price shows — select <strong>Calculate Discount</strong> once to open the workspace,
+          where the Discount (%) field appears, then set it.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Calculate Discount, then read the three rows.</strong> The line above
+          the table gives the final price. The rows are
+          <strong>Original Price</strong>, <strong>Discount (20%)</strong> — with the saved amount
+          shown after a minus sign — and <strong>Final Price</strong>.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="dc-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <ul class="dc-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p>{example.calculation}</p>
+          <p><strong>{example.result}</strong>.</p>
+          <p class="dc-meta">{example.meta}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      The saving is worked out from the unrounded figures and each row is rounded for display
+      on its own, so the displayed saving plus the displayed final price can differ by a cent
+      from the displayed original price. At 10.05 with 50% off, the unrounded saving and the
+      unrounded final price are both 5.025 and both display as 5.03 — the two displayed
+      amounts add to 10.06, a cent over the 10.05 shown as the original price.
+    </p>
+  </section>
+
+  <section class="dc-section" aria-labelledby="how-discount-is-counted">
+    <h2 id="how-discount-is-counted" tabindex="-1">How the discount figures are counted</h2>
+    <p>
+      The Discount (%) value is first kept between 0 and 100. The amount saved is then the
+      original price multiplied by that percentage divided by 100 —
+      <code>Original price × Discount (%) ÷ 100</code> — and the final price is the original
+      price minus that saving. Nothing is added after the discount: there is no tax field, so
+      the Final Price is the discounted price only, before any tax, shipping or fees a seller
+      might add at checkout. One percentage at a time is applied to the one original price you
+      enter; to apply a second percentage taken from the reduced price, enter that reduced
+      price as the Original price and the second percentage as the Discount (%) in a fresh run.
+    </p>
+  </section>
+
+  <section class="dc-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and a discount that runs into the ends of the scale</h2>
+    <dl class="dc-rows">
+      <div>
+        <dt>No tax, shipping or fees</dt>
+        <dd>
+          Only Original price and Discount (%) can be set, and only Original Price,
+          Discount (…%) and Final Price are shown. There is no sales tax or VAT rate to add
+          after the discount, and no shipping, service charge or other fee. If a shop adds tax
+          on the discounted price at checkout, that tax is outside this result — add it
+          yourself afterwards rather than reading the Final Price as the amount handed over.
+        </dd>
+      </div>
+      <div>
+        <dt>The discount ends at 100%</dt>
+        <dd>
+          A Discount (%) above 100 is treated as 100 and a negative one as 0, so the final
+          price never goes below 0.00 from the percentage alone: 100 at 150% off reads back as
+          Discount (100%) −100.00 and Final Price 0.00, and 100 at −10% reads back as
+          Discount (0%) with the full 100.00 still to pay. At exactly 100% the final price is
+          0.00 as well.
+        </dd>
+      </div>
+      <div>
+        <dt>No error for blank, zero or negative values</dt>
+        <dd>
+          There is no refusal message for this tool. An empty field is read as 0 rather than
+          replaced by its starting value, so clearing Original price gives 0.00 rows across
+          the table, and clearing Discount (%) leaves the original price as the final price.
+          Zero and negative entries are floored to 0 the same way — see the technical details.
+        </dd>
+      </div>
+      <div>
+        <dt>Outputs</dt>
+        <dd>
+          Original Price, Discount (…%) and Final Price only. There is no fixed-amount
+          discount to enter (a set amount off regardless of price), no second stacked
+          percentage, no percentage back-calculated from two prices, and no quantity or
+          per-item split to set or read.
+        </dd>
+      </div>
+    </dl>
+    <details class="dc-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="dc-rows">
+          <div>
+            <dt>Rounding and display</dt>
+            <dd>
+              Amounts are shown to two decimal places, with a thousands separator once a value
+              reaches four figures and no currency symbol or code, while the calculation itself
+              uses the unrounded original price, percentage and saving. The final price is the
+              original price minus the unrounded saving, then rounded for display — the saving
+              row is never rounded first and fed back in. That is why 59.99 at 15% off shows a
+              saving of 9.00 (from 8.9985) beside a final price of 50.99 (from 50.9915), and
+              why the 10.05 at 50% case in the worked examples can look a cent out when the
+              displayed rows are added together.
+            </dd>
+          </div>
+          <div>
+            <dt>Defaults</dt>
+            <dd>
+              The two fields start at an Original price of 100 and a Discount (%) of 20, so
+              selecting Calculate Discount without changing anything gives the line
+              “Final price: 80.00” and rows of 100.00, −20.00 and 80.00. The percentage in the
+              row label is the clamped value as a plain number: 12.5 stays 12.5, so the row
+              reads Discount (12.5%).
+            </dd>
+          </div>
+          <div>
+            <dt>Empty, zero and negative entries</dt>
+            <dd>
+              An empty field reaches the calculation as 0, not as its starting value: clearing
+              both fields gives 0.00, Discount (0%) −0.00 and Final Price 0.00. A negative
+              Original price is treated as 0, and a negative Discount (%) as 0. Whenever the
+              saving itself is zero — a 0% discount, a 0 original price, or either field
+              cleared — the discount row still carries its minus sign and reads −0.00.
+            </dd>
+          </div>
+          <div>
+            <dt>One price, one percentage</dt>
+            <dd>
+              A single original price and a single percentage describe the item here. There
+              are no tax-rate, fixed-amount, second-discount, quantity or currency-conversion
+              inputs, so tax on the discounted price, a flat amount off, and an extra
+              percentage off the already-reduced price all sit outside a single run of this
+              calculation.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .dc-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .dc-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .dc-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .dc-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .dc-section p { margin: 0; max-inline-size: 74ch; }
+  .dc-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .dc-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: dc-step;
+  }
+  .dc-steps li {
+    counter-increment: dc-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .dc-steps li::before {
+    content: counter(dc-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .dc-steps span { min-inline-size: 0; }
+
+  .dc-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .dc-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .dc-examples h3 { margin: 0; }
+  .dc-examples p { overflow-wrap: anywhere; }
+  .dc-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .dc-rows { display: grid; margin: 0; }
+  .dc-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .dc-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .dc-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .dc-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .dc-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .dc-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .dc-technical summary::-webkit-details-marker { display: none; }
+  .dc-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .dc-technical[open] :global(svg) { transform: rotate(90deg); }
+  .dc-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .dc-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .dc-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dc-section * { transition: none; }
+  }
+</style>

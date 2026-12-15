@@ -1,0 +1,401 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'build-scale', label: 'Build the scale' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-the-steps-work', label: 'How the steps work' },
+  { id: 'limits-and-output', label: 'Limits and output' },
+] as const;
+
+// Inputs, meta lines and rows verified by replicating the
+// spacing-calculator branch in .scratch/spacing-calculator-probe/probe.mjs
+// (src/tools/suite/design-suite.ts, with the `unit` field default 8 from
+// src/tools/suite/registry.ts). The unit-12 rows match the rows recorded
+// from the live tool in .scratch/results/spacing-calculator.json.
+const examples = [
+  {
+    title: 'Defaults — base unit 8',
+    inputs: 'Base spacing unit (px): 8',
+    meta: '8px base spacing grid',
+    rows: [
+      ['space-0.5', '4px', '0.250rem'],
+      ['space-1', '8px', '0.500rem'],
+      ['space-1.5', '12px', '0.750rem'],
+      ['space-2', '16px', '1.000rem'],
+      ['space-3', '24px', '1.500rem'],
+      ['space-4', '32px', '2.000rem'],
+      ['space-6', '48px', '3.000rem'],
+      ['space-8', '64px', '4.000rem'],
+      ['space-12', '96px', '6.000rem'],
+    ],
+    note: 'space-1 is the base unit itself: 8px, or 0.500rem. The largest step, space-12, is twelve times the base — 96px here, not 12px.',
+  },
+  {
+    title: 'Base unit 12 — same names, larger values',
+    inputs: 'Base spacing unit (px): 12',
+    meta: '12px base spacing grid',
+    rows: [
+      ['space-0.5', '6px', '0.375rem'],
+      ['space-1', '12px', '0.750rem'],
+      ['space-1.5', '18px', '1.125rem'],
+      ['space-2', '24px', '1.500rem'],
+      ['space-3', '36px', '2.250rem'],
+      ['space-4', '48px', '3.000rem'],
+      ['space-6', '72px', '4.500rem'],
+      ['space-8', '96px', '6.000rem'],
+      ['space-12', '144px', '9.000rem'],
+    ],
+    note: 'Token names do not change when the unit changes. space-12 simply grows from 96px to 144px because every step is its multiplier times 12.',
+  },
+  {
+    title: 'Base unit 4 — a compact scale',
+    inputs: 'Base spacing unit (px): 4',
+    meta: '4px base spacing grid',
+    rows: [
+      ['space-0.5', '2px', '0.125rem'],
+      ['space-1', '4px', '0.250rem'],
+      ['space-1.5', '6px', '0.375rem'],
+      ['space-2', '8px', '0.500rem'],
+      ['space-3', '12px', '0.750rem'],
+      ['space-4', '16px', '1.000rem'],
+      ['space-6', '24px', '1.500rem'],
+      ['space-8', '32px', '2.000rem'],
+      ['space-12', '48px', '3.000rem'],
+    ],
+    note: 'Halving the unit halves every px value, and the rem values halve with them, because each rem value is the px value divided by 16.',
+  },
+  {
+    title: 'Fractional unit 6.5 — fractional px, three-decimal rem',
+    inputs: 'Base spacing unit (px): 6.5',
+    meta: '6.5px base spacing grid',
+    rows: [
+      ['space-0.5', '3.25px', '0.203rem'],
+      ['space-1', '6.5px', '0.406rem'],
+      ['space-1.5', '9.75px', '0.609rem'],
+      ['space-2', '13px', '0.813rem'],
+      ['space-3', '19.5px', '1.219rem'],
+      ['space-4', '26px', '1.625rem'],
+      ['space-6', '39px', '2.438rem'],
+      ['space-8', '52px', '3.250rem'],
+      ['space-12', '78px', '4.875rem'],
+    ],
+    note: 'The unit is not rounded: 6.5 stays 6.5 in the meta line and produces fractional px strings such as 3.25px and 19.5px. Rem values are rounded to three decimals — 3.25 ÷ 16 = 0.203125, shown as 0.203rem.',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="spc-section" aria-labelledby="build-scale">
+    <h2 id="build-scale" tabindex="-1">Set one base unit, then read the nine-step table</h2>
+    <ol class="spc-steps">
+      <li>
+        <span>
+          <strong>Set Base spacing unit (px).</strong> It starts at 8. That single number field is
+          the whole input set: there is no step-count control, no px/rem toggle, no root-size
+          field and no ratio choice.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Build Scale.</strong> The result line reads, for example,
+          “8px base spacing grid”. Below it, a table with Token, px and rem columns lists nine
+          steps, from <code>space-0.5</code> to <code>space-12</code>.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Read the px and rem for each token.</strong> Both columns are shown for every
+          step at once — px as the multiplier times your unit, rem as that px value divided by
+          16 to three decimals. Changing the unit rebuilds the whole table; the token names
+          stay the same.
+        </span>
+      </li>
+    </ol>
+    <p>
+      The output is a table, not a CSS block. There are no CSS variable declarations in the
+      result to copy as-is — if you want <code>--space-1</code>-style variables in your own
+      stylesheet, you write them from the Token, px and rem values in the rows.
+    </p>
+  </section>
+
+  <section class="spc-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>
+      Each example gives the field value, the exact result line and the exact Token/px/rem rows
+      the processor assembles, header row included in the live table.
+    </p>
+    <ul class="spc-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p class="spc-inputs">{example.inputs}</p>
+          <p><strong>{example.meta}</strong></p>
+          <table class="spc-table">
+            <thead>
+              <tr><th scope="col">Token</th><th scope="col">px</th><th scope="col">rem</th></tr>
+            </thead>
+            <tbody>
+              {example.rows.map((row) => (
+                <tr>{row.map((cell) => <td>{cell}</td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+          <p class="spc-meta">{example.note}</p>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="spc-section" aria-labelledby="how-the-steps-work">
+    <h2 id="how-the-steps-work" tabindex="-1">How the multipliers, names and units work</h2>
+    <dl class="spc-rows">
+      <div>
+        <dt>Fixed multipliers: 0.5, 1, 1.5, 2, 3, 4, 6, 8, 12</dt>
+        <dd>
+          Every scale uses the same nine multipliers, in this order. After 2 the gaps widen —
+          2, 3, 4, then 6, 8, then 12 — so the top of the scale jumps by larger amounts than the
+          bottom. You cannot add, remove or reorder steps; the base unit is the only variable.
+        </dd>
+      </div>
+      <div>
+        <dt>Token names are multipliers, not px values</dt>
+        <dd>
+          Each name is <code>space-</code> followed by its multiplier: <code>space-0.5</code>,
+          <code>space-1</code>, <code>space-1.5</code>, …, <code>space-12</code>. So
+          <code>space-12</code> at a unit of 8 is 96px (12 × 8), and at a unit of 12 it is 144px
+          (12 × 12). The suffix never shows a decimal point for whole multipliers.
+        </dd>
+      </div>
+      <div>
+        <dt>px is multiplier × unit, unrounded</dt>
+        <dd>
+          The px cell is the multiplier multiplied by the unit, written as-is. With whole-number
+          units it stays whole — 4px, 8px, 12px at a unit of 8. With a fractional unit it can be
+          fractional: at 6.5, <code>space-3</code> is 19.5px and <code>space-0.5</code> is 3.25px.
+        </dd>
+      </div>
+      <div>
+        <dt>rem is px ÷ 16, always to three decimals</dt>
+        <dd>
+          The rem cell divides the px value by a fixed 16 and formats it to three decimal places,
+          trailing zeros kept: 16px becomes 1.000rem, 8px becomes 0.500rem. There is no root
+          font-size field, so 16 is always the divisor — if your project uses a different root
+          size, these rem values will not match it.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="spc-section" aria-labelledby="limits-and-output">
+    <h2 id="limits-and-output" tabindex="-1">Limits and output: a nine-row table, a 2px floor</h2>
+    <dl class="spc-rows">
+      <div>
+        <dt>Output</dt>
+        <dd>
+          A meta line (“8px base spacing grid” at the defaults) plus one table: a Token/px/rem
+          header row and nine step rows. There is no CSS text block, no variable syntax and no
+          second table.
+        </dd>
+      </div>
+      <div>
+        <dt>The unit floors at 2, with no coded ceiling</dt>
+        <dd>
+          Values below 2 are raised to 2, so a unit of 0, 1 or −4 all draw the same
+          “2px base spacing grid”, from space-0.5 at 1px / 0.063rem up to space-12 at
+          24px / 1.500rem. At the top there is no processor ceiling: a unit of 40 — above the
+          field’s declared max of 32 — still builds, ending at space-12 = 480px / 30.000rem.
+        </dd>
+      </div>
+      <div>
+        <dt>No rounding of the unit</dt>
+        <dd>
+          The unit is used exactly as entered, so 6.5 stays 6.5. The field declares a step of 1,
+          but the processor applies no rounding: fractional units produce fractional px values
+          and rem values rounded only by the three-decimal formatting.
+        </dd>
+      </div>
+    </dl>
+    <details class="spc-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="spc-rows">
+          <div>
+            <dt>Exact assembly</dt>
+            <dd>
+              The unit is <code>Math.max(2, num('unit', 8))</code>, where <code>num</code> is
+              <code>Number(values.unit)</code> if finite, otherwise 8. Each row pairs the token
+              name <code>space-</code> plus its multiplier with two values: the multiplier times
+              the unit followed by <code>px</code>, and that px value divided by 16, formatted
+              with <code>toFixed(3)</code> and followed by <code>rem</code> — for each multiplier
+              in 0.5, 1, 1.5, 2, 3, 4, 6, 8, 12, under the header
+              <code>['Token', 'px', 'rem']</code> — ten rows in total, always.
+            </dd>
+          </div>
+          <div>
+            <dt>Defaults when a value is missing or empty</dt>
+            <dd>
+              A missing or non-numeric unit falls back to 8. An empty field is different: the
+              workbench collects an empty number field as <code>null</code>, and
+              <code>Number(null)</code> is 0, so the floor applies and the result reads
+              “2px base spacing grid”. This branch throws no error for any of these inputs.
+            </dd>
+          </div>
+          <div>
+            <dt>Rem rounding at the floor</dt>
+            <dd>
+              At a unit of 2, space-0.5 is 1px ÷ 16 = 0.0625, shown as 0.063rem, and space-1.5 is
+              3px ÷ 16 = 0.1875, shown as 0.188rem — the three-decimal formatting rounds these
+              halves up, while the px cells stay exact.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .spc-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .spc-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .spc-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .spc-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .spc-section p { margin: 0; max-inline-size: 74ch; }
+  .spc-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .spc-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: spc-step;
+  }
+  .spc-steps li {
+    counter-increment: spc-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .spc-steps li::before {
+    content: counter(spc-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .spc-steps span { min-inline-size: 0; }
+
+  .spc-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .spc-examples li {
+    display: grid;
+    gap: 8px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .spc-examples h3 { margin: 0; }
+  .spc-examples p { overflow-wrap: anywhere; }
+  .spc-inputs { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+  .spc-meta { color: var(--muted, #5a6b7a); }
+
+  .spc-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .spc-table th,
+  .spc-table td {
+    padding: 6px 10px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .spc-table thead th { color: var(--deep-blue, #051c2c); font-weight: 700; }
+  .spc-table tbody tr:last-child td { border-block-end: 0; }
+
+  .spc-rows { display: grid; margin: 0; }
+  .spc-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .spc-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .spc-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .spc-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .spc-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .spc-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .spc-technical summary::-webkit-details-marker { display: none; }
+  .spc-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .spc-technical[open] :global(svg) { transform: rotate(90deg); }
+  .spc-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .spc-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .spc-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .spc-section * { transition: none; }
+  }
+</style>

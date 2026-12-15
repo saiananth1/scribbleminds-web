@@ -2955,7 +2955,7 @@ export const workbenchTools: readonly WorkbenchTool[] = [
     category: 'text',
     suite: 'text',
     title: 'Detailed Character Counter',
-    description: 'Measure total characters, non-space characters, letters, digits, punctuation, and UTF-8 bytes.',
+    description: 'Measure total characters, characters without whitespace, and UTF-8 bytes.',
     action: 'Count Characters',
     searchTerms: ['character counter', 'letter count', 'utf8 bytes'],
     fields: [textField('input', 6)],

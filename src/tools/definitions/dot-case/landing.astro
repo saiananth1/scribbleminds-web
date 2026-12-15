@@ -1,0 +1,385 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'convert-to-dot-case', label: 'Convert to dot.case' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'how-words-are-found', label: 'How words are found' },
+  { id: 'limits-and-edge-cases', label: 'Limits and edge cases' },
+] as const;
+
+// Exact outputs verified against the processor in
+// src/tools/suite/dev-extras.ts (toWords at lines 9-11; the dot-case branch
+// at lines 327-334 lowercases each word and joins with '.') with
+// .scratch/dot-case-probe/probe.mjs. The dev-suite dispatcher
+// (src/tools/suite/dev-suite.ts lines 94-95) tries processDevExtras first,
+// so this branch — not text-suite.ts — serves slug 'dot-case'. Its toWords
+// is a duplicated copy of the case-converter split in text-suite.ts
+// (lines 4-10): same trim, same /([a-z0-9])([A-Z])/g break, same
+// /[\s_\-./]+/ split, same filter(Boolean); the probe asserts both copies
+// agree on every case.
+const workedRows = [
+  { input: 'getUserName', output: 'get.user.name' },
+  { input: 'User_Profile-Settings page', output: 'user.profile.settings.page' },
+  { input: 'user.profile/settings', output: 'user.profile.settings' },
+  { input: 'version2Update check', output: 'version2.update.check' },
+  { input: 'XMLParser', output: 'xmlparser' },
+  { input: '__hello--world..', output: 'hello.world' },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="dc-section" aria-labelledby="convert-to-dot-case">
+    <h2 id="convert-to-dot-case" tabindex="-1">Paste the name, then select Dot Case</h2>
+    <ol class="dc-steps">
+      <li>
+        <span>
+          <strong>Paste or type into Input text.</strong> That textarea is the only field this tool
+          defines — there is no mode to choose and no separator setting to adjust. The name may already be
+          in camelCase, PascalCase, snake_case, kebab-case or dotted form, may use spaces, or may mix several
+          of those at once; the processor finds the words either way.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Dot Case.</strong> Each word found in the paste is lowercased in full and the words
+          are joined with a single dot, giving one lowercase dotted string such as
+          <code>user.profile.settings</code> — the shape used for hierarchical keys where each dot starts a
+          new segment.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Check the output, then use Copy output.</strong> Count the segments before copying: every
+          word becomes one segment, an acronym run joined to a capitalised word stays a single segment
+          (<code>XMLParser</code> gives <code>xmlparser</code>, not <code>xml.parser</code>), and punctuation
+          outside the split set stays attached to its word (see Limits below).
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="dc-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked examples: six inputs, one dotted shape</h2>
+    <p>
+      Each row is a paste exactly as typed, and the result Dot Case prints for it. The original separators
+      and capital letters do not survive: words are re-derived from the paste, lowercased, and joined with
+      single dots.
+    </p>
+    <div class="dc-table-wrap">
+      <table class="dc-table">
+        <caption>Input text and the dot.case output for it</caption>
+        <thead>
+          <tr><th scope="col">Input text</th><th scope="col">dot.case output</th></tr>
+        </thead>
+        <tbody>
+          {workedRows.map((row) => (
+            <tr>
+              <td><code>{row.input}</code></td>
+              <td><code>{row.output}</code></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p>
+      The third row only looks unchanged: its dot and slash are word separators like any other, so the input
+      is split into <code>user</code>, <code>profile</code> and <code>settings</code> and rejoined with dots.
+      That is also why a version number typed with spaces, <code>release 2.4.1</code>, comes out as
+      <code>release.2.4.1</code> — each dotted number is its own segment. The fifth row is the one to watch:
+      <code>XMLParser</code> has no lowercase-to-uppercase join anywhere in it, so it is a single word and a
+      single segment.
+    </p>
+  </section>
+
+  <section class="dc-section" aria-labelledby="how-words-are-found">
+    <h2 id="how-words-are-found" tabindex="-1">How the words are found, then dotted</h2>
+    <dl class="dc-rows">
+      <div>
+        <dt>First, a break is inserted at lowercase-to-uppercase joins</dt>
+        <dd>
+          The trimmed input has a space inserted between a lowercase letter or digit and an uppercase
+          letter (<code>/([a-z0-9])([A-Z])/g</code> replaced with <code>$1 $2</code>), and nowhere else.
+          So <code>helloWorld</code> becomes the words <code>hello</code> and <code>World</code>,
+          <code>version2Update</code> becomes <code>version2</code> and <code>Update</code>, and
+          <code>myVar2Name</code> becomes <code>my</code>, <code>Var2</code> and <code>Name</code>. An
+          uppercase letter followed by another uppercase letter gets no break: <code>XMLParser</code> and
+          <code>HELLOWorld</code> each stay a single word, while <code>helloWORLD</code> still breaks after
+          <code>hello</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>Then the text is split on separator runs</dt>
+        <dd>
+          The result is split on runs of whitespace, underscores, hyphens, dots and slashes
+          (<code>/[\s_\-./]+/</code>) with empty parts dropped, so repeated or leading separators vanish:
+          <code>__hello--world..</code> yields just <code>hello</code> and <code>world</code>, and
+          <code>file.name/path/to thing</code> yields five words. Whitespace includes line breaks, and
+          there is no per-line handling — <code>helloWorld</code> on one line and <code>fooBar</code> on
+          the next produce the single output line <code>hello.world.foo.bar</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>Lowercase each word, join with dots</dt>
+        <dd>
+          Every word found above is lowercased as a whole and the words are joined with
+          <code>.</code> and nothing else — no trailing dot, no spaces. Characters outside the split set
+          are part of whatever word surrounds them and are lowercased along with it:
+          <code>hello, WORLD!</code> splits as <code>hello,</code> and <code>WORLD!</code>, giving
+          <code>hello,.world!</code>, and <code>don't stop</code> gives <code>don't.stop</code> because the
+          apostrophe never splits a word.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="dc-section" aria-labelledby="limits-and-edge-cases">
+    <h2 id="limits-and-edge-cases" tabindex="-1">Limits and edge cases to check</h2>
+    <dl class="dc-rows">
+      <div>
+        <dt>Acronyms fused to a capitalised word stay one segment</dt>
+        <dd>
+          Because the only inserted break is lowercase-or-digit to uppercase, a run of capitals that runs
+          straight into a capitalised word is never split: <code>XMLParser</code> becomes
+          <code>xmlparser</code>, <code>HTTPRequest status</code> becomes
+          <code>httprequest.status</code>, and <code>parseHTTPServer</code> becomes
+          <code>parse.httpserver</code> (the break after <code>parse</code> is the only one). An acronym
+          standing alone is fine — <code>the NASA API launched</code> becomes
+          <code>the.nasa.api.launched</code> — and inserting a separator in the input
+          (<code>XML Parser</code>) is the way to force the extra segment.
+        </dd>
+      </div>
+      <div>
+        <dt>Digits break only before a capital</dt>
+        <dd>
+          A digit followed by an uppercase letter ends a word (<code>version2Update</code> gives
+          <code>version2.update</code>), but a digit followed by a lowercase letter does not, so
+          <code>word2vec</code> stays one segment and <code>API2024Response</code> becomes
+          <code>api2024.response</code> rather than splitting the year out. Numbers standing alone are
+          segments of their own: <code>error code 500</code> gives <code>error.code.500</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>Other punctuation stays attached to its word</dt>
+        <dd>
+          Commas, exclamation marks, apostrophes and similar characters are neither separators nor removed:
+          <code>hello, WORLD!</code> gives <code>hello,.world!</code>. If the dotted result must contain
+          only word characters, clean the punctuation out of the input first; this tool defines no option
+          to strip it.
+        </dd>
+      </div>
+      <div>
+        <dt>Every word becomes a segment, and different inputs can collide</dt>
+        <dd>
+          The output discards the original separators and most capital-boundary information, so
+          <code>helloWorld</code>, <code>hello-world</code>, <code>hello_world</code>,
+          <code>hello.world</code> and <code>HELLO WORLD</code> all rebuild to <code>hello.world</code>,
+          and a full sentence becomes one long dotted line with a segment per word. Compare the result with
+          keys already in use before renaming configuration keys, translation keys or log names.
+        </dd>
+      </div>
+      <div>
+        <dt>Unicode lowercasing is the default mapping, with no locale</dt>
+        <dd>
+          Each word is lowercased with the default mapping and no locale argument, while the word break
+          only recognises ASCII <code>[a-z0-9]</code> to <code>[A-Z]</code>. <code>ß</code> is already
+          lowercase and stays a single character (<code>straße ist gut</code> gives
+          <code>straße.ist.gut</code>), and it does not trigger a break either, so <code>ßTest</code> gives
+          <code>ßtest</code>. <code>ÉclairTest</code> gives <code>éclair.test</code> — the break before
+          <code>T</code> still fires because <code>r</code> is ASCII. The capital dotted
+          <code>I</code> (<code>İ</code>, U+0130) lowercases to <code>i</code> followed by a combining dot
+          above (U+0307), so its output segment starts with two code points, and plain <code>I</code>
+          gives <code>i</code> while dotless <code>ı</code> is unchanged.
+        </dd>
+      </div>
+      <div>
+        <dt>One format only, no options</dt>
+        <dd>
+          Input text plus the Dot Case button are the whole tool: there is no uppercase dotted variant, no
+          per-line mode, no punctuation-stripping switch and no choice of separator. Produce a
+          <code>/</code>-joined or otherwise separated form with the matching tool instead of expecting
+          this one to offer it.
+        </dd>
+      </div>
+    </dl>
+    <details class="dc-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="dc-rows">
+          <div>
+            <dt>Split and join expressions</dt>
+            <dd>
+              Words come from trimming the input, replacing <code>/([a-z0-9])([A-Z])/g</code> with
+              <code>$1 $2</code>, then splitting on <code>/[\s_\-./]+/</code> and dropping empty parts.
+              Each surviving word is mapped through <code>toLowerCase()</code> with no locale argument
+              and the words are joined with <code>.</code>.
+            </dd>
+          </div>
+          <div>
+            <dt>Empty, whitespace-only and separator-only text</dt>
+            <dd>
+              With no words in the input the output is empty: <code></code>, spaces only, and separators
+              only (for example <code>__--..//</code>) all produce an empty result. The processor defines
+              no error message for any of these cases.
+            </dd>
+          </div>
+          <div>
+            <dt>Long output preview</dt>
+            <dd>
+              The on-screen output preview is truncated after 600 lines or 120,000 characters, with a note
+              naming the total line count. Copy output still copies the full converted text, so use it
+              rather than selecting from a truncated preview.
+            </dd>
+          </div>
+          <div>
+            <dt>Text result, no download attached</dt>
+            <dd>
+              The result is text on screen with a Copy output button. The processor branch returns no file
+              download, so save the copied dotted string into your config, bundle or code yourself.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .dc-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .dc-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .dc-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .dc-section p { margin: 0; max-inline-size: 74ch; }
+  .dc-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .dc-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: dc-step;
+  }
+  .dc-steps li {
+    counter-increment: dc-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .dc-steps li::before {
+    content: counter(dc-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .dc-steps span { min-inline-size: 0; }
+
+  .dc-table-wrap {
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+    overflow-x: auto;
+    min-inline-size: 0;
+  }
+  .dc-table { inline-size: 100%; border-collapse: collapse; font-size: 0.9375rem; line-height: 1.5; }
+  .dc-table caption {
+    padding: 12px 16px 0;
+    text-align: start;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .dc-table th, .dc-table td { padding: 12px 16px; border-block-end: 1px solid var(--line, #e6e6e6); text-align: start; vertical-align: top; }
+  .dc-table thead th {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+    border-block-end: 3px solid var(--deep-blue, #051c2c);
+  }
+  .dc-table tbody tr:last-child td { border-block-end: 0; }
+  .dc-table td { min-inline-size: 0; overflow-wrap: anywhere; }
+  .dc-table code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.875rem; }
+
+  .dc-rows { display: grid; margin: 0; }
+  .dc-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .dc-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .dc-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .dc-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .dc-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .dc-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .dc-technical summary::-webkit-details-marker { display: none; }
+  .dc-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .dc-technical[open] :global(svg) { transform: rotate(90deg); }
+  .dc-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .dc-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .dc-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dc-section * { transition: none; }
+  }
+</style>

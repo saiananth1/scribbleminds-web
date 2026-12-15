@@ -1,0 +1,351 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'count-characters', label: 'Count characters' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-characters-are-counted', label: 'How characters are counted' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Counts verified by replicating the character-counter branch in
+// src/tools/suite/text-suite.ts in .scratch/character-counter-probe/probe.mjs:
+// total is input.length, no-whitespace is input.replace(/\s/g, '').length,
+// and bytes is new TextEncoder().encode(input).byteLength.
+const examples = [
+  { text: 'Hello world!', total: '12', noWhitespace: '11', bytes: '12' },
+  { text: 'a\tb\nc  d', total: '8', noWhitespace: '4', bytes: '8' },
+  { text: 'café 😀!', total: '8', noWhitespace: '7', bytes: '11' },
+  { text: 'cafe\u0301 😀!', total: '9', noWhitespace: '8', bytes: '12' },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="cc-section" aria-labelledby="count-characters">
+    <h2 id="count-characters" tabindex="-1">Paste text, then select Count Characters</h2>
+    <ol class="cc-steps">
+      <li>
+        <span>
+          <strong>Type or paste into Text to measure.</strong> That textarea is the only input this
+          tool defines — there is no second field or setting to choose first.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Count Characters.</strong> Read the summary line, for example
+          “12 characters (11 without spaces)”, then the three rows below it.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Compare the row your limit names.</strong> <strong>Characters (total)</strong> counts
+          every character including whitespace, <strong>Characters (no whitespace)</strong> leaves
+          whitespace out, and <strong>Bytes (UTF-8)</strong> counts encoded bytes instead.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="cc-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>
+      Each row is the exact result for the text shown. The second example really contains a tab
+      between <code>a</code> and <code>b</code>, a line break before <code>c</code>, and two spaces
+      before <code>d</code> — all four of those whitespace characters are in the total and none is in
+      the no-whitespace count.
+    </p>
+    <div class="cc-table-wrap">
+      <table class="cc-table">
+        <thead>
+          <tr>
+            <th scope="col">Text entered</th>
+            <th scope="col">Characters (total)</th>
+            <th scope="col">Characters (no whitespace)</th>
+            <th scope="col">Bytes (UTF-8)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {examples.map((example) => (
+            <tr>
+              <td class="cc-example-text"><code>{example.text}</code></td>
+              <td>{example.total}</td>
+              <td>{example.noWhitespace}</td>
+              <td>{example.bytes}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p>
+      The last two examples look the same but are stored differently. In “café 😀!” the é is the
+      single precomposed character U+00E9, so the total is 8 and the byte count is 11. In the next
+      example that é is written decomposed, as <code>e</code> plus a combining acute accent
+      (U+0301), so the total rises to 9 and the byte count to 12. The 😀 in both rows is one visible
+      symbol made from a surrogate pair, so it adds 2 to Characters (total) and 4 to Bytes (UTF-8).
+    </p>
+    <p>
+      Punctuation is counted like any other character: “Wait... really?!” gives 16 total, 15 without
+      whitespace and 16 bytes, because each full stop, question mark and exclamation mark counts once.
+    </p>
+  </section>
+
+  <section class="cc-section" aria-labelledby="how-characters-are-counted">
+    <h2 id="how-characters-are-counted" tabindex="-1">How the three counts are formed</h2>
+    <dl class="cc-rows">
+      <div>
+        <dt>Characters (total)</dt>
+        <dd>
+          The length of the text as a JavaScript string: <code>input.length</code>. That counts UTF-16
+          code units, not visible symbols — ordinary letters, digits, punctuation, spaces, tabs and
+          line breaks count 1 each, while a character outside the basic multilingual plane, such as
+          😀, is stored as a surrogate pair and counts 2.
+        </dd>
+      </div>
+      <div>
+        <dt>Characters (no whitespace)</dt>
+        <dd>
+          The same length after every whitespace character has been removed first. Whitespace here is
+          the JavaScript <code>\s</code> set, so it covers spaces, tabs and line breaks, not only the
+          space bar. The summary line calls this number “without spaces”, but the row label is
+          Characters (no whitespace) and tabs and line breaks are removed too.
+        </dd>
+      </div>
+      <div>
+        <dt>Bytes (UTF-8)</dt>
+        <dd>
+          The length of the text encoded as UTF-8. ASCII characters take 1 byte, the precomposed é
+          takes 2, a combining acute accent takes 2, and 😀 takes 4 — so this row can differ from
+          Characters (total) even when the no-whitespace count is the same.
+        </dd>
+      </div>
+      <div>
+        <dt>Only these three rows</dt>
+        <dd>
+          There are no separate rows for words, sentences, paragraphs, lines, letters, digits,
+          punctuation or reading time in this tool, and no reading-speed setting. If a limit is
+          written in words or sentences, check that count elsewhere; the character rows here will
+          not answer it.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="cc-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, empty text and other counters</h2>
+    <dl class="cc-rows">
+      <div>
+        <dt>Empty text gives zeros, not an error</dt>
+        <dd>
+          With nothing in Text to measure, the summary reads “0 characters (0 without spaces)” and
+          all three rows are 0. Text holding only whitespace, such as two spaces, a line break, a tab
+          and a space, gives a total of 5, a no-whitespace count of 0 and 5 bytes.
+        </dd>
+      </div>
+      <div>
+        <dt>Visible symbols are not the unit</dt>
+        <dd>
+          A skin-tone emoji such as 👍🏽 reads as one symbol but counts 4 in Characters (total), a flag
+          such as 🇺🇸 also counts 4, and a family emoji joined with zero-width joiners counts 11. This
+          tool is not counting grapheme clusters, so check a strict visible-character limit in the
+          place that sets it.
+        </dd>
+      </div>
+      <div>
+        <dt>Other counters may disagree</dt>
+        <dd>
+          Word processors, social platforms and submission forms each define a character their own
+          way, especially for emoji, accents and combining marks — exactly the cases above. This page
+          describes only what this counter does. Before submitting against a strict limit, paste the
+          final text into the destination and check the count shown there.
+        </dd>
+      </div>
+    </dl>
+    <details class="cc-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="cc-rows">
+          <div>
+            <dt>Exact formulas</dt>
+            <dd>
+              Characters (total) is <code>String(input.length)</code>. Characters (no whitespace) is
+              <code>String(input.replace(/\s/g, '').length)</code> — the removal happens first, then the
+              length of what is left is taken, so an astral emoji that survives the removal still
+              counts 2. Bytes (UTF-8) is
+              <code>String(new TextEncoder().encode(input).byteLength)</code>. The summary line reuses
+              the first two numbers: “{`{total}`} characters ({`{no-whitespace}`} without spaces)” with
+              the actual numbers substituted.
+            </dd>
+          </div>
+          <div>
+            <dt>UTF-16 code units, not code points or graphemes</dt>
+            <dd>
+              JavaScript strings are sequences of UTF-16 code units, and <code>.length</code> counts
+              those units. Spreading the string would count code points instead, and an
+              Intl.Segmenter with grapheme granularity would count grapheme clusters (user-perceived
+              characters, as in Unicode UAX #29 segmentation) — neither is used here. Probe check:
+              😀 alone is 2 total, 2 without whitespace and 4 bytes, although it is 1 code point and
+              1 grapheme cluster; 👍🏽 is 4 total and 8 bytes (2 code points, 1 grapheme); the family
+              emoji 👨‍👩‍👧‍👦 is 11 total and 25 bytes (7 code points, 1 grapheme in current engines).
+            </dd>
+          </div>
+          <div>
+            <dt>Combining marks and accents</dt>
+            <dd>
+              Precomposed é (U+00E9) is 1 code unit and 2 UTF-8 bytes. Decomposed e (U+0065) plus
+              combining acute (U+0301) is 2 code units and 3 bytes, although both forms are 1 grapheme
+              cluster and render alike. That one-unit difference is why the last two worked examples
+              differ by 1 in Characters (total) and by 1 in Bytes (UTF-8), with the same
+              no-whitespace letters otherwise.
+            </dd>
+          </div>
+          <div>
+            <dt>What \s removes</dt>
+            <dd>
+              The global <code>\s</code> pattern matches spaces, tabs, line breaks and the other
+              whitespace JavaScript defines, including the no-break space (U+00A0). Probe check:
+              “a” + no-break space + “b” is 3 total, 2 without whitespace and 4 bytes, because the
+              no-break space is 2 UTF-8 bytes. A carriage return reaching the processor is also
+              whitespace for this removal and counts in the total it is removed from; the same probe
+              gives “a” + CRLF + “b” as 4 total, 2 without whitespace and 4 bytes, versus 3 total for
+              a single line break.
+            </dd>
+          </div>
+          <div>
+            <dt>Plain numbers, no other rows</dt>
+            <dd>
+              The summary and the rows print the integer counts directly, with no thousand separators
+              added. This branch defines no error for empty or whitespace-only text, no maximum
+              length in its own definition, and no separate split for words, sentences or paragraphs
+              and no reading-time divisor — those belong to different tools, not to this counter.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .cc-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .cc-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .cc-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .cc-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .cc-section p { margin: 0; max-inline-size: 74ch; }
+  .cc-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .cc-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: cc-step;
+  }
+  .cc-steps li {
+    counter-increment: cc-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .cc-steps li::before {
+    content: counter(cc-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .cc-steps span { min-inline-size: 0; }
+
+  .cc-table-wrap { min-inline-size: 0; overflow-x: auto; border: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .cc-table { inline-size: 100%; border-collapse: collapse; background: var(--canvas, #fff); }
+  .cc-table th, .cc-table td {
+    padding: 12px 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+  .cc-table thead th { border-block-start: 0; background: var(--canvas-soft, #f7f7f7); color: var(--deep-blue, #051c2c); }
+  .cc-table tbody tr:first-child th, .cc-table tbody tr:first-child td { border-block-start-width: 2px; }
+  .cc-table td:not(:first-child) { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cc-example-text code { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  .cc-rows { display: grid; margin: 0; }
+  .cc-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .cc-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .cc-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cc-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .cc-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .cc-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .cc-technical summary::-webkit-details-marker { display: none; }
+  .cc-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .cc-technical[open] :global(svg) { transform: rotate(90deg); }
+  .cc-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .cc-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .cc-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cc-section * { transition: none; }
+  }
+</style>

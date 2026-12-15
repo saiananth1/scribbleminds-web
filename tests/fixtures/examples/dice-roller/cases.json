@@ -1,0 +1,89 @@
+{
+  "note": "Structural cases only. Output is nondeterministic by design, so no case stores rolled values. Each case stores the typed field values plus the clamped count/sides and total range the dice-roller branch in src/tools/suite/calc-suite.ts (lines 399-405) guarantees: count = clamp(round(num(count,2)),1,20), sides = clamp(round(num(sides,6)),2,100), each roll = crypto.getRandomValues(new Uint32Array(1))[0] % sides + 1, meta `Rolled {count}d{sides} · Sum = {sum}`, text `Rolls: {rolls}\\nTotal: {sum}`. Expectations were verified by replicating that branch in .scratch/dice-roller-probe/probe.mjs. The branch throws no errors and parses no notation: empty/zero values are finite 0 and clamp to 1d2, while only missing/non-finite values take the 2d6 fallback. minTotal is count and maxTotal is count*sides for the clamped values.",
+  "cases": [
+    {
+      "name": "registry defaults",
+      "input": { "count": "2", "sides": "6" },
+      "expected": { "count": 2, "sides": 6, "minTotal": 2, "maxTotal": 12 },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "single d20",
+      "input": { "count": "1", "sides": "20" },
+      "expected": { "count": 1, "sides": 20, "minTotal": 1, "maxTotal": 20 },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "three d6",
+      "input": { "count": "3", "sides": "6" },
+      "expected": { "count": 3, "sides": 6, "minTotal": 3, "maxTotal": 18 },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "four d10",
+      "input": { "count": "4", "sides": "10" },
+      "expected": { "count": 4, "sides": 10, "minTotal": 4, "maxTotal": 40 },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "minimum 1d2",
+      "input": { "count": "1", "sides": "2" },
+      "expected": { "count": 1, "sides": 2, "minTotal": 1, "maxTotal": 2 },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "maximum 20d100",
+      "input": { "count": "20", "sides": "100" },
+      "expected": { "count": 20, "sides": 100, "minTotal": 20, "maxTotal": 2000 },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "empty values clamp to 1d2 instead of refusing",
+      "input": { "count": "", "sides": "" },
+      "expected": { "count": 1, "sides": 2, "minTotal": 1, "maxTotal": 2 },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "zero values clamp to 1d2 instead of refusing",
+      "input": { "count": "0", "sides": "0" },
+      "expected": { "count": 1, "sides": 2, "minTotal": 1, "maxTotal": 2 },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "below minimum clamps instead of refusing",
+      "input": { "count": "-3", "sides": "1" },
+      "expected": { "count": 1, "sides": 2, "minTotal": 1, "maxTotal": 2 },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "above maximum clamps instead of refusing",
+      "input": { "count": "99", "sides": "999" },
+      "expected": { "count": 20, "sides": 100, "minTotal": 20, "maxTotal": 2000 },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "fractional values round before clamping",
+      "input": { "count": "2.5", "sides": "6.5" },
+      "expected": { "count": 3, "sides": 7, "minTotal": 3, "maxTotal": 21 },
+      "error": null,
+      "live": false
+    },
+    {
+      "name": "non-numeric processor values fall back to 2d6",
+      "input": { "count": "abc", "sides": "xyz" },
+      "expected": { "count": 2, "sides": 6, "minTotal": 2, "maxTotal": 12 },
+      "error": null,
+      "live": false
+    }
+  ]
+}
