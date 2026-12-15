@@ -1,0 +1,365 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'pick-a-date', label: 'Pick a date' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-the-week-is-counted', label: 'How the week is counted' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Outputs verified by replicating the processor in
+// .scratch/week-number-probe/probe.mjs and cross-checking against an
+// independent Thursday-rule calculation. The processor prints a plain,
+// unpadded week number and never prints the ISO week-year; the ISO label
+// in each heading is the correct week-year for that date, worked out
+// from the Thursday of its week, and is not part of the tool output.
+const examples = [
+  {
+    heading: '2021-01-01 — ISO 2020-W53, even though the calendar says 2021',
+    calculation:
+      'Friday 1 January 2021 has day-of-year 1, so dividing by seven would wrongly suggest week 1. Its week runs Monday 28 December 2020 to Sunday 3 January 2021, and the Thursday of that week is 31 December 2020 — still in 2020. The week therefore closes the previous ISO year as its week 53, and the tool prints plain 53 with Day 1 of 2021 in the meta line. When you record this date, write 2020-W53, not 2021-W53.',
+    meta: 'ISO Week 53 · Day 1 of 2021',
+    rows: [
+      ['ISO Week', '53'],
+      ['Day of Year', '1'],
+      ['Weekday', 'Friday'],
+    ],
+  },
+  {
+    heading: '2019-12-30 — already ISO 2020-W01, three days before the new year',
+    calculation:
+      'Monday 30 December 2019 is day 364 of 2019, which looks like the end of a 52-week year. But the Thursday of its week is 2 January 2020, so the whole Monday-to-Sunday week belongs to ISO year 2020 as week 1. The tool prints plain 1 and Day 364 of 2019; the correct label to record is 2020-W01.',
+    meta: 'ISO Week 1 · Day 364 of 2019',
+    rows: [
+      ['ISO Week', '1'],
+      ['Day of Year', '364'],
+      ['Weekday', 'Monday'],
+    ],
+  },
+  {
+    heading: '2020-12-31 — a Thursday inside a 53-week ISO year',
+    calculation:
+      '2020 is a leap year that started on a Wednesday, which gives it 53 ISO weeks. Thursday 31 December 2020 is itself the Thursday of the last week, day 366 of the leap year, so the tool reads ISO Week 53, Day 366 of 2020, Thursday — the same week 53 as the 2021-01-01 example above, seen from inside 2020.',
+    meta: 'ISO Week 53 · Day 366 of 2020',
+    rows: [
+      ['ISO Week', '53'],
+      ['Day of Year', '366'],
+      ['Weekday', 'Thursday'],
+    ],
+  },
+  {
+    heading: '2024-02-29 — leap day is day 60, in ISO week 9',
+    calculation:
+      'In a leap year February has 29 days, so 29 February is day 60 (31 days of January plus 29), and every later date shifts one higher than in a common year: 1 March 2024 is day 61. The Thursday rule puts this Thursday in week 9. The tool reads ISO Week 9, Day 60 of 2024, Thursday.',
+    meta: 'ISO Week 9 · Day 60 of 2024',
+    rows: [
+      ['ISO Week', '9'],
+      ['Day of Year', '60'],
+      ['Weekday', 'Thursday'],
+    ],
+  },
+  {
+    heading: '2026-06-15 — an ordinary Monday away from the boundary',
+    calculation:
+      'Monday 15 June 2026 is day 166 of 2026. Its week’s Thursday, 18 June, falls in the same calendar year, so the ISO week-year and the calendar year agree and only the plain count matters: ISO Week 25, Day 166 of 2026, Monday. Mid-year dates behave like this; the surprises are confined to the first and last few days of a year.',
+    meta: 'ISO Week 25 · Day 166 of 2026',
+    rows: [
+      ['ISO Week', '25'],
+      ['Day of Year', '166'],
+      ['Weekday', 'Monday'],
+    ],
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="wn-section" aria-labelledby="pick-a-date">
+    <h2 id="pick-a-date" tabindex="-1">Pick a calendar date, then read the ISO week, day of year and weekday</h2>
+    <ol class="wn-steps">
+      <li>
+        <span>
+          <strong>Pick a date in Calendar date.</strong> This single date field is the whole input.
+          The date is read in UTC, so the calendar date you pick is the date that gets counted,
+          whatever your local time zone.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Check Week Number.</strong> The line above the table repeats the result,
+          for example <strong>ISO Week 53 · Day 1 of 2021</strong> for 2021-01-01.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Read the three rows: ISO Week, Day of Year and Weekday.</strong> The week number
+          is a plain, unpadded number — 1, 9, 25, 53 — with no leading zero and no W. The weekday is
+          the full English name, such as Friday or Monday. Nothing else is shown: in particular the
+          tool does not print an ISO week-year, so near a year boundary you must add that yourself,
+          as the worked examples below show.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="wn-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>
+      The week number is not just the day of year divided by seven. ISO weeks run Monday to Sunday,
+      and each week belongs to the year of its Thursday — so a date in early January can still be
+      the previous year’s last week, and a date in late December can already be next year’s
+      week 1. The first three examples are exactly those boundary cases.
+    </p>
+    <ul class="wn-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.heading}</h3>
+          <p>{example.calculation}</p>
+          <p class="wn-meta">{example.meta}</p>
+          <ul class="wn-rows-list">
+            {example.rows.map((row) => (
+              <li><strong>{row[0]}:</strong> {row[1]}</li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="wn-section" aria-labelledby="how-the-week-is-counted">
+    <h2 id="how-the-week-is-counted" tabindex="-1">How the week is counted: find the Thursday, then count weeks from its year</h2>
+    <dl class="wn-rows">
+      <div>
+        <dt>Weeks run Monday to Sunday, and week 1 holds Thursday</dt>
+        <dd>
+          An ISO week starts on Monday and ends on Sunday. Week 1 of a year is the week that
+          contains the year’s first Thursday — equivalently, the week containing 4 January, the
+          first week with at least four of its seven days in the new year. Thursday is the deciding
+          day because it sits in the middle of the week: a week belongs to the calendar year in
+          which its Thursday falls.
+        </dd>
+      </div>
+      <div>
+        <dt>So the count goes through Thursday</dt>
+        <dd>
+          Move from your date to the Thursday of the same Monday-to-Sunday week. That Thursday’s
+          year is the ISO week-year, and the week number counts whole weeks from 1 January of that
+          year to that Thursday. For 2019-12-30 the Thursday is 2020-01-02, giving week 1 of 2020;
+          for 2021-01-01 the Thursday is 2020-12-31, giving week 53 of 2020. Dividing the day of
+          year by seven skips this step and gets both boundary dates wrong.
+        </dd>
+      </div>
+      <div>
+        <dt>Why some years reach week 53</dt>
+        <dd>
+          Fifty-two ISO weeks cover 364 days, one or two days short of a calendar year. The spare
+          days accumulate until a year gains a fifty-third Thursday. That happens when 1 January
+          falls on a Thursday, or when a leap year starts on a Wednesday — 2020 started on a
+          Wednesday and had 53 weeks, which is why its last week spills into 1 January 2021.
+          Every other year has 52 ISO weeks.
+        </dd>
+      </div>
+      <div>
+        <dt>Day of year counts from 1 January, leap day included</dt>
+        <dd>
+          Day of year is the date’s position in its own calendar year, counting 1 January as
+          day 1: 2024-02-29 is day 60, and 31 December is day 365 in a common year or 366 in a leap
+          year. This count uses the calendar year of the date you picked, even when the ISO
+          week-year differs — that is why 2021-01-01 reads Day 1 of 2021 while sitting in ISO week
+          53 of 2020.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="wn-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, empty dates and errors</h2>
+    <dl class="wn-rows">
+      <div>
+        <dt>An empty date means today, not an error</dt>
+        <dd>
+          If Calendar date is left empty and you select Check Week Number, the tool uses today’s
+          date instead of refusing. The field starts empty, so running it untouched reports the week
+          containing the current day. Pick a date whenever you want a specific day checked.
+        </dd>
+      </div>
+      <div>
+        <dt>The ISO week-year is not printed — add it near the boundary</dt>
+        <dd>
+          The output is a plain week number, the day of year within the calendar year, and the
+          weekday name. There is no padded form such as 2020-W53 in the result, and the meta line’s
+          year is always the calendar year of your date. For dates from 4 January to 28 December the
+          ISO week-year always matches the calendar year; outside that stretch, work out the year of
+          the week’s Thursday and record, for example, 2020-W53 for 2021-01-01 or 2020-W01 for
+          2019-12-30.
+        </dd>
+      </div>
+      <div>
+        <dt>ISO weeks only — no Sunday-start week number</dt>
+        <dd>
+          This is the ISO 8601 Monday-to-Sunday scheme. It does not also give the United States
+          convention, where weeks start on Sunday and week 1 contains 1 January, and the same date
+          can carry a different number under that scheme. There is no weekday number (Monday as 1
+          through Sunday as 7) in the output either — only the weekday name.
+        </dd>
+      </div>
+    </dl>
+    <details class="wn-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="wn-rows">
+          <div>
+            <dt>Invalid dates</dt>
+            <dd>
+              A value that cannot be parsed as a date is refused with <code>Enter a valid date.</code>
+              The native date picker normally only ever supplies a valid date or an empty field, so
+              in ordinary use the empty-field behaviour above — today’s date — is what you will meet.
+            </dd>
+          </div>
+          <div>
+            <dt>Output format, exactly</dt>
+            <dd>
+              Meta line: ISO Week, a space, the plain week number, a middot, Day, the day of year,
+              of, and the calendar year — for example <code>ISO Week 9 · Day 60 of 2024</code>. Rows:
+              ISO Week, Day of Year and Weekday, in that order. Week numbers run from 1 to 52 or 53
+              depending on the ISO year, and are never padded.
+            </dd>
+          </div>
+          <div>
+            <dt>Dates are read in UTC</dt>
+            <dd>
+              The picked date is taken as a UTC calendar date and the weekday is worked out in UTC,
+              so a given calendar date returns the same week, day of year and weekday wherever the
+              page is opened. There is no time-of-day input and no conversion from a local time zone.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .wn-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .wn-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .wn-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .wn-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .wn-section p { margin: 0; max-inline-size: 74ch; }
+  .wn-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .wn-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: wn-step;
+  }
+  .wn-steps li {
+    counter-increment: wn-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .wn-steps li::before {
+    content: counter(wn-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .wn-steps span { min-inline-size: 0; }
+
+  .wn-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .wn-examples > li {
+    display: grid;
+    gap: 12px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .wn-examples h3 { margin: 0; }
+  .wn-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .wn-rows-list { display: grid; gap: 4px; margin: 0; padding-inline-start: 20px; overflow-wrap: anywhere; }
+
+  .wn-rows { display: grid; margin: 0; }
+  .wn-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .wn-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .wn-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .wn-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .wn-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .wn-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .wn-technical summary::-webkit-details-marker { display: none; }
+  .wn-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .wn-technical[open] :global(svg) { transform: rotate(90deg); }
+  .wn-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .wn-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .wn-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .wn-section * { transition: none; }
+  }
+</style>

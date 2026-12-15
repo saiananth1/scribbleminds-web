@@ -1,0 +1,232 @@
+{
+  "cases": [
+    {
+      "name": "POST with pretty JSON body",
+      "input": {
+        "url": "https://example.test/api/users",
+        "method": "POST",
+        "body": "{\n  \"name\": \"Sam\",\n  \"role\": \"admin\"\n}"
+      },
+      "expected": "const response = await fetch(\"https://example.test/api/users\", {\n  method: \"POST\",\n  headers: { \"Content-Type\": \"application/json\" },\n  body: JSON.stringify({\n  \"name\": \"Sam\",\n  \"role\": \"admin\"\n})\n});\nconst data = await response.json();",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "POST with compact JSON body",
+      "input": {
+        "url": "https://example.test/api/users",
+        "method": "POST",
+        "body": "{\"name\":\"Sam\",\"role\":\"admin\"}"
+      },
+      "expected": "const response = await fetch(\"https://example.test/api/users\", {\n  method: \"POST\",\n  headers: { \"Content-Type\": \"application/json\" },\n  body: JSON.stringify({\"name\":\"Sam\",\"role\":\"admin\"})\n});\nconst data = await response.json();",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "POST with invalid JSON body inserted verbatim",
+      "input": {
+        "url": "https://example.test/api/users/1",
+        "method": "POST",
+        "body": "{name: 'Sam'}"
+      },
+      "expected": "const response = await fetch(\"https://example.test/api/users/1\", {\n  method: \"POST\",\n  headers: { \"Content-Type\": \"application/json\" },\n  body: JSON.stringify({name: 'Sam'})\n});\nconst data = await response.json();",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "GET without a body",
+      "input": {
+        "url": "https://example.test/api/users",
+        "method": "GET",
+        "body": ""
+      },
+      "expected": "const response = await fetch(\"https://example.test/api/users\", {\n  method: \"GET\",\n  headers: { \"Content-Type\": \"application/json\" }\n});\nconst data = await response.json();",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "GET with body typed but omitted",
+      "input": {
+        "url": "https://example.test/api/status",
+        "method": "GET",
+        "body": "{\"ignored\":true}"
+      },
+      "expected": "const response = await fetch(\"https://example.test/api/status\", {\n  method: \"GET\",\n  headers: { \"Content-Type\": \"application/json\" }\n});\nconst data = await response.json();",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "PUT with JSON body",
+      "input": {
+        "url": "https://example.test/api/users/1",
+        "method": "PUT",
+        "body": "{\"name\":\"Sam\",\"role\":\"admin\"}"
+      },
+      "expected": "const response = await fetch(\"https://example.test/api/users/1\", {\n  method: \"PUT\",\n  headers: { \"Content-Type\": \"application/json\" },\n  body: JSON.stringify({\"name\":\"Sam\",\"role\":\"admin\"})\n});\nconst data = await response.json();",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "PATCH with JSON body",
+      "input": {
+        "url": "https://example.test/api/users/1",
+        "method": "PATCH",
+        "body": "{\"role\":\"editor\"}"
+      },
+      "expected": "const response = await fetch(\"https://example.test/api/users/1\", {\n  method: \"PATCH\",\n  headers: { \"Content-Type\": \"application/json\" },\n  body: JSON.stringify({\"role\":\"editor\"})\n});\nconst data = await response.json();",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "DELETE with body included",
+      "input": {
+        "url": "https://example.test/api/users/1",
+        "method": "DELETE",
+        "body": "{\"reason\":\"duplicate\"}"
+      },
+      "expected": "const response = await fetch(\"https://example.test/api/users/1\", {\n  method: \"DELETE\",\n  headers: { \"Content-Type\": \"application/json\" },\n  body: JSON.stringify({\"reason\":\"duplicate\"})\n});\nconst data = await response.json();",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "DELETE without a body",
+      "input": {
+        "url": "https://example.test/api/users/1",
+        "method": "DELETE",
+        "body": ""
+      },
+      "expected": "const response = await fetch(\"https://example.test/api/users/1\", {\n  method: \"DELETE\",\n  headers: { \"Content-Type\": \"application/json\" }\n});\nconst data = await response.json();",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "POST with empty body",
+      "input": {
+        "url": "https://example.test/api/users",
+        "method": "POST",
+        "body": ""
+      },
+      "expected": "const response = await fetch(\"https://example.test/api/users\", {\n  method: \"POST\",\n  headers: { \"Content-Type\": \"application/json\" }\n});\nconst data = await response.json();",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "POST with whitespace-only body omitted",
+      "input": {
+        "url": "https://example.test/api/users",
+        "method": "POST",
+        "body": "   "
+      },
+      "expected": "const response = await fetch(\"https://example.test/api/users\", {\n  method: \"POST\",\n  headers: { \"Content-Type\": \"application/json\" }\n});\nconst data = await response.json();",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "padded URL and body trimmed",
+      "input": {
+        "url": "  https://example.test/api/users  ",
+        "method": "POST",
+        "body": "  {\"a\":1}  "
+      },
+      "expected": "const response = await fetch(\"https://example.test/api/users\", {\n  method: \"POST\",\n  headers: { \"Content-Type\": \"application/json\" },\n  body: JSON.stringify({\"a\":1})\n});\nconst data = await response.json();",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "URL with query string kept as typed",
+      "input": {
+        "url": "https://example.test/api/search?q=fetch&page=2",
+        "method": "GET",
+        "body": ""
+      },
+      "expected": "const response = await fetch(\"https://example.test/api/search?q=fetch&page=2\", {\n  method: \"GET\",\n  headers: { \"Content-Type\": \"application/json\" }\n});\nconst data = await response.json();",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "URL with double quotes JSON-escaped",
+      "input": {
+        "url": "https://example.test/search?q=\"x\"",
+        "method": "GET",
+        "body": ""
+      },
+      "expected": "const response = await fetch(\"https://example.test/search?q=\\\"x\\\"\", {\n  method: \"GET\",\n  headers: { \"Content-Type\": \"application/json\" }\n});\nconst data = await response.json();",
+      "error": null,
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "empty URL refused",
+      "input": {
+        "url": "",
+        "method": "POST",
+        "body": "{\"a\":1}"
+      },
+      "expected": null,
+      "error": "Enter a URL.",
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "whitespace-only URL refused",
+      "input": {
+        "url": "   ",
+        "method": "GET",
+        "body": ""
+      },
+      "expected": null,
+      "error": "Enter a URL.",
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "missing method falls back to POST",
+      "input": {
+        "url": "https://example.test/api/users",
+        "method": "",
+        "body": ""
+      },
+      "expected": "const response = await fetch(\"https://example.test/api/users\", {\n  method: \"POST\",\n  headers: { \"Content-Type\": \"application/json\" }\n});\nconst data = await response.json();",
+      "error": null,
+      "format": "code",
+      "live": false
+    },
+    {
+      "name": "lowercase method uppercased in snippet",
+      "input": {
+        "url": "https://example.test/api/users",
+        "method": "post",
+        "body": "{\"a\":1}"
+      },
+      "expected": "const response = await fetch(\"https://example.test/api/users\", {\n  method: \"POST\",\n  headers: { \"Content-Type\": \"application/json\" },\n  body: JSON.stringify({\"a\":1})\n});\nconst data = await response.json();",
+      "error": null,
+      "format": "code",
+      "live": false
+    },
+    {
+      "name": "HEAD not in select and body omitted",
+      "input": {
+        "url": "https://example.test/api/users",
+        "method": "HEAD",
+        "body": "{\"a\":1}"
+      },
+      "expected": "const response = await fetch(\"https://example.test/api/users\", {\n  method: \"HEAD\",\n  headers: { \"Content-Type\": \"application/json\" }\n});\nconst data = await response.json();",
+      "error": null,
+      "format": "code",
+      "live": false
+    }
+  ]
+}

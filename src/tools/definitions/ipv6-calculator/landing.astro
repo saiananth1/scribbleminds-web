@@ -1,0 +1,431 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'enter-one-address', label: 'Enter one address' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-to-read-the-result', label: 'How to read the result' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Exact inputs and outputs verified against the ipv6-calculator branch
+// in src/tools/suite/dev-extras.ts (lines 649-707) with
+// .scratch/ipv6-calculator-probe/probe.mjs, which ports that branch
+// verbatim and asserts every string below. Two rows deserve a plain
+// warning up front: when no run of two or more zero groups exists the
+// Compressed row repeats the padded Expanded row, and the Network
+// address row is printed unpadded and uncompressed.
+const examples = [
+  {
+    title: 'Expand first, then compress: 2001:0db8:0000:0000:0000:ff00:0042:8329',
+    calculation:
+      'Written out in full, the address already has eight groups, so expansion only pads and lowercases: each group becomes four hex digits, giving 2001:0db8:0000:0000:0000:ff00:0042:8329. To compress, drop the leading zeros inside each group (0db8 becomes db8, 0042 becomes 42), then replace the longest run of all-zero groups with ::. Groups three to five are a run of three zeros — the only run — so they collapse into the double colon and the short form is 2001:db8::ff00:42:8329. With no slash in the input the prefix defaults to /128, so the block holds exactly one address.',
+    meta: '2001:db8::ff00:42:8329/128 · 1 addresses',
+    rows: [
+      ['Expanded', '2001:0db8:0000:0000:0000:ff00:0042:8329'],
+      ['Compressed', '2001:db8::ff00:42:8329'],
+      ['Prefix length', '/128'],
+      ['Network address', '2001:db8:0:0:0:ff00:42:8329/128'],
+      ['Host bits', '0'],
+      ['Total addresses', '1'],
+      ['Groups', '8193 · 3512 · 0 · 0 · 0 · 65280 · 66 · 33577'],
+    ],
+  },
+  {
+    title: 'Compressed input with a prefix: 2001:db8::1/64',
+    calculation:
+      'Three groups are written (2001, db8, 1), so :: stands for the other five: five all-zero groups go between db8 and 1, and every group pads to four digits to give 2001:0db8:0000:0000:0000:0000:0000:0001. Recompressing chooses that same run of five zeros, so Compressed reads 2001:db8::1. The /64 keeps the first 64 bits — the first four groups — and zeroes the rest, which makes the network address 2001:db8:0:0:0:0:0:0 with 64 host bits and 2^64 = 18446744073709551616 addresses in total. Notice the Network address row prints that address written out in full, without :: compression.',
+    meta: '2001:db8::1/64 · 18446744073709551616 addresses',
+    rows: [
+      ['Expanded', '2001:0db8:0000:0000:0000:0000:0000:0001'],
+      ['Compressed', '2001:db8::1'],
+      ['Prefix length', '/64'],
+      ['Network address', '2001:db8:0:0:0:0:0:0/64'],
+      ['Host bits', '64'],
+      ['Total addresses', '18446744073709551616'],
+      ['Groups', '8193 · 3512 · 0 · 0 · 0 · 0 · 0 · 1'],
+    ],
+  },
+  {
+    title: 'Two equal zero runs: 2001:db8:0:0:1:0:0:1',
+    calculation:
+      'Expansion only pads each group to four digits: 2001:0db8:0000:0000:0001:0000:0000:0001. There are two runs of zero groups, the pair before the 1 and the pair after it, and both are the same length. A tie is settled in favour of the first run, so only groups three and four collapse into :: and the second pair stays written out as 0:0, giving 2001:db8::1:0:0:1. Using :: twice would leave the split undecidable, so exactly one run is ever compressed.',
+    meta: '2001:db8::1:0:0:1/128 · 1 addresses',
+    rows: [
+      ['Expanded', '2001:0db8:0000:0000:0001:0000:0000:0001'],
+      ['Compressed', '2001:db8::1:0:0:1'],
+      ['Prefix length', '/128'],
+      ['Network address', '2001:db8:0:0:1:0:0:1/128'],
+      ['Host bits', '0'],
+      ['Total addresses', '1'],
+      ['Groups', '8193 · 3512 · 0 · 0 · 1 · 0 · 0 · 1'],
+    ],
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="ipv6-section" aria-labelledby="enter-one-address">
+    <h2 id="enter-one-address" tabindex="-1">Paste one address — messy writing in, every canonical form out</h2>
+    <ol class="ipv6-steps">
+      <li>
+        <span>
+          <strong>Type or paste into Input text.</strong> One IPv6 address, optionally followed by
+          a slash and a prefix length, for example <code>2001:db8::1/64</code>. The writing does not
+          have to be tidy: leading zeros may be present or missing, letters may be upper or lower
+          case (<code>2001:DB8::FF00:42:8329</code> is read the same as its lower-case form), and
+          spaces around the address are trimmed. The loopback is the shortest common case:{' '}
+          <code>::1</code>.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select IPv6 Calculator.</strong> The meta line above the table reads{' '}
+          <strong>2001:db8::1/64 · 18446744073709551616 addresses</strong> for that input: the
+          compressed address, your prefix length, then the number of addresses in the block. Leave
+          the slash off altogether and the prefix is treated as /128 — one address.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Read the rows under the Property / Value header.</strong> They are, in order:{' '}
+          <strong>Expanded</strong>, <strong>Compressed</strong>, <strong>Prefix length</strong>,{' '}
+          <strong>Network address</strong>, <strong>Host bits</strong>,{' '}
+          <strong>Total addresses</strong> and <strong>Groups</strong>. Meta line and table are the
+          whole result — there is no list of individual host addresses.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="ipv6-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <ul class="ipv6-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p>{example.calculation}</p>
+          <p class="ipv6-meta">{example.meta}</p>
+          <ul class="ipv6-rows-list">
+            {example.rows.map((row) => (
+              <li><strong>{row[0]}:</strong> {row[1]}</li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ul>
+    <p>
+      The same address can arrive in any of these writings. <code>::1</code> and{' '}
+      <code>0000:0000:0000:0000:0000:0000:0000:0001</code> produce identical rows, down to the
+      uncompressed Network address row <code>0:0:0:0:0:0:0:1/128</code>, and the all-zeros address{' '}
+      <code>::</code> expands to eight <code>0000</code> groups while its Compressed row stays{' '}
+      <code>::</code>.
+    </p>
+  </section>
+
+  <section class="ipv6-section" aria-labelledby="how-to-read-the-result">
+    <h2 id="how-to-read-the-result" tabindex="-1">How to read the result</h2>
+    <dl class="ipv6-rows">
+      <div>
+        <dt>Expanded: eight groups, four digits each</dt>
+        <dd>
+          Expansion puts back everything the shorthand removed. Count the groups actually written,
+          and <code>::</code> stands for however many all-zero groups are missing to reach eight —
+          three written groups mean five hidden zeros. Every group is then padded with leading
+          zeros to four lower-case hex digits: <code>fe80::1ff:fe23:4567:890a</code> expands to{' '}
+          <code>fe80:0000:0000:0000:01ff:fe23:4567:890a</code>. Only leading zeros are ever added or
+          removed; a group such as <code>ff00</code> keeps its trailing zeros.
+        </dd>
+      </div>
+      <div>
+        <dt>Compressed: the longest zero run, first one on a tie</dt>
+        <dd>
+          Compression drops leading zeros inside each group and replaces one run of all-zero
+          groups with <code>::</code>: the longest run wins, and when two runs are equally long
+          the first (leftmost) run is the one replaced, as in the tie example above. The
+          replacement is only made when that run is at least two groups long. With no such run —
+          no zero groups, or a single zero group such as in{' '}
+          <code>2001:db8:0:1:1:1:1:1</code> — the Compressed row does not shorten anything and
+          instead repeats the padded Expanded row character for character:{' '}
+          <code>2001:0db8:0000:0001:0001:0001:0001:0001</code>. Do not read that row as the
+          shortest possible writing.
+        </dd>
+      </div>
+      <div>
+        <dt>Prefix facts: host bits, total, and the network address</dt>
+        <dd>
+          The number after the slash is the prefix length; without a slash it defaults to /128.
+          Host bits are 128 minus the prefix length, and Total addresses is 2 raised to the host
+          bits — <code>2^64 = 18446744073709551616</code> at /64, and{' '}
+          <code>2^72 = 4722366482869645213696</code> at /56. The Network address keeps the first
+          prefix bits of your address and zeroes the rest, including a partial group when the
+          prefix ends mid-group: at /56 the fourth group keeps only its top byte, so{' '}
+          <code>2001:db8:abcd:1234::1/56</code> belongs to network{' '}
+          <code>2001:db8:abcd:1200:0:0:0:0/56</code>. That row is printed with unpadded groups and
+          no <code>::</code> compression, even when the Compressed row beside it uses{' '}
+          <code>::</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>Groups and the meta line, checked at a glance</dt>
+        <dd>
+          The Groups row lists the eight 16-bit values in decimal, joined by <code>·</code> —{' '}
+          <code>2001</code> in hex is <code>8193</code> in decimal, <code>ff00</code> is{' '}
+          <code>65280</code> — which is a quick way to confirm an expansion before you copy it.
+          The meta line above the table always takes the form of the compressed address, a slash,
+          the prefix length in force, and the total address count followed by the word addresses:
+          <code>fe80::1ff:fe23:4567:890a/128 · 1 addresses</code> is the exact meta line for that
+          link-local address, wording included.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="ipv6-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits and errors</h2>
+    <dl class="ipv6-rows">
+      <div>
+        <dt>Without :: there must be exactly eight groups</dt>
+        <dd>
+          An address with no double colon is split on single colons and must come out as exactly
+          eight groups. Too few groups (<code>2001:db8:1:2:3</code>), too many groups (
+          <code>2001:db8:1:2:3:4:5:6:7</code>) and an empty field are all refused with the same
+          message: <code>Enter a valid IPv6 address or CIDR (e.g. 2001:db8::1/64).</code>
+        </dd>
+      </div>
+      <div>
+        <dt>With ::, more than eight written groups are refused</dt>
+        <dd>
+          When <code>::</code> is present, the groups written around it may not add up to more
+          than eight, because then the number of hidden zero groups would be negative. Nine groups
+          written around a double colon, as in <code>2001:db8:1:2:3:4:5:6:7::1</code>, are refused
+          with <code>Invalid IPv6 address.</code> Exactly eight written groups are allowed — the{' '}
+          <code>::</code> then stands for zero groups in your input, even though the Compressed
+          row may still not use it.
+        </dd>
+      </div>
+      <div>
+        <dt>Each group must be hex between 0 and ffff</dt>
+        <dd>
+          A group above the 16-bit maximum, such as <code>2001:db8::10000</code>, and a group that
+          is not hex at all, such as <code>2001:db8::gggg</code>, are both refused with{' '}
+          <code>Invalid IPv6 group.</code> Upper-case hex letters are fine — the whole input is
+          lower-cased before parsing — but note that a group is read as hex digits up to the first
+          character that is not one, which matters for the tails in Technical details below.
+        </dd>
+      </div>
+      <div>
+        <dt>The prefix length is clamped, never refused</dt>
+        <dd>
+          A prefix above 128 does not produce an error: <code>2001:db8::1/129</code> is treated as
+          /128, with Prefix length <code>/128</code>, Host bits <code>0</code> and the meta line{' '}
+          <code>2001:db8::1/128 · 1 addresses</code>. The same clamping sends a negative prefix to
+          /0, and a non-numeric prefix such as <code>/abc</code> falls back to /128. Check the
+          Prefix length row rather than assuming the slash value you typed survived.
+        </dd>
+      </div>
+      <div>
+        <dt>Two :: are silently truncated, not refused</dt>
+        <dd>
+          A second double colon is not detected. For <code>2001:db8::1::2</code> everything from
+          the second <code>::</code> onwards is dropped, and the rows are exactly those for{' '}
+          <code>2001:db8::1</code> — Expanded{' '}
+          <code>2001:0db8:0000:0000:0000:0000:0000:0001</code>, Compressed{' '}
+          <code>2001:db8::1</code>. If an address you pasted contained two double colons, the result
+          describes only the part before the second one.
+        </dd>
+      </div>
+    </dl>
+    <details class="ipv6-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="ipv6-rows">
+          <div>
+            <dt>Parsing, exactly as coded</dt>
+            <dd>
+              The address part before any slash is trimmed and lower-cased, then split either on{' '}
+              <code>::</code> (keeping only the parts before and after the first one) or on single
+              colons. Each group is converted with the standard hex parse, which stops at the
+              first character that is not a hex digit. Two tails are therefore misread rather
+              than refused. An embedded IPv4 tail is not converted: in{' '}
+              <code>::ffff:192.0.2.1</code> the last part becomes the hex number 192 stopped at the
+              first dot, so Expanded ends <code>ffff:0192</code> and Compressed reads{' '}
+              <code>::ffff:192</code> — write the mapped tail in hex yourself if that is the
+              address you mean. A zone suffix is likewise dropped at the percent sign:{' '}
+              <code>fe80::1ff:fe23:4567:890a%eth0</code> returns exactly the rows for the same
+              address without <code>%eth0</code>. Junk inside a group is dropped the same way, so{' '}
+              <code>2001:db8::12g4</code> compresses to <code>2001:db8::12</code>.
+            </dd>
+          </div>
+          <div>
+            <dt>Compression scan and its threshold</dt>
+            <dd>
+              The compressor walks the eight groups tracking the current run of zeros and keeps
+              the best run only when a run is strictly longer than the one already kept, which is
+              what makes the first of two equal runs win. The <code>::</code> substitution is then
+              applied only when the best run covers at least two groups; otherwise the Compressed
+              row is left as a copy of the padded Expanded row. So{' '}
+              <code>2001:db8::1:2:3:4:5:6</code>, where the input <code>::</code> stands for zero
+              groups, reports Compressed{' '}
+              <code>2001:0db8:0001:0002:0003:0004:0005:0006</code>, and the single-zero example in
+              How to read the result behaves the same way. When the substitution does happen,
+              the groups either side are printed without padding in lower case.
+            </dd>
+          </div>
+          <div>
+            <dt>Network masking and totals, exactly as coded</dt>
+            <dd>
+              The network address is built group by group: full groups inside the prefix are
+              kept, groups beyond it are zeroed, and the group the prefix ends inside is masked
+              down to its kept top bits — that is how the /56 example keeps{' '}
+              <code>1200</code> out of <code>1234</code>. The resulting groups are joined with
+              colons in unpadded hex, with no compression pass, hence rows such as{' '}
+              <code>2001:db8:0:0:0:0:0:0/64</code>. Totals come from 2 raised to the host bits,
+              computed with big integers once the host bits reach 53 and with ordinary numbers
+              below that; either way the count is exact at every prefix length the clamp allows.
+              The word is always <code>addresses</code>, so a /128 meta line ends{' '}
+              <code>1 addresses</code>. A fractional prefix such as <code>/64.5</code> is not
+              rounded — it survives clamping as a fraction and then fails while the total is
+              being built, so use whole prefix lengths.
+            </dd>
+          </div>
+          <div>
+            <dt>Return shape</dt>
+            <dd>
+              The result is the meta line plus a Property / Value table: Expanded, Compressed,
+              Prefix length, Network address, Host bits, Total addresses and Groups, in that
+              order. There is no per-host enumeration, no range listing and no first/last address
+              row — if you need the edges of a block, read them off the Network address row and
+              the host-bit count, or use a subnet tool for boundary addresses.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .ipv6-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .ipv6-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ipv6-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ipv6-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .ipv6-section p { margin: 0; max-inline-size: 74ch; }
+  .ipv6-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .ipv6-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: ipv6-step;
+  }
+  .ipv6-steps li {
+    counter-increment: ipv6-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .ipv6-steps li::before {
+    content: counter(ipv6-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .ipv6-steps span { min-inline-size: 0; }
+
+  .ipv6-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .ipv6-examples > li {
+    display: grid;
+    gap: 12px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .ipv6-examples h3 { margin: 0; }
+  .ipv6-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .ipv6-rows-list { display: grid; gap: 4px; margin: 0; padding-inline-start: 20px; overflow-wrap: anywhere; }
+
+  .ipv6-rows { display: grid; margin: 0; }
+  .ipv6-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ipv6-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ipv6-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ipv6-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .ipv6-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .ipv6-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .ipv6-technical summary::-webkit-details-marker { display: none; }
+  .ipv6-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .ipv6-technical[open] :global(svg) { transform: rotate(90deg); }
+  .ipv6-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .ipv6-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .ipv6-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ipv6-section * { transition: none; }
+  }
+</style>

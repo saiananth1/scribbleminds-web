@@ -1,0 +1,417 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'make-italic-text', label: 'Make italic text' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'how-italic-works', label: 'How italic characters are formed' },
+  { id: 'limits-and-edge-cases', label: 'Limits and edge cases' },
+] as const;
+
+// Exact before/after text, replicated from fancyStyles.italic in
+// src/tools/suite/text-extras.ts (A-Z from U+1D434, a-z from U+1D44E,
+// no digit branch, every other character passed through) and verified
+// with .scratch/italic-text-generator-probe/probe.mjs, which also wrote
+// tests/fixtures/examples/italic-text-generator/cases.json. The string
+// literals below were injected from that probe output, not typed by hand.
+const beforeLines = [
+  'Italic Sale 2026!',
+  'café au lait: @italic #sale',
+] as const;
+
+const workedOutput = "𝐼𝑡𝑎𝑙𝑖𝑐 𝑆𝑎𝑙𝑒 2026!\n𝑐𝑎𝑓é 𝑎𝑢 𝑙𝑎𝑖𝑡: @𝑖𝑡𝑎𝑙𝑖𝑐 #𝑠𝑎𝑙𝑒";
+const uppercaseAlphabet = "𝐴𝐵𝐶𝐷𝐸𝐹𝐺𝐻𝐼𝐽𝐾𝐿𝑀𝑁𝑂𝑃𝑄𝑅𝑆𝑇𝑈𝑉𝑊𝑋𝑌𝑍";
+const lowercaseAlphabet = "𝑎𝑏𝑐𝑑𝑒𝑓𝑔𝑕𝑖𝑗𝑘𝑙𝑚𝑛𝑜𝑝𝑞𝑟𝑠𝑡𝑢𝑣𝑤𝑥𝑦𝑧";
+
+// Individual spot characters from the same probe run. The h output is
+// written as a surrogate-pair escape: it is U+1D455 whether or not a
+// font has a glyph for that code point.
+const codePointRows = [
+  ['A', "𝐴", 'U+1D434'],
+  ['a', "𝑎", 'U+1D44E'],
+  ['h', '\uD835\uDC55', 'U+1D455 (unassigned slot)'],
+  ['5', '5', 'U+0035 (same character)'],
+  ['!', '!', 'U+0021 (same character)'],
+] as const;
+
+const capitalZ = "𝑍";
+const smallZ = "𝑧";
+const capitalI = "𝐼";
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="it-section" aria-labelledby="make-italic-text">
+    <h2 id="make-italic-text" tabindex="-1">Type or paste text, then select Italic Text Generator</h2>
+    <ol class="it-steps">
+      <li>
+        <span>
+          <strong>Paste or type into Input text.</strong> That textarea is the only field this tool defines —
+          there is no file-import field to use here. Line breaks, spaces and tabs stay where you put them.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Italic Text Generator.</strong> This page makes mathematical italic letters only.
+          There is no style picker on it for sans-serif italic, bold italic or other looks.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Check the result, then use Copy output.</strong> Plain ASCII letters come back as separate
+          Unicode italic characters, but digits stay as the plain digits you typed, and lowercase <code>h</code>
+          lands on an unassigned code point (see Limits below). Read the output before copying, especially any
+          word containing <code>h</code>.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="it-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: letters slant, digits and punctuation stay plain</h2>
+    <p>
+      In the first line, every letter is swapped for its mathematical italic counterpart, while the spaces and
+      the exclamation mark stay as they are — and the year stays in ordinary digits, because this tool has no
+      digit conversion: <code>2026</code> comes back as <code>2026</code>. In the second line the same swap
+      happens, but the accented <code>é</code> in <code>café</code> does not change, and the <code>:</code>,
+      <code>@</code> and <code>#</code> symbols pass through before their italic letters. Both lines avoid
+      lowercase <code>h</code>, so every converted letter in this example is an assigned character.
+    </p>
+    <div class="it-example">
+      <figure>
+        <figcaption>Before — Input text</figcaption>
+        <pre>{beforeLines.join('\n')}</pre>
+      </figure>
+      <figure>
+        <figcaption>After — italic Unicode output</figcaption>
+        <pre>{workedOutput}</pre>
+      </figure>
+    </div>
+    <p>A few individual characters from the probe run:</p>
+    <dl class="it-codes">
+      {codePointRows.map(([from, to, code]) => (
+        <div>
+          <dt><code>{from}</code> becomes <code>{to}</code></dt>
+          <dd><code>{code}</code></dd>
+        </div>
+      ))}
+    </dl>
+    <div class="it-example it-alphabet">
+      <figure>
+        <figcaption>Full uppercase alphabet — output for A–Z</figcaption>
+        <pre>{uppercaseAlphabet}</pre>
+      </figure>
+      <figure>
+        <figcaption>Full lowercase alphabet — output for a–z</figcaption>
+        <pre>{lowercaseAlphabet}</pre>
+      </figure>
+    </div>
+    <p>
+      Read the lowercase line position by position: the eighth character is the output for <code>h</code>, at
+      <code>U+1D455</code>. That code point is unassigned in Unicode, so the character shown for it depends on
+      the font doing the displaying and may be a fallback glyph, a blank or a box. The other 51 letters land on
+      assigned mathematical italic characters.
+    </p>
+  </section>
+
+  <section class="it-section" aria-labelledby="how-italic-works">
+    <h2 id="how-italic-works" tabindex="-1">How the italic characters are formed</h2>
+    <dl class="it-rows">
+      <div>
+        <dt>Two letter ranges only</dt>
+        <dd>
+          Capital letters <code>A–Z</code> map to the mathematical italic capitals starting at
+          <code>U+1D434</code> and small letters <code>a–z</code> map to the small letters starting at
+          <code>U+1D44E</code>. The last characters of those ranges are <code>{capitalZ}</code> at
+          <code>U+1D44D</code> and <code>{smallZ}</code> at <code>U+1D467</code>. There is no third range for
+          digits: <code>0–9</code> are returned as the same plain characters, because Unicode defines no
+          mathematical italic digits.
+        </dd>
+      </div>
+      <div>
+        <dt>Lowercase h has no exception in this tool</dt>
+        <dd>
+          The small-letter range is applied as a plain offset, so <code>h</code> lands on <code>U+1D455</code> —
+          the slot between <code>g</code> at <code>U+1D454</code> and <code>i</code> at <code>U+1D456</code>,
+          which Unicode leaves unassigned. The assigned mathematical italic small h exists elsewhere, at
+          <code>U+210E</code> in Letterlike Symbols, but this processor contains no special case that uses it.
+          An unassigned code point has no glyph assigned to it, so a font may show a blank or a box where
+          <code>h</code> should be. Check any word containing <code>h</code> in the output, and again where
+          you paste it.
+        </dd>
+      </div>
+      <div>
+        <dt>Different characters, not italic formatting</dt>
+        <dd>
+          The output does not wrap your letters in italic formatting. Each converted letter is replaced by a
+          separate character from Unicode&rsquo;s Mathematical Alphanumeric Symbols, so <code>{capitalI}</code>
+          (U+1D43C) is a different character from plain <code>I</code> (U+0049). That is why the slanted look
+          can be pasted into plain-text fields that have no italic button, and also why searching for the plain
+          word may not find the italic version (see Limits). How the characters look once pasted depends on
+          the fonts available in the receiving app or device.
+        </dd>
+      </div>
+      <div>
+        <dt>Everything else passes through</dt>
+        <dd>
+          Digits, punctuation, spaces, tabs and line breaks keep their characters and positions. So do accented
+          and non-Latin letters, emoji, and characters that are already mathematical italic — pasting
+          <code>{capitalI}</code> into this tool gives <code>{capitalI}</code> back, because it is outside the
+          two converted ASCII ranges.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="it-section" aria-labelledby="limits-and-edge-cases">
+    <h2 id="limits-and-edge-cases" tabindex="-1">Limits and edge cases to check</h2>
+    <dl class="it-rows">
+      <div>
+        <dt>Words containing lowercase h</dt>
+        <dd>
+          Lowercase <code>h</code> converts to the unassigned code point <code>U+1D455</code>, so common words
+          are affected: <code>the</code> and <code>Chapter</code> each contain one. Where a missing glyph shows
+          as a blank or a box, the word looks broken even though the copied characters are exactly what the tool
+          produced. Read those words in the output before copying, and keep any word that must read perfectly —
+          a name, a heading, contact details — in plain letters, or convert a separate paste that avoids
+          lowercase <code>h</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>Font support varies by app and device</dt>
+        <dd>
+          These are ordinary Unicode characters, not a font setting carried with the text. Whether the receiving
+          app or device has a font covering the mathematical italic range determines what is displayed: most
+          letters are widely assigned, but the <code>h</code> slot at <code>U+1D455</code> has no assigned
+          glyph at all, and older fonts or fields may substitute a fallback, a blank or a box for characters
+          they do not cover. Check the pasted result in the destination, not just in the output preview.
+        </dd>
+      </div>
+      <div>
+        <dt>Digits and accented letters stay plain</dt>
+        <dd>
+          Only plain ASCII letters convert. Digits keep their ordinary shapes next to italic letters, the
+          <code>é</code> in <code>café</code> stays as it is, and Greek, Cyrillic, CJK and other scripts pass
+          through without an italic form from this tool. Check mixed text after converting, because part of a
+          word or number may look italic while the rest does not.
+        </dd>
+      </div>
+      <div>
+        <dt>Search, hashtags and mentions</dt>
+        <dd>
+          Because italic letters are different characters, a search for <code>sale</code> is not the same
+          character sequence as the italic version in the worked example. The letters after an <code>@</code>
+          or <code>#</code> are converted like any others, so a hashtag or mention built from converted letters
+          is not the same sequence as its plain spelling. Keep words you need people to search for, mention or
+          follow as plain characters, and italicise the display words around them.
+        </dd>
+      </div>
+      <div>
+        <dt>Screen readers</dt>
+        <dd>
+          Assistive technology may read these mathematical characters by their long Unicode names — for example,
+          announcing &ldquo;mathematical italic capital i&rdquo; for each converted letter — rather than reading
+          the word plainly, may skip some of them, and behaviour varies by screen reader and settings. A short
+          italic heading or a few emphasised words is one thing; a whole message in italic characters can be
+          slow and hard to follow. Where the place you are writing offers real italic formatting, that keeps
+          the letters themselves plain.
+        </dd>
+      </div>
+      <div>
+        <dt>Serif mathematical italic only on this page</dt>
+        <dd>
+          There is no control here to switch to sans-serif italic or bold italic characters, and no control to
+          convert only capitals, only small letters, or only part of the text. To italicise part of a line,
+          convert a separate paste containing just that part — which is also the way to keep digits or words
+          containing <code>h</code> plain when they need to read exactly as typed.
+        </dd>
+      </div>
+    </dl>
+    <details class="it-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="it-rows">
+          <div>
+            <dt>Offset arithmetic</dt>
+            <dd>
+              The processor iterates over the input&rsquo;s characters and reads each one&rsquo;s first code
+              unit. Codes 65–90 (<code>A–Z</code>) become <code>0x1D434 + code − 65</code> and codes 97–122
+              (<code>a–z</code>) become <code>0x1D44E + code − 97</code>. There is no digit branch and no
+              exception for lowercase <code>h</code>, so digits and every other character are returned as-is.
+              An astral character such as an emoji, whose first code unit is a surrogate outside those ranges,
+              passes through whole.
+            </dd>
+          </div>
+          <div>
+            <dt>Combining marks</dt>
+            <dd>
+              A combining mark after a converted letter stays where it was: <code>a</code> followed by
+              combining acute (U+0301) comes back as the italic <code>a</code> character at U+1D44E followed
+              by the same combining mark, verified in the probe run. The mark itself is not converted.
+            </dd>
+          </div>
+          <div>
+            <dt>Empty text</dt>
+            <dd>
+              With nothing in Input text, the result is empty text. The processor defines no error message for
+              this tool and no meta line: the result is the converted text alone.
+            </dd>
+          </div>
+          <div>
+            <dt>Long output preview</dt>
+            <dd>
+              The on-screen output preview is truncated after 600 lines or 120,000 characters, with a note
+              naming the total. Copy output still copies the full converted text, so use it rather than
+              selecting from a truncated preview.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .it-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .it-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .it-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .it-section p { margin: 0; max-inline-size: 74ch; }
+  .it-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .it-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: it-step;
+  }
+  .it-steps li {
+    counter-increment: it-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .it-steps li::before {
+    content: counter(it-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .it-steps span { min-inline-size: 0; }
+
+  .it-example { display: grid; gap: 16px; min-inline-size: 0; }
+  .it-example figure { display: grid; gap: 8px; min-inline-size: 0; }
+  .it-example figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .it-example pre {
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-x: auto;
+    min-inline-size: 0;
+  }
+
+  .it-codes { display: grid; margin: 0; }
+  .it-codes > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    align-items: baseline;
+    padding-block: 10px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .it-codes > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .it-codes dt { font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .it-codes dd { margin: 0; overflow-wrap: anywhere; }
+
+  .it-rows { display: grid; margin: 0; }
+  .it-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .it-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .it-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .it-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .it-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .it-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .it-technical summary::-webkit-details-marker { display: none; }
+  .it-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .it-technical[open] :global(svg) { transform: rotate(90deg); }
+  .it-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .it-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .it-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .it-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .it-section * { transition: none; }
+  }
+</style>
