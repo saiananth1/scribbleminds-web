@@ -1,0 +1,509 @@
+[
+  {
+    "name": "single-line-no-newline",
+    "input": "hello",
+    "live": true,
+    "meta": "1 line(s)",
+    "rows": [
+      [
+        "Metric",
+        "Count"
+      ],
+      [
+        "Total lines",
+        "1"
+      ],
+      [
+        "Non-empty lines",
+        "1"
+      ],
+      [
+        "Empty lines",
+        "0"
+      ],
+      [
+        "Longest line (chars)",
+        "5"
+      ]
+    ]
+  },
+  {
+    "name": "single-line-trailing-newline",
+    "input": "hello\n",
+    "live": true,
+    "meta": "2 line(s)",
+    "rows": [
+      [
+        "Metric",
+        "Count"
+      ],
+      [
+        "Total lines",
+        "2"
+      ],
+      [
+        "Non-empty lines",
+        "1"
+      ],
+      [
+        "Empty lines",
+        "1"
+      ],
+      [
+        "Longest line (chars)",
+        "5"
+      ]
+    ]
+  },
+  {
+    "name": "two-trailing-newlines",
+    "input": "hello\n\n",
+    "live": true,
+    "meta": "3 line(s)",
+    "rows": [
+      [
+        "Metric",
+        "Count"
+      ],
+      [
+        "Total lines",
+        "3"
+      ],
+      [
+        "Non-empty lines",
+        "1"
+      ],
+      [
+        "Empty lines",
+        "2"
+      ],
+      [
+        "Longest line (chars)",
+        "5"
+      ]
+    ]
+  },
+  {
+    "name": "blank-line-mid-text",
+    "input": "alpha\n\nbeta",
+    "live": true,
+    "meta": "3 line(s)",
+    "rows": [
+      [
+        "Metric",
+        "Count"
+      ],
+      [
+        "Total lines",
+        "3"
+      ],
+      [
+        "Non-empty lines",
+        "2"
+      ],
+      [
+        "Empty lines",
+        "1"
+      ],
+      [
+        "Longest line (chars)",
+        "5"
+      ]
+    ]
+  },
+  {
+    "name": "whitespace-only-lines",
+    "input": "alpha\n   \n\t\nbeta",
+    "live": true,
+    "meta": "4 line(s)",
+    "rows": [
+      [
+        "Metric",
+        "Count"
+      ],
+      [
+        "Total lines",
+        "4"
+      ],
+      [
+        "Non-empty lines",
+        "2"
+      ],
+      [
+        "Empty lines",
+        "2"
+      ],
+      [
+        "Longest line (chars)",
+        "5"
+      ]
+    ]
+  },
+  {
+    "name": "whitespace-only-single-line",
+    "input": "   ",
+    "live": true,
+    "meta": "1 line(s)",
+    "rows": [
+      [
+        "Metric",
+        "Count"
+      ],
+      [
+        "Total lines",
+        "1"
+      ],
+      [
+        "Non-empty lines",
+        "0"
+      ],
+      [
+        "Empty lines",
+        "1"
+      ],
+      [
+        "Longest line (chars)",
+        "3"
+      ]
+    ]
+  },
+  {
+    "name": "crlf-trailing",
+    "input": "alpha\r\nbeta\r\n",
+    "live": false,
+    "meta": "3 line(s)",
+    "rows": [
+      [
+        "Metric",
+        "Count"
+      ],
+      [
+        "Total lines",
+        "3"
+      ],
+      [
+        "Non-empty lines",
+        "2"
+      ],
+      [
+        "Empty lines",
+        "1"
+      ],
+      [
+        "Longest line (chars)",
+        "5"
+      ]
+    ],
+    "note": "Function-level only: split(/\\r?\\n/) consumes the \\r, so longest is 5 not 6, and the final empty segment counts. A browser textarea normalises CRLF to LF before the processor sees it."
+  },
+  {
+    "name": "crlf-no-trailing",
+    "input": "alpha\r\nbeta",
+    "live": false,
+    "meta": "2 line(s)",
+    "rows": [
+      [
+        "Metric",
+        "Count"
+      ],
+      [
+        "Total lines",
+        "2"
+      ],
+      [
+        "Non-empty lines",
+        "2"
+      ],
+      [
+        "Empty lines",
+        "0"
+      ],
+      [
+        "Longest line (chars)",
+        "5"
+      ]
+    ],
+    "note": "Function-level only: CRLF is one break and no \\r is left on the lines."
+  },
+  {
+    "name": "lone-cr-not-a-break",
+    "input": "alpha\rbeta",
+    "live": false,
+    "meta": "1 line(s)",
+    "rows": [
+      [
+        "Metric",
+        "Count"
+      ],
+      [
+        "Total lines",
+        "1"
+      ],
+      [
+        "Non-empty lines",
+        "1"
+      ],
+      [
+        "Empty lines",
+        "0"
+      ],
+      [
+        "Longest line (chars)",
+        "10"
+      ]
+    ],
+    "note": "Function-level only: a lone \\r does not split (pattern is \\r?\\n), so this is one line of UTF-16 length 10."
+  },
+  {
+    "name": "longest-line-tie",
+    "input": "abcd\nwxyz\nab",
+    "live": true,
+    "meta": "3 line(s)",
+    "rows": [
+      [
+        "Metric",
+        "Count"
+      ],
+      [
+        "Total lines",
+        "3"
+      ],
+      [
+        "Non-empty lines",
+        "3"
+      ],
+      [
+        "Empty lines",
+        "0"
+      ],
+      [
+        "Longest line (chars)",
+        "4"
+      ]
+    ]
+  },
+  {
+    "name": "astral-emoji-line",
+    "input": "🎉🎉\nab",
+    "live": true,
+    "meta": "2 line(s)",
+    "rows": [
+      [
+        "Metric",
+        "Count"
+      ],
+      [
+        "Total lines",
+        "2"
+      ],
+      [
+        "Non-empty lines",
+        "2"
+      ],
+      [
+        "Empty lines",
+        "0"
+      ],
+      [
+        "Longest line (chars)",
+        "4"
+      ]
+    ]
+  },
+  {
+    "name": "tabbed-line",
+    "input": "\tindented\nplain",
+    "live": true,
+    "meta": "2 line(s)",
+    "rows": [
+      [
+        "Metric",
+        "Count"
+      ],
+      [
+        "Total lines",
+        "2"
+      ],
+      [
+        "Non-empty lines",
+        "2"
+      ],
+      [
+        "Empty lines",
+        "0"
+      ],
+      [
+        "Longest line (chars)",
+        "9"
+      ]
+    ]
+  },
+  {
+    "name": "empty",
+    "input": "",
+    "live": true,
+    "meta": "0 line(s)",
+    "rows": [
+      [
+        "Metric",
+        "Count"
+      ],
+      [
+        "Total lines",
+        "0"
+      ],
+      [
+        "Non-empty lines",
+        "0"
+      ],
+      [
+        "Empty lines",
+        "0"
+      ],
+      [
+        "Longest line (chars)",
+        "0"
+      ]
+    ]
+  },
+  {
+    "name": "only-newlines",
+    "input": "\n\n\n",
+    "live": true,
+    "meta": "4 line(s)",
+    "rows": [
+      [
+        "Metric",
+        "Count"
+      ],
+      [
+        "Total lines",
+        "4"
+      ],
+      [
+        "Non-empty lines",
+        "0"
+      ],
+      [
+        "Empty lines",
+        "4"
+      ],
+      [
+        "Longest line (chars)",
+        "0"
+      ]
+    ]
+  },
+  {
+    "name": "long-short-mix",
+    "input": "a\nabcdefghij\nxy",
+    "live": true,
+    "meta": "3 line(s)",
+    "rows": [
+      [
+        "Metric",
+        "Count"
+      ],
+      [
+        "Total lines",
+        "3"
+      ],
+      [
+        "Non-empty lines",
+        "3"
+      ],
+      [
+        "Empty lines",
+        "0"
+      ],
+      [
+        "Longest line (chars)",
+        "10"
+      ]
+    ]
+  },
+  {
+    "name": "worked-example",
+    "input": "Buy milk\nBuy eggs\n\nBuy bread and butter\n   \nBuy tea",
+    "live": true,
+    "meta": "6 line(s)",
+    "rows": [
+      [
+        "Metric",
+        "Count"
+      ],
+      [
+        "Total lines",
+        "6"
+      ],
+      [
+        "Non-empty lines",
+        "4"
+      ],
+      [
+        "Empty lines",
+        "2"
+      ],
+      [
+        "Longest line (chars)",
+        "20"
+      ]
+    ]
+  },
+  {
+    "name": "worked-example-trailing-newline",
+    "input": "Buy milk\nBuy eggs\n\nBuy bread and butter\n   \nBuy tea\n",
+    "live": true,
+    "meta": "7 line(s)",
+    "rows": [
+      [
+        "Metric",
+        "Count"
+      ],
+      [
+        "Total lines",
+        "7"
+      ],
+      [
+        "Non-empty lines",
+        "4"
+      ],
+      [
+        "Empty lines",
+        "3"
+      ],
+      [
+        "Longest line (chars)",
+        "20"
+      ]
+    ]
+  },
+  {
+    "name": "combining-vs-precomposed",
+    "input": "café\ncafé",
+    "live": true,
+    "meta": "2 line(s)",
+    "rows": [
+      [
+        "Metric",
+        "Count"
+      ],
+      [
+        "Total lines",
+        "2"
+      ],
+      [
+        "Non-empty lines",
+        "2"
+      ],
+      [
+        "Empty lines",
+        "0"
+      ],
+      [
+        "Longest line (chars)",
+        "5"
+      ]
+    ]
+  }
+]

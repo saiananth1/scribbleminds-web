@@ -1,0 +1,379 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'count-lines', label: 'Count lines' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'how-lines-are-counted', label: 'How lines are counted' },
+  { id: 'limits-and-edge-cases', label: 'Limits and edge cases' },
+] as const;
+
+// Every figure below is replicated from the line-counter branch in
+// src/tools/suite/text-extras.ts (lines built at line 12, branch at 58-61)
+// and verified with .scratch/line-counter-probe/probe.mjs. The annotated
+// lines are the probe's worked-example input, split exactly as it splits.
+const annotatedLines = [
+  { n: '1', text: 'Buy milk', length: '8', kind: 'Non-empty' },
+  { n: '2', text: 'Buy eggs', length: '8', kind: 'Non-empty' },
+  { n: '3', text: '(blank)', length: '0', kind: 'Empty' },
+  { n: '4', text: 'Buy bread and butter', length: '20', kind: 'Non-empty — longest' },
+  { n: '5', text: '(three spaces)', length: '3', kind: 'Empty' },
+  { n: '6', text: 'Buy tea', length: '7', kind: 'Non-empty' },
+] as const;
+
+const decomposedCafe = 'cafe\u0301';
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="lc-section" aria-labelledby="count-lines">
+    <h2 id="count-lines" tabindex="-1">Paste text, then select Line Counter</h2>
+    <ol class="lc-steps">
+      <li>
+        <span>
+          <strong>Type or paste into Input text.</strong> That textarea is the only field this
+          tool defines — enter one item per line if you are counting a list, or paste the whole
+          block if you are counting a log, a poem or a column copied from a spreadsheet.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Line Counter.</strong> Read the summary line first — for example
+          &ldquo;6 line(s)&rdquo; — then the four rows under it: Total lines, Non-empty lines,
+          Empty lines and Longest line (chars).
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Use the split, not just the total.</strong> Total minus Empty gives the lines
+          that hold text, and Longest line (chars) tells you the biggest line&rsquo;s length in
+          one number. It does not name that line (see Limits below).
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="lc-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: six parts, four with text, longest 20</h2>
+    <p>
+      Paste these six lines with no line break after the last one. Each line below is one part
+      after the split, with its length in the same units the Longest row uses:
+    </p>
+    <div class="lc-table-wrap">
+      <table class="lc-table lc-lines-table">
+        <thead>
+          <tr>
+            <th scope="col">Line</th>
+            <th scope="col">Text</th>
+            <th scope="col">Length</th>
+            <th scope="col">Counts as</th>
+          </tr>
+        </thead>
+        <tbody>
+          {annotatedLines.map((line) => (
+            <tr>
+              <td>{line.n}</td>
+              <td class="lc-line-text">{line.text === '(blank)' || line.text === '(three spaces)' ? <em>{line.text}</em> : <code>{line.text}</code>}</td>
+              <td>{line.length}</td>
+              <td>{line.kind}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p>
+      The result is <strong>6 line(s)</strong>: Total lines 6, Non-empty lines 4, Empty lines 2
+      and Longest line (chars) 20. Line 3 is truly empty and line 5 holds only three spaces, yet
+      both count as Empty — and line 5&rsquo;s three spaces still count toward a length if they
+      were the longest line. Line 4 sets the longest figure at 20.
+    </p>
+    <p>
+      Now add one final line break after &ldquo;Buy tea&rdquo; and run it again: the summary
+      becomes <strong>7 line(s)</strong>, with Total lines 7, Non-empty lines 4, Empty lines 3
+      and Longest line (chars) still 20. The extra break starts a final empty part, and this
+      counter counts that part as a line. That trailing-break convention is the rule to check
+      first whenever a total disagrees with another tool by one.
+    </p>
+  </section>
+
+  <section class="lc-section" aria-labelledby="how-lines-are-counted">
+    <h2 id="how-lines-are-counted" tabindex="-1">How lines are counted</h2>
+    <dl class="lc-rows">
+      <div>
+        <dt>A line break starts the next part, and the last part counts</dt>
+        <dd>
+          The text is split at each line break, and every resulting part is a line — including
+          the last part when it has no break after it. So <code>hello</code> alone is 1 line,
+          and <code>alpha</code> then <code>beta</code> on the next line is 2. Empty input is
+          the one special case: it gives 0 lines, not 1.
+        </dd>
+      </div>
+      <div>
+        <dt>A trailing break leaves a final empty part</dt>
+        <dd>
+          Because the split keeps the part after the last break, <code>hello</code> followed by
+          one break is 2 lines (1 non-empty, 1 empty), and two trailing breaks give 3 lines
+          (1 non-empty, 2 empty). Three breaks alone (<code>\n\n\n</code> as text with three
+          breaks and nothing else) give 4 empty lines and a longest length of 0. Tools that
+          only count break characters — the command-line <code>wc -l</code> is the familiar
+          one — answer a different question: they report one fewer for text whose last line has
+          no break, and they never report the final empty part above.
+        </dd>
+      </div>
+      <div>
+        <dt>Empty means nothing but whitespace</dt>
+        <dd>
+          A line counts as non-empty only if something remains after trimming it. A line of
+          spaces, a line holding one tab, and a truly blank line all count as Empty lines, while
+          a tab before words — <code>\tindented</code> — is non-empty and its tab still counts
+          in its length (9 here, ahead of a plain 5-character line beside it).
+        </dd>
+      </div>
+      <div>
+        <dt>Longest is one length number, in UTF-16 code units</dt>
+        <dd>
+          Longest line (chars) is the maximum line length, measured with JavaScript string
+          length: one unit per UTF-16 code unit, including spaces and tabs inside the line. An
+          astral emoji such as 🎉 takes 2 units, so a line holding two of them beside a plain
+          two-letter line reports a longest of 4, not 2. Precomposed <code>café</code> is 4
+          units; the same visual word written as <code>cafe</code> plus a combining acute is 5.
+          When two lines tie for longest, only that shared length is reported — the output
+          carries no line number and no line text, so a tie cannot be settled from it.
+        </dd>
+      </div>
+      <div>
+        <dt>Wrapping on screen does not make new lines</dt>
+        <dd>
+          Only break characters split the text. A long paragraph that wraps across several
+          visual rows in a narrow box is still one line here, and a short line is still one
+          line on a wide screen. Paste the text with the breaks you mean to count.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="lc-section" aria-labelledby="limits-and-edge-cases">
+    <h2 id="limits-and-edge-cases" tabindex="-1">Limits and edge cases to check</h2>
+    <dl class="lc-rows">
+      <div>
+        <dt>Blank in the description, Empty in the rows</dt>
+        <dd>
+          This page&rsquo;s short description speaks of &ldquo;blank lines&rdquo;, but the result
+          row is labelled <strong>Empty lines</strong>. They are the same figure: truly empty
+          lines and whitespace-only lines together, as defined above.
+        </dd>
+      </div>
+      <div>
+        <dt>Four rows only</dt>
+        <dd>
+          There is no total character count, word count, unique-line count, average length or
+          shortest line on this page, and the longest row gives a length only — not which line
+          it came from and not its text. To find the longest line itself, compare each line
+          against the reported length in your own text.
+        </dd>
+      </div>
+      <div>
+        <dt>CRLF breaks count once; a lone carriage return does not split</dt>
+        <dd>
+          In the counting step, the split pattern is <code>{'(/\\r?\\n/)'}</code>: a Windows-style
+          CRLF break is consumed as one break and no carriage return is left at the end of a
+          line, so <code>alpha</code> on a CRLF line measures 5, not 6. Text pasted into the
+          box normally reaches the counter with LF breaks in any case. A lone carriage return
+          that reaches the counting step on its own is not a break for this pattern and stays
+          inside its line. Convert line endings first if you need a lone-CR file split per
+          line before counting.
+        </dd>
+      </div>
+      <div>
+        <dt>Empty input reports zeros</dt>
+        <dd>
+          With nothing in Input text, the summary is &ldquo;0 line(s)&rdquo; and every row is 0.
+          A box holding only a break, or only spaces, is not empty input: three breaks alone
+          give 4 empty lines, and one line of three spaces gives Total 1, Non-empty 0 and
+          Empty 1.
+        </dd>
+      </div>
+      <div>
+        <dt>Check strict limits where they apply</dt>
+        <dd>
+          Editors, importers and submission forms each keep their own convention for the final
+          break and for whitespace-only lines. This page describes only its own split-and-trim
+          rule. Before relying on a count against a strict limit, paste the final text into
+          the destination and compare the figure shown there.
+        </dd>
+      </div>
+    </dl>
+    <details class="lc-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="lc-rows">
+          <div>
+            <dt>Exact pipeline</dt>
+            <dd>
+              The shared lines array is built as{' '}
+              <code>{'input ? input.split(/\\r?\\n/) : []'}</code>, non-empty lines are counted with{' '}
+              <code>{'l.trim() !== \'\''}</code>, the summary is the line count followed by
+              &ldquo; line(s)&rdquo;, and the rows are Total lines, Non-empty
+              lines, Empty lines (total minus non-empty) and Longest line (chars) from{' '}
+              <code>{'lines.reduce((m, l) => Math.max(m, l.length), 0)'}</code>. The branch
+              defines no error for empty text and sets no maximum line or character count of
+              its own.
+            </dd>
+          </div>
+          <div>
+            <dt>Trailing-break probe</dt>
+            <dd>
+              <code>hello</code> gives Total 1, Non-empty 1, Empty 0, Longest 5;
+              <code>{'hello\\n'}</code> gives 2, 1, 1, 5; and <code>{'hello\\n\\n'}</code> gives
+              3, 1, 2, 5. Only newlines (<code>{'\\n\\n\\n'}</code>) gives Total 4, Non-empty 0,
+              Empty 4, Longest 0.
+            </dd>
+          </div>
+          <div>
+            <dt>CRLF and lone-CR probe (function level)</dt>
+            <dd>
+              <code>{'alpha\\r\\nbeta\\r\\n'}</code> gives Total 3, Non-empty 2, Empty 1, Longest 5
+              — the carriage returns are consumed by the split, so no line measures 6. A lone
+              carriage return between <code>alpha</code> and <code>beta</code> gives one line of
+              length 10. These two inputs are verified in the probe fixture and are not replayed
+              through the textarea, which normalises line endings before the counter sees them.
+            </dd>
+          </div>
+          <div>
+            <dt>Length-unit probe</dt>
+            <dd>
+              Two celebration emoji on one line beside <code>ab</code> give Longest 4:
+              each emoji is 2 UTF-16 code units, not 1 code point. The decomposed
+              spelling <code>{decomposedCafe}</code> (e plus combining acute U+0301) measures 5
+              against 4 for precomposed <code>café</code>, and a tabbed line
+              <code>{'\\tindented'}</code> measures 9. Swapping two tied 4-unit lines changes
+              nothing, because only the maximum is returned.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .lc-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .lc-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .lc-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .lc-section p { margin: 0; max-inline-size: 74ch; }
+  .lc-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .lc-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: lc-step;
+  }
+  .lc-steps li {
+    counter-increment: lc-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .lc-steps li::before {
+    content: counter(lc-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .lc-steps span { min-inline-size: 0; }
+
+  .lc-table-wrap { min-inline-size: 0; overflow-x: auto; border: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .lc-table { inline-size: 100%; border-collapse: collapse; background: var(--canvas, #fff); }
+  .lc-table th, .lc-table td {
+    padding: 12px 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+  .lc-table thead th { border-block-start: 0; background: var(--canvas-soft, #f7f7f7); color: var(--deep-blue, #051c2c); }
+  .lc-table tbody tr:first-child th, .lc-table tbody tr:first-child td { border-block-start-width: 2px; }
+  .lc-line-text code { white-space: pre-wrap; }
+
+  .lc-rows { display: grid; margin: 0; }
+  .lc-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .lc-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .lc-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .lc-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .lc-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .lc-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .lc-technical summary::-webkit-details-marker { display: none; }
+  .lc-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .lc-technical[open] :global(svg) { transform: rotate(90deg); }
+  .lc-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .lc-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .lc-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lc-section * { transition: none; }
+  }
+</style>

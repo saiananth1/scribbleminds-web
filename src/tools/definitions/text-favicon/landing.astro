@@ -1,0 +1,319 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const siblingHref = localizedPath('/design-tools/favicon-generator/', locale);
+
+const sections = [
+  { id: 'make-steps', label: 'Make a favicon' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'limits-and-output', label: 'Limits and output' },
+] as const;
+
+// Canvas sizes, font sizes, result lines and file names verified by
+// replicating the processor branch in .scratch/text-favicon-probe/probe.mjs
+// (the text-favicon branch in src/tools/suite/images-extras.ts, defaults
+// from src/tools/suite/registry.ts). Cases for the tests live in
+// tests/fixtures/examples/text-favicon/cases.json.
+const examples = [
+  {
+    title: 'Defaults — S, white on blue',
+    inputs: 'Text S · Background color #2251ff · Foreground #ffffff',
+    meta: 'Favicon for “S” (multi-size .ico + 64px PNG).',
+    mark: 'S',
+    markStyle: 'background:#2251ff;color:#ffffff',
+    geometry: 'The 64 × 64 PNG is drawn at 40px type (0.62 × 64, rounded). The ICO entries at 16, 32 and 48 px use 10px, 20px and 30px type, by the same 0.62 factor.',
+  },
+  {
+    title: 'Custom pair — Hi, yellow on near-black',
+    inputs: 'Text Hi · Background color #0f172a · Foreground #facc15',
+    meta: 'Favicon for “Hi” (multi-size .ico + 64px PNG).',
+    mark: 'Hi',
+    markStyle: 'background:#0f172a;color:#facc15',
+    geometry: 'Two characters take the smaller factor: 0.5 × 64 gives 32px type on the PNG, and 8px, 16px and 24px on the 16, 32 and 48 px ICO entries.',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="tfav-section" aria-labelledby="make-steps">
+    <h2 id="make-steps" tabindex="-1">Type text, pick two colours, download the icon</h2>
+    <ol class="tfav-steps">
+      <li>
+        <span>
+          <strong>Set Text.</strong> Text starts at <strong>S</strong>. Type a letter, two initials
+          or a single emoji. Surrounding spaces are trimmed, only the first two characters are
+          kept, and empty text falls back to S — there is no refusal message for short or long
+          input.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Background color and Foreground.</strong> Background color starts at #2251ff
+          and Foreground at #ffffff. The background fills the whole square canvas; the text is
+          drawn centred in the Foreground colour. Those two colours are the whole design choice:
+          there is no shape picker and no transparency toggle in this tool.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Letter / Emoji Favicon.</strong> The result line reads, at the defaults,
+          “Favicon for “S” (multi-size .ico + 64px PNG).” Download <code>favicon.ico</code> and
+          <code>favicon-64.png</code> (64 × 64), or either file on its own.
+        </span>
+      </li>
+    </ol>
+    <p>
+      Every run draws the same square at four fixed sizes — 16, 32 and 48 px packed into the ICO,
+      plus a standalone 64 × 64 PNG — so the letter or emoji is re-drawn at each size rather than
+      scaled down from one master image. The type size steps down when two characters are drawn,
+      which is why a pair such as Hi sits smaller on the square than a lone S.
+    </p>
+  </section>
+
+  <section class="tfav-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples: the S default and a custom pair</h2>
+    <p>
+      Each example gives the field values, the exact result line and the type size the processor
+      computes for each canvas. Corners of every canvas are background pixels, because the
+      background fill covers the full square before the text is drawn.
+    </p>
+    <ul class="tfav-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p class="tfav-inputs">{example.inputs}</p>
+          <p>
+            <span class="tfav-mark" style={example.markStyle} aria-hidden="true">{example.mark}</span>
+            <strong>{example.meta}</strong> Files: <code>favicon.ico</code> and <code>favicon-64.png</code>.
+          </p>
+          <p class="tfav-meta">{example.geometry}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      Longer and empty inputs follow the same rule. Typing ABCD draws AB, with the result line
+      “Favicon for “AB” (multi-size .ico + 64px PNG).” and the two-character type sizes above.
+      Clearing the Text field draws S instead, at the one-character sizes. Padding around the
+      text trims away before either rule applies.
+    </p>
+  </section>
+
+  <section class="tfav-section" aria-labelledby="limits-and-output">
+    <h2 id="limits-and-output" tabindex="-1">Limits and output: two fixed files, no size choice</h2>
+    <dl class="tfav-rows">
+      <div>
+        <dt>Output</dt>
+        <dd>
+          Two downloads on every run: <code>favicon.ico</code>, holding 16 × 16, 32 × 32 and
+          48 × 48 PNG entries, and <code>favicon-64.png</code> at 64 × 64. There is no SVG output,
+          no other PNG size, and no way to choose which sizes are produced. Separate 32, 192 and
+          512 PNG files are the output of the sibling
+          <a href={siblingHref}>Letter &amp; Emoji Favicon Generator</a>, not of this tool.
+        </dd>
+      </div>
+      <div>
+        <dt>Putting the ICO on a site</dt>
+        <dd>
+          Save <code>favicon.ico</code> beside the homepage and point the homepage icon link at it,
+          for example <code>&lt;link rel="icon" href="/favicon.ico"&gt;</code>. The 64 × 64 PNG
+          suits any place that asks for a PNG icon file by name. Both files always carry the same
+          drawn square: a solid background with the text centred on it.
+        </dd>
+      </div>
+      <div>
+        <dt>Text handling</dt>
+        <dd>
+          Text is trimmed, then cut to its first two characters; if nothing remains, S is drawn.
+          A single emoji travels the same drawing path as a letter. How an emoji or letter
+          actually looks in the pixels depends on the fonts available to the browser doing the
+          drawing, so the same emoji can render with different artwork in different browsers even
+          though the geometry below is fixed.
+        </dd>
+      </div>
+      <div>
+        <dt>Font and sizing</dt>
+        <dd>
+          The font string is fixed: weight 700, then Inter, then a generic sans-serif fallback.
+          Its size is a rounded share of the canvas — 0.62 × size for one character, 0.5 × size
+          for two — so the 64 × 64 PNG uses 40px type for S and 32px for Hi. Text is centred
+          horizontally and on the middle baseline, nudged down by 0.03 × size.
+        </dd>
+      </div>
+    </dl>
+    <details class="tfav-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="tfav-rows">
+          <div>
+            <dt>Draw order, step by step</dt>
+            <dd>
+              For each canvas the processor fills <code>fillRect(0, 0, size, size)</code> with the
+              Background color, sets the Foreground as the text fill colour, then draws the text
+              with centred alignment and a middle baseline. At 64 px the defaults draw S in
+              <code>700 40px Inter, sans-serif</code> at (32, 33.92); Hi takes
+              <code>700 32px Inter, sans-serif</code> at the same point. The ICO sizes reuse the
+              same draw at 16, 32 and 48 px.
+            </dd>
+          </div>
+          <div>
+            <dt>Normalisation is by code unit, not by visible character</dt>
+            <dd>
+              The cut keeps the first two UTF-16 code units of the trimmed string. A single emoji
+              stored as a surrogate pair therefore has length 2 and takes the two-character
+              0.5 × size type, and text such as a letter followed by an emoji is cut after its
+              first code unit of the emoji. Empty or whitespace-only text becomes S. Missing
+              colours fall back to #2251ff (background) and #ffffff (foreground) in the processor,
+              although the colour fields always supply a value.
+            </dd>
+          </div>
+          <div>
+            <dt>Errors</dt>
+            <dd>
+              This branch throws no error for the text, whatever its length. Canvas failures keep
+              their shared wording: “Canvas 2D context is unavailable.” and “Could not encode
+              image.” The 40-megapixel canvas guard in the shared canvas helper cannot be reached
+              here, because the largest canvas drawn is 64 × 64.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .tfav-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .tfav-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .tfav-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .tfav-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .tfav-section p { margin: 0; max-inline-size: 74ch; }
+  .tfav-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .tfav-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: tfav-step;
+  }
+  .tfav-steps li {
+    counter-increment: tfav-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .tfav-steps li::before {
+    content: counter(tfav-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .tfav-steps span { min-inline-size: 0; }
+
+  .tfav-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .tfav-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .tfav-examples h3 { margin: 0; }
+  .tfav-examples p { overflow-wrap: anywhere; }
+  .tfav-inputs { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+  .tfav-meta { color: var(--muted, #5a6b7a); }
+  .tfav-mark {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    margin-inline-end: 10px;
+    vertical-align: -0.9em;
+    border: 1px solid var(--line, #e6e6e6);
+    font-weight: 700;
+    font-size: 1.25rem;
+    line-height: 1;
+  }
+
+  .tfav-rows { display: grid; margin: 0; }
+  .tfav-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .tfav-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .tfav-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .tfav-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .tfav-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .tfav-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .tfav-technical summary::-webkit-details-marker { display: none; }
+  .tfav-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .tfav-technical[open] :global(svg) { transform: rotate(90deg); }
+  .tfav-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .tfav-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .tfav-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tfav-section * { transition: none; }
+  }
+</style>
