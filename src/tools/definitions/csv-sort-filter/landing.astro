@@ -1,0 +1,313 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+---
+
+<ToolLandingGuide
+  {marketing}
+  singleColumn
+  sections={[
+    { id: 'sort-steps', label: 'Sort & filter' },
+    { id: 'how-sorting-works', label: 'How sorting works' },
+    { id: 'how-filtering-works', label: 'How filtering works' },
+    { id: 'input-and-output', label: 'Input and output' },
+    { id: 'if-it-fails', label: 'If it fails' },
+  ]}
+>
+  <div class="csf-guide">
+    <section class="csf-section" aria-labelledby="sort-steps">
+      <h2 id="sort-steps" tabindex="-1">Sort and filter pasted CSV rows</h2>
+      <ol class="csf-steps">
+        <li>
+          <h3>Paste rows into Input text</h3>
+          <p>
+            Paste delimited text into <strong>Input text</strong>, beginning with a header row. This page has no
+            file picker, so the rows are pasted or typed as text. The first parsed row is always taken as the
+            header and is never sorted or filtered.
+          </p>
+        </li>
+        <li>
+          <h3>Open the workspace, then set the three controls</h3>
+          <p>
+            Select <strong>CSV Sort Filter</strong> once to open the full workspace. There you set
+            <strong>Sort by column</strong> to a header name, <strong>Direction</strong> to <code>asc</code> or
+            <code>desc</code>, and <strong>Filter text contains</strong> to text a row must contain. Leaving
+            &ldquo;Sort by column&rdquo; empty sorts by the first column; leaving the filter empty keeps every row.
+          </p>
+        </li>
+        <li>
+          <h3>Run again and copy the result</h3>
+          <p>
+            Select <strong>CSV Sort Filter</strong> again. The status line names the column actually used and the
+            rows kept, for example <code>Sorted by “score” (descending), 3 row(s) matching “berlin”.</code> The
+            sorted text appears in the output and under <strong>Copy output</strong>; this tool offers no download
+            button.
+          </p>
+        </li>
+      </ol>
+
+      <div class="csf-example">
+        <h3>Worked example</h3>
+        <p class="csf-example-label">Input text — Sort by column <code>score</code>, Direction <code>desc</code>, Filter text contains <code>Berlin</code></p>
+        <pre><code>name,city,score
+Maya Chen,Berlin,72
+Marcus Wright,London,91
+Priya Nair,Tokyo,88
+Elena Rossi,Berlin,95
+Noor Haddad,Berlin,58</code></pre>
+        <p class="csf-example-label">Sorted and filtered output</p>
+        <pre><code>name,city,score
+Elena Rossi,Berlin,95
+Maya Chen,Berlin,72
+Noor Haddad,Berlin,58</code></pre>
+        <p>
+          Every score is a number, so the column orders by value and <code>desc</code> puts 95, then 72, then 58.
+          The filter then keeps only rows whose joined text contains <code>berlin</code> — both sides are lowered
+          to lower case, which is why the typed <code>Berlin</code> appears as <code>berlin</code> in the status
+          line. With the filter cleared, the same sort keeps all five rows.
+        </p>
+      </div>
+    </section>
+
+    <section class="csf-section" aria-labelledby="how-sorting-works">
+      <h2 id="how-sorting-works" tabindex="-1">One column decides the order: numbers only when every value is one</h2>
+      <dl class="csf-rows">
+        <div>
+          <dt>Sort by column</dt>
+          <dd><strong>Sort by column</strong> is a free-text field, not a picker. Type a header name exactly as it appears after trimming. An empty field, an unknown name, a differently-cased name such as <code>Score</code>, or a space-padded name such as <code>&nbsp;score</code> silently falls back to the first column — read the status line to see which column was used. With duplicate header names, the first match is the sort column. There is no second sort key.</dd>
+        </div>
+        <div>
+          <dt>Direction</dt>
+          <dd>The <strong>Direction</strong> select offers <code>asc</code> (the starting value) and <code>desc</code>. Descending multiplies the comparison by −1, reversing the order of different values. Rows that compare equal keep their original relative order in both directions — descending does not reverse ties.</dd>
+        </div>
+        <div>
+          <dt>Numeric or text</dt>
+          <dd>The whole chosen column is numeric for a run only when every data row in it is blank or whitespace, or converts to a finite JavaScript <code>Number</code>. Then <code>9</code> sorts before <code>10</code> and <code>100</code>, decimals and negatives order by value, and forms such as <code>1e3</code> (1000) and <code>0x10</code> (16) count as numbers. One cell that fails — a word, <code>$5</code>, <code>Infinity</code>, <code>1_000</code>, or a date such as <code>2024-01-05</code> — flips the entire column to text for that run.</dd>
+        </div>
+        <div>
+          <dt>Text comparison</dt>
+          <dd>Text rows compare with <code>localeCompare</code> called with no locale and no options. Digits inside text are not read as numbers: <code>Item 10</code> sorts before <code>Item 2</code>, and in a mixed column <code>10</code> sorts before <code>2</code>. Case and accent ordering follows the browser&rsquo;s locale rather than a fixed code-point order. Cell text is compared as parsed, without trimming.</dd>
+        </div>
+        <div>
+          <dt>Blank cells and ties</dt>
+          <dd>In a numeric column a blank, whitespace-only or missing cell counts as <code>0</code> — it sits among the zeros rather than moving to the end, ascending or descending. In a text column a blank compares as empty text. Equal values keep file order, so sorting by score alone never reorders equal scores alphabetically by name or city.</dd>
+        </div>
+        <div>
+          <dt>Header row</dt>
+          <dd>The first parsed row is always the header. It is pinned as the first output row and is excluded from sorting, filtering and the numeric check, so a header-only paste succeeds with <code>0 row(s)</code>. Header cells are trimmed in the output; an empty header cell is renamed to a <code>columnN</code> name.</dd>
+        </div>
+      </dl>
+      <details class="csf-technical">
+        <summary>Sorting details to check in your source <Icon name="chevron" size={20} /></summary>
+        <div>
+          <ul>
+            <li>Written form is preserved: <code>007</code>, <code>010</code>, <code>1.0</code> and <code>1e3</code> keep their exact text in the output even though they compare as 7, 10, 1 and 1000. Surrounding spaces in data cells are also kept in the output.</li>
+            <li>Zero-padded dates such as <code>2023-12-31</code> fall in the text column, yet order chronologically as text because year, month and day line up digit for digit. Mixed date formats carry no such guarantee.</li>
+            <li>Two empty header cells are both renamed <code>column1</code> (the fallback name is looked up from the first matching empty cell), so sort by a real header name when empty headers are present.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <section class="csf-section" aria-labelledby="how-filtering-works">
+      <h2 id="how-filtering-works" tabindex="-1">The filter is one case-insensitive contains test over the whole row</h2>
+      <p class="csf-lede">
+        Sorting runs first, then filtering keeps the rows that match. There is no filter-column picker and no
+        condition menu — no equals, greater-than, starts-with or regular-expression test on this page.
+      </p>
+      <dl class="csf-rows">
+        <div>
+          <dt>Contains, in any column</dt>
+          <dd><strong>Filter text contains</strong> is matched anywhere in the row: the row&rsquo;s cells are joined with a single space, lowered to lower case, and searched for the lowered filter text as a substring. <code>READY</code> matches a note reading <code>Ready</code> or <code>READy-now</code>, in any column.</dd>
+        </div>
+        <div>
+          <dt>Matches can cross a cell boundary</dt>
+          <dd>Because cells are joined with one space before searching, a filter can span the join: <code>w Yo</code> matches the row <code>New,York</code>. A match inside one cell is the usual case, but the test is over the joined row, not per column.</dd>
+        </div>
+        <div>
+          <dt>The filter text is not trimmed</dt>
+          <dd>Leading and trailing spaces in the filter are searched literally. <code>&nbsp;Berlin</code> (with a leading space) matches <code>Ana,Berlin</code> but not a row that starts with <code>Berlin</code>, because no space precedes it in the joined row. A filter of one space matches multi-cell rows — the join itself supplies that space — but not single-cell rows.</dd>
+        </div>
+        <div>
+          <dt>No match is not an error</dt>
+          <dd>Filtering scans data rows only. A filter that matches only header text, or no row at all, still succeeds and outputs the header line alone, with <code>0 row(s) matching “city”</code> in the status line when the filter is <code>city</code>.</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="csf-section" aria-labelledby="input-and-output">
+      <h2 id="input-and-output" tabindex="-1">Input and output</h2>
+      <dl class="csf-rows">
+        <div>
+          <dt>Input</dt>
+          <dd>Pasted text in <strong>Input text</strong> only — this page has no file field, whatever the empty-input message says (see &ldquo;If it fails&rdquo;). Paste a header row plus data rows. This step sets no row, column or byte limit of its own; the display limits below apply to previews.</dd>
+        </div>
+        <div>
+          <dt>Delimiter and quoting on the way in</dt>
+          <dd>Only the first physical line chooses the delimiter: comma, tab, semicolon and pipe are counted there, quotes included, the most frequent wins, a tie keeps the earlier candidate (comma first), and no candidate means comma — a blank first line therefore reads as comma. A double quote toggles quoted reading anywhere in a field, <code>""</code> inside quotes reads as one <code>"</code>, and Windows, Mac and Unix line endings all end a row. Blank lines and rows whose cells are all empty are dropped before the header is taken.</dd>
+        </div>
+        <div>
+          <dt>Output text</dt>
+          <dd>Always comma-separated, whatever the input used, with rows joined by line feeds and no trailing line feed after the last row. Header cells are trimmed; data cells are written as parsed, spaces included, and ragged rows keep their own number of cells — a short row is not padded and a long row is not truncated. A cell is wrapped in double quotes only when it contains a comma, a double quote or a line break, with internal quotes doubled.</dd>
+        </div>
+        <div>
+          <dt>Getting the result out</dt>
+          <dd>The output panel shows the sorted text and a table preview, and <strong>Copy output</strong> copies the full sorted text. There is no download button for this tool: paste the copied text into a new file to keep it. The status counts data rows after filtering.</dd>
+        </div>
+      </dl>
+      <details class="csf-technical">
+        <summary>Preview limits behind the output <Icon name="chevron" size={20} /></summary>
+        <div>
+          <ul>
+            <li>The table preview shows only the first 50 output rows including the header (49 data rows), even though the text holds every sorted row. The text preview is also shortened after 600 lines or 120,000 characters, with a note saying so — <strong>Copy output</strong> still copies the full text.</li>
+            <li>A stray double quote toggles quoted reading until the next quote, so delimiters and line breaks after it are swallowed into one cell. An unclosed quote likewise makes the rest of the input one cell. Remove stray quotes from the pasted text and sort again.</li>
+            <li>A short row has no cell in the sort column: it compares as blank — <code>0</code> in a numeric column, empty text in a text column — and its missing cells stay missing in the output.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <section class="csf-section" aria-labelledby="if-it-fails">
+      <h2 id="if-it-fails" tabindex="-1">If sorting stops, read the message literally</h2>
+      <dl class="csf-rows csf-rows-failures">
+        <div>
+          <dt>&ldquo;Enter CSV text (or import a .csv file) first.&rdquo;</dt>
+          <dd>Nothing remained after parsing: the Input text box is empty, whitespace only, or every line is blank or commas only such as <code>,,</code>. Paste a header row and at least one data row, then select <strong>CSV Sort Filter</strong> again. This page has no import picker, despite the wording — paste the rows directly.</dd>
+        </div>
+        <div>
+          <dt>Not errors: fallback, text mode and no match</dt>
+          <dd>An unknown or differently-cased sort column does not stop the run — it sorts by the first column instead, and the status line shows which. A mixed numeric-and-text column sorts as text rather than refusing, a filter with no matches outputs the header alone, and ragged rows sort by their blank sort cell. Check the status line and the sort column&rsquo;s values, fix the pasted text, and run again.</dd>
+        </div>
+      </dl>
+    </section>
+  </div>
+</ToolLandingGuide>
+
+<style>
+  .csf-guide {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .csf-section { display: grid; gap: 20px; min-inline-size: 0; }
+  .csf-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .csf-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .csf-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .csf-section p { max-inline-size: 72ch; margin: 0; }
+  .csf-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .csf-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: csf-step; }
+  .csf-steps li {
+    counter-increment: csf-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .csf-steps li::before {
+    content: counter(csf-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .csf-steps p { margin: 0; }
+
+  .csf-example {
+    display: grid;
+    gap: 12px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .csf-example-label { font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .csf-example pre {
+    margin: 0;
+    padding: 12px;
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    background: var(--canvas, #fff);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    white-space: pre;
+  }
+  .csf-example pre code { overflow-wrap: normal; }
+
+  .csf-rows { display: grid; margin: 0; }
+  .csf-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .csf-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .csf-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .csf-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .csf-rows dd { margin: 0; max-inline-size: 76ch; }
+
+  .csf-technical { border-block: 1px solid var(--line, #e6e6e6); }
+  .csf-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    font-weight: 600;
+    color: var(--deep-blue, #051c2c);
+    cursor: pointer;
+    list-style: none;
+  }
+  .csf-technical summary::-webkit-details-marker { display: none; }
+  .csf-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .csf-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .csf-technical summary:hover, .csf-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
+  .csf-technical > div { display: grid; gap: 12px; padding-block-end: 20px; max-inline-size: 76ch; }
+  .csf-technical ul { margin: 0; padding-inline-start: 20px; }
+  .csf-technical li + li { margin-block-start: 8px; }
+  .csf-technical code { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .csf-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .csf-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .csf-guide * { transition: none; }
+  }
+</style>

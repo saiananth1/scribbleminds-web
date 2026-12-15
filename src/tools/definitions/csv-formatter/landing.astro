@@ -1,0 +1,300 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+---
+
+<ToolLandingGuide
+  {marketing}
+  singleColumn
+  sections={[
+    { id: 'format-steps', label: 'Format' },
+    { id: 'how-formatting-works', label: 'How formatting works' },
+    { id: 'input-and-output', label: 'Input and output' },
+    { id: 'if-it-fails', label: 'If it fails' },
+  ]}
+>
+  <div class="cfmt-guide">
+    <section class="cfmt-section" aria-labelledby="format-steps">
+      <h2 id="format-steps" tabindex="-1">Format delimited rows</h2>
+      <ol class="cfmt-steps">
+        <li>
+          <h3>Paste rows into Input text</h3>
+          <p>
+            Paste delimited text into <strong>Input text</strong> — that box, plus the
+            <strong>Delimiter</strong> choice in step 3, are the only fields. There is no file-import
+            control on this tool. The input delimiter is picked from the text itself (see
+            &ldquo;How formatting works&rdquo;); trimming runs with fixed rules.
+          </p>
+        </li>
+        <li>
+          <h3>Select CSV Formatter</h3>
+          <p>
+            Select <strong>CSV Formatter</strong>. The formatted rows appear as text, with a counts
+            line such as
+            <code>Reformatted 5 row(s) with &ldquo;,&rdquo; delimiter, trimmed cells, LF endings.</code>
+            This step returns text only — there is no download link for it.
+          </p>
+        </li>
+        <li>
+          <h3>Pick the output delimiter, then copy</h3>
+          <p>
+            <strong>Delimiter</strong> chooses the separator the rows are written back with —
+            comma (the default), semicolon, pipe or tab (shown as <code>\t</code>). It appears once
+            the workspace opens, and changing it re-runs the formatting. Then select
+            <strong>Copy output</strong> to copy the formatted text.
+          </p>
+        </li>
+      </ol>
+
+      <div class="cfmt-example">
+        <h3>Worked example</h3>
+        <p class="cfmt-example-label">Pasted input</p>
+        <pre><code> name , city , note 
+  Alice   Smith , New   York , ready 
+Alice   Smith,New York,ready
+
+,,
+ "Reyes, Amelia" , Lisbon , "Said ""ready"" on Friday" 
+Bob,Porto</code></pre>
+        <p class="cfmt-example-label">Formatted output — the preview text <code>Copy output</code> copies</p>
+        <pre><code>name,city,note
+Alice   Smith,New   York,ready
+Alice   Smith,New York,ready
+"Reyes, Amelia",Lisbon,"Said ""ready"" on Friday"
+Bob,Porto</code></pre>
+        <p>
+          The parser keeps 5 rows, so the counts line reads
+          <code>Reformatted 5 row(s) with &ldquo;,&rdquo; delimiter, trimmed cells, LF endings.</code>
+          Each cell is trimmed at its ends only: the triple inner spaces in
+          <code>Alice   Smith</code> stay exactly as pasted. Both Alice rows stay — formatting does
+          not remove duplicates. The blank line and the <code>,,</code> line are dropped by the
+          parser before the count, so they are not part of the 5. <code>Reyes, Amelia</code> keeps
+          its quotes because the output delimiter is a comma, and the note is quoted with its
+          internal quotes doubled. <code>Bob,Porto</code> keeps its two cells: rows are never padded
+          up to the header width, and columns are not aligned with padding spaces. Set
+          <strong>Delimiter</strong> to <code>;</code> instead and the same row reads
+          <code>Reyes, Amelia;Lisbon;"Said ""ready"" on Friday"</code> — with a semicolon output the
+          comma no longer needs quotes, while the cell holding double quotes still does.
+        </p>
+      </div>
+    </section>
+
+    <section class="cfmt-section" aria-labelledby="how-formatting-works">
+      <h2 id="how-formatting-works" tabindex="-1">How formatting works</h2>
+      <p class="cfmt-lede">
+        The order is fixed: detect the input delimiter from the first line, parse and drop blank
+        rows, trim the ends of every cell, then write the rows back with the one output delimiter
+        chosen in <strong>Delimiter</strong>. There is no alignment, padding, sorting or duplicate
+        removal step.
+      </p>
+      <dl class="cfmt-rows">
+        <div>
+          <dt>Input delimiter</dt>
+          <dd>Only the first physical line is inspected. Comma, tab, semicolon and pipe are counted there — raw, quotes included — the most frequent wins, a tie keeps the earlier candidate in that order (comma first, then tab, semicolon, pipe), and no delimiter means comma. A blank first line therefore falls back to comma. The <strong>Delimiter</strong> select does not pick the input delimiter; it picks the output delimiter only.</dd>
+        </div>
+        <div>
+          <dt>Output delimiter</dt>
+          <dd>The whole file is rewritten with the selected separator: comma, semicolon, pipe, or the <code>\t</code> option, which writes a real tab character. A semicolon file formatted with the default comma comes back comma-separated, and a comma file formatted with <code>;</code> comes back semicolon-separated. The counts line names the output delimiter — <code>TAB</code> for tab, otherwise the character itself.</dd>
+        </div>
+        <div>
+          <dt>Trimmed cells</dt>
+          <dd>Each parsed cell is trimmed at both ends, and nothing inside the cell changes: runs of spaces or tabs in the middle stay as pasted, and a line break inside a quoted field stays inside that cell. Letter case is untouched, and values stay as written text — <code>007</code>, <code>1.0</code> and dates keep their written form.</dd>
+        </div>
+        <div>
+          <dt>Quotes and line endings</dt>
+          <dd>Inside a quoted field, <code>""</code> reads as one <code>"</code>, and Windows, Mac and Unix line endings all end a row. On output, a cell is wrapped in double quotes only when the trimmed cell contains the output delimiter, a double quote or a line break, with internal quotes doubled — so quotes the input did not need are dropped, quotes the output needs are added, and the judgement is made against the output delimiter. Rows are joined with line feeds and there is no trailing line feed after the last row.</dd>
+        </div>
+        <div>
+          <dt>Blank rows</dt>
+          <dd>Empty lines, whitespace-only lines and rows whose cells are all empty — including a line of commas only, such as <code>,,</code> — are dropped by the parser. They are not counted in the counts line, which counts the rows written out. A row with at least one non-whitespace cell is kept even if its other cells are empty.</dd>
+        </div>
+        <div>
+          <dt>Header, ragged rows and duplicates</dt>
+          <dd>There is no header detection and no header exemption: the first row is trimmed and rewritten like every other row, and an empty header cell stays empty rather than being renamed. Rows keep their own number of cells — a short row is not padded and a long row is not truncated, so columns never line up by padding. Duplicate rows and row order are kept as pasted.</dd>
+        </div>
+      </dl>
+      <details class="cfmt-technical">
+        <summary>Parser quirks to check in your source <Icon name="chevron" size={20} /></summary>
+        <div>
+          <ul>
+            <li>Delimiter counting reads the raw first line, quotes included. <code>"a;b;c",x</code> followed by <code>1,2</code> has two semicolons against one comma, so semicolon is picked, each line reads as a single cell, and the output is <code>"a;b;c,x"</code> then <code>"1,2"</code>. Reformat with the intended separator counted honestly in the first line when the counts are misleading.</li>
+            <li>A double quote toggles quoted reading anywhere in a field, not only at its start. The stray quote in <code>a"b,c</code> swallows the comma and line break that follow it, so <code>a"b,c</code> plus <code>d,e</code> on the next line formats to the single quoted cell holding <code>ab,c</code>, a line break, then <code>d,e</code>. Remove stray quotes from the source and format again.</li>
+            <li>An unclosed quote is not refused: the rest of the input becomes one cell. <code>"abc,def</code> followed by <code>xyz,123</code> formats to one quoted cell holding both lines. A line break inside a quoted field is kept as that line break — it is not collapsed to a space — and the cell is quoted again on output because it contains a line break.</li>
+            <li>The output quoting check looks for a line feed, not a carriage return on its own: a quoted field holding only a carriage return between two characters comes back without quotes, so re-parsing that output would read it as two rows. Keep such fields out of the source, or expect the split.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <section class="cfmt-section" aria-labelledby="input-and-output">
+      <h2 id="input-and-output" tabindex="-1">Input and output</h2>
+      <dl class="cfmt-rows">
+        <div>
+          <dt>Input</dt>
+          <dd>Pasted text in <strong>Input text</strong>. This formatting step sets no byte, row or column limit of its own; what fits is bounded by the page holding the text. A text with no delimiter in its first line formats as one-cell rows.</dd>
+        </div>
+        <div>
+          <dt>Output text</dt>
+          <dd>The formatted rows are shown as text and copied by <strong>Copy output</strong> — the same text either way. Rows are joined with line feeds and there is no trailing line feed after the last row. This step offers no download link and no table preview; the counts line and the copied text are the whole result.</dd>
+        </div>
+        <div>
+          <dt>Counts line</dt>
+          <dd><code>Reformatted &lt;n&gt; row(s) with &ldquo;&lt;delimiter&gt;&rdquo; delimiter, trimmed cells, LF endings.</code> The <code>n</code> is the rows written out, after the parser has dropped blank and all-empty rows. The delimiter named is the output delimiter from <strong>Delimiter</strong> — <code>TAB</code> when tab is chosen.</dd>
+        </div>
+      </dl>
+      <details class="cfmt-technical">
+        <summary>Output limits behind the preview</summary>
+        <div>
+          <ul>
+            <li>The text preview is also shortened after 600 lines or 120,000 characters, with a note saying so — <strong>Copy output</strong> copies the full formatted text either way.</li>
+            <li>An input of commas-only lines, such as <code>,,</code> repeated, is refused rather than formatted to empty text (see &ldquo;If it fails&rdquo; below): every parsed row is dropped as all-empty, leaving nothing to format.</li>
+            <li>There is no sorting, no duplicate removal, no collapsing of inner spaces, no header renaming and no padding rows up to a common width. Rows that share a value but differ anywhere else format exactly as pasted, ends trimmed.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <section class="cfmt-section" aria-labelledby="if-it-fails">
+      <h2 id="if-it-fails" tabindex="-1">If formatting stops, read the message literally</h2>
+      <dl class="cfmt-rows cfmt-rows-failures">
+        <div>
+          <dt>&ldquo;Enter CSV text (or import a .csv file) first.&rdquo;</dt>
+          <dd>The Input text box is empty, contains only whitespace, or every row in it is blank or all-empty — commas-only lines such as <code>,,</code> included. Paste at least one row that contains a non-empty cell, then select <strong>CSV Formatter</strong> again. The message mentions importing a <code>.csv</code> file, but the fields here are <strong>Input text</strong> and <strong>Delimiter</strong> only, with no import control — paste the rows themselves.</dd>
+        </div>
+        <div>
+          <dt>No quoting or delimiter error</dt>
+          <dd>This step defines no refusal for an unclosed quote, a stray quote, ragged rows or an unexpected delimiter: those inputs format under the rules above instead of stopping. If the output looks wrong, check the first line&rsquo;s delimiter counts and remove stray quotes in the source, then format again.</dd>
+        </div>
+      </dl>
+    </section>
+  </div>
+</ToolLandingGuide>
+
+<style>
+  .cfmt-guide {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .cfmt-section { display: grid; gap: 20px; min-inline-size: 0; }
+  .cfmt-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .cfmt-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .cfmt-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .cfmt-section p { max-inline-size: 72ch; margin: 0; }
+  .cfmt-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .cfmt-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: cfmt-step; }
+  .cfmt-steps li {
+    counter-increment: cfmt-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .cfmt-steps li::before {
+    content: counter(cfmt-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .cfmt-steps p { margin: 0; }
+
+  .cfmt-example {
+    display: grid;
+    gap: 12px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .cfmt-example-label { font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .cfmt-example pre {
+    margin: 0;
+    padding: 12px;
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    background: var(--canvas, #fff);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    white-space: pre;
+  }
+  .cfmt-example pre code { overflow-wrap: normal; }
+
+  .cfmt-rows { display: grid; margin: 0; }
+  .cfmt-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .cfmt-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .cfmt-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cfmt-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .cfmt-rows dd { margin: 0; max-inline-size: 76ch; }
+
+  .cfmt-technical { border-block: 1px solid var(--line, #e6e6e6); }
+  .cfmt-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    font-weight: 600;
+    color: var(--deep-blue, #051c2c);
+    cursor: pointer;
+    list-style: none;
+  }
+  .cfmt-technical summary::-webkit-details-marker { display: none; }
+  .cfmt-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .cfmt-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .cfmt-technical summary:hover, .cfmt-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
+  .cfmt-technical > div { display: grid; gap: 12px; padding-block-end: 20px; max-inline-size: 76ch; }
+  .cfmt-technical ul { margin: 0; padding-inline-start: 20px; }
+  .cfmt-technical li + li { margin-block-start: 8px; }
+  .cfmt-technical code { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .cfmt-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .cfmt-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cfmt-guide * { transition: none; }
+  }
+</style>

@@ -1,0 +1,369 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+---
+
+<ToolLandingGuide
+  marketing={marketing}
+  sections={[
+    { id: 'missing-steps', label: 'Count empties' },
+    { id: 'what-counts-as-empty', label: 'What counts as empty' },
+    { id: 'how-csv-is-read', label: 'Reading the CSV' },
+    { id: 'input-and-output', label: 'Input and output' },
+    { id: 'if-it-fails', label: 'If it fails' },
+  ]}
+  singleColumn
+>
+  <div class="cm-guide">
+    <section class="cm-section" aria-labelledby="missing-steps">
+      <h2 id="missing-steps" tabindex="-1">Count empty cells in each column</h2>
+      <ol class="cm-steps">
+        <li>
+          <h3>Paste, or import a file into the text box</h3>
+          <p>
+            Paste rows into <strong>Input text</strong>, or choose <strong>Import file (optional)</strong>
+            for a <code>.csv</code>, <code>.tsv</code> or <code>.txt</code> file. Importing reads the file
+            as text into that same box and runs the count straight away. There is no delimiter field, no
+            header on/off choice, and no setting for marker words on this page — the first remaining row
+            is always the header, and the delimiter is chosen from the first line only (see
+            &ldquo;How the CSV is read&rdquo;).
+          </p>
+        </li>
+        <li>
+          <h3>Select CSV Missing</h3>
+          <p>
+            Select <strong>CSV Missing</strong>. Editing the text afterwards does not re-run it — select
+            the button again to recount from the current box contents.
+          </p>
+        </li>
+        <li>
+          <h3>Read the meta line, then the per-column table</h3>
+          <p>
+            The line above the output reads <code>&lt;N&gt; empty cell(s) across &lt;M&gt; row(s).</code>,
+            followed by one row per column: <code>Column</code>, <code>Empty</code>, <code>Filled</code>,
+            <code>Missing %</code>. This is a report only — it does not fill cells, mark individual cells,
+            remove rows, or return a cleaned copy of your CSV, and it produces no copy button and no
+            download for the result.
+          </p>
+        </li>
+      </ol>
+
+      <div class="cm-example">
+        <h3>Worked example</h3>
+        <pre><code>name,email,phone,note
+"Ana Lima",ana@example.com,555-0101,ok
+Wei Chen,,N/A,  
+Pat Lee,pat@example.com,,ok
+Sam Roy,sam@example.com,617-555-0144,</code></pre>
+        <p>
+          The meta line reads <code>4 empty cell(s) across 4 row(s).</code> and the table is exactly:
+        </p>
+        <div class="cm-stats-wrap" role="region" aria-labelledby="missing-steps" tabindex="0">
+          <table class="cm-stats">
+            <thead>
+              <tr><th scope="col">Column</th><th scope="col">Empty</th><th scope="col">Filled</th><th scope="col">Missing %</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">name</th><td>0</td><td>4</td><td>0.0%</td></tr>
+              <tr><th scope="row">email</th><td>1</td><td>3</td><td>25.0%</td></tr>
+              <tr><th scope="row">phone</th><td>1</td><td>3</td><td>25.0%</td></tr>
+              <tr><th scope="row">note</th><td>2</td><td>2</td><td>50.0%</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Wei Chen has no email, and Pat Lee has no phone, so those two columns each show one empty cell.
+          Wei Chen&rsquo;s phone reads <code>N/A</code> and counts as filled, not empty. The
+          <code>note</code> cells for Wei Chen (spaces only) and Sam Roy (nothing after the last comma)
+          are both empty, giving 2 empty cells in 4 data rows — 50.0%. Across the four columns the
+          empties add up to the meta line&rsquo;s 4.
+        </p>
+      </div>
+    </section>
+
+    <section class="cm-section" aria-labelledby="what-counts-as-empty">
+      <h2 id="what-counts-as-empty" tabindex="-1">What counts as empty — and what does not</h2>
+      <p class="cm-lede">
+        A cell counts as <strong>Empty</strong> only when its text, after trimming surrounding spaces,
+        is nothing. Every other cell counts as <strong>Filled</strong>. There is no threshold: a column
+        with any empty cells is reported with its count and percentage, however small.
+      </p>
+      <dl class="cm-rows">
+        <div>
+          <dt>Empty</dt>
+          <dd>An empty cell between delimiters, a whitespace-only cell such as two spaces or a tab, a quoted empty cell (<code>""</code>), and a trailing cell a short row never reaches. In each case the trimmed text is <code>""</code>. Spaces inside a value do not make it empty: <code> Ana </code> is filled.</dd>
+        </div>
+        <div>
+          <dt>Filled — marker words included</dt>
+          <dd>Placeholder words are filled text here. <code>N/A</code>, <code>null</code>, <code>-</code>, <code>NA</code> and <code>NaN</code> all count as Filled, as do the real values <code>0</code> and <code>false</code> — a column made only of those seven spellings reads 0 empty cells. There is no field on this page to add or remove marker words, so a marker your source uses for &ldquo;no value&rdquo; is invisible to this count unless you replace it with a truly empty cell in the source text first.</dd>
+        </div>
+        <div>
+          <dt>Filled</dt>
+          <dd>For each column, Filled is the number of data rows minus Empty, so Empty + Filled always equals the data-row count in the meta line. A column that is empty in every data row reads Empty equal to that count, Filled 0 and Missing % 100.0% — provided the rows themselves survive, which needs at least one non-empty cell somewhere in each row (see &ldquo;How the CSV is read&rdquo;).</dd>
+        </div>
+        <div>
+          <dt>Missing %</dt>
+          <dd>Empty divided by the number of data rows, times 100, written with one decimal place: 1 empty in 4 rows is 25.0%, 1 in 3 is 33.3%, 1 in 6 is 16.7%. The header row never enters the denominator. With no data rows at all (a header-only file) the percentage is <code>—</code> instead of a number.</dd>
+        </div>
+      </dl>
+      <details class="cm-technical">
+        <summary>Rows and columns the count cannot see <Icon name="chevron" size={20} /></summary>
+        <div>
+          <ul>
+            <li>The table has one row per header cell and no per-cell or per-row listing: it tells you how many empties each column holds, not which rows they are in. Keep the source beside the result if you need the row positions.</li>
+            <li>Extra cells beyond the last header in a long row are ignored by every count, although the row itself still counts as a data row in every column&rsquo;s denominator.</li>
+            <li>Because each cell is trimmed before the test, a spaces-only cell and a genuinely empty cell are indistinguishable in Empty, Filled and Missing %.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <section class="cm-section" aria-labelledby="how-csv-is-read">
+      <h2 id="how-csv-is-read" tabindex="-1">How the CSV is read</h2>
+      <p class="cm-lede">
+        The parser chooses one delimiter from the first line, always treats the first remaining row as
+        the header, and takes the column count from that header row. There is no field on this page to
+        override any of those choices.
+      </p>
+      <dl class="cm-rows">
+        <div>
+          <dt>Delimiter, from line one only</dt>
+          <dd>Only the first line is examined. Commas, tabs, semicolons and pipes are counted there, the most frequent becomes the delimiter, and ties go to the earliest candidate in that order — comma, then tab, then semicolon, then pipe. If the first line contains none of them, comma is used. Later lines never change the choice, so data rows written with a different separator stay inside single cells and every later column reads empty for them.</dd>
+        </div>
+        <div>
+          <dt>Quoted fields</dt>
+          <dd>A double quote anywhere in a field switches quoted reading on or off; the quote characters themselves are not kept. Inside a quoted field the delimiter and line breaks are ordinary characters, and two double quotes (<code>""</code>) read as one <code>"</code>. Text after a closing quote continues in the same cell.</dd>
+        </div>
+        <div>
+          <dt>Line endings and blank rows</dt>
+          <dd>CRLF, LF and CR line endings all end a row. Rows whose cells are all empty after trimming — blank lines anywhere, and lines of commas only such as <code>,,</code> — are dropped before the header row is chosen and before any counting. A completely blank data row therefore contributes nothing: not to the row count in the meta line, and not to any column&rsquo;s Empty count. In a single-column file a blank value is a blank line, so it is dropped the same way.</dd>
+        </div>
+        <div>
+          <dt>Ragged rows</dt>
+          <dd>The column count is set by the header row, not by the widest row. A short data row counts the missing trailing cells as Empty in those columns; cells beyond the last header in a long row are ignored by every count, although the row itself still counts as a data row.</dd>
+        </div>
+        <div>
+          <dt>Header names</dt>
+          <dd>Header cells are trimmed. An empty or whitespace-only header cell is named <code>column1</code>, <code>column2</code> and so on from its position — except that two identical empty header cells both take the first such position, so two blank headers both read <code>column1</code> as separate columns, each with its own counts. Duplicate non-empty names are kept as they are, one column each.</dd>
+        </div>
+      </dl>
+      <details class="cm-technical">
+        <summary>Parser quirks to check in your source <Icon name="chevron" size={20} /></summary>
+        <div>
+          <ul>
+            <li>Delimiter counting stops at quoting nowhere: characters inside quotes on the first line are counted too. <code>"a,b";c</code> counts one comma and one semicolon, the tie goes to comma, and the file reports as a single column headed <code>a,b;c</code>. Keep quoted commas out of the first line, or put the intended separator in the header line more often than any rival.</li>
+            <li>A stray quote in the middle of a value toggles quoted reading just like an opening quote. In <code>say "hi, there</code> the comma and the following line are swallowed into that cell until the next quote, merging two rows into one data row — and the merged row&rsquo;s denominator effect applies to every column. Remove stray quotes from the source and count again.</li>
+            <li>A quote that is never closed keeps quoted reading to the end of the input: the rest of the text, delimiters and line breaks included, becomes one cell.</li>
+            <li>Space is not a candidate delimiter, so space-separated rows such as <code>Ana Porto 10</code> report as one column. The parser has no separate byte-order-mark step; a pasted BOM at the very start is removed by the later trimming of the first header cell, which then reads simply <code>name</code>.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <section class="cm-section" aria-labelledby="input-and-output">
+      <h2 id="input-and-output" tabindex="-1">Input and output requirements</h2>
+      <dl class="cm-rows">
+        <div>
+          <dt>Input controls</dt>
+          <dd>An <strong>Input text</strong> box (9 rows) holding the delimited text, plus an optional file import accepting <code>.csv</code>, <code>.tsv</code> or <code>.txt</code>. Choosing a file — or dropping one onto the input panel — reads it as text into the box and runs the count. There are no other fields to set for this tool: no delimiter choice, no header toggle, no list of marker words, no fill value and no percentage threshold.</dd>
+        </div>
+        <div>
+          <dt>Limits</dt>
+          <dd>The counter sets no row, column or byte cap of its own: every row left after all-empty rows are dropped is counted, the first as the header and the rest as data. A single-column file reports as one column (its blank lines dropped, as above), and a header-only file reports 0 data rows with every column at Empty 0, Filled 0 and Missing % <code>—</code>.</dd>
+        </div>
+        <div>
+          <dt>Output</dt>
+          <dd>The meta line <code>&lt;N&gt; empty cell(s) across &lt;M&gt; row(s).</code> and a table with the four headings listed under step 3 — Column, Empty, Filled, Missing % — one row per header cell. The counter branch returns that table only: no text output, copy button or download is produced for it, and the source text is not rewritten with filled or removed rows.</dd>
+        </div>
+      </dl>
+      <details class="cm-technical">
+        <summary>Limits behind the page <Icon name="chevron" size={20} /></summary>
+        <div>
+          <ul>
+            <li>Every reported column is rendered as a table row; the workbench table area scrolls at a maximum height of 420px rather than truncating rows, unlike its text previews.</li>
+            <li>Blank and comma-only lines are dropped before the header is chosen, so leading blank lines do not become the header and interleaved blank lines do not inflate the row count.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <section class="cm-section" aria-labelledby="if-it-fails">
+      <h2 id="if-it-fails" tabindex="-1">If the count stops, or the numbers look wrong</h2>
+      <dl class="cm-rows cm-rows-failures">
+        <div>
+          <dt>&ldquo;Enter CSV text (or import a .csv file) first.&rdquo;</dt>
+          <dd>No rows remain after all-empty rows are dropped: the box is empty, holds only whitespace, or holds only blank and comma-only lines. Add a non-empty header row of column names — a header-only file is enough to produce the table, with 0 data rows — then select CSV Missing again.</dd>
+        </div>
+        <div>
+          <dt>A column you expect to have gaps reads 0 empty</dt>
+          <dd>Marker words such as <code>N/A</code>, <code>null</code> and <code>-</code> count as Filled, and <code>0</code> and <code>false</code> are real values. If your source marks gaps with such words, replace them with truly empty cells in the source text, then count again. This page has no marker-word setting to do that for you.</dd>
+        </div>
+        <div>
+          <dt>Blank rows in the source do not appear in the count</dt>
+          <dd>Rows whose cells are all empty after trimming are dropped before counting, so a blank line or a <code>,,</code> line between data rows adds neither a data row nor an empty cell to any column. In a single-column file every blank value is such a row. To count a genuinely blank record, give the row a non-empty cell in some other column.</dd>
+        </div>
+        <div>
+          <dt>Everything lands in one column, or a later column reads 100% empty</dt>
+          <dd>The delimiter is chosen from the first line alone, ties included, and quotes are not respected while counting. Check that the intended separator is the most frequent candidate on the first line, that quoted commas there are not outvoting it, and that the first line is the header row you mean. There is no delimiter setting on this page to fall back on, so fix the first line in the source text and count again.</dd>
+        </div>
+      </dl>
+    </section>
+  </div>
+</ToolLandingGuide>
+
+<style>
+  .cm-guide {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .cm-section { display: grid; gap: 20px; min-inline-size: 0; }
+  .cm-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .cm-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .cm-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .cm-section p { max-inline-size: 72ch; margin: 0; }
+  .cm-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .cm-section a:hover, .cm-section a:focus-visible { text-decoration-thickness: 2px; }
+  .cm-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .cm-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: cm-step; }
+  .cm-steps li {
+    counter-increment: cm-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .cm-steps li::before {
+    content: counter(cm-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .cm-steps p { margin: 0; }
+
+  .cm-example {
+    display: grid;
+    gap: 12px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .cm-example pre {
+    margin: 0;
+    padding: 12px;
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    white-space: pre;
+  }
+  .cm-stats-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+    min-inline-size: 0;
+  }
+  .cm-stats-wrap:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
+  .cm-stats {
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .cm-stats th, .cm-stats td {
+    padding: 8px 12px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    white-space: nowrap;
+  }
+  .cm-stats thead th {
+    background: var(--canvas-soft, #f7f7f7);
+    font-weight: 700;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cm-stats tbody th { font-weight: 600; }
+
+  .cm-rows { display: grid; margin: 0; }
+  .cm-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .cm-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .cm-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cm-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .cm-rows dd { margin: 0; max-inline-size: 76ch; }
+
+  .cm-technical { border-block: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .cm-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    font-weight: 600;
+    color: var(--deep-blue, #051c2c);
+    cursor: pointer;
+    list-style: none;
+  }
+  .cm-technical summary::-webkit-details-marker { display: none; }
+  .cm-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .cm-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .cm-technical summary:hover, .cm-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
+  .cm-technical > div { display: grid; gap: 12px; padding-block-end: 20px; max-inline-size: 76ch; }
+  .cm-technical ul { margin: 0; padding-inline-start: 20px; }
+  .cm-technical li + li { margin-block-start: 8px; }
+  .cm-technical code { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .cm-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .cm-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cm-guide * { transition: none; }
+  }
+</style>
