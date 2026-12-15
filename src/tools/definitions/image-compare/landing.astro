@@ -1,0 +1,419 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: string;
+}
+
+const { marketing } = Astro.props;
+const sections = [
+  { id: 'compare-steps', label: 'Put two images side by side' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'reading-the-result', label: 'Reading the result' },
+  { id: 'limits-and-output', label: 'Limits and output' },
+  { id: 'if-it-fails', label: 'If a run stops' },
+] as const;
+
+// Worked-example pixels measured by .scratch/image-compare-probe/probe.mjs on raw RGBA
+// buffers, replicating src/tools/suite/images-extras.ts (slug 'image-compare'):
+// first image drawn at (0,0), second at (first width + 8, 0), both at natural size on a
+// #051c2c canvas; the number averages (|dR|+|dG|+|dB|)/3 after stretching both images to
+// a 128x128 sample. Fixtures (tests only, never served here):
+// tests/fixtures/examples/image-compare/before-4x2.png, after-4x2.png, small-2x1.png,
+// alpha-after-4x2.png, solid-black-4x2.png, solid-white-4x2.png; cases in cases.json next to them.
+const rows = [
+  { pos: '(0, 0)', first: 'rgb(0, 0, 0)', second: 'rgb(0, 0, 0)', avg: '0' },
+  { pos: '(1, 0)', first: 'rgb(255, 0, 0)', second: 'rgb(255, 0, 0)', avg: '0' },
+  { pos: '(2, 0)', first: 'rgb(0, 255, 0)', second: 'rgb(255, 255, 0)', avg: '85' },
+  { pos: '(3, 0)', first: 'rgb(0, 0, 255)', second: 'rgb(0, 0, 255)', avg: '0' },
+  { pos: '(0, 1)', first: 'rgb(255, 255, 255)', second: 'rgb(255, 255, 255)', avg: '0' },
+  { pos: '(1, 1)', first: 'rgb(128, 128, 128)', second: 'rgb(128, 128, 128)', avg: '0' },
+  { pos: '(2, 1)', first: 'rgb(255, 255, 0)', second: 'rgb(255, 255, 0)', avg: '0' },
+  { pos: '(3, 1)', first: 'rgb(0, 255, 255)', second: 'rgb(0, 255, 255)', avg: '0' },
+] as const;
+---
+
+<ToolLandingGuide {marketing} {sections} singleColumn>
+
+  <section class="icmp-section" aria-labelledby="compare-steps">
+    <h2 id="compare-steps" tabindex="-1">Put two images side by side</h2>
+    <p class="icmp-lede">
+      This tool does not offer a draggable slider or a highlighted difference picture. It makes one
+      PNG with the first image on the left and the second on the right, and reports one average
+      difference number beside a preview of that same PNG.
+    </p>
+    <ol class="icmp-steps">
+      <li>
+        <h3>Choose file(s)</h3>
+        <p>
+          Select <strong>Choose files</strong> (the field is labelled <strong>Choose file(s)</strong>)
+          or drop files into the area above. The picker lists
+          <code>.png</code>, <code>.jpg</code>, <code>.jpeg</code>, <code>.webp</code>, <code>.gif</code>,
+          <code>.avif</code>, <code>.bmp</code>, <code>.svg</code>, <code>.tiff</code>, <code>.heic</code>,
+          <code>.ico</code> and <code>.tga</code>, and the input allows multiple selection. Selection
+          order is picture order: the first file goes on the left, the second on the right. There are no
+          Before/After labels, no swap button and no other fields.
+        </p>
+      </li>
+      <li>
+        <h3>Select Image Compare</h3>
+        <p>
+          Choosing files alone does not run anything. Select <strong>Image Compare</strong>: the first
+          two chosen files are decoded, drawn at their natural sizes next to each other, and sampled for
+          the number. A third file is ignored, and fewer than two files stops with
+          &ldquo;Choose two images to compare (first two are used).&rdquo;
+        </p>
+      </li>
+      <li>
+        <h3>Read the preview, then download</h3>
+        <p>
+          The preview is the download: a single PNG named <code>image-compare.png</code>. Its result line
+          has the form &ldquo;Side-by-side comparison · average per-channel difference 10.6 / 255
+          (4.2%).&rdquo; for the worked example below. There is no format choice — the output is PNG.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="icmp-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: one pixel changes, in one channel</h2>
+    <p>
+      Both inputs are 4 &times; 2 px. The second image is identical to the first except at
+      (2, 0), where green <code>rgb(0, 255, 0)</code> becomes yellow <code>rgb(255, 255, 0)</code> — only the
+      red channel moves, by 255. The last column is that pixel&rsquo;s contribution,
+      (|&Delta;R| + |&Delta;G| + |&Delta;B|) / 3:
+    </p>
+    <div class="icmp-scroll" role="region" aria-labelledby="worked-example" tabindex="0">
+      <table>
+        <caption class="visually-hidden">
+          First and second 4 by 2 images pixel by pixel, with the per-pixel average channel difference
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Position (x, y)</th>
+            <th scope="col">First image</th>
+            <th scope="col">Second image</th>
+            <th scope="col">(|&Delta;R|+|&Delta;G|+|&Delta;B|) / 3</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ pos, first, second, avg }) => (
+            <tr>
+              <th scope="row">{pos}</th>
+              <td>{first}</td>
+              <td>{second}</td>
+              <td>{avg}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Seven positions contribute 0 and (2, 0) contributes 85, so the direct average over the eight
+      positions is 85 / 8 = <strong>10.625</strong>. The download is 4 + 4 + 8 = <strong>16 &times; 2 px</strong>:
+      the first image at (0, 0), an 8-column gap filled <code>rgb(5, 28, 44)</code> at x = 4&ndash;11, and the
+      second image at (12, 0). Nothing is scaled in that picture.
+    </p>
+    <p class="icmp-note">
+      The reported number is not averaged over these eight positions directly: the code first stretches
+      both images to a 128 &times; 128 sample (see Limits), then averages the same per-pixel formula and
+      rounds to one decimal. A nearest-neighbour stretch in the probe preserves each source pixel&rsquo;s
+      area and gives the same 10.625 here; a browser&rsquo;s smoothing at block edges can move the last
+      decimal for patterned inputs this small. Uniform fields are exact at any size: black against black
+      reports 0.0 / 255 (0.0%), black against white reports 255.0 / 255 (100.0%).
+    </p>
+  </section>
+
+  <section class="icmp-section" aria-labelledby="reading-the-result">
+    <h2 id="reading-the-result" tabindex="-1">Reading the side-by-side picture and the number</h2>
+    <dl class="icmp-rows">
+      <div>
+        <dt>The picture proves where, by eye</dt>
+        <dd>
+          Both panels are drawn at natural size, top-aligned, with nothing cropped or scaled. Open the
+          downloaded PNG and zoom in: a moved logo, a recolour or a layout shift is wherever the two
+          panels visibly differ. The picture carries no labels, so keep your own order straight — first
+          selected is left, second is right, and swapping the selection swaps the panels.
+        </dd>
+      </div>
+      <div>
+        <dt>The number proves only an average size</dt>
+        <dd>
+          The result line is the mean of (|&Delta;R| + |&Delta;G| + |&Delta;B|) / 3 over a 128 &times; 128
+          stretched copy of each image, plus that mean as a percentage of 255. It does not say where the
+          change is, how many positions changed, or that the images line up. In the worked example one of
+          eight positions changed (12.5% of positions), yet the reported percentage comes out at 4.2% in
+          the probe&rsquo;s stretch model — because only one channel moved at that one position:
+          10.625 / 255 &times; 100.
+        </dd>
+      </div>
+      <div>
+        <dt>What a low or zero number cannot rule out</dt>
+        <dd>
+          The average is rounded to one decimal and taken after both images are squeezed or stretched
+          into a 128 &times; 128 square. A single changed pixel in a large photo can be averaged away in
+          that sample and still read 0.0, while remaining visible in the full-size panels. Differently
+          sized or differently shaped images are also stretched to the same square before averaging, so
+          the number does not measure a size or aspect mismatch. For &ldquo;did anything change at all,
+          and where?&rdquo;, trust the panels; use the number only as a rough &ldquo;how much, on
+          average?&rdquo;.
+        </dd>
+      </div>
+      <div>
+        <dt>Order does not change the number</dt>
+        <dd>
+          Every term is an absolute difference, so comparing second against first gives the same average;
+          only the left/right panels swap. There is no direction in the number — an added object and a
+          removed object of the same size and colour distance average the same.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="icmp-section" aria-labelledby="limits-and-output">
+    <h2 id="limits-and-output" tabindex="-1">Limits and output</h2>
+    <p class="icmp-lede">
+      Different sizes are accepted and padded, not refused; the numeric sample is the part that distorts.
+    </p>
+    <details class="icmp-technical">
+      <summary>Limits, sizing, alpha and output naming <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="icmp-rows">
+          <div>
+            <dt>Two images, first two used</dt>
+            <dd>
+              Fewer than two files stops with &ldquo;Choose two images to compare (first two are
+              used).&rdquo; With three or more files, only the first two are decoded and drawn; the rest
+              are ignored silently. There is no per-file cap in this processor beyond the canvas cap
+              below and what the browser&rsquo;s image decoder accepts from the listed extensions —
+              a listed format the current browser cannot decode (HEIC is the common case) stops the run
+              with the decoder&rsquo;s error.
+            </dd>
+          </div>
+          <div>
+            <dt>Animated inputs</dt>
+            <dd>
+              Each file is decoded as a single bitmap, so an animated GIF, WebP or AVIF contributes one
+              still picture — there is no frame stepping, and later frames are not compared.
+            </dd>
+          </div>
+          <div>
+            <dt>Different sizes: padded in the picture, stretched in the number</dt>
+            <dd>
+              The output canvas is (first width + second width + 8) &times; max(first height, second
+              height), filled <code>#051c2c</code> (rgb(5, 28, 44)) before drawing. Both images are drawn
+              at natural size, top-aligned: the second at x = first width + 8. The shorter image leaves
+              background showing below it — never centred, never scaled, never cropped. Pairing the
+              4 &times; 2 worked example first image with a 2 &times; 1 second image gives a 14 &times; 2 PNG
+              with the second image occupying only row 0 at x = 12&ndash;13. Before averaging, though, the
+              code stretches each image to a full 128 &times; 128 square regardless of aspect ratio, so the
+              number compares warped copies, not the panels as drawn.
+            </dd>
+          </div>
+          <div>
+            <dt>Alpha</dt>
+            <dd>
+              The averaging loop reads only the red, green and blue channels — it never adds an alpha
+              difference. In the picture, transparent pixels are composited over the dark
+              <code>#051c2c</code> background: in the probe&rsquo;s alpha pair, a transparent red pixel in the
+              second image appears as rgb(5, 28, 44) at output (13, 0), while the same opaque red pixel in
+              the first image stays rgb(255, 0, 0) at (1, 0). So transparency changes what you see in the
+              panels even though the loop itself has no alpha term.
+            </dd>
+          </div>
+          <div>
+            <dt>Pixel cap</dt>
+            <dd>
+              The output canvas may not pass 40,000,000 pixels (width &times; height of the combined
+              picture, gap included): a combined canvas over that stops with &ldquo;Image exceeds the
+              40-megapixel browser canvas limit.&rdquo; rather than being shrunk. Two individually
+              acceptable images can still exceed it together once placed side by side.
+            </dd>
+          </div>
+          <div>
+            <dt>Output</dt>
+            <dd>
+              One PNG named <code>image-compare.png</code> on every run, shown as the preview. It is the
+              side-by-side picture only — no blended image, no difference image and no slider view is
+              written. Canvas encoding writes pixels, so camera or location metadata from a source file
+              is not copied into it.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+
+  <section class="icmp-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If a run stops</h2>
+    <p class="icmp-lede">
+      The run is all-or-nothing: a refusal shows the message below and offers no download.
+    </p>
+    <details class="icmp-technical">
+      <summary>Failure messages <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="icmp-rows icmp-rows-failures">
+          <div>
+            <dt>&ldquo;Choose two images to compare (first two are used).&rdquo;</dt>
+            <dd>
+              Fewer than two files were supplied. Choose two images — first on the left, second on the
+              right — then select Image Compare again.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Image exceeds the 40-megapixel browser canvas limit.&rdquo;</dt>
+            <dd>
+              The combined side-by-side canvas is over 40,000,000 pixels. Make a smaller copy of one
+              image first, then compare again.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Canvas 2D context is unavailable.&rdquo;</dt>
+            <dd>The current tab cannot create a drawing canvas. Reload the page and run the comparison again.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Could not encode image.&rdquo;</dt>
+            <dd>The side-by-side canvas could not be written out as a PNG.</dd>
+          </div>
+          <div>
+            <dt>A file that cannot be decoded</dt>
+            <dd>
+              The decoder&rsquo;s own error is shown (wording varies by browser) and nothing is downloaded.
+              Usual causes: a damaged file, a file renamed to an image extension whose contents are
+              something else, or a listed format this browser cannot decode. Re-export the file, check its
+              contents rather than its name, then run the pair again.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .icmp-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .icmp-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .icmp-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .icmp-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .icmp-section p { margin: 0; overflow-wrap: break-word; }
+  .icmp-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .icmp-lede { max-inline-size: 72ch; }
+  .icmp-note { max-inline-size: 72ch; font-size: 0.9375rem; color: var(--muted, #555); }
+
+  /* --- steps --- */
+  .icmp-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: icmp-step;
+  }
+  .icmp-steps li {
+    counter-increment: icmp-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .icmp-steps li::before {
+    content: counter(icmp-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .icmp-steps p { margin: 0; }
+
+  /* --- worked example --- */
+  .icmp-scroll { overflow-x: auto; min-inline-size: 0; }
+  .icmp-scroll:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
+  .icmp-section table { inline-size: 100%; min-inline-size: 34rem; border-collapse: collapse; }
+  .icmp-section :is(td, th) {
+    text-align: start;
+    vertical-align: top;
+    padding: 12px 16px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    line-height: 1.55;
+    font-variant-numeric: tabular-nums;
+  }
+  .icmp-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
+  .icmp-section thead { background: var(--hover-gray, #f1f3fd); }
+
+  /* --- labelled rows --- */
+  .icmp-rows { display: grid; margin: 0; }
+  .icmp-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .icmp-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .icmp-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .icmp-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .icmp-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
+
+  /* --- technical details --- */
+  .icmp-technical { border-block: 1px solid var(--line, #e6e6e6); }
+  .icmp-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    cursor: pointer;
+    list-style: none;
+  }
+  .icmp-technical summary::-webkit-details-marker { display: none; }
+  .icmp-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .icmp-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .icmp-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .icmp-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+  .icmp-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+
+  @media (min-width: 640px) {
+    .icmp-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .icmp-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .icmp-section * { transition: none; }
+  }
+</style>

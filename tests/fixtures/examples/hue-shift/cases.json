@@ -1,0 +1,781 @@
+{
+  "engine": "canvas ctx.filter = `hue-rotate(${deg}deg)` in src/tools/suite/images-extras.ts:877-885; probe replicates the documented CSS/SVG hueRotate matrix on straight RGBA, alpha identity",
+  "degreesHandling": "Math.round(Number(degrees)) with fallback 90 when not finite; no clamp/wrap in tool (filename uses raw rounded value); matrix trig is periodic so 370 plays as 10 and -90 as 270 where the filter is applied",
+  "output": "always PNG via singleOutput (image/png), same size as decoded bitmap; meta `${filename} (W x H).`; animated input is drawn once as one bitmap",
+  "cases": [
+    {
+      "name": "red +0 identity",
+      "input": [
+        255,
+        0,
+        0,
+        255
+      ],
+      "degreesInput": 0,
+      "degreesUsed": 0,
+      "expected": [
+        255,
+        0,
+        0,
+        255
+      ],
+      "output": [
+        255,
+        0,
+        0,
+        255
+      ],
+      "ok": true
+    },
+    {
+      "name": "red +360 identity",
+      "input": [
+        255,
+        0,
+        0,
+        255
+      ],
+      "degreesInput": 360,
+      "degreesUsed": 360,
+      "expected": [
+        255,
+        0,
+        0,
+        255
+      ],
+      "output": [
+        255,
+        0,
+        0,
+        255
+      ],
+      "ok": true
+    },
+    {
+      "name": "red +90",
+      "input": [
+        255,
+        0,
+        0,
+        255
+      ],
+      "degreesInput": 90,
+      "degreesUsed": 90,
+      "expected": [
+        0,
+        91,
+        0,
+        255
+      ],
+      "output": [
+        0,
+        91,
+        0,
+        255
+      ],
+      "ok": true
+    },
+    {
+      "name": "red +180 (matrix, not HSL cyan)",
+      "input": [
+        255,
+        0,
+        0,
+        255
+      ],
+      "degreesInput": 180,
+      "degreesUsed": 180,
+      "expected": [
+        0,
+        109,
+        109,
+        255
+      ],
+      "output": [
+        0,
+        109,
+        109,
+        255
+      ],
+      "ok": true
+    },
+    {
+      "name": "red -90",
+      "input": [
+        255,
+        0,
+        0,
+        255
+      ],
+      "degreesInput": -90,
+      "degreesUsed": -90,
+      "expected": [
+        109,
+        18,
+        255,
+        255
+      ],
+      "output": [
+        109,
+        18,
+        255,
+        255
+      ],
+      "ok": true
+    },
+    {
+      "name": "red +120 (matrix, not HSL green)",
+      "input": [
+        255,
+        0,
+        0,
+        255
+      ],
+      "degreesInput": 120,
+      "degreesUsed": 120,
+      "expected": [
+        0,
+        113,
+        0,
+        255
+      ],
+      "output": [
+        0,
+        113,
+        0,
+        255
+      ],
+      "ok": true
+    },
+    {
+      "name": "red +370 wraps as +10",
+      "input": [
+        255,
+        0,
+        0,
+        255
+      ],
+      "degreesInput": 370,
+      "degreesUsed": 370,
+      "expected": [
+        243,
+        7,
+        0,
+        255
+      ],
+      "output": [
+        243,
+        7,
+        0,
+        255
+      ],
+      "ok": true
+    },
+    {
+      "name": "red +10",
+      "input": [
+        255,
+        0,
+        0,
+        255
+      ],
+      "degreesInput": 10,
+      "degreesUsed": 10,
+      "expected": [
+        243,
+        7,
+        0,
+        255
+      ],
+      "output": [
+        243,
+        7,
+        0,
+        255
+      ],
+      "ok": true
+    },
+    {
+      "name": "red fractional 90.6 rounds to 91",
+      "input": [
+        255,
+        0,
+        0,
+        255
+      ],
+      "degreesInput": 90.6,
+      "degreesUsed": 91,
+      "expected": [
+        0,
+        92,
+        0,
+        255
+      ],
+      "output": [
+        0,
+        92,
+        0,
+        255
+      ],
+      "ok": true
+    },
+    {
+      "name": "green +90",
+      "input": [
+        0,
+        255,
+        0,
+        255
+      ],
+      "degreesInput": 90,
+      "degreesUsed": 90,
+      "expected": [
+        0,
+        218,
+        255,
+        255
+      ],
+      "output": [
+        0,
+        218,
+        255,
+        255
+      ],
+      "ok": true
+    },
+    {
+      "name": "green +180",
+      "input": [
+        0,
+        255,
+        0,
+        255
+      ],
+      "degreesInput": 180,
+      "degreesUsed": 180,
+      "expected": [
+        255,
+        110,
+        255,
+        255
+      ],
+      "output": [
+        255,
+        110,
+        255,
+        255
+      ],
+      "ok": true
+    },
+    {
+      "name": "green -90",
+      "input": [
+        0,
+        255,
+        0,
+        255
+      ],
+      "degreesInput": -90,
+      "degreesUsed": -90,
+      "expected": [
+        255,
+        147,
+        0,
+        255
+      ],
+      "output": [
+        255,
+        147,
+        0,
+        255
+      ],
+      "ok": true
+    },
+    {
+      "name": "blue +90",
+      "input": [
+        0,
+        0,
+        255,
+        255
+      ],
+      "degreesInput": 90,
+      "degreesUsed": 90,
+      "expected": [
+        255,
+        0,
+        37,
+        255
+      ],
+      "output": [
+        255,
+        0,
+        37,
+        255
+      ],
+      "ok": true
+    },
+    {
+      "name": "blue +180",
+      "input": [
+        0,
+        0,
+        255,
+        255
+      ],
+      "degreesInput": 180,
+      "degreesUsed": 180,
+      "expected": [
+        37,
+        37,
+        0,
+        255
+      ],
+      "output": [
+        37,
+        37,
+        0,
+        255
+      ],
+      "ok": true
+    },
+    {
+      "name": "blue -90",
+      "input": [
+        0,
+        0,
+        255,
+        255
+      ],
+      "degreesInput": -90,
+      "degreesUsed": -90,
+      "expected": [
+        0,
+        91,
+        0,
+        255
+      ],
+      "output": [
+        0,
+        91,
+        0,
+        255
+      ],
+      "ok": true
+    },
+    {
+      "name": "grey128 +90 fixed",
+      "input": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "degreesInput": 90,
+      "degreesUsed": 90,
+      "expected": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "output": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "ok": true
+    },
+    {
+      "name": "grey128 +180 fixed",
+      "input": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "degreesInput": 180,
+      "degreesUsed": 180,
+      "expected": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "output": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "ok": true
+    },
+    {
+      "name": "grey128 -57 fixed",
+      "input": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "degreesInput": -57,
+      "degreesUsed": -57,
+      "expected": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "output": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "ok": true
+    },
+    {
+      "name": "black +90 fixed",
+      "input": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "degreesInput": 90,
+      "degreesUsed": 90,
+      "expected": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "output": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "ok": true
+    },
+    {
+      "name": "white +180 fixed",
+      "input": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "degreesInput": 180,
+      "degreesUsed": 180,
+      "expected": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "output": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "ok": true
+    },
+    {
+      "name": "rust muted +90",
+      "input": [
+        200,
+        120,
+        60,
+        255
+      ],
+      "degreesInput": 90,
+      "degreesUsed": 90,
+      "expected": [
+        60,
+        161,
+        65,
+        255
+      ],
+      "output": [
+        60,
+        161,
+        65,
+        255
+      ],
+      "ok": true
+    },
+    {
+      "name": "rust muted +180",
+      "input": [
+        200,
+        120,
+        60,
+        255
+      ],
+      "degreesInput": 180,
+      "degreesUsed": 180,
+      "expected": [
+        65,
+        145,
+        205,
+        255
+      ],
+      "output": [
+        65,
+        145,
+        205,
+        255
+      ],
+      "ok": true
+    },
+    {
+      "name": "orange +90",
+      "input": [
+        255,
+        128,
+        0,
+        255
+      ],
+      "degreesInput": 90,
+      "degreesUsed": 90,
+      "expected": [
+        0,
+        200,
+        37,
+        255
+      ],
+      "output": [
+        0,
+        200,
+        37,
+        255
+      ],
+      "ok": true
+    },
+    {
+      "name": "orange +180",
+      "input": [
+        255,
+        128,
+        0,
+        255
+      ],
+      "degreesInput": 180,
+      "degreesUsed": 180,
+      "expected": [
+        37,
+        164,
+        255,
+        255
+      ],
+      "output": [
+        37,
+        164,
+        255,
+        255
+      ],
+      "ok": true
+    },
+    {
+      "name": "alpha red +90 straight replication",
+      "input": [
+        255,
+        0,
+        0,
+        128
+      ],
+      "degreesInput": 90,
+      "degreesUsed": 90,
+      "expected": [
+        0,
+        91,
+        0,
+        128
+      ],
+      "output": [
+        0,
+        91,
+        0,
+        128
+      ],
+      "ok": true
+    },
+    {
+      "name": "alpha red +180 straight replication",
+      "input": [
+        255,
+        0,
+        0,
+        128
+      ],
+      "degreesInput": 180,
+      "degreesUsed": 180,
+      "expected": [
+        0,
+        109,
+        109,
+        128
+      ],
+      "output": [
+        0,
+        109,
+        109,
+        128
+      ],
+      "ok": true
+    }
+  ],
+  "fixture": {
+    "file": "swatches.png",
+    "width": 540,
+    "height": 60,
+    "blocks": [
+      {
+        "name": "black",
+        "rgba": [
+          0,
+          0,
+          0,
+          255
+        ],
+        "centreX": 30,
+        "centreY": 30
+      },
+      {
+        "name": "red",
+        "rgba": [
+          255,
+          0,
+          0,
+          255
+        ],
+        "centreX": 90,
+        "centreY": 30
+      },
+      {
+        "name": "green",
+        "rgba": [
+          0,
+          255,
+          0,
+          255
+        ],
+        "centreX": 150,
+        "centreY": 30
+      },
+      {
+        "name": "blue",
+        "rgba": [
+          0,
+          0,
+          255,
+          255
+        ],
+        "centreX": 210,
+        "centreY": 30
+      },
+      {
+        "name": "gray128",
+        "rgba": [
+          128,
+          128,
+          128,
+          255
+        ],
+        "centreX": 270,
+        "centreY": 30
+      },
+      {
+        "name": "rust",
+        "rgba": [
+          200,
+          120,
+          60,
+          255
+        ],
+        "centreX": 330,
+        "centreY": 30
+      },
+      {
+        "name": "orange",
+        "rgba": [
+          255,
+          128,
+          0,
+          255
+        ],
+        "centreX": 390,
+        "centreY": 30
+      },
+      {
+        "name": "white",
+        "rgba": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "centreX": 450,
+        "centreY": 30
+      },
+      {
+        "name": "alphaRed",
+        "rgba": [
+          255,
+          0,
+          0,
+          128
+        ],
+        "centreX": 510,
+        "centreY": 30
+      }
+    ]
+  },
+  "hslContrast": [
+    {
+      "name": "HSL red +180 is cyan",
+      "input": [
+        255,
+        0,
+        0
+      ],
+      "degrees": 180,
+      "hslOutput": [
+        0,
+        255,
+        255
+      ]
+    },
+    {
+      "name": "HSL red +90 is chartreuse",
+      "input": [
+        255,
+        0,
+        0
+      ],
+      "degrees": 90,
+      "hslOutput": [
+        128,
+        255,
+        0
+      ]
+    },
+    {
+      "name": "HSL red +120 is green",
+      "input": [
+        255,
+        0,
+        0
+      ],
+      "degrees": 120,
+      "hslOutput": [
+        0,
+        255,
+        0
+      ]
+    }
+  ]
+}

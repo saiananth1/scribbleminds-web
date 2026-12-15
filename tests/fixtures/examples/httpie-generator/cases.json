@@ -1,0 +1,251 @@
+{
+  "cases": [
+    {
+      "name": "GET bare URL, no headers, no body",
+      "input": {
+        "url": "https://example.test/api/users",
+        "method": "GET",
+        "headers": "",
+        "body": ""
+      },
+      "expected": "http GET \"https://example.test/api/users\"",
+      "meta": "HTTPie command generated.",
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "POST with JSON body and two headers",
+      "input": {
+        "url": "https://example.test/api/users",
+        "method": "POST",
+        "headers": "Content-Type: application/json\nAccept: application/json",
+        "body": "{\"name\":\"Sam\",\"role\":\"admin\"}"
+      },
+      "expected": "http POST \"https://example.test/api/users\"  Content-Type: application/json Accept: application/json <<< \"{\\\"name\\\":\\\"Sam\\\",\\\"role\\\":\\\"admin\\\"}\"",
+      "meta": "HTTPie command generated.",
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "GET with query string in URL and one header",
+      "input": {
+        "url": "https://example.test/api/search?q=httpie&page=2",
+        "method": "GET",
+        "headers": "Accept: application/json",
+        "body": ""
+      },
+      "expected": "http GET \"https://example.test/api/search?q=httpie&page=2\"  Accept: application/json",
+      "meta": "HTTPie command generated.",
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "headers with colons inside values kept whole",
+      "input": {
+        "url": "https://example.test/api/users",
+        "method": "GET",
+        "headers": "Referer: https://example.test/a:b\nX-Stamp: 2026-01-01T10:30:00Z",
+        "body": ""
+      },
+      "expected": "http GET \"https://example.test/api/users\"  Referer: https://example.test/a:b X-Stamp: 2026-01-01T10:30:00Z",
+      "meta": "HTTPie command generated.",
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "header lines without colon kept verbatim, blank dropped, leading-colon and empty-value lines kept",
+      "input": {
+        "url": "https://example.test/api/users",
+        "method": "GET",
+        "headers": "\nAccept: application/json\nNoColonLine\n: orphan\nX-Empty:\n",
+        "body": ""
+      },
+      "expected": "http GET \"https://example.test/api/users\"  Accept: application/json NoColonLine : orphan X-Empty:",
+      "meta": "HTTPie command generated.",
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "duplicate header names kept in order, padded name trimmed, spaces after colon preserved",
+      "input": {
+        "url": "https://example.test/api/users",
+        "method": "GET",
+        "headers": "  X-Tag :  one  \nX-Tag: two",
+        "body": ""
+      },
+      "expected": "http GET \"https://example.test/api/users\"  X-Tag:  one X-Tag: two",
+      "meta": "HTTPie command generated.",
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "empty URL still generates, no refusal",
+      "input": {
+        "url": "",
+        "method": "GET",
+        "headers": "",
+        "body": ""
+      },
+      "expected": "http GET \"\"",
+      "meta": "HTTPie command generated.",
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "whitespace-only URL trimmed to empty",
+      "input": {
+        "url": "   ",
+        "method": "GET",
+        "headers": "",
+        "body": ""
+      },
+      "expected": "http GET \"\"",
+      "meta": "HTTPie command generated.",
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "padded URL trimmed, relative URL kept verbatim with no scheme added",
+      "input": {
+        "url": "  /api/users  ",
+        "method": "GET",
+        "headers": "",
+        "body": ""
+      },
+      "expected": "http GET \"/api/users\"",
+      "meta": "HTTPie command generated.",
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "lowercase method input uppercased (probe-only, select values are uppercase)",
+      "input": {
+        "url": "https://example.test/api/users",
+        "method": "post",
+        "headers": "",
+        "body": ""
+      },
+      "expected": "http POST \"https://example.test/api/users\"",
+      "meta": "HTTPie command generated.",
+      "format": "code",
+      "live": false
+    },
+    {
+      "name": "body on GET is not dropped",
+      "input": {
+        "url": "https://example.test/api/users",
+        "method": "GET",
+        "headers": "",
+        "body": "{\"q\":\"x\"}"
+      },
+      "expected": "http GET \"https://example.test/api/users\" <<< \"{\\\"q\\\":\\\"x\\\"}\"",
+      "meta": "HTTPie command generated.",
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "body on DELETE is not dropped",
+      "input": {
+        "url": "https://example.test/api/users/1",
+        "method": "DELETE",
+        "headers": "",
+        "body": "reason=cleanup"
+      },
+      "expected": "http DELETE \"https://example.test/api/users/1\" <<< \"reason=cleanup\"",
+      "meta": "HTTPie command generated.",
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "non-JSON body quoted as one JSON string after <<<",
+      "input": {
+        "url": "https://example.test/api/form",
+        "method": "POST",
+        "headers": "",
+        "body": "name=Sam&role=admin"
+      },
+      "expected": "http POST \"https://example.test/api/form\" <<< \"name=Sam&role=admin\"",
+      "meta": "HTTPie command generated.",
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "PUT array body, no headers",
+      "input": {
+        "url": "https://example.test/api/tags",
+        "method": "PUT",
+        "headers": "",
+        "body": "[\"alpha\",\"beta\"]"
+      },
+      "expected": "http PUT \"https://example.test/api/tags\" <<< \"[\\\"alpha\\\",\\\"beta\\\"]\"",
+      "meta": "HTTPie command generated.",
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "URL with double quotes JSON-escaped",
+      "input": {
+        "url": "https://example.test/search?q=\"x\"",
+        "method": "GET",
+        "headers": "",
+        "body": ""
+      },
+      "expected": "http GET \"https://example.test/search?q=\\\"x\\\"\"",
+      "meta": "HTTPie command generated.",
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "body with quotes and shell metacharacters JSON-escaped, backticks untouched",
+      "input": {
+        "url": "https://example.test/api/notes",
+        "method": "POST",
+        "headers": "",
+        "body": "say \"hello\" now; $(whoami) `id`"
+      },
+      "expected": "http POST \"https://example.test/api/notes\" <<< \"say \\\"hello\\\" now; $(whoami) `id`\"",
+      "meta": "HTTPie command generated.",
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "header with quotes and shell metacharacters kept verbatim, unquoted and unescaped",
+      "input": {
+        "url": "https://example.test/api/users",
+        "method": "GET",
+        "headers": "X-Note: say \"hi\" $(whoami)",
+        "body": ""
+      },
+      "expected": "http GET \"https://example.test/api/users\"  X-Note: say \"hi\" $(whoami)",
+      "meta": "HTTPie command generated.",
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "whitespace-only body and headers omitted",
+      "input": {
+        "url": "https://example.test/api/users",
+        "method": "GET",
+        "headers": "   \n  ",
+        "body": "   "
+      },
+      "expected": "http GET \"https://example.test/api/users\"",
+      "meta": "HTTPie command generated.",
+      "format": "code",
+      "live": true
+    },
+    {
+      "name": "PATCH multiline body trimmed at ends, inner newline JSON-escaped",
+      "input": {
+        "url": "https://example.test/api/users/1",
+        "method": "PATCH",
+        "headers": "",
+        "body": "  {\"name\":\"Sam\",\n\"role\":\"admin\"}  "
+      },
+      "expected": "http PATCH \"https://example.test/api/users/1\" <<< \"{\\\"name\\\":\\\"Sam\\\",\\n\\\"role\\\":\\\"admin\\\"}\"",
+      "meta": "HTTPie command generated.",
+      "format": "code",
+      "live": true
+    }
+  ]
+}

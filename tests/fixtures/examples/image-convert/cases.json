@@ -1,0 +1,343 @@
+{
+  "slug": "image-convert",
+  "generatedBy": ".scratch/image-convert-probe/probe.mjs",
+  "workflow": {
+    "type": "workbench (makeJellyTool, workflow 'workbench') — NOT conversionDefinition/BrowserWorkflow",
+    "registry": "src/tools/suite/registry.ts:3839 (fields: file multiple, format png|jpg|webp initial png, quality initial 85, liveRun false at makeTool level)",
+    "processor": "src/tools/suite/images-extras.ts:734-767 via processImagesWorkbenchSuite",
+    "runSelector": "[data-wb-run], [data-run]",
+    "runLabel": "Image Converter (registry action; WorkbenchWorkflow.astro:274-276)",
+    "error": "getByRole('alert') (WorkbenchWorkflow.astro:271)",
+    "metaSelector": "[data-wb-meta]",
+    "downloadLink": "Download <filename>",
+    "fields": {
+      "format": "#wb-image-convert-format (select png/jpg/webp)",
+      "quality": "#wb-image-convert-quality (spinbutton, label Quality, initial 85, no min/max in registry)"
+    }
+  },
+  "sourceRefs": {
+    "qualityClamp": "images-extras.ts:737 Math.max(1, Math.min(100, Math.round(num(quality, 85)))) / 100",
+    "encode": "images-extras.ts:755 toBlob(canvas, mime, quality); toBlob wrapper lines 17-21",
+    "mimeFor": "images-extras.ts:23-25",
+    "extFor": "images-extras.ts:27-29",
+    "stemOf": "images-extras.ts:301",
+    "filename": "images-extras.ts:756",
+    "meta": "images-extras.ts:761-764",
+    "zip": "images-extras.ts:764 'converted-images.zip'; zip.ts stored entries",
+    "canvasCap": "images-extras.ts:4,8 (40,000,000 px)",
+    "decodeSlice": "images-extras.ts:31-32 (first 20 files)",
+    "noFill": "branch images-extras.ts:734-767 contains no fillRect/fillStyle (asserted); contrast Magick white at image-codecs.ts:262-264",
+    "svgHere": "images-extras.ts:32 createImageBitmap + 747-754 canvas at bitmap size; rasterizeSvg (process-image.ts:15-62) serves svg-to-* slugs only",
+    "descriptionFlag": "registry description \"Convert between PNG, JPEG and WebP.\" names only the three outputs; picker lists 12 input extensions and the branch also does multi-file ZIP — understates inputs/batching (flagged, no shared edits)"
+  },
+  "qualityCases": [
+    {
+      "input": 0,
+      "toBlobArg": 0.01,
+      "effectiveForPng": null,
+      "effectiveForJpg": 0.01,
+      "effectiveForWebp": 0.01
+    },
+    {
+      "input": 1,
+      "toBlobArg": 0.01,
+      "effectiveForPng": null,
+      "effectiveForJpg": 0.01,
+      "effectiveForWebp": 0.01
+    },
+    {
+      "input": 50,
+      "toBlobArg": 0.5,
+      "effectiveForPng": null,
+      "effectiveForJpg": 0.5,
+      "effectiveForWebp": 0.5
+    },
+    {
+      "input": 85,
+      "toBlobArg": 0.85,
+      "effectiveForPng": null,
+      "effectiveForJpg": 0.85,
+      "effectiveForWebp": 0.85
+    },
+    {
+      "input": 85.6,
+      "toBlobArg": 0.86,
+      "effectiveForPng": null,
+      "effectiveForJpg": 0.86,
+      "effectiveForWebp": 0.86
+    },
+    {
+      "input": 100,
+      "toBlobArg": 1,
+      "effectiveForPng": null,
+      "effectiveForJpg": 1,
+      "effectiveForWebp": 1
+    },
+    {
+      "input": 101,
+      "toBlobArg": 1,
+      "effectiveForPng": null,
+      "effectiveForJpg": 1,
+      "effectiveForWebp": 1
+    },
+    {
+      "input": -5,
+      "toBlobArg": 0.01,
+      "effectiveForPng": null,
+      "effectiveForJpg": 0.01,
+      "effectiveForWebp": 0.01
+    }
+  ],
+  "formatCases": [
+    {
+      "format": "png",
+      "mime": "image/png",
+      "extension": "png",
+      "qualityApplies": false,
+      "lossyInThisTool": false,
+      "keepsAlpha": true
+    },
+    {
+      "format": "jpg",
+      "mime": "image/jpeg",
+      "extension": "jpg",
+      "qualityApplies": true,
+      "lossyInThisTool": true,
+      "keepsAlpha": false
+    },
+    {
+      "format": "webp",
+      "mime": "image/webp",
+      "extension": "webp",
+      "qualityApplies": true,
+      "lossyInThisTool": true,
+      "keepsAlpha": true
+    }
+  ],
+  "alphaCases": [
+    {
+      "name": "opaqueRed",
+      "rgba": [
+        204,
+        32,
+        32,
+        255
+      ],
+      "overTransparentCanvasModel": [
+        204,
+        32,
+        32
+      ],
+      "overWhiteMagickPipelineContrastOnly": [
+        204,
+        32,
+        32
+      ]
+    },
+    {
+      "name": "transparentStoredMagenta",
+      "rgba": [
+        255,
+        0,
+        255,
+        0
+      ],
+      "overTransparentCanvasModel": [
+        0,
+        0,
+        0
+      ],
+      "overWhiteMagickPipelineContrastOnly": [
+        255,
+        255,
+        255
+      ]
+    },
+    {
+      "name": "semiBlue",
+      "rgba": [
+        0,
+        64,
+        255,
+        128
+      ],
+      "overTransparentCanvasModel": [
+        0,
+        32,
+        128
+      ],
+      "overWhiteMagickPipelineContrastOnly": [
+        127,
+        159,
+        255
+      ]
+    }
+  ],
+  "alphaNote": "This slug paints no flatten background. PNG keeps alpha; WebP keeps alpha; JPG cannot store it, so the encoder substitutes a background (transparent-black canvas model shown). The white composite belongs to the Magick *-to-jpg pipeline (image-codecs.ts:263), not this tool.",
+  "filenameCases": [
+    {
+      "input": "probe-alpha.png",
+      "format": "webp",
+      "output": "probe-alpha.webp"
+    },
+    {
+      "input": "probe-alpha.png",
+      "format": "jpg",
+      "output": "probe-alpha.jpg"
+    },
+    {
+      "input": "probe-alpha.png",
+      "format": "png",
+      "output": "probe-alpha.png"
+    },
+    {
+      "input": "archive.tar.png",
+      "format": "jpg",
+      "output": "archive.tar.jpg"
+    },
+    {
+      "input": "archive.tar.png",
+      "format": "webp",
+      "output": "archive.tar.webp"
+    },
+    {
+      "input": "photo",
+      "format": "png",
+      "output": "photo.png"
+    },
+    {
+      "input": ".png",
+      "format": "webp",
+      "output": "image.webp"
+    },
+    {
+      "input": "my.photo.JPEG",
+      "format": "jpg",
+      "output": "my.photo.jpg"
+    }
+  ],
+  "svg": {
+    "imageConvertRule": "Decoded-bitmap size passes through unchanged (createImageBitmap -> canvas bitmap.width x bitmap.height); this tool has no width/height fields. Intrinsic size is the browser decoder’s.",
+    "example": {
+      "width": 300,
+      "height": 200
+    },
+    "rasterizeSvgContrastOnly": [
+      {
+        "label": "explicit px attrs",
+        "attrs": {
+          "width": "640",
+          "height": "480"
+        },
+        "viewBox": null,
+        "rasterizeSvgResult": {
+          "width": 640,
+          "height": 480
+        }
+      },
+      {
+        "label": "percent attrs fall back to viewBox",
+        "attrs": {
+          "width": "100%",
+          "height": "100%"
+        },
+        "viewBox": "0 0 300 200",
+        "rasterizeSvgResult": {
+          "width": 300,
+          "height": 200
+        }
+      },
+      {
+        "label": "viewBox only",
+        "attrs": {},
+        "viewBox": "0 0 24 24",
+        "rasterizeSvgResult": {
+          "width": 24,
+          "height": 24
+        }
+      },
+      {
+        "label": "fractional px rounds",
+        "attrs": {
+          "width": "50.6px",
+          "height": "20.4px"
+        },
+        "viewBox": null,
+        "rasterizeSvgResult": {
+          "width": 51,
+          "height": 20
+        }
+      },
+      {
+        "label": "em units rejected",
+        "attrs": {
+          "width": "10em",
+          "height": "10"
+        },
+        "viewBox": null,
+        "rasterizeSvgResult": {
+          "error": "invalid"
+        }
+      },
+      {
+        "label": "over 4096 side rejected",
+        "attrs": {
+          "width": "5000",
+          "height": "5000"
+        },
+        "viewBox": null,
+        "rasterizeSvgResult": {
+          "error": "dimensions"
+        }
+      }
+    ]
+  },
+  "multiFileCases": [
+    {
+      "files": 0,
+      "delivery": "error: Choose at least one image first.",
+      "meta": null
+    },
+    {
+      "files": 1,
+      "delivery": "single-download",
+      "meta": "Converted 1 image(s) to PNG."
+    },
+    {
+      "files": 3,
+      "delivery": "converted-images.zip",
+      "meta": "Converted 3 image(s) to WEBP. Delivered as ZIP."
+    }
+  ],
+  "caps": {
+    "maxFilesDecoded": 20,
+    "canvasCap": "Image exceeds the 40-megapixel browser canvas limit.",
+    "fixtureCapError": null
+  },
+  "fixture": {
+    "name": "probe-alpha.png",
+    "width": 32,
+    "height": 24,
+    "bytes": 111,
+    "pixels": {
+      "opaqueRed_8_12": [
+        204,
+        32,
+        32,
+        255
+      ],
+      "transparent_20_4": [
+        255,
+        0,
+        255,
+        0
+      ],
+      "semiBlue_24_12": [
+        0,
+        64,
+        255,
+        128
+      ]
+    }
+  }
+}
