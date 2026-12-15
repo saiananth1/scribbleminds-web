@@ -1,0 +1,322 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'convert-ip', label: 'Convert an IP address' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-conversion-works', label: 'How conversion works' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Exact rows verified against the ip-converter branch of
+// src/tools/suite/dev-suite.ts in .scratch/ip-converter-probe/probe.mjs
+// (verbatim port of the split, shift, padding and casing code).
+const workedRows = [
+  ['Dotted Decimal', '192.168.0.1'],
+  ['32-bit Integer', '3232235521'],
+  ['Binary', '11000000.10101000.00000000.00000001'],
+  ['Hexadecimal', '0xC0A80001'],
+  ['IPv6-Mapped', '::ffff:c0a8:0001'],
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="ip-section" aria-labelledby="convert-ip">
+    <h2 id="convert-ip" tabindex="-1">Enter a dotted address, then convert it</h2>
+    <ol class="ip-steps">
+      <li>
+        <span>
+          <strong>Type a dotted IPv4 address into IPv4 address or 32-bit integer.</strong> It is
+          the only field. Type the four octets with dots, such as <code>192.168.0.1</code> — see
+          Limits below on why a bare integer or hex value in the same field is refused.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Convert IP.</strong> The same address comes back as a Format/Value
+          table: Dotted Decimal, 32-bit Integer, Binary, Hexadecimal and IPv6-Mapped, under a
+          meta line such as <code>IPv4 192.168.0.1</code>.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Copy the row you need.</strong> The integer row suits a database column or a
+          range check, the hex row a packet capture or config file, and the binary row reading a
+          mask bit by bit. The dotted row is the canonical address again, with any leading zeros
+          removed.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="ip-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked example: 192.168.0.1 in all five rows</h2>
+    <p>
+      Each octet is weighted by its place in the 32-bit number — 16,777,216, 65,536, 256 and 1 —
+      which is the same as shifting the octets left by 24, 16, 8 and 0 bits:
+    </p>
+    <ul class="ip-arithmetic">
+      <li><code>192 × 16,777,216 = 3,221,225,472</code></li>
+      <li><code>168 × 65,536 = 11,010,048</code></li>
+      <li><code>0 × 256 = 0</code></li>
+      <li><code>1 × 1 = 1</code></li>
+      <li>Total: <code>3,221,225,472 + 11,010,048 + 0 + 1 = 3232235521</code></li>
+    </ul>
+    <p>Entering <code>192.168.0.1</code> shows exactly:</p>
+    <table class="ip-rows-table">
+      <thead>
+        <tr><th scope="col">Format</th><th scope="col">Value</th></tr>
+      </thead>
+      <tbody>
+        {workedRows.map(([format, value]) => (
+          <tr><th scope="row">{format}</th><td>{value}</td></tr>
+        ))}
+      </tbody>
+    </table>
+    <p>
+      The ends of the range behave the same way: <code>0.0.0.0</code> is integer{' '}
+      <code>0</code> and <code>0x00000000</code>, while <code>255.255.255.255</code> is{' '}
+      <code>4294967295</code> and <code>0xFFFFFFFF</code>. Padding is visible in{' '}
+      <code>10.0.0.1</code>: integer <code>167772161</code>, hex <code>0x0A000001</code> with its
+      leading zero kept, and binary <code>00001010.00000000.00000000.00000001</code>.
+    </p>
+  </section>
+
+  <section class="ip-section" aria-labelledby="how-conversion-works">
+    <h2 id="how-conversion-works" tabindex="-1">One 32-bit number, four octets, three bases</h2>
+    <dl class="ip-rows">
+      <div>
+        <dt>The integer is the octets shifted into one number</dt>
+        <dd>
+          The first octet is shifted left 24 bits, the second 16, the third 8 and the fourth is
+          not shifted, then the pieces are combined and read as unsigned. That is why an address
+          starting at 128 or above still gives a positive integer here: the result is forced back
+          to unsigned rather than being read as a signed 32-bit value. Weights, left to right: ×
+          16,777,216, × 65,536, × 256, × 1.
+        </dd>
+      </div>
+      <div>
+        <dt>Binary keeps the dots and the leading zeros</dt>
+        <dd>
+          Each octet becomes exactly eight binary digits, zero-padded on the left, and the four
+          groups are joined with dots — <code>11000000.10101000.00000000.00000001</code>. There
+          are no spaces in this row and no continuous 32-digit form.
+        </dd>
+      </div>
+      <div>
+        <dt>Hex is two digits per octet, uppercase, with 0x</dt>
+        <dd>
+          Each octet becomes exactly two hexadecimal digits, zero-padded, joined with no
+          separators, prefixed with <code>0x</code> and uppercased:{' '}
+          <code>0xC0A80001</code>. Because 16² = 256, no octet ever carries into the next one.
+        </dd>
+      </div>
+      <div>
+        <dt>IPv6-Mapped reuses the hex digits, lowercase</dt>
+        <dd>
+          The last row is <code>::ffff:</code> followed by the first four of those hex digits, a
+          colon, then the last four — <code>::ffff:c0a8:0001</code>. Note the casing difference:
+          this row is lowercase while the Hexadecimal row is uppercase.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="ip-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits and errors</h2>
+    <dl class="ip-rows">
+      <div>
+        <dt>Dotted quad in, dotted quad only</dt>
+        <dd>
+          Despite the field label mentioning a 32-bit integer, the converter accepts only a
+          dotted IPv4 address. A bare integer such as <code>3232235521</code> or{' '}
+          <code>4294967295</code>, and a whole hex value such as <code>0xC0A80001</code>, are
+          refused. The integer and hex rows are outputs to copy elsewhere — they cannot be fed
+          back into this field to go the other way.
+        </dd>
+      </div>
+      <div>
+        <dt>Four integer octets, 0 to 255 each</dt>
+        <dd>
+          Anything else stops with{' '}
+          <code>Enter a valid IPv4 address (e.g. 192.168.1.1).</code> — an octet of 256, three or
+          five octets, a negative or non-integer octet, letters, an empty field, and a CIDR
+          suffix such as <code>192.168.0.1/24</code> all get that same message. There is no CIDR,
+          subnet or IPv6 input on this page.
+        </dd>
+      </div>
+    </dl>
+    <details class="ip-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="ip-rows">
+          <div>
+            <dt>How the input is detected</dt>
+            <dd>
+              The value is trimmed, split on dots, and each segment is read with{' '}
+              <code>Number()</code>. There must be exactly four segments and each must be an
+              integer from 0 to 255; every failure path throws the one verbatim message above.
+              There is no separate bare-integer or hex detection branch, and no separate
+              greater-than-4294967295 check — a bare number never reaches the arithmetic because
+              it has only one segment.
+            </dd>
+          </div>
+          <div>
+            <dt>Number() quirks that are accepted as coded</dt>
+            <dd>
+              Leading zeros are read as decimal, not octal: <code>010.0.0.1</code> converts as{' '}
+              <code>10.0.0.1</code>, and <code>192.168.000.001</code> canonicalises to{' '}
+              <code>192.168.0.1</code>. Spaces around the whole address are trimmed, and a space
+              after a dot (<code>192. 168.0.1</code>) also survives. An empty segment reads as 0,
+              so <code>192.168..1</code> gives <code>192.168.0.1</code> and a trailing dot makes{' '}
+              <code>192.168.0.</code> into <code>192.168.0.0</code>. Because every segment goes
+              through <code>Number()</code>, a hex-looking octet (<code>0xc0.168.0.1</code> →{' '}
+              <code>192.168.0.1</code>), a scientific octet (<code>1e2.168.0.1</code> →{' '}
+              <code>100.168.0.1</code>) and a plus-signed octet (<code>+192.168.0.1</code>) are
+              likewise accepted. The Dotted Decimal row always shows the canonical numbers.
+            </dd>
+          </div>
+          <div>
+            <dt>Output rows, exactly as printed</dt>
+            <dd>
+              Meta: <code>IPv4 192.168.0.1</code> built from the canonical octets. Rows in order:
+              Format/Value header, Dotted Decimal, 32-bit Integer (plain digits, no separators),
+              Binary (four 8-digit groups joined with dots), Hexadecimal (<code>0x</code> plus
+              eight uppercase digits), IPv6-Mapped (<code>::ffff:</code> plus lowercase hex
+              split 4 + 4). Nothing else is shown — no subnet, mask or class rows.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .ip-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .ip-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ip-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ip-section p { margin: 0; max-inline-size: 74ch; }
+  .ip-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .ip-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: ip-step;
+  }
+  .ip-steps li {
+    counter-increment: ip-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .ip-steps li::before {
+    content: counter(ip-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .ip-steps span { min-inline-size: 0; }
+
+  .ip-arithmetic { display: grid; gap: 6px; margin: 0; padding-inline-start: 1.25rem; }
+  .ip-arithmetic li { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+  .ip-rows-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .ip-rows-table th, .ip-rows-table td {
+    padding: 8px 12px;
+    border: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+  .ip-rows-table thead th { background: var(--canvas-soft, #f7f7f7); font-weight: 700; color: var(--ink, #333); }
+  .ip-rows-table tbody th { font-weight: 600; color: var(--deep-blue, #051c2c); }
+
+  .ip-rows { display: grid; margin: 0; }
+  .ip-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ip-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ip-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ip-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .ip-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .ip-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .ip-technical summary::-webkit-details-marker { display: none; }
+  .ip-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .ip-technical[open] :global(svg) { transform: rotate(90deg); }
+  .ip-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .ip-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .ip-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ip-section * { transition: none; }
+  }
+</style>

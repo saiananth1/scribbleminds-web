@@ -2161,7 +2161,7 @@ export const workbenchTools: readonly WorkbenchTool[] = [
     category: 'image',
     suite: 'images',
     title: 'Invert Image Colors',
-    description: 'Create a photographic negative by inverting RGB values locally.',
+    description: 'Create a photographic negative by inverting RGB values.',
     action: 'Invert Colors',
     liveRun: false,
     searchTerms: ['invert image', 'negative photo', 'reverse colors'],

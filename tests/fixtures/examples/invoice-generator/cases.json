@@ -1,0 +1,200 @@
+{
+  "cases": [
+    {
+      "name": "worked example three items with tax 10",
+      "input": {
+        "business": "Acme Studio",
+        "customer": "Northwind Ltd",
+        "currency": "USD",
+        "taxRate": "10",
+        "items": "Logo design | 1 | 450\nHosting setup | 2 | 75\nExtra pages | 4 | 60"
+      },
+      "expected": {
+        "meta": "INVOICE total: USD 924.00",
+        "document": "====================================================\nINVOICE · 2026-05-20\nFrom: Acme Studio\nTo:   Northwind Ltd\n====================================================\nLogo design                  x1       USD 450.00 = USD 450.00\nHosting setup                x2        USD 75.00 = USD 150.00\nExtra pages                  x4        USD 60.00 = USD 240.00\n----------------------------------------------------\nSubtotal: USD 840.00\nTax (10%): USD 84.00\nTOTAL:    USD 924.00\n====================================================",
+        "filename": "invoice-2026-05-20.txt"
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "missing price field counts as zero",
+      "input": {
+        "business": "Acme Studio",
+        "customer": "Northwind Ltd",
+        "currency": "USD",
+        "taxRate": "10",
+        "items": "Consultation | 2\nMaterials | 1 | 50"
+      },
+      "expected": {
+        "meta": "INVOICE total: USD 55.00",
+        "document": "====================================================\nINVOICE · 2026-05-20\nFrom: Acme Studio\nTo:   Northwind Ltd\n====================================================\nConsultation                 x2         USD 0.00 = USD 0.00\nMaterials                    x1        USD 50.00 = USD 50.00\n----------------------------------------------------\nSubtotal: USD 50.00\nTax (10%): USD 5.00\nTOTAL:    USD 55.00\n====================================================",
+        "filename": "invoice-2026-05-20.txt"
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "extra pipe segments are ignored and zero tax omits the tax line",
+      "input": {
+        "business": "Acme Studio",
+        "customer": "Northwind Ltd",
+        "currency": "USD",
+        "taxRate": "0",
+        "items": "Widget | 2 | 25 | ignored | also ignored"
+      },
+      "expected": {
+        "meta": "INVOICE total: USD 50.00",
+        "document": "====================================================\nINVOICE · 2026-05-20\nFrom: Acme Studio\nTo:   Northwind Ltd\n====================================================\nWidget                       x2        USD 25.00 = USD 50.00\n----------------------------------------------------\nSubtotal: USD 50.00\nTOTAL:    USD 50.00\n====================================================",
+        "filename": "invoice-2026-05-20.txt"
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "blank lines between items are dropped",
+      "input": {
+        "business": "Acme Studio",
+        "customer": "Northwind Ltd",
+        "currency": "USD",
+        "taxRate": "10",
+        "items": "\nDesign | 1 | 300\n\n\nHosting | 1 | 100\n"
+      },
+      "expected": {
+        "meta": "INVOICE total: USD 440.00",
+        "document": "====================================================\nINVOICE · 2026-05-20\nFrom: Acme Studio\nTo:   Northwind Ltd\n====================================================\nDesign                       x1       USD 300.00 = USD 300.00\nHosting                      x1       USD 100.00 = USD 100.00\n----------------------------------------------------\nSubtotal: USD 400.00\nTax (10%): USD 40.00\nTOTAL:    USD 440.00\n====================================================",
+        "filename": "invoice-2026-05-20.txt"
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "qty zero falls back to one and negative qty and price floor to zero",
+      "input": {
+        "business": "Acme Studio",
+        "customer": "Northwind Ltd",
+        "currency": "USD",
+        "taxRate": "0",
+        "items": "Free sample | 0 | 99\nReturned | -2 | 50\nRebate | 1 | -25"
+      },
+      "expected": {
+        "meta": "INVOICE total: USD 99.00",
+        "document": "====================================================\nINVOICE · 2026-05-20\nFrom: Acme Studio\nTo:   Northwind Ltd\n====================================================\nFree sample                  x1        USD 99.00 = USD 99.00\nReturned                     x0        USD 50.00 = USD 0.00\nRebate                       x1         USD 0.00 = USD 0.00\n----------------------------------------------------\nSubtotal: USD 99.00\nTOTAL:    USD 99.00\n====================================================",
+        "filename": "invoice-2026-05-20.txt"
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "fractional cents three times ten cents with tax",
+      "input": {
+        "business": "Acme Studio",
+        "customer": "Northwind Ltd",
+        "currency": "USD",
+        "taxRate": "10",
+        "items": "Candy | 3 | 0.10"
+      },
+      "expected": {
+        "meta": "INVOICE total: USD 0.33",
+        "document": "====================================================\nINVOICE · 2026-05-20\nFrom: Acme Studio\nTo:   Northwind Ltd\n====================================================\nCandy                        x3         USD 0.10 = USD 0.30\n----------------------------------------------------\nSubtotal: USD 0.30\nTax (10%): USD 0.03\nTOTAL:    USD 0.33\n====================================================",
+        "filename": "invoice-2026-05-20.txt"
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "unit price display rounds independently of the line total",
+      "input": {
+        "business": "Acme Studio",
+        "customer": "Northwind Ltd",
+        "currency": "USD",
+        "taxRate": "0",
+        "items": "Pen | 2 | 0.115"
+      },
+      "expected": {
+        "meta": "INVOICE total: USD 0.23",
+        "document": "====================================================\nINVOICE · 2026-05-20\nFrom: Acme Studio\nTo:   Northwind Ltd\n====================================================\nPen                          x2         USD 0.12 = USD 0.23\n----------------------------------------------------\nSubtotal: USD 0.23\nTOTAL:    USD 0.23\n====================================================",
+        "filename": "invoice-2026-05-20.txt"
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "custom currency string is uppercased as a prefix",
+      "input": {
+        "business": "Atelier Nord",
+        "customer": "Berlin GmbH",
+        "currency": "eur",
+        "taxRate": "10",
+        "items": "Design | 1 | 100"
+      },
+      "expected": {
+        "meta": "INVOICE total: EUR 110.00",
+        "document": "====================================================\nINVOICE · 2026-05-20\nFrom: Atelier Nord\nTo:   Berlin GmbH\n====================================================\nDesign                       x1       EUR 100.00 = EUR 100.00\n----------------------------------------------------\nSubtotal: EUR 100.00\nTax (10%): EUR 10.00\nTOTAL:    EUR 110.00\n====================================================",
+        "filename": "invoice-2026-05-20.txt"
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "empty business and customer print blank From and To lines",
+      "input": {
+        "business": "",
+        "customer": "",
+        "currency": "USD",
+        "taxRate": "10",
+        "items": "Design | 1 | 100"
+      },
+      "expected": {
+        "meta": "INVOICE total: USD 110.00",
+        "document": "====================================================\nINVOICE · 2026-05-20\nFrom: \nTo:   \n====================================================\nDesign                       x1       USD 100.00 = USD 100.00\n----------------------------------------------------\nSubtotal: USD 100.00\nTax (10%): USD 10.00\nTOTAL:    USD 110.00\n====================================================",
+        "filename": "invoice-2026-05-20.txt"
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "malformed line without pipes is one item at qty one price zero",
+      "input": {
+        "business": "Acme Studio",
+        "customer": "Northwind Ltd",
+        "currency": "USD",
+        "taxRate": "10",
+        "items": "Consulting"
+      },
+      "expected": {
+        "meta": "INVOICE total: USD 0.00",
+        "document": "====================================================\nINVOICE · 2026-05-20\nFrom: Acme Studio\nTo:   Northwind Ltd\n====================================================\nConsulting                   x1         USD 0.00 = USD 0.00\n----------------------------------------------------\nSubtotal: USD 0.00\nTax (10%): USD 0.00\nTOTAL:    USD 0.00\n====================================================",
+        "filename": "invoice-2026-05-20.txt"
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "empty items is refused",
+      "input": {
+        "business": "Acme Studio",
+        "customer": "Northwind Ltd",
+        "currency": "USD",
+        "taxRate": "10",
+        "items": ""
+      },
+      "expected": null,
+      "error": "Add at least one line item (`Name | Qty | Unit Price`).",
+      "live": true
+    },
+    {
+      "name": "blank lines only items is refused",
+      "input": {
+        "business": "Acme Studio",
+        "customer": "Northwind Ltd",
+        "currency": "USD",
+        "taxRate": "10",
+        "items": "\n\n  \n"
+      },
+      "expected": null,
+      "error": "Add at least one line item (`Name | Qty | Unit Price`).",
+      "live": true
+    }
+  ]
+}

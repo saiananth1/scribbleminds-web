@@ -1,0 +1,147 @@
+{
+  "cases": [
+    {
+      "name": "single address gives one /32",
+      "input": {
+        "start": "203.0.113.7",
+        "end": "203.0.113.7"
+      },
+      "expected": "203.0.113.7/32",
+      "meta": "1 CIDR block(s) cover the range.",
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "aligned /24 range gives one /24",
+      "input": {
+        "start": "192.168.1.0",
+        "end": "192.168.1.255"
+      },
+      "expected": "192.168.1.0/24",
+      "meta": "1 CIDR block(s) cover the range.",
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "unaligned small range 192.168.1.10 to 192.168.1.20",
+      "input": {
+        "start": "192.168.1.10",
+        "end": "192.168.1.20"
+      },
+      "expected": "192.168.1.10/31\n192.168.1.12/30\n192.168.1.16/30\n192.168.1.20/32",
+      "meta": "4 CIDR block(s) cover the range.",
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "range crossing an octet boundary 192.168.1.250 to 192.168.2.5",
+      "input": {
+        "start": "192.168.1.250",
+        "end": "192.168.2.5"
+      },
+      "expected": "192.168.1.250/31\n192.168.1.252/30\n192.168.2.0/30\n192.168.2.4/31",
+      "meta": "4 CIDR block(s) cover the range.",
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "full IPv4 range gives two /1 blocks not a /0",
+      "input": {
+        "start": "0.0.0.0",
+        "end": "255.255.255.255"
+      },
+      "expected": "0.0.0.0/1\n128.0.0.0/1",
+      "meta": "2 CIDR block(s) cover the range.",
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "reversed start and end are swapped",
+      "input": {
+        "start": "192.168.1.20",
+        "end": "192.168.1.10"
+      },
+      "expected": "192.168.1.10/31\n192.168.1.12/30\n192.168.1.16/30\n192.168.1.20/32",
+      "meta": "4 CIDR block(s) cover the range.",
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "leading zeros are read as decimal",
+      "input": {
+        "start": "192.168.001.010",
+        "end": "192.168.001.020"
+      },
+      "expected": "192.168.1.10/31\n192.168.1.12/30\n192.168.1.16/30\n192.168.1.20/32",
+      "meta": "4 CIDR block(s) cover the range.",
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "empty octet reads as zero",
+      "input": {
+        "start": "192.168..10",
+        "end": "192.168..20"
+      },
+      "expected": "192.168.0.10/31\n192.168.0.12/30\n192.168.0.16/30\n192.168.0.20/32",
+      "meta": "4 CIDR block(s) cover the range.",
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "invalid octet above 255",
+      "input": {
+        "start": "192.168.1.256",
+        "end": "192.168.1.20"
+      },
+      "expected": null,
+      "meta": null,
+      "error": "Invalid IPv4 address: 192.168.1.256",
+      "live": true
+    },
+    {
+      "name": "garbage text is refused",
+      "input": {
+        "start": "not-an-ip",
+        "end": "192.168.1.20"
+      },
+      "expected": null,
+      "meta": null,
+      "error": "Invalid IPv4 address: not-an-ip",
+      "live": true
+    },
+    {
+      "name": "empty fields are refused",
+      "input": {
+        "start": "",
+        "end": ""
+      },
+      "expected": null,
+      "meta": null,
+      "error": "Invalid IPv4 address: ",
+      "live": true
+    },
+    {
+      "name": "partial address with three octets is refused",
+      "input": {
+        "start": "192.168.1",
+        "end": "192.168.1.20"
+      },
+      "expected": null,
+      "meta": null,
+      "error": "Invalid IPv4 address: 192.168.1",
+      "live": true
+    },
+    {
+      "name": "CIDR suffix in a field is refused",
+      "input": {
+        "start": "192.168.1.10/24",
+        "end": "192.168.1.20"
+      },
+      "expected": null,
+      "meta": null,
+      "error": "Invalid IPv4 address: 192.168.1.10/24",
+      "live": true
+    }
+  ]
+}
