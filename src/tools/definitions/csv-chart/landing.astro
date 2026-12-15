@@ -1,0 +1,317 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+---
+
+<ToolLandingGuide
+  {marketing}
+  singleColumn
+  sections={[
+    { id: 'chart-steps', label: 'Chart' },
+    { id: 'columns-and-values', label: 'Columns and values' },
+    { id: 'how-the-chart-is-drawn', label: 'How it is drawn' },
+    { id: 'input-requirements', label: 'Requirements' },
+    { id: 'if-it-stops', label: 'If it stops' },
+  ]}
+>
+  <div class="cg-guide">
+    <section class="cg-section" aria-labelledby="chart-steps">
+      <h2 id="chart-steps" tabindex="-1">Make a chart from CSV rows pasted into Input text</h2>
+      <ol class="cg-steps">
+        <li>
+          <h3>Paste the rows</h3>
+          <p>
+            Paste CSV text into <strong>Input text</strong>, starting with a header row — this page has no
+            file field to choose from, so the rows are pasted (or typed) as text. A copied spreadsheet
+            range also works: a tab-separated header line is detected as tab-delimited.
+          </p>
+        </li>
+        <li>
+          <h3>Set Type, Value column index and Title</h3>
+          <p>
+            <strong>Type</strong> offers <code>bar</code>, <code>line</code> and <code>pie</code>.
+            <strong>Value column index</strong> starts at <code>1</code>, the second column.
+            <strong>Title</strong> is optional — leave it empty and the chart is titled <code>CSV Chart</code>.
+          </p>
+        </li>
+        <li>
+          <h3>Select CSV Chart, then download the SVG</h3>
+          <p>
+            Select <strong>CSV Chart</strong>. The output panel shows the SVG markup as text (there is no
+            rendered preview image), and the status line names the columns used, for example
+            <code>bar chart of “visitors” by “month” (4 points).</code> Select <strong>Download csv-chart.svg</strong>
+            for the 640 × 360 SVG file, or <strong>Copy output</strong> for the same markup.
+          </p>
+        </li>
+      </ol>
+
+      <div class="cg-example">
+        <h3>Worked example</h3>
+        <pre><code>month,visitors
+Jan,25
+Feb,50
+Mar,75
+Apr,100</code></pre>
+        <p>
+          With Type <code>bar</code>, Value column index <code>1</code> and Title <code>Visitors by month</code>,
+          the largest value is 100, so each bar height is value ÷ 100 × 264: <code>66</code>, <code>132</code>,
+          <code>198</code> and <code>264</code> units for Jan to Apr. The bars are 128 units wide at
+          x <code>52</code>, <code>188</code>, <code>324</code> and <code>460</code>, starting at y
+          <code>246</code>, <code>180</code>, <code>114</code> and <code>48</code>. The same rows as a
+          <code>pie</code> total 250, so Jan&rsquo;s slice is 25 ÷ 250 of the circle, starting at the top
+          point (320, 30) and ending at (408.2, 58.6).
+        </p>
+      </div>
+    </section>
+
+    <section class="cg-section" aria-labelledby="columns-and-values">
+      <h2 id="columns-and-values" tabindex="-1">The first column labels, one indexed column supplies the values</h2>
+      <p class="cg-lede">
+        There is no label-column picker and no column-name picker. The shape of the input decides both roles.
+      </p>
+      <dl class="cg-rows">
+        <div>
+          <dt>Labels</dt>
+          <dd>The first column is always the label column, whatever its header says. Rows keep file order — no sorting, grouping or totalling of repeated labels is applied.</dd>
+        </div>
+        <div>
+          <dt>Values</dt>
+          <dd><strong>Value column index</strong> counts from <code>0</code> for the first column, so the starting value <code>1</code> charts the second column. An index below <code>1</code> is raised to <code>1</code>, one past the last column is lowered to the last column. One chart shows one value column — any other numeric columns are ignored.</dd>
+        </div>
+        <div>
+          <dt>Header row</dt>
+          <dd>The first non-empty row is always the header. Its names appear only in the status line; they are never charted. A data-only paste therefore loses its first row — add a header row. An empty header cell is renamed in the status line, for example <code>column1</code>.</dd>
+        </div>
+        <div>
+          <dt>Empty labels</dt>
+          <dd>A data row whose first cell is empty is dropped from the chart, even when its value cell is filled — <code>,80</code> contributes no point.</dd>
+        </div>
+        <div>
+          <dt>Non-numeric values</dt>
+          <dd>A value cell is read with JavaScript&rsquo;s <code>Number</code> conversion, and anything that is not a number becomes <code>0</code> rather than stopping the chart. <code>abc</code>, <code>12abc</code>, <code>$50</code>, <code>25%</code> and an empty cell all chart as zero: a bar of height <code>0</code> at the baseline, a line point on the baseline, or a pie slice with no sweep. Plain numbers, decimals and forms such as <code>1e3</code> or <code> 42 </code> read as numbers. Correct the cell in the pasted text if you meant a value.</dd>
+        </div>
+        <div>
+          <dt>Negative values</dt>
+          <dd>Bar and line charts use the absolute value, so <code>-50</code> draws exactly like <code>50</code> — there is no below-zero direction and the sign is not shown. A pie chart gives negative values a zero sweep, because slices are taken from positive values only.</dd>
+        </div>
+      </dl>
+      <details class="cg-technical">
+        <summary>How the pasted text is split into rows <Icon name="chevron" size={20} /></summary>
+        <div>
+          <ul>
+            <li>The delimiter is chosen from the first line only: the one among comma, tab, semicolon and pipe that occurs most often there, with comma winning ties and as the fallback. Later lines are split with that same delimiter, so a change of separator part-way down is not detected.</li>
+            <li>A double quote anywhere in a field toggles quoted reading until the next quote, so commas inside quotes stay in the field and a doubled quote (<code>""</code>) reads as one <code>"</code>. A stray quote mid-value swallows every delimiter that follows it — remove stray quotes and chart again.</li>
+            <li>Blank lines and rows whose cells are all empty are dropped before the header row is taken. Header names are trimmed; label and value cells are not — surrounding spaces in a value still read as a number, and a label of only spaces is kept.</li>
+            <li>With a single-column paste, the value index clamps to that only column, so the labels are charted as their own values and come out as zeros: <code>bar chart of “month” by “month”</code>.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <section class="cg-section" aria-labelledby="how-the-chart-is-drawn">
+      <h2 id="how-the-chart-is-drawn" tabindex="-1">A fixed 640 × 360 SVG, scaled to the largest value</h2>
+      <p class="cg-lede">
+        Every chart is drawn into the same 640 × 360 viewBox on a white background. There is no PNG,
+        size setting, axis numbering, gridline, legend or per-point value label.
+      </p>
+      <dl class="cg-rows">
+        <div>
+          <dt>Scale</dt>
+          <dd>The scale top is the largest absolute value in the charted column, but never below <code>1</code>. Bar heights and line heights are <code>|value| ÷ scale top × 264</code>, measured up from the baseline at y <code>312</code>. The largest value reaches the full 264 only when it is at least 1; all-zero values chart flat on the baseline.</dd>
+        </div>
+        <div>
+          <dt>Bar</dt>
+          <dd>One <code>#2251ff</code> rectangle per point. The 544-unit plot width is divided equally into slots; each bar starts 4 units into its slot and is 8 units narrower than the slot, but never narrower than 6 units, so very many rows crowd and overlap instead of thinning.</dd>
+        </div>
+        <div>
+          <dt>Line</dt>
+          <dd>One <code>#2251ff</code> polyline (stroke width 3) through a point per row, with a filled circle of radius 4 at each point. Points spread evenly from x <code>48</code> to x <code>592</code>; a single row draws one point at x <code>48</code> and the line has nothing to join.</dd>
+        </div>
+        <div>
+          <dt>Pie</dt>
+          <dd>One slice per row from the centre (320, 180) with radius 150, starting at the top and sweeping clockwise in file order. Each sweep is the row&rsquo;s positive value divided by the total of positive values. Slice colours cycle through eight fixed colours. Pie charts draw no category labels at all, so slices can only be matched to rows by their order and colour.</dd>
+        </div>
+        <div>
+          <dt>Labels and title</dt>
+          <dd>Bar and line labels sit centred under their point or bar at y <code>348</code>, truncated to their first 12 characters. The title sits at (48, 24) in 16-unit type. Nothing else is written on the chart — read exact values from the pasted rows, not from the picture.</dd>
+        </div>
+      </dl>
+      <details class="cg-technical">
+        <summary>Drawing details behind the markup <Icon name="chevron" size={20} /></summary>
+        <div>
+          <ul>
+            <li>Pie colours cycle <code>#2251ff</code>, <code>#00a9f4</code>, <code>#f59e0b</code>, <code>#10b981</code>, <code>#ef4444</code>, <code>#8b5cf6</code>, <code>#14b8a6</code> and <code>#f97316</code>, then repeat from the first colour.</li>
+            <li>When every pie value is zero or negative, the positive total is replaced by 1 and every slice has zero sweep, leaving degenerate paths at the top point rather than an error.</li>
+            <li>Title and label text are written into the SVG exactly as pasted, with no escaping. Keep them as plain text: a <code>&lt;</code> or bare <code>&amp;</code> in a label or title can produce SVG that other software refuses to open.</li>
+            <li>There is no maximum row count in the chart step itself; the limits that appear with very many rows are the bar width floor, overlapping bar labels and identical-looking pie slices.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <section class="cg-section" aria-labelledby="input-requirements">
+      <h2 id="input-requirements" tabindex="-1">Input requirements and output</h2>
+      <dl class="cg-rows">
+        <div>
+          <dt>Input</dt>
+          <dd>Pasted text in <strong>Input text</strong> — header row plus at least one data row with a non-empty first cell. Two columns are needed for real values: a label column and the indexed value column. This page offers no file import field for the chart, whatever the empty-input message says (see below).</dd>
+        </div>
+        <div>
+          <dt>Chart types</dt>
+          <dd>The <strong>Type</strong> select offers <code>bar</code>, <code>line</code> and <code>pie</code> only. There is no histogram, scatter, horizontal, stacked or multi-series option on this page, and one chart plots one value column.</dd>
+        </div>
+        <div>
+          <dt>Output</dt>
+          <dd>A single SVG string, 640 × 360 units (<code>viewBox="0 0 640 360"</code>), downloadable as <code>csv-chart.svg</code> under that fixed name whatever the title or data. The downloaded markup and <strong>Copy output</strong> are the same text. Keep the pasted rows as the editable source: corrections belong there, followed by a fresh chart.</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="cg-section" aria-labelledby="if-it-stops">
+      <h2 id="if-it-stops" tabindex="-1">If the chart stops, read the message literally</h2>
+      <dl class="cg-rows cg-rows-failures">
+        <div>
+          <dt>&ldquo;Enter CSV text (or import a .csv file) first.&rdquo;</dt>
+          <dd>Nothing chartable was pasted: the text is empty, whitespace only, or every row is blank. Paste a header row and at least one data row into <strong>Input text</strong> and select <strong>CSV Chart</strong> again. This page has no import button, so paste the rows directly.</dd>
+        </div>
+        <div>
+          <dt>&ldquo;No chartable rows found.&rdquo;</dt>
+          <dd>There is a header row but no usable point: either no data rows follow it, or every data row has an empty first cell. Add rows with a label in the first column — a filled value column alone is not enough.</dd>
+        </div>
+        <div>
+          <dt>Chart drawn, but a value is missing or flat</dt>
+          <dd>That is not a stop. A non-numeric, empty or negative pie value charts as zero, and a negative bar or line value charts at its absolute size. Fix the value cell, or the row ordering for a pie, and chart again.</dd>
+        </div>
+      </dl>
+    </section>
+  </div>
+</ToolLandingGuide>
+
+<style>
+  .cg-guide {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .cg-section { display: grid; gap: 20px; min-inline-size: 0; }
+  .cg-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .cg-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .cg-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .cg-section p { max-inline-size: 72ch; margin: 0; }
+  .cg-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .cg-section a:hover, .cg-section a:focus-visible { text-decoration-thickness: 2px; }
+  .cg-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .cg-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: cg-step; }
+  .cg-steps li {
+    counter-increment: cg-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .cg-steps li::before {
+    content: counter(cg-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .cg-steps p { margin: 0; }
+
+  .cg-example {
+    display: grid;
+    gap: 12px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .cg-example pre {
+    margin: 0;
+    padding: 12px;
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    background: var(--canvas, #fff);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    white-space: pre;
+  }
+
+  .cg-rows { display: grid; margin: 0; }
+  .cg-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .cg-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .cg-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cg-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .cg-rows dd { margin: 0; max-inline-size: 76ch; }
+
+  .cg-technical { border-block: 1px solid var(--line, #e6e6e6); }
+  .cg-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    font-weight: 600;
+    color: var(--deep-blue, #051c2c);
+    cursor: pointer;
+    list-style: none;
+  }
+  .cg-technical summary::-webkit-details-marker { display: none; }
+  .cg-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .cg-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .cg-technical summary:hover, .cg-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
+  .cg-technical > div { display: grid; gap: 12px; padding-block-end: 20px; max-inline-size: 76ch; }
+  .cg-technical ul { margin: 0; padding-inline-start: 20px; }
+  .cg-technical li + li { margin-block-start: 8px; }
+  .cg-technical code { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .cg-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .cg-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cg-guide * { transition: none; }
+  }
+</style>

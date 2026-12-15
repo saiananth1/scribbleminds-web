@@ -1,0 +1,211 @@
+{
+  "cases": [
+    {
+      "name": "formatted rule with comment",
+      "input": "/* Primary surface */\n.card {\n  background: #ffffff;\n  border: 1px solid #d9e2ec;\n}",
+      "expected": ".card{background:#ffffff;border:1px solid #d9e2ec;}",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 83 → 51 chars.",
+      "live": true
+    },
+    {
+      "name": "media query with calc",
+      "input": "@media (min-width: 600px) and (max-width: 900px) {\n  .card {\n    width: calc(100% - 2rem);\n    margin: 0px;\n  }\n}",
+      "expected": "@media (min-width:600px) and (max-width:900px){.card{width:calc(100% - 2rem);margin:0px;}}",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 113 → 90 chars.",
+      "live": true
+    },
+    {
+      "name": "selector list and comma values",
+      "input": ".nav .item, .nav > a { color: rgba(255, 255, 255, 0.9); font-family: Arial, sans-serif; }",
+      "expected": ".nav .item,.nav > a{color:rgba(255,255,255,0.9);font-family:Arial,sans-serif;}",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 89 → 78 chars.",
+      "live": true
+    },
+    {
+      "name": "sibling combinators keep single spaces",
+      "input": "ul > li + li ~ span { margin: 0; }",
+      "expected": "ul > li + li ~ span{margin:0;}",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 34 → 30 chars.",
+      "live": true
+    },
+    {
+      "name": "already minified input",
+      "input": ".card{display:flex;padding:16px;}",
+      "expected": ".card{display:flex;padding:16px;}",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 33 → 33 chars.",
+      "live": true
+    },
+    {
+      "name": "tabs and space runs collapsed",
+      "input": ".a {\n\tmargin:\t0   auto;\n  padding: 1px;\n}",
+      "expected": ".a{margin:0 auto;padding:1px;}",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 41 → 30 chars.",
+      "live": true
+    },
+    {
+      "name": "important comment removed",
+      "input": "/*! licence notice */\n.a { color: red; }",
+      "expected": ".a{color:red;}",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 40 → 14 chars.",
+      "live": true
+    },
+    {
+      "name": "comment containing braces removed whole",
+      "input": "/* layout: {fixed}; */ .a { top: 0; }",
+      "expected": ".a{top:0;}",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 37 → 10 chars.",
+      "live": true
+    },
+    {
+      "name": "comment between tokens merges them",
+      "input": ".a { margin: 1px/**/2px; }",
+      "expected": ".a{margin:1px2px;}",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 26 → 18 chars.",
+      "live": true
+    },
+    {
+      "name": "calc and clamp keep operator spaces",
+      "input": ".a { width: clamp(1rem, 2vw, 3rem); height: calc(100% - 2rem + 5px); }",
+      "expected": ".a{width:clamp(1rem,2vw,3rem);height:calc(100% - 2rem + 5px);}",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 70 → 62 chars.",
+      "live": true
+    },
+    {
+      "name": "hex, zero unit and leading zero unchanged",
+      "input": ".a { color: #ffffff; margin: 0px; opacity: 0.50; }",
+      "expected": ".a{color:#ffffff;margin:0px;opacity:0.50;}",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 50 → 42 chars.",
+      "live": true
+    },
+    {
+      "name": "custom property and var",
+      "input": ":root { --brand: #ffffff; --gap: 0px; } .a { color: var(--brand); margin: 0px 0.5rem; }",
+      "expected": ":root{--brand:#ffffff;--gap:0px;}.a{color:var(--brand);margin:0px 0.5rem;}",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 87 → 74 chars.",
+      "live": true
+    },
+    {
+      "name": "important flag keeps its space",
+      "input": ".a { color: red !important; }",
+      "expected": ".a{color:red !important;}",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 29 → 25 chars.",
+      "live": true
+    },
+    {
+      "name": "descendant pseudo-class space removed",
+      "input": ".card :hover { color: red; }",
+      "expected": ".card:hover{color:red;}",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 28 → 23 chars.",
+      "live": true
+    },
+    {
+      "name": "string spaces and semicolon minified",
+      "input": ".a::before { content: \"two  spaces ; here\"; }",
+      "expected": ".a::before{content:\"two spaces;here\";}",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 45 → 38 chars.",
+      "live": true
+    },
+    {
+      "name": "string containing braces and colon",
+      "input": ".note::after { content: \"a ; b { c } : d , e\"; }",
+      "expected": ".note::after{content:\"a;b{c}:d,e\";}",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 48 → 35 chars.",
+      "live": true
+    },
+    {
+      "name": "comment markers inside string removed",
+      "input": ".a { content: \"/* not a comment */\"; }",
+      "expected": ".a{content:\"\";}",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 38 → 15 chars.",
+      "live": true
+    },
+    {
+      "name": "quoted url semicolon minified",
+      "input": ".a { background: url(\"a ; b.png\") no-repeat; }",
+      "expected": ".a{background:url(\"a;b.png\") no-repeat;}",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 46 → 40 chars.",
+      "live": true
+    },
+    {
+      "name": "invalid missing closing brace",
+      "input": ".broken { color: red; margin: 0",
+      "expected": ".broken{color:red;margin:0",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 31 → 26 chars.",
+      "live": true
+    },
+    {
+      "name": "invalid plain text",
+      "input": "this is : not ; css",
+      "expected": "this is:not;css",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 19 → 15 chars.",
+      "live": true
+    },
+    {
+      "name": "unterminated comment passes through",
+      "input": "/* never ends .a { color: red; }",
+      "expected": "/* never ends .a{color:red;}",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 32 → 28 chars.",
+      "live": true
+    },
+    {
+      "name": "whitespace-only input",
+      "input": "  \n \n ",
+      "expected": "",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 6 → 0 chars.",
+      "live": true
+    },
+    {
+      "name": "empty input",
+      "input": "",
+      "expected": "",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 0 → 0 chars.",
+      "live": true
+    }
+  ]
+}

@@ -1,0 +1,336 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'generate-text-shadow', label: 'Generate a text shadow' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-output-is-assembled', label: 'How the output is assembled' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// CSS strings verified against the slug === 'text-shadow-generator' branch
+// of src/tools/suite/design-suite.ts in
+// .scratch/text-shadow-generator-probe/probe.mjs (plain-JS replication of
+// the branch assembly), with field labels, starting values and ranges
+// from src/tools/suite/registry.ts.
+const examples = [
+  {
+    title: 'Defaults — 2, 3, 6, #051c2c',
+    inputs: 'X offset (px) 2 · Y offset (px) 3 · Blur radius (px) 6 · Shadow color #051c2c',
+    css: 'text-shadow: 2px 3px 6px #051c2c;',
+  },
+  {
+    title: 'Wider custom — 8, 12, 18, #d92662',
+    inputs: 'X offset (px) 8 · Y offset (px) 12 · Blur radius (px) 18 · Shadow color #d92662',
+    css: 'text-shadow: 8px 12px 18px #d92662;',
+  },
+  {
+    title: 'Negative X offset, sharp edge — -6, 3, 0, #1a73e8',
+    inputs: 'X offset (px) -6 · Y offset (px) 3 · Blur radius (px) 0 · Shadow color #1a73e8',
+    css: 'text-shadow: -6px 3px 0px #1a73e8;',
+  },
+  {
+    title: 'Negative offsets on both axes — -4, -5, 12, #2251ff',
+    inputs: 'X offset (px) -4 · Y offset (px) -5 · Blur radius (px) 12 · Shadow color #2251ff',
+    css: 'text-shadow: -4px -5px 12px #2251ff;',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="tsg-section" aria-labelledby="generate-text-shadow">
+    <h2 id="generate-text-shadow" tabindex="-1">Set the four fields, then select Generate Text Shadow</h2>
+    <ol class="tsg-steps">
+      <li>
+        <span>
+          <strong>Set X offset (px), Y offset (px) and Blur radius (px).</strong> They start at
+          2, 3 and 6. The two offsets position the shadow copy of the text, and Blur softens its
+          edge; a blur of 0 keeps that edge sharp.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Shadow color.</strong> The color picker starts at #051c2c. Its hex value is
+          written exactly as chosen after the three lengths: there is no separate opacity field and
+          no alpha argument is added.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Generate Text Shadow.</strong> The result line and the code block show the
+          same single declaration, for example
+          <code>text-shadow: 2px 3px 6px #051c2c;</code> There is no preview-text field and no
+          preview box to judge it on. <strong>Copy output</strong> copies the declaration text, ready
+          to set on your own text in a stylesheet.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="tsg-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>Set the fields as shown:</p>
+    <ul class="tsg-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p class="tsg-css"><code>{example.css}</code></p>
+          <p class="tsg-meta">{example.inputs}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      A blur of 0px in the third example is a hard-edged copy of the letters, shifted left by the
+      negative X offset. The color is carried through unchanged in every example: #000000 at the
+      other starting values gives <code>text-shadow: 2px 3px 6px #000000;</code>, and #ff0000 stays
+      #ff0000, because the processor never splits the hex value into channels.
+    </p>
+  </section>
+
+  <section class="tsg-section" aria-labelledby="how-output-is-assembled">
+    <h2 id="how-output-is-assembled" tabindex="-1">One declaration, three lengths, then the colour</h2>
+    <p>
+      Every result is assembled in this order, with all three lengths always written in px and a
+      trailing semicolon:
+    </p>
+    <p class="tsg-css"><code>text-shadow: &lt;x&gt;px &lt;y&gt;px &lt;blur&gt;px &lt;color&gt;;</code></p>
+    <ul class="tsg-units">
+      <li><strong>X offset (px)</strong> — first length. Positive shifts the shadow right, negative shifts it left.</li>
+      <li><strong>Y offset (px)</strong> — second length. Positive shifts it down, negative shifts it up.</li>
+      <li><strong>Blur radius (px)</strong> — third length. Larger values soften and diffuse the edge; 0 keeps it sharp. The processor never writes a negative blur.</li>
+      <li><strong>Shadow color</strong> — the picker hex written verbatim as the final token, such as #d92662 staying #d92662. It is not converted to rgba() and carries no alpha value.</li>
+    </ul>
+    <p>
+      The fields carry these ranges: X offset and Y offset from -40 to 40, and Blur radius from 0
+      to 60, each in steps of 1. The three lengths are rounded to whole pixels before they are
+      written.
+    </p>
+  </section>
+
+  <section class="tsg-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and colour handling</h2>
+    <dl class="tsg-rows">
+      <div>
+        <dt>One shadow, three lengths only</dt>
+        <dd>
+          There is no spread length, no inset keyword and no second layer. The output never
+          contains a fourth length, never contains <code>inset</code> and never contains a second
+          comma-separated shadow. CSS itself allows a comma-separated list of text shadows, so a
+          layered effect has to be written by hand in your stylesheet on top of this single shadow.
+        </dd>
+      </div>
+      <div>
+        <dt>No opacity, colour written as-is</dt>
+        <dd>
+          Shadow color #000000 therefore produces text-shadow: 2px 3px 6px #000000; at the other
+          starting values. A channel that is 00 is kept, not replaced, and no rgba() alpha is
+          added, so a translucent shadow has to be edited into the copied declaration by hand.
+        </dd>
+      </div>
+      <div>
+        <dt>Outputs</dt>
+        <dd>
+          The result line, the one-line code block and Copy output. The result line and the code
+          block carry the identical declaration. There is no preview box, no preview-text field, no
+          download and no table.
+        </dd>
+      </div>
+    </dl>
+    <details class="tsg-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="tsg-rows">
+          <div>
+            <dt>Colour passthrough, step by step</dt>
+            <dd>
+              The branch takes values.color as a string, falling back to #051c2c only when it is
+              empty or missing, and interpolates it unchanged. It never parses hex pairs, so there
+              is no channel fallback to meet: #000000 and #ff0000 pass through as written. At
+              processor level a short #fff would likewise stay #fff; the picker supplies six
+              digits, so ordinary use never produces that form.
+            </dd>
+          </div>
+          <div>
+            <dt>Length rounding and blur floor</dt>
+            <dd>
+              X offset, Y offset and Blur radius are each rounded to a whole number, and Blur is
+              then held at 0 or above. For example, 8.6, 18.4 and -5 with #ff5733 produce
+              text-shadow: 9px 18px 0px #ff5733;
+            </dd>
+          </div>
+          <div>
+            <dt>Processor range</dt>
+            <dd>
+              Beyond rounding and the blur floor, the processor does not clamp the lengths to the
+              field ranges: 100, -80 and 120 with #051c2c produce
+              text-shadow: 100px -80px 120px #051c2c; The -40 to 40 and 0 to 60 limits are the
+              field ranges, not processor clamps.
+            </dd>
+          </div>
+          <div>
+            <dt>Extra values are ignored</dt>
+            <dd>
+              The branch reads only x, y, blur and color. Supplying an opacity of 0 or 1, or a
+              spread value, changes nothing: the colour stays the bare picker hex and only the
+              three lengths are written.
+            </dd>
+          </div>
+          <div>
+            <dt>Cleared number fields</dt>
+            <dd>
+              Clearing a number field sends it through as 0 rather than the starting value, so
+              cleared X offset, Y offset and Blur radius fields together produce
+              text-shadow: 0px 0px 0px #051c2c; with the starting color. Missing numeric values at
+              processor level instead fall back to 2, 3 and 6.
+            </dd>
+          </div>
+          <div>
+            <dt>No preview return</dt>
+            <dd>
+              The branch returns only the result text, the same text as the code block and a code
+              format. It returns no preview style, so the workbench shows no swatch or shadowed
+              sample text for this tool.
+            </dd>
+          </div>
+          <div>
+            <dt>Errors</dt>
+            <dd>
+              This branch defines no refusal: any picker color with in-range numbers produces a
+              declaration. If copying is blocked, the message is “Clipboard access is blocked.
+              Select the output text and copy manually.”
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .tsg-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .tsg-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .tsg-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .tsg-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .tsg-section p { margin: 0; max-inline-size: 74ch; }
+  .tsg-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .tsg-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: tsg-step;
+  }
+  .tsg-steps li {
+    counter-increment: tsg-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .tsg-steps li::before {
+    content: counter(tsg-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .tsg-steps span { min-inline-size: 0; }
+
+  .tsg-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .tsg-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .tsg-examples h3 { margin: 0; }
+  .tsg-examples p { overflow-wrap: anywhere; }
+  .tsg-css { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .tsg-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .tsg-units { display: grid; gap: 6px; margin: 0; padding-inline-start: 1.25rem; }
+  .tsg-units li { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+  .tsg-rows { display: grid; margin: 0; }
+  .tsg-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .tsg-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .tsg-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .tsg-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .tsg-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .tsg-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .tsg-technical summary::-webkit-details-marker { display: none; }
+  .tsg-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .tsg-technical[open] :global(svg) { transform: rotate(90deg); }
+  .tsg-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .tsg-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .tsg-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tsg-section * { transition: none; }
+  }
+</style>

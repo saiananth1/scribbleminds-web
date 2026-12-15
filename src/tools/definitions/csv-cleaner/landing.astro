@@ -1,0 +1,298 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+---
+
+<ToolLandingGuide
+  {marketing}
+  singleColumn
+  sections={[
+    { id: 'clean-steps', label: 'Clean' },
+    { id: 'how-cleaning-works', label: 'How cleaning works' },
+    { id: 'input-and-output', label: 'Input and output' },
+    { id: 'if-it-fails', label: 'If it fails' },
+  ]}
+>
+  <div class="cln-guide">
+    <section class="cln-section" aria-labelledby="clean-steps">
+      <h2 id="clean-steps" tabindex="-1">Clean a messy CSV</h2>
+      <ol class="cln-steps">
+        <li>
+          <h3>Paste rows, or import a file into the same box</h3>
+          <p>
+            Paste delimited text into <strong>CSV input</strong>, or use <strong>Import CSV (optional)</strong>
+            for a <code>.csv</code>, <code>.tsv</code> or <code>.txt</code> file — the imported text lands in
+            that same box. Trimming, blank-row dropping and duplicate checking then run with fixed rules;
+            the only switch is <strong>Remove duplicate rows</strong> (step 3).
+          </p>
+        </li>
+        <li>
+          <h3>Clean CSV</h3>
+          <p>
+            Select <strong>Clean CSV</strong>. The cleaned rows appear as text (and as a table preview),
+            with a counts line such as
+            <code>Kept 4 clean row(s) (removed 1 duplicate(s)).</code>
+          </p>
+        </li>
+        <li>
+          <h3>Leave duplicates on or off, then download</h3>
+          <p>
+            <strong>Remove duplicate rows</strong> is checked by default; it appears once the workspace
+            opens, and changing it re-runs the cleaning. Uncheck it to keep duplicate rows after their
+            spaces are cleaned. Then select <strong>Download cleaned.csv</strong> — the name is always
+            <code>cleaned.csv</code>, whatever the input file was called — or <strong>Copy output</strong>.
+          </p>
+        </li>
+      </ol>
+
+      <div class="cln-example">
+        <h3>Worked example</h3>
+        <p class="cln-example-label">Messy input</p>
+        <pre><code> name , city , note 
+ Alice   Smith , New   York , 
+Alice Smith,New York,
+alice smith,New York,
+
+,,
+"Reyes, Amelia" , Lisbon , "Said ""ready"" on Friday"</code></pre>
+        <p class="cln-example-label">Cleaned output — the downloaded <code>cleaned.csv</code></p>
+        <pre><code>name,city,note
+Alice Smith,New York,
+alice smith,New York,
+"Reyes, Amelia",Lisbon,"Said ""ready"" on Friday"</code></pre>
+        <p>
+          The parser keeps 5 rows, then cleaning keeps 4, so the counts line reads
+          <code>Kept 4 clean row(s) (removed 1 duplicate(s)).</code> The header&rsquo;s surrounding spaces are
+          trimmed like any other cell. <code>Alice   Smith</code> has its inner space runs collapsed to
+          <code>Alice Smith</code>, so the second Alice row is the one duplicate removed.
+          <code>alice smith</code> is kept — duplicate matching is case-sensitive.
+          The blank line and the <code>,,</code> line are dropped by the parser before duplicate counting,
+          so they are not part of the &ldquo;removed 1&rdquo;. <code>Reyes, Amelia</code> stays one cell
+          because its comma is inside quotes, and the cleaned note needs quotes of its own because it
+          contains double quotes. Uncheck <strong>Remove duplicate rows</strong> and both Alice rows stay:
+          <code>Kept 5 clean row(s) (removed 0 duplicate(s)).</code>
+        </p>
+      </div>
+    </section>
+
+    <section class="cln-section" aria-labelledby="how-cleaning-works">
+      <h2 id="how-cleaning-works" tabindex="-1">How cleaning works</h2>
+      <p class="cln-lede">
+        The order is fixed: pick the input delimiter from the first line, parse and drop blank rows,
+        trim and collapse spaces in every cell, optionally drop exact duplicate rows, then write
+        comma-separated output. There is no per-step choice beyond duplicate removal.
+      </p>
+      <dl class="cln-rows">
+        <div>
+          <dt>Delimiter</dt>
+          <dd>Only the first physical line is inspected. Comma, tab, semicolon and pipe are counted there; the most frequent wins, a tie keeps the earlier candidate (comma first), and no delimiter means comma. A blank first line therefore falls back to comma. The output is always comma-separated, whatever the input used — a semicolon or tab file is cleaned into comma cells.</dd>
+        </div>
+        <div>
+          <dt>Quotes and line endings</dt>
+          <dd>A field wrapped in double quotes may contain the delimiter and line breaks; inside a quoted field, <code>""</code> reads as one <code>"</code>. Windows, Mac and Unix line endings all end a row, and a final line ending does not add an extra row. A line break inside a quoted field becomes a space during cell cleaning (next rule) instead of splitting the row.</dd>
+        </div>
+        <div>
+          <dt>Spaces in every cell</dt>
+          <dd>Each cell is trimmed at both ends, then every run of whitespace inside it — multiple spaces, tabs, or a line break from a quoted field — is replaced by one space. This always happens; there is no toggle for it. Letter case and all non-whitespace characters are untouched, so <code>007</code>, <code>1.0</code> and dates keep their written form.</dd>
+        </div>
+        <div>
+          <dt>Blank rows</dt>
+          <dd>Empty lines, whitespace-only lines and rows whose cells are all empty — including a line of commas only, such as <code>,,</code> — are dropped by the parser. They are not counted in the &ldquo;removed&rdquo; number, which counts duplicates only, and there is no switch to keep them. A row with at least one non-empty cell is kept even if its other cells are empty.</dd>
+        </div>
+        <div>
+          <dt>Duplicate rows</dt>
+          <dd>With <strong>Remove duplicate rows</strong> checked, a row is a duplicate only when its whole cleaned row — every cell, in order, at the same cell count — exactly matches an earlier row. The comparison is case-sensitive. The first copy is kept, later copies are dropped, and row order never changes. Because spaces are cleaned first, variants that differ only in spacing match; rows that differ in any cell, or only in letter case, are both kept.</dd>
+        </div>
+        <div>
+          <dt>Header and ragged rows</dt>
+          <dd>There is no header detection and no header exemption: the first row is trimmed, collapsed and deduplicated like every other row, so a repeated header line later in the file is removed as a duplicate while the switch is on. Header names are not validated or renamed. Rows keep their own number of cells — a short row is not padded and a long row is not truncated.</dd>
+        </div>
+      </dl>
+      <details class="cln-technical">
+        <summary>Parser quirks to check in your source <Icon name="chevron" size={20} /></summary>
+        <div>
+          <ul>
+            <li>Delimiter counting reads the raw first line, quotes included. <code>"a;b;c",x</code> has two semicolons against one comma, so semicolon is picked, each line reads as a single cell, and the output is <code>"a;b;c,x"</code> on the first row. Re-export with the intended separator in the first line when the counts are misleading.</li>
+            <li>A double quote toggles quoted reading anywhere in a field, not only at its start. The stray quote in <code>a"b,c</code> swallows the comma and line break that follow it, so <code>a"b,c</code> plus <code>d,e</code> on the next line cleans to the single quoted cell <code>"ab,c d,e"</code>. Remove stray quotes from the source and clean again.</li>
+            <li>An unclosed quote is not refused: the rest of the input becomes one cell. <code>"abc,def</code> followed by <code>xyz,123</code> cleans to <code>"abc,def xyz,123"</code> — the swallowed line break collapses to a space like any other whitespace run.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <section class="cln-section" aria-labelledby="input-and-output">
+      <h2 id="input-and-output" tabindex="-1">Input and output</h2>
+      <dl class="cln-rows">
+        <div>
+          <dt>Input</dt>
+          <dd>Pasted text in <strong>CSV input</strong>, or one imported <code>.csv</code>, <code>.tsv</code> or <code>.txt</code> file whose text fills that box. This cleaning step sets no byte, row or column limit of its own; what fits is bounded by the page holding the text.</dd>
+        </div>
+        <div>
+          <dt>Output file</dt>
+          <dd>Always named <code>cleaned.csv</code>, regardless of the imported file&rsquo;s name. Rows are joined with line feeds and there is no trailing line feed after the last row. The same cleaned text is shown in the output, copied by <strong>Copy output</strong>, and written to the download.</dd>
+        </div>
+        <div>
+          <dt>Quoting on output</dt>
+          <dd>A cell is wrapped in double quotes only when the cleaned cell contains a comma, a double quote or a line break — and after cleaning, line breaks have already become spaces, so in practice a comma or a double quote triggers quoting, with internal quotes doubled. Quotes from the input that the cleaned cell does not need are dropped.</dd>
+        </div>
+        <div>
+          <dt>Counts line</dt>
+          <dd><code>Kept &lt;n&gt; clean row(s) (removed &lt;m&gt; duplicate(s)).</code> The kept number is the rows written out. The removed number is duplicates dropped from the parsed rows only — blank and all-empty rows dropped by the parser are not in it, and with <strong>Remove duplicate rows</strong> unchecked it reads <code>removed 0 duplicate(s)</code> even though the wording stays the same.</dd>
+        </div>
+      </dl>
+      <details class="cln-technical">
+        <summary>Output limits behind the preview</summary>
+        <div>
+          <ul>
+            <li>The table preview under the output text shows only the first 100 kept rows. The text preview is also shortened after 600 lines or 120,000 characters, with a note saying so — <strong>Copy output</strong> and the downloaded <code>cleaned.csv</code> contain the full cleaned text either way.</li>
+            <li>An input of commas-only lines, such as <code>,,</code> repeated, is not refused: it parses to zero rows and produces an empty <code>cleaned.csv</code> with <code>Kept 0 clean row(s) (removed 0 duplicate(s)).</code></li>
+            <li>There is no sorting, no case change, no duplicate matching by a single column, and no merging of similar rows. Rows that share a name or email but differ in any other cell are both kept.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <section class="cln-section" aria-labelledby="if-it-fails">
+      <h2 id="if-it-fails" tabindex="-1">If cleaning stops, read the message literally</h2>
+      <dl class="cln-rows cln-rows-failures">
+        <div>
+          <dt>&ldquo;Paste CSV/TSV data to clean.&rdquo;</dt>
+          <dd>The CSV input box is empty or contains only whitespace — spaces and line breaks, with nothing else. Paste or import rows that contain at least one non-whitespace character, then select <strong>Clean CSV</strong> again. A commas-only box does not trigger this message; it produces an empty output instead (see &ldquo;Output limits behind the preview&rdquo; above).</dd>
+        </div>
+        <div>
+          <dt>No quoting or delimiter error</dt>
+          <dd>This step defines no refusal for an unclosed quote, a stray quote, ragged rows or an unexpected delimiter: those inputs parse under the rules above instead of stopping. If the output looks wrong, check the first line&rsquo;s delimiter counts and remove stray quotes in the source, then clean again.</dd>
+        </div>
+      </dl>
+    </section>
+  </div>
+</ToolLandingGuide>
+
+<style>
+  .cln-guide {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .cln-section { display: grid; gap: 20px; min-inline-size: 0; }
+  .cln-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .cln-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .cln-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .cln-section p { max-inline-size: 72ch; margin: 0; }
+  .cln-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .cln-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: cln-step; }
+  .cln-steps li {
+    counter-increment: cln-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .cln-steps li::before {
+    content: counter(cln-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .cln-steps p { margin: 0; }
+
+  .cln-example {
+    display: grid;
+    gap: 12px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .cln-example-label { font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .cln-example pre {
+    margin: 0;
+    padding: 12px;
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    background: var(--canvas, #fff);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    white-space: pre;
+  }
+  .cln-example pre code { overflow-wrap: normal; }
+
+  .cln-rows { display: grid; margin: 0; }
+  .cln-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .cln-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .cln-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cln-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .cln-rows dd { margin: 0; max-inline-size: 76ch; }
+
+  .cln-technical { border-block: 1px solid var(--line, #e6e6e6); }
+  .cln-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    font-weight: 600;
+    color: var(--deep-blue, #051c2c);
+    cursor: pointer;
+    list-style: none;
+  }
+  .cln-technical summary::-webkit-details-marker { display: none; }
+  .cln-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .cln-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .cln-technical summary:hover, .cln-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
+  .cln-technical > div { display: grid; gap: 12px; padding-block-end: 20px; max-inline-size: 76ch; }
+  .cln-technical ul { margin: 0; padding-inline-start: 20px; }
+  .cln-technical li + li { margin-block-start: 8px; }
+  .cln-technical code { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .cln-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .cln-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cln-guide * { transition: none; }
+  }
+</style>

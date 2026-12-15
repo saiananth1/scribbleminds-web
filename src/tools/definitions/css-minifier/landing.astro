@@ -1,0 +1,433 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'minify-the-css', label: 'Minify the CSS' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-the-minification-works', label: 'How the minification works' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Exact before/after pairs verified against the css-minifier branch in
+// src/tools/suite/dev-suite.ts (lines 705-712) with
+// .scratch/css-minifier-probe/probe.mjs, which ports that branch verbatim
+// and writes tests/fixtures/examples/css-minifier/cases.json. The branch
+// is a hand-rolled chain of three regex replacements, not a minifier
+// library: no colour shortening, zero-unit stripping or trailing-semicolon
+// removal happens anywhere in it.
+const workedExamples = [
+  {
+    title: 'A formatted rule with a comment — 83 → 51 chars',
+    input: '/* Primary surface */\n.card {\n  background: #ffffff;\n  border: 1px solid #d9e2ec;\n}',
+    output: '.card{background:#ffffff;border:1px solid #d9e2ec;}',
+  },
+  {
+    title: 'A media query with calc() — 113 → 90 chars',
+    input: '@media (min-width: 600px) and (max-width: 900px) {\n  .card {\n    width: calc(100% - 2rem);\n    margin: 0px;\n  }\n}',
+    output: '@media (min-width:600px) and (max-width:900px){.card{width:calc(100% - 2rem);margin:0px;}}',
+  },
+  {
+    title: 'A selector list and comma values — 89 → 78 chars',
+    input: '.nav .item, .nav > a { color: rgba(255, 255, 255, 0.9); font-family: Arial, sans-serif; }',
+    output: '.nav .item,.nav > a{color:rgba(255,255,255,0.9);font-family:Arial,sans-serif;}',
+  },
+] as const;
+
+const brokenOutput = '.broken{color:red;margin:0';
+const stringCaseOutput = '.note::after{content:"a;b{c}:d,e";}';
+const descendantPseudoOutput = '.card:hover{color:red;}';
+const commentInStringOutput = '.a{content:"";}';
+
+// The replacement chain exactly as written in dev-suite.ts lines 707-711,
+// one step per line. Kept as strings so the braces and backslashes render
+// literally.
+const chainSteps = [
+  ".replace(/\\/\\*[\\s\\S]*?\\*\\//g, '')",
+  ".replace(/\\s+/g, ' ')",
+  ".replace(/\\s*([{}:;,])\\s*/g, '$1')",
+  '.trim()',
+] as const;
+
+const metaTemplate = '`Minified ${input.length} → ${min.length} chars.`';
+const returnSnippet = "{ meta: `Minified ${input.length} → ${min.length} chars.`, text: min, format: 'code' }";
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="cm-section" aria-labelledby="minify-the-css">
+    <h2 id="minify-the-css" tabindex="-1">Paste the CSS source, then minify it</h2>
+    <ol class="cm-steps">
+      <li>
+        <span>
+          <strong>Paste your CSS into CSS source, then select Minify CSS.</strong> CSS source is the only
+          field: a plain textarea with no keep-comments checkbox, colour toggle or zero-unit option beside
+          it, so there is nothing to set before the run.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Read the one-line result under a meta line such as “Minified 83 → 51 chars.”</strong>{' '}
+          The first number is the CSS source length and the second is the minified length for that run, as
+          in the first worked example below. The result is code text with a Copy output button and no file
+          download attached.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Copy the output and check it before you use it.</strong> Every comment is removed, and
+          the whitespace steps run inside quoted strings and <code>url(...)</code> values too, where they
+          can change what the text says (see Limits below) — so scan the copied CSS, especially around{' '}
+          <code>content</code> values, URLs and selectors with a space before a colon.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="cm-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>
+      Each pair below is the exact input and output for one run of CSS Stylesheet Minifier, with the
+      character counts that run reports. These examples are plain ASCII, so the probe’s byte counts are
+      the same numbers: 83 → 51, 113 → 90 and 89 → 78.
+    </p>
+    <div class="cm-examples">
+      {workedExamples.map((example) => (
+        <figure class="cm-example">
+          <figcaption>{example.title}</figcaption>
+          <span class="cm-label">Input</span>
+          <pre class="cm-snippet">{example.input}</pre>
+          <span class="cm-label">Minified CSS</span>
+          <pre class="cm-snippet">{example.output}</pre>
+        </figure>
+      ))}
+    </div>
+    <p>
+      Notice what minifying does not do in the first pair: <code>#ffffff</code> is not shortened and the
+      last semicolon before the closing brace is kept, because neither rewrite exists in the chain. In
+      the second pair the spaces around the minus in <code>calc(100% - 2rem)</code> survive as single
+      spaces, and <code>0px</code> is left exactly as typed.
+    </p>
+  </section>
+
+  <section class="cm-section" aria-labelledby="how-the-minification-works">
+    <h2 id="how-the-minification-works" tabindex="-1">How the minification works</h2>
+    <p>
+      Every run applies the same three replacements to the CSS source, with no options to change. There
+      is no CSS parser behind it: the steps look for comment markers and for space around{' '}
+      <code>{'{'}</code>, <code>{'}'}</code>, colon, semicolon and comma wherever those characters occur.
+    </p>
+    <dl class="cm-rows">
+      <div>
+        <dt>All comments are removed first, including /*! ones</dt>
+        <dd>
+          The first step deletes every <code>/* ... */</code> block, from the shortest opening marker to
+          the next closing marker. That includes license-style comments written as{' '}
+          <code>{'/*! licence notice */'}</code> — there is no exception for them. Because comments go
+          first, braces or semicolons written inside a genuine comment vanish with it instead of being
+          treated as code, as in <code>/* layout: {'{'}fixed{'}'}; */</code> followed by a rule.
+        </dd>
+      </div>
+      <div>
+        <dt>Whitespace runs collapse, then spaces beside five punctuation marks go</dt>
+        <dd>
+          Tabs, newlines and runs of spaces first collapse to a single space. Spaces on either side of{' '}
+          <code>{'{'}</code>, <code>{'}'}</code>, <code>:</code>, <code>;</code> and <code>,</code> are then
+          removed entirely, which joins the stylesheet onto one line — selector lists,{' '}
+          <code>rgba(255, 255, 255, 0.9)</code> and <code>font-family: Arial, sans-serif</code> all lose
+          the space after their commas. The result is trimmed, so it starts at the first character of the
+          minified CSS and ends at the last one.
+        </dd>
+      </div>
+      <div>
+        <dt>Some single spaces survive, because only five characters are stripped</dt>
+        <dd>
+          A space that is not beside <code>{'{'}</code>, <code>{'}'}</code>, <code>:</code>,{' '}
+          <code>;</code> or <code>,</code> is only collapsed to one space, never deleted. That keeps the
+          descendant space in <code>.nav .item</code>, the combinator spaces in{' '}
+          <code>ul &gt; li + li ~ span</code>, the words and spaces in{' '}
+          <code>@media (min-width:600px) and (max-width:900px)</code>, the space before{' '}
+          <code>!important</code>, and the spaces around <code>+</code> and <code>-</code> in{' '}
+          <code>calc(100% - 2rem + 5px)</code> and <code>clamp(1rem,2vw,3rem)</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>Values are passed through, never rewritten</dt>
+        <dd>
+          Hex colours are not shortened (<code>#ffffff</code> stays <code>#ffffff</code>), units are not
+          dropped from zeros (<code>0px</code> stays <code>0px</code>), leading zeros are kept and
+          trailing zeros are kept (<code>0.50</code> stays <code>0.50</code>), and the final semicolon
+          before a closing brace is kept as typed. Declaration order, property names, selector text and
+          the case of the text otherwise pass through unchanged, and no rules are merged, reordered or
+          deleted.
+        </dd>
+      </div>
+      <div>
+        <dt>Custom properties and var()</dt>
+        <dd>
+          A custom property such as <code>--brand: #ffffff</code> comes out as{' '}
+          <code>--brand:#ffffff</code>: only the space after its colon is removed. A{' '}
+          <code>var(--brand)</code> reference passes through as ordinary text. Nothing is resolved,
+          renamed or shortened, so <code>--gap: 0px</code> stays <code>0px</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>An unterminated comment is left in place</dt>
+        <dd>
+          The comment step needs a closing <code>*/</code> to match, so text that opens a comment and
+          never closes it is not removed. It is only whitespace-minified like the rest of the input —
+          see <code>/* never ends .a{'{'}color:red;{'}'}</code> in the probe cases — and the output still
+          contains the unterminated comment.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="cm-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits and errors</h2>
+    <dl class="cm-rows">
+      <div>
+        <dt>Invalid CSS is minified anyway — nothing is refused</dt>
+        <dd>
+          There is no validation, so broken input produces best-effort output under a “Minified N → M
+          chars.” meta line instead of an error. A missing closing brace stays missing:
+          <pre class="cm-limit-snippet">{brokenOutput}</pre>
+          Plain text is minified like code too — <code>this is : not ; css</code> becomes{' '}
+          <code>this is:not;css</code>. Check the output before using it; a clean-looking run does not
+          mean the CSS was valid.
+        </dd>
+      </div>
+      <div>
+        <dt>Quoted strings are minified as if they were code</dt>
+        <dd>
+          The replacements cannot see quotes, so spaces inside a <code>content</code> value collapse and
+          the spaces around a semicolon, brace, colon or comma inside it are removed. Minifying{' '}
+          <code>{'.note::after { content: "a ; b { c } : d , e"; }'}</code> produces exactly:
+          <pre class="cm-limit-snippet">{stringCaseOutput}</pre>
+          The same blindness applies to <code>url(...)</code> values:
+          <code>url("a ; b.png")</code> comes out as <code>url("a;b.png")</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>A space before a selector colon is removed</dt>
+        <dd>
+          Because colon spacing is stripped everywhere, <code>.card :hover</code> — which targets any
+          hovered element inside the card — becomes a rule for the card itself. Minifying{' '}
+          <code>{'.card :hover { color: red; }'}</code> produces exactly:
+          <pre class="cm-limit-snippet">{descendantPseudoOutput}</pre>
+          Write such selectors so the space survives, or restore it in the copied output.
+        </dd>
+      </div>
+      <div>
+        <dt>Comment markers inside a string are stripped, and glued tokens merge</dt>
+        <dd>
+          Comment removal also runs inside quotes, so a <code>content</code> value that literally contains{' '}
+          <code>{'/* not a comment */'}</code> loses that text. Minifying{' '}
+          <code>{'.a { content: "/* not a comment */"; }'}</code> produces exactly:
+          <pre class="cm-limit-snippet">{commentInStringOutput}</pre>
+          A comment glued between two tokens merges them in the same way: <code>1px/**/2px</code> comes
+          out as the single token <code>1px2px</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>One fixed treatment, and empty input gives empty output</dt>
+        <dd>
+          There is no keep-license-comments setting, colour shortening, zero-unit option or
+          trailing-semicolon option to adjust: the treatment is the fixed three-step chain described
+          above. An empty CSS source minifies to empty code text, still reporting “Minified 0 → 0
+          chars.”, and whitespace-only input likewise collapses to empty code text with its own counts in
+          the meta line.
+        </dd>
+      </div>
+    </dl>
+    <details class="cm-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="cm-rows">
+          <div>
+            <dt>Where the minification lives</dt>
+            <dd>
+              The registry entry for CSS Stylesheet Minifier (src/tools/suite/registry.ts, lines
+              2927–2938, slug <code>css-minifier</code>) defines a single textarea field with id{' '}
+              <code>input</code> (7 rows), labelled CSS source. The processor branch in
+              src/tools/suite/dev-suite.ts (lines 705–712) reads that field and returns code text:{' '}
+              <code>{returnSnippet}</code>. No CSS minifier package is imported; package.json lists none.
+            </dd>
+          </div>
+          <div>
+            <dt>The replacement chain, step by step</dt>
+            <dd>
+              Applied in order to the whole CSS source:
+              <pre class="cm-limit-snippet">{chainSteps.join('\n')}</pre>
+              The meta line is built as <code>{metaTemplate}</code>, so its counts are the JavaScript
+              string lengths of the input and of the minified text, labelled “chars.” The result is
+              trimmed, which is why the output never starts or ends with a space or newline.
+            </dd>
+          </div>
+          <div>
+            <dt>Empty input and missing values</dt>
+            <dd>
+              The processor reads the field as <code>String(values.input || '')</code> (dev-suite.ts line
+              96), so a missing or empty value minifies exactly like an empty CSS source: the chain
+              produces an empty string, returned as code text with the meta line{' '}
+              <code>Minified 0 → 0 chars.</code> and no error. Whitespace-only input also collapses to
+              empty code text under the final trim.
+            </dd>
+          </div>
+          <div>
+            <dt>What this minifier does not do</dt>
+            <dd>
+              It does not parse selectors, property names or values, so it cannot validate them, shorten
+              colours, strip units from zeros, drop leading or trailing zeros, remove the last semicolon
+              in a block, merge duplicate selectors or rules, delete unused CSS, resolve custom
+              properties, or add missing semicolons and braces. It also does not understand the inside of
+              quoted strings or <code>url(...)</code> values, which is why the string, URL and
+              descendant-colon cases under Limits come out changed. Treat the output as a text-level
+              pass over the input and proofread it before use.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .cm-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .cm-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .cm-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .cm-section p { margin: 0; max-inline-size: 74ch; }
+  .cm-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .cm-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: cm-step;
+  }
+  .cm-steps li {
+    counter-increment: cm-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .cm-steps li::before {
+    content: counter(cm-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .cm-steps span { min-inline-size: 0; }
+
+  .cm-examples { display: grid; gap: 20px; min-inline-size: 0; }
+  .cm-example { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
+  .cm-example figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cm-label {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted, #5b6b7a);
+  }
+  .cm-snippet, .cm-limit-snippet {
+    margin: 0;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+  .cm-rows .cm-limit-snippet { margin-block-start: 8px; }
+
+  .cm-rows { display: grid; margin: 0; }
+  .cm-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .cm-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .cm-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cm-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .cm-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .cm-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .cm-technical summary::-webkit-details-marker { display: none; }
+  .cm-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .cm-technical[open] :global(svg) { transform: rotate(90deg); }
+  .cm-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .cm-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .cm-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cm-section * { transition: none; }
+  }
+</style>
