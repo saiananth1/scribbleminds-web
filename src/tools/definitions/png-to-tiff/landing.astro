@@ -1,0 +1,421 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+
+const sections = [
+  { id: 'convert-steps', label: 'Convert PNG to TIFF' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'zip-alpha-one-page', label: 'ZIP, alpha and one page' },
+  { id: 'png-variants', label: 'Palette, gray and interlaced PNGs' },
+  { id: 'if-it-fails', label: 'If conversion stops' },
+] as const;
+
+const resizeHref = localizedPath('/image-tools/resize-image/', locale);
+
+// Worked-example numbers verified with .scratch/png-to-tiff-probe/probe.mjs and probe2.mjs, which mirror
+// src/tools/image/image-codecs.ts (PNG signature + chunk walk to the first IDAT with acTL -> 'sequence';
+// readImages with the PNG format pinned: ping + dimension check, read, autoOrient, ICC-to-sRGB or set
+// sRGB, strip, depth 8; resizeConversion fit-inside Lanczos; TIFF encode sets CompressionMethod.Zip only;
+// verifyOutput re-identifies the bytes and requires a TIFF whose Photometric tag is 2) using the repo
+// Magick WASM x86 build. Fixtures are test assets under tests/fixtures/examples/png-to-tiff/ (bands.png,
+// palette.png and gray.png are identical bytes to the png-to-avif fixtures, copied as starting bytes;
+// opaque-rgb.png was built with sharp by probe2.mjs) and are never served here. Equivalence limit: the
+// Node probe does not by itself prove the in-browser worker writes byte-identical output, so the spec
+// asserts Chromium-only byte lengths and, for every project, TIFF header/tags, format, dimensions and
+// exact pixels against the sharp-decoded PNG. Palette and grayscale fixtures decode in the probe but
+// their TIFF writes fail that re-check (Photometric 3 and 1, not 2), throwing 'encode' — the live spec
+// asserts that refusal rather than a download.
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="ptt-section" aria-labelledby="convert-steps">
+    <h2 id="convert-steps" tabindex="-1">Convert a PNG to TIFF</h2>
+    <ol class="ptt-steps">
+      <li>
+        <h3>Choose PNG</h3>
+        <p>Under <strong>Source image</strong>, select <strong>Choose PNG</strong> or drag one <code>.png</code> file into the area above. One still PNG is converted per run.</p>
+      </li>
+      <li>
+        <h3>Leave the size blank, or set one side</h3>
+        <p><strong>Width (px)</strong> and <strong>Height (px)</strong> blank keep the displayed size. One side set scales the other proportionally; both set fit the picture inside them without changing its shape. There is no quality slider for TIFF.</p>
+      </li>
+      <li>
+        <h3>Convert PNG to TIFF, then download</h3>
+        <p>Select <strong>Convert PNG to TIFF</strong>, then use <strong>Download image</strong> for the <code>.tiff</code> file. The name keeps the source base name with the extension changed — <code>photo.png</code> downloads as <code>photo.tiff</code>.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="ptt-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: four alpha bands, kept exactly</h2>
+    <p class="ptt-lede">
+      The check picture is 64 × 32 px (205 B as an 8-bit RGBA PNG, IHDR colour type 6) in four 16 px bands:
+      opaque red, a fully transparent band whose stored colour is <code>10, 20, 30</code> at alpha 0, a
+      half-transparent green band at alpha 128, and opaque amber. With both size fields blank, the probe
+      download is also 64 × 32 px (474 B) and every pixel matches the decoded PNG — all 8,192 channel
+      samples, including the colour stored under alpha 0:
+    </p>
+    <div class="ptt-table-wrap" role="region" aria-label="Worked example PNG to TIFF pixels" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">Pixel</th><th scope="col">Decoded PNG (RGBA)</th><th scope="col">Downloaded TIFF (RGBA sample)</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Opaque band, (8, 16)</th><td>220, 36, 34, 255</td><td>220, 36, 34, 255</td></tr>
+          <tr><th scope="row">Transparent band, (24, 16)</th><td>10, 20, 30, 0</td><td>10, 20, 30, 0</td></tr>
+          <tr><th scope="row">Half-transparent band, (40, 16)</th><td>36, 180, 90, 128</td><td>36, 180, 90, 128</td></tr>
+          <tr><th scope="row">Opaque band, (56, 16)</th><td>240, 200, 40, 255</td><td>240, 200, 40, 255</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Its directory tags read: Compression 8 (ZIP/Deflate), Predictor 2, BitsPerSample 8, 8, 8, 8,
+      SamplesPerPixel 4, Photometric 2 (RGB), ExtraSamples 2 (unassociated alpha), one page, and a single
+      92-byte strip. The 474 B file is larger than the 205 B source — at this tiny size the directory
+      outweighs the compressed pixels, so no byte-size ratio from the PNG is promised.
+    </p>
+    <p>
+      Setting Width to 32 instead fits the picture to 32 × 16 px (470 B in the probe, 88-byte strip). The
+      opaque and half-transparent band centres at (4, 8), (20, 8) and (28, 8) keep their values above, but
+      the transparent centre at (12, 8) reads 0, 0, 0, 0 after the Lanczos resize: alpha stays 0, while the
+      colour hidden under it does not survive the resize. Check transparent areas over a contrasting
+      background before relying on them.
+    </p>
+  </section>
+
+  <section class="ptt-section" aria-labelledby="zip-alpha-one-page">
+    <h2 id="zip-alpha-one-page" tabindex="-1">ZIP compression on a single page; alpha as an extra sample</h2>
+    <dl class="ptt-rows">
+      <div>
+        <dt>ZIP is the only compression choice</dt>
+        <dd>
+          For TIFF the encoder sets ZIP (Deflate) compression and nothing else — there is no quality setting
+          to tune, and no LZW, PackBits or JPEG-in-TIFF option offered here. The write also carries
+          Predictor 2, horizontal differencing applied before the ZIP coding: each sample is replaced by
+          its difference from the previous sample of the same component, which a reader adds back up, so
+          nothing is lost in that step. ZIP compression of the decoded pixels is lossless, so this write
+          adds no lossy step after decoding. It cannot restore detail the PNG never held, or colour range
+          removed earlier in decoding (below).
+        </dd>
+      </div>
+      <div>
+        <dt>Alpha becomes a fourth sample, tagged unassociated</dt>
+        <dd>
+          The worked example comes out with four samples per pixel, BitsPerSample 8, 8, 8, 8 and
+          ExtraSamples 2 — unassociated (straight) alpha, the same kind PNG stores, with the colour
+          components carried unpremultiplied. Alpha levels 255, 0 and 128 came through unchanged at full
+          size in the probe, and no background is painted behind the picture. The resize caveat above
+          still applies: resizing can change colour stored under fully transparent pixels.
+        </dd>
+      </div>
+      <div>
+        <dt>Opaque truecolour PNG: three samples, no alpha tag</dt>
+        <dd>
+          A second check picture — 64 × 32 px, 184 B, 8-bit truecolour (IHDR colour type 2) with no alpha —
+          produced a 446 B TIFF with SamplesPerPixel 3, BitsPerSample 8, 8, 8, no ExtraSamples tag, the
+          same Compression 8 and Predictor 2, a 78-byte strip, and pixels exact against the decoded PNG.
+          Nothing is made transparent and nothing is painted behind it.
+        </dd>
+      </div>
+      <div>
+        <dt>One page from one still PNG</dt>
+        <dd>
+          TIFF files can contain several pages, but this tool writes a single page from the one still PNG
+          it decoded. Choose TIFF here when a printer, archive or downstream program asks for a TIFF;
+          converting does not make the picture sharper than the PNG it came from, and no output byte size
+          is promised from the source size.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="ptt-section" aria-labelledby="png-variants">
+    <h2 id="png-variants" tabindex="-1">Reading the PNG: signature walk, palette and gray refusals, interlace</h2>
+    <p>
+      Acceptance is two-stage. The file check first requires the 8-byte PNG signature, then walks the
+      chunk list until the first <code>IDAT</code> image-data chunk; an <code>acTL</code> animation chunk
+      found before any <code>IDAT</code> stops the run as an animated PNG (see below), rather than keeping
+      one frame. The decoder is then pinned to the PNG format and must read the header and pixels.
+    </p>
+    <dl class="ptt-rows">
+      <div>
+        <dt>Palette and grayscale PNGs decode, then are refused at the TIFF re-check</dt>
+        <dd>
+          Two check pictures decode to ordinary pixels in the probe but produce <em>no download</em> here.
+          A 131 B indexed-colour PNG (bit depth 4, colour type 3, <code>PLTE</code> palette) is written by
+          the encoder as a palette TIFF — Photometric 3, one sample per pixel, BitsPerSample 2, a colour
+          map, Compression 8, 25-byte strip, 412 B captured in the probe. A 127 B grayscale PNG
+          (colour type 0, levels 40, 110, 180, 230) takes the set-to-sRGB decode branch, yet is still
+          written as a gray TIFF — Photometric 1, one sample, BitsPerSample 8, Predictor 2, 36-byte strip,
+          398 B captured. The encoded bytes are then re-checked with the same identifier used for uploads,
+          which only recognises a TIFF whose Photometric tag is 2 (RGB). Both writes fail that check and
+          stop with the encode message below. Re-export either kind as a truecolour RGB or RGBA PNG first;
+          the two truecolour kinds above are the ones this conversion accepts.
+        </dd>
+      </div>
+      <div>
+        <dt>Interlaced PNGs decode to the same pixels</dt>
+        <dd>
+          An interlaced (Adam7) copy of the worked-example PNG (230 B in the probe) decoded to the same
+          pixels and produced the same 474 B RGBA TIFF, tags included. Interlace changes how the PNG rows
+          are stored, not the picture the decoder hands on.
+        </dd>
+      </div>
+      <div>
+        <dt>Orientation is applied before the write; metadata is stripped</dt>
+        <dd>
+          The picture held after decoding is the one written out: a recorded orientation is applied to
+          the pixels before sizing and encoding — a probe PNG carrying an <code>eXIf</code> chunk with
+          orientation 6 came out 32 × 64 px (470 B, 87-byte strip) instead of 64 × 32 px. Pixels are
+          normalized to 8-bit sRGB: an embedded ICC profile is converted to the sRGB profile, and a file
+          recorded in another colour space is set to sRGB, so wider colour ranges can look different from
+          the PNG. Embedded metadata such as location and camera details is stripped before the write, and
+          the depth is set to 8 bits per sample — which is why every successful TIFF tag above reads 8.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="ptt-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
+    <p class="ptt-lede">
+      A refused run produces no download. The limits and the exact refusal wording are listed below.
+    </p>
+    <details class="ptt-technical">
+      <summary>Technical details, limits and failure messages <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="ptt-rows ptt-rows-failures">
+          <div>
+            <dt>File and dimension limits</dt>
+            <dd>
+              One still PNG file up to 16 MB, up to 4,096 px on either side and 12.5 megapixels in total. The
+              caps are checked when the PNG header is read, before any Width or Height resizing, so typing a
+              smaller size here cannot rescue an input that is already over them — shrink a copy first with{' '}
+              <a href={resizeHref}>Resize Image</a>. (In the probe, a 4,097 px-wide PNG was reported by the
+              header ping and stopped by this dimension check.) Width and Height accept whole numbers from
+              1 to 4,096 px and fit the picture inside the box, without changing its shape.
+            </dd>
+          </div>
+          <div>
+            <dt>Output name and check</dt>
+            <dd>
+              The TIFF takes your file name with its extension replaced by <code>.tiff</code> —{' '}
+              <code>photo.png</code> becomes <code>photo.tiff</code>. Path separators and control characters
+              in the name are replaced with underscores, and a name left empty once its extension is removed
+              falls back to <code>image</code>. The encoded bytes are re-checked as an RGB TIFF before the
+              download is offered; a failed check stops the run with the encode message below — palette and
+              grayscale PNGs stop exactly there.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
+            <dd>
+              The bytes are not identified as a PNG — no PNG signature, or the chunk walk reaches the end of
+              the file before any <code>IDAT</code> chunk. That covers plain text and a JPG or WebP renamed
+              to <code>.png</code>. PNG data damaged enough to stop the decoder at its read step (a probe
+              copy with corrupted IDAT data) is reported with this same message. Re-export a genuine still
+              PNG and check that it opens outside this tool.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Choose a still PNG, AVIF or HEIC image. Image sequences in these formats are unsupported.&rdquo;</dt>
+            <dd>
+              The PNG signature is followed by an <code>acTL</code> animation chunk before the image data, so
+              the file is an animated PNG rather than a still. Export the frame you want as a still PNG first,
+              then convert that frame; this tool does not silently keep only the first frame.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
+            <dd>
+              The PNG is over 4,096 px on a side or over 12.5 megapixels in total. Make a smaller copy and
+              convert that copy; the size fields here are applied after this check.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
+            <dd>
+              A Width or Height value was not a whole number from 1 to 4,096 px. Clear the field to keep the
+              original side, or type a valid value and convert again.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
+            <dd>
+              The TIFF encode failed on this device, or the encoded bytes did not re-check as an RGB TIFF.
+              Palette and grayscale PNGs land here (see above) — re-export those as truecolour RGB or RGBA
+              PNGs. For a truecolour PNG that still stops here, reducing Width or Height is the practical
+              next step.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
+            <dd>
+              The conversion ran out of time on this device. A smaller image is the reliable fix; retrying the
+              same large file usually reaches the same stop.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
+            <dd>
+              The decoding worker itself failed to start on this device. Reload the page and convert again; a
+              PNG that stops here never reached the file checks above.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .ptt-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .ptt-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ptt-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ptt-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .ptt-section p { margin: 0; max-inline-size: 74ch; overflow-wrap: break-word; }
+  .ptt-section a {
+    color: var(--primary-pressed, #1c44dc);
+    text-underline-offset: 3px;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+  }
+  .ptt-section a:hover, .ptt-section a:focus-visible { text-decoration-thickness: 2px; }
+  .ptt-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .ptt-lede { max-inline-size: 72ch; }
+
+  /* --- steps --- */
+  .ptt-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: ptt-step;
+  }
+  .ptt-steps li {
+    counter-increment: ptt-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .ptt-steps li::before {
+    content: counter(ptt-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-variant-numeric: tabular-nums;
+  }
+  .ptt-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .ptt-rows { display: grid; margin: 0; }
+  .ptt-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ptt-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ptt-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ptt-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .ptt-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
+
+  /* --- technical details --- */
+  .ptt-technical { border-block: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .ptt-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+  .ptt-technical summary::-webkit-details-marker { display: none; }
+  .ptt-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .ptt-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .ptt-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .ptt-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  /* --- worked example table --- */
+  .ptt-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    max-inline-size: 100%;
+  }
+  .ptt-section table {
+    inline-size: 100%;
+    min-inline-size: 34rem;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .ptt-section th, .ptt-section td {
+    padding: 10px 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+  }
+  .ptt-section thead th {
+    background: var(--canvas-soft, #f7f7f7);
+    font-weight: 700;
+    color: var(--ink, #333);
+  }
+  .ptt-section tbody th { inline-size: 34%; font-weight: 550; color: var(--deep-blue, #051c2c); }
+  .ptt-section td { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .ptt-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .ptt-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ptt-section * { transition: none; }
+  }
+</style>

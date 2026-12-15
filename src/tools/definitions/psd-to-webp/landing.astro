@@ -1,0 +1,294 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const psdPngHref = localizedPath('/image-tools/psd-to-png/', locale);
+const resizeHref = localizedPath('/image-tools/resize-image/', locale);
+const sections = [
+  { id: 'convert-steps', label: 'Convert the saved composite' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'quality-alpha', label: 'WebP quality, alpha and layers' },
+  { id: 'limits-and-failures', label: 'Limits and failures' },
+];
+
+// Worked-example numbers verified with .scratch/psd-to-webp-probe/probe.mjs, which mirrors
+// src/tools/image/image-codecs.ts (readImages frameCount 1, sRGB normalise, strip, depth 8;
+// WebP prepareOutput: quality = typed value ?? 100, lossless define only when quality is undefined,
+// method 3) using the repo Magick WASM x86 build against the existing 908-byte layers.psd fixture
+// (8BPS v1, 4 channels, 48 x 24 px, depth 8, RGB). The frameCount-1 read returns the saved composite
+// (left half opaque red, right half transparent); an unbounded read shows layer L1 holding the
+// opposite halves, and that layer is not what this tool exports. Test assets only, never served here.
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="pw-section" aria-labelledby="convert-steps">
+    <h2 id="convert-steps" tabindex="-1">Convert a PSD&rsquo;s saved composite to WebP</h2>
+    <ol class="pw-steps">
+      <li>
+        <h3>Choose PSD</h3>
+        <p>Under <strong>Source image</strong>, select <strong>Choose PSD</strong> or drag one <code>.psd</code> file into the area above. The export reads the composite flattened into the file, not its editable layers — see the layer rule below.</p>
+      </li>
+      <li>
+        <h3>Leave the size blank, or set one side</h3>
+        <p><strong>Width (px)</strong> and <strong>Height (px)</strong> blank keep the composite&rsquo;s displayed size. One side set scales the other proportionally; both set fit the picture inside them without changing its shape.</p>
+      </li>
+      <li>
+        <h3>Leave WebP quality blank for lossless, or type 1–100</h3>
+        <p>Clearing <strong>WebP quality</strong> gives the lossless encode described below. Typing any value from 1 to 100 switches that encode to lossy WebP at that quality — including 100.</p>
+      </li>
+      <li>
+        <h3>Convert PSD to WebP, then download</h3>
+        <p>Select <strong>Convert PSD to WebP</strong>, then use <strong>Download image</strong> for the <code>.webp</code> file. The name keeps the source base name — <code>design.psd</code> downloads as <code>design.webp</code>.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="pw-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: a two-half composite, transparency included</h2>
+    <p>
+      The measured test file is the repo&rsquo;s 48 × 24 px, 908-byte PSD, whose saved composite is opaque red
+      <code>220, 35, 35, 255</code> on the left half and fully transparent <code>0, 0, 0, 0</code> on the right.
+      The same file carries one editable layer, L1, holding the opposite halves — red on the right, transparent
+      on the left. With size and quality blank, the download is a 48-byte WebP (RIFF/WEBP with a <code>VP8L</code>
+      lossless chunk) at 48 × 24 px, and every decoded pixel matches the decoded composite exactly — maximum
+      difference 0 across all four channels.
+    </p>
+    <dl class="pw-rows">
+      <div>
+        <dt>Composite, not layer L1</dt>
+        <dd>Pixel <code>(8, 12)</code> is opaque red <code>220, 35, 35, 255</code> and <code>(40, 12)</code> is transparent <code>0, 0, 0, 0</code> in both the decoded composite and the lossless WebP. L1 alone would put the red at <code>(40, 12)</code> instead; the export follows the composite, so hiding or deleting a layer in Photoshop changes the result only once the file is saved again with that composite.</dd>
+      </div>
+      <div>
+        <dt>Width set to 24, quality still blank</dt>
+        <dd>The same file downloads at 24 × 12 px (64 bytes in the measured probe). The red centre keeps <code>220, 35, 35, 255</code> and the transparent centre keeps alpha 0.</dd>
+      </div>
+      <div>
+        <dt>Quality set to 75 instead</dt>
+        <dd>A lossy WebP (144 bytes, <code>VP8X</code> chunk) at the same 48 × 24 px. Alpha values were unchanged in this run, the red interior moved by at most 3 units in one channel, and the sharp red-to-transparent edge shifted by up to 33 units in one channel.</dd>
+      </div>
+    </dl>
+    <p>
+      Byte counts are for this flat two-half picture in the measured probe, not a promise for photographs: a
+      different composite lands at a different size. Lossless here means lossless against the pixels after PSD
+      decoding and the colour mapping below — the composite is still a single flattened still, and no editable
+      layer, mask or effect comes back out of the WebP.
+    </p>
+  </section>
+
+  <section class="pw-section" aria-labelledby="quality-alpha">
+    <h2 id="quality-alpha" tabindex="-1">Blank quality is lossless; a typed quality is lossy, with alpha kept either way</h2>
+    <p>
+      The encode is chosen by whether the quality field has a value, not by which number you type. Blank sets
+      quality 100 with the WebP lossless setting on and method 3. Entering 1–100 sets that quality with
+      lossless off and method 3 — so a typed 100 is still the lossy encoder, just at its highest setting
+      (in the probe it produced a 142-byte <code>VP8X</code> file, not a lossless one).
+    </p>
+    <p>
+      Transparency is not removed for WebP. In the measured file the transparent half stays at alpha 0 in the
+      lossless example and in the quality-75 run, and nothing is filled white or black behind the picture —
+      the difference from <code>PSD to JPG</code>, where JPG has no alpha channel. When the destination accepts
+      only PNG, the sibling <a href={psdPngHref}>PSD to PNG</a> export starts from the same saved composite.
+    </p>
+    <p>
+      Colour is normalised while the PSD is decoded: an ICC profile is mapped to 8-bit sRGB (otherwise the
+      sRGB space is set), depth becomes 8 bits, and embedded metadata is stripped. This tool accepts only
+      8-bit RGB PSDs in the first place (see Limits), so the mapping is about the colour space, not about
+      rescuing a 16-bit or CMYK save — those files are refused before decoding.
+    </p>
+  </section>
+
+  <section class="pw-section" aria-labelledby="limits-and-failures">
+    <h2 id="limits-and-failures" tabindex="-1">Limits, the PSD variant gate and refusal messages</h2>
+    <p>
+      One 8-bit RGB PSD up to 16 MB, 4,096 px on either side and 12.5 megapixels. A file whose header is not
+      version-1 PSD at 8 bits per channel in RGB colour mode is refused outright.
+    </p>
+    <details class="pw-technical">
+      <summary>Limits, output name and every refusal message <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="pw-rows pw-rows-failures">
+          <div>
+            <dt>Input file and caps</dt>
+            <dd>
+              One <code>.psd</code> up to 16 MB, identified from its bytes: an <code>8BPS</code> header announcing
+              version 1 (PSD, not the version-2 PSB large-document format), depth 8 and RGB colour mode. The
+              measured fixture carries 4 channels, the fourth being its alpha. The composite can be up to
+              4,096 px per side and 12.5 megapixels; those caps are checked before any resizing, so setting a
+              smaller Width cannot rescue an input that is already over them. Width and Height accept whole
+              numbers from 1 to 4,096 px and fit the picture inside the box without changing its shape. WebP
+              quality accepts a whole number from 1 to 100; clear it to return to the blank-field lossless
+              encode. For an exact output size first, use <a href={resizeHref}>Resize Image</a> on a copy.
+            </dd>
+          </div>
+          <div>
+            <dt>Composite and layers</dt>
+            <dd>
+              The read requests a single frame, which for this file is the saved flattened composite; editable
+              layers, layer masks, effects and Smart Objects are not exported as parts. What you see in the
+              saved composite is what lands in the WebP — update layer visibility in Photoshop and re-save the
+              PSD to change the composite this tool reads.
+            </dd>
+          </div>
+          <div>
+            <dt>Output</dt>
+            <dd>
+              A single-frame WebP named after the source (<code>design.psd</code> → <code>design.webp</code>),
+              verified as WebP data before download. Path separators and control characters in the name are
+              replaced with underscores, and a name left empty once its extension is removed falls back to
+              <code>image</code>. With both size fields blank it keeps the composite&rsquo;s width and height;
+              metadata stripped at decode time does not carry into the WebP.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This PSD could not be read. Re-save it as an 8-bit RGB file with Maximize Compatibility enabled, then try again.&rdquo;</dt>
+            <dd>The file is not an 8-bit RGB version-1 PSD the tool can read — commonly a 16-bit, CMYK, grayscale or PSB save, or bytes that are not a PSD at all (a <code>.psd</code> name alone triggers this targeted message). Re-save a copy as 8-bit RGB with Maximize Compatibility enabled, then try again. Renaming the file does not change its header.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
+            <dd>The composite is over 4,096 px on a side or over 12.5 megapixels. Resize or flatten a copy in Photoshop and retry; the size fields here are applied after this check, so they cannot rescue an over-cap input.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
+            <dd>The bytes pass the header check but cannot be decoded — commonly a damaged download or a truncated PSD. Re-export a genuine 8-bit RGB PSD and check the contents, not just the extension.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
+            <dd>A Width, Height or WebP quality value was not a whole number in range (1–4,096 px, or 1–100 for quality). Clear the field to keep the original side — clearing quality returns you to the lossless encode — or type a valid value and convert again.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
+            <dd>The WebP encode failed on this device. Reducing Width or Height is the practical next step; clearing a typed quality also changes the encode from lossy to lossless.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
+            <dd>Conversion ran out of time on this device. A smaller composite — or a resized copy exported from Photoshop at a smaller pixel size — is the reliable fix; retrying the same large file usually reaches the same stop.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
+            <dd>The decoding worker itself failed to start on this device. Reload the page and convert again; a file that stops here never reached the header or dimension checks above.</dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .pw-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .pw-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .pw-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .pw-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .pw-section p { margin: 0; max-inline-size: 74ch; overflow-wrap: break-word; }
+  .pw-section a {
+    color: var(--primary-pressed, #1c44dc);
+    text-underline-offset: 3px;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+  }
+  .pw-section a:hover, .pw-section a:focus-visible { text-decoration-thickness: 2px; }
+  .pw-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- steps --- */
+  .pw-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: pw-step;
+  }
+  .pw-steps li {
+    counter-increment: pw-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .pw-steps li::before {
+    content: counter(pw-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-variant-numeric: tabular-nums;
+  }
+  .pw-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .pw-rows { display: grid; margin: 0; }
+  .pw-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .pw-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .pw-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .pw-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .pw-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
+
+  /* --- technical details --- */
+  .pw-technical { border-block: 1px solid var(--line, #e6e6e6); }
+  .pw-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+  .pw-technical summary::-webkit-details-marker { display: none; }
+  .pw-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .pw-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .pw-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .pw-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .pw-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .pw-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pw-section * { transition: none; }
+  }
+</style>

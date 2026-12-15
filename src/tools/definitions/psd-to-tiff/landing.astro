@@ -1,0 +1,386 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+
+const sections = [
+  { id: 'convert-steps', label: 'Convert PSD to TIFF' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'zip-composite', label: 'ZIP, composite, alpha' },
+  { id: 'reading-psd', label: 'Reading the PSD' },
+  { id: 'if-it-fails', label: 'If conversion stops' },
+] as const;
+
+const psdToPngHref = localizedPath('/image-tools/psd-to-png/', locale);
+
+// Worked-example numbers verified with .scratch/psd-to-tiff-probe/probe.mjs, which mirrors
+// src/tools/image/image-codecs.ts (identify '8BPS' + version 1 + depth 8 + RGB mode 3;
+// readImages frameCount 1, ping + dimension check, autoOrient, ICC-to-sRGB, strip, depth 8;
+// resize fit-inside Lanczos; TIFF encode sets CompressionMethod.Zip only) using the repo
+// Magick WASM x86 build and the real fixture tests/fixtures/examples/psd-to-tiff/layers.psd
+// (908 bytes, byte-identical to tests/fixtures/image-tools/layers.psd; copied there as a test
+// asset and never served here). Decoding that fixture without a frame limit gives two frames:
+// frame 0, the saved composite (opaque red left half, transparent right half), and frame 1,
+// layer "L1" alone (the opposite halves). The tool path reads frameCount 1, i.e. the
+// composite only. Equivalence limit: the Node probe does not by itself prove the in-browser
+// worker writes byte-identical output, so the spec asserts Chromium-only byte lengths and,
+// for every project, TIFF header/tags, format, dimensions and exact pixels. Header variants
+// probed against identify(): depth 16, CMYK and grayscale colour modes and PSB version 2
+// all fail the gate (the psdVariant message); truncated pixels after an intact header fail
+// in the decoder (UnableToDecompressImage) and the worker reports the generic
+// could-not-be-read message for those; a header width of
+// 4097 stops at ping (WidthOrHeightExceedsLimit) and is reported as the dimensions message.
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="ptt-section" aria-labelledby="convert-steps">
+    <h2 id="convert-steps" tabindex="-1">Convert a PSD to TIFF</h2>
+    <ol class="ptt-steps">
+      <li>
+        <h3>Choose PSD</h3>
+        <p>Under <strong>Source image</strong>, select <strong>Choose PSD</strong> or drag one <code>.psd</code> file into the area above. One PSD is converted per run, from the composite saved in the file.</p>
+      </li>
+      <li>
+        <h3>Leave the size blank, or set one side</h3>
+        <p><strong>Width (px)</strong> and <strong>Height (px)</strong> blank keep the composite’s displayed size. One side set scales the other proportionally; both set fit the picture inside them without changing its shape. There is no quality slider for TIFF.</p>
+      </li>
+      <li>
+        <h3>Convert PSD to TIFF, then download</h3>
+        <p>Select <strong>Convert PSD to TIFF</strong>, then use <strong>Download image</strong> for the <code>.tiff</code> file. The name keeps the source base name with the extension changed — <code>photo.psd</code> downloads as <code>photo.tiff</code>.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="ptt-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: the saved composite, not layer L1</h2>
+    <p class="ptt-lede">
+      The check file is 48 × 24 px (908 B, <code>8BPS</code> version 1, four 8-bit channels, RGB colour mode).
+      Read without a frame limit it holds two images: the saved composite — opaque red on the left half,
+      transparent on the right — and one editable layer, L1, which alone is transparent on the left and red
+      on the right. The conversion reads one image, the composite, so red appears on the left. With both
+      size fields blank, the downloaded TIFF is also 48 × 24 px (346 B in the processor-equivalent probe),
+      one page, and the sampled pixels match exactly:
+    </p>
+    <div class="ptt-table-wrap" role="region" aria-label="Worked example PSD to TIFF pixels" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">Pixel</th><th scope="col">Saved composite (RGBA)</th><th scope="col">Downloaded TIFF (RGBA)</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Left half, (8, 12)</th><td>220, 35, 35, 255</td><td>220, 35, 35, 255</td></tr>
+          <tr><th scope="row">Last red column, (23, 12)</th><td>220, 35, 35, 255</td><td>220, 35, 35, 255</td></tr>
+          <tr><th scope="row">First transparent column, (24, 12)</th><td>0, 0, 0, 0</td><td>0, 0, 0, 0</td></tr>
+          <tr><th scope="row">Right half, (40, 12)</th><td>0, 0, 0, 0</td><td>0, 0, 0, 0</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      The hard edge sits between columns 23 and 24 at full size. Setting Width to 24 fits the same picture
+      to 24 × 12 px (334 B in the probe); the interior pixels keep their values — (4, 6) is still
+      220, 35, 35, 255 and (23, 6) is still 0, 0, 0, 0 — while the resized edge blends: (11, 6) came out
+      at alpha 241 and (12, 6) at alpha 14. Byte counts here are measured probe output for this picture,
+      not a promised TIFF size for every PSD: flat areas compress well, a detailed composite will not
+      shrink by a fixed ratio.
+    </p>
+    <p>
+      That TIFF’s directory tags read: Compression 8 (ZIP/Deflate), Predictor 2, BitsPerSample 8, 8, 8, 8,
+      SamplesPerPixel 4, Photometric 2 (RGB), and ExtraSamples 2 (unassociated alpha), because the
+      composite carries a fourth, alpha channel. Its single compressed strip is 56 bytes of the 346-byte
+      file (43 bytes at Width 24).
+    </p>
+  </section>
+
+  <section class="ptt-section" aria-labelledby="zip-composite">
+    <h2 id="zip-composite" tabindex="-1">ZIP compression of the composite; alpha kept as a fourth sample</h2>
+    <dl class="ptt-rows">
+      <div>
+        <dt>ZIP is the only compression choice</dt>
+        <dd>
+          For TIFF the encoder sets ZIP (Deflate) compression and nothing else — there is no quality setting
+          to tune, and no LZW, PackBits or JPEG-in-TIFF option offered here. Predictor 2 sits beside the
+          compression tag: neighbouring pixel differences are stored instead of raw values, which is what
+          makes the strip small. ZIP compression of the decoded pixels is lossless, so this write adds no
+          lossy step after decoding. It cannot restore detail the saved composite never held.
+        </dd>
+      </div>
+      <div>
+        <dt>One page, from the composite only</dt>
+        <dd>
+          TIFF files can contain several pages, and Photoshop-saved TIFF files can carry editable layers as
+          an extension other readers ignore. This tool writes a single page from the one composite image it
+          decoded (frame 0 in the probe). Editable layers, layer effects, masks and Smart Objects are not
+          written as separate pages or kept editable in the TIFF — keep the PSD itself as the editable master.
+        </dd>
+      </div>
+      <div>
+        <dt>Alpha written, not flattened</dt>
+        <dd>
+          The TIFF branch sets compression only; it does not remove an alpha channel or paint a background
+          behind see-through pixels. On the worked example the transparent right half stays transparent:
+          four samples per pixel, alpha 0 there and 255 on the red half, exactly as saved. Check transparent
+          areas over a contrasting background before relying on them. For a file that must open on the web
+          rather than in print or archive software, <a href={psdToPngHref}>PSD to PNG</a> writes the same
+          composite pixels in a format browsers display.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="ptt-section" aria-labelledby="reading-psd">
+    <h2 id="reading-psd" tabindex="-1">Reading the PSD: 8BPS gate, then the saved composite at 8-bit sRGB</h2>
+    <p>
+      The file check looks inside the first 26 bytes: the <code>8BPS</code> signature, version 1 (PSD, not
+      PSB), 8 bits per channel and RGB colour mode (3). That gate decides before any decoding, so a 16-bit,
+      CMYK or grayscale save, or a PSB, stops with the re-save message below even though other software
+      might open it. Renaming a file to <code>.psd</code> does not change those header bytes.
+    </p>
+    <p>
+      The TIFF holds the pixels <em>after</em> decoding the saved composite, and decoding is not a straight
+      copy. Any recorded orientation is applied to the pixels before sizing and encoding. Pixels are
+      normalized to 8-bit sRGB: an embedded ICC profile is converted to the sRGB profile, and a file
+      recorded in another colour space is set to sRGB, so wider colour ranges can look different from the
+      PSD. Embedded metadata such as location and camera details is stripped before the write, and the
+      depth is set to 8 bits per sample — which is why every TIFF tag above reads 8.
+    </p>
+  </section>
+
+  <section class="ptt-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
+    <p class="ptt-lede">
+      A refused run produces no download. The limits and the exact refusal wording are listed below.
+    </p>
+    <details class="ptt-technical">
+      <summary>Technical details, limits and failure messages <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="ptt-rows ptt-rows-failures">
+          <div>
+            <dt>File and dimension limits</dt>
+            <dd>
+              One PSD file up to 16 MB, up to 4,096 px on either side and 12.5 megapixels in total. The caps
+              are checked before any Width or Height resizing, so typing a smaller size here cannot rescue an
+              input that is already over them — resize a copy first. Width and Height accept whole numbers
+              from 1 to 4,096 px and fit the picture inside the box, without changing its shape.
+            </dd>
+          </div>
+          <div>
+            <dt>Output name and check</dt>
+            <dd>
+              The TIFF takes your file name with its extension replaced by <code>.tiff</code> —{' '}
+              <code>photo.psd</code> becomes <code>photo.tiff</code>. Path separators and control characters
+              in the name are replaced with underscores, and a name left empty once its extension is removed
+              falls back to <code>image</code>. The encoded bytes are re-checked as a TIFF before the download
+              is offered; a failed check stops the run with the encode message below.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This PSD could not be read. Re-save it as an 8-bit RGB file with Maximize Compatibility enabled, then try again.&rdquo;</dt>
+            <dd>
+              The file is not a readable 8-bit RGB PSD composite — commonly a 16-bit, CMYK, grayscale or PSB
+              save (all four fail the header gate in the probe), or a non-PSD file renamed to
+              <code>.psd</code>. Re-save as 8-bit RGB with Maximize Compatibility enabled so a flattened
+              composite is stored in the file, then try again.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
+            <dd>
+              The header passed the gate but the composite pixel data could not be decoded — for example a
+              PSD truncated inside its image data (a probe copy cut to its first 200 bytes kept an intact
+              header, then failed in the decoder’s decompression read). No partial file is produced;
+              re-export the PSD and check that it opens outside this tool.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
+            <dd>
+              The saved composite is over 4,096 px on a side or over 12.5 megapixels in total. Make a
+              smaller copy and convert that copy. (A header width of 4,097 px stopped at the decoder’s ping
+              step in the probe — WidthOrHeightExceedsLimit — before any resizing could apply; either way
+              there is no download, and resizing here cannot rescue it.)
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
+            <dd>
+              A Width or Height value was not a whole number from 1 to 4,096 px. Clear the field to keep the
+              original side, or type a valid value and convert again.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
+            <dd>
+              The TIFF encode failed on this device, or the encoded bytes did not re-check as TIFF. Reducing
+              Width or Height is the practical next step.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
+            <dd>
+              The conversion ran out of time on this device. A smaller image is the reliable fix; retrying the
+              same large file usually reaches the same stop.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
+            <dd>
+              The decoding worker itself failed to start on this device. Reload the page and convert again; a
+              PSD that stops here never reached the file checks above.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .ptt-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .ptt-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ptt-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; border-radius: 0; }
+  .ptt-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .ptt-section p { margin: 0; max-inline-size: 74ch; overflow-wrap: break-word; }
+  .ptt-section a {
+    color: var(--primary-pressed, #1c44dc);
+    text-underline-offset: 3px;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+  }
+  .ptt-section a:hover, .ptt-section a:focus-visible { text-decoration-thickness: 2px; }
+  .ptt-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .ptt-lede { max-inline-size: 72ch; }
+
+  /* --- steps --- */
+  .ptt-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: ptt-step;
+  }
+  .ptt-steps li {
+    counter-increment: ptt-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .ptt-steps li::before {
+    content: counter(ptt-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-variant-numeric: tabular-nums;
+  }
+  .ptt-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .ptt-rows { display: grid; margin: 0; }
+  .ptt-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ptt-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ptt-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ptt-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .ptt-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
+
+  /* --- technical details --- */
+  .ptt-technical { border-block: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .ptt-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+    border-radius: 0;
+  }
+  .ptt-technical summary::-webkit-details-marker { display: none; }
+  .ptt-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .ptt-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .ptt-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .ptt-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  /* --- worked example table --- */
+  .ptt-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    max-inline-size: 100%;
+  }
+  .ptt-section table {
+    inline-size: 100%;
+    min-inline-size: 34rem;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .ptt-section th, .ptt-section td {
+    padding: 10px 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+  }
+  .ptt-section thead th {
+    background: var(--canvas-soft, #f7f7f7);
+    font-weight: 700;
+    color: var(--ink, #333);
+  }
+  .ptt-section tbody th { inline-size: 34%; font-weight: 550; color: var(--deep-blue, #051c2c); }
+  .ptt-section td { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .ptt-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .ptt-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ptt-section * { transition: none; }
+  }
+</style>
