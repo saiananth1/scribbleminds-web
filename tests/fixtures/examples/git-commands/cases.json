@@ -1,0 +1,718 @@
+{
+  "cases": [
+    {
+      "name": "empty query returns full table",
+      "input": {
+        "query": ""
+      },
+      "expected": {
+        "meta": "20 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged.",
+        "rows": [
+          [
+            "Command",
+            "What it does"
+          ],
+          [
+            "git status",
+            "Show working tree status."
+          ],
+          [
+            "git add -p",
+            "Stage hunks interactively."
+          ],
+          [
+            "git commit -m \"...\"",
+            "Record staged changes with a message."
+          ],
+          [
+            "git commit --amend --no-edit",
+            "Fold staged changes into the last commit."
+          ],
+          [
+            "git switch -c feat/name",
+            "Create and switch to a new branch."
+          ],
+          [
+            "git checkout/restore <file>",
+            "Discard local changes to a file (restore)."
+          ],
+          [
+            "git stash push -m \"...\"",
+            "Shelve uncommitted work."
+          ],
+          [
+            "git stash pop",
+            "Restore the most recent stash."
+          ],
+          [
+            "git log --oneline -20",
+            "Compact history view."
+          ],
+          [
+            "git diff HEAD~1",
+            "Changes in the last commit."
+          ],
+          [
+            "git blame <file>",
+            "Who changed each line last."
+          ],
+          [
+            "git rebase -i HEAD~3",
+            "Interactive rebase of the last 3 commits."
+          ],
+          [
+            "git cherry-pick <sha>",
+            "Apply another commit here."
+          ],
+          [
+            "git revert <sha>",
+            "Undo a commit with a new inverse commit."
+          ],
+          [
+            "git reset --soft HEAD~1",
+            "Undo last commit, keep changes staged."
+          ],
+          [
+            "git tag -a v1.0.0 -m \"...\"",
+            "Annotated release tag."
+          ],
+          [
+            "git remote -v",
+            "List remotes."
+          ],
+          [
+            "git fetch --all --prune",
+            "Update remote refs, prune stale branches."
+          ],
+          [
+            "git worktree list",
+            "List linked worktrees."
+          ],
+          [
+            "git clean -nd",
+            "Dry-run: list untracked files that would be removed."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "whitespace-only three spaces returns header only (no trim)",
+      "input": {
+        "query": "   "
+      },
+      "expected": {
+        "meta": "0 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged.",
+        "rows": [
+          [
+            "Command",
+            "What it does"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "padded stash with surrounding spaces returns header only (no trim)",
+      "input": {
+        "query": "  stash  "
+      },
+      "expected": {
+        "meta": "0 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged.",
+        "rows": [
+          [
+            "Command",
+            "What it does"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "single space matches every row",
+      "input": {
+        "query": " "
+      },
+      "expected": {
+        "meta": "20 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged.",
+        "rows": [
+          [
+            "Command",
+            "What it does"
+          ],
+          [
+            "git status",
+            "Show working tree status."
+          ],
+          [
+            "git add -p",
+            "Stage hunks interactively."
+          ],
+          [
+            "git commit -m \"...\"",
+            "Record staged changes with a message."
+          ],
+          [
+            "git commit --amend --no-edit",
+            "Fold staged changes into the last commit."
+          ],
+          [
+            "git switch -c feat/name",
+            "Create and switch to a new branch."
+          ],
+          [
+            "git checkout/restore <file>",
+            "Discard local changes to a file (restore)."
+          ],
+          [
+            "git stash push -m \"...\"",
+            "Shelve uncommitted work."
+          ],
+          [
+            "git stash pop",
+            "Restore the most recent stash."
+          ],
+          [
+            "git log --oneline -20",
+            "Compact history view."
+          ],
+          [
+            "git diff HEAD~1",
+            "Changes in the last commit."
+          ],
+          [
+            "git blame <file>",
+            "Who changed each line last."
+          ],
+          [
+            "git rebase -i HEAD~3",
+            "Interactive rebase of the last 3 commits."
+          ],
+          [
+            "git cherry-pick <sha>",
+            "Apply another commit here."
+          ],
+          [
+            "git revert <sha>",
+            "Undo a commit with a new inverse commit."
+          ],
+          [
+            "git reset --soft HEAD~1",
+            "Undo last commit, keep changes staged."
+          ],
+          [
+            "git tag -a v1.0.0 -m \"...\"",
+            "Annotated release tag."
+          ],
+          [
+            "git remote -v",
+            "List remotes."
+          ],
+          [
+            "git fetch --all --prune",
+            "Update remote refs, prune stale branches."
+          ],
+          [
+            "git worktree list",
+            "List linked worktrees."
+          ],
+          [
+            "git clean -nd",
+            "Dry-run: list untracked files that would be removed."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "stash word finds push and pop",
+      "input": {
+        "query": "stash"
+      },
+      "expected": {
+        "meta": "2 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged.",
+        "rows": [
+          [
+            "Command",
+            "What it does"
+          ],
+          [
+            "git stash push -m \"...\"",
+            "Shelve uncommitted work."
+          ],
+          [
+            "git stash pop",
+            "Restore the most recent stash."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "uppercase STASH normalised",
+      "input": {
+        "query": "STASH"
+      },
+      "expected": {
+        "meta": "2 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged.",
+        "rows": [
+          [
+            "Command",
+            "What it does"
+          ],
+          [
+            "git stash push -m \"...\"",
+            "Shelve uncommitted work."
+          ],
+          [
+            "git stash pop",
+            "Restore the most recent stash."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "exact command git status",
+      "input": {
+        "query": "git status"
+      },
+      "expected": {
+        "meta": "1 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged.",
+        "rows": [
+          [
+            "Command",
+            "What it does"
+          ],
+          [
+            "git status",
+            "Show working tree status."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "description word Shelve finds stash push",
+      "input": {
+        "query": "Shelve"
+      },
+      "expected": {
+        "meta": "1 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged.",
+        "rows": [
+          [
+            "Command",
+            "What it does"
+          ],
+          [
+            "git stash push -m \"...\"",
+            "Shelve uncommitted work."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "commit widens to command and description hits (incl. uncommitted)",
+      "input": {
+        "query": "commit"
+      },
+      "expected": {
+        "meta": "8 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged.",
+        "rows": [
+          [
+            "Command",
+            "What it does"
+          ],
+          [
+            "git commit -m \"...\"",
+            "Record staged changes with a message."
+          ],
+          [
+            "git commit --amend --no-edit",
+            "Fold staged changes into the last commit."
+          ],
+          [
+            "git stash push -m \"...\"",
+            "Shelve uncommitted work."
+          ],
+          [
+            "git diff HEAD~1",
+            "Changes in the last commit."
+          ],
+          [
+            "git rebase -i HEAD~3",
+            "Interactive rebase of the last 3 commits."
+          ],
+          [
+            "git cherry-pick <sha>",
+            "Apply another commit here."
+          ],
+          [
+            "git revert <sha>",
+            "Undo a commit with a new inverse commit."
+          ],
+          [
+            "git reset --soft HEAD~1",
+            "Undo last commit, keep changes staged."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "undo finds revert and reset rows",
+      "input": {
+        "query": "undo"
+      },
+      "expected": {
+        "meta": "2 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged.",
+        "rows": [
+          [
+            "Command",
+            "What it does"
+          ],
+          [
+            "git revert <sha>",
+            "Undo a commit with a new inverse commit."
+          ],
+          [
+            "git reset --soft HEAD~1",
+            "Undo last commit, keep changes staged."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "HEAD~1 finds diff and reset rows",
+      "input": {
+        "query": "HEAD~1"
+      },
+      "expected": {
+        "meta": "2 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged.",
+        "rows": [
+          [
+            "Command",
+            "What it does"
+          ],
+          [
+            "git diff HEAD~1",
+            "Changes in the last commit."
+          ],
+          [
+            "git reset --soft HEAD~1",
+            "Undo last commit, keep changes staged."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "branch finds switch row and branches wording in fetch row",
+      "input": {
+        "query": "branch"
+      },
+      "expected": {
+        "meta": "2 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged.",
+        "rows": [
+          [
+            "Command",
+            "What it does"
+          ],
+          [
+            "git switch -c feat/name",
+            "Create and switch to a new branch."
+          ],
+          [
+            "git fetch --all --prune",
+            "Update remote refs, prune stale branches."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "Restore capitalised finds restore wording rows",
+      "input": {
+        "query": "Restore"
+      },
+      "expected": {
+        "meta": "2 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged.",
+        "rows": [
+          [
+            "Command",
+            "What it does"
+          ],
+          [
+            "git checkout/restore <file>",
+            "Discard local changes to a file (restore)."
+          ],
+          [
+            "git stash pop",
+            "Restore the most recent stash."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "worktree single row",
+      "input": {
+        "query": "worktree"
+      },
+      "expected": {
+        "meta": "1 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged.",
+        "rows": [
+          [
+            "Command",
+            "What it does"
+          ],
+          [
+            "git worktree list",
+            "List linked worktrees."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "cross-boundary git status Show matches",
+      "input": {
+        "query": "git status Show"
+      },
+      "expected": {
+        "meta": "1 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged.",
+        "rows": [
+          [
+            "Command",
+            "What it does"
+          ],
+          [
+            "git status",
+            "Show working tree status."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "git prefix matches every row",
+      "input": {
+        "query": "git"
+      },
+      "expected": {
+        "meta": "20 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged.",
+        "rows": [
+          [
+            "Command",
+            "What it does"
+          ],
+          [
+            "git status",
+            "Show working tree status."
+          ],
+          [
+            "git add -p",
+            "Stage hunks interactively."
+          ],
+          [
+            "git commit -m \"...\"",
+            "Record staged changes with a message."
+          ],
+          [
+            "git commit --amend --no-edit",
+            "Fold staged changes into the last commit."
+          ],
+          [
+            "git switch -c feat/name",
+            "Create and switch to a new branch."
+          ],
+          [
+            "git checkout/restore <file>",
+            "Discard local changes to a file (restore)."
+          ],
+          [
+            "git stash push -m \"...\"",
+            "Shelve uncommitted work."
+          ],
+          [
+            "git stash pop",
+            "Restore the most recent stash."
+          ],
+          [
+            "git log --oneline -20",
+            "Compact history view."
+          ],
+          [
+            "git diff HEAD~1",
+            "Changes in the last commit."
+          ],
+          [
+            "git blame <file>",
+            "Who changed each line last."
+          ],
+          [
+            "git rebase -i HEAD~3",
+            "Interactive rebase of the last 3 commits."
+          ],
+          [
+            "git cherry-pick <sha>",
+            "Apply another commit here."
+          ],
+          [
+            "git revert <sha>",
+            "Undo a commit with a new inverse commit."
+          ],
+          [
+            "git reset --soft HEAD~1",
+            "Undo last commit, keep changes staged."
+          ],
+          [
+            "git tag -a v1.0.0 -m \"...\"",
+            "Annotated release tag."
+          ],
+          [
+            "git remote -v",
+            "List remotes."
+          ],
+          [
+            "git fetch --all --prune",
+            "Update remote refs, prune stale branches."
+          ],
+          [
+            "git worktree list",
+            "List linked worktrees."
+          ],
+          [
+            "git clean -nd",
+            "Dry-run: list untracked files that would be removed."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "common but uncoded clone finds nothing",
+      "input": {
+        "query": "clone"
+      },
+      "expected": {
+        "meta": "0 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged.",
+        "rows": [
+          [
+            "Command",
+            "What it does"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "push finds only git stash push, not git push",
+      "input": {
+        "query": "push"
+      },
+      "expected": {
+        "meta": "1 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged.",
+        "rows": [
+          [
+            "Command",
+            "What it does"
+          ],
+          [
+            "git stash push -m \"...\"",
+            "Shelve uncommitted work."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "common but uncoded pull finds nothing",
+      "input": {
+        "query": "pull"
+      },
+      "expected": {
+        "meta": "0 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged.",
+        "rows": [
+          [
+            "Command",
+            "What it does"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "common but uncoded merge finds nothing",
+      "input": {
+        "query": "merge"
+      },
+      "expected": {
+        "meta": "0 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged.",
+        "rows": [
+          [
+            "Command",
+            "What it does"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "common but uncoded init finds nothing",
+      "input": {
+        "query": "init"
+      },
+      "expected": {
+        "meta": "0 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged.",
+        "rows": [
+          [
+            "Command",
+            "What it does"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "unknown query returns header only",
+      "input": {
+        "query": "zzzz-not-real-cmd"
+      },
+      "expected": {
+        "meta": "0 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged.",
+        "rows": [
+          [
+            "Command",
+            "What it does"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    }
+  ]
+}

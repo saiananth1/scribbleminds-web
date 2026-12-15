@@ -1,0 +1,412 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'build-the-branch-name', label: 'Build the branch name' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-the-branch-name-is-assembled', label: 'How the branch name is assembled' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Exact branch names verified against the git-branch-name branch in
+// src/tools/suite/dev-extras.ts (lines 446-452, with toWords at lines
+// 9-11) with .scratch/git-branch-name-probe/probe.mjs, which replicates
+// that branch verbatim and checks every string below character for
+// character. The branch emits one line of plain text plus a fixed meta
+// line, with no file download.
+const workedExamples = [
+  {
+    title: 'feat with a ticket and a description',
+    inputs: 'Type “feat” · Ticket ID “PROJ-123” · Description “Add token refresh to API client”',
+    output: 'feat/PROJ-123/add-token-refresh-to-api-client',
+  },
+  {
+    title: 'fix with no ticket',
+    inputs: 'Type “fix” · Ticket ID empty · Description “Correct null check on empty cart”',
+    output: 'fix/correct-null-check-on-empty-cart',
+  },
+  {
+    title: 'Padded ticket and camelCase description',
+    inputs: 'Type “feat” · Ticket ID “  PROJ-789  ” · Description “refreshTokenOnExpiry”',
+    output: 'feat/PROJ-789/refresh-token-on-expiry',
+  },
+  {
+    title: 'Description punctuation removed',
+    inputs: 'Type “fix” · Ticket ID “PROJ-456” · Description “Fix: login redirect loop!!”',
+    output: 'fix/PROJ-456/fix-login-redirect-loop',
+  },
+] as const;
+
+const branchTemplate = "${[type, ticket, desc].filter(Boolean).join('/')}";
+const ticketCleaning = "trim().replace(/[^a-zA-Z0-9-]/g, '-').replace(/^-+|-+$/g, '')";
+const slugCleaning = ".map((w) => w.toLowerCase()).join('-').replace(/[^a-z0-9-]/g, '').slice(0, 50).replace(/-+$/g, '')";
+const wordSplitting = "trim().replace(/([a-z0-9])([A-Z])/g, '$1 $2').split(/[\\s_\\-./]+/).filter(Boolean)";
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="bn-section" aria-labelledby="build-the-branch-name">
+    <h2 id="build-the-branch-name" tabindex="-1">Write the description, then assemble the name</h2>
+    <ol class="bn-steps">
+      <li>
+        <span>
+          <strong>Type the work in Description, then select Git Branch Name Generator.</strong> Description is
+          the field shown first. That first <strong>Git Branch Name Generator</strong> opens the workspace and
+          generates a name with the starting values — Type <code>feat</code> and Ticket ID{' '}
+          <code>PROJ-123</code> — so those fields below are there to set next.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Type and Ticket ID in the workspace.</strong> Type is a free-text field starting on{' '}
+          <code>feat</code>; type whatever prefix word your team uses, such as <code>fix</code> or{' '}
+          <code>chore</code>, and it is used exactly as typed. Ticket ID starts on <code>PROJ-123</code> and
+          keeps its case. In the workspace, editing a field regenerates the name by itself; the{' '}
+          <strong>Git Branch Name Generator</strong> button generates on demand too.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Read the meta line and copy the single line with Copy output.</strong> Above the name, the
+          meta line reads <code>Branch name generated.</code> The result is one line of plain text — the name
+          only, with no command around it and no download offered. Create the branch yourself afterwards,
+          for example with <code>git switch -c</code> followed by the copied name.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="bn-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>Each branch name below is the exact output for the stated field values.</p>
+    <div class="bn-examples">
+      {workedExamples.map((example) => (
+        <figure class="bn-example">
+          <figcaption>{example.title}</figcaption>
+          <p class="bn-inputs">{example.inputs}</p>
+          <pre class="bn-snippet">{example.output}</pre>
+        </figure>
+      ))}
+    </div>
+    <p>
+      Notice the shape in every example: Type first, then Ticket ID, then the description slug, each separated
+      by a single <code>/</code>. The Ticket ID keeps its upper case — <code>PROJ-789</code> — while the
+      description segment is all lower case. The padded ticket loses its surrounding spaces, and the
+      camelCase description gains a hyphen at each lower-to-upper break: <code>refresh-token-on-expiry</code>.
+    </p>
+  </section>
+
+  <section class="bn-section" aria-labelledby="how-the-branch-name-is-assembled">
+    <h2 id="how-the-branch-name-is-assembled" tabindex="-1">How the branch name is assembled</h2>
+    <p>
+      Every run joins the same three segments in the same order — Type, Ticket ID, description slug — with a{' '}
+      <code>/</code> between segments that are present. An empty Ticket ID or an empty slug contributes no
+      segment and no slash, so <code>fix</code> with no ticket gives <code>fix/correct-null-check-on-empty-cart</code>,
+      not a double slash.
+    </p>
+    <dl class="bn-rows">
+      <div>
+        <dt>Type — free text, used exactly as typed</dt>
+        <dd>
+          Type starts on <code>feat</code> and is an ordinary text field, not a select with a fixed list. The
+          chosen text is copied into the name character for character: it is not trimmed, lowercased or
+          cleaned. <code>Feature</code> stays <code>Feature</code>, a trailing space stays, and a slash you
+          type adds a further component — <code>feat/ui</code> produces a name starting{' '}
+          <code>feat/ui/…</code>. Only an empty Type is replaced, by the fallback <code>feat</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>Ticket ID — case kept, other characters become hyphens</dt>
+        <dd>
+          Ticket ID starts on <code>PROJ-123</code>. Its ends are trimmed, then every character outside{' '}
+          <code>A–Z</code>, <code>a–z</code>, <code>0–9</code> and <code>-</code> is replaced with a single{' '}
+          <code>-</code> each, and leading and trailing hyphens are stripped. So <code>PROJ_123 x</code>{' '}
+          becomes <code>PROJ-123-x</code>, and a ticket of only punctuation such as <code>!!!</code> becomes
+          empty and is omitted. Case is never changed: <code>proj-123</code> stays lower case and{' '}
+          <code>PROJ-123</code> stays upper case. Repeated hyphens are not collapsed —{' '}
+          <code>PROJ!!123</code> becomes <code>PROJ--123</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>Description slug — words found, lowercased, joined with hyphens</dt>
+        <dd>
+          The description is trimmed, a break is inserted only between a lower-case letter or digit and the
+          upper-case letter that follows it, and the text is then split on runs of whitespace, underscores,
+          hyphens, dots and slashes. Each surviving word is lowercased and the words are joined with{' '}
+          <code>-</code>. That is why <code>refreshTokenOnExpiry</code> becomes{' '}
+          <code>refresh-token-on-expiry</code> and <code>user_profile/settings.page-two</code> becomes{' '}
+          <code>user-profile-settings-page-two</code>. An upper-case run stays fused to what follows it:{' '}
+          <code>parseHTTPServer</code> becomes <code>parse-httpserver</code>, while a digit before a capital
+          does break — <code>version2Update</code> becomes <code>version2-update</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>Slug cleaning — other characters are deleted, not hyphenated</dt>
+        <dd>
+          After the words are joined, every character outside <code>a–z</code>, <code>0–9</code> and{' '}
+          <code>-</code> is deleted outright. Punctuation inside a word therefore vanishes without leaving a
+          separator: <code>don't</code> becomes <code>dont</code>, and <code>hello,world</code> with no space
+          becomes <code>helloworld</code>. Accented letters are deleted the same way —{' '}
+          <code>café</code> becomes <code>caf</code> and <code>résumé</code> becomes <code>rsum</code>. A
+          word made only of deleted characters still held a place in the join, so it can leave marks behind:{' '}
+          <code>fix 🚀 rocket launch</code> becomes <code>fix--rocket-launch</code>, and a punctuation-only
+          first word such as <code>!!! Add login</code> leaves the slug starting with a hyphen:{' '}
+          <code>-add-login</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>Slug length — first 50 characters, trailing hyphens stripped</dt>
+        <dd>
+          Once cleaned, the slug is cut to its first 50 characters and any hyphens then standing at its end
+          are removed. The cut can land mid-word: a 30-character word, a hyphen and a 30-character word give
+          a slug ending after the nineteenth character of the second word. The cap applies to the slug only —
+          Type and Ticket ID have no length limit in the processor or on their fields, so a full name can be
+          longer than 50 characters.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="bn-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits and errors</h2>
+    <dl class="bn-rows">
+      <div>
+        <dt>Nothing is refused — empty fields simply drop out</dt>
+        <dd>
+          There is no error for a blank description, a blank Ticket ID or a blank Type. An empty description
+          leaves just Type and Ticket ID (<code>feat/PROJ-123</code> with the starting values). Clearing all
+          three fields gives <code>feat</code> on its own: the empty Type falls back to <code>feat</code>{' '}
+          and the other two segments are omitted. The code also carries a{' '}
+          <code>${'{type}/unnamed-change'}</code> fallback behind the assembled name, but for text field
+          values the Type fallback already keeps the first segment non-empty, so that fallback is not what
+          an all-empty run produces.
+        </dd>
+      </div>
+      <div>
+        <dt>Type is not cleaned, and the name is not validated</dt>
+        <dd>
+          Ticket ID and slug cleaning remove many unsuitable characters, but the Type segment passes through
+          exactly as typed — including spaces, upper case, a slash, or characters Git itself refuses in a
+          branch name. This tool does not check the result against Git’s ref rules and does not create the
+          branch. As general framing, Git rejects branch names containing a space, <code>:</code>,{' '}
+          <code>~</code>, <code>^</code>, <code>?</code>, <code>*</code>, <code>[</code>, a backslash or
+          control characters, and names with <code>..</code>, <code>@{'{'}</code>, a leading or trailing
+          slash, consecutive slashes, a component starting with a dot or ending in <code>.lock</code>, or a
+          trailing dot. Read the copied line before using it.
+        </dd>
+      </div>
+      <div>
+        <dt>Double hyphens, a leading hyphen and mid-word cuts can reach the output</dt>
+        <dd>
+          Cleaning is deletion and replacement, not tidying: a ticket of <code>PROJ!!123</code> keeps its
+          double hyphen, an emoji-only word leaves <code>--</code> in the slug, a punctuation-only first word
+          leaves the slug starting with <code>-</code>, and the 50-character cut can end a word abruptly.
+          Stricter team conventions — for example a fixed prefix list such as <code>feature</code>,{' '}
+          <code>fix</code>, <code>hotfix</code>, <code>release</code> or <code>chore</code>, with no
+          consecutive, leading or trailing hyphens in the description — are not enforced here. Type accepts
+          any text and Ticket ID keeps its case, so check the name against your team’s rules before pushing.
+        </dd>
+      </div>
+      <div>
+        <dt>Same inputs, same name — no suffix, no duplicate check</dt>
+        <dd>
+          Generation is deterministic: there is no random suffix, date or counter, and nothing checks whether
+          a branch with that name already exists on your remote. Two runs with the same Type, Ticket ID and
+          description always produce the same line. If that branch is taken, change a field yourself and
+          generate again.
+        </dd>
+      </div>
+    </dl>
+    <details class="bn-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="bn-rows">
+          <div>
+            <dt>Assembly, character for character</dt>
+            <dd>
+              The name is built as <code>{branchTemplate}</code>: the three segments in order, empty ones
+              removed, the rest joined with <code>/</code>. It is returned as plain text with the meta line{' '}
+              <code>Branch name generated.</code> and no format flag for code; the workbench shows a Copy
+              output button for it, and the branch returns no file download.
+            </dd>
+          </div>
+          <div>
+            <dt>Ticket and slug cleaning, exactly as coded</dt>
+            <dd>
+              Ticket ID: <code>{ticketCleaning}</code> — trimming first, one hyphen per disallowed
+              character, then leading and trailing hyphen runs removed; interior runs survive. Slug:{' '}
+              <code>{slugCleaning}</code> — words lowercased and joined with <code>-</code>, characters
+              outside <code>[a-z0-9-]</code> deleted, the result sliced to 50 characters, and trailing
+              hyphens removed (leading hyphens are not).
+            </dd>
+          </div>
+          <div>
+            <dt>How words are found in the description</dt>
+            <dd>
+              The split is <code>{wordSplitting}</code>: trim, insert a space between{' '}
+              <code>[a-z0-9]</code> and a following <code>[A-Z]</code>, split on runs of whitespace,
+              underscore, hyphen, dot or slash, and drop empty pieces. Lowercasing afterwards uses the
+              default <code>toLowerCase()</code>, with no locale argument.
+            </dd>
+          </div>
+          <div>
+            <dt>Starting values, fallbacks and the empty case</dt>
+            <dd>
+              Type starts on <code>feat</code>, Ticket ID on <code>PROJ-123</code> and Description empty.
+              An empty (falsy) Type value falls back to <code>feat</code> in the processor; a Type of only
+              spaces is a non-empty string and passes through verbatim. If an empty description is ever read
+              alongside a generic <code>input</code> value, the processor falls back to that{' '}
+              <code>input</code> — this tool has no such field on screen, so on this page an empty
+              Description contributes no slug. The <code>${'{type}/unnamed-change'}</code> text behind the
+              join is unreachable for string field values, because the Type fallback above already supplies
+              a non-empty first segment; clearing every field yields <code>feat</code>.
+            </dd>
+          </div>
+          <div>
+            <dt>Length limits live only in the slug slice</dt>
+            <dd>
+              None of the three fields sets a character limit, and the processor adds none for Type or Ticket
+              ID: it assembles whatever the fields hold, capping only the cleaned slug at 50 characters. A
+              very long Type or Ticket ID therefore reaches the output in full, which is another reason to
+              read the copied line before creating the branch.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .bn-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .bn-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .bn-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .bn-section p { margin: 0; max-inline-size: 74ch; }
+  .bn-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .bn-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: bn-step;
+  }
+  .bn-steps li {
+    counter-increment: bn-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .bn-steps li::before {
+    content: counter(bn-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .bn-steps span { min-inline-size: 0; }
+
+  .bn-examples { display: grid; gap: 16px; min-inline-size: 0; }
+  .bn-example { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
+  .bn-example figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .bn-inputs { color: var(--muted, #5b6b7a); overflow-wrap: anywhere; }
+  .bn-snippet {
+    margin: 0;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-x: auto;
+    white-space: pre;
+  }
+
+  .bn-rows { display: grid; margin: 0; }
+  .bn-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .bn-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .bn-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .bn-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .bn-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .bn-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .bn-technical summary::-webkit-details-marker { display: none; }
+  .bn-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .bn-technical[open] :global(svg) { transform: rotate(90deg); }
+  .bn-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .bn-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .bn-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bn-section * { transition: none; }
+  }
+</style>

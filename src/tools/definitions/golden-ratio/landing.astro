@@ -1,0 +1,311 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'split-a-whole', label: 'Split a whole by φ' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-the-split-works', label: 'How the split works' },
+  { id: 'limits-and-edges', label: 'Limits and edges' },
+] as const;
+
+// Outputs verified against the processor code with the node probe in
+// .scratch/golden-ratio-probe/probe.mjs (same arithmetic as
+// src/tools/suite/dev-extras.ts, golden-ratio branch at lines 743-752:
+// value is floored at 0.0001, phi is (1 + Math.sqrt(5)) / 2, larger is
+// value / phi, smaller is value - larger, with phi shown to six places
+// in the meta line and every row value to four). The divisions in the
+// worked steps are the hand-checked maths behind each result.
+const examples = [
+  {
+    title: 'Defaults left unchanged: a whole of 100',
+    calculation:
+      'Dividing the whole by φ — 100 ÷ 1.618034 = 61.8034 — gives the larger part. Subtracting that from the whole — 100 − 61.8034 = 38.1966 — gives the smaller part. The line above the rows reads φ ≈ 1.618034 — larger 61.8034, smaller 38.1966.',
+    result: 'Larger part: 61.8034',
+    meta: 'Line: φ ≈ 1.618034 — larger 61.8034, smaller 38.1966. · Whole 100.0000 · Smaller part 38.1966 · Ratio larger:smaller 1.6180',
+  },
+  {
+    title: 'A larger whole: 1440',
+    calculation:
+      '1440 ÷ φ = 889.9689 for the larger part, and 1440 − 889.9689 = 550.0311 for the smaller part. The two parts use whatever unit you measured the whole in — the rows carry no unit of their own.',
+    result: 'Larger part: 889.9689',
+    meta: 'Line: φ ≈ 1.618034 — larger 889.9689, smaller 550.0311. · Whole 1440.0000 · Smaller part 550.0311 · Ratio whole:larger 1.6180',
+  },
+  {
+    title: 'A decimal whole: 12.5',
+    calculation:
+      'Decimal entries are kept as typed: 12.5 ÷ φ = 7.7254 for the larger part, and 12.5 − 7.7254 = 4.7746 for the smaller part. Nothing truncates 12.5 to a whole number before the split.',
+    result: 'Larger part: 7.7254',
+    meta: 'Line: φ ≈ 1.618034 — larger 7.7254, smaller 4.7746. · Whole 12.5000 · Smaller part 4.7746 · Ratio larger:smaller 1.6180',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="gr-section" aria-labelledby="split-a-whole">
+    <h2 id="split-a-whole" tabindex="-1">Enter a whole, then read its two golden parts</h2>
+    <ol class="gr-steps">
+      <li>
+        <span>
+          <strong>Set Value.</strong> It starts at 100. This is the whole length or amount to
+          split, and it is the only field — there is no second field for a part you already know.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Golden Ratio Calculator.</strong> Leaving Value at 100 gives the line
+          <strong>φ ≈ 1.618034 — larger 61.8034, smaller 38.1966.</strong>
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Read the line, then the rows.</strong> Under a Part / Value header the rows are
+          <strong>Whole</strong>, <strong>Larger part</strong>, <strong>Smaller part</strong>,
+          <strong>Ratio larger:smaller</strong> and <strong>Ratio whole:larger</strong> — nothing
+          else is shown.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="gr-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <ul class="gr-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p>{example.calculation}</p>
+          <p><strong>{example.result}</strong>.</p>
+          <p class="gr-meta">{example.meta}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      A whole of 1 splits into Larger part 0.6180 and Smaller part 0.3820, and a whole of 10 into
+      6.1803 and 3.8197 — the same proportions at any scale, because both parts grow in step with
+      the whole while the two ratio rows stay at 1.6180.
+    </p>
+  </section>
+
+  <section class="gr-section" aria-labelledby="how-the-split-works">
+    <h2 id="how-the-split-works" tabindex="-1">How the split works</h2>
+    <p>
+      φ is not a typed-in 1.618. The code computes it in full as
+      <code>const phi = (1 + Math.sqrt(5)) / 2;</code> and derives the parts from it: the larger
+      part is the whole divided by φ, and the smaller part is the whole minus that larger part, so
+      before rounding the two parts always add back to the whole you entered. By construction the
+      whole divided by the larger part, and the larger part divided by the smaller part, are both
+      φ — which is why the two ratio rows are really the same φ written twice, at four decimal
+      places, rather than two separately measured ratios.
+    </p>
+    <p>
+      The direction never swaps. Your entry is always treated as the whole, so entering the length
+      of a part you already know splits that number again instead of rebuilding the whole around
+      it. There is also no pair of lengths to check against φ, no rectangle dimensions and no row
+      of heading sizes: outputs are the meta line and the five rows named above, as plain numbers
+      with no unit label.
+    </p>
+  </section>
+
+  <section class="gr-section" aria-labelledby="limits-and-edges">
+    <h2 id="limits-and-edges" tabindex="-1">Limits, clamping and tiny wholes</h2>
+    <dl class="gr-rows">
+      <div>
+        <dt>Zero, negative and empty values clamp to 0.0001</dt>
+        <dd>
+          That floor is the only correction; there is no error message. A Value of 0, of −50, of
+          0.00001, or an empty field all produce the same split — Whole 0.0001, Larger part 0.0001,
+          Smaller part 0.0000 — because the whole is held at a minimum of 0.0001 before dividing.
+        </dd>
+      </div>
+      <div>
+        <dt>The entry is always the whole</dt>
+        <dd>
+          Only the one Value number field exists, starting at 100. To recover a whole from a known
+          larger or smaller part you would multiply or divide that part by φ yourself; this tool
+          does not offer that direction, a two-length ratio check, or any choice of units or
+          decimal places.
+        </dd>
+      </div>
+      <div>
+        <dt>Outputs</dt>
+        <dd>
+          The line above the rows plus Whole, Larger part, Smaller part and the two ratio rows
+          only. φ is shown to six places in the line and every row value to four, trailing zeros
+          kept — a whole of 1 reads Whole 1.0000 — and both ratio rows read 1.6180 on every run.
+        </dd>
+      </div>
+    </dl>
+    <details class="gr-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="gr-rows">
+          <div>
+            <dt>The ratio rows are φ written twice</dt>
+            <dd>
+              Both Ratio larger:smaller and Ratio whole:larger are the constant φ at four places,
+              so they read 1.6180 even for the floored whole of 0.0001, whose rounded rows —
+              Larger part 0.0001 and Smaller part 0.0000 — would not give that quotient if you
+              divided the displayed parts. Read the ratio rows as φ restated, not as a division
+              of the numbers beside them.
+            </dd>
+          </div>
+          <div>
+            <dt>Rounding to four places</dt>
+            <dd>
+              Each part is rounded to four decimal places for display: 2.5 gives Larger part
+              1.5451 (the unrounded 1.5450849… rounds up) and 1 gives 0.6180 (0.6180339… rounds
+              down). At the floor the smaller part displays as 0.0000 even though its unrounded
+              value is 0.00003819…, so trust the Whole row, not a displayed 0.0000, for tiny
+              wholes. A whole of 0.001 still shows both parts: 0.0006 and 0.0004.
+            </dd>
+          </div>
+          <div>
+            <dt>Defaults, empty fields and non-finite values</dt>
+            <dd>
+              The field starts at 100, so selecting Golden Ratio Calculator without changing
+              anything splits 100. An empty field is read as 0 and then clamped to the 0.0001
+              floor — it is not restored to 100. A non-finite parsed value instead falls back to
+              100 in the number reader; that path cannot be typed into a number field and is
+              covered by the probe fixture rather than replayed live.
+            </dd>
+          </div>
+          <div>
+            <dt>Very large entries</dt>
+            <dd>
+              Entries are held as binary floating-point numbers, so past about 9 quadrillion
+              (2⁵³ = 9007199254740992) the last digits stop being exact: 9007199254740993 reads
+              back as 9007199254740992 in the Whole row, with Larger part 5566755282872655.0000.
+              φ itself is computed from the same kind of number and displayed as 1.618034 in the
+              line and 1.6180 in the rows on every run.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .gr-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .gr-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .gr-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .gr-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .gr-section p { margin: 0; max-inline-size: 74ch; }
+  .gr-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .gr-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: gr-step;
+  }
+  .gr-steps li {
+    counter-increment: gr-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .gr-steps li::before {
+    content: counter(gr-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .gr-steps span { min-inline-size: 0; }
+
+  .gr-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .gr-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .gr-examples h3 { margin: 0; }
+  .gr-examples p { overflow-wrap: anywhere; }
+  .gr-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .gr-rows { display: grid; margin: 0; }
+  .gr-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .gr-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .gr-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .gr-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .gr-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .gr-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .gr-technical summary::-webkit-details-marker { display: none; }
+  .gr-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .gr-technical[open] :global(svg) { transform: rotate(90deg); }
+  .gr-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .gr-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .gr-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .gr-section * { transition: none; }
+  }
+</style>

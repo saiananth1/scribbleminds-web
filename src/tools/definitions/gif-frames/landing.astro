@@ -1,0 +1,421 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const sections = [
+  { id: 'extract-steps', label: 'Extract GIF frames' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'stored-vs-displayed', label: 'Stored frames vs displayed frames' },
+  { id: 'limits-downloads', label: 'Limits and downloads' },
+  { id: 'if-it-fails', label: 'If extraction stops' },
+] as const;
+const gifPngHref = localizedPath('/image-tools/gif-to-png/', locale);
+
+// Worked-example numbers verified with .scratch/gif-frames-probe/probe.mjs, which encodes
+// deterministic GIF89a fixtures and decodes them with a verbatim replica of decodeGifFrames()
+// in src/tools/suite/images-extras.ts (processor loop: first 24 frames, one canvas PNG per
+// frame, stem-frame-NN.png names), then checks exact pixels with sharp. Fixtures:
+// tests/fixtures/examples/gif-frames/three-frame.gif, partial-frame.gif, static.gif (test
+// assets, never served here). The probe also cross-checked the three-frame GIF against sharp's
+// coalesced pages (identical for full frames) and the partial-frame GIF against them (different:
+// see Stored frames vs displayed frames).
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="gfr-section" aria-labelledby="extract-steps">
+    <h2 id="extract-steps" tabindex="-1">Split a GIF into PNG frames</h2>
+    <ol class="gfr-steps">
+      <li>
+        <h3>Choose file</h3>
+        <p>
+          Under <strong>Choose file(s)</strong>, select <strong>Choose file</strong> or drop one{' '}
+          <code>.gif</code> file into the area above. Animated and still (single-frame) GIFs are both
+          accepted — a still GIF produces exactly one PNG. One GIF is read per run, and there are no
+          settings to adjust: frame size, count and names come from the file itself.
+        </p>
+      </li>
+      <li>
+        <h3>Select GIF Frames</h3>
+        <p>
+          Select <strong>GIF Frames</strong>. Every image block in the GIF is decoded in file order,
+          then up to the first 24 frames are written as individual PNGs. The result line counts both:
+          an over-limit animation reads &ldquo;Extracted 24 of 26 frame(s) …&rdquo;, not an error.
+        </p>
+      </li>
+      <li>
+        <h3>Download each frame PNG</h3>
+        <p>
+          Download the frames one at a time — <code>photo.gif</code> becomes{' '}
+          <code>photo-frame-01.png</code>, <code>photo-frame-02.png</code> and so on. There is no ZIP
+          bundle and no frame-range picker. Check a frame against the animation before you rely on it:
+          the next section shows when the stored frames differ from what a player displays.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="gfr-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: a 3-frame GIF</h2>
+    <p class="gfr-lede">
+      The check file is a 64 × 32 px GIF89a of 4,718 bytes with three full-canvas frames on a
+      four-colour palette (index 0 black, 1 red <code>224, 49, 49</code>, 2 green{' '}
+      <code>26, 152, 80</code>, 3 blue <code>34, 81, 255</code>). Each frame covers the whole canvas,
+      so the extracted PNGs are exact copies of the stored pixels:
+    </p>
+    <div class="gfr-table-wrap" role="region" aria-label="Worked example frame contents" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">Stored frame</th><th scope="col">Download</th><th scope="col">Sample pixels in the PNG</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Frame 1 — left half red, right half black.</th>
+            <td><code>three-frame-frame-01.png</code>, 64 × 32 px.</td>
+            <td>(8, 16) is <code>224, 49, 49, 255</code>; (48, 16) is <code>0, 0, 0, 255</code>.</td>
+          </tr>
+          <tr>
+            <th scope="row">Frame 2 — top half green, bottom half black.</th>
+            <td><code>three-frame-frame-02.png</code>, 64 × 32 px.</td>
+            <td>(8, 8) and (48, 8) are <code>26, 152, 80, 255</code>; (8, 24) is <code>0, 0, 0, 255</code>.</td>
+          </tr>
+          <tr>
+            <th scope="row">Frame 3 — black, with a blue bottom-right quarter.</th>
+            <td><code>three-frame-frame-03.png</code>, 64 × 32 px.</td>
+            <td>(48, 24) is <code>34, 81, 255, 255</code>; (8, 8) and (48, 8) are <code>0, 0, 0, 255</code>.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="gfr-note">
+      The result line for this file reads &ldquo;Extracted 3 of 3 frame(s) at 64×32 as PNGs.&rdquo;
+      Every pixel in the three PNGs is fully opaque (alpha 255): this decoder writes palette colours
+      only, with no transparency. A still GIF behaves the same way at smaller scale — the 48 × 24 px
+      single-frame check file (915 bytes, blue left half, black right half) extracts one
+      <code>static-frame-01.png</code> and reads &ldquo;Extracted 1 of 1 frame(s) at 48×24 as
+      PNGs.&rdquo; PNG byte counts depend on the canvas encoder, so dimensions and pixels — not file
+      size — are the checks to repeat on your own downloads.
+    </p>
+  </section>
+
+  <section class="gfr-section" aria-labelledby="stored-vs-displayed">
+    <h2 id="stored-vs-displayed" tabindex="-1">Stored frames are extracted as stored — not as displayed</h2>
+    <p class="gfr-lede">
+      GIF players composite an animation: each frame is drawn at its own position over the canvas
+      left by earlier frames, transparent pixels show through, and a disposal instruction resets the
+      frame area before the next one. This tool does none of that. It reads the logical screen size,
+      decodes each image block&rsquo;s palette indices in stored order into a full-canvas frame, and
+      exports that — offsets, disposal methods, delays and the transparent index are not applied, and
+      interlaced row order is not undone. Full-canvas frames (the worked example above) come out
+      exact; optimised GIFs that store only the changed rectangle do not.
+    </p>
+    <dl class="gfr-rows">
+      <div>
+        <dt>Measured: a 32 × 16 patch lands at the origin</dt>
+        <dd>
+          The probe partial-frame GIF is 64 × 32 px, 1,997 bytes: frame 1 is a full red canvas, frame 2
+          stores only a 32 × 16 green rectangle meant to sit at (32, 16). A compositing reader shows
+          frame 2 as that green patch in the bottom-right quarter. Here, frame 2 comes out as{' '}
+          <code>partial-frame-frame-02.png</code> with green filling the top eight rows edge to edge —
+          exactly 512 pixels, the stored patch written from (0, 0) onwards — and palette black
+          everywhere else, including at (48, 24) where the patch belongs on screen. If your GIF was
+          saved with frame optimisation, expect this shape of result and re-export full frames first.
+        </dd>
+      </div>
+      <div>
+        <dt>Measured: transparency becomes opaque palette colour</dt>
+        <dd>
+          A probe GIF whose graphic control extension marks palette index 0 transparent extracts that
+          half as opaque black <code>0, 0, 0, 255</code>, not as alpha 0. Alpha in every output PNG is
+          255. For the first displayed frame rebuilt by a compositing decoder, use{' '}
+          <a href={gifPngHref}>GIF to PNG</a> instead; to split a displayed-frame sequence, coalesce
+          the GIF into full frames in an editor first, then extract here.
+        </dd>
+      </div>
+      <div>
+        <dt>Timing and looping do not carry over</dt>
+        <dd>
+          Delays, the loop count and extension data are skipped while reading, and PNG has nowhere to
+          store them in any case. The downloads are still pictures in file order — keep your own list
+          of delays if you need to rebuild the animation from the frames.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="gfr-section" aria-labelledby="limits-downloads">
+    <h2 id="limits-downloads" tabindex="-1">Limits and downloads</h2>
+    <details class="gfr-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="gfr-rows">
+          <div>
+            <dt>Input</dt>
+            <dd>
+              One <code>.gif</code> file per run (the picker accepts <code>.gif</code> /{' '}
+              <code>image/gif</code>). No per-file byte cap is coded in this processor. Whether the
+              file is usable is decided by its bytes: the decoder requires at least 13 bytes starting{' '}
+              <code>GIF87a</code>/<code>GIF89a</code> style (<code>GIF</code> signature), a global or
+              per-frame colour table, and readable image blocks.
+            </dd>
+          </div>
+          <div>
+            <dt>Frames exported</dt>
+            <dd>
+              All frames are decoded, but only the first 24 are written as PNG downloads; the result
+              line states both numbers (&ldquo;Extracted 24 of 26 frame(s) at 16×8 as PNGs.&rdquo; in
+              the probe). Split a longer GIF into parts of 24 frames or fewer to extract the rest.
+            </dd>
+          </div>
+          <div>
+            <dt>Canvas size cap</dt>
+            <dd>
+              The logical screen (every output PNG) is capped at 40,000,000 pixels (width × height).
+              An over-cap canvas is refused before any frame is downloaded. There is no separate frame
+              count cap in the decoder and no total-animation pixel budget beyond that canvas cap and
+              the 24-frame export limit.
+            </dd>
+          </div>
+          <div>
+            <dt>Output</dt>
+            <dd>
+              One PNG per exported frame, each at the GIF&rsquo;s logical screen size, named from the
+              source file with the extension replaced: <code>photo.gif</code> →{' '}
+              <code>photo-frame-01.png</code>, <code>photo-frame-02.png</code>, … (two-digit padding).
+              A file name left empty once its extension is removed falls back to <code>image</code>.
+              There is no ZIP archive and no sprite sheet. Pixels only — source metadata, delays and
+              looping are not copied into the PNGs.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+
+  <section class="gfr-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If extraction stops, no frames are downloaded</h2>
+    <p class="gfr-lede">
+      Decoding completes in full before the first PNG is written, so a failure anywhere in the file
+      produces no downloads at all — not even the frames before the fault.
+    </p>
+    <details class="gfr-technical">
+      <summary>Failure messages <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="gfr-rows gfr-rows-failures">
+          <div>
+            <dt>&ldquo;Choose a GIF file first.&rdquo;</dt>
+            <dd>No file was staged when GIF Frames was selected. Choose a <code>.gif</code> file, then run again.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Choose a GIF file.&rdquo;</dt>
+            <dd>
+              The bytes are shorter than a GIF header or do not start with a <code>GIF</code> signature —
+              commonly a PNG, JPG or text file renamed to <code>.gif</code>, or a damaged download.
+              Re-export a genuine GIF and check the contents, not just the extension.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;GIF has no color table.&rdquo;</dt>
+            <dd>
+              The file has neither a global colour table nor a local one on an image block, so palette
+              indices cannot be turned into colours. Re-export the GIF with a palette.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Corrupt GIF image data.&rdquo;</dt>
+            <dd>
+              An image block&rsquo;s compressed pixel data could not be decoded. Re-export the GIF; a
+              truncated download often stops this way.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;No GIF frames found.&rdquo;</dt>
+            <dd>
+              The file parses as a GIF header but contains no image blocks. Choose a GIF that actually
+              holds pictures.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Unexpected GIF block 0x….&rdquo;</dt>
+            <dd>
+              An unrecognised block byte (shown in hex) was met where an image block, extension or the
+              trailer was expected. The file is damaged or is not a well-formed GIF — re-export it.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Image exceeds the 40-megapixel browser canvas limit.&rdquo;</dt>
+            <dd>
+              The GIF&rsquo;s logical screen is over 40,000,000 pixels. Resize a copy of the GIF to a
+              smaller canvas, then extract again.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Could not encode image.&rdquo; / &ldquo;Canvas 2D context is unavailable.&rdquo;</dt>
+            <dd>
+              A frame PNG could not be encoded, or the tab cannot create a drawing canvas. Reload the
+              page and run again; if it repeats, try a smaller GIF.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .gfr-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .gfr-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .gfr-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .gfr-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .gfr-section p { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
+  .gfr-section a {
+    color: var(--primary-pressed, #1c44dc);
+    text-underline-offset: 3px;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+  }
+  .gfr-section a:hover, .gfr-section a:focus-visible { text-decoration-thickness: 2px; }
+  .gfr-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .gfr-lede { max-inline-size: 72ch; }
+  .gfr-note { max-inline-size: 72ch; font-size: 0.9375rem; color: var(--muted, #555); }
+
+  /* --- steps --- */
+  .gfr-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: gfr-step;
+  }
+  .gfr-steps li {
+    counter-increment: gfr-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .gfr-steps li::before {
+    content: counter(gfr-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .gfr-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .gfr-rows { display: grid; margin: 0; }
+  .gfr-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .gfr-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .gfr-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .gfr-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .gfr-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  /* --- technical details --- */
+  .gfr-technical {
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+  }
+  .gfr-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    list-style: none;
+    cursor: pointer;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .gfr-technical summary::-webkit-details-marker { display: none; }
+  .gfr-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .gfr-technical[open] :global(svg) { transform: rotate(90deg); }
+  .gfr-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .gfr-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .gfr-technical > div { padding-block-end: 8px; }
+
+  /* --- worked example table --- */
+  .gfr-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    max-inline-size: 100%;
+  }
+  .gfr-section table {
+    inline-size: 100%;
+    min-inline-size: 34rem;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .gfr-section th, .gfr-section td {
+    padding: 10px 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+  }
+  .gfr-section thead th {
+    background: var(--canvas-soft, #f7f7f7);
+    font-weight: 700;
+    color: var(--ink, #333);
+  }
+  .gfr-section tbody th { inline-size: 30%; font-weight: 550; color: var(--deep-blue, #051c2c); }
+  .gfr-section td { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .gfr-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .gfr-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .gfr-section * { transition: none; }
+  }
+</style>
