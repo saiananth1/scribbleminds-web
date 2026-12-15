@@ -1,0 +1,435 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const siblingHref = localizedPath('/image-tools/image-color-blindness/', locale);
+const sections = [
+  { id: 'simulate-steps', label: 'Simulate an image' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'four-types', label: 'The four types' },
+  { id: 'limits-output', label: 'Limits and output' },
+  { id: 'if-it-fails', label: 'If it stops' },
+];
+
+const inputs = [
+  { name: 'Red', rgb: 'rgb(255, 0, 0)', hex: '#ff0000' },
+  { name: 'Green', rgb: 'rgb(0, 255, 0)', hex: '#00ff00' },
+  { name: 'Blue', rgb: 'rgb(0, 0, 255)', hex: '#0000ff' },
+  { name: 'Gray', rgb: 'rgb(128, 128, 128)', hex: '#808080' },
+] as const;
+
+const simulated = [
+  {
+    type: 'protanopia',
+    cells: [
+      { rgb: 'rgb(145, 142, 0)', hex: '#918e00' },
+      { rgb: 'rgb(110, 113, 62)', hex: '#6e713e' },
+      { rgb: 'rgb(0, 0, 193)', hex: '#0000c1' },
+      { rgb: 'rgb(128, 128, 128)', hex: '#808080' },
+    ],
+  },
+  {
+    type: 'deuteranopia',
+    cells: [
+      { rgb: 'rgb(159, 178, 0)', hex: '#9fb200' },
+      { rgb: 'rgb(96, 76, 76)', hex: '#604c4c' },
+      { rgb: 'rgb(0, 0, 178)', hex: '#0000b2' },
+      { rgb: 'rgb(128, 128, 128)', hex: '#808080' },
+    ],
+  },
+  {
+    type: 'tritanopia',
+    cells: [
+      { rgb: 'rgb(242, 0, 0)', hex: '#f20000' },
+      { rgb: 'rgb(13, 110, 121)', hex: '#0d6e79' },
+      { rgb: 'rgb(0, 145, 134)', hex: '#009186' },
+      { rgb: 'rgb(128, 128, 128)', hex: '#808080' },
+    ],
+  },
+  {
+    type: 'achromatopsia',
+    cells: [
+      { rgb: 'rgb(76, 76, 76)', hex: '#4c4c4c' },
+      { rgb: 'rgb(150, 150, 150)', hex: '#969696' },
+      { rgb: 'rgb(29, 29, 29)', hex: '#1d1d1d' },
+      { rgb: 'rgb(128, 128, 128)', hex: '#808080' },
+    ],
+  },
+] as const;
+
+const matrices = [
+  { type: 'protanopia', rows: ['0.567, 0.433, 0', '0.558, 0.442, 0', '0, 0.242, 0.758'] },
+  { type: 'deuteranopia', rows: ['0.625, 0.375, 0', '0.7, 0.3, 0', '0, 0.3, 0.7'] },
+  { type: 'tritanopia', rows: ['0.95, 0.05, 0', '0, 0.433, 0.567', '0, 0.475, 0.525'] },
+  { type: 'achromatopsia', rows: ['0.299, 0.587, 0.114', '0.299, 0.587, 0.114', '0.299, 0.587, 0.114'] },
+] as const;
+---
+
+<ToolLandingGuide {marketing} {sections} singleColumn>
+
+  <section class="cb-section" aria-labelledby="simulate-steps">
+    <h2 id="simulate-steps" tabindex="-1">Simulate one image under one type</h2>
+    <p>
+      Each run multiplies every pixel&rsquo;s red, green and blue numbers by one fixed 3&times;3 matrix and downloads
+      the recoloured picture as a PNG. That multiplication is the whole simulation here: an approximation computed
+      from the matrix numbers, with no other model behind it.
+    </p>
+    <ol class="cb-steps">
+      <li>
+        <h3>Choose file(s)</h3>
+        <p>
+          Under <strong>Source image</strong>, select <strong>Choose file(s)</strong> or drag one image into the area
+          above: PNG, JPG, JPEG, WebP, GIF, AVIF, BMP, SVG, TIFF, HEIC, ICO or TGA. There is no colour-picker or
+          palette field in this tool — the colours being checked must be in the picture itself, so make a swatch
+          picture (solid blocks are enough) when you want to test a palette.
+        </p>
+      </li>
+      <li>
+        <h3>Set Type</h3>
+        <p>
+          <strong>Type</strong> starts at <code>deuteranopia</code>. Choose one of the four offered values —
+          <code>protanopia</code>, <code>deuteranopia</code>, <code>tritanopia</code> or
+          <code>achromatopsia</code>. One run produces one type only; run again with a different Type to compare.
+        </p>
+      </li>
+      <li>
+        <h3>Color Blindness Simulator, then download</h3>
+        <p>
+          Select <strong>Color Blindness Simulator</strong> and download the PNG named from your file plus the type,
+          such as <code>swatches-deuteranopia.png</code>. The result line reads, for example,
+          “swatches-deuteranopia.png (240 &times; 60).”
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="cb-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: four solid blocks</h2>
+    <p>
+      A 240 &times; 60 px picture made of four opaque 60 px blocks — red <code>rgb(255, 0, 0)</code>, green
+      <code>rgb(0, 255, 0)</code>, blue <code>rgb(0, 0, 255)</code> and gray <code>rgb(128, 128, 128)</code> —
+      goes through each Type unchanged in size. Centre pixels of the downloaded PNGs read exactly:
+    </p>
+    <div class="cb-scroll" role="region" aria-labelledby="worked-example" tabindex="0">
+      <table>
+        <caption class="visually-hidden">
+          Simulated centre-pixel values for the red, green, blue and gray blocks under each of the four types
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Type</th>
+            {inputs.map(({ name, rgb }) => <th scope="col">{name} {rgb}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {simulated.map(({ type, cells }) => (
+            <tr>
+              <th scope="row"><code>{type}</code></th>
+              {cells.map(({ rgb, hex }) => (
+                <td><span class="cb-swatch" style={`background:${hex}`} aria-hidden="true"></span>{rgb}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Gray is <code>rgb(128, 128, 128)</code> in every row: each matrix row sums to 1, so a pixel whose red, green
+      and blue numbers are equal comes out equal again. Black and white do the same. Compare the numbers, not just
+      the colours on screen — two inputs that land on identical simulated <code>rgb(...)</code> values are identical
+      in that downloaded PNG.
+    </p>
+  </section>
+
+  <section class="cb-section" aria-labelledby="four-types">
+    <h2 id="four-types" tabindex="-1">The four types, as coded</h2>
+    <p>
+      For a pixel <code>(R, G, B)</code>, each output channel is its matrix row dotted with those three numbers.
+      What is fixed per type — and what never varies inside this tool — is:
+    </p>
+    <dl class="cb-rows">
+      <div>
+        <dt><code>protanopia</code></dt>
+        <dd>
+          Blue input feeds only the blue output (<code>0.242G + 0.758B</code>); it never reaches red or green output.
+          Pure blue therefore stays a pure blue channel: <code>rgb(0, 0, 193)</code>.
+        </dd>
+      </div>
+      <div>
+        <dt><code>deuteranopia</code> (starting value)</dt>
+        <dd>
+          Pure red becomes <code>rgb(159, 178, 0)</code> and pure green <code>rgb(96, 76, 76)</code>. The green
+          channel of red is <code>0.7 &times; 255 = 178.5</code>, stored as <code>178</code> by the clamped typed
+          array — ties round to even, not up.
+        </dd>
+      </div>
+      <div>
+        <dt><code>tritanopia</code></dt>
+        <dd>
+          Red input feeds only the red output (<code>0.95R + 0.05G</code>), while blue input spreads into green and
+          blue output. Pure blue becomes <code>rgb(0, 145, 134)</code>.
+        </dd>
+      </div>
+      <div>
+        <dt><code>achromatopsia</code></dt>
+        <dd>
+          All three rows are the same (<code>0.299, 0.587, 0.114</code>), so every pixel becomes a gray with those
+          weights: pure red <code>rgb(76, 76, 76)</code>, pure green <code>rgb(150, 150, 150)</code>, pure blue
+          <code>rgb(29, 29, 29)</code>.
+        </dd>
+      </div>
+    </dl>
+    <p>
+      There is no severity slider and no partial variant in the Type list — only these four values, each with one
+      fixed matrix. The result is a recoloured check image made by that arithmetic. It does not test or diagnose
+      anyone&rsquo;s vision, and the code contains no measurement of a viewer to adjust it by.
+    </p>
+    <details class="cb-technical">
+      <summary>Matrices, exactly as coded <Icon name="chevron" size={20} /></summary>
+      <div>
+        <p>
+          Applied as <code>R′ = m[0]R + m[1]G + m[2]B</code>, <code>G′ = m[3]R + m[4]G + m[5]B</code> and
+          <code>B′ = m[6]R + m[7]G + m[8]B</code>, writing straight into the pixel&rsquo;s clamped 8-bit channels.
+          No coefficient is negative and no row sums above 1, so channels stay inside 0–255 apart from that
+          rounding. The alpha byte is not written by this step.
+        </p>
+        <ul>
+          {matrices.map(({ type, rows }) => (
+            <li><strong><code>{type}</code></strong>: {rows.join(' &nbsp;/&nbsp; ')}</li>
+          ))}
+        </ul>
+        <p>
+          If the Type value were missing or unknown, the processor falls back to the
+          <code>deuteranopia</code> matrix; the control above offers only the four values listed, so that fallback
+          is not reachable through it.
+        </p>
+      </div>
+    </details>
+  </section>
+
+  <section class="cb-section" aria-labelledby="limits-output">
+    <h2 id="limits-output" tabindex="-1">Limits and output</h2>
+    <dl class="cb-rows">
+      <div>
+        <dt>Input file</dt>
+        <dd>
+          One image in the formats listed in step 1, decoded by the browser as a single bitmap. This processor sets
+          no byte-size limit of its own in code; the binding cap is the decoded pixel count below.
+        </dd>
+      </div>
+      <div>
+        <dt>Pixel cap</dt>
+        <dd>
+          Width &times; height may not pass 40,000,000 pixels (40 megapixels): a 6,324 &times; 6,324 px picture
+          (39,992,976 px) is under it, while 6,325 &times; 6,325 px (40,005,625 px) is refused rather than shrunk.
+        </dd>
+      </div>
+      <div>
+        <dt>Output</dt>
+        <dd>
+          One PNG at the same width and height as the decoded picture — no resizing, cropping or padding — named
+          <code>your-file-&lt;type&gt;.png</code>, for example <code>swatches-tritanopia.png</code> for the worked
+          example. Re-running with a new Type downloads a new file.
+        </dd>
+      </div>
+      <div>
+        <dt>One type per run</dt>
+        <dd>
+          A single download carries the single Type that was set. To put the four simulations side by side, run
+          four times and keep the four differently named PNGs.
+        </dd>
+      </div>
+    </dl>
+    <p>
+      The same processor branch also drives <a href={siblingHref}>Image Color Blindness</a>, with the same four
+      matrices and the same <code>&lt;type&gt;</code> file naming.
+    </p>
+  </section>
+
+  <section class="cb-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If simulating stops, read the message literally</h2>
+    <dl class="cb-rows cb-rows-failures">
+      <div>
+        <dt>“Image exceeds the 40-megapixel browser canvas limit.”</dt>
+        <dd>The decoded picture is over 40,000,000 pixels. Resize a copy below that cap first, then simulate the copy.</dd>
+      </div>
+      <div>
+        <dt>The file cannot be decoded</dt>
+        <dd>
+          The bytes are not a readable image — commonly a damaged download, or a file renamed to an image extension
+          whose contents are something else. Re-export it in one of the listed formats and check the contents, not
+          just the extension.
+        </dd>
+      </div>
+    </dl>
+    <details class="cb-technical">
+      <summary>Other stop messages in the code <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="cb-rows cb-rows-failures">
+          <div>
+            <dt>“Choose an image first.”</dt>
+            <dd>
+              The processor&rsquo;s guard for a run with no file supplied, quoted here from the processor code.
+            </dd>
+          </div>
+          <div>
+            <dt>“Canvas 2D context is unavailable.”</dt>
+            <dd>The browser could not provide a canvas drawing context for the decoded picture.</dd>
+          </div>
+          <div>
+            <dt>“Could not encode image.”</dt>
+            <dd>The recoloured canvas could not be written out as a PNG.</dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .cb-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .cb-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .cb-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .cb-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .cb-section p { margin: 0; overflow-wrap: break-word; }
+  .cb-section a {
+    color: var(--primary-pressed, #1c44dc);
+    text-underline-offset: 3px;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+  }
+  .cb-section a:hover, .cb-section a:focus-visible { text-decoration-thickness: 2px; }
+  .cb-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- steps --- */
+  .cb-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: cb-step;
+  }
+  .cb-steps li {
+    counter-increment: cb-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .cb-steps li::before {
+    content: counter(cb-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .cb-steps p { margin: 0; }
+
+  /* --- worked-example table --- */
+  .cb-scroll { overflow-x: auto; min-inline-size: 0; }
+  .cb-scroll:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
+  .cb-section table { inline-size: 100%; min-inline-size: 36rem; border-collapse: collapse; }
+  .cb-section :is(td, th) {
+    text-align: start;
+    vertical-align: top;
+    padding: 12px 16px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    line-height: 1.55;
+    font-variant-numeric: tabular-nums;
+  }
+  .cb-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
+  .cb-section thead { background: var(--hover-gray, #f1f3fd); }
+  .cb-swatch {
+    display: inline-block;
+    inline-size: 14px;
+    block-size: 14px;
+    margin-inline-end: 8px;
+    border: 1px solid var(--line-strong, #d0d0d0);
+    vertical-align: -2px;
+  }
+
+  /* --- labelled rows --- */
+  .cb-rows { display: grid; margin: 0; }
+  .cb-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .cb-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .cb-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cb-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .cb-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
+
+  /* --- technical details --- */
+  .cb-technical { border-block: 1px solid var(--line, #e6e6e6); }
+  .cb-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+  .cb-technical summary::-webkit-details-marker { display: none; }
+  .cb-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .cb-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .cb-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .cb-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+  .cb-technical ul { margin: 0; padding-inline-start: 1.25rem; }
+  .cb-technical li + li { margin-block-start: 8px; }
+
+  @media (min-width: 640px) {
+    .cb-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .cb-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (min-width: 768px) {
+    .cb-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cb-section * { transition: none; }
+  }
+</style>

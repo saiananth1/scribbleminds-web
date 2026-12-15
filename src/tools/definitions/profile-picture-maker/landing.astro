@@ -1,0 +1,387 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const sections = [
+  { id: 'profile-steps', label: 'Make a profile picture' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'shape-and-centre', label: 'Circle, square and the centre cut' },
+  { id: 'size-choice', label: 'Choosing a size' },
+  { id: 'profile-limits', label: 'Limits and downloads' },
+  { id: 'if-it-fails', label: 'If a run stops' },
+] as const;
+const cropHref = localizedPath('/image-tools/crop-image/', locale);
+const circleHref = localizedPath('/image-tools/circle-crop/', locale);
+---
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="pp-section" aria-labelledby="profile-steps">
+    <h2 id="profile-steps" tabindex="-1">Make a profile picture in three steps</h2>
+    <ol class="pp-steps">
+      <li>
+        <h3>Choose photo</h3>
+        <p>Select <strong>Choose photo</strong> or drag one image file into the area above. The picker accepts <code>image/*</code>; whether the file can be used is decided when it is decoded, not by its name.</p>
+      </li>
+      <li>
+        <h3>Set Frame shape and Output size</h3>
+        <p>
+          Set <strong>Frame shape</strong> to <strong>Circle</strong> or <strong>Square</strong>, and <strong>Output size (px)</strong> — starting at 512 — between 128 and 1024. There is no zoom, drag, border, background colour, or initials field: the centred square of your photo is the whole crop.
+        </p>
+      </li>
+      <li>
+        <h3>Select Create Avatar</h3>
+        <p>
+          Select <strong>Create Avatar</strong>. The result line reads, for the examples below, “Exported 512 × 512 circle avatar PNG.” or “Exported 256 × 256 square avatar PNG.”, and the download is named <code>avatar-512px.png</code> or <code>avatar-256px.png</code> — always from the chosen size, never from your filename.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="pp-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: one portrait photo, circle at 512 and square at 256</h2>
+    <p class="pp-lede">
+      The fixture is a fully opaque quadrant pattern (red, blue, amber and green) in portrait 256 × 384 px, so every transparent output pixel comes from the circle clip and every opaque corner pixel comes from the photo. The kept square is the centred 256 × 256 px region starting 64 px down from the top.
+    </p>
+    <div class="pp-table-wrap" role="region" aria-label="Worked example profile pictures" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">Input</th><th scope="col">Output in the probe</th><th scope="col">What the pixels show</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row"><code>portrait-photo.png</code> — PNG, 256 × 384 px, 3,608 B. The centred square starts at (0, 64); the top and bottom 64 rows are dropped, and the square corner pixel at source (0, 64) is opaque red.</th>
+            <td>Frame shape Circle, Output size 512 (the starting value): <code>avatar-512px.png</code> — PNG, 512 × 512 px, 10,488 B in the probe</td>
+            <td>
+              All four output corners have alpha 0 even though the matching source pixels are opaque. Quarter-point pixels stay pure — (128, 128) red, (384, 128) blue, (128, 384) amber, (384, 384) green — because the 256 px square is enlarged to 512 px from its centre.
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">Same <code>portrait-photo.png</code>, same centred square starting at (0, 64).</th>
+            <td>Frame shape Square, Output size 256: <code>avatar-256px.png</code> — PNG, 256 × 256 px, 2,448 B in the probe</td>
+            <td>
+              No clip is applied, so the corners keep the photo: (0, 0) is the source's opaque red, (255, 0) its blue, (0, 255) its amber and (255, 255) its green, and the centre pixel (128, 128) is its green, matching source (128, 192).
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="pp-note">
+      Probe figures come from a Node run (sharp) extracting the same centred square, resizing it, and applying a circular alpha mask for the circle. The browser draws through a canvas arc clip instead, so byte counts and the exact alpha of pixels straddling the rim can differ — dimensions, corner alpha, and interior pixels away from the quadrant seams are the checks that carry over.
+    </p>
+  </section>
+
+  <section class="pp-section" aria-labelledby="shape-and-centre">
+    <h2 id="shape-and-centre" tabindex="-1">Circle clips the corners; Square keeps them — the centre never moves</h2>
+    <dl class="pp-rows">
+      <div>
+        <dt>Centred cover square first, scaling second</dt>
+        <dd>
+          The kept region is <code>min(width, height)</code> on a side, taken from the centre — the 256 × 384 px
+          example discards 64 px from the top and 64 px from the bottom — and that square is then drawn over the
+          whole <code>size × size</code> canvas. Setting 512 on a 256 px square enlarges it twofold with no
+          sharpening step, and setting 256 on a larger photo reduces it; there is no “keep the original pixels”
+          mode. A subject sitting off-centre can be cut: centre it first with{' '}
+          <a href={cropHref}>Crop Image</a>.
+        </dd>
+      </div>
+      <div>
+        <dt>Circle leaves the corners transparent; Square shows the photo there</dt>
+        <dd>
+          Circle clips to the arc of radius <code>size ÷ 2</code> inscribed in the canvas, so pixels outside the
+          circle carry alpha 0 — the file is still square, with transparent corners. Square applies no clip, so
+          the enlarged square covers the corners with photo pixels. Neither shape fills the corners with a colour:
+          there is no background choice, ring, or border in this tool.
+        </dd>
+      </div>
+      <div>
+        <dt>Keep the face inside the middle of the square</dt>
+        <dd>
+          Geometry, not a platform figure: about 21.5% of a square lies outside its inscribed circle, so corners
+          never show in a circle. The largest square that fits wholly inside the circle has a side of about
+          70.7% of the canvas — roughly 362 px of a 512 px file, 283 px of a 400 px file. Keep the face or logo
+          inside that middle square and it survives either shape.
+        </dd>
+      </div>
+      <div>
+        <dt>Not the fixed-size circle crop</dt>
+        <dd>
+          <a href={circleHref}>Circle Crop</a> keeps your shorter side at its own pixel size and always clips a
+          circle. This maker is the one to use when you want the avatar rescaled to a chosen size, or kept
+          square for a surface that rounds corners itself.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="pp-section" aria-labelledby="size-choice">
+    <h2 id="size-choice" tabindex="-1">Choosing a size: 128 to 1024, starting at 512</h2>
+    <p class="pp-lede">
+      Output size is a single number applied to both sides, clamped in the processor to the 128–1024 px range,
+      with a missing or unreadable value falling back to 512. Pick it for the destination square you have in
+      hand rather than from a preset list — this tool has no platform presets.
+    </p>
+    <dl class="pp-rows">
+      <div>
+        <dt>One published figure inside the range</dt>
+        <dd>
+          X's help page recommends a 400 × 400 px profile photo as a JPEG, GIF or PNG under 2 MB. A 400 px PNG
+          from this tool sits inside that guidance; check the finished file's byte size before uploading, since
+          the tool itself imposes no byte cap. For destinations that publish no pixel size, 512 — the starting
+          value — is a middle choice the range supports on both sides.
+        </dd>
+      </div>
+      <div>
+        <dt>Bigger is not sharper than the source square</dt>
+        <dd>
+          Enlarging only spreads the same source pixels over more output pixels. If the kept square is smaller
+          than the size you set, the face will not gain detail; choose a size at or below the centred square of
+          a sharp source where possible.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="pp-section" aria-labelledby="profile-limits">
+    <h2 id="profile-limits" tabindex="-1">Limits, naming and what the PNG contains</h2>
+    <details class="pp-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="pp-rows">
+          <div>
+            <dt>Output name and result line</dt>
+            <dd>
+              Always <code>avatar-&lt;size&gt;px.png</code> with the size actually used after clamping — a request of
+              64 px produces <code>avatar-128px.png</code> at 128 × 128 px, and 2048 produces 1024 × 1024 px as{' '}
+              <code>avatar-1024px.png</code>. The result line is “Exported size × size shape avatar PNG.”
+            </dd>
+          </div>
+          <div>
+            <dt>Frame shape values</dt>
+            <dd>
+              The select offers only <code>circle</code> and <code>square</code>, starting at circle. The processor
+              clips only when the value is exactly circle; any other value arriving at the processor is drawn
+              unclipped, square.
+            </dd>
+          </div>
+          <div>
+            <dt>Odd differences start half a pixel in</dt>
+            <dd>
+              The centred square starts at <code>(width − side) ÷ 2</code> horizontally and{' '}
+              <code>(height − side) ÷ 2</code> vertically. When the longer side exceeds the shorter by an odd
+              number of pixels, that start is half a pixel rather than a pixel boundary; the output is still
+              exactly <code>size × size</code> px.
+            </dd>
+          </div>
+          <div>
+            <dt>Transparency inside the frame</dt>
+            <dd>
+              The clip removes only what falls outside the circle. Transparent pixels from a PNG source that lie
+              inside it are drawn as transparent in either shape, so a clear area inside the frame remains clear.
+            </dd>
+          </div>
+          <div>
+            <dt>One still, PNG only</dt>
+            <dd>
+              Each run draws the decoded image once into a single static PNG; animation timing from an animated
+              source is not carried into the output, and there is no JPG export whose corners would need a fill
+              colour.
+            </dd>
+          </div>
+          <div>
+            <dt>Orientation and metadata</dt>
+            <dd>
+              The processor decodes with <code>createImageBitmap(file)</code> and passes no orientation option, so
+              the decoded bitmap's own dimensions set the square and there is no separate EXIF-orientation step
+              in this tool. The PNG is encoded from drawn pixels, so embedded camera or location metadata from
+              the source is not copied into the download.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+
+  <section class="pp-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If a run stops, no download is produced</h2>
+    <p class="pp-lede">
+      A refused run hands back nothing — no partial PNG and no fallback format. Fix the named cause, then select
+      Create Avatar again. Note there is no pixel-dimension refusal specific to this tool: the canvas is at most
+      1024 × 1024 px, so failures come from the file itself.
+    </p>
+    <details class="pp-technical">
+      <summary>Failure messages <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="pp-rows pp-rows-failures">
+          <div>
+            <dt>“Choose an image file to frame as a profile picture.”</dt>
+            <dd>No photo has been selected yet. Choose one, then select Create Avatar again.</dd>
+          </div>
+          <div>
+            <dt>A file that cannot be decoded as an image</dt>
+            <dd>
+              The decode error is shown (wording varies by browser) and nothing is downloaded. Usual causes: a
+              damaged file, a file renamed to an image extension whose contents are something else, or a type the
+              current browser cannot decode. Re-export the file, check its contents rather than its name, then
+              run it again.
+            </dd>
+          </div>
+          <div>
+            <dt>“Avatar export failed”</dt>
+            <dd>
+              The canvas encoder returned nothing for the PNG. Retry, or frame a re-exported copy of the photo to
+              isolate the problem.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .pp-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .pp-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .pp-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .pp-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .pp-section p { margin: 0; max-inline-size: 76ch; }
+  .pp-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .pp-section a:hover, .pp-section a:focus-visible { text-decoration-thickness: 2px; }
+  .pp-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .pp-lede { max-inline-size: 72ch; }
+  .pp-note { max-inline-size: 72ch; font-size: 0.9375rem; color: var(--muted, #555); }
+
+  .pp-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: pp-step;
+  }
+  .pp-steps li {
+    counter-increment: pp-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .pp-steps li::before {
+    content: counter(pp-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .pp-steps p { margin: 0; }
+
+  .pp-rows { display: grid; margin: 0; }
+  .pp-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .pp-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .pp-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .pp-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .pp-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .pp-technical {
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+  }
+  .pp-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    list-style: none;
+    cursor: pointer;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .pp-technical summary::-webkit-details-marker { display: none; }
+  .pp-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .pp-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .pp-technical[open] :global(svg) { transform: rotate(90deg); }
+  .pp-technical > div { padding-block-end: 8px; }
+  .pp-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+
+  .pp-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    max-inline-size: 100%;
+  }
+  .pp-section table {
+    inline-size: 100%;
+    min-inline-size: 34rem;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .pp-section th, .pp-section td {
+    padding: 10px 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+  }
+  .pp-section thead th {
+    background: var(--canvas-soft, #f7f7f7);
+    font-weight: 700;
+    color: var(--ink, #333);
+  }
+  .pp-section tbody th { inline-size: 34%; font-weight: 550; color: var(--deep-blue, #051c2c); }
+  .pp-section td { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .pp-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .pp-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pp-section * { transition: none; }
+  }
+</style>

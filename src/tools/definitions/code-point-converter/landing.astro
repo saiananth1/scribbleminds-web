@@ -1,0 +1,401 @@
+---
+// Exact inputs and outputs are from the processor in
+// src/tools/suite/dev-extras.ts (code-point-converter branch, lines 302-309:
+// encode spreads the input with [...input] and writes codePointAt(0) as
+// uppercase hex after U+, padded to at least 4 digits, joined by single
+// spaces; decode finds U\+[0-9A-Fa-f]{4,6} tokens anywhere with a global
+// match and builds them with String.fromCodePoint), verified with
+// .scratch/code-point-converter-probe/probe.mjs.
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'convert-text-and-code-points', label: 'Convert text and code points' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'how-code-points-work', label: 'How code points work' },
+  { id: 'limits-and-edge-cases', label: 'Limits and edge cases' },
+] as const;
+
+const workedCases = [
+  { title: 'Encode — Hi, two plain letters', before: 'Hi', after: 'U+0048 U+0069' },
+  { title: 'Encode — A B (the space is U+0020)', before: 'A B', after: 'U+0041 U+0020 U+0042' },
+  { title: 'Encode — café with composed é', before: 'caf\u00E9', after: 'U+0063 U+0061 U+0066 U+00E9' },
+  { title: 'Encode — one emoji, one token', before: '\u{1F600}', after: 'U+1F600' },
+  {
+    title: 'Decode — space and CJK tokens back to text',
+    before: 'U+0048 U+0069 U+0020 U+4E2D',
+    after: 'Hi \u4E2D',
+  },
+  {
+    title: 'Decode — astral emoji and astral CJK',
+    before: 'U+1F600 U+20BB7',
+    after: '\u{1F600}\u{20BB7}',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="cp-section" aria-labelledby="convert-text-and-code-points">
+    <h2 id="convert-text-and-code-points" tabindex="-1">Choose the direction in Mode, then convert</h2>
+    <ol class="cp-steps">
+      <li>
+        <span>
+          <strong>Type or paste into Input text.</strong> In the <code>encode</code> direction every code point
+          counts, including spaces, tabs and line breaks. There is no file-import field in this tool.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Mode, then select Code Point Converter.</strong> The starting choice is <code>encode</code>,
+          which turns text into <code>U+XXXX</code> tokens. Switch Mode to <code>decode</code> to turn{' '}
+          <code>U+XXXX</code> tokens found in the field back into text. In the open workspace, editing the field
+          or the Mode re-runs the conversion automatically.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Read the result, then use Copy output.</strong> Check that each token has between four and six
+          hex digits after <code>U+</code> before copying — a shorter spelling such as <code>U+41</code> is
+          ignored in the decode direction rather than completed (see Limits below).
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="cp-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: letters, a space, é, and astral characters</h2>
+    <p>
+      Each code point is written in hex after <code>U+</code>: <code>H</code> is <code>U+0048</code>,{' '}
+      <code>i</code> is <code>U+0069</code>, and the gap in <code>A B</code> is a real code point too —{' '}
+      <code>U+0020</code> for the space. The emoji in the fourth case sits above <code>U+FFFF</code>, so its
+      token needs five hex digits, <code>U+1F600</code>, yet it is still one token for one character — it is
+      not split into the two surrogate halves that UTF-16 uses internally.
+    </p>
+    <div class="cp-cases">
+      {workedCases.map((entry) => (
+        <figure class="cp-case">
+          <figcaption>{entry.title}</figcaption>
+          <div class="cp-pair">
+            <div>
+              <span>Input — Input text</span>
+              <pre>{entry.before}</pre>
+            </div>
+            <div>
+              <span>Output</span>
+              <pre>{entry.after}</pre>
+            </div>
+          </div>
+        </figure>
+      ))}
+    </div>
+    <p>
+      Encoding always separates tokens with single spaces. Decoding does not need those spaces: it scans the
+      field for <code>U+</code> tokens wherever they occur and reads them in the order found, so the spaced
+      output above pastes straight back in for an exact round trip.
+    </p>
+  </section>
+
+  <section class="cp-section" aria-labelledby="how-code-points-work">
+    <h2 id="how-code-points-work" tabindex="-1">How encoding, padding and decoding work</h2>
+    <dl class="cp-rows">
+      <div>
+        <dt>Encode format — U+ plus uppercase hex, at least four digits</dt>
+        <dd>
+          Each code point becomes <code>U+</code> followed by its hex value in uppercase, padded on the left
+          with zeros to at least four digits, and the tokens are joined by single spaces:{' '}
+          <code>Hello</code> gives <code>U+0048 U+0065 U+006C U+006C U+006F</code>. Anchors: space is{' '}
+          <code>U+0020</code>, the digit <code>0</code> is <code>U+0030</code>, <code>A</code> is{' '}
+          <code>U+0041</code> and <code>a</code> is <code>U+0061</code> — exactly 0x20 higher. There is no
+          decimal, <code>0x</code> or bare-hex mode and no base selector.
+        </dd>
+      </div>
+      <div>
+        <dt>Counted code point by code point, not by UTF-16 unit or grapheme</dt>
+        <dd>
+          Encoding spreads the string into whole code points before reading values, so a character stored as a
+          UTF-16 surrogate pair still produces one token: <code>😀</code> gives <code>U+1F600</code> (one
+          token, even though the string-length count is 2 units) and the astral CJK character{' '}
+          <code>𠮷</code> gives <code>U+20BB7</code>. The reverse also holds: what looks like one grapheme can
+          give several tokens — <code>e</code> plus a combining acute accent gives two (
+          <code>U+0065 U+0301</code>), a waving hand with a skin-tone modifier gives two (
+          <code>U+1F44B U+1F3FD</code>), and a flag gives two regional indicators (
+          <code>U+1F1EF U+1F1F5</code> for 🇯🇵).
+        </dd>
+      </div>
+      <div>
+        <dt>Decode finds tokens anywhere — separators do not matter</dt>
+        <dd>
+          The decoder scans for <code>U+</code> tokens anywhere in the field and builds text from those tokens
+          in order, joined with nothing between them. Spaces, commas, tabs and line breaks between tokens are
+          simply not part of any token, and no separator is needed at all:{' '}
+          <code>U+0048U+0069</code>, <code>U+0048,U+0069</code> and the same tokens split over lines all decode
+          to <code>Hi</code>. Text around a token is passed over: <code>x U+0041 y</code> decodes to{' '}
+          <code>A</code> alone. Hex digits may be lower case on decode — <code>U+00e9</code> and{' '}
+          <code>U+20ac</code> decode to <code>é</code> and <code>€</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>Decode needs a capital U+ and four to six hex digits</dt>
+        <dd>
+          A token is exactly a capital <code>U+</code> followed by 4, 5 or 6 hex digits, so astral values use
+          five digits (<code>U+1F600</code>) or six with a leading zero (<code>U+01F600</code>), and an ordinary
+          letter can be padded to six (<code>U+000041</code> decodes to <code>A</code>). Spellings outside that
+          shape — <code>u+0041</code> with a lower-case u, <code>U+41</code>, plain decimal{' '}
+          <code>65</code>, <code>0x41</code> or a backslash-u escape — do not match at all; the Limits section
+          records what happens to them.
+        </dd>
+      </div>
+      <div>
+        <dt>Control code points are real characters</dt>
+        <dd>
+          Short values are padded, not dropped: a tab encodes to <code>U+0009</code> and a line break to{' '}
+          <code>U+000A</code>. Decoding runs the other way — <code>U+0009</code> gives a tab and{' '}
+          <code>U+000A</code> between two letter tokens gives a line break, while <code>U+0000</code> gives one
+          NUL character. These characters are present in the output even though they draw no glyph.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="cp-section" aria-labelledby="limits-and-edge-cases">
+    <h2 id="limits-and-edge-cases" tabindex="-1">Limits to check before you convert back</h2>
+    <dl class="cp-rows">
+      <div>
+        <dt>Unmatched text is dropped silently, not refused</dt>
+        <dd>
+          Anything that is not a matching token is passed over with no error. Plain text, decimal numbers,{' '}
+          <code>0x</code> spellings, lower-case <code>u+0041</code> and short forms such as <code>U+41</code>{' '}
+          contribute nothing: fed in alone they decode to empty text, and mixed with valid tokens they simply
+          vanish (<code>Hello U+0041</code> decodes to <code>A</code> only). An empty field, or one holding
+          only spaces, also decodes to empty text in this direction, and encoding an empty field returns empty
+          text — neither direction treats those as errors.
+        </dd>
+      </div>
+      <div>
+        <dt>The one refusal: a value above U+10FFFF</dt>
+        <dd>
+          A matched token whose hex value passes the largest Unicode code point stops the run with the browser
+          engine’s range-error message for that number: Chromium shows <code>Invalid code point 1114112</code>{' '}
+          for <code>U+110000</code> and <code>Invalid code point 16777215</code> for <code>U+FFFFFF</code>, while
+          WebKit shows “Arguments contain a value that is out of range of code points” for any of them. One
+          out-of-range token refuses the whole run; valid tokens earlier in the same field are not returned on
+          their own. Encoding has no refusal case.
+        </dd>
+      </div>
+      <div>
+        <dt>More than six hex digits are cut at six</dt>
+        <dd>
+          A token can match at most six hex digits, so a longer run is read as its first six digits followed by
+          whatever still matches afterwards. <code>U+0000041</code> (seven digits) decodes as{' '}
+          <code>U+000004</code> plus a dropped trailing <code>1</code> — a single control character, not{' '}
+          <code>A</code>. <code>U+1234567</code> starts with the six digits <code>123456</code> (decimal
+          1193046), so it stops with the same out-of-range refusal (<code>Invalid code point 1193046</code> in
+          Chromium) instead of decoding.
+        </dd>
+      </div>
+      <div>
+        <dt>Surrogate values decode literally unless paired</dt>
+        <dd>
+          Tokens in the <code>U+D800</code> to <code>U+DFFF</code> range are accepted as individual values
+          rather than rejected. On their own they become lone surrogate code units with no proper glyph — a
+          single <code>U+D83D</code> produces one such unit — but two tokens that form a pair decode together:
+          <code>U+D83D U+DE00</code> gives <code>😀</code>. Encoding never writes an emoji that way; it writes
+          the single token <code>U+1F600</code>.
+        </dd>
+      </div>
+    </dl>
+    <details class="cp-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="cp-rows">
+          <div>
+            <dt>How each direction is computed</dt>
+            <dd>
+              Encoding spreads the input with <code>[...input]</code>, reads each element with{' '}
+              <code>codePointAt(0)</code>, formats it with{' '}
+              <code>toString(16).toUpperCase().padStart(4, '0')</code> behind a <code>U+</code> prefix, and
+              joins the tokens with single spaces. Decoding runs a global match for{' '}
+              <code>{'/U\\+[0-9A-Fa-f]{4,6}/g'}</code> over the whole field, reads each token with{' '}
+              <code>parseInt(tok.slice(2), 16)</code>, builds characters with{' '}
+              <code>String.fromCodePoint</code> and joins them with no separator. Tokens are handled in the
+              order found, and the first out-of-range token is the one named in the error.
+            </dd>
+          </div>
+          <div>
+            <dt>Why astral characters stay whole</dt>
+            <dd>
+              JavaScript strings are sequences of UTF-16 code units, and a character above <code>U+FFFF</code>{' '}
+              occupies two units as a surrogate pair — that is why <code>'😀'.length</code> is 2. Spreading a
+              string uses its code-point iterator instead, yielding <code>😀</code> as one element, and{' '}
+              <code>codePointAt(0)</code> on that element returns the full value 128512, whose hex form is{' '}
+              <code>1F600</code>. Indexing by position with <code>charCodeAt</code> would visit the two halves
+              separately; this processor never does, which is also why it counts code points rather than
+              grapheme clusters.
+            </dd>
+          </div>
+          <div>
+            <dt>Accented letters, code point by code point</dt>
+            <dd>
+              The composed <code>é</code> (U+00E9) used above is one code point, so <code>café</code> encodes
+              to <code>U+0063 U+0061 U+0066 U+00E9</code>. The same visible letter stored as <code>e</code> plus
+              a combining acute accent (U+0301) is two code points and encodes to{' '}
+              <code>U+0065 U+0301</code>; decoding that pair returns the two-code-point sequence again, not the
+              composed single character. The converter reports the code points actually in the field and never
+              normalises them into a different form.
+            </dd>
+          </div>
+          <div>
+            <dt>Text result with Copy output</dt>
+            <dd>
+              The result is text on screen with a Copy output button; this tool offers no file download. A long
+              result is cut in the on-screen preview after 600 lines or 120,000 characters, with a note naming
+              the total line count, while Copy output still copies the full converted text — use it rather than
+              selecting from a shortened preview.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .cp-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .cp-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .cp-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .cp-section p { margin: 0; max-inline-size: 74ch; }
+  .cp-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .cp-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: cp-step;
+  }
+  .cp-steps li {
+    counter-increment: cp-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .cp-steps li::before {
+    content: counter(cp-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .cp-steps span { min-inline-size: 0; }
+
+  .cp-cases { display: grid; gap: 16px; min-inline-size: 0; }
+  .cp-case { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
+  .cp-case figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cp-pair { display: grid; gap: 12px; min-inline-size: 0; }
+  .cp-pair > div { display: grid; gap: 6px; min-inline-size: 0; }
+  .cp-pair span {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted, #5b6b7a);
+  }
+  .cp-pair pre {
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-x: auto;
+    min-inline-size: 0;
+  }
+
+  .cp-rows { display: grid; margin: 0; }
+  .cp-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .cp-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .cp-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cp-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .cp-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .cp-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .cp-technical summary::-webkit-details-marker { display: none; }
+  .cp-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .cp-technical[open] :global(svg) { transform: rotate(90deg); }
+  .cp-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .cp-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .cp-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .cp-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cp-section * { transition: none; }
+  }
+</style>

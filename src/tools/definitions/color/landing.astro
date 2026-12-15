@@ -1,0 +1,314 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'convert-color', label: 'Convert a color' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-conversion-works', label: 'How conversion works' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Outputs verified against the slug === 'color' branch of
+// src/tools/suite/design-extras.ts in
+// .scratch/color-converter-probe/probe.mjs (plain-JS replication of
+// hexToRgb, rgbToHex, rgbToHsl and the branch's format rows).
+const examples = [
+  {
+    title: '#2251ff brand blue',
+    result: '#2251ff',
+    meta: 'RGB rgb(34, 81, 255) · RGBA (opaque) rgba(34, 81, 255, 1) · HSL hsl(227, 100%, 57%) · CMYK (approx.) 87%, 68%, 0%, 0% · On white contrast 5.69:1 · On black contrast 3.69:1',
+  },
+  {
+    title: '#ff0000 pure red',
+    result: '#ff0000',
+    meta: 'RGB rgb(255, 0, 0) · RGBA (opaque) rgba(255, 0, 0, 1) · HSL hsl(0, 100%, 50%) · CMYK (approx.) 0%, 100%, 100%, 0% · On white contrast 4.00:1 · On black contrast 5.25:1',
+  },
+  {
+    title: '#808080 gray',
+    result: '#808080',
+    meta: 'RGB rgb(128, 128, 128) · RGBA (opaque) rgba(128, 128, 128, 1) · HSL hsl(0, 0%, 50%) · CMYK (approx.) 0%, 0%, 0%, 50% · On white contrast 3.95:1 · On black contrast 5.32:1',
+  },
+  {
+    title: '#000000 black',
+    result: '#000000',
+    meta: 'RGB rgb(0, 0, 0) · RGBA (opaque) rgba(0, 0, 0, 1) · HSL hsl(0, 0%, 0%) · CMYK (approx.) 0%, 0%, 0%, 100% · On white contrast 21.00:1 · On black contrast 1.00:1',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="cc-section" aria-labelledby="convert-color">
+    <h2 id="convert-color" tabindex="-1">Pick a color, then select Color Converter</h2>
+    <ol class="cc-steps">
+      <li>
+        <span>
+          <strong>Set Color.</strong> Choose a color with the picker. It starts at #2251ff, and
+          this is the only field on the landing stage.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Color Converter.</strong> It runs straight away with the starting
+          color #2251ff and opens the workspace, where the swatch appears.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Read the Format/Value table.</strong> The result line is the HEX value, such
+          as “#ff0000”, and the table lists the same color as RGB, RGBA (opaque), HSL,
+          CMYK (approx.), On white contrast and On black contrast. Three CSS lines using the
+          HEX value follow the table.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="cc-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>Set Color as shown:</p>
+    <ul class="cc-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p><strong>{example.result}</strong>.</p>
+          <p class="cc-meta">{example.meta}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      The first example is the starting conversion: Color #2251ff. The gray example has equal
+      channels, so its HSL hue and saturation are both 0. The black example reaches the CMYK
+      k = 100% edge, with cyan, magenta and yellow at 0%.
+    </p>
+  </section>
+
+  <section class="cc-section" aria-labelledby="how-conversion-works">
+    <h2 id="how-conversion-works" tabindex="-1">Each HEX pair becomes one decimal channel</h2>
+    <p>
+      A six-digit HEX value holds three two-digit hex pairs in red–green–blue order. Each pair
+      is read in base 16 as a decimal channel from 0 to 255, then expressed in the other
+      formats. In table order, the outputs are:
+    </p>
+    <ul class="cc-units">
+      <li><strong>HEX</strong> — the channels written back as lowercase two-digit hex pairs, such as #ff0000</li>
+      <li><strong>RGB</strong> — <code>rgb(r, g, b)</code> with decimal channels, such as rgb(255, 0, 0)</li>
+      <li><strong>RGBA (opaque)</strong> — <code>rgba(r, g, b, 1)</code>; the alpha is always 1</li>
+      <li><strong>HSL</strong> — hue, saturation and lightness as rounded integers, such as hsl(227, 100%, 57%)</li>
+      <li><strong>CMYK (approx.)</strong> — four rounded percentages, such as 87%, 68%, 0%, 0%</li>
+      <li><strong>On white / On black contrast</strong> — a ratio shown to two decimal places, such as 5.69:1</li>
+    </ul>
+    <p>
+      HEX and RGB carry the same three channels, so they agree exactly. HSL, CMYK and the
+      contrast ratios are derived from those channels and shown rounded, as described below.
+    </p>
+  </section>
+
+  <section class="cc-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and rounding</h2>
+    <dl class="cc-rows">
+      <div>
+        <dt>One picker only</dt>
+        <dd>
+          Color is a color picker supplying a six-digit HEX value. There is no text box for
+          rgb(), hsl(), a color name or an alpha value to pick.
+        </dd>
+      </div>
+      <div>
+        <dt>Outputs</dt>
+        <dd>
+          The HEX result line, a swatch, the Format/Value table and three CSS lines using the
+          HEX value. Nothing else is shown.
+        </dd>
+      </div>
+    </dl>
+    <details class="cc-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="cc-rows">
+          <div>
+            <dt>Alpha is always opaque</dt>
+            <dd>
+              The picker has no alpha control, and the RGBA row always ends in , 1. A value
+              prefixed with # that is not exactly 3 or 6 hex digits — including 8-digit
+              #ff000080 and 4-digit #f008 — stops with “Enter a hex color like #2251ff.”
+              The picker supplies six digits, so ordinary use does not reach that error.
+            </dd>
+          </div>
+          <div>
+            <dt>Non-HEX processor values</dt>
+            <dd>
+              In the processor, a value that neither starts with # nor is 3–6 bare hex digits
+              is replaced with #2251ff rather than parsed. That covers rgb(255, 0, 0),
+              rgba(255, 0, 0, 0.5), hsl(0, 100%, 50%) and a name such as red: each produces
+              the #2251ff rows. The picker on this page offers no way to enter them.
+            </dd>
+          </div>
+          <div>
+            <dt>Short and bare HEX</dt>
+            <dd>
+              At processor level, a 3-digit value doubles each digit — #f00 becomes #ff0000 —
+              a bare value such as ff0000 needs no #, and upper-case digits such as #2251FF
+              are shown as lowercase #2251ff.
+            </dd>
+          </div>
+          <div>
+            <dt>HSL rounding</dt>
+            <dd>
+              Hue, saturation and lightness are each rounded to a whole number: the brand
+              blue’s hue is 227.23…° before rounding and shows as 227, and its lightness
+              56.67…% shows as 57%. When all channels are equal, hue and saturation are 0.
+            </dd>
+          </div>
+          <div>
+            <dt>CMYK rounding</dt>
+            <dd>
+              With k = 1 − max(r, g, b) ÷ 255, each of cyan, magenta, yellow and k is rounded
+              to a whole percentage. At k = 1 (black) cyan, magenta and yellow are set to 0%
+              instead of dividing by zero. The label says “(approx.)”: this is the simple
+              formula, with no press profile applied.
+            </dd>
+          </div>
+          <div>
+            <dt>Contrast rounding</dt>
+            <dd>
+              Contrast ratios always show two decimal places, so black on white shows
+              21.00:1 and black on black shows 1.00:1.
+            </dd>
+          </div>
+          <div>
+            <dt>Invalid #-prefixed HEX</dt>
+            <dd>“Enter a hex color like #2251ff.”</dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .cc-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .cc-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .cc-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .cc-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .cc-section p { margin: 0; max-inline-size: 74ch; }
+  .cc-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .cc-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: cc-step;
+  }
+  .cc-steps li {
+    counter-increment: cc-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .cc-steps li::before {
+    content: counter(cc-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .cc-steps span { min-inline-size: 0; }
+
+  .cc-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .cc-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .cc-examples h3 { margin: 0; }
+  .cc-examples p { overflow-wrap: anywhere; }
+  .cc-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .cc-units { display: grid; gap: 6px; margin: 0; padding-inline-start: 1.25rem; }
+  .cc-units li { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+  .cc-rows { display: grid; margin: 0; }
+  .cc-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .cc-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .cc-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cc-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .cc-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .cc-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .cc-technical summary::-webkit-details-marker { display: none; }
+  .cc-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .cc-technical[open] :global(svg) { transform: rotate(90deg); }
+  .cc-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .cc-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .cc-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cc-section * { transition: none; }
+  }
+</style>

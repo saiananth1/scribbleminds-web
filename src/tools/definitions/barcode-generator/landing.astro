@@ -1,0 +1,339 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'make-a-barcode', label: 'Make a barcode' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'how-encoding-works', label: 'How encoding works' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Module pattern, checksum and sizes below were verified against the tool's
+// own encoding code in .scratch/barcode-generator-probe/probe.mjs, which
+// reproduced a real downloaded SVG byte-for-byte. The pattern is the 68
+// modules of “A12” (Start B, three data symbols, checksum, stop), in order.
+const a12Modules = '11010010000101000110001001110011011001110010110010111001100011101011';
+const examples = [
+  {
+    text: 'A12',
+    values: 'A = 33, 1 = 17, 2 = 18',
+    total: '104 + 33×1 + 17×2 + 18×3 = 225',
+    checksum: '225 mod 103 = 19',
+    symbols: '104, 33, 17, 18, 19, 106',
+    meta: '68 modules · SVG 168 × 114 · 34 one-module rects · barcode-generator-A12.svg',
+  },
+  {
+    text: 'WIDGET-SKU-8842-X',
+    values: '17 characters, each valued at its character code minus 32',
+    total: 'Weighted total 4,871',
+    checksum: '4,871 mod 103 = 30',
+    symbols: 'Start B, 17 data symbols, checksum 30, stop',
+    meta: '222 modules · SVG 476 × 114 · 114 one-module rects · barcode-generator-WIDGET-SKU-8842-X.svg',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="bc-section" aria-labelledby="make-a-barcode">
+    <h2 id="make-a-barcode" tabindex="-1">Type the text, then generate the SVG</h2>
+    <ol class="bc-steps">
+      <li>
+        <span>
+          <strong>Enter Barcode text (ASCII).</strong> This single field holds at most
+          64 characters. Leading and trailing whitespace is removed before encoding;
+          spaces inside the text stay in.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Generate Barcode.</strong> The result line reads
+          “Code 128B (your text)” and the output shows the SVG source and a preview
+          of the bars with the text printed underneath.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Download the .svg file.</strong> SVG is the only download format —
+          there is no PNG option and no setting for bar width, bar height or colour.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="bc-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: “A12”</h2>
+    <div class="bc-diagram" aria-hidden="true">
+      <div class="bc-modules">
+        {a12Modules.split('').map((bit) => <span class:list={{ on: bit === '1' }} />)}
+      </div>
+      <p>Start B &nbsp;·&nbsp; A &nbsp;·&nbsp; 1 &nbsp;·&nbsp; 2 &nbsp;·&nbsp; checksum 19 &nbsp;·&nbsp; stop</p>
+    </div>
+    <ul class="bc-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.text}</h3>
+          <p>{example.values}.</p>
+          <p>{example.total}; {example.checksum}.</p>
+          <p class="bc-meta">Symbols: {example.symbols}</p>
+          <p class="bc-meta">{example.meta}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      Every symbol before the stop is 11 modules wide; the stop symbol is 13.
+      “A12” is therefore 5 × 11 + 13 = 68 modules. At 2 units per module with
+      16 units of blank margin at each end, the SVG is 68 × 2 + 32 = 168 units
+      wide and 114 units high.
+    </p>
+  </section>
+
+  <section class="bc-section" aria-labelledby="how-encoding-works">
+    <h2 id="how-encoding-works" tabindex="-1">How the encoding works</h2>
+    <p>
+      This generator always uses Code 128 subset B. The first symbol is always
+      Start B, value 104 — there is no subset switching and no packing of digit
+      pairs into single symbols. Each character becomes one symbol whose value
+      is its character code minus 32: “A” (65) is 33, “1” (49) is 17, and a
+      space is 0. Each data symbol is then drawn from an 11-module bar pattern
+      by table lookup.
+    </p>
+    <p>
+      The checksum symbol comes next. Start B is added to each data value
+      multiplied by its position (the first character ×1, the second ×2, and
+      so on), and the total modulo 103 becomes the checksum value. For “A12”
+      that is 104 + 33 + 17×2 + 18×3 = 225, and 225 mod 103 = 19. The stop
+      symbol, value 106, ends the pattern. The trimmed text is printed under
+      the bars in the SVG, and the filename is
+      <code>barcode-generator-</code> plus that text, with each run of
+      characters other than letters, digits, underscore or hyphen replaced
+      by a single underscore — so “HELLO WORLD” downloads as
+      <code>barcode-generator-HELLO_WORLD.svg</code>.
+    </p>
+  </section>
+
+  <section class="bc-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and the blank margins</h2>
+    <dl class="bc-rows">
+      <div>
+        <dt>Characters</dt>
+        <dd>
+          A character is refused when its code minus 32 falls outside 0 to 95.
+          Accented letters, a tab inside the text, and emoji stop it with
+          “Code 128B supports printable ASCII characters (32-127).”
+        </dd>
+      </div>
+      <div>
+        <dt>Empty text</dt>
+        <dd>
+          Text made only of whitespace is trimmed to nothing and stops with
+          “Enter text or digits to encode.” A completely empty field is
+          different: it encodes the default text SCRIBBLEMINDS-2026 instead.
+          Check the result line before downloading.
+        </dd>
+      </div>
+      <div>
+        <dt>Fixed drawing</dt>
+        <dd>
+          Every download uses the same drawing: 2-unit modules, bars 74 units
+          high starting 14 units from the top, a 13-unit monospace label, and
+          a 114-unit-high canvas. Longer text makes a wider SVG, not smaller
+          bars. Nothing in the tool changes module width, bar height, colours
+          or margins.
+        </dd>
+      </div>
+      <div>
+        <dt>Blank margins</dt>
+        <dd>
+          Each end of the bars has a 16-unit blank margin inside the SVG —
+          eight 2-unit modules. That is the whole margin the file contains,
+          and there is no setting to widen it. This page makes no claim about
+          any particular printed size or reader; keep the blank ends intact
+          when you place the SVG, rather than cropping them away.
+        </dd>
+      </div>
+    </dl>
+    <details class="bc-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="bc-rows">
+          <div>
+            <dt>Checksum range</dt>
+            <dd>
+              The checksum is a remainder modulo 103, so it ranges from 0 to
+              102 — wider than the data values, which stop at 95. “AB” gives
+              checksum 102: 104 + 33 + 34×2 = 205, and 205 mod 103 = 102. The
+              checksum is a symbol value, not an extra printed character.
+            </dd>
+          </div>
+          <div>
+            <dt>One rect per filled module</dt>
+            <dd>
+              Each filled (“1”) module is emitted as its own rectangle, 2 units
+              wide and 74 units high, at y = 14. Adjacent filled modules are
+              separate rectangles rather than one merged bar, which is why the
+              rect counts above match the count of 1-modules in each pattern.
+            </dd>
+          </div>
+          <div>
+            <dt>Range check, exactly as coded</dt>
+            <dd>
+              The check is arithmetic: character code minus 32 must lie between
+              0 and 95 inclusive, so character codes 32 through 127 pass it.
+              The refusal message quotes that range as
+              “Code 128B supports printable ASCII characters (32-127).”
+            </dd>
+          </div>
+          <div>
+            <dt>Trimming and the label</dt>
+            <dd>
+              The input is trimmed as a whole, so “&nbsp;&nbsp;A12&nbsp;&nbsp;”
+              encodes the same barcode as “A12”. Internal spaces are kept and
+              encode as value 0. The printed label escapes &amp;, &lt; and
+              &gt; for the SVG text element.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .bc-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .bc-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .bc-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .bc-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .bc-section p { margin: 0; max-inline-size: 74ch; }
+  .bc-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .bc-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: bc-step;
+  }
+  .bc-steps li {
+    counter-increment: bc-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .bc-steps li::before {
+    content: counter(bc-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .bc-steps span { min-inline-size: 0; }
+
+  .bc-diagram {
+    display: grid;
+    gap: 10px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+    text-align: center;
+  }
+  .bc-modules { display: flex; inline-size: 100%; min-inline-size: 0; }
+  .bc-modules span { flex: 1 1 0; block-size: 56px; min-inline-size: 0; }
+  .bc-modules span.on { background: var(--deep-blue, #051c2c); }
+  .bc-diagram p { margin: 0 auto; color: var(--muted, #5a6b7a); font-size: 0.875rem; overflow-wrap: anywhere; }
+
+  .bc-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .bc-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .bc-examples h3 { margin: 0; overflow-wrap: anywhere; }
+  .bc-examples p { overflow-wrap: anywhere; }
+  .bc-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .bc-rows { display: grid; margin: 0; }
+  .bc-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .bc-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .bc-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .bc-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .bc-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .bc-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .bc-technical summary::-webkit-details-marker { display: none; }
+  .bc-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .bc-technical[open] :global(svg) { transform: rotate(90deg); }
+  .bc-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .bc-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .bc-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bc-section * { transition: none; }
+  }
+</style>

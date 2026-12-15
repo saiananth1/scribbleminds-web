@@ -1,0 +1,283 @@
+{
+  "encode": [
+    {
+      "name": "empty",
+      "input": "",
+      "expected": ""
+    },
+    {
+      "name": "A",
+      "input": "A",
+      "expected": "U+0041"
+    },
+    {
+      "name": "Hi",
+      "input": "Hi",
+      "expected": "U+0048 U+0069"
+    },
+    {
+      "name": "Hello",
+      "input": "Hello",
+      "expected": "U+0048 U+0065 U+006C U+006C U+006F"
+    },
+    {
+      "name": "single space",
+      "input": " ",
+      "expected": "U+0020"
+    },
+    {
+      "name": "A space B",
+      "input": "A B",
+      "expected": "U+0041 U+0020 U+0042"
+    },
+    {
+      "name": "digit 0",
+      "input": "0",
+      "expected": "U+0030"
+    },
+    {
+      "name": "lowercase a",
+      "input": "a",
+      "expected": "U+0061"
+    },
+    {
+      "name": "tab",
+      "input": "\t",
+      "expected": "U+0009"
+    },
+    {
+      "name": "line break inside",
+      "input": "a\nb",
+      "expected": "U+0061 U+000A U+0062"
+    },
+    {
+      "name": "e-acute composed U+00E9",
+      "input": "é",
+      "expected": "U+00E9"
+    },
+    {
+      "name": "cafe with e-acute",
+      "input": "café",
+      "expected": "U+0063 U+0061 U+0066 U+00E9"
+    },
+    {
+      "name": "euro sign",
+      "input": "€",
+      "expected": "U+20AC"
+    },
+    {
+      "name": "CJK BMP U+4E2D",
+      "input": "中",
+      "expected": "U+4E2D"
+    },
+    {
+      "name": "CJK astral U+20BB7",
+      "input": "𠮷",
+      "expected": "U+20BB7"
+    },
+    {
+      "name": "grinning face U+1F600",
+      "input": "😀",
+      "expected": "U+1F600"
+    },
+    {
+      "name": "A + e-acute + emoji",
+      "input": "Aé😀",
+      "expected": "U+0041 U+00E9 U+1F600"
+    },
+    {
+      "name": "wave + skin tone",
+      "input": "👋🏽",
+      "expected": "U+1F44B U+1F3FD"
+    },
+    {
+      "name": "flag JP regional indicators",
+      "input": "🇯🇵",
+      "expected": "U+1F1EF U+1F1F5"
+    },
+    {
+      "name": "e + combining acute U+0301",
+      "input": "é",
+      "expected": "U+0065 U+0301"
+    }
+  ],
+  "decode": [
+    {
+      "name": "empty",
+      "input": "",
+      "expected": ""
+    },
+    {
+      "name": "spaces only",
+      "input": "   ",
+      "expected": ""
+    },
+    {
+      "name": "single A",
+      "input": "U+0041",
+      "expected": "A"
+    },
+    {
+      "name": "Hi space-separated",
+      "input": "U+0048 U+0069",
+      "expected": "Hi"
+    },
+    {
+      "name": "Hi adjacent",
+      "input": "U+0048U+0069",
+      "expected": "Hi"
+    },
+    {
+      "name": "Hi comma-separated",
+      "input": "U+0048,U+0069",
+      "expected": "Hi"
+    },
+    {
+      "name": "Hi newline separated",
+      "input": "U+0048\nU+0069",
+      "expected": "Hi"
+    },
+    {
+      "name": "Hi tab separated",
+      "input": "U+0048\tU+0069",
+      "expected": "Hi"
+    },
+    {
+      "name": "text around a token",
+      "input": "x U+0041 y",
+      "expected": "A"
+    },
+    {
+      "name": "A space B",
+      "input": "U+0041 U+0020 U+0042",
+      "expected": "A B"
+    },
+    {
+      "name": "single space code",
+      "input": "U+0020",
+      "expected": " "
+    },
+    {
+      "name": "digit 0 code",
+      "input": "U+0030",
+      "expected": "0"
+    },
+    {
+      "name": "tab code then A",
+      "input": "U+0009 U+0041",
+      "expected": "\tA"
+    },
+    {
+      "name": "line feed code inside",
+      "input": "U+0061 U+000A U+0062",
+      "expected": "a\nb"
+    },
+    {
+      "name": "lowercase hex digits",
+      "input": "U+00e9",
+      "expected": "é"
+    },
+    {
+      "name": "six-digit leading zeros",
+      "input": "U+000041",
+      "expected": "A"
+    },
+    {
+      "name": "cafe code points",
+      "input": "U+0063 U+0061 U+0066 U+00E9",
+      "expected": "café"
+    },
+    {
+      "name": "euro sign",
+      "input": "U+20AC",
+      "expected": "€"
+    },
+    {
+      "name": "lowercase hex euro",
+      "input": "U+20ac",
+      "expected": "€"
+    },
+    {
+      "name": "CJK BMP",
+      "input": "U+4E2D",
+      "expected": "中"
+    },
+    {
+      "name": "CJK astral",
+      "input": "U+20BB7",
+      "expected": "𠮷"
+    },
+    {
+      "name": "grinning face astral",
+      "input": "U+1F600",
+      "expected": "😀"
+    },
+    {
+      "name": "emoji as surrogate pair tokens",
+      "input": "U+D83D U+DE00",
+      "expected": "😀"
+    },
+    {
+      "name": "e + combining acute",
+      "input": "U+0065 U+0301",
+      "expected": "é"
+    },
+    {
+      "name": "lowercase u ignored",
+      "input": "u+0041",
+      "expected": ""
+    },
+    {
+      "name": "two-digit short form ignored",
+      "input": "U+41",
+      "expected": ""
+    },
+    {
+      "name": "three-digit short form ignored",
+      "input": "U+041",
+      "expected": ""
+    },
+    {
+      "name": "plain decimal ignored",
+      "input": "65 66",
+      "expected": ""
+    },
+    {
+      "name": "0x form ignored",
+      "input": "0x41 0x42",
+      "expected": ""
+    },
+    {
+      "name": "backslash-u escape ignored",
+      "input": "\\u0041",
+      "expected": ""
+    },
+    {
+      "name": "plain text ignored",
+      "input": "Hi",
+      "expected": ""
+    }
+  ],
+  "refusals": [
+    {
+      "name": "U+110000 just above max",
+      "input": "U+110000",
+      "error": "Invalid code point 1114112"
+    },
+    {
+      "name": "U+FFFFFF six Fs",
+      "input": "U+FFFFFF",
+      "error": "Invalid code point 16777215"
+    },
+    {
+      "name": "seven digits take first six",
+      "input": "U+1234567",
+      "error": "Invalid code point 1193046"
+    },
+    {
+      "name": "valid then invalid",
+      "input": "U+0041 U+110000",
+      "error": "Invalid code point 1114112"
+    }
+  ]
+}
