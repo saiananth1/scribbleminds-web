@@ -1,0 +1,425 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'replace-in-source-text', label: 'Replace in source text' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-matching-and-replacement-work', label: 'How matching works' },
+  { id: 'limits-and-edge-cases', label: 'Limits and edge cases' },
+] as const;
+
+// Outputs verified by replicating the find-replace branch in
+// src/tools/suite/text-suite.ts in .scratch/find-replace-probe/probe.mjs:
+// with neither checkbox, replace is split(find).join(replace), so the
+// replacement is inserted exactly as typed. With Case-insensitive (alone, or
+// with the regex checkbox) the pattern goes through String.replace, so
+// $$, $&, $`, $', $n and $<name> in Replace with are interpreted.
+const examples = [
+  {
+    source: 'Hello world! Hello again.',
+    findReplace: 'Hello → Hi',
+    options: 'Neither checkbox',
+    output: 'Hi world! Hi again.',
+  },
+  {
+    source: 'Draft draft DRAFT',
+    findReplace: 'draft → final',
+    options: 'Case-insensitive',
+    output: 'final final final',
+  },
+  {
+    source: 'Smith, John',
+    findReplace: '(\\w+), (\\w+) → $2, $1',
+    options: 'Treat Find as regular expression',
+    output: 'John, Smith',
+  },
+  {
+    source: 'Total 5 due',
+    findReplace: '5 → $$5',
+    options: 'Neither checkbox',
+    output: 'Total $$5 due',
+  },
+  {
+    source: 'Total 5 due',
+    findReplace: '\\d+ → $$5',
+    options: 'Treat Find as regular expression',
+    output: 'Total $5 due',
+  },
+  {
+    source: 'x HELLO y hello',
+    findReplace: 'hello → [$&]',
+    options: 'Case-insensitive',
+    output: 'x [HELLO] y [hello]',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="fr-section" aria-labelledby="replace-in-source-text">
+    <h2 id="replace-in-source-text" tabindex="-1">Paste text, then select Replace All</h2>
+    <ol class="fr-steps">
+      <li>
+        <span>
+          <strong>Type or paste into Source text.</strong> On the landing page that textarea is
+          the only field shown. Select <strong>Replace All</strong> once to open the workspace,
+          where Find, Replace with and the two checkboxes appear.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Enter Find and Replace with, then choose the checkboxes.</strong>
+          <strong>Treat Find as regular expression</strong> decides whether Find is exact text
+          or a pattern. <strong>Case-insensitive</strong> decides whether letter case must match.
+          There is no whole-word checkbox and no field for extra regex flags.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Replace All and read the replaced text.</strong> Every match is
+          replaced in one run. The output is the replaced text only — there is no count of
+          matches, no highlight and no diff, so compare it with your source text yourself.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="fr-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>
+      Each row is the exact output for the source text and settings shown. Rows four and five
+      use the same replacement, <code>$$5</code>, and give different results: with neither
+      checkbox it is typed into the output exactly, while in regex mode <code>$$</code> becomes
+      a single <code>$</code>.
+    </p>
+    <div class="fr-table-wrap">
+      <table class="fr-table">
+        <thead>
+          <tr>
+            <th scope="col">Source text</th>
+            <th scope="col">Find → Replace with</th>
+            <th scope="col">Checkboxes</th>
+            <th scope="col">Output</th>
+          </tr>
+        </thead>
+        <tbody>
+          {examples.map((example) => (
+            <tr>
+              <td class="fr-example-text"><code>{example.source}</code></td>
+              <td><code>{example.findReplace}</code></td>
+              <td>{example.options}</td>
+              <td><code>{example.output}</code></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p>
+      In row two, Case-insensitive alone is enough to change <code>DRAFT</code> as well as
+      <code>Draft</code> and <code>draft</code>. In row six the same checkbox leaves the
+      replacement <code>[$&amp;]</code> interpreted rather than typed: <code>$&amp;</code> is
+      the text that matched, so <code>HELLO</code> and <code>hello</code> keep their own cases
+      inside the brackets.
+    </p>
+  </section>
+
+  <section class="fr-section" aria-labelledby="how-matching-and-replacement-work">
+    <h2 id="how-matching-and-replacement-work" tabindex="-1">How matching and replacement work</h2>
+    <dl class="fr-rows">
+      <div>
+        <dt>Neither checkbox: exact text, exact replacement</dt>
+        <dd>
+          Find is matched character for character and case must match, so <code>Hello</code>
+          does not change <code>hello</code>. Regex characters in Find have no special meaning:
+          <code>a+b</code> matches <code>a+b</code>, not <code>aaab</code>, and <code>1.2</code>
+          matches <code>1.2</code>, not <code>152</code>. Replace with is inserted exactly as
+          typed, including any <code>$</code> sequences.
+        </dd>
+      </div>
+      <div>
+        <dt>Case-insensitive alone: exact text, any case</dt>
+        <dd>
+          Find is still the exact text — the code puts a backslash before each regex
+          metacharacter in it before matching — but the match ignores case. The replacement is the exception
+          to the row above: it is passed through the same string replacement used for regex
+          patterns, so the <code>$</code> patterns below apply even though Find stayed literal.
+        </dd>
+      </div>
+      <div>
+        <dt>Treat Find as regular expression: Find is a pattern</dt>
+        <dd>
+          Find is built into a regular expression with the global flag, plus the
+          case-insensitive flag when that checkbox is also selected. Metacharacters such as
+          <code>.</code>, <code>+</code>, <code>*</code>, <code>()</code>, <code>[]</code>,
+          <code>{}</code>, <code>^</code>, <code>$</code>, <code>|</code> and <code>\</code> are
+          active, parentheses capture groups, and the <code>$</code> patterns in Replace with
+          refer to those groups.
+        </dd>
+      </div>
+      <div>
+        <dt>$ patterns in Replace with</dt>
+        <dd>
+          Where they apply, <code>$$</code> inserts one <code>$</code>, <code>$&amp;</code>
+          inserts the matched text, <code>$`</code> inserts the text before the match,
+          <code>$&apos;</code> inserts the text after the match, <code>$1</code>, <code>$2</code>
+          and so on insert numbered capture groups, and <code>$&lt;name&gt;</code> inserts a
+          named group. A numbered group the pattern does not have stays as typed — replacing
+          with <code>$2</code> when the pattern is <code>(f)</code> gives <code>$2oo</code> for
+          <code>foo</code> — while a group the pattern has but this match did not use becomes
+          empty. With neither checkbox selected, none of this happens and every character is
+          inserted as typed.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="fr-section" aria-labelledby="limits-and-edge-cases">
+    <h2 id="limits-and-edge-cases" tabindex="-1">Limits and edge cases to check</h2>
+    <dl class="fr-rows">
+      <div>
+        <dt>There is no whole-word option</dt>
+        <dd>
+          A plain find of <code>cat</code> also changes the <code>cat</code> inside
+          <code>category</code> and <code>concat</code>, and a case-insensitive find of
+          <code>draft</code> changes the start of <code>Drafts</code>. In regex mode write the
+          boundary into the pattern yourself, for example <code>\bcat\b</code>, which leaves
+          <code>category</code> and <code>concat</code> alone.
+        </dd>
+      </div>
+      <div>
+        <dt>Matches are replaced left to right, without overlap</dt>
+        <dd>
+          Every non-overlapping match found in that order is replaced, and the search does not
+          start again inside replacement text. Replacing <code>aa</code> with <code>b</code> in
+          <code>aaaaa</code> gives <code>bba</code>, not <code>b</code> or <code>bb</code> with
+          a remainder matched again. Replacing <code>a</code> with <code>aa</code> in
+          <code>aa</code> gives <code>aaaa</code> and then stops.
+        </dd>
+      </div>
+      <div>
+        <dt>Empty Find changes nothing; empty Replace with deletes</dt>
+        <dd>
+          With Find empty, the output is the source text unchanged — whatever Replace with
+          contains and whichever checkboxes are selected. With Replace with empty, each match
+          is removed: finding <code>-</code> in <code>a-b-c</code> gives <code>abc</code>, and
+          finding <code>\d+</code> in regex mode removes the digit runs.
+        </dd>
+      </div>
+      <div>
+        <dt>Nothing reports how many matches changed</dt>
+        <dd>
+          The result carries no summary line, count, highlight or diff. If nothing matches,
+          the output is the source text exactly as entered, which looks the same as a run
+          whose replacement happened to produce the same text. For a counted or selective
+          pass, this tool cannot show you which occurrences it changed.
+        </dd>
+      </div>
+      <div>
+        <dt>A regex pattern can also match empty text</dt>
+        <dd>
+          Patterns such as <code>x*</code> match between characters as well as at the match
+          itself. Replacing <code>x*</code> with <code>-</code> in <code>abx</code> gives
+          <code>-a-b--</code>. Check the output rather than assuming one replacement appeared
+          per visible match.
+        </dd>
+      </div>
+    </dl>
+    <details class="fr-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="fr-rows">
+          <div>
+            <dt>Exact pipeline</dt>
+            <dd>
+              The branch in <code>src/tools/suite/text-suite.ts</code> reads
+              <code>{'String(values.find || \'\')'}</code> and
+              <code>{'String(values.replace || \'\')'}</code>. An empty find returns
+              <code>{'{ text: input }'}</code> before any pattern is built. In regex mode it
+              runs <code>{'input.replace(new RegExp(find, values.ignoreCase ? \'gi\' : \'g\'), replace)'}</code>.
+              With Case-insensitive alone it escapes the regex metacharacters in find by
+              putting a backslash before each one, and replaces with that <code>gi</code>
+              expression. Otherwise it runs
+              <code>{'input.split(find).join(replace)'}</code>. Every return is
+              <code>{'{ text: … }'}</code> only: no meta and no rows are produced.
+            </dd>
+          </div>
+          <div>
+            <dt>Invalid regex patterns</dt>
+            <dd>
+              The regex branch constructs the <code>RegExp</code> with no fallback, so an
+              invalid pattern such as <code>(</code> stops the run and the error message from
+              the <code>RegExp</code> constructor is shown in the error area. Probe check in
+              Node: <code>(</code> gives <code>Invalid regular expression: /(/g: Unterminated
+              group</code>. Typing the same characters with the regex checkbox off is exact
+              text and matches literally.
+            </dd>
+          </div>
+          <div>
+            <dt>Only the g and i flags are ever added</dt>
+            <dd>
+              There is no multiline, dot-all or unicode flag, and no field to type flags into.
+              Probe checks: <code>^foo</code> in regex mode changed only the <code>foo</code>
+              at the very start of <code>{'foo bar\\nfoo baz'}</code>, and <code>.</code> turned
+              <code>a</code> and <code>b</code> in <code>{'a\\nb'}</code> into <code>*\n*</code>
+              without touching the line break. Without the unicode flag, <code>\p{'{L}'}</code>
+              matched the literal text <code>p{'{L}'}</code> in <code>{'p{L} café'}</code> rather
+              than Unicode letters.
+            </dd>
+          </div>
+          <div>
+            <dt>Backslash escapes in Replace with are not decoded</dt>
+            <dd>
+              Replace with is a plain string argument, so typing <code>\n</code> or
+              <code>\t</code> inserts those two characters. Probe check: replacing
+              <code>,</code> with <code>\n</code> in regex mode turns <code>a,b,c</code> into
+              <code>a\nb\nc</code> with a backslash before each <code>n</code>, not into three
+              lines. The dollar patterns above are the only replacement substitutions.
+            </dd>
+          </div>
+          <div>
+            <dt>Case-insensitive matching is the regex i flag</dt>
+            <dd>
+              Probe checks: <code>café</code> matched <code>Café</code> and <code>CAFÉ</code>
+              with Case-insensitive, and the precomposed find did not match a decomposed
+              <code>cafe</code> plus combining acute — no normalisation is applied. The find
+              <code>straße</code> matched <code>STRAßE</code> but not <code>STRASSE</code>:
+              the <code>i</code> flag compares letters without expanding <code>ß</code> to
+              <code>SS</code>.
+            </dd>
+          </div>
+          <div>
+            <dt>Long output preview</dt>
+            <dd>
+              The on-screen output preview is truncated after 600 lines or 120,000 characters,
+              with a note naming the total. Copy output still copies the full replaced text, so
+              use it rather than selecting from a truncated preview.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .fr-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .fr-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .fr-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .fr-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .fr-section p { margin: 0; max-inline-size: 74ch; }
+  .fr-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .fr-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: fr-step;
+  }
+  .fr-steps li {
+    counter-increment: fr-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .fr-steps li::before {
+    content: counter(fr-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .fr-steps span { min-inline-size: 0; }
+
+  .fr-table-wrap { min-inline-size: 0; overflow-x: auto; border: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .fr-table { inline-size: 100%; border-collapse: collapse; background: var(--canvas, #fff); }
+  .fr-table th, .fr-table td {
+    padding: 12px 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+  .fr-table thead th { border-block-start: 0; background: var(--canvas-soft, #f7f7f7); color: var(--deep-blue, #051c2c); }
+  .fr-table tbody tr:first-child th, .fr-table tbody tr:first-child td { border-block-start-width: 2px; }
+  .fr-example-text code { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  .fr-rows { display: grid; margin: 0; }
+  .fr-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .fr-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .fr-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .fr-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .fr-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .fr-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .fr-technical summary::-webkit-details-marker { display: none; }
+  .fr-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .fr-technical[open] :global(svg) { transform: rotate(90deg); }
+  .fr-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .fr-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .fr-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fr-section * { transition: none; }
+  }
+</style>

@@ -1,0 +1,351 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+// Exact meta line and table below were produced by replicating the
+// file-size-analyzer branch of src/tools/suite/files-extras.ts
+// (formatBytes lines 4-8, no-files guard lines 156-158, branch lines
+// 180-199) in .scratch/file-size-analyzer-probe/probe.mjs against the
+// fixture files in tests/fixtures/examples/file-size-analyzer/. The
+// branch reads only each file's name and size, so the probe's synthetic
+// { name, size } objects aggregate identically to browser File objects.
+---
+
+<ToolLandingGuide
+  marketing={marketing}
+  sections={[
+    { id: 'see-what-takes-space', label: 'See what takes space' },
+    { id: 'how-numbers-are-made', label: 'How the numbers are made' },
+    { id: 'input-and-output', label: 'Input and output' },
+    { id: 'if-it-fails', label: 'If it fails' },
+  ]}
+  singleColumn
+>
+  <div class="fsa-guide">
+    <section class="fsa-section" aria-labelledby="see-what-takes-space">
+      <h2 id="see-what-takes-space" tabindex="-1">See what takes space, file by file and by extension</h2>
+      <ol class="fsa-steps">
+        <li>
+          <h3>Choose the files to measure</h3>
+          <p>
+            The single input is a multiple-file field, <strong>Choose file(s)</strong>, accepting any file
+            type. Select several files together with <strong>Choose files</strong>, or drop them onto the
+            field. Choosing files opens the workspace and fills in the selection — it does not run the
+            analysis on its own, and choosing again replaces the set rather than adding to it.
+          </p>
+        </li>
+        <li>
+          <h3>Select File Size Analyzer</h3>
+          <p>
+            Select <strong>File Size Analyzer</strong> to run it over the current selection. There are no
+            settings to adjust first: no minimum-size threshold, no top-N limit, no unit choice and no
+            grouping choice. Change the selection, then select the button again to remeasure the new set.
+          </p>
+        </li>
+        <li>
+          <h3>Read the meta line, then the two-part table</h3>
+          <p>
+            The line above the output reads
+            <code>&lt;N&gt; file(s) · &lt;total&gt; total · largest &lt;name&gt; (&lt;size&gt;).</code>, followed by one
+            table with the headings <code>File</code>, <code>Size</code> and <code>Share</code>. The first
+            rows list every file, largest first. The rows after them — same three columns, no separator —
+            total the selection again by extension, labelled like
+            <code>*.txt (2 file(s))</code>. This is a report only: it deletes, moves and renames nothing,
+            and it produces no copy button and no download for the result.
+          </p>
+        </li>
+      </ol>
+
+      <div class="fsa-example">
+        <h3>Worked example</h3>
+        <pre><code>notes.txt            (400 bytes)
+holiday-photo.jpg    (3,000 bytes)
+todo.txt             (100 bytes)
+holiday-video.mp4    (5,000 bytes)</code></pre>
+        <p>
+          The meta line reads
+          <code>4 file(s) · 8.3 KB total · largest holiday-video.mp4 (4.9 KB).</code> and the table is
+          exactly:
+        </p>
+        <div class="fsa-stats-wrap" role="region" aria-labelledby="see-what-takes-space" tabindex="0">
+          <table class="fsa-stats">
+            <thead>
+              <tr><th scope="col">File</th><th scope="col">Size</th><th scope="col">Share</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>holiday-video.mp4</td><td>4.9 KB</td><td>58.8%</td></tr>
+              <tr><td>holiday-photo.jpg</td><td>2.9 KB</td><td>35.3%</td></tr>
+              <tr><td>notes.txt</td><td>400 B</td><td>4.7%</td></tr>
+              <tr><td>todo.txt</td><td>100 B</td><td>1.2%</td></tr>
+              <tr><td>*.txt (2 file(s))</td><td>500 B</td><td>5.9%</td></tr>
+              <tr><td>*.jpg (1 file(s))</td><td>2.9 KB</td><td>35.3%</td></tr>
+              <tr><td>*.mp4 (1 file(s))</td><td>4.9 KB</td><td>58.8%</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          The two <code>.txt</code> files add up in a single extension row: 400 B + 100 B = 500 B, shown as
+          <code>*.txt (2 file(s))</code> with its 5.9% share of the 8,500-byte total. Note where that row
+          sits: first among the extension rows, even though it is the smallest, because
+          <code>notes.txt</code> was the first file chosen. Extension rows follow the order their
+          extension first appears in the selection — they are not sorted by size.
+        </p>
+      </div>
+    </section>
+
+    <section class="fsa-section" aria-labelledby="how-numbers-are-made">
+      <h2 id="how-numbers-are-made" tabindex="-1">How the total, ordering and shares are worked out</h2>
+      <p class="fsa-lede">
+        Only two facts about each file are used — its <strong>name</strong> and its <strong>size</strong> —
+        and every figure in the output is added up from those.
+      </p>
+      <dl class="fsa-rows">
+        <div>
+          <dt>Total and largest</dt>
+          <dd>The total is the sum of the chosen files&rsquo; sizes, and the meta line names the largest file with its size in brackets. In the worked example the total is 400 + 3,000 + 100 + 5,000 = 8,500 bytes, printed in compact form as <code>8.3 KB</code>; the largest is the 5,000-byte video, printed <code>4.9 KB</code>.</dd>
+        </div>
+        <div>
+          <dt>Files listed largest first</dt>
+          <dd>Per-file rows are sorted by size, largest to smallest, before they are printed — so the first row is always the file named as largest in the meta line. The sort is stable, so files of equal size keep the order they were chosen in: three 256-byte files chosen as first, second, third stay in that order, and choosing the same three in reverse prints them reversed, with the new first file named as largest. A 0-byte file beside a 1,024-byte file lists second and reads <code>0.0%</code>.</dd>
+        </div>
+        <div>
+          <dt>Extension grouping key</dt>
+          <dd>Each file&rsquo;s extension is the text after the last dot in its name, lowercased — nothing else about the name or type is consulted. So <code>PHOTO.JPG</code> and <code>portrait.jpg</code> merge into one <code>*.jpg</code> row, and <code>archive.tar.gz</code> counts only as <code>*.gz</code>. The extension row&rsquo;s size is the sum of its files&rsquo; sizes, and its label carries the group&rsquo;s file count, as in <code>*.txt (2 file(s))</code>.</dd>
+        </div>
+        <div>
+          <dt>Shares of the total</dt>
+          <dd>Each row&rsquo;s Share is its size divided by the same 8,500-byte-style total, shown as a percentage rounded to one decimal: 5,000 of 8,500 is <code>58.8%</code> and 400 of 8,500 is <code>4.7%</code>. Every row is rounded on its own, so a column can sum to 99.9% instead of 100.0% — three equal 256-byte files each read <code>33.3%</code>. The per-file rows and the extension rows are two views of the same total, so each part sums to about 100% separately.</dd>
+        </div>
+        <div>
+          <dt>How sizes are printed</dt>
+          <dd>Below 1,024 bytes a size prints as a whole number of bytes (<code>400 B</code>), from 1,024 bytes up to just under 1 MiB it prints in KB with one decimal (<code>8.3 KB</code> for the worked total), and from 1 MiB up in MB with two decimals (<code>1.00 MB</code> for 1,048,576 bytes). There is no GB unit: a larger total simply prints as a larger MB number.</dd>
+        </div>
+        <div>
+          <dt>Contents are never read</dt>
+          <dd>The analysis uses only the name and size the browser reports for each chosen file, so it runs the same whatever the files contain — a damaged or unreadable file still contributes its name and size. Folder paths play no part either: files dropped from folders appear under their bare names and are grouped by extension only, so use Folder Overview when you need subfolder totals.</dd>
+        </div>
+      </dl>
+      <details class="fsa-technical">
+        <summary>Ordering edges and odd names <Icon name="chevron" size={20} /></summary>
+        <div>
+          <ul>
+            <li>Extension rows are not sorted. They appear in the order each extension is first met while scanning the selection as chosen, which is why the small <code>*.txt</code> group leads the worked example. Choosing the same files in a different order can move an extension row without changing any size or share.</li>
+            <li>A name with no dot uses the whole name, lowercased, as its &ldquo;extension&rdquo;: a file called <code>README</code> forms a <code>*.readme</code> row. A leading dot does the same work: <code>.hidden</code> forms <code>*.hidden</code>. A trailing dot leaves an empty extension, printed as <code>*. (1 file(s))</code>.</li>
+            <li>When every chosen file is 0 bytes the total is 0 and no share can be formed: every Share cell, per-file and per-extension alike, prints <code>—</code>, and the meta line reads for example <code>2 file(s) · 0 B total · largest empty-a.txt (0 B).</code>, naming the first chosen file.</li>
+            <li>Size formatting rounds at the boundary: 1,048,575 bytes is still under 1 MiB, so it prints as <code>1024.0 KB</code> rather than <code>1.00 MB</code>.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <section class="fsa-section" aria-labelledby="input-and-output">
+      <h2 id="input-and-output" tabindex="-1">Input and output requirements</h2>
+      <dl class="fsa-rows">
+        <div>
+          <dt>Input controls</dt>
+          <dd>One multiple-file field, <strong>Choose file(s)</strong>, accepting every file type, with a <strong>Choose files</strong> button and a drop area. That field is the only input: there is no second field for a size threshold, a top-N count, an extension filter, a folder path or a unit choice — measuring a folder means choosing or dropping its files together.</dd>
+        </div>
+        <div>
+          <dt>Limits</dt>
+          <dd>The registry, the workbench client and the processor set no maximum file count and no per-file or total size cap for this tool: every chosen file gets a per-file row and joins its extension group. Because only names and sizes are added up, the run itself does not read file contents into memory.</dd>
+        </div>
+        <div>
+          <dt>Output</dt>
+          <dd>The meta line and one table with the three headings listed under step 3 — File, Size, Share — holding every chosen file largest-first, then one row per extension group. The file-size-analyzer branch returns that meta line and table only: no text output, copy button or download is produced for it, and no file is deleted, moved or renamed by running the analysis.</dd>
+        </div>
+      </dl>
+      <details class="fsa-technical">
+        <summary>Limits behind the page <Icon name="chevron" size={20} /></summary>
+        <div>
+          <ul>
+            <li>Every file and every extension group is rendered as a table row, however many there are; the workbench table area scrolls at a maximum height of 420px rather than truncating rows.</li>
+            <li>The processor adds the selection up in a single synchronous pass over names and sizes — there is no per-file reading step that could fail on a locked or damaged file, and no progress state for large selections.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <section class="fsa-section" aria-labelledby="if-it-fails">
+      <h2 id="if-it-fails" tabindex="-1">If it stops, or the numbers look wrong</h2>
+      <dl class="fsa-rows fsa-rows-failures">
+        <div>
+          <dt>&ldquo;Choose at least one file first.&rdquo;</dt>
+          <dd>You selected File Size Analyzer with no files chosen. Choose at least one file, then select the button again. A single file is enough to run — it lists at 100.0% and forms its own extension row, also at 100.0%.</dd>
+        </div>
+        <div>
+          <dt>Every Share shows &ldquo;—&rdquo;</dt>
+          <dd>That happens only when the total is 0 bytes — every chosen file is empty. With nothing to divide by, the table prints <code>—</code> in every Share cell while sizes still read <code>0 B</code>. Add any non-empty file and shares appear immediately.</dd>
+        </div>
+        <div>
+          <dt>Shares add up to 99.9%, not 100%</dt>
+          <dd>Each share is rounded to one decimal on its own, so printed shares can land just under or over 100% in total — three equal files read 33.3% each. The same rounding applies inside the extension rows, which are measured against the same overall total.</dd>
+        </div>
+        <div>
+          <dt>An extension row is named after the whole file</dt>
+          <dd>Files with no usable dot ending are grouped by their whole lowercased name — <code>README</code> becomes <code>*.readme</code>, and a name ending in a dot becomes <code>*. (1 file(s))</code>. This is expected behaviour of the naming rule, not a misread of the file: the files still count toward the total and the largest-file line as usual.</dd>
+        </div>
+        <div>
+          <dt>The total is smaller than a file manager&rsquo;s folder size</dt>
+          <dd>The total adds up the sizes the browser reports for the chosen files alone. A file manager&rsquo;s &ldquo;size on disk&rdquo; can be larger because disks allocate space in blocks, and files you did not choose — including files in subfolders you left out — are never counted here.</dd>
+        </div>
+      </dl>
+    </section>
+  </div>
+</ToolLandingGuide>
+
+<style>
+  .fsa-guide {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .fsa-section { display: grid; gap: 20px; min-inline-size: 0; }
+  .fsa-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .fsa-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .fsa-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .fsa-section p { max-inline-size: 72ch; margin: 0; }
+  .fsa-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .fsa-section a:hover, .fsa-section a:focus-visible { text-decoration-thickness: 2px; }
+  .fsa-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .fsa-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: fsa-step; }
+  .fsa-steps li {
+    counter-increment: fsa-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .fsa-steps li::before {
+    content: counter(fsa-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .fsa-steps p { margin: 0; }
+
+  .fsa-example {
+    display: grid;
+    gap: 12px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .fsa-example pre {
+    margin: 0;
+    padding: 12px;
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    white-space: pre;
+  }
+  .fsa-stats-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+    min-inline-size: 0;
+  }
+  .fsa-stats-wrap:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
+  .fsa-stats {
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .fsa-stats th, .fsa-stats td {
+    padding: 8px 12px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    white-space: nowrap;
+  }
+  .fsa-stats thead th {
+    background: var(--canvas-soft, #f7f7f7);
+    font-weight: 700;
+    color: var(--deep-blue, #051c2c);
+  }
+  .fsa-stats tbody th { font-weight: 600; }
+
+  .fsa-rows { display: grid; margin: 0; }
+  .fsa-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .fsa-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .fsa-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .fsa-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .fsa-rows dd { margin: 0; max-inline-size: 76ch; }
+
+  .fsa-technical { border-block: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .fsa-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    font-weight: 600;
+    color: var(--deep-blue, #051c2c);
+    cursor: pointer;
+    list-style: none;
+  }
+  .fsa-technical summary::-webkit-details-marker { display: none; }
+  .fsa-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .fsa-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .fsa-technical summary:hover, .fsa-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
+  .fsa-technical > div { display: grid; gap: 12px; padding-block-end: 20px; max-inline-size: 76ch; }
+  .fsa-technical ul { margin: 0; padding-inline-start: 20px; }
+  .fsa-technical li + li { margin-block-start: 8px; }
+  .fsa-technical code { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .fsa-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .fsa-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fsa-guide * { transition: none; }
+  }
+</style>

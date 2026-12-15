@@ -1,0 +1,369 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+// Exact output rows verified with .scratch/file-info-probe/probe.mjs, which
+// replicates the file-info branch of src/tools/suite/files-suite.ts verbatim
+// (formatBytes, sniffMagic, first-16-byte hex, full-buffer SHA-256) against
+// the fixture files in tests/fixtures/examples/file-info/. The Last Modified
+// cell is that fixture's fixed lastModified rendered through toISOString().
+const workedRows = [
+  ['Property', 'Value'],
+  ['Filename', 'worked.png'],
+  ['Size', '1,537 bytes (1.5 KB)'],
+  ['Declared MIME', 'image/png'],
+  ['Detected Signature', 'PNG Image'],
+  ['Last Modified', '2024-01-15T10:30:00.000Z'],
+  ['Header (Hex)', '89 50 4e 47 0d 0a 1a 0a 00 00 00 0d 49 48 44 52'],
+  ['SHA-256', '96bcff505e205c82fb658ffdba3e70458c2afe4740b6d65d190fea32dbb4c6bb'],
+] as const;
+---
+
+<ToolLandingGuide
+  marketing={marketing}
+  sections={[
+    { id: 'inspect-steps', label: 'Inspect' },
+    { id: 'worked-example', label: 'Worked example' },
+    { id: 'what-each-row-shows', label: 'Row by row' },
+    { id: 'limits-and-errors', label: 'Limits and errors' },
+  ]}
+  singleColumn
+>
+  <div class="fi-guide">
+    <section class="fi-section" aria-labelledby="inspect-steps">
+      <h2 id="inspect-steps" tabindex="-1">Inspect one file&rsquo;s name, size, type, dates and hash</h2>
+      <ol class="fi-steps">
+        <li>
+          <h3>Choose any file to inspect</h3>
+          <p>
+            Use the <strong>Choose any file to inspect</strong> field — its <strong>Choose file</strong> button, or
+            drop one file onto the drop area. The field sets no file-type restriction, takes a single file, and
+            choosing or dropping a file starts the inspection straight away. There are no other fields to set.
+          </p>
+        </li>
+        <li>
+          <h3>Press Inspect File to run it again</h3>
+          <p>
+            The run button is labelled <strong>Inspect File</strong>. Selecting it again re-reads the currently
+            chosen file and replaces the result below.
+          </p>
+        </li>
+        <li>
+          <h3>Read the meta line, then the Property / Value table</h3>
+          <p>
+            The meta line reads <code>&lt;file name&gt; · &lt;formatted size&gt;</code>. Under it, a seven-row table
+            lists <code>Filename</code>, <code>Size</code>, <code>Declared MIME</code>, <code>Detected Signature</code>,
+            <code>Last Modified</code>, <code>Header (Hex)</code> and <code>SHA-256</code>. That table is the whole
+            result — this tool produces no download for it.
+          </p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="fi-section" aria-labelledby="worked-example">
+      <h2 id="worked-example" tabindex="-1">Worked example</h2>
+      <p>
+        A 1,537-byte file named <code>worked.png</code> that begins with the PNG signature and an IHDR chunk
+        header, is declared <code>image/png</code>, and was last modified at
+        <code>2024-01-15T10:30:00.000Z</code>, gives the meta line <code>worked.png · 1.5 KB</code> and exactly:
+      </p>
+      <div class="fi-example">
+        <figure>
+          <figcaption>Output — meta line “worked.png · 1.5 KB”</figcaption>
+          <div class="fi-table-wrap">
+            <table class="fi-table">
+              <tbody>
+                {workedRows.map((row, rowIndex) => (
+                  <tr>
+                    {row.map((cell) => rowIndex === 0 ? <th scope="col">{cell}</th> : <td>{cell}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </figure>
+        <p>
+          The <code>Last Modified</code> cell is that file&rsquo;s own modification time: the same bytes copied with
+          a different modification time show that other time instead, in the same ISO format.
+        </p>
+      </div>
+      <p>
+        A 32-byte file named <code>renamed.jpg</code> whose bytes start with the same PNG signature — but which
+        is declared <code>image/jpeg</code> — instead reports <code>Declared MIME image/jpeg</code> beside
+        <code>Detected Signature PNG Image</code>. Reading those two rows together is how a renamed or mislabelled
+        file shows up here: the tool reports both values and never reconciles them. An empty
+        <code>empty.txt</code> reports <code>Header (Hex) (empty)</code>, the SHA-256 of empty input
+        (<code>e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855</code>), and — because no byte fails
+        its text test — <code>Detected Signature Plain Text / UTF-8</code>.
+      </p>
+    </section>
+
+    <section class="fi-section" aria-labelledby="what-each-row-shows">
+      <h2 id="what-each-row-shows" tabindex="-1">What each row shows — and where it comes from</h2>
+      <p class="fi-lede">
+        Every value comes from the one chosen file: three browser-supplied properties (name, declared type,
+        modification time), the exact byte size, and prefix checks over the first 64 bytes. The SHA-256 row is
+        the only value computed over the whole file.
+      </p>
+      <dl class="fi-rows">
+        <div>
+          <dt>Filename</dt>
+          <dd>The chosen file&rsquo;s name, exactly as supplied.</dd>
+        </div>
+        <div>
+          <dt>Size</dt>
+          <dd>The exact byte count first — <code>1,537 bytes</code> on the worked file — followed by the same size
+          through the formatter described under Limits below (<code>1.5 KB</code>). The digit grouping in the exact
+          count follows the runtime locale, because the count is rendered with a locale-aware call that names no
+          locale.</dd>
+        </div>
+        <div>
+          <dt>Declared MIME</dt>
+          <dd>The file&rsquo;s declared type, taken as-is from the chosen file&rsquo;s <code>type</code> property.
+          Nothing is derived from the contents or the extension to fill it in: a file that arrives with no declared
+          type reads <code>Unknown</code> here, even when the Detected Signature row identifies it.</dd>
+        </div>
+        <div>
+          <dt>Detected Signature</dt>
+          <dd>A prefix check over the first 64 bytes of the file, independent of the name and declared type: PDF,
+          PNG, JPEG, GIF, RIFF media, ZIP/Office archives, MP3, WebM/Matroska and ISO media headers each have a
+          fixed label, text-like prefixes read <code>Plain Text / UTF-8</code>, and anything else reads
+          <code>Binary / Other</code>. The full label list is in the closed section below.</dd>
+        </div>
+        <div>
+          <dt>Last Modified</dt>
+          <dd>The file&rsquo;s last-modified time converted with <code>toISOString()</code>: UTC, ISO 8601, with
+          milliseconds and a trailing <code>Z</code> — for example <code>2024-01-15T10:30:00.000Z</code>, or
+          <code>2024-01-15T10:30:00.123Z</code> when the time carries 123 milliseconds. It is never rendered in a
+          local date or time format on this page.</dd>
+        </div>
+        <div>
+          <dt>Header (Hex)</dt>
+          <dd>The first 16 bytes as lowercase two-digit hex joined by single spaces, as in the worked example. A
+          file shorter than 16 bytes shows only the bytes it has, and a 0-byte file shows <code>(empty)</code>.
+          Bytes past the 16th never appear in this row.</dd>
+        </div>
+        <div>
+          <dt>SHA-256</dt>
+          <dd>The SHA-256 digest of the file&rsquo;s full bytes, as 64 lowercase hex characters. It is computed
+          over the contents, so identical bytes under different names or modification times give the same hash,
+          and any changed byte gives a different one. On a file over the size cap in Limits below, this row reads
+          <code>Skipped (&gt; 100 MB)</code> instead of a digest.</dd>
+        </div>
+      </dl>
+      <details class="fi-technical">
+        <summary>Every Detected Signature label <Icon name="chevron" size={20} /></summary>
+        <div>
+          <ul>
+            <li><code>PDF Document (%PDF)</code> — first bytes <code>25 50 44 46</code>.</li>
+            <li><code>PNG Image</code> — first 8 bytes <code>89 50 4e 47 0d 0a 1a 0a</code>; a file holding only the first 4 of those bytes does not match and falls through to the later checks.</li>
+            <li><code>JPEG Image</code> — first bytes <code>ff d8 ff</code>.</li>
+            <li><code>GIF Image</code> — first bytes <code>47 49 46 38</code> (<code>GIF8</code>).</li>
+            <li><code>WebP Image</code>, <code>WAV Audio</code> or <code>AVI Video</code> — a <code>RIFF</code> prefix with <code>WEBP</code>, <code>WAVE</code> or <code>AVI </code> (with trailing space) at bytes 9–12. Any other RIFF fourcc falls through to the remaining checks instead of getting its own label.</li>
+            <li><code>ZIP / Office Open XML Archive</code> — first bytes <code>50 4b 03 04</code>, or <code>50 4b 05 06</code> for an empty archive.</li>
+            <li><code>MP3 Audio</code> — first bytes <code>49 44 33</code> (<code>ID3</code>), or a first-two-bytes match on <code>ff fb</code> or <code>ff f3</code>.</li>
+            <li><code>WebM / Matroska Media</code> — first bytes <code>1a 45 df a3</code>.</li>
+            <li><code>MP4 / HEIC / ISO Base Media</code> — <code>ftyp</code> at bytes 5–8, in a file of at least 12 bytes.</li>
+            <li><code>Plain Text / UTF-8</code> — no prefix above matched, and every one of the first 64 bytes is a tab, line feed, carriage return or printable ASCII (<code>20</code>–<code>7e</code>). A file that is text for its first 64 bytes and binary after that still reads as text, and an empty file reads as text too, because no byte fails the test.</li>
+            <li><code>Binary / Other</code> — everything else, including unrecognised signatures this page does not check for.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <section class="fi-section" aria-labelledby="limits-and-errors">
+      <h2 id="limits-and-errors" tabindex="-1">Limits and errors to check</h2>
+      <dl class="fi-rows">
+        <div>
+          <dt>One file, no type filter, no options</dt>
+          <dd>The single file field is not a multiple selection and sets no <code>accept</code> restriction, so any
+          file can be chosen — but only the first chosen or dropped file is inspected. There are no settings for
+          scan depth, hash algorithm or output format.</dd>
+        </div>
+        <div>
+          <dt>&ldquo;Choose a file to inspect.&rdquo;</dt>
+          <dd>Inspect File was pressed with no file chosen, so there is nothing to inspect. Choose a file first —
+          choosing one also starts the first inspection — then press <strong>Inspect File</strong> again if you
+          need a fresh run. On the landing page the run button stays hidden until a file is chosen and the
+          workspace opens, so this refusal is met on the app workspace.</dd>
+        </div>
+        <div>
+          <dt>Declared and Detected disagree</dt>
+          <dd>That is a result, not a failure. <code>Declared MIME</code> repeats the chosen file&rsquo;s declared
+          type and <code>Detected Signature</code> reads the first bytes, so a PNG renamed to <code>.jpg</code>
+          shows <code>image/jpeg</code> beside <code>PNG Image</code> (the worked section&rsquo;s second example).
+          The tool renames nothing and resolves nothing — which row to trust is left to you.</dd>
+        </div>
+        <div>
+          <dt>Output</dt>
+          <dd>The meta line and the Property / Value table described above: <code>Property</code> and
+          <code>Value</code> headings, then Filename, Size, Declared MIME, Detected Signature, Last Modified,
+          Header (Hex) and SHA-256. No download is produced for this table.</dd>
+        </div>
+      </dl>
+      <details class="fi-technical">
+        <summary>Size formatting and caps behind the page <Icon name="chevron" size={20} /></summary>
+        <div>
+          <ul>
+            <li>Size formatting is binary, in powers of 1024: under 1024 bytes shows plain <code>B</code>
+            (<code>999 bytes (999 B)</code>); from 1024 up to 1,048,575 bytes shows KB with one decimal
+            (<code>1,024 bytes (1.0 KB)</code>, and <code>1,048,575 bytes (1024.0 KB)</code> at the top of that
+            range); from 1,048,576 bytes up it shows MB with two decimals
+            (<code>1,048,576 bytes (1.00 MB)</code>). There is no GB step: 1,073,741,824 bytes reads
+            <code>1024.00 MB</code>.</li>
+            <li>The formatted form is also what the meta line uses, so 1,024 bytes reads <code>1.0 KB</code> there
+            even though 1,000 bytes still reads <code>1000 B</code> — the boundary is 1024, not 1000.</li>
+            <li>Hashes stop at 100 MB: a file of at most 104,857,600 bytes is hashed in full, and a larger file
+            still gets every other row, but its SHA-256 cell reads <code>Skipped (&gt; 100 MB)</code>. The size
+            and header rows are not capped the same way.</li>
+            <li>Only the first 64 bytes feed the signature and text checks, and only the first 16 bytes feed the
+            hex row. Changing a byte past the 64th changes the size row (if the length changes) and the SHA-256,
+            but never the Detected Signature or Header (Hex) rows.</li>
+            <li>The grouping separator in the exact byte count (the comma in <code>1,537 bytes</code>) follows the
+            runtime locale rather than a fixed format, so the same file can show a different separator in a
+            differently localised runtime.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+  </div>
+</ToolLandingGuide>
+
+<style>
+  .fi-guide {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .fi-section { display: grid; gap: 20px; min-inline-size: 0; }
+  .fi-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .fi-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .fi-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .fi-section p { max-inline-size: 72ch; margin: 0; }
+  .fi-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .fi-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: fi-step; }
+  .fi-steps li {
+    counter-increment: fi-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .fi-steps li::before {
+    content: counter(fi-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .fi-steps p { margin: 0; }
+
+  .fi-example { display: grid; gap: 16px; min-inline-size: 0; }
+  .fi-example figure { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
+  .fi-example figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .fi-table-wrap {
+    overflow-x: auto;
+    min-inline-size: 0;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .fi-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .fi-table th, .fi-table td {
+    padding: 8px 12px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+  .fi-table tr:last-child :is(th, td) { border-block-end: 0; }
+  .fi-table th { font-weight: 700; color: var(--ink, #333); background: var(--canvas-soft, #f7f7f7); }
+
+  .fi-rows { display: grid; margin: 0; }
+  .fi-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .fi-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .fi-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .fi-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .fi-technical { border-block: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .fi-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    font-weight: 600;
+    color: var(--deep-blue, #051c2c);
+    cursor: pointer;
+    list-style: none;
+  }
+  .fi-technical summary::-webkit-details-marker { display: none; }
+  .fi-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .fi-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .fi-technical summary:hover, .fi-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
+  .fi-technical > div { display: grid; gap: 12px; padding-block-end: 20px; max-inline-size: 76ch; }
+  .fi-technical ul { margin: 0; padding-inline-start: 20px; }
+  .fi-technical li + li { margin-block-start: 8px; }
+  .fi-technical code { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .fi-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fi-guide * { transition: none; }
+  }
+</style>

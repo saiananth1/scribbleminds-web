@@ -1,0 +1,754 @@
+{
+  "cases": [
+    {
+      "name": "empty query returns full table",
+      "input": {
+        "query": ""
+      },
+      "expected": {
+        "meta": "16 MIME type(s)",
+        "rows": [
+          [
+            "Extension",
+            "MIME Type"
+          ],
+          [
+            ".pdf",
+            "application/pdf"
+          ],
+          [
+            ".png",
+            "image/png"
+          ],
+          [
+            ".jpg / .jpeg",
+            "image/jpeg"
+          ],
+          [
+            ".webp",
+            "image/webp"
+          ],
+          [
+            ".avif",
+            "image/avif"
+          ],
+          [
+            ".svg",
+            "image/svg+xml"
+          ],
+          [
+            ".json",
+            "application/json"
+          ],
+          [
+            ".csv",
+            "text/csv"
+          ],
+          [
+            ".html",
+            "text/html"
+          ],
+          [
+            ".css",
+            "text/css"
+          ],
+          [
+            ".js / .mjs",
+            "text/javascript"
+          ],
+          [
+            ".wasm",
+            "application/wasm"
+          ],
+          [
+            ".zip",
+            "application/zip"
+          ],
+          [
+            ".mp3",
+            "audio/mpeg"
+          ],
+          [
+            ".wav",
+            "audio/wav"
+          ],
+          [
+            ".mp4",
+            "video/mp4"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "whitespace-only query returns full table",
+      "input": {
+        "query": "   "
+      },
+      "expected": {
+        "meta": "16 MIME type(s)",
+        "rows": [
+          [
+            "Extension",
+            "MIME Type"
+          ],
+          [
+            ".pdf",
+            "application/pdf"
+          ],
+          [
+            ".png",
+            "image/png"
+          ],
+          [
+            ".jpg / .jpeg",
+            "image/jpeg"
+          ],
+          [
+            ".webp",
+            "image/webp"
+          ],
+          [
+            ".avif",
+            "image/avif"
+          ],
+          [
+            ".svg",
+            "image/svg+xml"
+          ],
+          [
+            ".json",
+            "application/json"
+          ],
+          [
+            ".csv",
+            "text/csv"
+          ],
+          [
+            ".html",
+            "text/html"
+          ],
+          [
+            ".css",
+            "text/css"
+          ],
+          [
+            ".js / .mjs",
+            "text/javascript"
+          ],
+          [
+            ".wasm",
+            "application/wasm"
+          ],
+          [
+            ".zip",
+            "application/zip"
+          ],
+          [
+            ".mp3",
+            "audio/mpeg"
+          ],
+          [
+            ".wav",
+            "audio/wav"
+          ],
+          [
+            ".mp4",
+            "video/mp4"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "dotted extension .svg",
+      "input": {
+        "query": ".svg"
+      },
+      "expected": {
+        "meta": "1 MIME type(s)",
+        "rows": [
+          [
+            "Extension",
+            "MIME Type"
+          ],
+          [
+            ".svg",
+            "image/svg+xml"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "bare extension svg",
+      "input": {
+        "query": "svg"
+      },
+      "expected": {
+        "meta": "1 MIME type(s)",
+        "rows": [
+          [
+            "Extension",
+            "MIME Type"
+          ],
+          [
+            ".svg",
+            "image/svg+xml"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "uppercase SVG normalised",
+      "input": {
+        "query": "SVG"
+      },
+      "expected": {
+        "meta": "1 MIME type(s)",
+        "rows": [
+          [
+            "Extension",
+            "MIME Type"
+          ],
+          [
+            ".svg",
+            "image/svg+xml"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "uppercase dotted .PDF normalised",
+      "input": {
+        "query": ".PDF"
+      },
+      "expected": {
+        "meta": "1 MIME type(s)",
+        "rows": [
+          [
+            "Extension",
+            "MIME Type"
+          ],
+          [
+            ".pdf",
+            "application/pdf"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "padded json trimmed",
+      "input": {
+        "query": "  json  "
+      },
+      "expected": {
+        "meta": "1 MIME type(s)",
+        "rows": [
+          [
+            "Extension",
+            "MIME Type"
+          ],
+          [
+            ".json",
+            "application/json"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "jpg grouped row",
+      "input": {
+        "query": "jpg"
+      },
+      "expected": {
+        "meta": "1 MIME type(s)",
+        "rows": [
+          [
+            "Extension",
+            "MIME Type"
+          ],
+          [
+            ".jpg / .jpeg",
+            "image/jpeg"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "jpeg grouped row",
+      "input": {
+        "query": "jpeg"
+      },
+      "expected": {
+        "meta": "1 MIME type(s)",
+        "rows": [
+          [
+            "Extension",
+            "MIME Type"
+          ],
+          [
+            ".jpg / .jpeg",
+            "image/jpeg"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": ".js also matches .json substring",
+      "input": {
+        "query": ".js"
+      },
+      "expected": {
+        "meta": "2 MIME type(s)",
+        "rows": [
+          [
+            "Extension",
+            "MIME Type"
+          ],
+          [
+            ".json",
+            "application/json"
+          ],
+          [
+            ".js / .mjs",
+            "text/javascript"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "mjs single grouped row",
+      "input": {
+        "query": "mjs"
+      },
+      "expected": {
+        "meta": "1 MIME type(s)",
+        "rows": [
+          [
+            "Extension",
+            "MIME Type"
+          ],
+          [
+            ".js / .mjs",
+            "text/javascript"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "mime text/javascript direction",
+      "input": {
+        "query": "text/javascript"
+      },
+      "expected": {
+        "meta": "1 MIME type(s)",
+        "rows": [
+          [
+            "Extension",
+            "MIME Type"
+          ],
+          [
+            ".js / .mjs",
+            "text/javascript"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "mime video/mp4 direction",
+      "input": {
+        "query": "video/mp4"
+      },
+      "expected": {
+        "meta": "1 MIME type(s)",
+        "rows": [
+          [
+            "Extension",
+            "MIME Type"
+          ],
+          [
+            ".mp4",
+            "video/mp4"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "image/ prefix returns five rows in coded order",
+      "input": {
+        "query": "image/"
+      },
+      "expected": {
+        "meta": "5 MIME type(s)",
+        "rows": [
+          [
+            "Extension",
+            "MIME Type"
+          ],
+          [
+            ".png",
+            "image/png"
+          ],
+          [
+            ".jpg / .jpeg",
+            "image/jpeg"
+          ],
+          [
+            ".webp",
+            "image/webp"
+          ],
+          [
+            ".avif",
+            "image/avif"
+          ],
+          [
+            ".svg",
+            "image/svg+xml"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "text/ prefix returns four rows",
+      "input": {
+        "query": "text/"
+      },
+      "expected": {
+        "meta": "4 MIME type(s)",
+        "rows": [
+          [
+            "Extension",
+            "MIME Type"
+          ],
+          [
+            ".csv",
+            "text/csv"
+          ],
+          [
+            ".html",
+            "text/html"
+          ],
+          [
+            ".css",
+            "text/css"
+          ],
+          [
+            ".js / .mjs",
+            "text/javascript"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "application/ prefix returns four rows",
+      "input": {
+        "query": "application/"
+      },
+      "expected": {
+        "meta": "4 MIME type(s)",
+        "rows": [
+          [
+            "Extension",
+            "MIME Type"
+          ],
+          [
+            ".pdf",
+            "application/pdf"
+          ],
+          [
+            ".json",
+            "application/json"
+          ],
+          [
+            ".wasm",
+            "application/wasm"
+          ],
+          [
+            ".zip",
+            "application/zip"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "audio/ prefix returns two rows",
+      "input": {
+        "query": "audio/"
+      },
+      "expected": {
+        "meta": "2 MIME type(s)",
+        "rows": [
+          [
+            "Extension",
+            "MIME Type"
+          ],
+          [
+            ".mp3",
+            "audio/mpeg"
+          ],
+          [
+            ".wav",
+            "audio/wav"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "single dot matches every row",
+      "input": {
+        "query": "."
+      },
+      "expected": {
+        "meta": "16 MIME type(s)",
+        "rows": [
+          [
+            "Extension",
+            "MIME Type"
+          ],
+          [
+            ".pdf",
+            "application/pdf"
+          ],
+          [
+            ".png",
+            "image/png"
+          ],
+          [
+            ".jpg / .jpeg",
+            "image/jpeg"
+          ],
+          [
+            ".webp",
+            "image/webp"
+          ],
+          [
+            ".avif",
+            "image/avif"
+          ],
+          [
+            ".svg",
+            "image/svg+xml"
+          ],
+          [
+            ".json",
+            "application/json"
+          ],
+          [
+            ".csv",
+            "text/csv"
+          ],
+          [
+            ".html",
+            "text/html"
+          ],
+          [
+            ".css",
+            "text/css"
+          ],
+          [
+            ".js / .mjs",
+            "text/javascript"
+          ],
+          [
+            ".wasm",
+            "application/wasm"
+          ],
+          [
+            ".zip",
+            "application/zip"
+          ],
+          [
+            ".mp3",
+            "audio/mpeg"
+          ],
+          [
+            ".wav",
+            "audio/wav"
+          ],
+          [
+            ".mp4",
+            "video/mp4"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "cross-boundary .png image/png matches",
+      "input": {
+        "query": ".png image/png"
+      },
+      "expected": {
+        "meta": "1 MIME type(s)",
+        "rows": [
+          [
+            "Extension",
+            "MIME Type"
+          ],
+          [
+            ".png",
+            "image/png"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "dotted filename photo.png finds nothing",
+      "input": {
+        "query": "photo.png"
+      },
+      "expected": {
+        "meta": "0 MIME type(s)",
+        "rows": [
+          [
+            "Extension",
+            "MIME Type"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "dotted filename report.pdf finds nothing",
+      "input": {
+        "query": "report.pdf"
+      },
+      "expected": {
+        "meta": "0 MIME type(s)",
+        "rows": [
+          [
+            "Extension",
+            "MIME Type"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "unknown query returns header only",
+      "input": {
+        "query": "zzzz-not-real-ext"
+      },
+      "expected": {
+        "meta": "0 MIME type(s)",
+        "rows": [
+          [
+            "Extension",
+            "MIME Type"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "common but uncoded .txt finds nothing",
+      "input": {
+        "query": ".txt"
+      },
+      "expected": {
+        "meta": "0 MIME type(s)",
+        "rows": [
+          [
+            "Extension",
+            "MIME Type"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "common but uncoded .xml finds nothing",
+      "input": {
+        "query": ".xml"
+      },
+      "expected": {
+        "meta": "0 MIME type(s)",
+        "rows": [
+          [
+            "Extension",
+            "MIME Type"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "common but uncoded .gif finds nothing",
+      "input": {
+        "query": ".gif"
+      },
+      "expected": {
+        "meta": "0 MIME type(s)",
+        "rows": [
+          [
+            "Extension",
+            "MIME Type"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "wasm bare extension",
+      "input": {
+        "query": "wasm"
+      },
+      "expected": {
+        "meta": "1 MIME type(s)",
+        "rows": [
+          [
+            "Extension",
+            "MIME Type"
+          ],
+          [
+            ".wasm",
+            "application/wasm"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    }
+  ]
+}

@@ -1,0 +1,368 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+---
+
+<ToolLandingGuide
+  marketing={marketing}
+  sections={[
+    { id: 'detect-steps', label: 'Detect' },
+    { id: 'what-is-sniffed', label: 'Signatures' },
+    { id: 'worked-example', label: 'Worked example' },
+    { id: 'input-and-output', label: 'Input and output' },
+    { id: 'if-it-fails', label: 'If it fails' },
+  ]}
+  singleColumn
+>
+  <div class="ftd-guide">
+    <section class="ftd-section" aria-labelledby="detect-steps">
+      <h2 id="detect-steps" tabindex="-1">Detect a file from its first bytes</h2>
+      <ol class="ftd-steps">
+        <li>
+          <h3>Choose a file</h3>
+          <p>
+            Use <strong>Choose file</strong> — the picker accepts <code>*</code>, any file type — or drop
+            one file onto the drop area (<code>Or drop a file here</code>). The field takes a single file,
+            and if more than one is offered only the first is detected. Choosing a file on its own does
+            not run detection; step 2 starts it.
+          </p>
+        </li>
+        <li>
+          <h3>Press File Type Detector to run it</h3>
+          <p>
+            The run button is labelled <strong>File Type Detector</strong>. Pressing it reads the currently
+            chosen file and replaces the result below. There are no other fields to set on this page.
+          </p>
+        </li>
+        <li>
+          <h3>Read the meta line, then the Property/Value table</h3>
+          <p>
+            The meta line reads <code>&lt;file name&gt;: &lt;Detected type&gt; (&lt;MIME&gt;)</code>. Under it, a
+            table with <code>Property</code> / <code>Value</code> rows lists <code>Filename</code>,
+            <code>Detected type</code>, <code>MIME (detected)</code>, <code>Declared type</code>,
+            <code>Extension</code>, <code>Size</code> and <code>Magic bytes (first 16)</code>. That table is
+            the whole result — no download button and no Copy output button are added for it.
+          </p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="ftd-section" aria-labelledby="what-is-sniffed">
+      <h2 id="what-is-sniffed" tabindex="-1">Which signatures are sniffed — in code order</h2>
+      <p class="ftd-lede">
+        Detection is one fixed, ordered list of byte checks on the start of the file. The first check that
+        matches wins, at byte 0 unless an offset is stated. The declared type from the browser
+        (<code>File.type</code>) is never used to decide the label — it is only printed in the
+        <code>Declared type</code> row — and the file-name extension is consulted only after every signature
+        check has missed.
+      </p>
+      <dl class="ftd-rows">
+        <div>
+          <dt>1 · <code>25 50 44 46</code> (%PDF)</dt>
+          <dd><code>PDF Document</code> — <code>application/pdf</code></dd>
+        </div>
+        <div>
+          <dt>2 · <code>89 50 4E 47</code></dt>
+          <dd><code>PNG Image</code> — <code>image/png</code></dd>
+        </div>
+        <div>
+          <dt>3 · <code>FF D8 FF</code></dt>
+          <dd><code>JPEG Image</code> — <code>image/jpeg</code></dd>
+        </div>
+        <div>
+          <dt>4 · <code>47 49 46 38</code> (GIF8)</dt>
+          <dd><code>GIF Image</code> — <code>image/gif</code></dd>
+        </div>
+        <div>
+          <dt>5 · <code>52 49 46 46</code> (RIFF) at byte 0, file at least 12 bytes, plus bytes 8–11</dt>
+          <dd><code>WEBP</code> → <code>WebP Image</code> — <code>image/webp</code>; <code>WAVE</code> → <code>WAV Audio</code> — <code>audio/wav</code>; <code>AVI</code> plus a trailing space → <code>AVI Video</code> — <code>video/x-msvideo</code>. Any other RIFF subtype falls through to the checks below.</dd>
+        </div>
+        <div>
+          <dt>6 · <code>50 4B 03 04</code></dt>
+          <dd><code>ZIP / Office Open XML</code> — <code>application/zip</code></dd>
+        </div>
+        <div>
+          <dt>7 · <code>1A 45 DF A3</code></dt>
+          <dd><code>WebM / Matroska</code> — <code>video/webm</code></dd>
+        </div>
+        <div>
+          <dt>8 · <code>66 74 79 70</code> (ftyp) at bytes 4–7, file at least 12 bytes; brand at bytes 8–11</dt>
+          <dd>Brand starting <code>heic</code>, <code>heix</code> or <code>mif1</code> → <code>HEIC Image</code> — <code>image/heic</code>. Any other brand → <code>MP4 / ISO Media</code> — <code>video/mp4</code>.</dd>
+        </div>
+        <div>
+          <dt>9 · <code>49 44 33</code> (ID3), or <code>FF FB</code>, <code>FF F3</code>, <code>FF F2</code></dt>
+          <dd><code>MP3 Audio</code> — <code>audio/mpeg</code></dd>
+        </div>
+        <div>
+          <dt>10 · <code>66 4C 61 43</code> (fLaC)</dt>
+          <dd><code>FLAC Audio</code> — <code>audio/flac</code></dd>
+        </div>
+        <div>
+          <dt>11 · <code>4F 67 67 53</code> (OggS)</dt>
+          <dd><code>Ogg Media</code> — <code>audio/ogg</code></dd>
+        </div>
+        <div>
+          <dt>12 · <code>47 49</code> (GI), when check 4 missed</dt>
+          <dd><code>Binary / Other</code> — <code>application/octet-stream</code></dd>
+        </div>
+        <div>
+          <dt>13 · No signature matched — extension map, by file name only</dt>
+          <dd><code>txt</code> → <code>Plain Text</code> — <code>text/plain</code>; <code>md</code> → <code>Markdown</code> — <code>text/markdown</code>; <code>json</code> → <code>JSON</code> — <code>application/json</code>; <code>csv</code> → <code>CSV</code> — <code>text/csv</code>; <code>html</code> → <code>HTML</code> — <code>text/html</code>; <code>svg</code> → <code>SVG Image</code> — <code>image/svg+xml</code>; <code>avif</code> → <code>AVIF Image</code> — <code>image/avif</code>; <code>docx</code> → <code>Word Document (ZIP-based)</code> — <code>application/vnd.openxmlformats-officedocument.wordprocessingml.document</code>; <code>xlsx</code> → <code>Excel Workbook (ZIP-based)</code> — <code>application/vnd.openxmlformats-officedocument.spreadsheetml.sheet</code>.</dd>
+        </div>
+        <div>
+          <dt>14 · No signature and no mapped extension — first 64 bytes</dt>
+          <dd>Every one of the first 64 bytes is a tab, line feed, carriage return or printable ASCII (<code>32</code>–<code>126</code>) → <code>Plain Text / UTF-8</code> — <code>text/plain</code>. Otherwise → <code>Binary / Other</code> — <code>application/octet-stream</code>.</dd>
+        </div>
+      </dl>
+      <details class="ftd-technical">
+        <summary>Precedence quirks in the ordered list <Icon name="chevron" size={20} /></summary>
+        <div>
+          <ul>
+            <li>Order is execution order: PDF, PNG, JPEG and GIF are tested before RIFF, ZIP, WebM and ftyp, which come before MP3, FLAC, Ogg and the short GI check, and all of them come before the extension map. A file that starts with a listed signature never reaches the extension fallback, whatever its name says.</li>
+            <li>RIFF needs at least 12 bytes and a recognised tag at bytes 8–11 (<code>WEBP</code>, <code>WAVE</code> or <code>AVI</code> plus a trailing space). An 11-byte <code>RIFF…WEB</code> file and a <code>RIFF…XXXX</code> file both fall through: the worked RIFF-unknown fixture (<code>unknown-riff.bin</code>) reads <code>Binary / Other</code>.</li>
+            <li>The ftyp brand test is case-sensitive and prefix-based: only brands starting <code>heic</code>, <code>heix</code> or <code>mif1</code> give <code>HEIC Image</code>. Every other brand gives <code>MP4 / ISO Media</code> — including the <code>avif</code> brand, so the probe fixture named <code>picture.avif</code> reads <code>MP4 / ISO Media</code> — <code>video/mp4</code>, not <code>AVIF Image</code>. The <code>avif</code> extension label is reachable only when no ftyp box is present at bytes 4–7.</li>
+            <li>Several checks use short prefixes. PNG tests only <code>89 50 4E 47</code>, not the remaining bytes of the full 8-byte PNG signature; PDF tests only <code>%PDF</code>, with no trailing <code>-</code> required; JPEG needs all of <code>FF D8 FF</code>, so a 2-byte <code>FF D8</code> file misses; GIF needs all of <code>GIF8</code>, so a 3-byte <code>GIF</code> file misses check 4 and is caught by the 2-byte <code>GI</code> check as <code>Binary / Other</code>. The MP3 frame-sync checks are likewise only 2 bytes (<code>FF FB</code>, <code>FF F3</code>, <code>FF F2</code>).</li>
+            <li>The <code>GI</code> check sits before the extension map, so any file starting <code>GI</code> that is not <code>GIF8</code> reads <code>Binary / Other</code> even when its name ends <code>.txt</code>. Genuine Word and Excel files start with the ZIP bytes in check 6, so they read <code>ZIP / Office Open XML</code>; the <code>Word Document (ZIP-based)</code> and <code>Excel Workbook (ZIP-based)</code> labels appear only when the ZIP bytes are absent but the name ends <code>.docx</code> or <code>.xlsx</code>.</li>
+            <li>An empty file passes the first-64-bytes ASCII test vacuously (there are no bytes to fail it), so <code>empty.dat</code> reads <code>Plain Text / UTF-8</code> with a blank <code>Magic bytes (first 16)</code> row, unless its extension is in the map in check 13.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <section class="ftd-section" aria-labelledby="worked-example">
+      <h2 id="worked-example" tabindex="-1">Worked example</h2>
+      <p>
+        A 574-byte PDF named <code>disguised-invoice.txt</code> and declared as <code>text/plain</code> gives meta
+        line <code>disguised-invoice.txt: PDF Document (application/pdf)</code> and table rows:
+      </p>
+      <div class="ftd-example">
+        <pre><code>disguised-invoice.txt: PDF Document (application/pdf)
+Filename: disguised-invoice.txt
+Detected type: PDF Document
+MIME (detected): application/pdf
+Declared type: text/plain
+Extension: txt
+Size: 574 bytes (574 B)
+Magic bytes (first 16): 25 50 44 46 2d 31 2e 37 0a 25 81 81 81 81 0a 0a</code></pre>
+        <p>
+          The <code>.txt</code> name and the <code>text/plain</code> declared type appear only in their own
+          rows. Detection follows the opening <code>25 50 44 46</code> bytes, so the label is
+          <code>PDF Document</code> either way.
+        </p>
+      </div>
+      <p>
+        A 273-byte JPEG named <code>disguised-receipt.png</code> and declared as <code>image/png</code> gives
+        meta line <code>disguised-receipt.png: JPEG Image (image/jpeg)</code>, with
+        <code>Size: 273 bytes (273 B)</code> and
+        <code>Magic bytes (first 16): ff d8 ff db 00 43 00 03 02 02 03 02 02 03 03 03</code> — the
+        <code>FF D8 FF</code> opening overrides the <code>.png</code> name.
+      </p>
+      <p>
+        The same opening-bytes rule, on honestly named fixtures: <code>plain.png</code> reads
+        <code>PNG Image</code> (<code>image/png</code>, magic starting <code>89 50 4e 47 0d 0a 1a 0a</code>);
+        <code>animation.gif</code> reads <code>GIF Image</code> (<code>image/gif</code>, <code>47 49 46 38 39 61…</code>);
+        <code>archive.zip</code> reads <code>ZIP / Office Open XML</code> (<code>application/zip</code>,
+        <code>50 4b 03 04…</code>); <code>photo.webp</code> reads <code>WebP Image</code> and
+        <code>sound.wav</code> reads <code>WAV Audio</code> from the RIFF tag at bytes 8–11;
+        <code>clip.mp4</code> reads <code>MP4 / ISO Media</code> and <code>photo.heic</code> reads
+        <code>HEIC Image</code> from the ftyp brand. Bytes that match nothing and are not printable ASCII,
+        such as <code>blob.bin</code>, read <code>Binary / Other</code>.
+      </p>
+    </section>
+
+    <section class="ftd-section" aria-labelledby="input-and-output">
+      <h2 id="input-and-output" tabindex="-1">Input and output requirements</h2>
+      <dl class="ftd-rows">
+        <div>
+          <dt>Input control</dt>
+          <dd>One <strong>Choose file</strong> picker accepting <code>*</code> (any file type), plus drop onto the same area. A single file is taken and only the first chosen file is detected. There are no format, threshold or other options on this page — the signature list above is fixed in code.</dd>
+        </div>
+        <div>
+          <dt>Bytes read</dt>
+          <dd>The whole chosen file is read into memory, but the decision uses only its head: the first 16 bytes for the hex checks and the <code>Magic bytes (first 16)</code> row, bytes 4–11 for the ftyp and RIFF tags, and the first 64 bytes for the plain-text test. No size limit is set in this branch of the code. The magic row shows the first 16 bytes as spaced lowercase hex — fewer bytes for a shorter file, and blank for an empty file.</dd>
+        </div>
+        <div>
+          <dt>Declared type and Extension rows</dt>
+          <dd><code>Declared type</code> is the browser-supplied <code>File.type</code>, or <code>(browser did not declare one)</code> when it is empty; it never feeds detection. <code>Extension</code> is the lowercased text after the last dot in the file name — for a name with no dot, such as the probe file <code>notes</code>, the row shows the whole lowercased name (<code>notes</code>).</dd>
+        </div>
+        <div>
+          <dt>Output</dt>
+          <dd>The meta line <code>&lt;file name&gt;: &lt;Detected type&gt; (&lt;MIME&gt;)</code> and the Property/Value table: <code>Filename</code>, <code>Detected type</code>, <code>MIME (detected)</code>, <code>Declared type</code>, <code>Extension</code>, <code>Size</code>, <code>Magic bytes (first 16)</code>. <code>Size</code> is <code>&lt;count&gt; bytes (&lt;formatted&gt;)</code>, where the formatted part is the bare byte count below 1024, KB with one decimal below 1 MiB, and MB with two decimals at or above 1 MiB — for example <code>574 bytes (574 B)</code> above. There is no separate text result for this table, so no Copy output button is added, and no download is produced.</dd>
+        </div>
+      </dl>
+      <details class="ftd-technical">
+        <summary>Limits behind the page <Icon name="chevron" size={20} /></summary>
+        <div>
+          <ul>
+            <li>Because the whole file is read before sniffing, a very large file is loaded in full even though only its first bytes decide the label. There is no slice cap in this branch — unlike a head-only read, memory use grows with the chosen file.</li>
+            <li>Only the listed opening bytes are examined. A file that merely starts with a signature gets that family label however incomplete the rest is — the probe <code>clip.mp4</code> fixture is a 24-byte ftyp header with no media data and still reads <code>MP4 / ISO Media</code> — and nothing after byte 64 affects any check except whole-file size in the <code>Size</code> row.</li>
+            <li>Short prefixes can collide: a 2-byte <code>FF FB</code> or <code>GI</code> opening, or a 4-byte <code>fLaC</code> opening in unrelated bytes, matches immediately and the file name is never consulted. Once a signature matches, the extension fallback cannot override it.</li>
+            <li>Some familiar formats have no check in this list — for example BMP, TIFF, gzip, RAR, 7-Zip, ELF and MZ executables. Such a file falls through to the extension map (check 13), then to the ASCII test or <code>Binary / Other</code> (check 14), so its label depends on its name and its first 64 bytes rather than on a signature.</li>
+            <li>The extension fallback (check 13) validates nothing about the contents. The probe file <code>data.json</code> contains the text <code>this is not json</code> and still reads <code>JSON</code> — <code>application/json</code>, because the name ends <code>.json</code> and no signature matched.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <section class="ftd-section" aria-labelledby="if-it-fails">
+      <h2 id="if-it-fails" tabindex="-1">If detection stops, or the label looks wrong</h2>
+      <dl class="ftd-rows ftd-rows-failures">
+        <div>
+          <dt>&ldquo;Choose at least one file first.&rdquo;</dt>
+          <dd>File Type Detector was pressed with no file chosen (on the app workspace, where the run button is reachable before a file is picked), so there is nothing to read. Choose a file first, then press <strong>File Type Detector</strong> again.</dd>
+        </div>
+        <div>
+          <dt>Detected type disagrees with the name or the Declared type</dt>
+          <dd>That is a result, not a failure: the listed signatures are checked before the extension, and <code>File.type</code> is display-only. Compare the <code>Magic bytes (first 16)</code> row with the signature list above — a <code>.txt</code> file opening <code>25 50 44 46</code> is reported as <code>PDF Document</code>. Renaming a file does not change its opening bytes.</dd>
+        </div>
+        <div>
+          <dt>&ldquo;Binary / Other&rdquo; on a familiar-looking file</dt>
+          <dd>The opening bytes matched nothing (or only the 2-byte <code>GI</code> check), the extension is not in the map, and the first 64 bytes are not all printable ASCII. Usual causes here: a truncated prefix (<code>FF D8</code> with no third byte, <code>GIF</code> with no <code>8</code>, or a RIFF file shorter than 12 bytes), a RIFF subtype other than <code>WEBP</code>/<code>WAVE</code>/<code>AVI␣</code>, or a format with no check in the list carried under an unmapped extension such as <code>.bin</code>.</dd>
+        </div>
+        <div>
+          <dt>&ldquo;Plain Text / UTF-8&rdquo; on an empty or oddly named file</dt>
+          <dd>Also a fallback result: with no signature match and no mapped extension, a head of tab/line-feed/carriage-return/printable-ASCII bytes reads <code>Plain Text / UTF-8</code> — including a completely empty file, whose magic row is blank. Note the distinct <code>Plain Text</code> label (check 13) given to ASCII-or-anything contents whose name ends <code>.txt</code>.</dd>
+        </div>
+        <div>
+          <dt>&ldquo;MP4 / ISO Media&rdquo; on an <code>.avif</code> or <code>.mov</code> file</dt>
+          <dd>Expected from check 8: any ftyp brand that does not start <code>heic</code>, <code>heix</code> or <code>mif1</code> is labelled <code>MP4 / ISO Media</code> — <code>video/mp4</code>, whatever the name ends with. Only those three brand prefixes read <code>HEIC Image</code>.</dd>
+        </div>
+        <div>
+          <dt>&ldquo;JSON&rdquo;, &ldquo;SVG Image&rdquo; or a Word/Excel label on contents that are not that format</dt>
+          <dd>The extension map in check 13 is reached only when no signature matched, and it looks at the name alone — contents are not parsed. A <code>.json</code> name gives <code>JSON</code> even for non-JSON text. Conversely, a genuine <code>.docx</code> or <code>.xlsx</code> file starts with the ZIP bytes and reads <code>ZIP / Office Open XML</code>, because check 6 comes first.</dd>
+        </div>
+      </dl>
+    </section>
+  </div>
+</ToolLandingGuide>
+
+<style>
+  .ftd-guide {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .ftd-section { display: grid; gap: 20px; min-inline-size: 0; }
+  .ftd-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ftd-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ftd-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .ftd-section p { max-inline-size: 72ch; margin: 0; }
+  .ftd-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .ftd-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: ftd-step; }
+  .ftd-steps li {
+    counter-increment: ftd-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .ftd-steps li::before {
+    content: counter(ftd-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .ftd-steps p { margin: 0; }
+
+  .ftd-example {
+    display: grid;
+    gap: 12px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .ftd-example pre {
+    margin: 0;
+    padding: 12px;
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    white-space: pre;
+  }
+  .ftd-example p { margin: 0; }
+
+  .ftd-rows { display: grid; margin: 0; }
+  .ftd-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ftd-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ftd-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ftd-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .ftd-rows dd { margin: 0; max-inline-size: 76ch; }
+
+  .ftd-technical { border-block: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .ftd-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    font-weight: 600;
+    color: var(--deep-blue, #051c2c);
+    cursor: pointer;
+    list-style: none;
+  }
+  .ftd-technical summary::-webkit-details-marker { display: none; }
+  .ftd-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .ftd-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .ftd-technical summary:hover, .ftd-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
+  .ftd-technical > div { display: grid; gap: 12px; padding-block-end: 20px; max-inline-size: 76ch; }
+  .ftd-technical ul { margin: 0; padding-inline-start: 20px; }
+  .ftd-technical li + li { margin-block-start: 8px; }
+  .ftd-technical code { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .ftd-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .ftd-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ftd-guide * { transition: none; }
+  }
+</style>
