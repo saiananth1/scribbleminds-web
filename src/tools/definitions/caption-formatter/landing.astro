@@ -1,0 +1,341 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'format-a-caption', label: 'Format a caption' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'which-lines-get-a-spacer', label: 'Which lines get a spacer' },
+  { id: 'limits-and-edge-cases', label: 'Limits and edge cases' },
+] as const;
+
+// Exact behaviour verified against src/tools/suite/social-suite.ts lines
+// 216-220 with .scratch/caption-formatter-probe/probe.mjs (15/15 fixture
+// cases OK). The branch first turns CRLF pairs into LF, splits on LF,
+// trims every line at both ends, then replaces each line that is empty
+// after trimming with a single U+2800 BRAILLE PATTERN BLANK and joins
+// with LF. The literal in the source is U+2800 (decimal 10240) — not
+// U+200B ZERO WIDTH SPACE and not a regular space. The same branch also
+// serves slug 'line-break-formatter', so that sibling tool behaves
+// identically; this page describes this tool's Draft caption field and
+// Format Caption action.
+const workedInput =
+  'Morning light on the harbour.\n\nWe launched before the crowds arrived.\n\n#GoldenHour #HarbourWalk';
+const workedOutputAnnotated = [
+  'Morning light on the harbour.',
+  '<U+2800>',
+  'We launched before the crowds arrived.',
+  '<U+2800>',
+  '#GoldenHour #HarbourWalk',
+].join('\n');
+
+const pipelineCode = String.raw`input.replace(/\r\n/g, '\n').split('\n').map((l) => l.trim())`;
+const spacerCode = String.raw`l === '' ? '\u2800' : l`;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <div class="cf-guide">
+    <section class="cf-section" aria-labelledby="format-a-caption">
+      <h2 id="format-a-caption" tabindex="-1">Paste the draft, then select Format Caption</h2>
+      <ol class="cf-steps">
+        <li>
+          <span>
+            <strong>Paste or type into Draft caption.</strong> That textarea is the only field
+            this tool defines — there is no choice of spacer character and no spacing mode to set.
+            Leave a blank line wherever you want a paragraph gap: a single line break with no
+            blank line between two lines of text stays a plain break, as shown below.
+          </span>
+        </li>
+        <li>
+          <span>
+            <strong>Select Format Caption.</strong> Read the summary line first —
+            “Preserved blank lines for Instagram/LinkedIn captions.” — then the output below it.
+            Every line that is empty after trimming becomes one U+2800 on its own line, so the
+            line is not empty when an app that collapses blank spacing reads it.
+          </span>
+        </li>
+        <li>
+          <span>
+            <strong>Copy the output and paste it into the caption.</strong> The spacer lines look
+            blank, but each one holds exactly one invisible character. Check the preview in the
+            app after pasting, and remember that each spacer is one character in the pasted text.
+          </span>
+        </li>
+      </ol>
+    </section>
+
+    <section class="cf-section" aria-labelledby="worked-example">
+      <h2 id="worked-example" tabindex="-1">Worked example: spacer lines made visible</h2>
+      <p>
+        The output below replaces the invisible character with the annotation
+        {'<U+2800>'} so you can see where it sits. In the real output that line contains just
+        the one U+2800 character and nothing else — no spaces, no dot.
+      </p>
+      <div class="cf-examples">
+        <div class="cf-example-box">
+          <h3>Draft caption (input)</h3>
+          <pre class="cf-worked-input">{workedInput}</pre>
+        </div>
+        <div class="cf-example-box">
+          <h3>Formatted output, annotated</h3>
+          <pre class="cf-worked-output">{workedOutputAnnotated}</pre>
+        </div>
+      </div>
+      <p>
+        Two blank lines in the input become two spacer lines, one character each, and the lines
+        with text survive unchanged — including the hashtag line, which Format Caption does not
+        move or reformat.
+      </p>
+    </section>
+
+    <section class="cf-section" aria-labelledby="which-lines-get-a-spacer">
+      <h2 id="which-lines-get-a-spacer" tabindex="-1">Which lines get a spacer</h2>
+      <dl class="cf-rows">
+        <div>
+          <dt>Any line that is empty after trimming</dt>
+          <dd>
+            Each line is trimmed at both ends first. A line that is then empty — truly empty,
+            spaces only, or tabs only — becomes a single U+2800. A regular space would be trimmed
+            away with the rest of the line, which is why the spacer is a different character.
+          </dd>
+        </div>
+        <div>
+          <dt>One spacer per blank line, runs are not collapsed</dt>
+          <dd>
+            Three blank lines in a row become three spacer lines, and two become two. There is no
+            option to compact a run into one gap or to widen every break: the number of blank
+            lines you leave in the draft is the number of spacer lines you get back.
+          </dd>
+        </div>
+        <div>
+          <dt>Lines with text get no spacer, but they are trimmed</dt>
+          <dd>
+            A line with text keeps its words, punctuation, emoji and hashtags, and adjacent lines
+            stay adjacent with a plain line break between them. Trimming removes leading and
+            trailing whitespace from every such line, so indentation before a content line and
+            any spaces after its last word are dropped, while spaces inside the line are kept.
+          </dd>
+        </div>
+        <div>
+          <dt>Leading, trailing and empty input</dt>
+          <dd>
+            Blank lines at the very start of the draft become spacer lines before the first text
+            line, and trailing newlines become spacer lines after the last one. Even an empty
+            draft produces one spacer line, and a draft holding only a newline produces two.
+          </dd>
+        </div>
+        <div>
+          <dt>Windows line endings become plain line breaks</dt>
+          <dd>
+            CRLF pairs are turned into LF before the text is split into lines, and the output is
+            joined with LF only, so a caption copied from a Windows editor formats the same way
+            as the same caption typed with plain breaks.
+          </dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="cf-section" aria-labelledby="limits-and-edge-cases">
+      <h2 id="limits-and-edge-cases" tabindex="-1">Limits and edge cases to check</h2>
+      <dl class="cf-rows">
+        <div>
+          <dt>The character is U+2800, with no alternative on offer</dt>
+          <dd>
+            Format Caption always inserts U+2800 BRAILLE PATTERN BLANK (code point 10240). It is
+            not U+200B ZERO WIDTH SPACE, not a no-break space and not a visible dot or dash, and
+            this tool defines no setting to choose a different spacer. If an app strips that
+            character on paste, the blank lines can still collapse there.
+          </dd>
+        </div>
+        <div>
+          <dt>Trimming removes indentation as well as trailing spaces</dt>
+          <dd>
+            Because every line goes through trim at both ends, leading indentation on a content
+            line is lost along with trailing spaces and tabs. Re-running the tool on its own
+            output changes nothing for spacer lines: a line already holding just a U+2800 is not
+            empty after trimming, so it keeps the single character it already has.
+          </dd>
+        </div>
+        <div>
+          <dt>Words and order are otherwise left alone</dt>
+          <dd>
+            Hashtags, mentions, emoji and punctuation stay on the lines you put them on, in the
+            same order. This tool only does the line-by-line trim and the blank-line replacement
+            described above — it does not move a hashtag block, add breaks where none were
+            drafted, or check the result against any platform limit.
+          </dd>
+        </div>
+      </dl>
+      <details class="cf-technical">
+        <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+        <div>
+          <dl class="cf-rows">
+            <div>
+              <dt>Exact pipeline</dt>
+              <dd>
+                The caption-formatter branch in
+                <code>src/tools/suite/social-suite.ts</code> computes
+                <code>{pipelineCode}</code>, then maps each line with
+                <code>{spacerCode}</code> and joins with LF. The summary line is
+                “Preserved blank lines for Instagram/LinkedIn captions.” and the result is text
+                only: the branch sets no <code>code</code> format flag and returns no download,
+                so the workbench shows the caption as plain text with a Copy output button.
+              </dd>
+            </div>
+            <div>
+              <dt>CRLF pairs only</dt>
+              <dd>
+                Only the two-character CRLF sequence is normalised before splitting. A lone CR
+                is not a line separator here — a draft holding “a” then a lone CR then “b” on one
+                line stays one line — and the output never reintroduces CR characters.
+              </dd>
+            </div>
+            <div>
+              <dt>Empty input</dt>
+              <dd>
+                With nothing in Draft caption, the split yields one empty line, so the output is
+                a single U+2800 with the same summary line. The branch defines no error message
+                for empty input.
+              </dd>
+            </div>
+            <div>
+              <dt>Long output preview</dt>
+              <dd>
+                The on-screen output preview is truncated after 600 lines or 120,000 characters,
+                with a note naming the total line count. Copy output still copies the full
+                formatted caption, so use it rather than selecting from a truncated preview.
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </details>
+    </section>
+  </div>
+</ToolLandingGuide>
+
+<style>
+  .cf-guide { display: grid; gap: 36px; min-inline-size: 0; }
+  .cf-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .cf-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .cf-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .cf-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .cf-section p { margin: 0; max-inline-size: 74ch; }
+  .cf-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .cf-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: cf-step;
+  }
+  .cf-steps li {
+    counter-increment: cf-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .cf-steps li::before {
+    content: counter(cf-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .cf-steps span { min-inline-size: 0; }
+
+  .cf-examples { display: grid; gap: 16px; min-inline-size: 0; }
+  .cf-example-box { display: grid; gap: 8px; min-inline-size: 0; }
+  .cf-example-box pre {
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    min-inline-size: 0;
+  }
+
+  .cf-rows { display: grid; margin: 0; }
+  .cf-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .cf-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .cf-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cf-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .cf-technical { border-block-start: 1px solid var(--line, #e6e6e6); }
+  .cf-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .cf-technical summary::-webkit-details-marker { display: none; }
+  .cf-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .cf-technical[open] :global(svg) { transform: rotate(90deg); }
+  .cf-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .cf-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .cf-examples { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cf-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cf-section * { transition: none; }
+  }
+</style>

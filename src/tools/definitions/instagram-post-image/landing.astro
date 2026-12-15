@@ -1,0 +1,358 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const sections = [
+  { id: 'post-steps', label: 'Make a square Instagram post' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'cover-vs-fit', label: 'Cover or Fit: which to pick' },
+  { id: 'post-limits', label: 'Limits and downloads' },
+] as const;
+const cropHref = localizedPath('/image-tools/crop-image/', locale);
+const resizerHref = localizedPath('/social-tools/social-image-resizer/', locale);
+---
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="ip-section" aria-labelledby="post-steps">
+    <h2 id="post-steps" tabindex="-1">Make a square Instagram post in three steps</h2>
+    <ol class="ip-steps">
+      <li>
+        <h3>Choose an image file</h3>
+        <p>Select one image file or drag it into the area above. The picker accepts .png, .jpg, .jpeg, .webp, .gif, .avif, .bmp, .svg, .tiff, .heic, .ico and .tga; whether the file can be used is decided when it is decoded, not by its name.</p>
+      </li>
+      <li>
+        <h3>Set Mode and Background color</h3>
+        <p>
+          Set <strong>Mode</strong> to <strong>cover</strong> (the starting value) or <strong>fit</strong>. Cover fills the square and crops the edges; fit keeps the whole image and pads the empty bands with <strong>Background color</strong>, starting at #ffffff. The background setting is used only in fit mode — cover never paints it.
+        </p>
+      </li>
+      <li>
+        <h3>Select Instagram Post Image</h3>
+        <p>
+          Select <strong>Instagram Post Image</strong>. For the worked example below the result line reads “Instagram post: resized 200×100 → 1080×1080 (cover).” (or “(fit)”), and the download is named <code>wide-photo-1080x1080.png</code> — your filename without its extension, plus <code>-1080x1080.png</code>. The output is always a 1080 × 1080 PNG.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="ip-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: one wide photo, cropped by cover or padded by fit</h2>
+    <p class="ip-lede">
+      The fixture is a hand-built 200 × 100 px PNG, 669 B, with three vertical bands: red from x 0–79, green from x 80–119 and blue from x 120–199, all fully opaque. Cover draws it at scale 10.8 into a 2160 × 1080 rect starting at (-540, 0), so only source x 50 to about 150 survives. Fit draws it at scale 5.4 into a 1080 × 540 rect starting at (0, 270), over a white fill. The green centre band keeps the middle pixel unambiguous in both modes.
+    </p>
+    <div class="ip-table-wrap" role="region" aria-label="Worked example Instagram post images" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">Input</th><th scope="col">Settings and output</th><th scope="col">What the pixels show</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row"><code>wide-photo.png</code> — PNG, 200 × 100 px, 669 B. Red, green and blue vertical bands, no transparency.</th>
+            <td>Mode cover (the starting value): <code>wide-photo-1080x1080.png</code> — PNG, 1080 × 1080 px</td>
+            <td>
+              Corners are cropped image edges, never background: (0, 0) is red, matching source (50, 0); (1079, 0) is blue, matching source (149.9, 0); the bottom corners repeat red on the left and blue on the right. The centre pixel (540, 540) is green, matching source (100, 50), and (270, 540) is red from source (75, 50). The outer 50 source columns on each side are discarded.
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">Same <code>wide-photo.png</code>, whole frame kept.</th>
+            <td>Mode fit, Background color #ffffff (the starting value): <code>wide-photo-1080x1080.png</code> — PNG, 1080 × 1080 px</td>
+            <td>
+              All four corners are white (255, 255, 255), the background fill, because the drawn rect starts at (0, 270) and ends at y 810. The centre row keeps the whole photo: (270, 540) is red from source (50, 50), (540, 540) is green from source (100, 50), and (810, 540) is blue from source (150, 50). Nothing is cropped; the missing height becomes white bands of 270 px at the top and bottom.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="ip-note">
+      Probe figures come from a Node run replicating the processor's two formulas exactly and decoding the hand-rolled fixture. The browser draws through canvas <code>drawImage</code> with its own smoothing, so pixels straddling a band seam or a rect edge can blend — dimensions, corners and interior pixels away from seams are the checks that carry over.
+    </p>
+  </section>
+
+  <section class="ip-section" aria-labelledby="cover-vs-fit">
+    <h2 id="cover-vs-fit" tabindex="-1">Cover fills and crops; fit pads — pick by what the edges hold</h2>
+    <p class="ip-lede">
+      A 1080 × 1080 square sits inside the feed shapes Instagram accepts at 1080 px wide, and this tool makes only that square. The two modes share one centred drawing: cover scales by the larger ratio so the rect covers every pixel of the canvas, fit scales by the smaller ratio so the whole rect fits inside it. Neither mode rounds its numbers — fractional offsets and sizes go to the canvas as-is (see the 333 × 777 row).
+    </p>
+    <div class="ip-table-wrap" role="region" aria-label="Cover and fit drawn rectangles for five source sizes" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">Source size</th><th scope="col">Cover: scale, drawn rect (x, y, w, h)</th><th scope="col">Fit: scale, drawn rect (x, y, w, h)</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">200 × 100 (wide)</th>
+            <td>scale 10.8 → (-540, 0, 2160, 1080): left and right edges cropped</td>
+            <td>scale 5.4 → (0, 270, 1080, 540): white bands top and bottom</td>
+          </tr>
+          <tr>
+            <th scope="row">100 × 200 (tall)</th>
+            <td>scale 10.8 → (0, -540, 1080, 2160): top and bottom edges cropped</td>
+            <td>scale 5.4 → (270, 0, 540, 1080): white bands left and right</td>
+          </tr>
+          <tr>
+            <th scope="row">333 × 777 (odd tall)</th>
+            <td>scale 3.243… → (0, -720, 1080, 2520)</td>
+            <td>scale 1.389… → (308.571…, 0, 462.857…, 1080): fractional offset, unrounded</td>
+          </tr>
+          <tr>
+            <th scope="row">1080 × 1080 (already square)</th>
+            <td>scale 1 → (0, 0, 1080, 1080)</td>
+            <td>scale 1 → (0, 0, 1080, 1080)</td>
+          </tr>
+          <tr>
+            <th scope="row">50 × 50 (tiny square)</th>
+            <td>scale 21.6 → (0, 0, 1080, 1080): enlarged to fill</td>
+            <td>scale 21.6 → (0, 0, 1080, 1080): enlarged to fill</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <dl class="ip-rows">
+      <div>
+        <dt>Choose cover when the edges are spare</dt>
+        <dd>
+          Photographs with sky, wall or background near the edges, and a subject in the middle: cover fills the square edge to edge with no border. The crop is always centred — there is no zoom or drag control — so a face, logo or line of text near an edge can lose its outer part. Recentring the subject first with <a href={cropHref}>Crop Image</a> is the way to protect it.
+        </dd>
+      </div>
+      <div>
+        <dt>Choose fit when the whole frame matters</dt>
+        <dd>
+          Screenshots, graphics with text, logos and product shots: fit keeps every pixel and pads the empty bands. Set Background color to match the surface the post will sit on — it starts at #ffffff — because the pad, and any transparent part of the source, takes that colour. A tall source pads left and right; a wide source pads top and bottom.
+        </dd>
+      </div>
+      <div>
+        <dt>Already square?</dt>
+        <dd>
+          At 1080 × 1080 both modes draw at scale 1 over the whole canvas, so the result is the same image at the same size. A smaller square such as 50 × 50 is enlarged to 1080 × 1080 in either mode — the canvas is always 1080 × 1080, so enlarging spreads the same source pixels wider; it adds no detail.
+        </dd>
+      </div>
+      <div>
+        <dt>Other sizes live elsewhere</dt>
+        <dd>
+          This tool has no size or preset setting — the square is fixed. For a different platform size from the same photo, <a href={resizerHref}>Social Image Resizer</a> offers other canvases with the same cover and fit modes.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="ip-section" aria-labelledby="post-limits">
+    <h2 id="post-limits" tabindex="-1">Limits, naming, transparency and failures</h2>
+    <p class="ip-lede">
+      The canvas is created at 1080 × 1080 before either mode runs, so the download is exactly 1080 × 1080 px whatever the source size — downscaled, kept at scale 1, or enlarged. A refused run hands back nothing: no partial PNG and no fallback format.
+    </p>
+    <details class="ip-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="ip-rows">
+          <div>
+            <dt>Output name and result line</dt>
+            <dd>
+              The filename is the source name with its extension removed, plus <code>-1080x1080.png</code> — <code>wide-photo.png</code> becomes <code>wide-photo-1080x1080.png</code>, and a name with no extension falls back to <code>image-1080x1080.png</code>. The result line reads “Instagram post: resized &lt;width&gt;×&lt;height&gt; → 1080×1080 (cover).” with the mode actually used.
+            </dd>
+          </div>
+          <div>
+            <dt>Mode values</dt>
+            <dd>
+              The select offers only <code>cover</code> and <code>fit</code>, starting at cover. The processor pads only when the value is exactly fit; any other value arriving at the processor is drawn as cover, and the Background color is read but not painted.
+            </dd>
+          </div>
+          <div>
+            <dt>Transparency behaves differently in each mode</dt>
+            <dd>
+              Fit fills the whole canvas with Background color before drawing, so transparent and semi-transparent source pixels composite over that colour and the padding is opaque. Cover fills nothing: the enlarged or reduced rect covers the canvas, but transparent source pixels stay transparent in the PNG. Choose fit with a matching background when a clear area should not show through.
+            </dd>
+          </div>
+          <div>
+            <dt>One file, one still, PNG only</dt>
+            <dd>
+              Each run draws the first selected file once — the field takes a single file — into a single static PNG. Animation timing from an animated source is not carried into the output, and there is no JPG export.
+            </dd>
+          </div>
+          <div>
+            <dt>Orientation and metadata</dt>
+            <dd>
+              The processor decodes with <code>createImageBitmap(file)</code> and passes no orientation option, so the decoded bitmap's own dimensions set the scale and there is no separate rotation step. The PNG is encoded from drawn pixels, so embedded camera or location metadata from the source is not copied into the download.
+            </dd>
+          </div>
+          <div>
+            <dt>No pixel input cap in the tool</dt>
+            <dd>
+              There is no width, height or byte limit in this processor: a very large source is decoded at full size and drawn down to 1080 × 1080, and a tiny source is drawn up. Practical limits come from what the current browser can decode and hold in memory.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+    <details class="ip-technical">
+      <summary>Failure messages <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="ip-rows ip-rows-failures">
+          <div>
+            <dt>“Choose an image file first.”</dt>
+            <dd>No image has been selected yet. Choose one, then select Instagram Post Image again.</dd>
+          </div>
+          <div>
+            <dt>A file that cannot be decoded as an image</dt>
+            <dd>
+              The decode error is shown (wording varies by browser) and nothing is downloaded. Usual causes: a damaged file, a file renamed to an image extension whose contents are something else, an unsupported type such as HEIC in a browser without a decoder for it, or a TIFF the browser cannot decode. Re-export the file, check its contents rather than its name, then run it again.
+            </dd>
+          </div>
+          <div>
+            <dt>“PNG export failed.” / “Canvas unavailable.”</dt>
+            <dd>
+              The canvas encoder returned nothing for the PNG, or no 2D context could be created. Retry, or resize a re-exported copy of the image to isolate the problem.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .ip-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .ip-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ip-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ip-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .ip-section p { margin: 0; max-inline-size: 76ch; }
+  .ip-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .ip-section a:hover, .ip-section a:focus-visible { text-decoration-thickness: 2px; }
+  .ip-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .ip-lede { max-inline-size: 72ch; }
+  .ip-note { max-inline-size: 72ch; font-size: 0.9375rem; color: var(--muted, #555); }
+
+  .ip-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: ip-step;
+  }
+  .ip-steps li {
+    counter-increment: ip-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .ip-steps li::before {
+    content: counter(ip-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .ip-steps p { margin: 0; }
+
+  .ip-rows { display: grid; margin: 0; }
+  .ip-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ip-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ip-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ip-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .ip-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .ip-technical {
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+  }
+  .ip-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    list-style: none;
+    cursor: pointer;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .ip-technical summary::-webkit-details-marker { display: none; }
+  .ip-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ip-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .ip-technical[open] :global(svg) { transform: rotate(90deg); }
+  .ip-technical > div { padding-block-end: 8px; }
+  .ip-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+
+  .ip-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    max-inline-size: 100%;
+  }
+  .ip-section table {
+    inline-size: 100%;
+    min-inline-size: 34rem;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .ip-section th, .ip-section td {
+    padding: 10px 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+  }
+  .ip-section thead th {
+    background: var(--canvas-soft, #f7f7f7);
+    font-weight: 700;
+    color: var(--ink, #333);
+  }
+  .ip-section tbody th { inline-size: 34%; font-weight: 550; color: var(--deep-blue, #051c2c); }
+  .ip-section td { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .ip-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .ip-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ip-section * { transition: none; }
+  }
+</style>

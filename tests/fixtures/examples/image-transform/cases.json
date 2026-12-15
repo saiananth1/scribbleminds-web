@@ -1,0 +1,871 @@
+{
+  "tool": "image-transform",
+  "processor": "src/tools/suite/images-extras.ts:769-812 (batch-rotate/image-transform branch), :118-121 rotatedSize, :296-301 num/stemOf, :4-8 MAX_PIXELS, :31-33 loadBitmaps (first 20), :17-21 toBlob (image/png default)",
+  "registry": "src/tools/suite/registry.ts:3861",
+  "descriptionClaim": "Rotate, Flip & Crop (Batch) — Rotate, flip, crop to a ratio and frame, one image or hundreds.",
+  "descriptionFlags": [
+    "hundreds: loadBitmaps loads at most 20 files (:5,:31-33) and the loop then expects a bitmap for every chosen file, so 21+ files stop the run with an error and no download rather than trimming to 20.",
+    "arbitrary degrees: only 0/90/180/270 after rounding survive (:771); 45, -90, 360 and 270-via-negative all run as 0, with no expanded canvas or fill wedges because no free angle ever runs."
+  ],
+  "defaults": {
+    "degrees": 90,
+    "flip": "none",
+    "cropRatio": "none",
+    "frame": 0,
+    "frameColor": "#ffffff",
+    "ratios": [
+      "1:1",
+      "4:5",
+      "16:9",
+      "4:3",
+      "3:2"
+    ]
+  },
+  "pipelineOrder": [
+    "1. snap degrees to 0/90/180/270 (anything else -> 0) and clamp frame to 0..120 rounded",
+    "2. rotated size from source dims (90/270 swap)",
+    "3. crop size from the ROTATED dims vs target ratio, centred (source rect may start at a half pixel when the trim is odd)",
+    "4. flip + rotate onto a temp canvas at rotated size: translate(centre) -> rotate(deg) -> scale(-1,1) or (1,-1) -> drawImage centred; scale acts on source points first, so flip happens in source axes before the clockwise turn",
+    "5. final canvas cropW+2*frame x cropH+2*frame filled with frameColor, centre crop drawn at (frame,frame) at original size, source-over (transparent source shows frameColor)",
+    "6. encode PNG once per file; one file downloads alone, two or more only as transformed-images.zip (stored entries)"
+  ],
+  "fixture": {
+    "file": "eight-blocks.png",
+    "width": 80,
+    "height": 40,
+    "pngBytes": 189,
+    "blocks": [
+      [
+        {
+          "name": "red",
+          "x": 0,
+          "y": 0,
+          "rgb": [
+            224,
+            49,
+            49,
+            255
+          ]
+        },
+        {
+          "name": "orange",
+          "x": 20,
+          "y": 0,
+          "rgb": [
+            234,
+            120,
+            20,
+            255
+          ]
+        },
+        {
+          "name": "green",
+          "x": 40,
+          "y": 0,
+          "rgb": [
+            27,
+            158,
+            80,
+            255
+          ]
+        },
+        {
+          "name": "blue",
+          "x": 60,
+          "y": 0,
+          "rgb": [
+            37,
+            99,
+            235,
+            255
+          ]
+        }
+      ],
+      [
+        {
+          "name": "violet",
+          "x": 0,
+          "y": 20,
+          "rgb": [
+            124,
+            58,
+            237,
+            255
+          ]
+        },
+        {
+          "name": "pink",
+          "x": 20,
+          "y": 20,
+          "rgb": [
+            219,
+            39,
+            119,
+            255
+          ]
+        },
+        {
+          "name": "cyan",
+          "x": 40,
+          "y": 20,
+          "rgb": [
+            6,
+            182,
+            212,
+            255
+          ]
+        },
+        {
+          "name": "yellow",
+          "x": 60,
+          "y": 20,
+          "rgb": [
+            234,
+            179,
+            8,
+            255
+          ]
+        }
+      ]
+    ],
+    "palette": {
+      "red": [
+        224,
+        49,
+        49,
+        255
+      ],
+      "orange": [
+        234,
+        120,
+        20,
+        255
+      ],
+      "green": [
+        27,
+        158,
+        80,
+        255
+      ],
+      "blue": [
+        37,
+        99,
+        235,
+        255
+      ],
+      "violet": [
+        124,
+        58,
+        237,
+        255
+      ],
+      "pink": [
+        219,
+        39,
+        119,
+        255
+      ],
+      "cyan": [
+        6,
+        182,
+        212,
+        255
+      ],
+      "yellow": [
+        234,
+        179,
+        8,
+        255
+      ],
+      "white": [
+        255,
+        255,
+        255,
+        255
+      ]
+    },
+    "cornerSamplesInsetPx": 5
+  },
+  "degreeRows": [
+    {
+      "rawDegrees": 0,
+      "snapped": 0,
+      "rotatedFrom400x200": "400x200"
+    },
+    {
+      "rawDegrees": 90,
+      "snapped": 90,
+      "rotatedFrom400x200": "200x400"
+    },
+    {
+      "rawDegrees": 180,
+      "snapped": 180,
+      "rotatedFrom400x200": "400x200"
+    },
+    {
+      "rawDegrees": 270,
+      "snapped": 270,
+      "rotatedFrom400x200": "200x400"
+    },
+    {
+      "rawDegrees": 45,
+      "snapped": 0,
+      "rotatedFrom400x200": "400x200"
+    },
+    {
+      "rawDegrees": -90,
+      "snapped": 0,
+      "rotatedFrom400x200": "400x200"
+    },
+    {
+      "rawDegrees": 360,
+      "snapped": 0,
+      "rotatedFrom400x200": "400x200"
+    },
+    {
+      "rawDegrees": 89.6,
+      "snapped": 90,
+      "rotatedFrom400x200": "200x400"
+    },
+    {
+      "rawDegrees": 89.4,
+      "snapped": 0,
+      "rotatedFrom400x200": "400x200"
+    }
+  ],
+  "cropTables": {
+    "400x200 (rw x rh)": {
+      "none": {
+        "width": 400,
+        "height": 200,
+        "srcX": 0,
+        "srcY": 0
+      },
+      "1:1": {
+        "width": 200,
+        "height": 200,
+        "srcX": 100,
+        "srcY": 0
+      },
+      "4:5": {
+        "width": 160,
+        "height": 200,
+        "srcX": 120,
+        "srcY": 0
+      },
+      "16:9": {
+        "width": 356,
+        "height": 200,
+        "srcX": 22,
+        "srcY": 0
+      },
+      "4:3": {
+        "width": 267,
+        "height": 200,
+        "srcX": 66.5,
+        "srcY": 0
+      },
+      "3:2": {
+        "width": 300,
+        "height": 200,
+        "srcX": 50,
+        "srcY": 0
+      }
+    },
+    "333x777 (rw x rh)": {
+      "none": {
+        "width": 333,
+        "height": 777,
+        "srcX": 0,
+        "srcY": 0
+      },
+      "1:1": {
+        "width": 333,
+        "height": 333,
+        "srcX": 0,
+        "srcY": 222
+      },
+      "4:5": {
+        "width": 333,
+        "height": 416,
+        "srcX": 0,
+        "srcY": 180.5
+      },
+      "16:9": {
+        "width": 333,
+        "height": 187,
+        "srcX": 0,
+        "srcY": 295
+      },
+      "4:3": {
+        "width": 333,
+        "height": 250,
+        "srcX": 0,
+        "srcY": 263.5
+      },
+      "3:2": {
+        "width": 333,
+        "height": 222,
+        "srcX": 0,
+        "srcY": 277.5
+      }
+    },
+    "200x400 (400x200 rotated 90) 1:1": {
+      "cropW": 200,
+      "cropH": 200,
+      "srcX": 0,
+      "srcY": 100
+    }
+  },
+  "frameClamp": {
+    "121": 120,
+    "-5": 0,
+    "6.4": 6,
+    "6.6": 7
+  },
+  "pixelCases": {
+    "rotate90": {
+      "settings": {
+        "degrees": 90,
+        "flip": "none",
+        "cropRatio": "none",
+        "frame": 0,
+        "frameColor": "#ffffff"
+      },
+      "width": 40,
+      "height": 80,
+      "rotatedSize": [
+        40,
+        80
+      ],
+      "crop": {
+        "cropW": 40,
+        "cropH": 80,
+        "srcX": 0,
+        "srcY": 0
+      },
+      "meta": "Transformed image (90°, flip none).",
+      "filename": "eight-blocks-transformed.png",
+      "samples": {
+        "TL": {
+          "x": 5,
+          "y": 5,
+          "rgb": [
+            124,
+            58,
+            237,
+            255
+          ]
+        },
+        "TR": {
+          "x": 34,
+          "y": 5,
+          "rgb": [
+            224,
+            49,
+            49,
+            255
+          ]
+        },
+        "BL": {
+          "x": 5,
+          "y": 74,
+          "rgb": [
+            234,
+            179,
+            8,
+            255
+          ]
+        },
+        "BR": {
+          "x": 34,
+          "y": 74,
+          "rgb": [
+            37,
+            99,
+            235,
+            255
+          ]
+        },
+        "centre": {
+          "x": 20,
+          "y": 40,
+          "rgb": [
+            27,
+            158,
+            80,
+            255
+          ]
+        }
+      },
+      "extra": {
+        "19,39": [
+          219,
+          39,
+          119,
+          255
+        ]
+      }
+    },
+    "flipHorizontal": {
+      "settings": {
+        "degrees": 0,
+        "flip": "horizontal",
+        "cropRatio": "none",
+        "frame": 0,
+        "frameColor": "#ffffff"
+      },
+      "width": 80,
+      "height": 40,
+      "rotatedSize": [
+        80,
+        40
+      ],
+      "crop": {
+        "cropW": 80,
+        "cropH": 40,
+        "srcX": 0,
+        "srcY": 0
+      },
+      "meta": "Transformed image (0°, flip horizontal).",
+      "filename": "eight-blocks-transformed.png",
+      "samples": {
+        "TL": {
+          "x": 5,
+          "y": 5,
+          "rgb": [
+            37,
+            99,
+            235,
+            255
+          ]
+        },
+        "TR": {
+          "x": 74,
+          "y": 5,
+          "rgb": [
+            224,
+            49,
+            49,
+            255
+          ]
+        },
+        "BL": {
+          "x": 5,
+          "y": 34,
+          "rgb": [
+            234,
+            179,
+            8,
+            255
+          ]
+        },
+        "BR": {
+          "x": 74,
+          "y": 34,
+          "rgb": [
+            124,
+            58,
+            237,
+            255
+          ]
+        },
+        "centre": {
+          "x": 40,
+          "y": 20,
+          "rgb": [
+            219,
+            39,
+            119,
+            255
+          ]
+        }
+      }
+    },
+    "crop1x1": {
+      "settings": {
+        "degrees": 0,
+        "flip": "none",
+        "cropRatio": "1:1",
+        "frame": 0,
+        "frameColor": "#ffffff"
+      },
+      "width": 40,
+      "height": 40,
+      "rotatedSize": [
+        80,
+        40
+      ],
+      "crop": {
+        "cropW": 40,
+        "cropH": 40,
+        "srcX": 20,
+        "srcY": 0
+      },
+      "meta": "Transformed image (0°, flip none, crop 1:1).",
+      "filename": "eight-blocks-transformed.png",
+      "samples": {
+        "TL": {
+          "x": 5,
+          "y": 5,
+          "rgb": [
+            234,
+            120,
+            20,
+            255
+          ]
+        },
+        "TR": {
+          "x": 34,
+          "y": 5,
+          "rgb": [
+            27,
+            158,
+            80,
+            255
+          ]
+        },
+        "BL": {
+          "x": 5,
+          "y": 34,
+          "rgb": [
+            219,
+            39,
+            119,
+            255
+          ]
+        },
+        "BR": {
+          "x": 34,
+          "y": 34,
+          "rgb": [
+            6,
+            182,
+            212,
+            255
+          ]
+        },
+        "centre": {
+          "x": 20,
+          "y": 20,
+          "rgb": [
+            6,
+            182,
+            212,
+            255
+          ]
+        }
+      },
+      "extra": {
+        "0,0": [
+          234,
+          120,
+          20,
+          255
+        ]
+      }
+    },
+    "frame6": {
+      "settings": {
+        "degrees": 0,
+        "flip": "none",
+        "cropRatio": "none",
+        "frame": 6,
+        "frameColor": "#ffffff"
+      },
+      "width": 92,
+      "height": 52,
+      "rotatedSize": [
+        80,
+        40
+      ],
+      "crop": {
+        "cropW": 80,
+        "cropH": 40,
+        "srcX": 0,
+        "srcY": 0
+      },
+      "meta": "Transformed image (0°, flip none, 6px frame).",
+      "filename": "eight-blocks-transformed.png",
+      "samples": {
+        "0,0": {
+          "x": 0,
+          "y": 0,
+          "rgb": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "5,5": {
+          "x": 5,
+          "y": 5,
+          "rgb": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "6,6": {
+          "x": 6,
+          "y": 6,
+          "rgb": [
+            224,
+            49,
+            49,
+            255
+          ]
+        },
+        "85,6": {
+          "x": 85,
+          "y": 6,
+          "rgb": [
+            37,
+            99,
+            235,
+            255
+          ]
+        },
+        "6,45": {
+          "x": 6,
+          "y": 45,
+          "rgb": [
+            124,
+            58,
+            237,
+            255
+          ]
+        },
+        "85,45": {
+          "x": 85,
+          "y": 45,
+          "rgb": [
+            234,
+            179,
+            8,
+            255
+          ]
+        },
+        "centre": {
+          "x": 46,
+          "y": 26,
+          "rgb": [
+            6,
+            182,
+            212,
+            255
+          ]
+        }
+      }
+    },
+    "combined": {
+      "settings": {
+        "degrees": 90,
+        "flip": "horizontal",
+        "cropRatio": "1:1",
+        "frame": 4,
+        "frameColor": "#ffffff"
+      },
+      "width": 48,
+      "height": 48,
+      "rotatedSize": [
+        40,
+        80
+      ],
+      "crop": {
+        "cropW": 40,
+        "cropH": 40,
+        "srcX": 0,
+        "srcY": 20
+      },
+      "meta": "Transformed image (90°, flip horizontal, crop 1:1, 4px frame).",
+      "filename": "eight-blocks-transformed.png",
+      "samples": {
+        "0,0": {
+          "x": 0,
+          "y": 0,
+          "rgb": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "3,3": {
+          "x": 3,
+          "y": 3,
+          "rgb": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "4,4": {
+          "x": 4,
+          "y": 4,
+          "rgb": [
+            6,
+            182,
+            212,
+            255
+          ]
+        },
+        "43,4": {
+          "x": 43,
+          "y": 4,
+          "rgb": [
+            27,
+            158,
+            80,
+            255
+          ]
+        },
+        "4,43": {
+          "x": 4,
+          "y": 43,
+          "rgb": [
+            219,
+            39,
+            119,
+            255
+          ]
+        },
+        "43,43": {
+          "x": 43,
+          "y": 43,
+          "rgb": [
+            234,
+            120,
+            20,
+            255
+          ]
+        },
+        "centre": {
+          "x": 24,
+          "y": 24,
+          "rgb": [
+            234,
+            120,
+            20,
+            255
+          ]
+        }
+      }
+    },
+    "rotate180": {
+      "width": 80,
+      "height": 40,
+      "samples": {
+        "TL": {
+          "x": 5,
+          "y": 5,
+          "rgb": [
+            234,
+            179,
+            8,
+            255
+          ]
+        },
+        "TR": {
+          "x": 74,
+          "y": 5,
+          "rgb": [
+            124,
+            58,
+            237,
+            255
+          ]
+        },
+        "BL": {
+          "x": 5,
+          "y": 34,
+          "rgb": [
+            37,
+            99,
+            235,
+            255
+          ]
+        },
+        "BR": {
+          "x": 74,
+          "y": 34,
+          "rgb": [
+            224,
+            49,
+            49,
+            255
+          ]
+        },
+        "centre": {
+          "x": 40,
+          "y": 20,
+          "rgb": [
+            234,
+            120,
+            20,
+            255
+          ]
+        }
+      }
+    },
+    "flipVertical": {
+      "width": 80,
+      "height": 40,
+      "samples": {
+        "TL": {
+          "x": 5,
+          "y": 5,
+          "rgb": [
+            124,
+            58,
+            237,
+            255
+          ]
+        },
+        "TR": {
+          "x": 74,
+          "y": 5,
+          "rgb": [
+            234,
+            179,
+            8,
+            255
+          ]
+        },
+        "BL": {
+          "x": 5,
+          "y": 34,
+          "rgb": [
+            224,
+            49,
+            49,
+            255
+          ]
+        },
+        "BR": {
+          "x": 74,
+          "y": 34,
+          "rgb": [
+            37,
+            99,
+            235,
+            255
+          ]
+        },
+        "centre": {
+          "x": 40,
+          "y": 20,
+          "rgb": [
+            27,
+            158,
+            80,
+            255
+          ]
+        }
+      }
+    }
+  }
+}

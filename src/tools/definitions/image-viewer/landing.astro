@@ -1,0 +1,346 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+const sections = [
+  { id: 'choose-and-step', label: 'Choose pictures and step through them' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'how-the-preview-transforms', label: 'How zoom, rotate and flip change the preview' },
+  { id: 'limits-and-preview', label: 'Limits and preview only' },
+];
+
+// Worked-example states from .scratch/image-viewer-probe/probe.mjs, which
+// replicates the state machine in
+// src/components/interactive/ImageViewerStudio.astro: counter text,
+// transform string, and the reset that runs whenever the shown image
+// changes. Fixtures: tests/fixtures/examples/image-viewer/red-wide.png
+// (8 x 6 px) and blue-tall.png (6 x 8 px); test fixtures only.
+const workedRows = [
+  { action: 'Load both pictures', counter: 'red-wide.png — 1 / 2', transform: 'rotate(0deg) scale(1, 1)' },
+  { action: 'Zoom +', counter: 'red-wide.png — 1 / 2', transform: 'rotate(0deg) scale(1.25, 1.25)' },
+  { action: 'Zoom + again', counter: 'red-wide.png — 1 / 2', transform: 'rotate(0deg) scale(1.5625, 1.5625)' },
+  { action: 'Rotate 90°', counter: 'red-wide.png — 1 / 2', transform: 'rotate(90deg) scale(1.5625, 1.5625)' },
+  { action: 'Flip horizontal', counter: 'red-wide.png — 1 / 2', transform: 'rotate(90deg) scale(-1.5625, 1.5625)' },
+  { action: 'Next →', counter: 'blue-tall.png — 2 / 2', transform: 'rotate(0deg) scale(1, 1)' },
+  { action: '← Previous', counter: 'red-wide.png — 1 / 2', transform: 'rotate(0deg) scale(1, 1)' },
+] as const;
+---
+
+<ToolLandingGuide {marketing} {sections} singleColumn>
+
+  <section class="iv-section" aria-labelledby="choose-and-step">
+    <h2 id="choose-and-step" tabindex="-1">Choose several pictures, step through them, look closer</h2>
+    <p>
+      This viewer opens one picture or a whole set, then lets you move between them while changing
+      how the current one is shown. Zoom, rotate and flip here change only the preview on this
+      page: the transform is applied to the displayed picture element, and there is no save step
+      in the viewer.
+    </p>
+    <ol class="iv-steps">
+      <li>
+        <h3>Choose images, or drop them in</h3>
+        <p>
+          Select <strong>Choose images</strong> or drag picture files onto the drop area. The file
+          field accepts <code>image/*</code> and allows several files at once, and the viewer
+          keeps the files whose type starts with <code>image/</code>. After a successful load the
+          drop area hides, the stage and the action buttons appear, and the thumbnail rail fills
+          with one button per picture.
+        </p>
+      </li>
+      <li>
+        <h3>Step through the set</h3>
+        <p>
+          Use <strong>← Previous</strong> and <strong>Next →</strong>, select a thumbnail, or press
+          the left and right arrow keys while focus is in the viewer. Movement wraps around: Previous
+          on the first picture goes to the last, and Next on the last goes back to the first. The
+          counter next to the buttons shows the current file name and its position, such as
+          <code>red-wide.png — 1 / 2</code>, and the current thumbnail is marked with
+          <code>aria-current</code>. Choosing a different picture resets zoom, rotation and flips
+          to their starting values.
+        </p>
+      </li>
+      <li>
+        <h3>Zoom, rotate or flip the preview</h3>
+        <p>
+          <strong>Zoom −</strong> and <strong>Zoom +</strong> change the scale in steps,
+          <strong>Rotate 90°</strong> turns the preview a quarter turn at a time, and
+          <strong>Flip horizontal</strong> and <strong>Flip vertical</strong> mirror it. Clicking
+          the preview picture itself toggles its zoom between 1 and 2. None of these controls has a
+          percentage readout or a slider: the counter still shows only the file name and position.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="iv-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: two pictures, zoomed, turned, then reset by Next</h2>
+    <p>
+      Two small test pictures loaded together: an 8 &times; 6 px red-ish picture named
+      <code>red-wide.png</code> first, then a 6 &times; 8 px blue-ish picture named
+      <code>blue-tall.png</code>. Each row below is the state after that action, carried forward
+      from the row above. Your own file names replace these names in the counter.
+    </p>
+    <div class="iv-scroll" role="region" aria-labelledby="worked-example" tabindex="0">
+      <table>
+        <caption class="visually-hidden">
+          Counter text and preview transform after each action in the worked example
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Action</th>
+            <th scope="col">Counter after the action</th>
+            <th scope="col">Preview transform after the action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {workedRows.map(({ action, counter, transform }) => (
+            <tr>
+              <th scope="row">{action}</th>
+              <td>{counter}</td>
+              <td><code>{transform}</code></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Read the last two rows against the rows before them: after zooming, rotating and flipping the
+      first picture, selecting <strong>Next →</strong> shows the second picture at
+      <code>rotate(0deg) scale(1, 1)</code> — the turn and mirror are gone, because changing the
+      shown picture resets the view. Selecting the other picture by its thumbnail, by
+      <strong>← Previous</strong>, or with the arrow keys resets it in the same way.
+    </p>
+  </section>
+
+  <section class="iv-section" aria-labelledby="how-the-preview-transforms">
+    <h2 id="how-the-preview-transforms" tabindex="-1">How zoom, rotate and flip combine into one transform</h2>
+    <dl class="iv-rows">
+      <div>
+        <dt>One transform string on the preview picture</dt>
+        <dd>
+          Every view control rewrites a single style on the displayed picture: a
+          <code>rotate(...)</code> part followed by <code>scale(x, y)</code>, where x is the
+          horizontal flip factor multiplied by the zoom and y is the vertical flip factor
+          multiplied by the zoom. Zooming after a flip therefore scales the mirrored preview, and
+          rotating does not change the scale factors.
+        </dd>
+      </div>
+      <div>
+        <dt>Zoom steps of 1.25, clamped between 0.2 and 6</dt>
+        <dd>
+          Zoom + multiplies the current zoom by 1.25 and Zoom − divides by 1.25, starting from 1.
+          Two Zoom + presses give 1.5625, and one Zoom − press from the start gives 0.8. The value
+          is clamped: the ninth Zoom + press from 1 would pass 6, so it lands on exactly 6, and the
+          eighth Zoom − press lands on the 0.2 floor instead of going lower. Clicking the preview
+          picture sets the zoom to 2 when it is below 2, and back to 1 when it is at or above 2.
+        </dd>
+      </div>
+      <div>
+        <dt>Rotate adds 90° each time; flips toggle one axis</dt>
+        <dd>
+          Rotate 90° adds 90 degrees modulo 360, so repeated presses turn the preview through
+          0, 90, 180, 270 and back to 0. Flip horizontal multiplies the x factor by −1, so pressing
+          it again restores the earlier direction; Flip vertical does the same to the y factor.
+        </dd>
+      </div>
+      <div>
+        <dt>Changing picture resets the view</dt>
+        <dd>
+          Loading a new set, selecting a thumbnail, using ← Previous or Next →, and using the arrow
+          keys all reset zoom to 1, both flip factors to 1 and rotation to 0 before showing the
+          picture. Zoom, rotate and flip presses on the same picture accumulate until the picture
+          changes.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="iv-section" aria-labelledby="limits-and-preview">
+    <h2 id="limits-and-preview" tabindex="-1">Limits and preview only</h2>
+    <p class="iv-lede">
+      This is a viewing surface, not an editor: the transform changes how the current picture is
+      displayed, and the details below record what the viewer does not do.
+    </p>
+    <details class="iv-technical">
+      <summary>Limits, missing controls and the no-images message <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="iv-rows iv-rows-failures">
+          <div>
+            <dt>No save, download or export in the viewer</dt>
+            <dd>
+              The studio has no download button and no canvas encoding step. Rotate, flip and zoom
+              only rewrite the preview picture&rsquo;s transform, so this tool cannot hand you a
+              turned or mirrored copy of a file; use a rotate or flip editor when you need saved
+              output.
+            </dd>
+          </div>
+          <div>
+            <dt>No dimensions, size or format readout</dt>
+            <dd>
+              The only per-picture text is the counter: the file name as loaded and its position in
+              the set, for example <code>blue-tall.png — 2 / 2</code>. Width, height, byte size and
+              format are not shown anywhere in the viewer.
+            </dd>
+          </div>
+          <div>
+            <dt>No pan, wheel zoom, pinch zoom or percentage readout</dt>
+            <dd>
+              There is no drag-to-pan handler, no wheel or pinch handler and no zoom percentage
+              element to read. Zoom changes come from the Zoom − and Zoom + buttons and from
+              clicking the preview picture. The stage itself can scroll when a zoomed picture is
+              larger than it, but the viewer adds no panning control of its own.
+            </dd>
+          </div>
+          <div>
+            <dt>Only image types are kept</dt>
+            <dd>
+              The chooser accepts <code>image/*</code>, and the loading code keeps files whose type
+              starts with <code>image/</code>. A selection with no such file keeps the drop area up
+              and sets the status line to &ldquo;No images found. Choose an image file to try
+              again.&rdquo; A file the browser cannot decode is still handed to the preview
+              picture, so a format this browser cannot display will not show correctly.
+            </dd>
+          </div>
+          <div>
+            <dt>Loading a new set replaces the old one</dt>
+            <dd>
+              Choosing or dropping another set revokes the previous object URLs, rebuilds the
+              thumbnail rail and starts again at the first picture with a reset view. One picture
+              shows the status &ldquo;Image loaded.&rdquo;; several show &ldquo;Loaded N images.
+              Use arrow keys to step through.&rdquo; with N replaced by the count.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .iv-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .iv-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .iv-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .iv-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .iv-section p { margin: 0; overflow-wrap: break-word; }
+  .iv-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .iv-lede { max-inline-size: 72ch; }
+
+  .iv-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: iv-step;
+  }
+  .iv-steps li {
+    counter-increment: iv-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .iv-steps li::before {
+    content: counter(iv-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .iv-steps p { margin: 0; }
+
+  .iv-scroll { overflow-x: auto; min-inline-size: 0; }
+  .iv-scroll:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
+  .iv-section table { inline-size: 100%; min-inline-size: 30rem; border-collapse: collapse; }
+  .iv-section :is(td, th) {
+    text-align: start;
+    vertical-align: top;
+    padding: 12px 16px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    line-height: 1.55;
+    font-variant-numeric: tabular-nums;
+  }
+  .iv-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
+  .iv-section thead { background: var(--hover-gray, #f1f3fd); }
+
+  .iv-rows { display: grid; margin: 0; }
+  .iv-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .iv-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .iv-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .iv-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .iv-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
+
+  .iv-technical { border-block: 1px solid var(--line, #e6e6e6); }
+  .iv-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+  .iv-technical summary::-webkit-details-marker { display: none; }
+  .iv-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .iv-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .iv-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .iv-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .iv-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .iv-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (min-width: 768px) {
+    .iv-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .iv-section * { transition: none; }
+  }
+</style>

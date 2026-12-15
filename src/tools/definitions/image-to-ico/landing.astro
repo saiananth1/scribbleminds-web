@@ -1,0 +1,340 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+
+const sections = [
+  { id: 'convert-steps', label: 'Convert one image to ICO' },
+  { id: 'entry-table', label: 'The four entries inside' },
+  { id: 'small-and-wide-sources', label: 'Small and non-square sources' },
+  { id: 'if-it-fails', label: 'If conversion stops' },
+] as const;
+
+const cropHref = localizedPath('/image-tools/crop-image/', locale);
+const icoToPngHref = localizedPath('/image-tools/ico-to-png/', locale);
+
+// Entry sizes and directory bytes verified against src/tools/suite/images-extras.ts
+// (sizes list line 495, buildIco lines 129-154) with .scratch/image-to-ico-probe/probe.mjs:
+// header 00 00 01 00 + count 4, first payload at byte 70, a complete PNG at every
+// offset, and 0 in the width/height bytes for the 256 entry. Fixtures (test only,
+// not served here): tests/fixtures/examples/image-to-ico/{probe-64,small-16,big-300,wide-120x60}.png
+const entries = [
+  { size: 16, widthByte: 16, heightByte: 16 },
+  { size: 32, widthByte: 32, heightByte: 32 },
+  { size: 48, widthByte: 48, heightByte: 48 },
+  { size: 256, widthByte: 0, heightByte: 0 },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="i2i-section" aria-labelledby="convert-steps">
+    <h2 id="convert-steps" tabindex="-1">One picture in, one multi-size .ico out</h2>
+    <ol class="i2i-steps">
+      <li>
+        <h3>Choose image</h3>
+        <p>
+          Select <strong>Choose image</strong> or drag one image file into the area above. The file field
+          accepts <code>.png</code>, <code>.jpg</code>, <code>.jpeg</code>, <code>.webp</code>, <code>.gif</code>,
+          <code>.avif</code>, <code>.bmp</code>, <code>.svg</code>, <code>.tiff</code>, <code>.heic</code>,
+          <code>.ico</code> and <code>.tga</code> files. There are no size controls to set — the entries inside
+          the file are fixed, as the table below shows.
+        </p>
+      </li>
+      <li>
+        <h3>Image to ICO, then download</h3>
+        <p>
+          Select <strong>Image to ICO</strong> and download the single file named from your picture with its
+          extension replaced — <code>probe-64.png</code> becomes <code>probe-64.ico</code>. The result line reads
+          &ldquo;Built multi-size .ico (16, 32, 48, 256) from probe-64.png.&rdquo; for every successful run,
+          whatever the source size.
+        </p>
+      </li>
+    </ol>
+    <p>
+      The download is a real ICO container — a 6-byte header, a 16-byte directory entry per size, then the
+      picture data — not a PNG with its extension changed. A reader picks the entry whose size it needs;
+      browsers use the small entries for tabs, and Windows uses the larger ones for shortcuts and app icons.
+    </p>
+  </section>
+
+  <section class="i2i-section" aria-labelledby="entry-table">
+    <h2 id="entry-table" tabindex="-1">The four entries inside every file</h2>
+    <p class="i2i-lede">
+      Every run writes the same four entries, in this order, each one a complete PNG of that size — including
+      the small ones. There are no BMP-style (DIB) entries at any size, and no entry is dropped because of the
+      source size: a 16 &times; 16 source still produces all four rows.
+    </p>
+    <div class="i2i-table-wrap" role="region" aria-label="ICO directory entries written by Image to ICO" tabindex="0">
+      <table>
+        <caption class="visually-hidden">Directory entries in the downloaded .ico file</caption>
+        <thead>
+          <tr>
+            <th scope="col">Entry</th>
+            <th scope="col">Width / height bytes</th>
+            <th scope="col">Declared size</th>
+            <th scope="col">Payload at the entry offset</th>
+          </tr>
+        </thead>
+        <tbody>
+          {entries.map(({ size, widthByte, heightByte }, index) => (
+            <tr>
+              <th scope="row">{index + 1}</th>
+              <td>{widthByte} / {heightByte}{size === 256 && ' — 0 means 256'}</td>
+              <td>{size} &times; {size} px</td>
+              <td>Complete PNG, {size} &times; {size} px</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p>
+      The header starts with the bytes <code>00 00 01 00</code> (reserved 0, type 1 for an icon) followed by
+      the image count <code>4</code>, all little-endian. The first payload sits at byte 70 — the 6-byte header
+      plus four 16-byte entries — and each later entry&rsquo;s offset is the previous offset plus its payload
+      length. Every entry also carries colour count 0, reserved byte 0, planes 1 and bit count 32. Worked
+      example: the 64 &times; 64 px test picture (<code>probe-64.png</code>, solid blue) downscales into the
+      16, 32 and 48 entries and is enlarged &times;4 into the 256 entry.
+    </p>
+  </section>
+
+  <section class="i2i-section" aria-labelledby="small-and-wide-sources">
+    <h2 id="small-and-wide-sources" tabindex="-1">Small sources are enlarged; wide sources are centred, not stretched</h2>
+    <dl class="i2i-rows">
+      <div>
+        <dt>Smaller than an entry? The entry is still written, enlarged</dt>
+        <dd>
+          Each entry draws the whole source onto a square canvas of the entry size, scaling by the smaller
+          of the width and height ratios. A 16 &times; 16 source therefore fills the 16 entry at scale 1, the
+          32 entry at scale 2, the 48 entry at scale 3 and the 256 entry at scale 16. Nothing is skipped and
+          nothing is refused — and enlarging adds no detail, so the larger entries from a small source are
+          enlarged drawings of the same pixels and look soft at full size. Start from artwork at least
+          256 &times; 256 px, square, when the 256 entry&rsquo;s sharpness matters; a 300 &times; 300 source
+          simply downscales into all four entries.
+        </dd>
+      </div>
+      <div>
+        <dt>Not square? The whole picture is kept, centred on transparency</dt>
+        <dd>
+          A non-square source is scaled to fit inside the square, preserving its shape, and centred — never
+          stretched to fill and never cropped. The 120 &times; 60 px test picture lands as a 16 &times; 8 drawing
+          centred at vertical offset 4 in the 16 entry, 32 &times; 16 at offset 8, 48 &times; 24 at offset 12 and
+          256 &times; 128 at offset 64, with transparent bands above and below. If the artwork must fill the
+          square edge to edge, make a square copy first with <a href={cropHref}>Crop Image</a> and convert that.
+        </dd>
+      </div>
+      <div>
+        <dt>Transparency is carried into every entry</dt>
+        <dd>
+          Each entry canvas starts transparent and no background is painted, then the drawing is written as a
+          PNG, so transparent pixels stay transparent and half-transparent pixels stay half-transparent at every
+          size — including the empty bands around a non-square source. A JPG source has no alpha channel, so
+          its entries are opaque. To pull a single size back out as a PNG afterwards, run the finished file
+          through <a href={icoToPngHref}>ICO to PNG</a>.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="i2i-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
+    <p class="i2i-lede">
+      A refused run produces no download. The limits, the output naming and the exact refusal wording are
+      listed below.
+    </p>
+    <details class="i2i-technical">
+      <summary>Technical details, limits and failure messages <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="i2i-rows i2i-rows-failures">
+          <div>
+            <dt>Output name and result line</dt>
+            <dd>
+              One file, your picture&rsquo;s name with only its last extension replaced by <code>.ico</code>:
+              <code>archive.tar.png</code> becomes <code>archive.tar.ico</code>, and a file whose name is left
+              empty once its extension is removed falls back to <code>image.ico</code>. The result line is
+              &ldquo;Built multi-size .ico (16, 32, 48, 256) from &lt;your file name&gt;.&rdquo; in every case —
+              it reports the entries built, not the source dimensions.
+            </dd>
+          </div>
+          <div>
+            <dt>Limits in this branch</dt>
+            <dd>
+              The processor draws the single decoded bitmap four times; it does not iterate animation frames.
+              This branch sets no file-size or source-dimension limit of its own, and its canvases are only the
+              four entry sizes (largest 256 &times; 256 px), so the shared 40-megapixel canvas cap used by the
+              image helpers cannot be reached by a source picture through this tool. What can stop a run is
+              decoding the file, or encoding an entry.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Choose an image to convert to .ico first.&rdquo;</dt>
+            <dd>No image has been supplied yet. Choose a file first, then select <strong>Image to ICO</strong> again.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Canvas 2D context is unavailable.&rdquo;</dt>
+            <dd>The drawing surface could not be created for an entry. Re-running reaches the same stop on the same setup.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Could not encode image.&rdquo;</dt>
+            <dd>An entry canvas could not be written out as a PNG, so no file is finished. A smaller source is the practical next step.</dd>
+          </div>
+          <div>
+            <dt>A file that cannot be decoded</dt>
+            <dd>
+              The bytes are not a readable image — commonly a damaged download, or a file renamed to an image extension
+              whose contents are something else. Re-export it as an image and check the contents, not just the extension.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .i2i-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .i2i-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .i2i-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .i2i-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .i2i-section p { margin: 0; max-inline-size: 76ch; }
+  .i2i-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .i2i-section a:hover, .i2i-section a:focus-visible { text-decoration-thickness: 2px; }
+  .i2i-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .i2i-lede { max-inline-size: 72ch; }
+
+  /* --- steps --- */
+  .i2i-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: i2i-step;
+  }
+  .i2i-steps li {
+    counter-increment: i2i-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .i2i-steps li::before {
+    content: counter(i2i-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .i2i-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .i2i-rows { display: grid; margin: 0; }
+  .i2i-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .i2i-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .i2i-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .i2i-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .i2i-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  /* --- technical details --- */
+  .i2i-technical {
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+  }
+  .i2i-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    list-style: none;
+    cursor: pointer;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .i2i-technical summary::-webkit-details-marker { display: none; }
+  .i2i-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .i2i-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .i2i-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .i2i-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .i2i-technical > div { padding-block-end: 8px; }
+
+  /* --- entry table --- */
+  .i2i-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    max-inline-size: 100%;
+  }
+  .i2i-section table {
+    inline-size: 100%;
+    min-inline-size: 30rem;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .i2i-section th, .i2i-section td {
+    padding: 10px 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+  }
+  .i2i-section thead th {
+    background: var(--canvas-soft, #f7f7f7);
+    font-weight: 700;
+    color: var(--ink, #333);
+  }
+  .i2i-section tbody th { inline-size: 18%; font-weight: 550; color: var(--deep-blue, #051c2c); }
+  .i2i-section td { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .i2i-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .i2i-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .i2i-section * { transition: none; }
+  }
+</style>

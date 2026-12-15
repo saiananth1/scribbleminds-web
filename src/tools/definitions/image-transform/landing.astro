@@ -1,0 +1,510 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const sections = [
+  { id: 'transform-steps', label: 'Transform images' },
+  { id: 'pipeline-order', label: 'Pipeline order' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'crop-frame-math', label: 'Angles, crop and frame' },
+  { id: 'limits-downloads', label: 'Limits and downloads' },
+  { id: 'if-it-fails', label: 'If a run stops' },
+] as const;
+const flipHref = localizedPath('/image-tools/flip-image/', locale);
+const cropHref = localizedPath('/image-tools/crop-image/', locale);
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="itf-section" aria-labelledby="transform-steps">
+    <h2 id="transform-steps" tabindex="-1">Flip, turn, centre-crop and frame — in that order</h2>
+    <ol class="itf-steps">
+      <li>
+        <h3>Choose files</h3>
+        <p>
+          Select <strong>Choose files</strong> or drop files into the area above. The picker accepts several
+          files at once — <code>.png</code>, <code>.jpg</code>, <code>.jpeg</code>, <code>.webp</code>,
+          <code>.gif</code>, <code>.avif</code>, <code>.bmp</code>, <code>.svg</code>, <code>.tiff</code>,
+          <code>.heic</code>, <code>.ico</code> and <code>.tga</code> — and one set of settings applies to
+          the whole run. Keep a run to 20 files or fewer: see Limits and downloads for why the listing&rsquo;s
+          “hundreds” wording is wrong.
+        </p>
+      </li>
+      <li>
+        <h3>Run once at the defaults, then set the fields</h3>
+        <p>
+          <strong>Degrees</strong> starts at 90, <strong>Flip</strong> at <code>none</code>,
+          <strong>Crop ratio</strong> at <code>none</code>, <strong>Frame thickness (px)</strong> at 0 and
+          <strong>Frame color</strong> at <code>#ffffff</code>. Flip, Crop ratio, Frame thickness and Frame
+          color are secondary fields, shown in the workspace when it opens — choosing a file opens it, as does
+          a first run — so select <strong>Image Transform</strong> once at the 90° default if you want that
+          first result, then set the four fields and select <strong>Image Transform</strong> again.
+        </p>
+      </li>
+      <li>
+        <h3>Read the result line</h3>
+        <p>
+          One file reports the snapped settings it actually used, such as “Transformed image (90°, flip none).”
+          or, for the combined example below, “Transformed image (90°, flip horizontal, crop 1:1, 4px frame).”
+          Two or more files report “Transformed 2 image(s). Delivered as ZIP.” instead.
+        </p>
+      </li>
+      <li>
+        <h3>Download the PNG, or the ZIP</h3>
+        <p>
+          One file downloads on its own as a PNG named from its source stem plus
+          <code>-transformed.png</code> — for example <code>eight-blocks-transformed.png</code> for the worked
+          example. Two or more files come back only as <code>transformed-images.zip</code>, with one such PNG
+          per input inside it.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="itf-section" aria-labelledby="pipeline-order">
+    <h2 id="pipeline-order" tabindex="-1">The order is flip, turn, crop, then frame</h2>
+    <p class="itf-lede">
+      Every file passes through the same four stages, and the stages use different canvases, which is why the
+      order is observable in the pixels. A corner that survives the turn can still be trimmed by the crop —
+      and a frame that looks like a border is actually added outside the picture, after the crop.
+    </p>
+    <dl class="itf-rows">
+      <div>
+        <dt>1 · Flip, in the source picture&rsquo;s axes</dt>
+        <dd>
+          The rotated canvas is drawn with <code>translate</code> to its centre, then <code>rotate</code>, then
+          <code>scale(-1, 1)</code> for <code>horizontal</code> or <code>scale(1, -1)</code> for
+          <code>vertical</code>, then the source centred on that origin. Because the scale is applied last in
+          code, it acts on source points first: mirroring happens in the unturned picture, and the clockwise
+          turn then places the mirrored picture. Flip alone never changes width or height.
+        </dd>
+      </div>
+      <div>
+        <dt>2 · Turn clockwise by a quarter or half turn</dt>
+        <dd>
+          Only 0, 90, 180 and 270 degrees ever run (see Angles, crop and frame), so the turned rectangle always
+          fills its canvas exactly. A 90° or 270° turn swaps width and height; 0° and 180° keep them. There is
+          no free-angle canvas expansion and no corner wedge to fill, because no free angle reaches the drawing
+          code.
+        </dd>
+      </div>
+      <div>
+        <dt>3 · Centre-crop the turned picture to the ratio</dt>
+        <dd>
+          The crop size is computed from the <em>rotated</em> width and height, not the source size, and the
+          rectangle kept is always centred. Turning first matters: a 400 × 200 px picture turned 90° is
+          200 × 400 px, and a 1:1 crop then keeps a centred 200 × 200 px square starting 100 px down — the
+          side strips of the original are now the top and bottom ends.
+        </dd>
+      </div>
+      <div>
+        <dt>4 · Frame outside the crop, over a filled canvas</dt>
+        <dd>
+          The final canvas is <code>crop width + 2 × frame</code> by <code>crop height + 2 × frame</code>
+          pixels, filled with the Frame color first. The cropped picture is drawn at offset
+          (<code>frame</code>, <code>frame</code>) at its original pixel size, so the frame is added space
+          around the picture, not a border drawn over its edge pixels. Because the fill goes down first,
+          transparent source pixels show the frame colour and semi-transparent pixels blend with it — even at
+          frame 0, where the output is still fully opaque.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="itf-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: tracking eight blocks through every stage</h2>
+    <p class="itf-lede">
+      The probe fixture <code>eight-blocks.png</code> is 80 × 40 px, 189 B: eight opaque 20 px blocks —
+      top row red <code>rgb(224, 49, 49)</code>, orange <code>rgb(234, 120, 20)</code>,
+      green <code>rgb(27, 158, 80)</code>, blue <code>rgb(37, 99, 235)</code>; bottom row
+      violet <code>rgb(124, 58, 237)</code>, pink <code>rgb(219, 39, 119)</code>,
+      cyan <code>rgb(6, 182, 212)</code>, yellow <code>rgb(234, 179, 8)</code>. Corners below are sampled
+      5 px inside each corner (TL at (5, 5)); the centre sample is named per row.
+    </p>
+    <div class="itf-table-wrap" role="region" aria-label="Worked example transforms" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">Settings</th><th scope="col">Output <code>eight-blocks-transformed.png</code></th><th scope="col">Corners TL / TR / BL / BR, and centre</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Degrees 90, flip none, crop none, frame 0</th>
+            <td>40 × 80 px — width and height swapped</td>
+            <td>Violet / red / yellow / blue; (20, 40) is green <code>rgb(27, 158, 80)</code>, (19, 39) is pink</td>
+          </tr>
+          <tr>
+            <th scope="row">Degrees 0, flip horizontal, crop none, frame 0</th>
+            <td>80 × 40 px — flip alone keeps dimensions</td>
+            <td>Blue / red / yellow / violet; (40, 20) is pink <code>rgb(219, 39, 119)</code></td>
+          </tr>
+          <tr>
+            <th scope="row">Degrees 0, flip none, crop 1:1, frame 0</th>
+            <td>40 × 40 px — centre square from x 20 to 59 of the source</td>
+            <td>Orange / green / pink / cyan; (0, 0) is orange and (20, 20) is cyan <code>rgb(6, 182, 212)</code></td>
+          </tr>
+          <tr>
+            <th scope="row">Degrees 0, flip none, crop none, frame 6, colour <code>#ffffff</code></th>
+            <td>92 × 52 px — 80 + 12 by 40 + 12</td>
+            <td>White frame: (0, 0) and (5, 5) are <code>rgb(255, 255, 255)</code>, (6, 6) is red, (85, 45) is yellow; centre (46, 26) is cyan</td>
+          </tr>
+          <tr>
+            <th scope="row">Combined: flip horizontal, degrees 90, crop 1:1, frame 4</th>
+            <td>48 × 48 px — rotated 40 × 80, cropped to the centred 40 × 40, then framed outside</td>
+            <td>Frame corners white, with (3, 3) still white; inner corners at (4, 4) cyan, (43, 4) green, (4, 43) pink, (43, 43) orange; centre (24, 24) is orange</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Follow the cyan block through the combined row. It starts in the bottom row, third block from the left
+      (x 40–59, y 20–39). Flip horizontal moves it to the bottom row&rsquo;s second block (x 20–39). The 90°
+      clockwise turn moves it to the left column&rsquo;s second block in the 40 × 80 px rotated picture
+      (x 0–19, y 20–39). The centred 1:1 crop keeps rotated rows 20–59, so cyan becomes the crop&rsquo;s
+      top-left quadrant, and the 4 px frame shifts it to final pixels (4, 4) to (23, 23). The yellow block
+      takes the opposite lesson: bottom-right in the source, top-left after flip and turn — and its rotated
+      rows 0–19 are exactly what the crop discards, so yellow does not appear in the combined output at all.
+    </p>
+  </section>
+
+  <section class="itf-section" aria-labelledby="crop-frame-math">
+    <h2 id="crop-frame-math" tabindex="-1">Angles, crop sizes and frame pixels, exactly</h2>
+    <dl class="itf-rows">
+      <div>
+        <dt>Degrees: only four values survive</dt>
+        <dd>
+          The typed value is rounded, then only 0, 90, 180 and 270 are kept. Anything else becomes 0 rather
+          than an error or a tilted picture: 45, −90, 360 and a blank field all run as 0°, while 89.6 rounds
+          to 90 and is kept. To turn counter-clockwise by a quarter, type 270 — there is no negative-angle
+          path. Because the turn is always a quarter or half turn, it rearranges pixels without resizing,
+          stretching or inventing corner pixels.
+        </dd>
+      </div>
+      <div>
+        <dt>Flip, then turn — not the other way round</dt>
+        <dd>
+          A horizontal flip with a 90° turn does not give the 90° result mirrored on screen. At 90° alone the
+          rotated corners are violet / red / yellow / blue; with flip horizontal composed first, the rotated
+          picture&rsquo;s corners are yellow / blue / violet / red before the crop. If mirroring with no turn is
+          all that is needed, use <a href={flipHref}>Flip image</a>; if the crop rectangle must be placed by
+          position rather than centred, use <a href={cropHref}>Crop Image</a> on the turned files afterwards.
+        </dd>
+      </div>
+      <div>
+        <dt>Crop ratio: the largest centred rectangle of that shape</dt>
+        <dd>
+          <strong>Crop ratio</strong> offers <code>none</code> (the default), <code>1:1</code>, <code>4:5</code>,
+          <code>16:9</code>, <code>4:3</code> and <code>3:2</code> — there is no 9:16 here. Compared against the
+          rotated picture: if the rotated picture is wider than the target ratio it keeps its full height and a
+          width of <code>round(height × ratio)</code>; otherwise (taller, or exactly on the ratio) it keeps its
+          full width and a height of <code>round(width ÷ ratio)</code>. On a 400 × 200 px rotated picture,
+          1:1 keeps 200 × 200 px from x 100, 16:9 keeps 356 × 200 px from x 22, and 3:2 keeps
+          300 × 200 px from x 50. On a 333 × 777 px rotated picture, 1:1 keeps 333 × 333 px from y 222,
+          16:9 keeps 333 × 187 px from y 295, and 3:2 keeps 333 × 222 px from y 277.5.
+        </dd>
+      </div>
+      <div>
+        <dt>Trimmed, never stretched — and odd trims start half a pixel in</dt>
+        <dd>
+          Kept pixels are drawn at their original size, so the crop cannot distort the picture; it can only
+          discard the sides or ends outside the centred rectangle. The kept side is rounded to the nearest
+          pixel and the rectangle starts at half the difference between rotated and kept size, so an odd
+          difference starts half a pixel in from the edge: 400 × 200 px at 4:3 keeps 267 × 200 px from
+          x 66.5, and 333 × 777 px at 4:5 keeps 333 × 416 px from y 180.5. The kept picture is then drawn
+          from that half-pixel offset, so its pixels are resampled across the half-pixel boundary rather than
+          copied one-for-one.
+        </dd>
+      </div>
+      <div>
+        <dt>Frame: rounded, clamped to 0–120 px, added outside</dt>
+        <dd>
+          <strong>Frame thickness (px)</strong> is rounded and clamped between 0 and 120, so −5 adds nothing
+          and 121 adds 120 px on every side. The final size grows by twice the frame in each dimension while
+          the cropped picture inside keeps its pixel size, which means a frame also pulls the outer ratio
+          toward 1:1: a 32 × 40 px 4:5 crop with a 4 px frame is a 40 × 48 px outer picture, no longer
+          exactly 4:5. <strong>Frame color</strong> is used verbatim as the canvas fill colour behind the
+          picture — the picker supplies a <code>#rrggbb</code> value, <code>#ffffff</code> by default — so it
+          colours the added frame, shows through transparent source pixels, and is the colour semi-transparent
+          pixels blend against.
+        </dd>
+      </div>
+      <div>
+        <dt>Stored orientation is applied at decode, before stage 1</dt>
+        <dd>
+          Files are decoded with <code>createImageBitmap(file)</code> and no options, whose default applies the
+          stored EXIF orientation: the bitmap that enters the flip stage is already the displayed picture. Set
+          Degrees for the picture you see, not for the stored pixels. Outputs are canvas-encoded PNGs — pixels
+          only, with no camera or location metadata carried over — and each animated or multi-page input
+          contributes the single decoded frame or page as one still.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="itf-section" aria-labelledby="limits-downloads">
+    <h2 id="limits-downloads" tabindex="-1">Limits, naming and the ZIP</h2>
+    <details class="itf-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="itf-rows">
+          <div>
+            <dt>Not hundreds of files: 20 per run</dt>
+            <dd>
+              The tool listing describes this as transforming “one image or hundreds”, but decoding loads at
+              most the first 20 chosen files and the transform loop then expects a decoded image for every
+              chosen file. A run of 21 or more files stops with an error and no download instead of trimming
+              the list. Split larger sets into runs of 20 or fewer sharing the same settings.
+            </dd>
+          </div>
+          <div>
+            <dt>Per-image cap</dt>
+            <dd>
+              Each canvas the processor builds — the rotated canvas and the final framed canvas — is capped at
+              40,000,000 pixels (width × height). There is no separate pixels-per-side cap and no per-file byte
+              cap in this processor; the decoder, the 20-file limit and the 40-megapixel canvas cap are the
+              binding limits. Note the frame is part of the final canvas, so a picture just under the cap can
+              be pushed over it by a large frame.
+            </dd>
+          </div>
+          <div>
+            <dt>Output format and names</dt>
+            <dd>
+              Every output is a PNG, whatever the input format, named for the source stem plus
+              <code>-transformed.png</code>. The stem is the filename minus its final extension, so
+              <code>archive.tar.jpg</code> becomes <code>archive.tar-transformed.png</code>; a filename left
+              empty by that step falls back to the stem <code>image</code>. Output names are not renumbered:
+              <code>photo.png</code> and <code>photo.jpg</code> in one batch both become
+              <code>photo-transformed.png</code>, putting two entries with the same name into the ZIP — rename
+              one source file first when distinct entry names matter.
+            </dd>
+          </div>
+          <div>
+            <dt>The ZIP itself</dt>
+            <dd>
+              With two or more files the only download is <code>transformed-images.zip</code>; there are no
+              per-file download links. Entries are stored uncompressed, so the ZIP is roughly the sum of the
+              transformed PNGs plus small per-entry headers — it bundles the batch, it does not shrink the PNGs
+              further.
+            </dd>
+          </div>
+          <div>
+            <dt>Transparency and metadata</dt>
+            <dd>
+              The final canvas is filled with the frame colour before the picture is drawn on it, so the PNG
+              output is opaque: transparent source pixels become the frame colour (white by default, even at
+              frame 0) and semi-transparent pixels blend with it. Canvas encoding writes pixels, so camera and
+              location metadata from a source file is not copied into the outputs.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+
+  <section class="itf-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If a run stops, it stops for the whole batch</h2>
+    <p class="itf-lede">
+      There is no skip-and-continue and no partial ZIP: the chosen files are decoded first, and the ZIP is
+      only handed back once the last file has been transformed and encoded. Remove or replace the offending
+      file, then run the rest again. One surprise that is not a failure: a degrees value that is not a quarter
+      or half turn, such as 45 or −90, does not stop the run — it becomes 0°.
+    </p>
+    <details class="itf-technical">
+      <summary>Failure messages <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="itf-rows itf-rows-failures">
+          <div>
+            <dt>“Choose at least one image first.”</dt>
+            <dd>No files are selected. Choose files, set the transform fields, then select Image Transform again.</dd>
+          </div>
+          <div>
+            <dt>“Image exceeds the 40-megapixel browser canvas limit.”</dt>
+            <dd>
+              A rotated or framed canvas is over 40,000,000 pixels. Shrink that file first — resize a copy,
+              then transform it with the batch — or reduce the frame. Files finished before it in the run are
+              not returned either.
+            </dd>
+          </div>
+          <div>
+            <dt>21 or more files in one run</dt>
+            <dd>
+              The run stops with an error and no download, because decoding loads at most 20 bitmaps. Split the
+              set into runs of 20 or fewer files.
+            </dd>
+          </div>
+          <div>
+            <dt>A file that cannot be decoded as an image</dt>
+            <dd>
+              The decode error is shown (wording varies by browser) and nothing is downloaded. Usual causes: a
+              damaged file, a file renamed to an image extension whose contents are something else, or a listed
+              format the current browser cannot decode (HEIC in Chrome, Edge and Firefox is the common case).
+              Re-export the file, check its contents rather than its name, then rerun the batch without it — or
+              with a converted copy in its place.
+            </dd>
+          </div>
+          <div>
+            <dt>“Could not encode image.”</dt>
+            <dd>
+              The canvas encoder returned nothing for one file. Retry after checking the file decodes elsewhere;
+              changing degrees, flip, crop or frame does not change the PNG output format.
+            </dd>
+          </div>
+          <div>
+            <dt>“Canvas 2D context is unavailable.”</dt>
+            <dd>The current tab cannot create a drawing canvas. Reload the page and run the batch again.</dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .itf-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .itf-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .itf-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .itf-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .itf-section p { margin: 0; max-inline-size: 76ch; }
+  .itf-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .itf-section a:hover, .itf-section a:focus-visible { text-decoration-thickness: 2px; }
+  .itf-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .itf-lede { max-inline-size: 72ch; }
+
+  /* --- steps --- */
+  .itf-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: itf-step;
+  }
+  .itf-steps li {
+    counter-increment: itf-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .itf-steps li::before {
+    content: counter(itf-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .itf-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .itf-rows { display: grid; margin: 0; }
+  .itf-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .itf-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .itf-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .itf-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .itf-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  /* --- technical details --- */
+  .itf-technical {
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+  }
+  .itf-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    list-style: none;
+    cursor: pointer;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .itf-technical summary::-webkit-details-marker { display: none; }
+  .itf-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .itf-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .itf-technical[open] :global(svg) { transform: rotate(90deg); }
+  .itf-technical > div { padding-block-end: 8px; }
+  .itf-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+
+  /* --- worked example table --- */
+  .itf-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    max-inline-size: 100%;
+  }
+  .itf-section table {
+    inline-size: 100%;
+    min-inline-size: 34rem;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .itf-section th, .itf-section td {
+    padding: 10px 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+  }
+  .itf-section thead th {
+    background: var(--canvas-soft, #f7f7f7);
+    font-weight: 700;
+    color: var(--ink, #333);
+  }
+  .itf-section tbody th { inline-size: 34%; font-weight: 550; color: var(--deep-blue, #051c2c); }
+  .itf-section td { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .itf-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .itf-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .itf-section * { transition: none; }
+  }
+</style>

@@ -1,0 +1,561 @@
+{
+  "slug": "image-to-ico",
+  "generatedBy": ".scratch/image-to-ico-probe/probe.mjs",
+  "workflow": {
+    "type": "workbench (makeJellyTool) — NOT conversionDefinition/BrowserWorkflow",
+    "registry": "src/tools/suite/registry.ts:3870 (single file field, accept .png/.jpg/.jpeg/.webp/.gif/.avif/.bmp/.svg/.tiff/.heic/.ico/.tga, no size fields, liveRun false)",
+    "processor": "src/tools/suite/images-extras.ts:491-510 (slug image-to-ico)",
+    "runSelector": "[data-wb-run]",
+    "runLabel": "Image to ICO (registry action)",
+    "metaSelector": "[data-wb-meta]",
+    "downloadLink": "Download <stem>.ico",
+    "fields": {
+      "file": "input[type=file], NOT multiple (registry.ts:3870); processor reads files[0] (images-extras.ts:300)"
+    }
+  },
+  "sourceRefs": {
+    "sizes": "images-extras.ts:495 const sizes = [16, 32, 48, 256] — always all four, no picker, no filtering by source size",
+    "containFit": "images-extras.ts:499-500 scale = Math.min(size / bitmap.width, size / bitmap.height); drawImage centred at ((size - w*scale)/2, (size - h*scale)/2) — non-square sources are letterboxed onto a transparent square canvas, never stretched and never cropped",
+    "upscale": "same lines: a 16x16 source is drawn at scale 16 into the 256 entry — larger entries are always written, upscaled, so a small source produces soft large entries rather than fewer entries (probe small-16 case)",
+    "payloads": "images-extras.ts:501 canvas.toBlob(image/png) per size; buildIco stores each complete PNG — no BMP/DIB entries at any size (129-153)",
+    "headerAndEntries": "images-extras.ts:132-146 reserved=0, type=1, count=entries.length (LE u16); per entry width/height byte = size >= 256 ? 0 : size (0 means 256), colorCount=0, reserved=0, planes=1, bitCount=32, bytesInRes=png.length, offset cumulative from 6 + count*16 (first offset 70 for this tool)",
+    "alpha": "canvas starts transparent and no fill is painted (498-500), toBlob PNG carries alpha: source transparency and the letterbox bands stay transparent in every entry (probe wide case); directory bitCount is written as 32 regardless",
+    "outputFilename": "images-extras.ts:507 `${stemOf(file)}.ico`; stemOf line 301 strips only the last extension, falls back to \"image\"",
+    "meta": "images-extras.ts:506 `Built multi-size .ico (16, 32, 48, 256) from ${file.name}.` — verbatim for every successful run, whatever the source size",
+    "cap": "makeCanvas (images-extras.ts:4, 8) caps a canvas at 40,000,000 px, but this slug only ever makes 16/32/48/256 px canvases (498), so the cap cannot refuse a source here; there is no source byte or dimension check in the branch — decoding limits are the browser bitmap decoder’s",
+    "errors": "images-extras.ts:492 \"Choose an image to convert to .ico first.\" (no file); line 13 \"Canvas 2D context is unavailable.\"; line 19 \"Could not encode image.\"; an undecodable file rejects at createImageBitmap (493)",
+    "descriptionFlag": "registry description \"Convert PNG, JPG or SVG to a multi-size .ico file.\" (registry.ts:3870) vs code: the file field accepts 12 extensions (.png/.jpg/.jpeg/.webp/.gif/.avif/.bmp/.svg/.tiff/.heic/.ico/.tga) and every decodable image is processed the same way — the description names three examples, not the accepted set (flagged, no shared edits). The multi-size claim itself is exact: 16, 32, 48, 256."
+  },
+  "filenameCases": [
+    {
+      "input": "probe-64.png",
+      "output": "probe-64.ico"
+    },
+    {
+      "input": "archive.tar.png",
+      "output": "archive.tar.ico"
+    },
+    {
+      "input": "holiday.jpg",
+      "output": "holiday.ico"
+    },
+    {
+      "input": "photo",
+      "output": "photo.ico"
+    },
+    {
+      "input": ".png",
+      "output": "image.ico"
+    },
+    {
+      "input": "my.photo.JPEG",
+      "output": "my.photo.ico"
+    }
+  ],
+  "cases": [
+    {
+      "input": "probe-64.png",
+      "width": 64,
+      "height": 64,
+      "solidRgba": [
+        34,
+        81,
+        255,
+        255
+      ],
+      "note": "opaque solid blue; 16/32/48 downscale, 256 upscales x4",
+      "fixtureBytes": 208,
+      "outputFilename": "probe-64.ico",
+      "meta": "Built multi-size .ico (16, 32, 48, 256) from probe-64.png.",
+      "drawPlan": [
+        {
+          "size": 16,
+          "direction": "downscale",
+          "scale": 0.25,
+          "drawnWidth": 16,
+          "drawnHeight": 16,
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "size": 32,
+          "direction": "downscale",
+          "scale": 0.5,
+          "drawnWidth": 32,
+          "drawnHeight": 32,
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "size": 48,
+          "direction": "downscale",
+          "scale": 0.75,
+          "drawnWidth": 48,
+          "drawnHeight": 48,
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "size": 256,
+          "direction": "upscale",
+          "scale": 4,
+          "drawnWidth": 256,
+          "drawnHeight": 256,
+          "dx": 0,
+          "dy": 0
+        }
+      ],
+      "probeIcoBytes": 1269,
+      "probeHeaderBytes": [
+        0,
+        0,
+        1,
+        0
+      ],
+      "probeEntries": [
+        {
+          "index": 0,
+          "entrySize": 16,
+          "widthByte": 16,
+          "heightByte": 16,
+          "declaredSize": 16,
+          "colorCount": 0,
+          "reservedByte": 0,
+          "planes": 1,
+          "bitCount": 32,
+          "probeBytesInRes": 82,
+          "probeOffset": 70,
+          "isPngPayload": true,
+          "payloadIhdrWidth": 16,
+          "payloadIhdrHeight": 16
+        },
+        {
+          "index": 1,
+          "entrySize": 32,
+          "widthByte": 32,
+          "heightByte": 32,
+          "declaredSize": 32,
+          "colorCount": 0,
+          "reservedByte": 0,
+          "planes": 1,
+          "bitCount": 32,
+          "probeBytesInRes": 104,
+          "probeOffset": 152,
+          "isPngPayload": true,
+          "payloadIhdrWidth": 32,
+          "payloadIhdrHeight": 32
+        },
+        {
+          "index": 2,
+          "entrySize": 48,
+          "widthByte": 48,
+          "heightByte": 48,
+          "declaredSize": 48,
+          "colorCount": 0,
+          "reservedByte": 0,
+          "planes": 1,
+          "bitCount": 32,
+          "probeBytesInRes": 157,
+          "probeOffset": 256,
+          "isPngPayload": true,
+          "payloadIhdrWidth": 48,
+          "payloadIhdrHeight": 48
+        },
+        {
+          "index": 3,
+          "entrySize": 256,
+          "widthByte": 0,
+          "heightByte": 0,
+          "declaredSize": 256,
+          "colorCount": 0,
+          "reservedByte": 0,
+          "planes": 1,
+          "bitCount": 32,
+          "probeBytesInRes": 856,
+          "probeOffset": 413,
+          "isPngPayload": true,
+          "payloadIhdrWidth": 256,
+          "payloadIhdrHeight": 256
+        }
+      ]
+    },
+    {
+      "input": "small-16.png",
+      "width": 16,
+      "height": 16,
+      "solidRgba": [
+        255,
+        90,
+        40,
+        128
+      ],
+      "note": "half-transparent solid orange; smallest listed size, every larger entry is an upscale",
+      "fixtureBytes": 82,
+      "outputFilename": "small-16.ico",
+      "meta": "Built multi-size .ico (16, 32, 48, 256) from small-16.png.",
+      "drawPlan": [
+        {
+          "size": 16,
+          "direction": "same-size",
+          "scale": 1,
+          "drawnWidth": 16,
+          "drawnHeight": 16,
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "size": 32,
+          "direction": "upscale",
+          "scale": 2,
+          "drawnWidth": 32,
+          "drawnHeight": 32,
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "size": 48,
+          "direction": "upscale",
+          "scale": 3,
+          "drawnWidth": 48,
+          "drawnHeight": 48,
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "size": 256,
+          "direction": "upscale",
+          "scale": 16,
+          "drawnWidth": 256,
+          "drawnHeight": 256,
+          "dx": 0,
+          "dy": 0
+        }
+      ],
+      "probeIcoBytes": 1428,
+      "probeHeaderBytes": [
+        0,
+        0,
+        1,
+        0
+      ],
+      "probeEntries": [
+        {
+          "index": 0,
+          "entrySize": 16,
+          "widthByte": 16,
+          "heightByte": 16,
+          "declaredSize": 16,
+          "colorCount": 0,
+          "reservedByte": 0,
+          "planes": 1,
+          "bitCount": 32,
+          "probeBytesInRes": 82,
+          "probeOffset": 70,
+          "isPngPayload": true,
+          "payloadIhdrWidth": 16,
+          "payloadIhdrHeight": 16
+        },
+        {
+          "index": 1,
+          "entrySize": 32,
+          "widthByte": 32,
+          "heightByte": 32,
+          "declaredSize": 32,
+          "colorCount": 0,
+          "reservedByte": 0,
+          "planes": 1,
+          "bitCount": 32,
+          "probeBytesInRes": 104,
+          "probeOffset": 152,
+          "isPngPayload": true,
+          "payloadIhdrWidth": 32,
+          "payloadIhdrHeight": 32
+        },
+        {
+          "index": 2,
+          "entrySize": 48,
+          "widthByte": 48,
+          "heightByte": 48,
+          "declaredSize": 48,
+          "colorCount": 0,
+          "reservedByte": 0,
+          "planes": 1,
+          "bitCount": 32,
+          "probeBytesInRes": 157,
+          "probeOffset": 256,
+          "isPngPayload": true,
+          "payloadIhdrWidth": 48,
+          "payloadIhdrHeight": 48
+        },
+        {
+          "index": 3,
+          "entrySize": 256,
+          "widthByte": 0,
+          "heightByte": 0,
+          "declaredSize": 256,
+          "colorCount": 0,
+          "reservedByte": 0,
+          "planes": 1,
+          "bitCount": 32,
+          "probeBytesInRes": 1015,
+          "probeOffset": 413,
+          "isPngPayload": true,
+          "payloadIhdrWidth": 256,
+          "payloadIhdrHeight": 256
+        }
+      ]
+    },
+    {
+      "input": "big-300.png",
+      "width": 300,
+      "height": 300,
+      "solidRgba": [
+        20,
+        160,
+        90,
+        255
+      ],
+      "note": "opaque solid green; larger than the largest entry, all four entries downscale",
+      "fixtureBytes": 1065,
+      "outputFilename": "big-300.ico",
+      "meta": "Built multi-size .ico (16, 32, 48, 256) from big-300.png.",
+      "drawPlan": [
+        {
+          "size": 16,
+          "direction": "downscale",
+          "scale": 0.05333333333333334,
+          "drawnWidth": 16,
+          "drawnHeight": 16,
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "size": 32,
+          "direction": "downscale",
+          "scale": 0.10666666666666667,
+          "drawnWidth": 32,
+          "drawnHeight": 32,
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "size": 48,
+          "direction": "downscale",
+          "scale": 0.16,
+          "drawnWidth": 48,
+          "drawnHeight": 48,
+          "dx": 0,
+          "dy": 0
+        },
+        {
+          "size": 256,
+          "direction": "downscale",
+          "scale": 0.8533333333333334,
+          "drawnWidth": 256,
+          "drawnHeight": 256,
+          "dx": 0,
+          "dy": 0
+        }
+      ],
+      "probeIcoBytes": 1270,
+      "probeHeaderBytes": [
+        0,
+        0,
+        1,
+        0
+      ],
+      "probeEntries": [
+        {
+          "index": 0,
+          "entrySize": 16,
+          "widthByte": 16,
+          "heightByte": 16,
+          "declaredSize": 16,
+          "colorCount": 0,
+          "reservedByte": 0,
+          "planes": 1,
+          "bitCount": 32,
+          "probeBytesInRes": 82,
+          "probeOffset": 70,
+          "isPngPayload": true,
+          "payloadIhdrWidth": 16,
+          "payloadIhdrHeight": 16
+        },
+        {
+          "index": 1,
+          "entrySize": 32,
+          "widthByte": 32,
+          "heightByte": 32,
+          "declaredSize": 32,
+          "colorCount": 0,
+          "reservedByte": 0,
+          "planes": 1,
+          "bitCount": 32,
+          "probeBytesInRes": 104,
+          "probeOffset": 152,
+          "isPngPayload": true,
+          "payloadIhdrWidth": 32,
+          "payloadIhdrHeight": 32
+        },
+        {
+          "index": 2,
+          "entrySize": 48,
+          "widthByte": 48,
+          "heightByte": 48,
+          "declaredSize": 48,
+          "colorCount": 0,
+          "reservedByte": 0,
+          "planes": 1,
+          "bitCount": 32,
+          "probeBytesInRes": 157,
+          "probeOffset": 256,
+          "isPngPayload": true,
+          "payloadIhdrWidth": 48,
+          "payloadIhdrHeight": 48
+        },
+        {
+          "index": 3,
+          "entrySize": 256,
+          "widthByte": 0,
+          "heightByte": 0,
+          "declaredSize": 256,
+          "colorCount": 0,
+          "reservedByte": 0,
+          "planes": 1,
+          "bitCount": 32,
+          "probeBytesInRes": 857,
+          "probeOffset": 413,
+          "isPngPayload": true,
+          "payloadIhdrWidth": 256,
+          "payloadIhdrHeight": 256
+        }
+      ]
+    },
+    {
+      "input": "wide-120x60.png",
+      "width": 120,
+      "height": 60,
+      "solidRgba": [
+        140,
+        60,
+        200,
+        255
+      ],
+      "note": "opaque solid purple, 2:1; contain fit centres it with transparent bands top and bottom",
+      "fixtureBytes": 222,
+      "outputFilename": "wide-120x60.ico",
+      "meta": "Built multi-size .ico (16, 32, 48, 256) from wide-120x60.png.",
+      "drawPlan": [
+        {
+          "size": 16,
+          "direction": "downscale",
+          "scale": 0.13333333333333333,
+          "drawnWidth": 16,
+          "drawnHeight": 8,
+          "dx": 0,
+          "dy": 4
+        },
+        {
+          "size": 32,
+          "direction": "downscale",
+          "scale": 0.26666666666666666,
+          "drawnWidth": 32,
+          "drawnHeight": 16,
+          "dx": 0,
+          "dy": 8
+        },
+        {
+          "size": 48,
+          "direction": "downscale",
+          "scale": 0.4,
+          "drawnWidth": 48,
+          "drawnHeight": 24,
+          "dx": 0,
+          "dy": 12
+        },
+        {
+          "size": 256,
+          "direction": "upscale",
+          "scale": 2.1333333333333333,
+          "drawnWidth": 256,
+          "drawnHeight": 128,
+          "dx": 0,
+          "dy": 64
+        }
+      ],
+      "probeIcoBytes": 1027,
+      "probeHeaderBytes": [
+        0,
+        0,
+        1,
+        0
+      ],
+      "probeEntries": [
+        {
+          "index": 0,
+          "entrySize": 16,
+          "widthByte": 16,
+          "heightByte": 16,
+          "declaredSize": 16,
+          "colorCount": 0,
+          "reservedByte": 0,
+          "planes": 1,
+          "bitCount": 32,
+          "probeBytesInRes": 83,
+          "probeOffset": 70,
+          "isPngPayload": true,
+          "payloadIhdrWidth": 16,
+          "payloadIhdrHeight": 16
+        },
+        {
+          "index": 1,
+          "entrySize": 32,
+          "widthByte": 32,
+          "heightByte": 32,
+          "declaredSize": 32,
+          "colorCount": 0,
+          "reservedByte": 0,
+          "planes": 1,
+          "bitCount": 32,
+          "probeBytesInRes": 102,
+          "probeOffset": 153,
+          "isPngPayload": true,
+          "payloadIhdrWidth": 32,
+          "payloadIhdrHeight": 32
+        },
+        {
+          "index": 2,
+          "entrySize": 48,
+          "widthByte": 48,
+          "heightByte": 48,
+          "declaredSize": 48,
+          "colorCount": 0,
+          "reservedByte": 0,
+          "planes": 1,
+          "bitCount": 32,
+          "probeBytesInRes": 122,
+          "probeOffset": 255,
+          "isPngPayload": true,
+          "payloadIhdrWidth": 48,
+          "payloadIhdrHeight": 48
+        },
+        {
+          "index": 3,
+          "entrySize": 256,
+          "widthByte": 0,
+          "heightByte": 0,
+          "declaredSize": 256,
+          "colorCount": 0,
+          "reservedByte": 0,
+          "planes": 1,
+          "bitCount": 32,
+          "probeBytesInRes": 650,
+          "probeOffset": 377,
+          "isPngPayload": true,
+          "payloadIhdrWidth": 256,
+          "payloadIhdrHeight": 256
+        }
+      ]
+    }
+  ]
+}

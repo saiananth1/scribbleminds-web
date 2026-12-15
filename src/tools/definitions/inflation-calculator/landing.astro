@@ -1,0 +1,338 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'calculate-purchasing-power', label: 'Calculate purchasing power' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-purchasing-power-is-counted', label: 'How purchasing power is counted' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Every figure below is a probe output: .scratch/inflation-calculator-probe/probe.mjs
+// replicates the inflation-calculator branch of src/tools/suite/calc-suite.ts
+// (money() plus Math.pow(1 + rate / 100, years)) and writes
+// tests/fixtures/examples/inflation-calculator/cases.json. The table rows are
+// separate runs of the same tool, not a year-by-year breakdown: the tool
+// returns one meta line and two rows for the years you enter.
+const tableRows = [
+  { amount: '1000', rate: '3.5%', years: '10', future: 'USD 1,410.60', purchasing: 'USD 708.92' },
+  { amount: '1000', rate: '3.5%', years: '5', future: 'USD 1,187.69', purchasing: 'USD 841.97' },
+  { amount: '1000', rate: '0%', years: '10', future: 'USD 1,000.00', purchasing: 'USD 1,000.00' },
+  { amount: '1000', rate: '10%', years: '30', future: 'USD 17,449.40', purchasing: 'USD 57.31' },
+  { amount: '1000', rate: '-1%', years: '10', future: 'USD 904.38', purchasing: 'USD 1,105.73' },
+  { amount: '1000', rate: '3.5%', years: '100', future: 'USD 31,191.41', purchasing: 'USD 32.06' },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="ic-section" aria-labelledby="calculate-purchasing-power">
+    <h2 id="calculate-purchasing-power" tabindex="-1">Enter today’s amount, a yearly rate and years, then read both directions</h2>
+    <ol class="ic-steps">
+      <li>
+        <span>
+          <strong>Set Today amount ($).</strong> It starts at 1000. Enter one amount in
+          today’s money — the price of something today, or a fixed sum whose buying power
+          you want to follow. The same entered amount feeds both result rows, so which
+          reading you need decides which row you read.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Annual inflation (%) and Years.</strong> They start at 3.5 and 10.
+          The rate is the yearly rise you assume, applied at that same rate every year;
+          Years is the length of the span. On the landing stage only Today amount ($)
+          shows — select <strong>Calculate Purchasing Power</strong> once to open the
+          workspace, where the rate and years fields appear, then set them.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Calculate Purchasing Power, then read the line and the two rows.</strong>
+          The line above the table reads, for the defaults,
+          “USD 1,000.00 → USD 708.92 today's power in 10y”. Read it carefully: the amount
+          on the left is the amount you entered, and the amount on the right is buying
+          power measured in today’s money — it is not the future price. The future price
+          is the <strong>Cost after inflation</strong> row, and the right-hand figure is
+          the <strong>Real purchasing power of fixed amount</strong> row.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="ic-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>Each row is one run with the fields as typed, and the exact two result rows the tool returns.</p>
+    <div class="ic-table-wrap">
+      <table class="ic-table">
+        <thead>
+          <tr>
+            <th scope="col">Today amount ($)</th>
+            <th scope="col">Annual inflation (%)</th>
+            <th scope="col">Years</th>
+            <th scope="col">Cost after inflation</th>
+            <th scope="col">Real purchasing power of fixed amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          {tableRows.map((row) => (
+            <tr>
+              <td>{row.amount}</td>
+              <td>{row.rate}</td>
+              <td>{row.years}</td>
+              <td>{row.future}</td>
+              <td>{row.purchasing}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p>
+      The default run, step by step: at 3.5% the yearly factor is 1.035, and raised to
+      10 years it is 1.41059876…. The same goods that cost 1000 today then cost
+      <strong>USD 1,410.60</strong>, while a fixed 1000 held over those years buys what
+      <strong>USD 708.92</strong> buys today. The two directions are not mirror images in
+      dollars: the future cost is USD 410.60 higher than the starting amount, and the
+      fixed amount’s buying power is USD 291.08 lower. At 5 years the same pair is
+      USD 1,187.69 and USD 841.97, and by 10 years the gap between the two rows has
+      widened — each year’s rise applies to the higher prices before it.
+    </p>
+    <p>
+      Two identity checks confirm the reading: with Years at 0 the factor is 1, so both
+      rows return USD 1,000.00, and with the rate at 0% over 10 years both rows again
+      return USD 1,000.00. A negative rate reverses the picture: at -1% for 10 years the
+      cost row falls to USD 904.38 and the fixed amount’s buying power rises to
+      USD 1,105.73, because a negative assumed rate models falling prices rather than
+      rising ones.
+    </p>
+  </section>
+
+  <section class="ic-section" aria-labelledby="how-purchasing-power-is-counted">
+    <h2 id="how-purchasing-power-is-counted" tabindex="-1">How the two directions are counted</h2>
+    <p>
+      One factor does both jobs. Raise one plus the yearly rate to the power of the
+      years: <code>(1 + Annual inflation (%) ÷ 100)^Years</code>. Multiply today’s amount
+      by that factor for <strong>Cost after inflation</strong> — what today’s amount’s
+      goods would cost after the span at the assumed rate, or equivalently the amount
+      needed then to match today’s amount. Divide the same amount by the factor for
+      <strong>Real purchasing power of fixed amount</strong> — what a fixed sum still
+      buys, measured in today’s prices. Compounding is annual and discrete: the factor
+      is applied once per year, with the same assumed rate each year, and there is no
+      monthly compounding, no start or end date, and no price-index lookup behind the
+      rate — the rate is whichever yearly figure you enter.
+    </p>
+    <p>
+      Only the three fields enter the calculation. There is no interest or investment
+      return, no added contributions, and no tax or fee input, so nothing here adjusts
+      a balance for money earned or paid out along the way. Read a result as arithmetic
+      on the assumption you typed — “if prices rose at this rate every year for this
+      many years, then…” — rather than as a statement about what prices or savings will
+      actually do. This guide explains the calculator’s arithmetic and is not financial
+      advice.
+    </p>
+  </section>
+
+  <section class="ic-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and the assumed rate</h2>
+    <dl class="ic-rows">
+      <div>
+        <dt>No refusal message</dt>
+        <dd>
+          There is no error text for empty, zero or negative entries. Today amount ($)
+          and Years are floored at 0, while Annual inflation (%) is not floored, so a
+          negative rate is accepted and models deflation. An empty field is read as 0
+          rather than replaced by its starting value: all fields empty returns USD 0.00
+          in both rows with the line “USD 0.00 → USD 0.00 today's power in 0y”, and a
+          zero amount returns USD 0.00 in both rows at any rate. Treat a row built on a
+          blank or zero amount as no figure at all, and re-enter the amount instead.
+        </dd>
+      </div>
+      <div>
+        <dt>Outputs</dt>
+        <dd>
+          One summary line and two rows only: Cost after inflation and Real purchasing
+          power of fixed amount. There is no year-by-year table, no cumulative inflation
+          percentage, no purchasing-power-loss percentage and no date conversion — the
+          Years field is a span you enter, and the tool applies your entered span once.
+          To see an intermediate point such as 5 years, run the tool again with that span.
+        </dd>
+      </div>
+    </dl>
+    <details class="ic-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="ic-rows">
+          <div>
+            <dt>Rounding and display</dt>
+            <dd>
+              Every money figure carries a USD prefix and shows two decimals, whether it
+              comes from a whole amount such as USD 1,000.00 or a fraction such as
+              USD 57.31. There is no currency selector, so enter dollar amounts. The
+              figures are worked out before display rounding, and the years figure on
+              the line above the table is printed as entered — “in 10y”, “in 0y”,
+              “in 100y”.
+            </dd>
+          </div>
+          <div>
+            <dt>Defaults</dt>
+            <dd>
+              The three fields start at 1000 today amount, 3.5 annual inflation and
+              10 years, so selecting Calculate Purchasing Power without changing
+              anything gives the line “USD 1,000.00 → USD 708.92 today's power in 10y”
+              above the rows USD 1,410.60 and USD 708.92.
+            </dd>
+          </div>
+          <div>
+            <dt>One assumed rate, held constant</dt>
+            <dd>
+              The formula raises one yearly factor to the full span, which is a modelling
+              fact about the calculation, not a claim about prices: the same entered rate
+              is used in every year, for the whole amount, with no separate rates for
+              different goods or years. A stretch run at one steady assumed rate and a
+              stretch in which prices moved unevenly end at the same two figures only if
+              the compounded factor matches, and the tool has no way to know either path.
+              Keep the assumed rate in view alongside the result, and try a second rate
+              or span when the answer hinges on it.
+            </dd>
+          </div>
+          <div>
+            <dt>Long spans amplify the assumption</dt>
+            <dd>
+              The same 1000 at 3.5% for 100 years gives USD 31,191.41 against
+              USD 32.06 of buying power, and at 10% for 30 years USD 17,449.40 against
+              USD 57.31. Small changes in the assumed rate matter more over long spans,
+              so read long-span rows as scenario arithmetic under that rate. The Years
+              field is marked with a maximum of 100.
+            </dd>
+          </div>
+          <div>
+            <dt>Empty and negative entries</dt>
+            <dd>
+              A blank Today amount ($) is counted as 0 and returns USD 0.00 in both rows;
+              a blank Annual inflation (%) is counted as 0% and returns the amount
+              unchanged in both rows; a blank Years is counted as 0 and does the same.
+              A negative amount or a negative Years is floored to 0, while a negative
+              rate is kept as entered. None of these is an error message; the floored
+              rows are simply not usable figures.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .ic-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .ic-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ic-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ic-section p { margin: 0; max-inline-size: 74ch; }
+  .ic-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .ic-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: ic-step;
+  }
+  .ic-steps li {
+    counter-increment: ic-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .ic-steps li::before {
+    content: counter(ic-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .ic-steps span { min-inline-size: 0; }
+
+  .ic-table-wrap { overflow-x: auto; min-inline-size: 0; border: 1px solid var(--line, #e6e6e6); background: var(--canvas, #fff); }
+  .ic-table { inline-size: 100%; border-collapse: collapse; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+  .ic-table th, .ic-table td { padding: 10px 12px; border-block-end: 1px solid var(--line, #e6e6e6); text-align: start; vertical-align: top; }
+  .ic-table thead th { background: var(--canvas-soft, #f7f7f7); font-weight: 700; color: var(--deep-blue, #051c2c); }
+  .ic-table tbody tr:last-child td { border-block-end: 0; }
+
+  .ic-rows { display: grid; margin: 0; }
+  .ic-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ic-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ic-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ic-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .ic-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .ic-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .ic-technical summary::-webkit-details-marker { display: none; }
+  .ic-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .ic-technical[open] :global(svg) { transform: rotate(90deg); }
+  .ic-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .ic-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .ic-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ic-section * { transition: none; }
+  }
+</style>

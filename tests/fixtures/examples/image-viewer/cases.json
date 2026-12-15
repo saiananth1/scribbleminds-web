@@ -1,0 +1,212 @@
+{
+  "source": "src/components/interactive/ImageViewerStudio.astro",
+  "constants": {
+    "zoomStep": 1.25,
+    "zoomMin": 0.2,
+    "zoomMax": 6,
+    "rotateStepDeg": 90
+  },
+  "fixtures": [
+    {
+      "file": "red-wide.png",
+      "width": 8,
+      "height": 6,
+      "rgb": [
+        200,
+        40,
+        40
+      ]
+    },
+    {
+      "file": "blue-tall.png",
+      "width": 6,
+      "height": 8,
+      "rgb": [
+        40,
+        80,
+        200
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "name": "load two images shows first at reset view",
+      "kind": "load",
+      "live": true,
+      "counter": "red-wide.png — 1 / 2",
+      "status": "Loaded 2 images. Use arrow keys to step through.",
+      "transform": "rotate(0deg) scale(1, 1)",
+      "thumbCurrent": [
+        "true",
+        "false"
+      ]
+    },
+    {
+      "name": "next shows second image and resets view",
+      "kind": "navigate",
+      "live": true,
+      "counter": "blue-tall.png — 2 / 2",
+      "transform": "rotate(0deg) scale(1, 1)",
+      "thumbCurrent": [
+        "false",
+        "true"
+      ]
+    },
+    {
+      "name": "next from last wraps to first, previous from first wraps to last",
+      "kind": "navigate",
+      "live": true,
+      "counters": [
+        "red-wide.png — 1 / 2",
+        "blue-tall.png — 2 / 2"
+      ]
+    },
+    {
+      "name": "thumbnail click shows that image and resets view",
+      "kind": "navigate",
+      "live": true,
+      "counter": "blue-tall.png — 2 / 2",
+      "transform": "rotate(0deg) scale(1, 1)",
+      "thumbCurrent": [
+        "false",
+        "true"
+      ]
+    },
+    {
+      "name": "zoom in twice multiplies scale by 1.25 each time",
+      "kind": "zoom",
+      "live": true,
+      "transforms": [
+        "rotate(0deg) scale(1.25, 1.25)",
+        "rotate(0deg) scale(1.5625, 1.5625)"
+      ]
+    },
+    {
+      "name": "zoom out from reset divides scale by 1.25",
+      "kind": "zoom",
+      "live": true,
+      "transform": "rotate(0deg) scale(0.8, 0.8)"
+    },
+    {
+      "name": "zoom in clamps at 6 on the ninth click",
+      "kind": "zoom",
+      "live": true,
+      "clicks": 9,
+      "transform": "rotate(0deg) scale(6, 6)"
+    },
+    {
+      "name": "zoom out clamps at 0.2 on the eighth click",
+      "kind": "zoom",
+      "live": true,
+      "clicks": 8,
+      "transform": "rotate(0deg) scale(0.2, 0.2)"
+    },
+    {
+      "name": "rotate adds 90 degrees and wraps 0 90 180 270 0",
+      "kind": "rotate",
+      "live": true,
+      "transforms": [
+        "rotate(0deg) scale(1, 1)",
+        "rotate(90deg) scale(1, 1)",
+        "rotate(180deg) scale(1, 1)",
+        "rotate(270deg) scale(1, 1)",
+        "rotate(0deg) scale(1, 1)"
+      ]
+    },
+    {
+      "name": "flip horizontal negates x scale and flips back on second click",
+      "kind": "flip",
+      "live": true,
+      "transforms": [
+        "rotate(0deg) scale(-1, 1)",
+        "rotate(0deg) scale(1, 1)"
+      ]
+    },
+    {
+      "name": "flip vertical negates y scale",
+      "kind": "flip",
+      "live": true,
+      "transform": "rotate(0deg) scale(1, -1)"
+    },
+    {
+      "name": "rotate flip and zoom combine in one transform",
+      "kind": "combined",
+      "live": true,
+      "transform": "rotate(90deg) scale(-1.25, 1.25)"
+    },
+    {
+      "name": "clicking the preview toggles zoom 2 and back to 1",
+      "kind": "zoom",
+      "live": true,
+      "transforms": [
+        "rotate(0deg) scale(2, 2)",
+        "rotate(0deg) scale(1, 1)"
+      ]
+    },
+    {
+      "name": "arrow keys step through images and wrap like prev and next",
+      "kind": "keyboard",
+      "live": true,
+      "counters": [
+        "blue-tall.png — 2 / 2",
+        "red-wide.png — 1 / 2"
+      ]
+    },
+    {
+      "name": "worked example cumulative sequence",
+      "kind": "worked",
+      "live": true,
+      "rows": [
+        {
+          "action": "Load both fixtures",
+          "counter": "red-wide.png — 1 / 2",
+          "transform": "rotate(0deg) scale(1, 1)"
+        },
+        {
+          "action": "Zoom +",
+          "counter": "red-wide.png — 1 / 2",
+          "transform": "rotate(0deg) scale(1.25, 1.25)"
+        },
+        {
+          "action": "Zoom + again",
+          "counter": "red-wide.png — 1 / 2",
+          "transform": "rotate(0deg) scale(1.5625, 1.5625)"
+        },
+        {
+          "action": "Rotate 90°",
+          "counter": "red-wide.png — 1 / 2",
+          "transform": "rotate(90deg) scale(1.5625, 1.5625)"
+        },
+        {
+          "action": "Flip horizontal",
+          "counter": "red-wide.png — 1 / 2",
+          "transform": "rotate(90deg) scale(-1.5625, 1.5625)"
+        },
+        {
+          "action": "Next →",
+          "counter": "blue-tall.png — 2 / 2",
+          "transform": "rotate(0deg) scale(1, 1)"
+        },
+        {
+          "action": "← Previous",
+          "counter": "red-wide.png — 1 / 2",
+          "transform": "rotate(0deg) scale(1, 1)"
+        }
+      ]
+    },
+    {
+      "name": "single image load status",
+      "kind": "load",
+      "live": true,
+      "status": "Image loaded.",
+      "counter": "red-wide.png — 1 / 1",
+      "transform": "rotate(0deg) scale(1, 1)"
+    },
+    {
+      "name": "non-image selection shows no-images status",
+      "kind": "refusal",
+      "live": true,
+      "status": "No images found. Choose an image file to try again."
+    }
+  ]
+}
