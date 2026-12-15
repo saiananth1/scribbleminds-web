@@ -1,0 +1,365 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+
+const sections = [
+  { id: 'convert-steps', label: 'Convert a still HEIC' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'zip-and-samples', label: 'ZIP compression and samples' },
+  { id: 'primary-photo-decoding', label: 'Primary photo decoding' },
+  { id: 'if-it-fails', label: 'If conversion stops' },
+] as const;
+
+const heicPngHref = localizedPath('/image-tools/heic-to-png/', locale);
+
+// Worked-example numbers verified with .scratch/heic-to-tiff-probe/probe.mjs, which mirrors
+// src/tools/image/image-codecs.ts (readImages + convert/prepareOutput for TIFF) using the repo
+// Magick WASM x86 build. Fixture: tests/fixtures/examples/heic-to-tiff/still.heic (test asset,
+// never served here; bytes identical to tests/fixtures/image-tools/still.heic).
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="hct-section" aria-labelledby="convert-steps">
+    <h2 id="convert-steps" tabindex="-1">Convert a still HEIC to TIFF</h2>
+    <ol class="hct-steps">
+      <li>
+        <h3>Choose HEIC</h3>
+        <p>Under <strong>Source image</strong>, select <strong>Choose HEIC</strong> or drag one <code>.heic</code> file into the area above. One still HEIC photo is converted per run — the primary photo only, as explained below.</p>
+      </li>
+      <li>
+        <h3>Leave the size blank, or set one side</h3>
+        <p><strong>Width (px)</strong> and <strong>Height (px)</strong> blank keep the displayed size. One side set scales the other proportionally; both set fit the picture inside them without changing its shape. There is no quality slider for TIFF.</p>
+      </li>
+      <li>
+        <h3>Convert HEIC to TIFF, then download</h3>
+        <p>Select <strong>Convert HEIC to TIFF</strong>, then use <strong>Download image</strong> for the <code>.tiff</code> file. The name keeps the source base name with the extension changed — <code>photo.heic</code> downloads as <code>photo.tiff</code>.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="hct-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: a 48 × 24 still with no alpha</h2>
+    <p class="hct-lede">
+      The check picture is a 48 × 24 px still HEIC (514 B, <code>heic</code> major brand, 8-bit sRGB,
+      no ICC profile and no alpha). With both size fields blank, the downloaded TIFF is also
+      48 × 24 px (342 B in the processor-equivalent probe), one page, and every decoded pixel matched
+      the decoded HEIC. Sampled points:
+    </p>
+    <div class="hct-table-wrap" role="region" aria-label="Worked example HEIC to TIFF pixels" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">Pixel</th><th scope="col">Decoded HEIC (RGB)</th><th scope="col">Downloaded TIFF (RGB)</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Left area, (8, 12)</th><td>219, 35, 35</td><td>219, 35, 35</td></tr>
+          <tr><th scope="row">Right area, (40, 12)</th><td>255, 255, 255</td><td>255, 255, 255</td></tr>
+          <tr><th scope="row">Top-left corner, (0, 0)</th><td>219, 35, 35</td><td>219, 35, 35</td></tr>
+          <tr><th scope="row">Bottom-right corner, (47, 23)</th><td>255, 255, 255</td><td>255, 255, 255</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Setting Width to 24 instead fits the same picture to 24 × 12 px (340 B in the probe); the sampled
+      pixels at (4, 6) and (20, 6) keep 219, 35, 35 and 255, 255, 255. Byte counts here are the measured
+      probe output for this picture, not a fixed TIFF size for every HEIC.
+    </p>
+    <p>
+      That TIFF's directory tags read: Compression 8 (ZIP/Deflate), Predictor 2, BitsPerSample
+      8, 8, 8, SamplesPerPixel 3, Photometric 2 (RGB) — and no ExtraSamples tag at all, because this
+      picture has no alpha sample. Its single compressed strip is 66 bytes of the 342-byte file.
+    </p>
+  </section>
+
+  <section class="hct-section" aria-labelledby="zip-and-samples">
+    <h2 id="zip-and-samples" tabindex="-1">ZIP compression, three samples here, and no added alpha</h2>
+    <dl class="hct-rows">
+      <div>
+        <dt>Compression is set to ZIP, with no quality choice</dt>
+        <dd>
+          The encoder sets ZIP (Deflate) compression for TIFF and nothing else — there is no quality setting
+          to tune, and no LZW or JPEG-in-TIFF option offered here. ZIP compression of the decoded pixels is
+          lossless, so this write adds no lossy step after decoding. It cannot restore detail the HEIC itself
+          already discarded. Output size depends on the picture: this small solid-colour test compresses to
+          342 B, while a probe conversion of a 4032 × 3024 phone HEIC (1,033,000 B, with EXIF and ICC)
+          produced a 7,872,658 B TIFF with the same Compression 8 and SamplesPerPixel 3 tags.
+        </dd>
+      </div>
+      <div>
+        <dt>No alpha is added, and none is flattened away by the TIFF branch</dt>
+        <dd>
+          This worked-example HEIC carries no alpha plane, so the TIFF holds three samples per pixel
+          and no ExtraSamples tag — it opens as an opaque RGB picture, not a transparent one. The TIFF branch
+          sets only compression: it does not composite onto a white background or remove alpha the way the JPG
+          branch does, so alpha present in a decoded primary image would be written as a fourth sample rather
+          than flattened. The worked example proves the three-sample case; it does not test a four-sample HEIC.
+          For a format web pages display directly, <a href={heicPngHref}>HEIC to PNG</a> writes the same decoded
+          pixels as a PNG.
+        </dd>
+      </div>
+      <div>
+        <dt>One page, from the primary photo only</dt>
+        <dd>
+          TIFF files can contain several pages, but this tool writes a single page holding the one still HEIC
+          photo it decoded. Auxiliary images in the HEIC container — depth maps and Apple HDR gain maps, for
+          example — are not carried into the TIFF; only the primary photo is exported. Converting does not make
+          the picture sharper than the HEIC it came from.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="hct-section" aria-labelledby="primary-photo-decoding">
+    <h2 id="primary-photo-decoding" tabindex="-1">Decoding the primary photo before the TIFF write</h2>
+    <p>
+      The TIFF holds the pixels <em>after</em> decoding, and decoding is not a straight copy. Only the primary
+      still image is decoded (one frame is read). Recorded orientation is applied to the pixels before sizing
+      and encoding, so a photo stored sideways is written in its displayed orientation (width and height swapped
+      for a quarter-turn). Pixels are normalized to 8-bit sRGB: an embedded ICC profile is converted to the
+      sRGB profile, and a file recorded in another color space is set to sRGB, so 10-bit, HDR and wide-gamut
+      originals can look different from the HEIC. Embedded metadata such as location, camera details and color
+      profiles is stripped before the write. The worked-example HEIC was already 8-bit sRGB with no ICC, so it
+      exercised the no-profile path; the phone-size probe above exercised the ICC-to-sRGB path.
+    </p>
+    <p>
+      An HEVC sequence is refused rather than reduced to a first frame. A sequence is stored under the{' '}
+      <code>avis</code> container brand (or another sequence brand: <code>hevc</code>, <code>hevx</code> or{' '}
+      <code>msf1</code>), and the file identifier reads those brands inside the file and turns the file away
+      before any decoding. Export the single still photo you want from the app that made the sequence, then
+      convert that still here. Still brands recognized for HEIC are <code>heic</code>, <code>heix</code>,{' '}
+      <code>heim</code>, <code>heis</code>, <code>hevm</code> and <code>hevs</code>.
+    </p>
+  </section>
+
+  <section class="hct-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
+    <p class="hct-lede">
+      A refused run produces no download. The limits and the exact refusal wording are listed below.
+    </p>
+    <details class="hct-technical">
+      <summary>Technical details, limits and failure messages <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="hct-rows hct-rows-failures">
+          <div>
+            <dt>File and dimension limits</dt>
+            <dd>
+              One HEIC file up to 16 MB, up to 4,096 px on either side and 12.5 megapixels in total. The caps
+              are checked before any Width or Height resizing, so typing a smaller size here cannot rescue an
+              input that is already over them — shrink a copy first. Width and Height accept whole numbers
+              from 1 to 4,096 px and fit the picture inside the box, without changing its shape.
+            </dd>
+          </div>
+          <div>
+            <dt>Output name and check</dt>
+            <dd>
+              The TIFF takes your file name with its extension replaced by <code>.tiff</code> —{' '}
+              <code>photo.heic</code> becomes <code>photo.tiff</code>. Path separators and control characters
+              in the name are replaced with underscores, and a name left empty once its extension is removed
+              falls back to <code>image</code>. The encoded bytes are re-checked as a TIFF before the download
+              is offered; a failed check stops the run with the encode message below.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Choose a still PNG, AVIF or HEIC image. Image sequences in these formats are unsupported.&rdquo;</dt>
+            <dd>
+              The container brands mark a sequence — <code>avis</code> for animated AVIF, or{' '}
+              <code>hevc</code>, <code>hevx</code> or <code>msf1</code> — and the file is rejected before
+              decoding. Export a single still photo and convert that instead.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
+            <dd>
+              The bytes are not a readable HEIC — commonly a damaged download, or a JPG, PNG or WebP renamed
+              to <code>.heic</code>. The identifier checks the container brands inside the file, not just the
+              extension. Re-export a genuine HEIC and check the contents.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
+            <dd>
+              The image is over 4,096 px on a side or over 12.5 megapixels in total. Make a smaller copy and
+              convert that copy.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
+            <dd>
+              A Width or Height value was not a whole number from 1 to 4,096 px. Clear the field to keep the
+              original side, or type a valid value and convert again.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
+            <dd>
+              The TIFF encode failed on this device, or the encoded bytes did not re-check as TIFF. Reducing
+              Width or Height is the practical next step.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
+            <dd>
+              The conversion ran out of time on this device. A smaller image is the reliable fix; retrying the
+              same large file usually reaches the same stop.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
+            <dd>
+              The decoding worker itself failed to start on this device. Reload the page and convert again; a
+              still that stops here never reached the file checks above.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .hct-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .hct-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .hct-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .hct-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .hct-section p { margin: 0; max-inline-size: 74ch; overflow-wrap: break-word; }
+  .hct-section a {
+    color: var(--primary-pressed, #1c44dc);
+    text-underline-offset: 3px;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+  }
+  .hct-section a:hover, .hct-section a:focus-visible { text-decoration-thickness: 2px; }
+  .hct-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .hct-lede { max-inline-size: 72ch; }
+
+  /* --- steps --- */
+  .hct-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: hct-step;
+  }
+  .hct-steps li {
+    counter-increment: hct-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .hct-steps li::before {
+    content: counter(hct-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-variant-numeric: tabular-nums;
+  }
+  .hct-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .hct-rows { display: grid; margin: 0; }
+  .hct-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .hct-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .hct-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .hct-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .hct-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
+
+  /* --- technical details --- */
+  .hct-technical { border-block: 1px solid var(--line, #e6e6e6); }
+  .hct-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+  .hct-technical summary::-webkit-details-marker { display: none; }
+  .hct-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .hct-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .hct-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .hct-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  /* --- worked example table --- */
+  .hct-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    max-inline-size: 100%;
+  }
+  .hct-section table {
+    inline-size: 100%;
+    min-inline-size: 34rem;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .hct-section th, .hct-section td {
+    padding: 10px 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+  }
+  .hct-section thead th {
+    background: var(--canvas-soft, #f7f7f7);
+    font-weight: 700;
+    color: var(--ink, #333);
+  }
+  .hct-section tbody th { inline-size: 34%; font-weight: 550; color: var(--deep-blue, #051c2c); }
+  .hct-section td { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .hct-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .hct-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hct-section * { transition: none; }
+  }
+</style>
