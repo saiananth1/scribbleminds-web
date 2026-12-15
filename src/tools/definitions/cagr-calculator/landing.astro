@@ -1,0 +1,318 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'calculate-cagr', label: 'Calculate CAGR' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-cagr-is-counted', label: 'How CAGR is counted' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Outputs verified against the processor code with the node probe in
+// .scratch/cagr-calculator-probe/probe.mjs (same arithmetic as
+// src/tools/suite/calc-suite.ts, cagr-calculator branch). The line above
+// the table shows the CAGR percentage to at most two decimals; the CAGR
+// row shows at most three, and trailing zeros are dropped in both.
+const examples = [
+  {
+    title: 'Defaults left unchanged: 10,000 to 18,500 over 5 years',
+    calculation:
+      '18,500 ÷ 10,000 = 1.85. Raise 1.85 to the power 1 ÷ 5, subtract 1, then multiply by 100.',
+    result: 'CAGR: 13.09% per year',
+    meta: 'Start Value USD 10,000.00 · End Value USD 18,500.00 · Years 5 · CAGR 13.093%',
+  },
+  {
+    title: 'Doubling in 7 years: 10,000 to 20,000 over 7 years',
+    calculation:
+      '20,000 ÷ 10,000 = 2. 2 raised to the power 1 ÷ 7, minus 1, times 100. Dividing the 100% total gain by 7 would give about 14.29% a year — the compound figure is lower, because each year’s growth builds on the last.',
+    result: 'CAGR: 10.41% per year',
+    meta: 'Start Value USD 10,000.00 · End Value USD 20,000.00 · Years 7 · CAGR 10.409%',
+  },
+  {
+    title: 'A fall between the endpoints: 10,000 to 5,000 over 5 years',
+    calculation:
+      '5,000 ÷ 10,000 = 0.5. 0.5 raised to the power 1 ÷ 5, minus 1, times 100. When the ending value is below the initial value, the result is negative.',
+    result: 'CAGR: -12.94% per year',
+    meta: 'Start Value USD 10,000.00 · End Value USD 5,000.00 · Years 5 · CAGR -12.945%',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="cg-section" aria-labelledby="calculate-cagr">
+    <h2 id="calculate-cagr" tabindex="-1">Enter the initial value, ending value and years, then read the yearly rate</h2>
+    <ol class="cg-steps">
+      <li>
+        <span>
+          <strong>Set Initial value.</strong> It starts at 10000. Enter the value at the start
+          of the period, and use the same unit for the ending value below.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Ending value and Years.</strong> They start at 18500 and 5. Years is the
+          length of the period: enter 2.5 for two and a half years. On the landing stage only
+          Initial value shows — select <strong>Calculate CAGR</strong> once to open the workspace,
+          where the ending value and years fields appear, then set them.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Calculate CAGR, then read the rows.</strong> The line above the table
+          gives the yearly percentage. The rows are
+          <strong>Start Value</strong>, <strong>End Value</strong>, <strong>Years</strong> and
+          <strong>CAGR</strong>.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="cg-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <ul class="cg-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p>{example.calculation}</p>
+          <p><strong>{example.result}</strong>.</p>
+          <p class="cg-meta">{example.meta}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      A fractional span works the same way: 10,000 to 15,000 over 2.5 years gives a CAGR of
+      17.608% (17.61% on the line above the table). And the span matters as much as the values:
+      the same 10,000 to 19,000 endpoints give 23.856% over 3 years but 37.84% over 2 years,
+      because the total change is spread over fewer years.
+    </p>
+  </section>
+
+  <section class="cg-section" aria-labelledby="how-cagr-is-counted">
+    <h2 id="how-cagr-is-counted" tabindex="-1">How the yearly rate is counted</h2>
+    <p>
+      Divide the ending value by the initial value, raise the result to the power
+      <code>1 ÷ Years</code>, subtract 1, and multiply by 100:
+      <code>(Ending value ÷ Initial value)^(1 ÷ Years) − 1</code>, shown as a percentage. In
+      words, it is the single steady yearly rate that would compound the initial value into the
+      ending value over exactly that span. Only the two endpoints and the number of years enter
+      the calculation — everything that happened in between is smoothed away, so a steady climb
+      and a volatile path between the same endpoints give the same figure. The result describes
+      the interval between the two values you entered; it is not a forecast of the next period
+      and not a recommendation.
+    </p>
+  </section>
+
+  <section class="cg-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and the endpoints you choose</h2>
+    <dl class="cg-rows">
+      <div>
+        <dt>No refusal message</dt>
+        <dd>
+          There is no error text for empty, zero or negative entries. The initial and ending
+          values are floored at 0.01 and Years at 0.1, and an empty field is read as 0 before
+          that floor is applied — so 0 years with the defaults is counted as 0.1 years and
+          returns 46,858.832%, and a blank initial value is counted as USD 0.01. Treat a row
+          built on a floored entry as invalid and re-enter positive values instead.
+        </dd>
+      </div>
+      <div>
+        <dt>Outputs</dt>
+        <dd>
+          Start Value, End Value, Years and CAGR only. There is no total-growth percentage, no
+          year-by-year breakdown, and no volatility or risk figure to set or read.
+        </dd>
+      </div>
+    </dl>
+    <details class="cg-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="cg-rows">
+          <div>
+            <dt>Rounding and display</dt>
+            <dd>
+              The line above the table shows the CAGR percentage to at most two decimal places
+              and the CAGR row to at most three, with trailing zeros dropped — a flat result
+              shows as 0%, not 0.00%. Years shows to at most two decimals (5, 2.5, 0.1), while
+              Start Value and End Value always show two decimals with a USD prefix; there is no
+              currency field, so keep both values in the same unit and read the ratio. The
+              percentage itself is worked out before display rounding.
+            </dd>
+          </div>
+          <div>
+            <dt>Defaults</dt>
+            <dd>
+              The three fields start at 10000 initial value, 18500 ending value and 5 years, so
+              selecting Calculate CAGR without changing anything gives 13.09% per year on the
+              line above the table and 13.093% in the CAGR row.
+            </dd>
+          </div>
+          <div>
+            <dt>Empty and negative entries</dt>
+            <dd>
+              An empty field is read as 0 rather than replaced by its starting value, then
+              floored: a blank ending value is counted as USD 0.01, and a blank Years as 0.1. A
+              negative entry is floored the same way as zero for that field — a −500 initial
+              value with an 18,500 ending value over 5 years gives the same USD 0.01 start and
+              1,692.398% as a 0 initial value. None of these is an error message; the floored
+              rows are simply not usable figures.
+            </dd>
+          </div>
+          <div>
+            <dt>Short spans annualize hard</dt>
+            <dd>
+              Because the exponent is 1 ÷ Years, a short span magnifies the change: 10,000 to
+              11,000 over the floored minimum of 0.1 years already gives 159.374%. Read a CAGR
+              over a fraction of a year as arithmetic on that short span, not as a rate anyone
+              could expect to repeat.
+            </dd>
+          </div>
+          <div>
+            <dt>One amount, no cash flows</dt>
+            <dd>
+              The formula assumes a single starting amount with nothing added or taken out. If
+              money was paid in or withdrawn during the period, the ending value includes those
+              cash flows and the percentage counts them as growth. There are no deposit,
+              withdrawal, fee, tax or inflation inputs, and no separate date fields — you supply
+              the span length as Years.
+            </dd>
+          </div>
+          <div>
+            <dt>Endpoints decide the answer</dt>
+            <dd>
+              Moving either endpoint changes the result: starting just after a fall flatters the
+              figure, ending just after a fall depresses it, and shortening the span raises it,
+              as the 19,000 examples above show. When you compare two CAGRs, check that the
+              spans and endpoints behind them are comparable, and remember that a past interval’s
+              rate carries no information about the next one.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .cg-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .cg-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .cg-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .cg-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .cg-section p { margin: 0; max-inline-size: 74ch; }
+  .cg-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .cg-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: cg-step;
+  }
+  .cg-steps li {
+    counter-increment: cg-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .cg-steps li::before {
+    content: counter(cg-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .cg-steps span { min-inline-size: 0; }
+
+  .cg-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .cg-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .cg-examples h3 { margin: 0; }
+  .cg-examples p { overflow-wrap: anywhere; }
+  .cg-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .cg-rows { display: grid; margin: 0; }
+  .cg-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .cg-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .cg-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cg-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .cg-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .cg-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .cg-technical summary::-webkit-details-marker { display: none; }
+  .cg-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .cg-technical[open] :global(svg) { transform: rotate(90deg); }
+  .cg-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .cg-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .cg-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cg-section * { transition: none; }
+  }
+</style>

@@ -1,0 +1,418 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'convert-case', label: 'Convert the text' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'how-each-mode-works', label: 'How each mode works' },
+  { id: 'limits-and-edge-cases', label: 'Limits and edge cases' },
+] as const;
+
+// Exact outputs for the worked input, replicated from the processor in
+// src/tools/suite/text-suite.ts (whole-string upper/lower, the /\w\S*/g title
+// rule, and the shared toWords split for the five word modes) and verified
+// with .scratch/case-converter-probe/probe.mjs.
+const workedInput = "hello WORLD_test-case's";
+
+const workedRows = [
+  { label: 'UPPERCASE', output: "HELLO WORLD_TEST-CASE'S" },
+  { label: 'lowercase', output: "hello world_test-case's" },
+  { label: 'Title Case', output: "Hello World_test-case's" },
+  { label: 'camelCase', output: "helloWorldTestCase's" },
+  { label: 'PascalCase', output: "HelloWorldTestCase's" },
+  { label: 'snake_case', output: "hello_world_test_case's" },
+  { label: 'kebab-case', output: "hello-world-test-case's" },
+  { label: 'CONSTANT_CASE', output: "HELLO_WORLD_TEST_CASE'S" },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="cc-section" aria-labelledby="convert-case">
+    <h2 id="convert-case" tabindex="-1">Paste the text, then select Convert Case</h2>
+    <ol class="cc-steps">
+      <li>
+        <span>
+          <strong>Paste or type into Input text.</strong> That textarea plus the Target case list are the
+          only fields this tool defines — there is no file-import field to use here. Line breaks, spaces and
+          punctuation in the paste are input the processor works on, not formatting to strip first.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Convert Case, then choose a Target case.</strong> The default target is Show all
+          formats, so the first run prints all eight formats as labelled lines. The Target case list appears
+          after that first run; choosing UPPERCASE, lowercase, Title Case, camelCase, PascalCase, snake_case,
+          kebab-case or CONSTANT_CASE there runs that single format, and choosing Show all formats again
+          brings back the eight labelled lines.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Check the output, then use Copy output.</strong> Read the result before copying — in
+          particular, Title Case does not restart capitalisation after a hyphen or underscore, and the
+          word-based modes drop the original separators (see Limits below).
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="cc-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: one input, eight outputs</h2>
+    <p>
+      The input mixes a space, an underscore, a hyphen and an apostrophe. UPPERCASE, lowercase and Title Case
+      work on the whole string, so their separators stay in place. The five word-based modes first split the
+      input into the words <code>hello</code>, <code>WORLD</code>, <code>test</code> and <code>case's</code>,
+      then rebuild one joining format from those words.
+    </p>
+    <div class="cc-example">
+      <figure>
+        <figcaption>Before — Input text</figcaption>
+        <pre>{workedInput}</pre>
+      </figure>
+      <div class="cc-table-wrap">
+        <table class="cc-table">
+          <caption>After — each Target case applied to the input above</caption>
+          <thead>
+            <tr><th scope="col">Target case</th><th scope="col">Output</th></tr>
+          </thead>
+          <tbody>
+            {workedRows.map((row) => (
+              <tr>
+                <th scope="row">{row.label}</th>
+                <td><code>{row.output}</code></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <p>
+      The apostrophe stays in every output: it is part of the last word above, not a word separator, so
+      snake_case ends in <code>case's</code> rather than splitting <code>case</code> and <code>s</code>. Title
+      Case gives <code>Hello World_test-case's</code> — the match that starts at <code>W</code> runs through
+      the underscore, hyphen and apostrophe to the next space, so only its first letter is capitalised and the
+      rest is lowered.
+    </p>
+  </section>
+
+  <section class="cc-section" aria-labelledby="how-each-mode-works">
+    <h2 id="how-each-mode-works" tabindex="-1">How each mode forms its output</h2>
+    <dl class="cc-rows">
+      <div>
+        <dt>UPPERCASE and lowercase</dt>
+        <dd>
+          The whole input is uppercased or lowercased as one string. Spaces, line breaks, underscores, hyphens
+          and punctuation are carried through unchanged; only letter case changes (and, for characters such as
+          <code>ß</code>, the character count can change too — see Limits).
+        </dd>
+      </div>
+      <div>
+        <dt>Title Case</dt>
+        <dd>
+          Each match of <code>/\w\S*/g</code> — a word character followed by any run of non-space characters —
+          becomes its first character uppercased and everything after it lowercased. There is no small-word
+          exception: <code>the of and a</code> becomes <code>The Of And A</code>. Because the match runs to the
+          next whitespace, a hyphen, underscore, dot, slash or apostrophe inside the chunk does not start a
+          new capitalised part: <code>test-case's</code> becomes <code>Test-case's</code> and
+          <code>file.name/path/to thing</code> becomes <code>File.name/path/to Thing</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>How words are found for camelCase, PascalCase, snake_case, kebab-case and CONSTANT_CASE</dt>
+        <dd>
+          The input is trimmed, a break is inserted only between a lowercase letter or digit and an uppercase
+          letter (<code>helloWorld</code> splits as <code>hello</code> and <code>World</code>;
+          <code>version2Update</code> as <code>version2</code> and <code>Update</code>), and the result is
+          split on runs of whitespace, underscores, hyphens, dots and slashes with empty parts dropped. So
+          <code>file.name/path/to thing</code> yields five words, and <code>__hello--world..</code> yields
+          just <code>hello</code> and <code>world</code>. An uppercase letter followed by another uppercase
+          letter is not a break: <code>XMLParser</code> stays one word, and <code>HELLOWorld</code> stays one
+          word, while <code>helloWORLD</code> splits after <code>hello</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>Rebuilding the five word modes</dt>
+        <dd>
+          camelCase lowercases the first word entirely, capitalises the first letter of each later word and
+          lowercases the rest of that word, then joins with nothing. PascalCase capitalises every word that
+          way. snake_case lowercases every word and joins with <code>_</code>, kebab-case joins the lowercased
+          words with <code>-</code>, and CONSTANT_CASE uppercases every word and joins with <code>_</code>.
+          Punctuation outside the split set stays inside its word: <code>hello, WORLD!</code> splits as
+          <code>hello,</code> and <code>WORLD!</code>, giving camelCase <code>hello,World!</code> and
+          snake_case <code>hello,_world!</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>Show all formats</dt>
+        <dd>
+          Instead of a single format, the output is eight labelled lines in a fixed order — UPPERCASE,
+          lowercase, Title Case, camelCase, PascalCase, snake_case, kebab-case, CONSTANT_CASE — with each
+          label padded so the values line up in the same column. Picking a single Target case returns only
+          that format's line, with no label.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="cc-section" aria-labelledby="limits-and-edge-cases">
+    <h2 id="limits-and-edge-cases" tabindex="-1">Limits and edge cases to check</h2>
+    <dl class="cc-rows">
+      <div>
+        <dt>No sentence, alternating, random or inverse case</dt>
+        <dd>
+          Target case offers Show all formats plus the eight formats in the worked example — nothing else.
+          There is no option that capitalises only the first letter of each sentence, alternates letter case,
+          randomises letter case, or swaps every letter's case. Use lowercase or Title Case for prose instead
+          and fix sentence starts yourself.
+        </dd>
+      </div>
+      <div>
+        <dt>Acronyms are normalised, not preserved</dt>
+        <dd>
+          Title Case lowercases everything after a match's first letter, so <code>the NASA API launched</code>
+          becomes <code>The Nasa Api Launched</code>. The word modes do the same per word, and an all-caps run
+          joined to a capitalised word stays one word: <code>XMLParser</code> becomes <code>Xmlparser</code>
+          in camelCase. Check brand names, acronyms and existing identifiers against the output before using
+          it.
+        </dd>
+      </div>
+      <div>
+        <dt>Title Case starts only at an ASCII word character</dt>
+        <dd>
+          The title match must start at <code>[A-Za-z0-9_]</code>, so a chunk beginning with an accented letter
+          is capitalised at its first ASCII letter instead: <code>éclair über cool</code> becomes
+          <code>éClair üBer Cool</code> in Title Case. UPPERCASE, lowercase and PascalCase do not have this
+          restriction — <code>éclair</code> becomes <code>ÉCLAIR</code>, <code>éclair</code> and
+          <code>Éclair</code> in those modes.
+        </dd>
+      </div>
+      <div>
+        <dt>Unicode case mapping has no locale setting</dt>
+        <dd>
+          Uppercasing and lowercasing call the default mappings with no locale argument. <code>ß</code>
+          uppercases to <code>SS</code> — one character becomes two, and lowercasing <code>SS</code> gives
+          <code>ss</code>, not <code>ß</code> back. The mapping for <code>i</code> is likewise the default one:
+          <code>i</code> uppercases to <code>I</code>, <code>I</code> lowercases to <code>i</code>, and
+          <code>ı</code> uppercases to <code>I</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>Different inputs can collapse to the same identifier</dt>
+        <dd>
+          The word modes discard the original separators and most capital-boundary information, so
+          <code>helloWorld</code>, <code>hello-world</code>, <code>hello_world</code> and
+          <code>HELLO WORLD</code> all rebuild to the same camelCase and snake_case values. Leading separators
+          go too: <code>__hello--world..</code> becomes <code>helloWorld</code>. Compare the output with any
+          names already in use before renaming fields or variables.
+        </dd>
+      </div>
+    </dl>
+    <details class="cc-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="cc-rows">
+          <div>
+            <dt>Split and title expressions</dt>
+            <dd>
+              Words come from trimming the input, replacing <code>/([a-z0-9])([A-Z])/g</code> with
+              <code>$1 $2</code>, then splitting on <code>/[\s_\-./]+/</code> and dropping empty parts. Title
+              Case replaces <code>/\w\S*/g</code> matches with the first character uppercased and the rest
+              lowercased. UPPERCASE and lowercase are the input's <code>toUpperCase()</code> and
+              <code>toLowerCase()</code> with no locale argument.
+            </dd>
+          </div>
+          <div>
+            <dt>Empty and whitespace-only text</dt>
+            <dd>
+              With nothing in Input text, every single format is empty, and Show all formats still prints its
+              eight labelled lines with nothing after the labels. With whitespace only, UPPERCASE, lowercase
+              and Title Case keep that whitespace exactly, while the five word modes are empty because no words
+              survive the split. The processor defines no error message for either case.
+            </dd>
+          </div>
+          <div>
+            <dt>Show all formats labels</dt>
+            <dd>
+              The eight lines are prefixed <code>UPPERCASE:</code>, <code>lowercase:</code>,
+              <code>Title Case:</code>, <code>camelCase:</code>, <code>PascalCase:</code>,
+              <code>snake_case:</code>, <code>kebab-case:</code> and <code>CONSTANT_CASE:</code>, padded with
+              spaces so each value starts in the same column.
+            </dd>
+          </div>
+          <div>
+            <dt>Long output preview</dt>
+            <dd>
+              The on-screen output preview is truncated after 600 lines or 120,000 characters, with a note
+              naming the total line count. Copy output still copies the full converted text, so use it rather
+              than selecting from a truncated preview.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .cc-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .cc-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .cc-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .cc-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .cc-section p { margin: 0; max-inline-size: 74ch; }
+  .cc-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .cc-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: cc-step;
+  }
+  .cc-steps li {
+    counter-increment: cc-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .cc-steps li::before {
+    content: counter(cc-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .cc-steps span { min-inline-size: 0; }
+
+  .cc-example { display: grid; gap: 16px; min-inline-size: 0; }
+  .cc-example figure { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
+  .cc-example figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cc-example pre {
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-x: auto;
+    min-inline-size: 0;
+  }
+
+  .cc-table-wrap {
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+    overflow-x: auto;
+    min-inline-size: 0;
+  }
+  .cc-table { inline-size: 100%; border-collapse: collapse; font-size: 0.9375rem; line-height: 1.5; }
+  .cc-table caption {
+    padding: 12px 16px 0;
+    text-align: start;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cc-table th, .cc-table td { padding: 12px 16px; border-block-end: 1px solid var(--line, #e6e6e6); text-align: start; vertical-align: top; }
+  .cc-table thead th {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+    border-block-end: 3px solid var(--deep-blue, #051c2c);
+  }
+  .cc-table tbody th { font-weight: 700; color: var(--deep-blue, #051c2c); inline-size: 10rem; }
+  .cc-table tbody tr:last-child th, .cc-table tbody tr:last-child td { border-block-end: 0; }
+  .cc-table td { min-inline-size: 0; overflow-wrap: anywhere; }
+  .cc-table code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.875rem; }
+
+  .cc-rows { display: grid; margin: 0; }
+  .cc-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .cc-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .cc-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cc-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .cc-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .cc-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .cc-technical summary::-webkit-details-marker { display: none; }
+  .cc-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .cc-technical[open] :global(svg) { transform: rotate(90deg); }
+  .cc-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .cc-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .cc-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cc-section * { transition: none; }
+  }
+</style>
