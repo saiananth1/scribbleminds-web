@@ -1,0 +1,326 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'calculate-cpc', label: 'Calculate CPC' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-cpc-is-counted', label: 'How CPC is counted' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Outputs verified against the processor code with the node probe in
+// .scratch/cpc-calculator-probe/probe.mjs (same arithmetic as
+// src/tools/suite/calc-suite.ts, shared ctr/cpm/cpc branch). Amounts carry
+// no currency symbol or code in the outputs: the processor formats CPC and
+// CPM as bare two-decimal numbers, the meta line shows CTR to two decimals
+// and the CTR row to three.
+const examples = [
+  {
+    title: 'Defaults left unchanged: 500 total spend, 250 total clicks, 50,000 impressions',
+    calculation:
+      '500 ÷ 250 = 2. The companion rows use the impressions: 250 ÷ 50,000 × 100 = 0.500% for CTR, and 500 ÷ 50,000 × 1,000 = 10.00 for CPM.',
+    result: 'CPC: 2.00',
+    meta: 'CTR (Click-Through Rate) 0.500% · CPM (Cost per 1,000 Impr.) 10.00 · CPC (Cost per Click) 2.00',
+  },
+  {
+    title: '2,450 total spend, 980 total clicks, 70,000 impressions',
+    calculation:
+      '2,450 ÷ 980 = 2.50 exactly. Here CTR is 980 ÷ 70,000 × 100 = 1.400%, and CPM is 2,450 ÷ 70,000 × 1,000 = 35.00.',
+    result: 'CPC: 2.50',
+    meta: 'CTR (Click-Through Rate) 1.400% · CPM (Cost per 1,000 Impr.) 35.00 · CPC (Cost per Click) 2.50',
+  },
+  {
+    title: 'A spend that does not divide evenly: 100 total spend, 3 total clicks, 1,000 impressions',
+    calculation:
+      '100 ÷ 3 = 33.333…, shown to two decimals as 33.33 in both the line above the table and the CPC row. CTR is 3 ÷ 1,000 × 100 = 0.300%, and CPM is 100 ÷ 1,000 × 1,000 = 100.00.',
+    result: 'CPC: 33.33',
+    meta: 'CTR (Click-Through Rate) 0.300% · CPM (Cost per 1,000 Impr.) 100.00 · CPC (Cost per Click) 33.33',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="cpc-section" aria-labelledby="calculate-cpc">
+    <h2 id="calculate-cpc" tabindex="-1">Enter total spend, total clicks and impressions, then read the CPC row</h2>
+    <ol class="cpc-steps">
+      <li>
+        <span>
+          <strong>Set Total spend.</strong> It starts at 500. Enter the total spend behind the
+          clicks counted below, in a single money unit — there is no currency field, and the
+          outputs are bare numbers without a symbol or code.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Total clicks and Impressions.</strong> They start at 250 and 50000. On the
+          landing stage only Total spend shows — select <strong>Calculate CPC</strong> once to
+          open the workspace, where the clicks and impressions fields appear, then set them.
+          Impressions do not enter the CPC division itself; they set the CTR and CPM rows.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Calculate CPC, then read the line and the three rows.</strong> The line
+          above the table reads <strong>CTR …% · CPM … · CPC …</strong>. The rows are
+          <strong>CTR (Click-Through Rate)</strong>, <strong>CPM (Cost per 1,000 Impr.)</strong>
+          and <strong>CPC (Cost per Click)</strong>.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="cpc-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <ul class="cpc-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p>{example.calculation}</p>
+          <p><strong>{example.result}</strong>.</p>
+          <p class="cpc-meta">{example.meta}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      Changing impressions alone moves CTR and CPM while CPC stays put: the defaults with
+      10,000 impressions instead of 50,000 still give a CPC of 2.00, but CTR becomes 2.500%
+      and CPM becomes 50.00. And a very small quotient can display as zero even when clicks
+      exist: 1 ÷ 1,000 = 0.001, shown as a CPC of 0.00 at two decimal places.
+    </p>
+  </section>
+
+  <section class="cpc-section" aria-labelledby="how-cpc-is-counted">
+    <h2 id="how-cpc-is-counted" tabindex="-1">How CPC is counted</h2>
+    <p>
+      Divide the total spend by the total clicks for the same totals you entered:
+      <code>Total spend ÷ Total clicks</code>. In words, the quotient spreads the whole spend
+      evenly over the counted clicks, so it is an average over those clicks — a click that was
+      included in the totals need not itself have cost exactly that amount. The two companion
+      rows divide by impressions instead: <code>CTR = Total clicks ÷ Impressions × 100</code>,
+      shown as a percentage, and
+      <code>CPM = Total spend ÷ Impressions × 1,000</code>. Only the totals behind the three
+      fields enter the arithmetic: there are no date, campaign, keyword or platform fields to
+      split the spend or the clicks, so a quotient formed from mixed scopes is still one
+      average over everything you entered.
+    </p>
+  </section>
+
+  <section class="cpc-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and zero clicks</h2>
+    <dl class="cpc-rows">
+      <div>
+        <dt>No refusal message — zero clicks shows 0.00</dt>
+        <dd>
+          There is no error text for empty, zero or negative entries. When Total clicks is 0,
+          the calculation returns a CPC of 0 instead of dividing, so the line and the CPC row
+          show 0.00 even though spend was entered: the defaults with 0 clicks give CTR 0.000%,
+          CPM 10.00 and CPC 0.00. Read that 0.00 as the result of having no click count to
+          divide by, not as clicks that cost nothing, and re-enter a positive click count for a
+          usable per-click figure. A genuinely zero spend with clicks above zero also shows
+          CPC 0.00, by division rather than by the zero-clicks branch.
+        </dd>
+      </div>
+      <div>
+        <dt>Outputs</dt>
+        <dd>
+          CTR (Click-Through Rate), CPM (Cost per 1,000 Impr.) and CPC (Cost per Click) only.
+          There is no clicks-a-budget-buys figure, no spend needed for a click target, no
+          per-campaign or per-keyword breakdown, and no conversion, cost-per-acquisition or
+          return figure to set or read.
+        </dd>
+      </div>
+    </dl>
+    <details class="cpc-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="cpc-rows">
+          <div>
+            <dt>Rounding and display</dt>
+            <dd>
+              CPC and CPM show two decimal places with a thousands separator once a value
+              reaches four figures, and no currency prefix. The line above the table shows CTR
+              to two decimals and the CTR row to three. The quotients are worked out before
+              that display rounding: 100 ÷ 7 = 14.2857… shows as a CPC of 14.29, and
+              1 ÷ 1,000 = 0.001 shows as 0.00.
+            </dd>
+          </div>
+          <div>
+            <dt>Defaults</dt>
+            <dd>
+              The three fields start at 500 total spend, 250 total clicks and 50000 impressions,
+              so selecting Calculate CPC without changing anything gives the line
+              “CTR 0.50% · CPM 10.00 · CPC 2.00” and rows of 0.500%, 10.00 and 2.00.
+            </dd>
+          </div>
+          <div>
+            <dt>Empty and negative entries</dt>
+            <dd>
+              An empty field is read as 0 rather than replaced by its starting value. Total
+              spend and Total clicks are then floored at 0, while Impressions is floored at 1.
+              So an empty or negative Total clicks lands on the same CPC 0.00 as zero clicks,
+              a negative Total spend is counted as 0, and an empty, zero or negative Impressions
+              with the default spend and clicks gives CTR 25000.000% and CPM 500,000.00 while
+              CPC stays at 2.00. None of these is an error message; rows built on such entries
+              are simply not usable figures.
+            </dd>
+          </div>
+          <div>
+            <dt>Impressions set CTR and CPM, not CPC</dt>
+            <dd>
+              The CPC quotient never uses Impressions. With 500 spend and 250 clicks, moving
+              Impressions from 50,000 to 10,000 changes the CTR row from 0.500% to 2.500% and
+              the CPM row from 10.00 to 50.00, while the CPC row stays at 2.00. If a CPC figure
+              changes in your own arithmetic, the spend or the clicks changed — impressions
+              alone cannot move it here.
+            </dd>
+          </div>
+          <div>
+            <dt>One pair of totals, no splits</dt>
+            <dd>
+              A single Total spend and a single Total clicks are assumed to belong together.
+              There are no date ranges, campaign or keyword splits, fee or tax inputs, currency
+              conversion, or whole-number rounding of clicks and impressions in the processor —
+              the entered numbers are divided as parsed. Totals that mix periods, campaigns or
+              click definitions produce one blended average over the mix.
+            </dd>
+          </div>
+          <div>
+            <dt>An average quotient, nothing more</dt>
+            <dd>
+              Dividing the totals gives one average amount per counted click for those totals.
+              It is not a price for any single click, and this calculator has no bid field and
+              produces no bid, budget or performance recommendation — its outputs are the three
+              quotients formed from the entries. Compare two CPC figures only when the spend
+              and click totals behind them cover comparable scopes.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .cpc-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .cpc-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .cpc-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .cpc-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .cpc-section p { margin: 0; max-inline-size: 74ch; }
+  .cpc-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .cpc-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: cpc-step;
+  }
+  .cpc-steps li {
+    counter-increment: cpc-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .cpc-steps li::before {
+    content: counter(cpc-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .cpc-steps span { min-inline-size: 0; }
+
+  .cpc-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .cpc-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .cpc-examples h3 { margin: 0; }
+  .cpc-examples p { overflow-wrap: anywhere; }
+  .cpc-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .cpc-rows { display: grid; margin: 0; }
+  .cpc-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .cpc-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .cpc-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cpc-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .cpc-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .cpc-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .cpc-technical summary::-webkit-details-marker { display: none; }
+  .cpc-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .cpc-technical[open] :global(svg) { transform: rotate(90deg); }
+  .cpc-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .cpc-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .cpc-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cpc-section * { transition: none; }
+  }
+</style>

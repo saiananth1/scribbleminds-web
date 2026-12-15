@@ -1,0 +1,398 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'set-the-duration', label: 'Set the duration' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-the-countdown-is-formatted', label: 'How the countdown is formatted' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Displays verified against this slug's own branch in TimerStudio.astro
+// (plain-timer start branch, tickCountdown with performance.now(), fmtDur)
+// by .scratch/timer-probe/probe.mjs, which reproduced the duration sum,
+// the ceil formatting and the pause/re-start arithmetic with injected
+// "now" values. The Playwright replay spec checks the same first-frame
+// displays in the real page.
+const examples = [
+  {
+    entered: '0 minutes, 30 seconds',
+    display: '00:30',
+    note: 'Under an hour the display is minutes:seconds, both two digits.',
+  },
+  {
+    entered: '5 minutes, 0 seconds — the untouched workspace default',
+    display: '05:00',
+    note: 'Minutes starts at 5 and Seconds at 0, so leaving the fields alone and selecting Start Timer runs five minutes.',
+  },
+  {
+    entered: '59 minutes, 59 seconds',
+    display: '59:59',
+    note: 'Just under an hour it is still MM:SS. The hours figure only appears at a full hour.',
+  },
+  {
+    entered: '60 minutes, 0 seconds',
+    display: '1:00:00',
+    note: 'At one hour the display gains an hours figure, and that figure is not padded: 1, not 01.',
+  },
+  {
+    entered: '123 minutes, 0 seconds',
+    display: '2:03:00',
+    note: 'Minutes beyond 59 become hours. With hours shown, the minutes and seconds parts stay two digits.',
+  },
+  {
+    entered: '999 minutes, 59 seconds',
+    display: '16:39:59',
+    note: 'The largest combination the field attributes mark: Minutes carries max 999 and Seconds max 59.',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="tm-section" aria-labelledby="set-the-duration">
+    <h2 id="set-the-duration" tabindex="-1">Set a duration in minutes and seconds</h2>
+    <ol class="tm-steps">
+      <li>
+        <span>
+          <strong>Set Minutes and Seconds.</strong> These are the only duration
+          inputs: there is no hours field, no preset button, no date or target
+          time and no sound choice. The opening panel shows fields with the
+          same labels (placeholders 5 and 0); a value typed there carries
+          into the workspace Minutes and Seconds fields when the workspace
+          opens. The workspace fields themselves start at Minutes 5 and
+          Seconds 0.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Start Timer.</strong> The status line reads
+          “Timer running.” and the large clock shows the full entered
+          duration on its first frame, then counts down. The output is that
+          live clock text on the page — no file, image or embed code is
+          produced by this tool.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Pause freezes the numbers; Reset clears the clock.</strong>
+          Pause stops the countdown where it stands, leaves the last drawn
+          numbers on screen and reads “Paused.” Reset stops it, returns the
+          clock to “00:00.0”, reads “Reset.” and leaves the Minutes and
+          Seconds values in place. One behaviour decides the next step:
+          selecting Start Timer after Pause <strong>does not resume</strong>
+          from the frozen numbers — it re-reads the fields and starts the
+          full entered duration again (details below).
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="tm-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>
+      Each example sets Minutes and Seconds as stated, then selects Start
+      Timer. The display shown is the first value the clock draws for that
+      entered duration.
+    </p>
+    <ul class="tm-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>Entered: {example.entered}</h3>
+          <p><strong>{example.display}</strong>.</p>
+          <p class="tm-meta">{example.note}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      Read the left-hand figure, when one appears, as total hours taken from
+      the Minutes field — not as an hour of the day. There is no hours input
+      to set it directly.
+    </p>
+  </section>
+
+  <section class="tm-section" aria-labelledby="how-the-countdown-is-formatted">
+    <h2 id="how-the-countdown-is-formatted" tabindex="-1">How the remaining time is counted and formatted</h2>
+    <dl class="tm-rows">
+      <div>
+        <dt>Minutes × 60 + seconds, in milliseconds</dt>
+        <dd>
+          The start step reads each field with <code>Number(...)</code>,
+          floors it at zero with <code>Math.max(0, ...)</code>, and adds the
+          fields as <code>(mins * 60 + secs) * 1000</code> milliseconds.
+          Seconds are not carried into Minutes by a separate step; the sum
+          is the duration.
+        </dd>
+      </div>
+      <div>
+        <dt>An end instant on performance.now(), checked every frame</dt>
+        <dd>
+          At Start Timer the code sets its end instant to
+          <code>performance.now() + remainingMs</code> and, on each animation
+          frame, recomputes the remaining milliseconds as that end instant
+          minus the current <code>performance.now()</code>. This timer branch
+          never reads a calendar date or time of day — unlike a target-time
+          countdown, only elapsed time from the Start press counts. A
+          delayed frame therefore does not lose a second from the count: the
+          next frame subtracts the then-current time from the same end
+          instant. Keep this tab open while it runs (the tool's own note for
+          the alarm).
+        </dd>
+      </div>
+      <div>
+        <dt>Rounded up to the next whole second</dt>
+        <dd>
+          Remaining milliseconds are divided by 1,000 and rounded up with
+          <code>Math.ceil</code>. With 90.4 seconds left the clock reads
+          <code>01:31</code>, and with 0.4 seconds left it still reads
+          <code>00:01</code>: a running timer never shows <code>00:00</code>
+          early. That zero is drawn only by the finish step below.
+        </dd>
+      </div>
+      <div>
+        <dt>MM:SS under an hour, H:MM:SS from an hour</dt>
+        <dd>
+          Whole seconds are split into hours (total seconds ÷ 3,600, rounded
+          down), then minutes and seconds from the remainder. Below one hour
+          the display is <code>MM:SS</code> with both parts padded to two
+          digits; from one hour it is <code>H:MM:SS</code>, with the hours
+          figure unpadded and minutes and seconds padded.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="tm-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and reaching zero</h2>
+    <dl class="tm-rows">
+      <div>
+        <dt>Nothing entered</dt>
+        <dd>
+          Selecting Start Timer when the entered duration totals zero —
+          Minutes and Seconds both 0, or both left empty, since an empty
+          field counts as 0 — stops with “Set a duration first.” The clock
+          keeps whatever text it already had. (Untouched, the workspace
+          defaults to 5 minutes, so that refusal needs the fields cleared
+          or zeroed.)
+        </dd>
+      </div>
+      <div>
+        <dt>Reaching zero while running</dt>
+        <dd>
+          When a frame finds nothing left, the countdown stops: the clock
+          reads <code>00:00</code> and the status reads “Time is up!”
+          instead of going negative or counting up.
+        </dd>
+      </div>
+      <div>
+        <dt>Field marks versus the start code</dt>
+        <dd>
+          The fields are marked <code>min="0"</code>, Minutes
+          <code>max="999"</code> and Seconds <code>max="59"</code>. The
+          start code itself applies no upper clamp and no validity check —
+          only the zero floor above — and the formatter sets no cap either:
+          it has no days figure, so a span of 1,500 minutes formats as
+          <code>25:00:00</code> total hours in the probe arithmetic.
+        </dd>
+      </div>
+      <div>
+        <dt>Three different zero-like texts</dt>
+        <dd>
+          Before the first start, and after Reset, the clock reads
+          “00:00.0” (with tenths). While running it reads MM:SS or
+          H:MM:SS with no tenths. At the finish it reads “00:00” with no
+          tenths. Do not read the resting “00:00.0” as a timer already at
+          zero.
+        </dd>
+      </div>
+    </dl>
+    <details class="tm-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="tm-rows">
+          <div>
+            <dt>Pause does not bank the remaining time</dt>
+            <dd>
+              Pause cancels the animation-frame loop and leaves the last
+              drawn numbers under “Paused.” The next Start Timer press then
+              re-enters the not-running branch, re-reads Minutes and
+              Seconds and restarts from the full entered duration. For a
+              1-minute timer paused while the clock reads 00:50, pressing
+              Start Timer again with the fields unchanged shows 01:00, not
+              00:50. To carry on from the frozen reading instead, set the
+              fields to that reading first (for example Minutes 0, Seconds
+              50) and then select Start Timer.
+            </dd>
+          </div>
+          <div>
+            <dt>Editing fields while a run is in progress</dt>
+            <dd>
+              Changing Minutes or Seconds during a run has no effect on that
+              run: the end instant captured at Start Timer is what every
+              frame counts down to. Pressing Start Timer again while the
+              timer is already running likewise does not re-read the fields;
+              it rebuilds the end instant as <code>performance.now()</code>
+              plus the remaining milliseconds last written by a tick frame.
+              Reset, or Pause followed by Start Timer, is what applies newly
+              entered values.
+            </dd>
+          </div>
+          <div>
+            <dt>Reset button and the fields</dt>
+            <dd>
+              The standalone Reset button stops the loop, sets the clock to
+              “00:00.0”, the status to “Reset.” and the internal remaining
+              time to zero. It does not clear Minutes or Seconds. The
+              page-level reset instead restores the field defaults (Minutes
+              5, Seconds 0).
+            </dd>
+          </div>
+          <div>
+            <dt>Field arithmetic at the edges</dt>
+            <dd>
+              Because the start step only floors each field at zero and then
+              adds, the probe arithmetic gives: an empty Minutes field with
+              Seconds 30 totals 00:30; 0 minutes and 90 seconds sums to
+              01:30 with no separate carry step; and a negative entry in one
+              field contributes 0 from that field, leaving the other field's
+              value as the whole duration.
+            </dd>
+          </div>
+          <div>
+            <dt>Finish sound is best-effort</dt>
+            <dd>
+              At zero the code attempts two 880 Hz beeps, 0.4 seconds long
+              and 450 ms apart, without changing the display if audio is
+              unavailable: an audio failure is caught and ignored. Keep the
+              sound on for the alarm.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .tm-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .tm-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .tm-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .tm-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .tm-section p { margin: 0; max-inline-size: 74ch; }
+  .tm-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .tm-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: tm-step;
+  }
+  .tm-steps li {
+    counter-increment: tm-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .tm-steps li::before {
+    content: counter(tm-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .tm-steps span { min-inline-size: 0; }
+
+  .tm-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .tm-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .tm-examples h3 { margin: 0; }
+  .tm-examples p { overflow-wrap: anywhere; }
+  .tm-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .tm-rows { display: grid; margin: 0; }
+  .tm-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .tm-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .tm-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .tm-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .tm-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .tm-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .tm-technical summary::-webkit-details-marker { display: none; }
+  .tm-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .tm-technical[open] :global(svg) { transform: rotate(90deg); }
+  .tm-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .tm-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .tm-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tm-section * { transition: none; }
+  }
+</style>
