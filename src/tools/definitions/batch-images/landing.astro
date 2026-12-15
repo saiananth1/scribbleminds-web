@@ -1,0 +1,429 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const sections = [
+  { id: 'mode-steps', label: 'Choose a mode' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'mode-choice', label: 'Mode, format and quality' },
+  { id: 'limits-downloads', label: 'Limits and downloads' },
+  { id: 'if-it-fails', label: 'If a run stops' },
+] as const;
+const bulkResizeHref = localizedPath('/image-tools/bulk-resize-images/', locale);
+const batchConvertHref = localizedPath('/image-tools/batch-convert/', locale);
+const batchCompressHref = localizedPath('/image-tools/batch-compress/', locale);
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="bi-section" aria-labelledby="mode-steps">
+    <h2 id="mode-steps" tabindex="-1">Pick a mode first — only resize changes dimensions</h2>
+    <ol class="bi-steps">
+      <li>
+        <h3>Choose file(s)</h3>
+        <p>
+          Under <strong>Choose file(s)</strong>, select <strong>Choose files</strong> or drop images into the
+          area above. Mixed formats can share one run. Keep a run to the first 20 files — see
+          <a href="#limits-downloads">Limits and downloads</a> for what happens past that.
+        </p>
+      </li>
+      <li>
+        <h3>Set Mode, Format and Quality</h3>
+        <p>
+          <strong>Mode</strong> starts at <code>convert</code> (options: <code>convert</code>, <code>resize</code>,
+          <code>compress</code>), <strong>Format</strong> starts at <code>webp</code> (options: <code>webp</code>,
+          <code>png</code>, <code>jpg</code>) and <strong>Quality</strong> starts at <strong>82</strong>. One set of
+          settings covers every file. <strong>Width</strong> starts at 1600, but it is read only in
+          <code>resize</code> mode — in <code>convert</code> and <code>compress</code> it changes nothing.
+        </p>
+      </li>
+      <li>
+        <h3>Select Batch Images</h3>
+        <p>
+          Select <strong>Batch Images</strong>. Whatever the mode, the result line reads “Converted N image(s) to
+          WEBP.” (or PNG / JPG, for the chosen Format), with “Delivered as ZIP.” added for two or more files.
+        </p>
+      </li>
+      <li>
+        <h3>Download one file, or one ZIP</h3>
+        <p>
+          A single chosen file downloads on its own. Two or more files come back only as
+          <code>converted-images.zip</code>, one entry per input file — there is no per-file download in a
+          multi-file run.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="bi-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: resize every file to exactly 200 px wide</h2>
+    <p class="bi-lede">
+      Mode <code>resize</code>, Width <strong>200</strong>, Format <code>png</code>. Resize mode sets the width to
+      the Width value exactly — it is not a maximum — and height follows each file’s own proportions, rounded to
+      the nearest pixel. So the wide file shrinks, while the two files already narrower than 200 px are
+      <strong>enlarged</strong> to reach it:
+    </p>
+    <div class="bi-table-wrap" role="region" aria-label="Worked example resize results" tabindex="0">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Input</th>
+            <th scope="col">Resize output: PNG at Width 200</th>
+            <th scope="col">What happened</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row"><code>wide-scene.png</code> — 480 × 240 px, 108,609 B</th>
+            <td><code>wide-scene.png</code> — 200 × 100 px, 56,926 B in the probe (−47.6%)</td>
+            <td>Downscaled; height scaled by the same 200/480 factor</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>tall-icon.png</code> — 160 × 320 px, 1,834 B, transparent corners</th>
+            <td><code>tall-icon.png</code> — 200 × 400 px, 3,062 B in the probe (+67.0%)</td>
+            <td><strong>Upscaled</strong> to 200 px wide; transparency kept</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>tiny-dot.png</code> — 80 × 80 px, 348 B</th>
+            <td><code>tiny-dot.png</code> — 200 × 200 px, 2,020 B in the probe (+480.5%)</td>
+            <td><strong>Upscaled</strong>; larger file, no new detail added</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="bi-note">
+      Probe byte counts come from a Node run with the sharp encoder at the same output dimensions and format.
+      The tool itself encodes with the canvas encoder, so exact byte counts differ — the output dimensions, the
+      exact-width rule and the up/down direction are the invariants to check in the downloaded files.
+    </p>
+    <p>
+      The same three files at the defaults (Mode <code>convert</code>, Format <code>webp</code>, Quality 82) keep
+      their dimensions — 480 × 240, 160 × 320 and 80 × 80 px, despite Width showing 1600 — and came out at
+      2,376 B, 530 B and 248 B in the probe. Mode <code>compress</code> with those same settings produces the
+      same dimensions again (see below).
+    </p>
+  </section>
+
+  <section class="bi-section" aria-labelledby="mode-choice">
+    <h2 id="mode-choice" tabindex="-1">Mode, format and quality, from the processor’s own branches</h2>
+    <dl class="bi-rows">
+      <div>
+        <dt><code>convert</code> — default, dimensions unchanged</dt>
+        <dd>
+          Every decoded file is re-encoded in the single chosen Format at its original width and height. The
+          Format field still applies when the input already is that format: the file is decoded and written
+          again, not copied through.
+        </dd>
+      </div>
+      <div>
+        <dt><code>compress</code> — same encoding path as <code>convert</code></dt>
+        <dd>
+          In this processor the mode value is tested only for <code>resize</code>. Choosing <code>compress</code>
+          therefore runs the identical encode as <code>convert</code>: same Format, same Quality, original
+          dimensions, and no target-size field or extra pass. Pick it expecting a re-encode at the chosen
+          Quality — for a dedicated compress-only batch with different defaults, see
+          <a href={batchCompressHref}>Batch Compress</a>; for format-only runs, <a href={batchConvertHref}>Batch Convert</a>.
+        </dd>
+      </div>
+      <div>
+        <dt><code>resize</code> — exact Width, proportional height, upscaling included</dt>
+        <dd>
+          Output width is the Width value (rounded to a whole pixel first), and output height is
+          <code>round(Width × original height ÷ original width)</code> — for example a 301 × 201 px file at
+          Width 200 becomes 200 × 134 px. Aspect ratio is preserved up to that rounding; there is no height
+          field and no cropping to a box. Because the width is set exactly, a file narrower than Width is
+          enlarged, softness included. If leaving smaller files alone matters, use
+          <a href={bulkResizeHref}>Bulk Resize Images</a> instead, which fits each file inside a maximum box.
+          A Width of 0 (or negative) in resize mode skips the resize branch entirely and keeps the original
+          dimensions.
+        </dd>
+      </div>
+      <div>
+        <dt>Format — one choice for the whole batch</dt>
+        <dd>
+          <code>webp</code> (default), <code>png</code> or <code>jpg</code>. WebP and JPG are written lossily at
+          the Quality setting; WebP keeps a transparency channel, JPG does not — transparent pixels are flattened
+          onto an encoder-chosen background, so a cut-out does not stay a cut-out in JPG. PNG is a lossless
+          re-encode and keeps transparency.
+        </dd>
+      </div>
+      <div>
+        <dt>Quality — 82 by default, rounded and clamped to 1–100</dt>
+        <dd>
+          The value you type is rounded and clamped to 1–100 before encoding, and it governs JPG and WebP only.
+          At Format <code>png</code> there is no lossy step for Quality to govern, so changing it does not shrink
+          a PNG. Re-encoding an already-compressed JPG or WebP adds another lossy generation, so work from the
+          best source copy you have.
+        </dd>
+      </div>
+      <div>
+        <dt>One still per file</dt>
+        <dd>
+          Each input contributes a single still image: an animated GIF or WebP gives its first frame, and the
+          output is one PNG, JPG or WebP file. Encoding writes pixels, so camera and location metadata stored in
+          a source file is not copied into the outputs.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="bi-section" aria-labelledby="limits-downloads">
+    <h2 id="limits-downloads" tabindex="-1">Limits, naming and the ZIP</h2>
+    <details class="bi-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="bi-rows">
+          <div>
+            <dt>Files per run</dt>
+            <dd>
+              Decoding loads at most the first 20 chosen files, but the processing loop expects a decoded image
+              for every chosen file. Choosing a 21st file therefore fails the run with no download instead of
+              trimming the list. Split larger sets into runs of 20 or fewer.
+            </dd>
+          </div>
+          <div>
+            <dt>40-megapixel cap is on the output canvas</dt>
+            <dd>
+              The cap measures output width × output height against 40,000,000 pixels. In <code>convert</code> and
+              <code>compress</code> the output has the input’s dimensions, so a 7,000 × 6,000 px input (42
+              megapixels) is refused — yet the same input in <code>resize</code> mode at Width 1600 would be
+              drawn at 1600 × 1371 px (about 2.19 megapixels) and passes the cap. The reverse also holds: a
+              small input resized to a very large Width can cross the cap on its enlarged output. There is no
+              separate per-side pixel cap and no per-file byte cap in this processor beyond that output total.
+            </dd>
+          </div>
+          <div>
+            <dt>Picker</dt>
+            <dd>
+              The file field lists <code>.png</code>, <code>.jpg</code>, <code>.jpeg</code>, <code>.webp</code>,
+              <code>.gif</code>, <code>.avif</code>, <code>.bmp</code>, <code>.svg</code>, <code>.tiff</code>,
+              <code>.heic</code>, <code>.ico</code> and <code>.tga</code>, and allows multiple files. Whether a
+              file can be used is decided when the browser decodes its contents, not by its name — a listed
+              format this browser cannot decode (HEIC in Chrome, Edge and Firefox is the common case) fails the
+              run.
+            </dd>
+          </div>
+          <div>
+            <dt>Output names</dt>
+            <dd>
+              Each output is the source filename minus its final extension, plus a dot and the chosen extension
+              — <code>jpg</code> is written as <code>jpg</code>, never <code>jpeg</code>:
+              <code>archive.tar.png</code> at Format <code>webp</code> becomes <code>archive.tar.webp</code>. A
+              filename left empty by that step falls back to the stem <code>image</code>.
+            </dd>
+          </div>
+          <div>
+            <dt>Duplicate stems</dt>
+            <dd>
+              Names are not renumbered. Two inputs whose stems collide once the extension changes — say
+              <code>photo.png</code> and <code>photo.jpg</code> both becoming <code>photo.webp</code> — put two
+              entries with the same name into the ZIP. Rename one source file first so the stems differ.
+            </dd>
+          </div>
+          <div>
+            <dt>The ZIP itself</dt>
+            <dd>
+              With two or more files the only download is <code>converted-images.zip</code>. Entries are stored
+              uncompressed, so the archive is roughly the sum of the encoded files plus small per-entry headers:
+              it bundles the batch, and does not shrink already-encoded JPG, WebP or PNG entries further.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+
+  <section class="bi-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">One bad file stops the whole run</h2>
+    <p class="bi-lede">
+      All chosen files are decoded before any encoding starts, and there is no skip-and-continue: a failure
+      discards the run and produces no partial ZIP. Remove or replace the offending file, then run the rest
+      again.
+    </p>
+    <details class="bi-technical">
+      <summary>Failure messages <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="bi-rows bi-rows-failures">
+          <div>
+            <dt>A file the browser cannot decode</dt>
+            <dd>
+              The browser’s own decode error is shown (wording varies by browser) and nothing is downloaded.
+              Usual causes: a damaged file, a file renamed to an image extension whose contents are something
+              else, or a listed format this browser cannot decode. Re-export the file, check its contents rather
+              than its name, then rerun without it, or with a converted copy in its place.
+            </dd>
+          </div>
+          <div>
+            <dt>“Image exceeds the 40-megapixel browser canvas limit.”</dt>
+            <dd>
+              The output canvas for one file is over 40,000,000 pixels — in resize mode, after the Width scaling
+              is applied. Leave that file out, choose a smaller Width for a resize run, or shrink a copy first
+              and include that instead.
+            </dd>
+          </div>
+          <div>
+            <dt>21 or more files in one run</dt>
+            <dd>Only the first 20 files are decoded, so the run stops with an error and no download. Split the set into runs of 20 or fewer files.</dd>
+          </div>
+          <div>
+            <dt>“Choose at least one image first.”</dt>
+            <dd>No files are selected. Choose files, set Mode, Format and Quality, then select Batch Images again.</dd>
+          </div>
+          <div>
+            <dt>“Could not encode image.”</dt>
+            <dd>
+              The canvas encoder returned nothing for one file. This is not a Quality setting problem, so check
+              that the file opens elsewhere, then retry the batch or pick a different Format for the run.
+            </dd>
+          </div>
+          <div>
+            <dt>“Canvas 2D context is unavailable.”</dt>
+            <dd>The current tab cannot create a drawing canvas. Reload the page and run the batch again.</dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .bi-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .bi-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .bi-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .bi-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .bi-section p { margin: 0; max-inline-size: 76ch; }
+  .bi-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .bi-section a:hover, .bi-section a:focus-visible { text-decoration-thickness: 2px; }
+  .bi-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .bi-lede { max-inline-size: 72ch; margin: 0; }
+  .bi-note { max-inline-size: 72ch; margin: 0; font-size: 0.9375rem; color: var(--muted, #555); }
+
+  /* --- steps --- */
+  .bi-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: bi-step;
+  }
+  .bi-steps li {
+    counter-increment: bi-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .bi-steps li::before {
+    content: counter(bi-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .bi-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .bi-rows { display: grid; margin: 0; }
+  .bi-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .bi-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .bi-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .bi-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .bi-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  /* --- technical details --- */
+  .bi-technical {
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+  }
+  .bi-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    list-style: none;
+    cursor: pointer;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .bi-technical summary::-webkit-details-marker { display: none; }
+  .bi-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .bi-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .bi-technical[open] :global(svg) { transform: rotate(90deg); }
+  .bi-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+  .bi-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
+
+  /* --- worked example table --- */
+  .bi-table-wrap { overflow-x: auto; min-inline-size: 0; border-radius: 0; max-inline-size: 100%; }
+  .bi-section table { inline-size: 100%; min-inline-size: 34rem; border-collapse: collapse; }
+  .bi-section :is(td, th) {
+    text-align: start;
+    vertical-align: top;
+    padding: 16px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    line-height: 1.55;
+    font-weight: 400;
+  }
+  .bi-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
+  .bi-section thead { background: var(--hover-gray, #f1f3fd); }
+  .bi-section tbody th { inline-size: 34%; }
+
+  @media (min-width: 640px) {
+    .bi-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .bi-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (min-width: 768px) {
+    .bi-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bi-section * { transition: none; }
+  }
+</style>

@@ -1,0 +1,342 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'rename-steps', label: 'Rename a batch' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'how-names-are-formed', label: 'How names are formed' },
+  { id: 'limits-and-edge-cases', label: 'Limits and edge cases' },
+] as const;
+
+// Exact before/after names, replicated from the processor in
+// src/tools/suite/files-extras.ts (batch-rename branch) and verified with
+// .scratch/batch-rename-probe/probe.mjs. Numbering mode replaces the stem:
+// holiday + start 7 + pad 3 gives holiday-007, holiday-008, holiday-009.
+const numberingRows = [
+  { original: 'IMG_4821.JPG', renamed: 'holiday-007.JPG' },
+  { original: 'IMG_4822.JPG', renamed: 'holiday-008.JPG' },
+  { original: 'receipt-scan.pdf', renamed: 'holiday-009.pdf' },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="br-section" aria-labelledby="rename-steps">
+    <h2 id="rename-steps" tabindex="-1">Choose files, set one mode, download the ZIP</h2>
+    <ol class="br-steps">
+      <li>
+        <span>
+          <strong>Choose file(s).</strong> The picker accepts multiple files of any type. The order you add
+          them is the order numbering follows — there is no sort by name, date or size to set before a run,
+          so add photos or scans in the sequence you want them numbered.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Mode, Prefix / text, Start and Zero-pad numbers to.</strong> Mode offers only
+          <code>numbering</code> (the default), <code>prefix</code> and <code>suffix</code>. The defaults are
+          Prefix / text <code>file</code>, Start <code>1</code> and Zero-pad numbers to <code>3</code>. The
+          same Prefix / text field is reused in all three modes: it is the word before the number, the text
+          put in front of each stem, or the text put after each stem.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Batch Rename, then check Original against New name.</strong> The result rows list
+          every old and new name, and the download is always <code>renamed-files.zip</code> — one ZIP holding
+          the renamed copies, even for a single file. The result line reads, for example,
+          “Renamed 3 file(s) (numbering).”
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="br-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: numbering replaces the stem</h2>
+    <p>
+      Mode <code>numbering</code>, Prefix / text <code>holiday</code>, Start <code>7</code>, Zero-pad numbers
+      to <code>3</code>. In this mode the original stem is discarded entirely: the new stem is the text, a
+      hyphen, then the sequence number. Only the final extension is carried over, with its letter case kept.
+    </p>
+    <div class="br-table-wrap" role="region" aria-label="Worked example renames" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">Original</th><th scope="col">New name</th></tr>
+        </thead>
+        <tbody>
+          {numberingRows.map((row) => (
+            <tr>
+              <th scope="row"><code>{row.original}</code></th>
+              <td><code>{row.renamed}</code></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p>
+      The two photos keep <code>.JPG</code> rather than gaining a lowercase <code>.jpg</code>, and the PDF
+      keeps <code>.pdf</code> while losing the words “receipt-scan” altogether. If you need the old stem in
+      the result, numbering mode is the wrong choice — use <code>prefix</code> or <code>suffix</code> below.
+    </p>
+  </section>
+
+  <section class="br-section" aria-labelledby="how-names-are-formed">
+    <h2 id="how-names-are-formed" tabindex="-1">How the three modes build a name</h2>
+    <dl class="br-rows">
+      <div>
+        <dt>Numbering</dt>
+        <dd>
+          Each file becomes Prefix / text, a hyphen, then Start plus its position in the order added, padded
+          with leading zeros to Zero-pad numbers to: <code>holiday-007.JPG</code>. The original stem does not
+          appear anywhere in the new name.
+        </dd>
+      </div>
+      <div>
+        <dt>Prefix</dt>
+        <dd>
+          Each file becomes Prefix / text, a hyphen, then its original stem: <code>approved-beach.png</code>
+          from <code>beach.png</code>. Start and Zero-pad numbers to have no effect in this mode.
+        </dd>
+      </div>
+      <div>
+        <dt>Suffix</dt>
+        <dd>
+          Each file becomes its original stem, a hyphen, then Prefix / text:
+          <code>beach-final.png</code> when the text is <code>final</code>. Despite the field label, the
+          suffix text comes from the same Prefix / text box.
+        </dd>
+      </div>
+      <div>
+        <dt>One fixed hyphen, no pattern tokens</dt>
+        <dd>
+          The separator between the parts is always a hyphen — there is no separator field. There is also no
+          find-and-replace field, no <code>{'{'}n{'}'}</code>-style pattern box, no case change and no date
+          insertion: Mode, Prefix / text, Start and Zero-pad numbers to are the only rename settings this
+          tool defines.
+        </dd>
+      </div>
+      <div>
+        <dt>Extension means “after the last dot”</dt>
+        <dd>
+          A name is split at its last dot. Everything after it — case included — is reattached unchanged in
+          every mode: <code>archive.tar.gz</code> in prefix mode becomes <code>p-archive.tar.gz</code>, so
+          only <code>.gz</code> counts as the extension and <code>.tar</code> stays part of the stem. A file
+          with no dot has no extension and gets no trailing dot added.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="br-section" aria-labelledby="limits-and-edge-cases">
+    <h2 id="limits-and-edge-cases" tabindex="-1">Limits and edge cases to check</h2>
+    <dl class="br-rows">
+      <div>
+        <dt>Duplicate new names are not fixed</dt>
+        <dd>
+          In prefix or suffix mode nothing detects a clash. Two files both named <code>photo.jpg</code> with
+          Prefix / text <code>proj</code> both become <code>proj-photo.jpg</code>, and the ZIP holds two
+          entries with that same name. Check the New name column before downloading, and use numbering mode
+          when every name must differ.
+        </dd>
+      </div>
+      <div>
+        <dt>Numbers grow past the padding</dt>
+        <dd>
+          Zero-pad numbers to sets a minimum width, not a maximum. With Start <code>98</code> and pad
+          <code>2</code>, three files become <code>p-98.jpg</code>, <code>p-99.jpg</code> and
+          <code>p-100.jpg</code> — the third number is three digits because <code>100</code> does not fit in
+          two.
+        </dd>
+      </div>
+      <div>
+        <dt>Only file names are used, in one flat ZIP</dt>
+        <dd>
+          Each new name is built from the file name alone and placed directly in
+          <code>renamed-files.zip</code>; no folder path is added to an entry. File contents are copied into
+          the ZIP as they are — only the entry names change.
+        </dd>
+      </div>
+      <div>
+        <dt>“Choose at least one file first.”</dt>
+        <dd>
+          Selecting Batch Rename with no files chosen stops with that message and no download. Choose
+          file(s) first, then select Batch Rename again.
+        </dd>
+      </div>
+    </dl>
+    <details class="br-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="br-rows">
+          <div>
+            <dt>Formulas</dt>
+            <dd>
+              Numbering: <code>{'{prefix}-{start+i padded}{ext}'}</code>, where <code>i</code> is the
+              zero-based position in the order files were added. Prefix:
+              <code>{'{prefix}-{stem}{ext}'}</code>. Suffix: <code>{'{stem}-{prefix}{ext}'}</code>. The stem
+              is the name before its last dot, and the extension is that final dot plus everything after it.
+            </dd>
+          </div>
+          <div>
+            <dt>Start and pad are rounded and clamped</dt>
+            <dd>
+              Start is rounded to a whole number and never below 0, but entering <code>0</code> behaves as
+              <code>1</code>: three files at Start <code>0</code> and pad <code>3</code> come out
+              <code>file-001</code>, <code>file-002</code>, <code>file-003</code>. Zero-pad numbers to is
+              rounded and clamped between 1 and 6, except that <code>0</code> falls back to 3; a value of
+              <code>9</code> therefore pads to six digits, giving names such as <code>file-000001.jpg</code>.
+            </dd>
+          </div>
+          <div>
+            <dt>Blank Prefix / text</dt>
+            <dd>
+              The text is trimmed at both ends, and an empty or all-spaces value falls back to
+              <code>file</code> — so a blanked Prefix / text in prefix mode produces names such as
+              <code>file-beach.png</code>, and in suffix mode <code>beach-file.png</code>. Spaces inside the
+              text are kept as typed.
+            </dd>
+          </div>
+          <div>
+            <dt>Names starting with a dot</dt>
+            <dd>
+              The split at the last dot treats a leading dot as the extension separator: <code>.hidden</code>
+              in prefix mode with text <code>p</code> becomes <code>p-.hidden</code>, because the stem before
+              that dot is empty. A name ending in a dot keeps that trailing dot as its “extension”.
+            </dd>
+          </div>
+          <div>
+            <dt>The ZIP</dt>
+            <dd>
+              Every run — one file or many — downloads only <code>renamed-files.zip</code>; there are no
+              per-file downloads and no separate list of the renames to save. Entries are stored
+              uncompressed, so the ZIP is roughly the sum of the chosen files plus small per-entry headers.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .br-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .br-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .br-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .br-section p { margin: 0; max-inline-size: 74ch; }
+  .br-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .br-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: br-step;
+  }
+  .br-steps li {
+    counter-increment: br-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .br-steps li::before {
+    content: counter(br-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .br-steps span { min-inline-size: 0; }
+
+  .br-table-wrap { overflow-x: auto; min-inline-size: 0; border-radius: 0; }
+  .br-section table { inline-size: 100%; min-inline-size: 30rem; border-collapse: collapse; }
+  .br-section :is(td, th) {
+    text-align: start;
+    vertical-align: top;
+    padding: 16px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    line-height: 1.55;
+    font-weight: 400;
+  }
+  .br-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
+  .br-section thead { background: var(--hover-gray, #f1f3fd); }
+  .br-section tbody th { inline-size: 40%; }
+
+  .br-rows { display: grid; margin: 0; }
+  .br-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .br-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .br-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .br-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .br-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .br-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .br-technical summary::-webkit-details-marker { display: none; }
+  .br-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .br-technical[open] :global(svg) { transform: rotate(90deg); }
+  .br-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+  .br-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  @media (min-width: 640px) {
+    .br-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .br-section * { transition: none; }
+  }
+</style>

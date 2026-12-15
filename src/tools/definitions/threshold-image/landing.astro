@@ -1,0 +1,317 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+
+const sections = [
+  { id: 'threshold-steps', label: 'Set the cutoff' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'how-cutoff-works', label: 'How the cutoff works' },
+  { id: 'limits-and-edge-cases', label: 'Limits and edge cases' },
+] as const;
+
+const invertHref = localizedPath('/image-tools/invert-image/', locale);
+
+// Worked-example counts verified with .scratch/threshold-image-probe/probe.mjs,
+// which mirrors the processor in src/tools/suite/images-workbench-suite.ts:
+//   cutoff = clamp(round(threshold), 0, 255), default 128
+//   v = 0.299*R + 0.587*G + 0.114*B >= cutoff ? 255 : 0
+// The probe fixture is tests/fixtures/examples/threshold-image/gradient.png
+// (256 x 96 px, three 32-row bands). It is a test fixture only, not served
+// from this page.
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="ti-section" aria-labelledby="threshold-steps">
+    <h2 id="threshold-steps" tabindex="-1">Choose an image, set the cutoff, then Apply Threshold</h2>
+    <ol class="ti-steps">
+      <li>
+        <h3>Choose image</h3>
+        <p>Select <strong>Choose image</strong> or drag one image file into the area above. One file is thresholded per run, at its original width and height.</p>
+      </li>
+      <li>
+        <h3>Set Luminance cutoff (0–255)</h3>
+        <p>
+          The number field starts at <strong>128</strong> and accepts <strong>0 to 255</strong> in steps of 4. It is a
+          typed number, not a slider. Lower numbers make more of the picture white; higher numbers make more of it black.
+        </p>
+      </li>
+      <li>
+        <h3>Apply Threshold, then download</h3>
+        <p>
+          Select <strong>Apply Threshold</strong> and download{' '}
+          <code>name-threshold-image.png</code>. The result line reads “Processed 256 × 96 image.” for a 256 × 96 px
+          source. Open the PNG and inspect it before using it — a scan that looks clean at preview size can still have
+          speckled grey turning black in the download.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="ti-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: the same cutoff splits three gradients three different ways</h2>
+    <p class="ti-lede">
+      Take a 256 × 96 px picture made of three 32-row bands, each running from 0 at the left edge to 255 at the right
+      edge: a grey band (R = G = B = position), a red-only band (R = position) and a green-only band (G = position).
+      There are 8,192 pixels in each band and 24,576 pixels in total. At the default cutoff of <strong>128</strong>,
+      the result contains only black and white — <strong>19,328 black pixels and 5,248 white pixels</strong>, and no
+      other colours at all.
+    </p>
+    <dl class="ti-rows">
+      <div>
+        <dt>Grey band: 4,128 black, 4,064 white</dt>
+        <dd>
+          For grey, the weighted luminance is effectively the grey value, so the band splits almost halfway: positions
+          0–128 become black (129 columns × 32 rows = 4,128 pixels) and positions 129–255 become white (127 × 32 =
+          4,064 pixels). The split lands after position 128 rather than on it — see the technical note below.
+        </dd>
+      </div>
+      <div>
+        <dt>Red-only band: 8,192 black, 0 white</dt>
+        <dd>
+          Red carries the smallest weight (0.299), so even the brightest red in the band reaches a luminance of only
+          about 76 — well below 128. The whole band comes out black, including the saturated red pixel at the far
+          right.
+        </dd>
+      </div>
+      <div>
+        <dt>Green-only band: 7,008 black, 1,184 white</dt>
+        <dd>
+          Green carries the largest weight (0.587). Its luminance crosses 128 at position 219: position 218 (luminance
+          127.966) stays black, position 219 (128.553) turns white. That gives
+          219 black columns (7,008 pixels) and 37 white columns (1,184 pixels).
+        </dd>
+      </div>
+    </dl>
+    <p>
+      Colour alone does not predict the result — luminance does. At the default cutoff, pure red (about 76) and pure
+      blue (about 29) come out black, while pure green (about 150), cyan (about 179) and yellow (about 226) come out
+      white. A bright-looking blue can therefore vanish into black next to a paler green that survives as white.
+    </p>
+  </section>
+
+  <section class="ti-section" aria-labelledby="how-cutoff-works">
+    <h2 id="how-cutoff-works" tabindex="-1">How the cutoff decides each pixel</h2>
+    <dl class="ti-rows">
+      <div>
+        <dt>The luminance formula</dt>
+        <dd>
+          Each pixel is scored as <code>0.299 × R + 0.587 × G + 0.114 × B</code>. This is a weighted sum, not a plain
+          average and not any single channel: green counts for most, blue for least, roughly the way eyes judge
+          brightness. Saturation, hue and transparency play no part in the score.
+        </dd>
+      </div>
+      <div>
+        <dt>At or above the cutoff is white, below is black</dt>
+        <dd>
+          If the score is greater than or equal to the cutoff, the pixel becomes white (255, 255, 255); otherwise it
+          becomes black (0, 0, 0). All three colour channels are set to the same value, so no grey or tinted pixel
+          survives in an opaque area. The alpha channel is not part of the decision and the loop leaves it alone.
+        </dd>
+      </div>
+      <div>
+        <dt>Lower is whiter, higher is blacker</dt>
+        <dd>
+          Lower the cutoff and pale detail, thin dark lines and light backgrounds all move toward white — fine dark
+          strokes can drop out entirely. Raise it and shadows, grey backgrounds and pale markings fill in toward black.
+          For a scan, you want the background score at or above the cutoff and the ink below it; run the tool again
+          from the original image at a different value to compare, since each run downloads one PNG.
+        </dd>
+      </div>
+      <div>
+        <dt>Manual cutoff only — no auto level, dithering or invert</dt>
+        <dd>
+          This tool does not measure the picture and choose a level for you, it does not spread grey into dither dots,
+          and it has no invert switch. Selection methods that pick a level from the histogram, such as Otsu's method,
+          are not offered here — the number you set is the number used. Gradients therefore become hard-edged bands
+          rather than speckled shading. If you need the opposite polarity, threshold first and then invert the
+          downloaded PNG with <a href={invertHref}>Invert image</a>.
+        </dd>
+      </div>
+      <div>
+        <dt>Size and output</dt>
+        <dd>
+          Width and height never change. The download is always a PNG named from your file plus{' '}
+          <code>-threshold-image.png</code>, whatever the input format was.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="ti-section" aria-labelledby="limits-and-edge-cases">
+    <h2 id="limits-and-edge-cases" tabindex="-1">Limits and edge cases to check</h2>
+    <p class="ti-lede">
+      The picture is capped at 40 megapixels, and the two endpoints of the cutoff range have behaviour that surprises
+      people who expect a simple dimmer switch.
+    </p>
+    <details class="ti-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="ti-rows">
+          <div>
+            <dt>40-megapixel cap</dt>
+            <dd>
+              If the image exceeds 40,000,000 pixels the run stops with “Image dimensions exceed the 40-megapixel
+              browser canvas limit.” A 7,000 × 6,000 px image (42,000,000 pixels) is refused. There is no per-side
+              pixel cap or per-file byte cap in this processor beyond that total — shrink a copy first if it is
+              refused.
+            </dd>
+          </div>
+          <div>
+            <dt>Cutoff 0 is all white, 255 is almost all black</dt>
+            <dd>
+              At a cutoff of 0 every pixel qualifies, because even pure black scores 0 and 0 is at or above 0 — the
+              result is a solid white image. At 255, only pixels whose weighted score reaches 255 survive as white;
+              in the worked example that was just the grey band's last column, 32 white pixels out of 24,576.
+            </dd>
+          </div>
+          <div>
+            <dt>Values outside the field are rounded and clamped</dt>
+            <dd>
+              The processor rounds the cutoff to a whole number and clamps it into 0–255: 300 acts as 255, and a
+              negative value acts as 0. The field itself is defined for 0–255 in steps of 4, with 128 as the default.
+            </dd>
+          </div>
+          <div>
+            <dt>The grey-128 boundary pixel</dt>
+            <dd>
+              The three weights add up to just under 1 in floating-point arithmetic, so a grey pixel with R = G = B =
+              128 scores 127.999… and falls below a cutoff of 128. In the worked example the grey band's position-128
+              column (32 pixels) is therefore black, and white begins at position 129. Pixels far from the cutoff are
+              unaffected; treat exact-boundary greys as “measure, don't assume.”
+            </dd>
+          </div>
+          <div>
+            <dt>“Choose an image file first.”</dt>
+            <dd>No image has been selected yet. Choose one, set the cutoff, then select Apply Threshold again.</dd>
+          </div>
+          <div>
+            <dt>A file that cannot be read</dt>
+            <dd>
+              A damaged download, or a file renamed to an image extension whose contents are something else, is
+              rejected when the decoder tries to read it and produces no download. Re-export it as an image and check
+              the contents, not just the name.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+
+</ToolLandingGuide>
+
+<style>
+  .ti-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .ti-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ti-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ti-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .ti-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .ti-section a:hover, .ti-section a:focus-visible { text-decoration-thickness: 2px; }
+  .ti-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .ti-lede { max-inline-size: 72ch; margin: 0; }
+  .ti-section p { margin: 0; max-inline-size: 74ch; }
+
+  /* --- steps --- */
+  .ti-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: ti-step;
+  }
+  .ti-steps li {
+    counter-increment: ti-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .ti-steps li::before {
+    content: counter(ti-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .ti-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .ti-rows { display: grid; margin: 0; }
+  .ti-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ti-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ti-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ti-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  /* --- technical details --- */
+  .ti-technical {
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+  }
+  .ti-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    list-style: none;
+    cursor: pointer;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .ti-technical summary::-webkit-details-marker { display: none; }
+  .ti-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .ti-technical[open] :global(svg) { transform: rotate(90deg); }
+  .ti-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ti-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
+  .ti-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .ti-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ti-section * { transition: none; }
+  }
+</style>
