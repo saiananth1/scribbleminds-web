@@ -113,7 +113,7 @@ export function conversionDefinition(from: InputFormat, to: OutputFormat) {
   const animatedInput = from === 'gif' || from === 'webp';
   const animatedOutput = to === 'gif' || to === 'webp';
   const animation = animatedInput && animatedOutput
-    ? 'Frame timing and looping carry over. GIF timing is rounded to the nearest centisecond, with a minimum of one centisecond.'
+    ? 'Frame timing and looping carry over. GIF timing is rounded to the nearest centisecond.'
     : 'Animated input exports its first displayed frame.';
   const lossy = to === 'jpg' || to === 'webp' || to === 'avif';
   const fields: ToolField[] = [

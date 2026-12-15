@@ -1,0 +1,379 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+
+const sections = [
+  { id: 'convert-steps', label: 'Convert WebP to PNG' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'animated-webp', label: 'Animated WebP' },
+  { id: 'transparency-color-metadata', label: 'Transparency, color and metadata' },
+  { id: 'if-it-fails', label: 'If conversion stops' },
+] as const;
+
+const jpgHref = localizedPath('/image-tools/webp-to-jpg/', locale);
+const gifHref = localizedPath('/image-tools/webp-to-gif/', locale);
+const resizeHref = localizedPath('/image-tools/resize-image/', locale);
+
+// Worked-example numbers verified with .scratch/webp-to-png-probe/probe.mjs, which mirrors
+// src/tools/image/image-codecs.ts (readImages with all frames + coalesce, still-branch
+// convert of images[0] to PNG) using the repo Magick WASM x86 build. Fixtures:
+// tests/fixtures/examples/webp-to-png/bands.webp (still, 80 B VP8L) and two-frame.webp
+// (animated, 220 B, VP8X) — test assets only, never served here. In the probe the Magick
+// PNG pixels matched the sharp-decoded WebP exactly for every case; that decoder agreement
+// is an observed probe result for these files, not a promise for every WebP variant.
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="wp-section" aria-labelledby="convert-steps">
+    <h2 id="convert-steps" tabindex="-1">Convert a WebP to PNG</h2>
+    <ol class="wp-steps">
+      <li>
+        <h3>Choose WebP</h3>
+        <p>
+          Under <strong>Source image</strong>, select <strong>Choose WebP</strong> or drag one{' '}
+          <code>.webp</code> file into the area above. Still and animated WebP are both accepted;
+          files are identified by their RIFF/WebP header, not by the <code>.webp</code> name alone.
+        </p>
+      </li>
+      <li>
+        <h3>Leave the size blank, or set one side</h3>
+        <p>
+          Leave <strong>Width (px)</strong> and <strong>Height (px)</strong> empty to keep the displayed
+          size. Set one side to scale the other proportionally, or set both to fit the image inside
+          that box without changing its shape. There is no quality slider for PNG.
+        </p>
+      </li>
+      <li>
+        <h3>Convert WebP to PNG, then download</h3>
+        <p>
+          Select <strong>Convert WebP to PNG</strong> and download the PNG, named from your file with the
+          extension changed — <code>photo.webp</code> becomes <code>photo.png</code>. For an animation
+          the download holds the first displayed frame (see below), so check that frame before you rely on it.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="wp-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: lossless bands, alpha included</h2>
+    <p class="wp-lede">
+      The check picture is 64 × 32 px (80 B as a lossless VP8L WebP) made of four 16 px vertical bands: opaque
+      orange, opaque purple, half-transparent teal and fully transparent. With both size fields blank, the
+      downloaded PNG is also 64 × 32 px (133 B in the processor-equivalent probe), and the sampled pixels
+      are identical in the decoded WebP and the PNG:
+    </p>
+    <div class="wp-table-wrap" role="region" aria-label="Worked example WebP to PNG pixels" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">Pixel</th><th scope="col">Decoded WebP (RGBA)</th><th scope="col">Downloaded PNG (RGBA)</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Orange band, (8, 16)</th><td>238, 118, 28, 255</td><td>238, 118, 28, 255</td></tr>
+          <tr><th scope="row">Purple band, (24, 16)</th><td>86, 44, 168, 255</td><td>86, 44, 168, 255</td></tr>
+          <tr><th scope="row">Half-transparent teal, (40, 16)</th><td>18, 164, 178, 128</td><td>18, 164, 178, 128</td></tr>
+          <tr><th scope="row">Transparent band, (56, 16)</th><td>0, 0, 0, 0</td><td>0, 0, 0, 0</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Setting Width to 32 instead fits the same picture to 32 × 16 px (203 B in the probe); the band-centre
+      pixels above — at (4, 8), (12, 8), (20, 8) and (28, 8) — keep the same RGBA values, including alpha
+      128 on the teal band and alpha 0 on the transparent band. A different PNG encoder writes a different
+      byte count for the same pixels (201 B for this picture); size here means the measured probe output,
+      not a fixed PNG byte count for every WebP.
+    </p>
+    <p>
+      The same authored picture saved as a lossy WebP (quality 75, 178 B) already decodes differently: in the
+      probe 1,922 of its 2,048 pixels differ from the authored values, by up to 55 in a single channel at band
+      edges, while band centres move only slightly (orange centre 237, 118, 28, 255 decoded). The PNG made
+      from that lossy file (551 B in the probe) matched its decoded pixels exactly — the PNG write added no
+      further change, and it did not restore the detail the lossy encoding had discarded.
+    </p>
+  </section>
+
+  <section class="wp-section" aria-labelledby="animated-webp">
+    <h2 id="animated-webp" tabindex="-1">Animated WebP saves its first displayed frame</h2>
+    <p class="wp-lede">
+      An animated WebP is read in full — every frame, up to the frame limits below — then coalesced, so each
+      frame is rebuilt as the full picture as displayed. Because PNG here holds one still, the export writes
+      only that first coalesced frame: frame order beyond the first, delays and looping do not carry into the PNG.
+    </p>
+    <p>
+      Verified with a two-frame lossless animated WebP (220 B, 64 × 32 px). Its first frame is the orange,
+      purple, teal and transparent bands above; its second frame is different opaque bands (centres at the
+      same sample points: 10, 200, 60, 255; 240, 220, 20, 255; 200, 20, 120, 255; 30, 30, 230, 255). With both
+      size fields blank the downloaded PNG is 64 × 32 px (133 B in the probe) and matches the first frame
+      pixel for pixel; it differs from the second frame at all 2,048 pixels. Setting Width to 32 fits that
+      same first frame to 32 × 16 px (203 B in the probe), band centres unchanged.
+    </p>
+    <p>
+      To keep the movement, convert the same file with{' '}
+      <a href={gifHref}>WebP to GIF</a> instead, or keep the animated WebP itself. To save a later frame as the
+      still, export that frame as a still WebP from the program that made the animation, then convert it here —
+      this tool has no frame picker and always takes the first displayed frame.
+    </p>
+  </section>
+
+  <section class="wp-section" aria-labelledby="transparency-color-metadata">
+    <h2 id="transparency-color-metadata" tabindex="-1">Transparency is kept; pixels are written as 8-bit sRGB</h2>
+    <dl class="wp-rows">
+      <div>
+        <dt>Alpha carries into the PNG</dt>
+        <dd>
+          Fully transparent pixels come out with alpha 0 and semi-transparent pixels keep their alpha level —
+          the worked example's teal band holds alpha 128 in the download. Nothing is filled white or black
+          behind the picture, which is the difference from <a href={jpgHref}>WebP to JPG</a>, where JPG has
+          no alpha channel and transparent areas are flattened onto white.
+        </dd>
+      </div>
+      <div>
+        <dt>&ldquo;Lossless&rdquo; is bounded by how the WebP was saved</dt>
+        <dd>
+          PNG compression is lossless, so the download holds the decoded WebP pixels without further loss.
+          That is exact only as far as the source was: a lossless (VP8L) WebP decodes to its authored pixels,
+          while a lossy WebP has already discarded detail before conversion and the PNG keeps those decoded
+          values, artefacts included (see the quality-75 numbers above).
+        </dd>
+      </div>
+      <div>
+        <dt>Color is normalized to 8-bit sRGB, orientation applied</dt>
+        <dd>
+          An embedded ICC profile is converted to the bundled sRGB profile, and images without one are exported
+          as 8-bit sRGB at depth 8. Any recorded orientation is applied to the pixels before sizing and encoding,
+          so a picture stored sideways is written in its displayed orientation — with width and height swapped
+          for a quarter-turn. The orientation tag itself is not copied into the PNG.
+        </dd>
+      </div>
+      <div>
+        <dt>Metadata does not carry over, and PNG size is not promised</dt>
+        <dd>
+          Embedded metadata such as location, camera details and color profiles is stripped before the PNG
+          is written. The PNG can be larger than the compact WebP source — in the probe, 133 B against the
+          80 B lossless WebP, and 551 B against the 178 B lossy one. To set an exact output size first, use{' '}
+          <a href={resizeHref}>Resize Image</a> on a copy.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="wp-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
+    <p class="wp-lede">
+      A refused run produces no download. The limits and the exact refusal wording are listed below.
+    </p>
+    <details class="wp-technical">
+      <summary>Technical details, limits and failure messages <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="wp-rows wp-rows-failures">
+          <div>
+            <dt>File and dimension limits</dt>
+            <dd>
+              One WebP file up to 16 MB, up to 4,096 px on either side and 12.5 megapixels in total. Animated
+              files can have up to 48 frames and 12 million pixels across all full-size frames (canvas width ×
+              height × frame count). The caps are checked before any Width or Height resizing, so typing a
+              smaller size here cannot rescue an input that is already over them — shrink a copy first.
+            </dd>
+          </div>
+          <div>
+            <dt>Output name</dt>
+            <dd>
+              The PNG takes your file name with its extension replaced by <code>.png</code> —{' '}
+              <code>photo.webp</code> becomes <code>photo.png</code>. Path separators and control characters
+              in the name are replaced with underscores, and a name left empty once its extension is removed
+              falls back to <code>image</code>.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
+            <dd>
+              The bytes are not a readable WebP — commonly a damaged download, a corrupted WebP body, or another
+              format renamed to <code>.webp</code>. The identifier checks the RIFF/WebP header inside the file,
+              not just the extension, and a file whose contents are a different format is turned away.
+              Re-export a genuine WebP and check the contents.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
+            <dd>
+              The image — or, for an animation, its canvas, frame count or total frame pixels — is over a cap
+              above. Make a smaller copy (fewer or smaller frames for an animation) and convert that copy.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
+            <dd>
+              A Width or Height value was not a whole number from 1 to 4,096 px. Clear the field to keep the
+              original side, or type a valid value and convert again.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
+            <dd>
+              The PNG encode failed on this device. Reducing Width or Height is the practical next step.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
+            <dd>
+              The conversion ran out of time on this device. A smaller image is the reliable fix; retrying
+              the same large file usually reaches the same stop.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .wp-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .wp-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .wp-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .wp-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .wp-section p { margin: 0; max-inline-size: 76ch; }
+  .wp-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .wp-section a:hover, .wp-section a:focus-visible { text-decoration-thickness: 2px; }
+  .wp-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .wp-lede { max-inline-size: 72ch; }
+
+  /* --- steps --- */
+  .wp-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: wp-step;
+  }
+  .wp-steps li {
+    counter-increment: wp-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .wp-steps li::before {
+    content: counter(wp-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .wp-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .wp-rows { display: grid; margin: 0; }
+  .wp-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .wp-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .wp-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .wp-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .wp-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  /* --- technical details --- */
+  .wp-technical {
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+  }
+  .wp-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    list-style: none;
+    cursor: pointer;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .wp-technical summary::-webkit-details-marker { display: none; }
+  .wp-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .wp-technical[open] :global(svg) { transform: rotate(90deg); }
+  .wp-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .wp-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .wp-technical > div { padding-block-end: 8px; }
+
+  /* --- worked example table --- */
+  .wp-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    max-inline-size: 100%;
+  }
+  .wp-section table {
+    inline-size: 100%;
+    min-inline-size: 34rem;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .wp-section th, .wp-section td {
+    padding: 10px 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+  }
+  .wp-section thead th {
+    background: var(--canvas-soft, #f7f7f7);
+    font-weight: 700;
+    color: var(--ink, #333);
+  }
+  .wp-section tbody th { inline-size: 34%; font-weight: 550; color: var(--deep-blue, #051c2c); }
+  .wp-section td { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .wp-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .wp-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .wp-section * { transition: none; }
+  }
+</style>

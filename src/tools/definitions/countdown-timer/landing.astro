@@ -1,0 +1,352 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'set-the-end-time', label: 'Set the end time' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-remaining-time-is-formatted', label: 'How remaining time is formatted' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Displays verified against the tool's own code (TimerStudio.astro
+// countdown-timer branch: fmtDur, the start validation and the tick/finish
+// loop) in .scratch/countdown-timer-probe/probe.mjs, which reproduced the
+// formatting and refusal messages for a fixed "now" with the target set the
+// stated amount later. The offset, not the clock zone, decides the display.
+const examples = [
+  {
+    ahead: '1 minute later',
+    display: '01:00',
+    note: 'Under an hour the display is minutes:seconds, both two digits.',
+  },
+  {
+    ahead: '65 minutes later',
+    display: '1:05:00',
+    note: 'From one hour the display becomes hours:minutes:seconds.',
+  },
+  {
+    ahead: '2 hours 3 minutes later',
+    display: '2:03:00',
+    note: 'Hours are not padded: 2, not 02. Minutes and seconds stay two digits.',
+  },
+  {
+    ahead: '26 hours later',
+    display: '26:00:00',
+    note: 'There is no days figure. A span past a day folds into total hours.',
+  },
+  {
+    ahead: '10 days later',
+    display: '240:00:00',
+    note: 'Ten days is 240 hours, shown as one growing hours figure.',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="ct-section" aria-labelledby="set-the-end-time">
+    <h2 id="set-the-end-time" tabindex="-1">Set a future end time, then start the clock</h2>
+    <ol class="ct-steps">
+      <li>
+        <span>
+          <strong>Set Ends at.</strong> Pick a future date and time. It is the only
+          input — there is no duration, title, colour or size setting. The field on
+          the opening panel is labelled <strong>End time</strong> and carries its
+          value into <strong>Ends at</strong> when the workspace opens.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Start Timer.</strong> The status line reads “Counting down
+          to ⟨target, formatted for your locale⟩.” and the large clock shows the
+          time remaining, ticking down. The result is only this live clock text on
+          the page: there is no GIF or image file, no embed code and nothing to copy.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Pause or Reset to stop it.</strong> Pause freezes the displayed
+          numbers and reads “Paused.” Reset stops the clock, returns it to
+          “00:00.0” and reads “Reset.” Changing Ends at while a countdown runs does
+          not move it — select Start Timer again to apply a new target.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="ct-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>
+      Each example holds the starting moment fixed and sets the target the stated
+      amount later, so the display shown is the first value Start Timer draws.
+      The target is read as a local date and time; only the gap decides the numbers.
+    </p>
+    <ul class="ct-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>Target {example.ahead}</h3>
+          <p><strong>{example.display}</strong>.</p>
+          <p class="ct-meta">{example.note}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      Read the hours figure as a running total, not a clock hour: 26:00:00 is a
+      day plus two hours away, and 240:00:00 is ten days away. Nothing splits the
+      span into days, weeks or months.
+    </p>
+  </section>
+
+  <section class="ct-section" aria-labelledby="how-remaining-time-is-formatted">
+    <h2 id="how-remaining-time-is-formatted" tabindex="-1">How the remaining time is counted and formatted</h2>
+    <dl class="ct-rows">
+      <div>
+        <dt>Target minus now, every frame</dt>
+        <dd>
+          Each animation frame recomputes the remaining milliseconds as the target
+          instant minus the current device time, then draws the result. Missed or
+          delayed frames therefore do not pile up as drift in the next value shown:
+          the next frame subtracts the then-current time from the same target.
+        </dd>
+      </div>
+      <div>
+        <dt>Rounded up to the next second</dt>
+        <dd>
+          Remaining time is divided by 1,000 and rounded up with
+          <code>Math.ceil</code>. With 90.4 seconds left the clock reads
+          <code>01:31</code>, and with 0.4 seconds left it still reads
+          <code>00:01</code> — a running countdown never shows <code>00:00</code>
+          early. Zero is drawn only by the finish step below.
+        </dd>
+      </div>
+      <div>
+        <dt>Hours, minutes, seconds — no days</dt>
+        <dd>
+          Whole seconds are split as hours (total seconds ÷ 3,600, rounded down),
+          then minutes and seconds from the remainder. Below one hour the display
+          is <code>MM:SS</code> with both parts padded to two digits; from one
+          hour it is <code>H:MM:SS</code>, with the hours figure unpadded and
+          minutes and seconds padded.
+        </dd>
+      </div>
+      <div>
+        <dt>Local date and time</dt>
+        <dd>
+          The Ends at value is parsed as a local date and time on this device, and
+          the “Counting down to …” status formats that same target with the
+          device locale, so its exact wording and order vary by locale while the
+          numbers in the clock do not.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="ct-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and reaching zero</h2>
+    <dl class="ct-rows">
+      <div>
+        <dt>No end time set</dt>
+        <dd>Selecting Start Timer with Ends at empty stops with “Pick a date and time first.” The clock keeps its previous text.</dd>
+      </div>
+      <div>
+        <dt>Past or exactly-now target</dt>
+        <dd>
+          A target at or before the current time when Start Timer is selected stops
+          with “That time is already past — choose a future time.” There is no
+          count-up mode for time already elapsed.
+        </dd>
+      </div>
+      <div>
+        <dt>Reaching zero while running</dt>
+        <dd>
+          When a frame finds nothing left, the clock reads <code>00:00</code> and
+          the status reads “Time is up!” instead of going negative or counting up.
+        </dd>
+      </div>
+      <div>
+        <dt>No upper limit in the countdown code</dt>
+        <dd>
+          The field carries no minimum or maximum in this tool and the formatting
+          sets no cap, so the hours figure simply grows — 240:00:00 for ten days,
+          and larger for farther targets.
+        </dd>
+      </div>
+    </dl>
+    <details class="ct-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="ct-rows">
+          <div>
+            <dt>Pause does not bank time</dt>
+            <dd>
+              Pause cancels the animation-frame loop and leaves the last drawn
+              numbers on screen under “Paused.” Selecting Start Timer again re-reads
+              Ends at, rechecks that it is still in the future, and recomputes from
+              the same absolute target: time spent paused still counts. For a target
+              60 minutes ahead, pausing 10 minutes in shows 50:00, and restarting
+              20 minutes in shows 40:00, not 50:00.
+            </dd>
+          </div>
+          <div>
+            <dt>Reset button and the field</dt>
+            <dd>
+              The standalone Reset button stops the loop, sets the clock to
+              “00:00.0” and the status to “Reset.” It does not clear Ends at; the
+              picked value stays in the field until you change it or use the
+              page-level reset, which restores field defaults.
+            </dd>
+          </div>
+          <div>
+            <dt>Three different zero-like texts</dt>
+            <dd>
+              Before the first start and after Reset the clock reads “00:00.0”
+              (with tenths). While running it reads MM:SS or H:MM:SS. At the finish
+              it reads “00:00” with no tenths. Do not read the resting “00:00.0” as
+              a countdown already at zero.
+            </dd>
+          </div>
+          <div>
+            <dt>Finish sound is best-effort</dt>
+            <dd>
+              At zero the code attempts two 880 Hz beeps, 0.4 seconds long and
+              450 ms apart, without changing the display if audio is unavailable:
+              an audio failure is caught and ignored.
+            </dd>
+          </div>
+          <div>
+            <dt>Invalid values take the past message</dt>
+            <dd>
+              The start step parses the field value with <code>new Date(value)</code>.
+              A value that does not parse to a finite time takes the same branch as
+              a past target: “That time is already past — choose a future time.”
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .ct-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .ct-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ct-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ct-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .ct-section p { margin: 0; max-inline-size: 74ch; }
+  .ct-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .ct-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: ct-step;
+  }
+  .ct-steps li {
+    counter-increment: ct-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .ct-steps li::before {
+    content: counter(ct-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .ct-steps span { min-inline-size: 0; }
+
+  .ct-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .ct-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .ct-examples h3 { margin: 0; }
+  .ct-examples p { overflow-wrap: anywhere; }
+  .ct-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .ct-rows { display: grid; margin: 0; }
+  .ct-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ct-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ct-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ct-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .ct-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .ct-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .ct-technical summary::-webkit-details-marker { display: none; }
+  .ct-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .ct-technical[open] :global(svg) { transform: rotate(90deg); }
+  .ct-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .ct-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .ct-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ct-section * { transition: none; }
+  }
+</style>

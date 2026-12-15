@@ -57,7 +57,7 @@ const inputProfiles: Record<InputFormat, InputProfile> = {
     faqQuestion: (toLabel) => `What happens to animated WebP files when converting to ${toLabel}?`,
     faqAnswer: (to, toLabel) =>
       to === 'gif'
-        ? 'Animated WebP frames are coalesced and exported as an animated GIF while carrying over loop count and per-frame timing (rounded to the nearest 10 ms centisecond, minimum 1 cs), up to 48 frames and 12 million pixels across frames.'
+        ? 'Animated WebP frames are coalesced and exported as an animated GIF while carrying over loop count and per-frame timing (rounded to the nearest centisecond), up to 48 frames and 12 million pixels across frames.'
         : `Because ${toLabel} is exported here as a still image, only the first displayed frame of an animated WebP is saved. Use WebP to GIF if you need to keep motion intact.`,
   },
   avif: {
@@ -415,7 +415,7 @@ export function conversionMarketing(from: InputFormat, to: OutputFormat): ToolMa
   const animatedTruncated = src.isAnimated && !dst.supportsAnimation;
 
   const compressionFeatureBody = animatedBoth
-    ? `Frames from your ${src.label} animation are coalesced first so overlapping transparent regions stay clean. Loop counts and per-frame delays transfer directly into ${dst.label}${to === 'gif' ? ' (rounded to the nearest 10 ms centisecond, minimum 1 cs)' : ''}, up to 48 frames and 12 million pixels across frames.`
+    ? `Frames from your ${src.label} animation are coalesced first so overlapping transparent regions stay clean. Loop counts and per-frame delays transfer directly into ${dst.label}${to === 'gif' ? ' (rounded to the nearest centisecond)' : ''}, up to 48 frames and 12 million pixels across frames.`
     : animatedTruncated
       ? `${dst.encodingDetail} To keep the animation, use ${src.label} to ${from === 'gif' ? 'WebP' : 'GIF'} instead.`
       : `${dst.encodingDetail} Best suited for ${dst.bestFor}.`;
