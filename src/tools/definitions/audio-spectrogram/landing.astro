@@ -1,0 +1,411 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const waveformHref = localizedPath('/media-tools/audio-waveform/', locale);
+const inspectorHref = localizedPath('/media-tools/audio-inspector/', locale);
+const sections = [
+  { id: 'draw-steps', label: 'Draw one spectrogram' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'reading-picture', label: 'Reading the picture' },
+  { id: 'file-requirements', label: 'File requirements' },
+  { id: 'if-it-fails', label: 'If the run stops' },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="sp-section" aria-labelledby="draw-steps">
+    <h2 id="draw-steps" tabindex="-1">Choose one file, then download the PNG</h2>
+    <ol class="sp-steps">
+      <li>
+        <h3>Choose file</h3>
+        <p>
+          Under <strong>Choose file</strong>, select one audio or video file, or drop it into the same area.
+          The picker lists <code>.mp3</code>, <code>.wav</code>, <code>.ogg</code>, <code>.m4a</code>,
+          <code>.flac</code>, <code>.webm</code>, <code>.mp4</code>, <code>.mov</code> and <code>.mkv</code>
+          files. One file is drawn per run, from its first channel only.
+        </p>
+      </li>
+      <li>
+        <h3>Select Audio Spectrogram</h3>
+        <p>
+          Select <strong>Audio Spectrogram</strong>. The status line reads, for example,
+          “Spectrogram of the first 1.0s (log frequency, 2048-point FFT).” The output is a PNG preview
+          plus a download named <code>&lt;name&gt;-spectrogram.png</code> — the chosen file’s name without
+          its final extension, plus <code>-spectrogram.png</code>. The picture carries no axis labels;
+          it is the raw pixel grid described below.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="sp-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: tones land on their rows</h2>
+    <p>
+      The probe files are generated 16-bit PCM WAVs at 48,000 Hz, analysed with the same 2048-point
+      Hann-windowed FFT, 1024-sample hop and 128 log-spaced rows the tool uses. At this rate one bin
+      is 48,000 ÷ 2048 = 23.44 Hz wide, each frame spans 42.7 ms, and the hop is 21.3 ms. Columns are
+      ⌊(frames − 2048) ÷ 1024⌋ + 1, capped at 1024: 48,000 frames give ⌊45,952 ÷ 1024⌋ + 1 = 45 columns,
+      96,000 frames give 92, and 24,000 frames give 22.
+    </p>
+    <div class="sp-field" aria-hidden="true">
+      <span class="sp-half sp-half-left">440 Hz · rows 72–74</span>
+      <span class="sp-half sp-half-right">880 Hz · near row 60</span>
+    </div>
+    <div class="sp-table-wrap">
+      <table class="sp-table">
+        <caption>Probe files written for this guide, and the PNG each one produces at 48,000 Hz</caption>
+        <thead>
+          <tr>
+            <th scope="col">Probe file</th>
+            <th scope="col">PNG size</th>
+            <th scope="col">Where the tone lands</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>tone440.wav</code> — 440 Hz sine at half level, 1.00 s, 48,000 frames, mono</td>
+            <td>45 × 128</td>
+            <td>440 Hz falls in bin 18 (centred near 422 Hz). Rows 72–74 reach full brightness, RGB (39, 109, 255), in the probe columns.</td>
+          </tr>
+          <tr>
+            <td><code>steps.wav</code> — 440 Hz for 1 s, then 880 Hz for 1 s, half level, 96,000 frames, mono</td>
+            <td>92 × 128</td>
+            <td>Left half carries the 440 Hz band on rows 72–74; right half carries 880 Hz (bin 37, near row 60) from the midpoint on.</td>
+          </tr>
+          <tr>
+            <td><code>stereo.wav</code> — left 440 Hz, right 880 Hz, half level, 1.00 s</td>
+            <td>45 × 128</td>
+            <td>Only the first (left) channel is drawn, so the picture matches the mono 440 Hz probe. The right channel’s 880 Hz is not shown.</td>
+          </tr>
+          <tr>
+            <td><code>silent.wav</code> — 24,000 frames of silence, 0.50 s</td>
+            <td>22 × 128</td>
+            <td>Uniform dark blue, RGB (5, 28, 44) in every pixel. Silence is a valid run, not an error.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <dl class="sp-rows">
+      <div>
+        <dt>Rows per octave</dt>
+        <dd>
+          Each row multiplies the bin number by about 1.056, so one octave (440 Hz to 880 Hz) spans
+          about 12.8 rows: 440 Hz sits near row 73 and 880 Hz near row 60 at 48,000 Hz. The top row
+          shows bin 970 (about 22.7 kHz at this rate) and the bottom row bin 1 (about 23 Hz).
+        </dd>
+      </div>
+      <div>
+        <dt>Decoded rate caveat</dt>
+        <dd>
+          Bins are counted at the sample rate of the decoded audio, which follows the decoding context
+          and can differ from the file header rate while the duration stays the same. At 44,100 Hz the
+          bin width is 21.53 Hz and 440 Hz falls near row 71 instead of row 73. Frequencies themselves
+          do not move; their row numbers do.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="sp-section" aria-labelledby="reading-picture">
+    <h2 id="reading-picture" tabindex="-1">Time runs sideways, frequency runs up, brightness is level</h2>
+    <ul class="sp-points">
+      <li>
+        <strong>A steady tone is a horizontal band.</strong> Its height follows the log row for its
+        frequency, as the 440 Hz and 880 Hz probes show. A stack of bands at whole-number multiples
+        is the usual shape of a pitched sound’s harmonics. A brief click or burst spreads energy
+        across many rows at one moment, so it reads as a thin vertical stripe.
+      </li>
+      <li>
+        <strong>Tones stay narrow; loud sounds saturate.</strong> Brightness is compressed with
+        log<sub>1p</sub>(magnitude × 8) ÷ log<sub>1p</sub>(300) and saturates: a magnitude of about 38
+        already reaches full brightness. A steady tone concentrates in one or two rows near its true
+        bin — 440 Hz at 48 kHz peaks at bin 19 with a magnitude near 495, checked against a naive
+        DFT — with Hann-window leakage into neighbouring rows. Quiet detail beside a loud tone can
+        still wash out once rows saturate.
+      </li>
+      <li>
+        <strong>Colour is a single blue ramp.</strong> Silence is RGB (5, 28, 44); full level is
+        RGB (39, 109, 255). There is no colour key on the image, and a brighter pixel always means a
+        stronger magnitude in that bin and frame — nothing else is encoded.
+      </li>
+      <li>
+        <strong>Only the first 60 seconds and the first channel appear.</strong> Longer audio is cut
+        at 60 seconds in the status line (“first 60.0s”), and longer column counts are squeezed into
+        at most 1024 pixels wide. For the signal shape itself use <a href={waveformHref}>Audio Waveform</a>;
+        for duration, channels and levels use <a href={inspectorHref}>Audio Inspector</a>.
+      </li>
+    </ul>
+  </section>
+
+  <section class="sp-section" aria-labelledby="file-requirements">
+    <h2 id="file-requirements" tabindex="-1">File requirements</h2>
+    <p>
+      One file per run, up to 50 MB. The picture covers the first 60 seconds of the first channel,
+      at most 1024 columns wide and always 128 rows tall, saved as a PNG.
+    </p>
+    <details class="sp-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="sp-rows">
+          <div>
+            <dt>Decode path</dt>
+            <dd>
+              The file is decoded with <code>decodeAudioData</code> in a fresh audio context. The
+              spectrogram is computed from those decoded samples (channel 0), so the decoded sample
+              rate sets the bin width and row positions as noted in the worked example.
+            </dd>
+          </div>
+          <div>
+            <dt>Frames and rows</dt>
+            <dd>
+              Each column is one 2048-sample Hann-windowed frame, stepped by a 1024-sample hop
+              (50% overlap), transformed into 1024 magnitude bins. Row <em>r</em> (0 at the top) shows
+              bin ⌊exp(((127 − <em>r</em>) ÷ 128) × ln 1024)⌋, clamped to bins 1–1023. A file shorter
+              than one frame still yields a single zero-padded column.
+            </dd>
+          </div>
+          <div>
+            <dt>Level and colour</dt>
+            <dd>
+              Level is log<sub>1p</sub>(magnitude × 8) ÷ log<sub>1p</sub>(300), clamped to 0–1, then
+              mapped linearly to RGB (5 + 34 × level, 28 + 81 × level, 44 + 211 × level) with alpha
+              255. Magnitudes of about 38 or more saturate at full brightness.
+            </dd>
+          </div>
+          <div>
+            <dt>Output</dt>
+            <dd>
+              PNG named <code>&lt;name&gt;-spectrogram.png</code>, <code>min(1024, columns)</code> × 128
+              pixels, with no labels or axes drawn on it. The status line reports
+              “Spectrogram of the first Xs (log frequency, 2048-point FFT).” with X capped at 60.0.
+              Past 1024 columns, pixel columns stride evenly across the frame range instead of
+              showing every frame.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+
+  <section class="sp-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If the run stops, read the message literally</h2>
+    <dl class="sp-rows sp-rows-failures">
+      <div>
+        <dt>“Choose an audio file first.”</dt>
+        <dd>No file was chosen. Choose one audio or video file, then select <strong>Audio Spectrogram</strong> again.</dd>
+      </div>
+      <div>
+        <dt>“Choose an audio/media file up to 50 MB.”</dt>
+        <dd>The chosen file is over the 50 MB per-file limit. Shorten or re-export that file, then choose it again.</dd>
+      </div>
+      <div>
+        <dt>“Could not decode audio in this browser.”</dt>
+        <dd>
+          The chosen file could not be decoded — it may be damaged, or a format this browser’s decoder
+          cannot read, whatever its extension. Replace or re-export that file and choose it again. The
+          picker also lists video containers; the picture is drawn from the decoded audio, channel 0.
+        </dd>
+      </div>
+      <div>
+        <dt>“Canvas unavailable.” / “PNG export failed.”</dt>
+        <dd>
+          The drawing surface or the PNG export step failed in this browser after decoding succeeded.
+          Run again in a current browser; a shorter clip needs no more canvas than a long one beyond
+          the 1024-column cap.
+        </dd>
+      </div>
+      <div>
+        <dt>A uniformly dark picture</dt>
+        <dd>
+          Not an error. Every frame’s magnitudes sit at the bottom of the level curve, as in the silent
+          probe (RGB 5, 28, 44 throughout). Check the source file — and that the sound is in the first
+          channel — if content was expected.
+        </dd>
+      </div>
+    </dl>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .sp-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .sp-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .sp-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .sp-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .sp-section p { margin: 0; max-inline-size: 76ch; }
+  .sp-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .sp-section a:hover, .sp-section a:focus-visible { text-decoration-thickness: 2px; }
+  .sp-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- steps --- */
+  .sp-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: sp-step;
+  }
+  .sp-steps li {
+    counter-increment: sp-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .sp-steps li::before {
+    content: counter(sp-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .sp-steps p { margin: 0; }
+
+  /* --- worked example field --- */
+  .sp-field {
+    display: flex;
+    max-inline-size: 36rem;
+    min-block-size: 7rem;
+    border: 1px solid var(--line-strong, #d4d4d4);
+    border-radius: 0;
+    overflow: hidden;
+    background: #051c2c;
+  }
+  .sp-half {
+    display: grid;
+    align-content: end;
+    flex: 1 1 0;
+    min-block-size: 44px;
+    padding: 8px;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-align: center;
+    overflow-wrap: anywhere;
+    color: #fff;
+  }
+  .sp-half-left { background: linear-gradient(to bottom, transparent 54%, #2251ff 54% 62%, transparent 62%); }
+  .sp-half-right { background: linear-gradient(to bottom, transparent 44%, #2251ff 44% 52%, transparent 52%); border-inline-start: 1px solid var(--line-strong, #d4d4d4); }
+
+  /* --- worked example table --- */
+  .sp-table-wrap { overflow-x: auto; border: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .sp-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--text, #333);
+    background: var(--canvas, #fff);
+  }
+  .sp-table caption {
+    padding: 12px 16px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    font-weight: 600;
+    text-align: start;
+    color: var(--deep-blue, #051c2c);
+  }
+  .sp-table th, .sp-table td {
+    padding: 10px 14px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .sp-table thead th {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .sp-table tbody tr:last-child td { border-block-end: 0; }
+
+  /* --- points + labelled rows --- */
+  .sp-points { display: grid; gap: 12px; margin: 0; padding-inline-start: 20px; max-inline-size: 76ch; }
+  .sp-points li::marker { color: var(--primary, #2251ff); }
+  .sp-rows { display: grid; margin: 0; }
+  .sp-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .sp-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .sp-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .sp-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .sp-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  /* --- technical details --- */
+  .sp-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-block-end: 1px solid var(--line, #e6e6e6); }
+  .sp-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    cursor: pointer;
+  }
+  .sp-technical summary::-webkit-details-marker { display: none; }
+  .sp-technical summary:hover, .sp-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .sp-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .sp-technical[open] :global(svg) { transform: rotate(90deg); }
+  .sp-technical > div { padding-block-end: 8px; }
+
+  @media (min-width: 640px) {
+    .sp-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .sp-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (min-width: 768px) {
+    .sp-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sp-section * { transition: none; }
+  }
+</style>
