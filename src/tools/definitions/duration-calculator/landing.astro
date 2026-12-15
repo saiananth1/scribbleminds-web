@@ -1,0 +1,328 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'measure-duration', label: 'Measure a duration' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-duration-is-counted', label: 'How the duration is counted' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Every figure below was verified by replicating the calculator branch in
+// src/tools/suite/calc-extras.ts under TZ=UTC
+// (.scratch/duration-calculator-probe/probe.mjs).
+const examples = [
+  {
+    start: '2026-06-10T08:15:00',
+    end: '2026-06-12T14:45:30',
+    meta: '2d 6h 30m 30s (54.51 hours).',
+    days: '2',
+    hoursTotal: '54.51',
+    minutesTotal: '3270',
+    secondsTotal: '196230',
+  },
+  {
+    start: '2026-01-01T09:00:00',
+    end: '2026-01-03T17:30:00',
+    meta: '2d 8h 30m 0s (56.5 hours).',
+    days: '2',
+    hoursTotal: '56.5',
+    minutesTotal: '3390',
+    secondsTotal: '203400',
+  },
+  {
+    start: '2026-06-10T23:30:00',
+    end: '2026-06-11T00:15:00',
+    meta: '0d 0h 45m 0s (0.75 hours).',
+    days: '0',
+    hoursTotal: '0.75',
+    minutesTotal: '45',
+    secondsTotal: '2700',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="dur-section" aria-labelledby="measure-duration">
+    <h2 id="measure-duration" tabindex="-1">Enter two date/times, then measure the gap</h2>
+    <ol class="dur-steps">
+      <li>
+        <span>
+          <strong>Set Start and End.</strong> Two plain text fields, both starting empty.
+          Type a date/time each field can be read as, such as
+          <code>2026-06-10T08:15:00</code> — there are no separate hours, minutes and
+          seconds fields.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Duration Calculator.</strong> The calculator measures the elapsed
+          gap between the two date/times. It does not add duration strings such as
+          <code>1h 30m</code>.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Read the summary line, then the rows:</strong> Start, End, Days,
+          Hours (total), Minutes (total) and Seconds (total). The summary breaks the gap
+          into days, hours, minutes and seconds and adds the total in decimal hours in
+          brackets.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="dur-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>Each example gives the summary line and the four total rows.</p>
+    <ul class="dur-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>
+            <code>{example.start}</code> → <code>{example.end}</code>
+          </h3>
+          <p><strong>{example.meta}</strong></p>
+          <p class="dur-meta">
+            Days {example.days} · Hours (total) {example.hoursTotal} · Minutes (total)
+            {` ${example.minutesTotal}`} · Seconds (total) {example.secondsTotal}
+          </p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      The third example crosses midnight and still reads 45 minutes: the longer
+      date/time is not required to be in the End field (see Limits below). The second
+      example shows decimal hours with at most two decimal places — 56.50 hours is
+      shown as 56.5.
+    </p>
+  </section>
+
+  <section class="dur-section" aria-labelledby="how-duration-is-counted">
+    <h2 id="how-duration-is-counted" tabindex="-1">How the duration is counted</h2>
+    <p>
+      Both fields are trimmed and read as date/times. The gap between them is taken as
+      an absolute difference, so the result is never negative. That gap is first reduced
+      to whole seconds, dropping any milliseconds, and then broken down: whole days of
+      86,400 seconds, then the remaining hours, then the remaining minutes, then the
+      remaining seconds. Hours (total) is the whole gap in decimal hours, shown to at
+      most two decimal places; Minutes (total) is the whole gap floored to minutes;
+      Seconds (total) is the whole-second gap.
+    </p>
+  </section>
+
+  <section class="dur-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and reversed date/times</h2>
+    <dl class="dur-rows">
+      <div>
+        <dt>End before start</dt>
+        <dd>
+          The absolute gap is used, so swapping the fields gives the same summary and
+          the same total rows. The Start and End rows still echo the Start field first
+          and the End field second, as entered, so keep track of the order yourself if
+          direction matters.
+        </dd>
+      </div>
+      <div>
+        <dt>Empty or unreadable date/time</dt>
+        <dd>
+          If either field is empty or cannot be read as a date/time, the calculation
+          stops with “Enter both start and end date/times.” Both fields start empty.
+          Duration strings such as <code>1h 30m</code> or <code>2:20:00</code> are not
+          date/times and stop with the same message.
+        </dd>
+      </div>
+      <div>
+        <dt>What is not counted</dt>
+        <dd>
+          There is no adding of durations, no months or years breakdown, and no ISO 8601
+          output. The outputs are the summary line and the Start, End, Days,
+          Hours (total), Minutes (total) and Seconds (total) rows only.
+        </dd>
+      </div>
+    </dl>
+    <details class="dur-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="dur-rows">
+          <div>
+            <dt>Parsing and offsets</dt>
+            <dd>
+              The trimmed text is passed to Date.parse with no zone added. A trailing
+              <code>Z</code> or an offset such as <code>+02:00</code> is honoured:
+              <code>2026-06-10T08:15:00Z</code> and
+              <code>2026-06-10T10:15:00+02:00</code> are the same instant and read
+              0d 0h 0m 0s (0 hours). With no offset, the value is read in the timezone
+              in effect where the calculation runs. A date on its own is also accepted:
+              2026-06-10 to 2026-06-12 reads 2d 0h 0m 0s (48 hours).
+            </dd>
+          </div>
+          <div>
+            <dt>Elapsed time, not wall-clock time</dt>
+            <dd>
+              Because the two instants are subtracted, explicit offsets around a clock
+              change count elapsed time: 2026-03-08T01:00:00-05:00 to
+              2026-03-08T04:00:00-04:00 is 0d 2h 0m 0s (2 hours), not the 3 hours the
+              wall-clock readings suggest.
+            </dd>
+          </div>
+          <div>
+            <dt>Milliseconds are dropped</dt>
+            <dd>
+              The millisecond gap is floored to whole seconds, never rounded up:
+              08:00:00.600 to 08:00:01.400 (0.8 seconds) reads 0d 0h 0m 0s (0 hours),
+              and 08:00:00.100 to 08:00:02.000 (1.9 seconds) reads 0d 0h 0m 1s.
+            </dd>
+          </div>
+          <div>
+            <dt>Decimal hours are rounded for display</dt>
+            <dd>
+              Hours (total) is formatted to at most two decimal places, with thousands
+              grouping: 30 seconds reads 0.01 hours even though the breakdown is
+              0m 30s and Minutes (total) is 0, and a whole non-leap year reads 365d with
+              Hours (total) 8,760 while Minutes (total) 525600 and Seconds (total)
+              31536000 are shown without grouping.
+            </dd>
+          </div>
+          <div>
+            <dt>Start and End rows are reformatted</dt>
+            <dd>
+              The Start and End rows show the parsed instants reformatted for the
+              current locale and timezone, not the text as typed — an instant entered
+              with a <code>+02:00</code> offset is displayed as the equivalent time
+              where the calculation runs.
+            </dd>
+          </div>
+          <div>
+            <dt>Empty or invalid date/time</dt>
+            <dd>“Enter both start and end date/times.”</dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .dur-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .dur-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .dur-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .dur-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .dur-section p { margin: 0; max-inline-size: 74ch; }
+  .dur-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .dur-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: dur-step;
+  }
+  .dur-steps li {
+    counter-increment: dur-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .dur-steps li::before {
+    content: counter(dur-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .dur-steps span { min-inline-size: 0; }
+
+  .dur-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .dur-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .dur-examples h3 { margin: 0; }
+  .dur-examples p { overflow-wrap: anywhere; }
+  .dur-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .dur-rows { display: grid; margin: 0; }
+  .dur-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .dur-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .dur-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .dur-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .dur-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .dur-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .dur-technical summary::-webkit-details-marker { display: none; }
+  .dur-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .dur-technical[open] :global(svg) { transform: rotate(90deg); }
+  .dur-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .dur-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .dur-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dur-section * { transition: none; }
+  }
+</style>

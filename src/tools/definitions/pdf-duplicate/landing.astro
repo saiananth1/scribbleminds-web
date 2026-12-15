@@ -1,0 +1,278 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const sections = [
+  { id: 'duplicate-order', label: 'Page order' },
+  { id: 'duplicate-steps', label: 'Steps' },
+  { id: 'copying-semantics', label: 'Copying semantics' },
+  { id: 'if-it-fails', label: 'Failures' },
+];
+const unlockHref = localizedPath('/pdf-tools/unlock-pdf/', locale);
+const reverseHref = localizedPath('/pdf-tools/pdf-reverse/', locale);
+---
+
+<ToolLandingGuide {marketing} {sections} singleColumn>
+
+  <section class="pd-section" aria-labelledby="duplicate-order">
+    <h2 id="duplicate-order" tabindex="-1">Every page twice, back to back</h2>
+    <p class="pd-lede">
+      There is no copies setting to adjust. One PDF goes in, and a new PDF comes out in which each
+      page sits next to an identical twin: page 1, page 1, page 2, page 2. A 12-page PDF becomes
+      24 pages; a single-page PDF becomes 2.
+    </p>
+    <dl class="pd-rows">
+      <div>
+        <dt>Worked example</dt>
+        <dd>
+          A 3-page PDF (2,443 bytes) — “Alpha page one” at 612 × 792 pt, “Bravo page two” at
+          420 × 595 pt turned 90°, and “Charlie page three” at 842 × 595 pt — produced a 6-page,
+          2,102-byte <code>notes-input-duplicate.pdf</code>. The pages read Alpha, Alpha, Bravo,
+          Bravo, Charlie, Charlie in the same sizes and rotation, and the result line read
+          “Exported 6 page(s).”
+        </dd>
+      </div>
+      <div>
+        <dt>Output filename</dt>
+        <dd>
+          The download keeps your filename and gains <code>-duplicate.pdf</code>:
+          <code>my.notes.PDF</code> downloads as <code>my.notes-duplicate.pdf</code>, losing only
+          the trailing <code>.pdf</code>. A file named only <code>.pdf</code> downloads as
+          <code>document-duplicate.pdf</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>Reversing instead?</dt>
+        <dd>
+          Duplication never reorders pages. If you want last-to-first order with no repeats, use
+          <a href={reverseHref}>Reverse PDF Page Order</a>.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="pd-section" aria-labelledby="duplicate-steps">
+    <h2 id="duplicate-steps" tabindex="-1">{marketing.howToHeading}</h2>
+    <ol class="pd-steps">
+      <li>
+        <h3>Choose PDF</h3>
+        <p>
+          Under <strong>Choose PDF</strong>, select <strong>Choose file</strong> or drop one PDF
+          into the drop zone. The selected filename and size appear under the picker. One PDF
+          only — there is no second file field.
+        </p>
+      </li>
+      <li>
+        <h3>Duplicate Pages</h3>
+        <p>
+          Select <strong>Duplicate Pages</strong>. Choosing a file does not run the tool on its
+          own. The result line reads “Exported N page(s).”, where N is twice your page count.
+        </p>
+      </li>
+      <li>
+        <h3>Download and check the pairs</h3>
+        <p>
+          Download the file offered with <code>-duplicate.pdf</code> appended, then open it and
+          confirm the pages run in identical pairs before you print or share it.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="pd-section" aria-labelledby="copying-semantics">
+    <h2 id="copying-semantics" tabindex="-1">What a duplicated page keeps</h2>
+    <dl class="pd-rows">
+      <div>
+        <dt>Content, size and rotation</dt>
+        <dd>
+          Each page is copied as a page, keeping its stored size and rotation — the turned page in
+          the worked example stayed turned on both copies. The drawing is copied, not re-rendered
+          as a picture, so selectable text stays selectable on every twin.
+        </dd>
+      </div>
+      <div>
+        <dt>Annotations and links</dt>
+        <dd>
+          Annotations listed on a page appear on both of its copies: in the probed file the text
+          note kept its wording and an external link kept its web address. In-document jump links
+          are the exception: the probed internal link&rsquo;s destination pointed at a page copy
+          that is not one of the six output pages, so do not rely on internal links after
+          duplicating — check them, or re-add them in your PDF editor.
+        </dd>
+      </div>
+      <div>
+        <dt>Forms, bookmarks and PDF metadata</dt>
+        <dd>
+          The output is a new document built from the copied pages alone. The probed
+          download&rsquo;s title, author, subject and keywords were blank, with pdf-lib recorded
+          as creator and producer and the save time as its dates. A form field&rsquo;s drawn
+          widget was copied onto both twins, but the output registers no form fields, so treat
+          duplicated form pages as printed copies rather than fillable fields. Bookmarks are
+          document-level entries and are not copied by this code, and a digital signature should
+          not be relied on in the output; keep your source file as the reference copy for those.
+        </dd>
+      </div>
+    </dl>
+    <details class="pd-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <ul>
+          <li><strong>Fixed rule:</strong> the page list is every page index written twice in turn (0, 0, 1, 1, …), copied into a fresh document and saved with default settings. There is no copies-count field, so 2× is the only outcome.</li>
+          <li><strong>Input:</strong> one PDF file field accepting <code>.pdf</code>. The definition and processor set no file-size or page-count limit for this tool.</li>
+          <li><strong>Shared objects:</strong> twins are separate page objects, but in the probed file each pair referenced the same copied content stream and the same annotation objects. The 6-page output (2,102 bytes) was smaller than the 3-page input (2,443 bytes).</li>
+          <li><strong>Link targets:</strong> internal destinations and annotation back-pointers in the probed output referenced copied page objects outside the output page tree; external URI addresses were unchanged.</li>
+          <li><strong>Metadata:</strong> source title, author, subject and keywords did not carry over; the download records pdf-lib as creator/producer with fresh save dates.</li>
+        </ul>
+      </div>
+    </details>
+  </section>
+
+  <section class="pd-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If duplicating stops, read the message literally</h2>
+    <dl class="pd-rows pd-rows-failures">
+      <div>
+        <dt>“Could not read &quot;notes.pdf&quot; as an unlocked PDF.”</dt>
+        <dd>
+          The chosen bytes could not be loaded as a PDF — for example text renamed
+          <code>.pdf</code>, or a damaged download. If your file needs a password to open, run it
+          through <a href={unlockHref}>Unlock PDF</a> first and duplicate the unlocked copy here.
+        </dd>
+      </div>
+      <div>
+        <dt>“Choose an unlocked PDF file first.”</dt>
+        <dd>
+          <strong>Duplicate Pages</strong> was selected before any file was chosen. Pick a PDF
+          under <strong>Choose PDF</strong> first, then run again.
+        </dd>
+      </div>
+      <div>
+        <dt>“No pages matched that selection.”</dt>
+        <dd>
+          The file loaded but contains no pages, so there is nothing to write twice. Choose a PDF
+          that has at least one page.
+        </dd>
+      </div>
+    </dl>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .pd-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .pd-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .pd-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .pd-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .pd-lede { max-inline-size: 72ch; margin: 0; }
+  .pd-section p { max-inline-size: 72ch; margin: 0; }
+  .pd-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .pd-section a:hover, .pd-section a:focus-visible { text-decoration-thickness: 2px; }
+  .pd-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- steps --- */
+  .pd-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: pd-step;
+  }
+  .pd-steps li {
+    counter-increment: pd-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .pd-steps li::before {
+    content: counter(pd-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .pd-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .pd-rows { display: grid; margin: 0; }
+  .pd-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .pd-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .pd-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .pd-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .pd-rows dd { margin: 0; max-inline-size: 76ch; }
+
+  /* --- technical details --- */
+  .pd-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-block-end: 1px solid var(--line, #e6e6e6); }
+  .pd-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .pd-technical summary::-webkit-details-marker { display: none; }
+  .pd-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .pd-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .pd-technical[open] :global(svg) { transform: rotate(90deg); }
+  .pd-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+  .pd-technical ul { display: grid; gap: 10px; margin: 0; padding-inline-start: 1.25rem; max-inline-size: 76ch; }
+  .pd-technical li::marker { color: var(--primary-pressed, #1c44dc); }
+
+  @media (min-width: 640px) {
+    .pd-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .pd-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (min-width: 768px) {
+    .pd-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pd-section * { transition: none; }
+  }
+</style>
