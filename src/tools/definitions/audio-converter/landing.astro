@@ -1,0 +1,338 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const inspectorHref = localizedPath('/media-tools/audio-inspector/', locale);
+const joinerHref = localizedPath('/media-tools/audio-joiner/', locale);
+const sections = [
+  { id: 'convert-steps', label: 'Convert one file' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'size-and-quality', label: 'WAV size and sound' },
+  { id: 'file-requirements', label: 'File requirements' },
+  { id: 'if-it-fails', label: 'If the run stops' },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="ac-section" aria-labelledby="convert-steps">
+    <h2 id="convert-steps" tabindex="-1">Convert one chosen file to WAV</h2>
+    <ol class="ac-steps">
+      <li>
+        <h3>Choose audio or video file</h3>
+        <p>
+          Under <strong>Choose audio or video file</strong>, select one audio or video file, or drop it
+          into the same area. The picker is set for <code>audio/*</code> and <code>video/*</code> files
+          rather than a fixed extension list, so the file still has to decode (see below). The file line
+          then shows the chosen name and size — for the worked example, “tone-440hz-2s.wav (86.2 KB)”.
+          One file is converted per run.
+        </p>
+      </li>
+      <li>
+        <h3>Select Convert to WAV, then download &lt;name&gt;.wav</h3>
+        <p>
+          There are no format, bit-depth, sample-rate or channel settings on this page — the file field is
+          the only field. Select <strong>Convert to WAV</strong>. The output line reports the decoded
+          duration, channel count and sample rate used, in probe arithmetic such as
+          “Decoded 2.00s (1 ch, 22050 Hz) → 16-bit WAV.” Download <code>&lt;name&gt;.wav</code>: the chosen
+          name with its final extension replaced. <code>song.mp3</code> becomes <code>song.wav</code>, and
+          a <code>.wav</code> input keeps its name.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="ac-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: 2.00 s mono tone, header to header</h2>
+    <p>
+      The probe input is a mono 440 Hz tone at half full scale, 2.00 s at 22,050 Hz (44,100 frames).
+      Conversion decodes the file, then writes every decoded channel as 16-bit PCM at the decoded
+      buffer’s sample rate. At the probe’s 22,050 Hz rate the measured header facts are below. If a
+      decoding context runs at a different rate, the header rate and frame count follow the decoded
+      buffer instead, the duration stays 2.00 s, the byte count follows the size formula in the next
+      section, and the output line reports the rate actually used.
+    </p>
+    <div class="ac-strip" aria-hidden="true">
+      <span class="ac-seg ac-seg-src">Chosen file · 2.00 s</span>
+      <span class="ac-seg ac-seg-decode">Decode</span>
+      <span class="ac-seg ac-seg-wav">16-bit PCM WAV · 2.00 s</span>
+    </div>
+    <dl class="ac-rows">
+      <div>
+        <dt>Input facts (probe arithmetic)</dt>
+        <dd>
+          1 channel, 22,050 Hz, 16 bits, 44,100 frames. Data is 44,100 × 1 × 2 = 88,200 bytes, so the
+          file is 88,244 bytes including the 44-byte header.
+        </dd>
+      </div>
+      <div>
+        <dt>Output header at the same rate</dt>
+        <dd>
+          RIFF chunk size 88,236 (36 + 88,200), <code>fmt </code> size 16, audio format 1 (PCM), byte rate
+          44,100 (= 22,050 × 2), block align 2, 16 bits, and a <code>data</code> chunk of 88,200 bytes.
+          At the same rate and channel count, a WAV-to-WAV conversion has the same byte total as its
+          input; the samples are still decoded and re-encoded, not copied as a file.
+        </dd>
+      </div>
+      <div>
+        <dt>Stereo probe</dt>
+        <dd>
+          A second probe — stereo, 1.00 s at 44,100 Hz (44,100 frames per channel) — writes block align 4,
+          byte rate 176,400 and 176,400 data bytes (176,444 bytes in total) at that rate. Channels are
+          written as decoded: a stereo input stays stereo, a mono input stays mono.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="ac-section" aria-labelledby="size-and-quality">
+    <h2 id="size-and-quality" tabindex="-1">WAV size grows with duration, rate and channels — conversion adds nothing back</h2>
+    <ul class="ac-points">
+      <li>
+        <strong>The size formula is fixed.</strong> Output bytes = 44 + frames × channels × 2, and frames
+        follow duration × decoded sample rate. So 60 s takes 2,646,044 bytes as mono at 22,050 Hz,
+        5,292,044 bytes as mono at 44,100 Hz, and 10,584,044 bytes as stereo at 44,100 Hz. Silence costs
+        the same as sound: the count depends on duration, rate and channels, not on how busy the audio is.
+      </li>
+      <li>
+        <strong>Against a compressed file, expect growth.</strong> As plain bitrate arithmetic, 60 s at
+        192 kbit/s is a 1,440,000-byte payload and 60 s at 128 kbit/s is 960,000 bytes (bitrate ÷ 8 ×
+        seconds, tags and headers excluded). The 10,584,044-byte stereo WAV above is about 7.35 times the
+        first payload and about 11.0 times the second. Your source file’s actual bitrate and tags decide
+        its real size.
+      </li>
+      <li>
+        <strong>A lossy source does not gain detail back.</strong> If the input was encoded as MP3, AAC
+        in M4A, Ogg or a similar lossy format, the WAV holds the samples as decoded from that file: what
+        the lossy encoding left out stays out, and the result is larger without sounding closer to any
+        earlier master. A higher-bit-depth lossless or uncompressed source is likewise written at
+        16 bits here, because the writer only writes 16-bit PCM.
+      </li>
+      <li>
+        <strong>There is nothing to tune.</strong> No bit depth, sample rate, channel mixdown, trim or
+        volume choice is offered, and titles or artwork are not carried over: the writer writes only the
+        RIFF header and PCM data. Check a file’s decoded duration, channels and level first with
+        <a href={inspectorHref}>Audio Inspector</a>, and join converted clips afterwards with
+        <a href={joinerHref}>Audio Joiner</a> if you need them played as one file.
+      </li>
+    </ul>
+  </section>
+
+  <section class="ac-section" aria-labelledby="file-requirements">
+    <h2 id="file-requirements" tabindex="-1">File requirements</h2>
+    <p>One audio or video file per run, up to 50 MB in, with the decoded WAV within the 100 MB ceiling below.</p>
+    <details class="ac-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="ac-rows">
+          <div>
+            <dt>Decode path and rate</dt>
+            <dd>
+              The file is decoded with <code>decodeAudioData</code> in a fresh audio context, every decoded
+              channel is copied, and the WAV is written at that decoded buffer’s sample rate, channel count
+              and duration. The rate in the header and output line is therefore the decoded rate, which can
+              differ from the rate named in the source file’s header while the duration stays the same.
+            </dd>
+          </div>
+          <div>
+            <dt>Each file</dt>
+            <dd>
+              A chosen file over 50 MB stops the run with “Choose an audio/media file up to 50 MB.” (the limit
+              is 50 × 1,024 × 1,024 bytes). The <code>audio/*</code>, <code>video/*</code> picker does not
+              guarantee decoding: a file still has to decode, or the run stops with
+              “Could not decode audio in this browser.” Only the first chosen file is used.
+            </dd>
+          </div>
+          <div>
+            <dt>Output ceiling</dt>
+            <dd>
+              44 + frames × channels × 2 must stay within 100 MB (100 × 1,024 × 1,024 bytes). Past that, the
+              run stops with “Output WAV exceeds the 100 MB browser memory ceiling.” At 44,100 Hz stereo the
+              ceiling is reached at 26,214,389 frames — about 594 s, so a 600 s clip would write 105,840,044
+              bytes and stop. A compressed file under 50 MB can still pass the ceiling once decoded if it is
+              long, high-rate or many-channel; shorten the clip to bring the data size down.
+            </dd>
+          </div>
+          <div>
+            <dt>Output format and name</dt>
+            <dd>
+              16-bit PCM WAV named <code>&lt;name&gt;.wav</code> (only the final extension is stripped, so
+              <code>archive.tar.m4a</code> becomes <code>archive.tar.wav</code>). Samples are clamped to
+              −1…1, then written negative × 32,768 and otherwise × 32,767, truncated to 16-bit integers.
+              The writer writes only the RIFF header and PCM data, so titles and artwork from the source
+              file are not carried into the download.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+
+  <section class="ac-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If the run stops, read the message literally</h2>
+    <dl class="ac-rows ac-rows-failures">
+      <div>
+        <dt>“Choose a local audio or video file first.”</dt>
+        <dd>No file was chosen. Choose one audio or video file, then select <strong>Convert to WAV</strong> again.</dd>
+      </div>
+      <div>
+        <dt>“Choose an audio/media file up to 50 MB.”</dt>
+        <dd>The chosen file is over the 50 MB per-file limit. Shorten or re-export that file, then choose it again.</dd>
+      </div>
+      <div>
+        <dt>“Could not decode audio in this browser.”</dt>
+        <dd>The chosen file could not be decoded — it may be damaged, or a format this browser’s decoder cannot read, whatever its name or type. Replace or re-export that file and choose it again.</dd>
+      </div>
+      <div>
+        <dt>“Output WAV exceeds the 100 MB browser memory ceiling.”</dt>
+        <dd>The decoded audio, written out as 16-bit PCM, passes the 100 MB output limit above. Shorten the clip (or use a file with fewer channels) so the data size fits, then run again.</dd>
+      </div>
+    </dl>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .ac-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .ac-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ac-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ac-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .ac-section p { margin: 0; max-inline-size: 76ch; }
+  .ac-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .ac-section a:hover, .ac-section a:focus-visible { text-decoration-thickness: 2px; }
+  .ac-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- steps --- */
+  .ac-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: ac-step;
+  }
+  .ac-steps li {
+    counter-increment: ac-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .ac-steps li::before {
+    content: counter(ac-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .ac-steps p { margin: 0; }
+
+  /* --- worked example strip --- */
+  .ac-strip {
+    display: flex;
+    max-inline-size: 36rem;
+    border: 1px solid var(--line-strong, #d4d4d4);
+    border-radius: 0;
+    overflow: hidden;
+  }
+  .ac-seg {
+    display: grid;
+    place-items: center;
+    min-block-size: 44px;
+    padding: 8px;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .ac-seg-src { flex: 2 1 0; background: #3333cc; color: #fff; }
+  .ac-seg-decode { flex: 1 1 0; background: #595959; color: #fff; }
+  .ac-seg-wav { flex: 2 1 0; background: #009965; color: #fff; }
+
+  /* --- points --- */
+  .ac-points { display: grid; gap: 12px; margin: 0; padding-inline-start: 20px; max-inline-size: 76ch; }
+  .ac-points li::marker { color: var(--primary, #2251ff); }
+
+  /* --- labelled rows --- */
+  .ac-rows { display: grid; margin: 0; }
+  .ac-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ac-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ac-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ac-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .ac-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  /* --- technical details --- */
+  .ac-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ac-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    cursor: pointer;
+  }
+  .ac-technical summary::-webkit-details-marker { display: none; }
+  .ac-technical summary:hover, .ac-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .ac-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .ac-technical[open] :global(svg) { transform: rotate(90deg); }
+  .ac-technical > div { padding-block-end: 8px; }
+
+  @media (min-width: 640px) {
+    .ac-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .ac-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (min-width: 768px) {
+    .ac-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ac-section * { transition: none; }
+  }
+</style>
