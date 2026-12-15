@@ -122,9 +122,9 @@ export function conversionDefinition(from: InputFormat, to: OutputFormat) {
     ...(lossy ? [{ id: 'quality', kind: 'number', min: 1, max: 100 } as ToolField] : []),
   ];
   const fieldLabels: NonNullable<BrowserTool['copy']['en']['fields']> = {
-    width: { label: 'Width (px)', hint: 'Leave blank to keep the original width. When both sides are set, the image fits inside them without changing shape.' },
-    height: { label: 'Height (px)', hint: 'Leave blank to keep the original height.' },
-    ...(lossy ? { quality: { label: `${output} quality`, hint: qualityDefaultHint[to as 'jpg' | 'webp' | 'avif'] } } : {}),
+    width: { label: 'Width (px)', placeholder: 'Original' },
+    height: { label: 'Height (px)', placeholder: 'Original' },
+    ...(lossy ? { quality: { label: `${output} quality`, placeholder: to === 'webp' ? 'Lossless' : to === 'jpg' ? '92' : '85' } } : {}),
   };
   const requirements = [
     { label: 'Input', value: inputNotes[from] },

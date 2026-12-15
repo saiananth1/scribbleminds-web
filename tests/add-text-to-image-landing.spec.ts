@@ -149,7 +149,7 @@ test('add-text-to-image landing presents the guide without sample files and pres
   expect(uploads).toEqual([]);
 });
 
-test('add-text-to-image fixture runs through the real controls: placement, outline, size clamp, clipping, refusals', async ({ page }) => {
+test('add-text-to-image fixture runs through the real controls: placement, outline, size clamp, fitting, refusals', async ({ page }) => {
   test.setTimeout(300_000);
   const uploads: string[] = [];
   page.on('request', (request) => {
@@ -199,20 +199,25 @@ test('add-text-to-image fixture runs through the real controls: placement, outli
   const big = await addText(page, 'scene-text.png');
   expect((await bandCounts(big, 55, 80)).white).toBeGreaterThan(defaultWhite);
 
-  // A long line is not wrapped or shrunk: it reaches both side edges of the bottom band.
+  // A long line fits in the bottom band with both edges of the image untouched.
   await runAtDefaults(page, 'Harbour lights at dawn over the quiet bay');
   const long = await addText(page, 'scene-text.png');
   await expect(sharp(long).metadata()).resolves.toMatchObject({ format: 'png', width: 120, height: 80 });
   const { data, info } = await sharp(long).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const src = await sharp(await readFile(fixtureScene)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  let edgeChanged = 0;
+  const inkColumns = new Set<number>();
   for (let y = 55; y < 80; y++) {
-    for (const x of [0, 1, 2, info.width - 3, info.width - 2, info.width - 1]) {
+    for (let x = 0; x < info.width; x++) {
       const o = (y * info.width + x) * 4;
-      if (data[o] !== src.data[o] || data[o + 1] !== src.data[o + 1] || data[o + 2] !== src.data[o + 2]) edgeChanged++;
+      if (data[o] !== src.data[o] || data[o + 1] !== src.data[o + 1] || data[o + 2] !== src.data[o + 2]) {
+        inkColumns.add(x);
+      }
     }
   }
-  expect(edgeChanged).toBeGreaterThan(0);
+  // Both ends are present inside the image and neither touches its border.
+  expect(inkColumns.size).toBeGreaterThan(60);
+  expect(Math.min(...inkColumns)).toBeGreaterThanOrEqual(3);
+  expect(Math.max(...inkColumns)).toBeLessThan(info.width - 3);
 
   // Empty text is refused with the published message and produces no download.
   // Reload first: the workbench keeps the previous run's download visible after a refused rerun.

@@ -43,6 +43,8 @@ test.describe('HTTP Client request interception', () => {
 
 test('a direct Word Counter app link supports Reset and fresh input', async ({ page }) => {
   await page.goto('/app/word-count/');
+  await expect(page.locator('.wb-meta-notes, .wb-instructions, .wb-note')).toHaveCount(0);
+  await expect(page.locator('[data-workbench-tool]')).not.toContainText(/100% local|How to use/i);
   const input = page.locator('[data-wb-field][name="input"]');
   const result = page.locator('[data-wb-output] table');
   await input.fill('One two');

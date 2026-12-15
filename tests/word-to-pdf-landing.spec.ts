@@ -88,7 +88,7 @@ test('word-to-pdf landing presents the guide without sample files and preserves 
 
   // Requirements carry the verified caps: .doc/.docx only, 1 file, 10 MB, same-stem output name.
   const requirements = page.locator('.wt-rows').first();
-  await expect(requirements).toContainText('.doc, .docx · 1 file · 10 MB per file');
+  await expect(requirements).toContainText('One .doc or .docx file up to 10 MB');
   await expect(requirements).toContainText('replacing the Word extension with .pdf');
   await expect(requirements).toContainText('Password-protected documents are rejected');
 

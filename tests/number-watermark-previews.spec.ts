@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PDFDocument } from 'pdf-lib';
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 async function sourcePdf(name: string, labels: string[]) {
   const pdf = await PDFDocument.create();
@@ -95,16 +95,14 @@ test('number margin presets visibly change the stamped offset', async ({ page })
   expect(Math.abs(generousY - closeY)).toBeGreaterThan(1);
 });
 
-test('watermark shows counter, scope, appearance and a live preview with inline validation', async ({ page }) => {
+test('watermark keeps controls, counter, live preview and inline validation without extra notes', async ({ page }) => {
   await page.goto('/pdf-tools/watermark-pdf/');
   await pick(page, 'Choose PDF', [await sourcePdf('input.pdf', ['One', 'Two', 'Three'])]);
 
-  // One-file scope line.
-  await expect(page.getByText(/one PDF at a time/i)).toBeVisible();
-  // Stated appearance.
-  await expect(page.getByText(/centred diagonal|centered diagonal/i)).toBeVisible();
-  // All-pages scope line tracks the loaded page count.
-  await expect(page.getByText(/applied to all 3 pages/i)).toBeVisible();
+  const panel = page.locator('[data-generic-workspace] .converter-panel');
+  await expect(panel).not.toContainText(/one PDF at a time|centred diagonal|on your device|unlocked PDF|up to 80 characters/i);
+  await expect(panel.locator('.hint, .limitations, .stamp-note, .workspace-meta')).toHaveCount(0);
+  await expect(page.locator('[data-generic-preview] .preview-page')).toHaveCount(3);
 
   // Character counter updates per keystroke.
   const field = page.getByLabel('Watermark text');
@@ -127,8 +125,12 @@ test('watermark shows counter, scope, appearance and a live preview with inline 
 
   // Unsupported glyphs are rejected inline without running.
   await field.fill('CONFIDENTIEL héllo ✓');
+  const error = panel.locator('#field-text-error');
+  await expect(error).toContainText('unavailable in the watermark font');
+  await field.blur();
+  await expect(error).toBeVisible();
   await page.getByRole('button', { name: 'Add watermark' }).click();
-  await expect(page.getByText(/latin.*punctuation|unavailable in the watermark font/i).first()).toBeVisible();
+  await expect(panel.locator('[data-error]')).toContainText('unavailable in the watermark font');
   await expect(page.getByRole('link', { name: /Download PDF/ })).toHaveCount(0);
 
   // A valid run downloads the stamped file with a confirmation line.
@@ -142,6 +144,52 @@ test('watermark shows counter, scope, appearance and a live preview with inline 
     expect(items.some((item) => item.text.includes('DRAFT'))).toBe(true);
   }
   await expect(page.getByText(/stamped with.*DRAFT.*all 3 pages/i)).toBeVisible();
+});
+
+test('watermark opacity updates each preview, survives zoom and is saved on every page', async ({ page }) => {
+  await page.goto('/app/watermark-pdf/');
+  const file = await sourcePdf('opacity.pdf', ['One', 'Two']);
+  await pick(page, 'Choose PDF', [file]);
+  const slider = page.getByRole('slider', { name: 'Watermark opacity' });
+  const marks = page.locator('[data-watermark-preview] text');
+  await page.getByLabel('Watermark text').fill('DRAFT');
+  const check = async (percent: number) => {
+    await expect(slider).toHaveValue(String(percent));
+    await expect(slider).toHaveAttribute('aria-valuetext', `${percent}%`);
+    await expect(page.locator('output[for="field-opacity"]')).toHaveText(`${percent}%`);
+    await expect(marks).toHaveCount(2);
+    for (const mark of await marks.all()) await expect(mark).toHaveCSS('opacity', String(percent / 100));
+  };
+  await check(30);
+  await slider.press('Home');
+  await check(1);
+  await slider.press('End');
+  await check(100);
+  await slider.press('ArrowLeft');
+  await check(99);
+  await slider.fill('65');
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await expect(page.locator('[data-zoom-label]')).toHaveText('125%');
+  await check(65);
+  await page.getByRole('button', { name: 'Add watermark' }).click();
+  const { bytes } = await download(page, page.getByRole('link', { name: /Download PDF/ }));
+  const task = getDocument({ data: new Uint8Array(bytes), useSystemFonts: true });
+  try {
+    const pdf = await task.promise;
+    expect(pdf.numPages).toBe(2);
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const ops = await (await pdf.getPage(i)).getOperatorList();
+      const states = ops.argsArray.filter((_, index) => ops.fnArray[index] === OPS.setGState);
+      expect(states.flat(2)).toContainEqual(['ca', 0.65]);
+    }
+  } finally {
+    await task.destroy();
+  }
+  await page.getByRole('button', { name: 'Start over' }).click();
+  await expect(page.getByRole('button', { name: 'Choose PDF', exact: true })).toBeVisible();
+  await pick(page, 'Choose PDF', [file]);
+  await page.getByLabel('Watermark text').fill('DRAFT');
+  await check(30);
 });
 
 test('app routes complete the core flows with keyboard, reflow and no uploads', async ({ page, isMobile }) => {
@@ -181,7 +229,7 @@ test('app routes complete the core flows with keyboard, reflow and no uploads', 
   await field.focus();
   await page.keyboard.type('DRAFT');
   await expect(page.locator('[data-watermark-preview]').first()).toContainText('DRAFT');
-  await expect(page.getByText(/applied to all 1 page/i)).toBeVisible();
+  await expect(page.locator('[data-generic-preview] .preview-page')).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.keyboard.press('Tab');
   // Tab from the text field reaches the run button or a nearer control; run via keyboard regardless.

@@ -288,3 +288,23 @@ test('app workspace for csv-to-pdf stays noindex and carries no landing guide', 
   await expect(page.locator('.tool-marketing-stack')).toHaveCount(0);
   await expect(page.locator('.cv-guide')).toHaveCount(0);
 });
+
+test('wide CSV header and body values stay inside all twelve columns', async ({ page }) => {
+  await page.goto('/app/csv-to-pdf/');
+  const row = Array(12).fill('W'.repeat(48)).join(',');
+  await chooseCsv(page, 'wide.csv', Buffer.from(row + '\n' + row));
+  const bytes = await convertAndDownload(page, 'wide.pdf');
+  const task = getDocument({ data: new Uint8Array(bytes), useSystemFonts: true });
+  try {
+    const sheet = await (await task.promise).getPage(1);
+    const content = await sheet.getTextContent();
+    const cells = content.items.flatMap(item => 'str' in item && item.str.trim() ? [item] : []);
+    expect(cells).toHaveLength(24);
+    cells.forEach((cell, index) => {
+      expect(cell.str).toMatch(/^W+(…|\.\.\.)$/);
+      expect(cell.transform[4] + cell.width).toBeLessThanOrEqual(36 + (index % 12 + 1) * 45 - 3.9);
+    });
+  } finally {
+    await task.destroy();
+  }
+});

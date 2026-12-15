@@ -1,4 +1,4 @@
-import { fileSize, messages, type Locale } from '../i18n';
+import { messages, type Locale } from '../i18n';
 
 type PreviewSession = { release(): void };
 
@@ -24,9 +24,7 @@ function zoomLabel(zoom: number) {
   return `${Math.round(zoom * 100)}%`;
 }
 
-function buildToolbar(locale: Locale) {
-  const bar = document.createElement('div');
-  bar.className = 'preview-toolbar';
+function buildZoom(locale: Locale) {
   const group = document.createElement('div');
   group.className = 'preview-zoom';
   group.setAttribute('role', 'group');
@@ -57,18 +55,128 @@ function buildToolbar(locale: Locale) {
   fit.setAttribute('aria-label', 'Fit to width');
   group.append(out, label, plus, fit);
 
-  const count = document.createElement('span');
-  count.className = 'preview-count';
-  count.dataset.previewCount = '';
-  bar.append(group, count);
-  return { bar, out, label, plus, fit, count };
+  return { group, out, label, plus, fit };
+}
+
+function computeImageWidth(containerWidth: number, naturalWidth: number, naturalHeight: number, zoom: number) {
+  const maxW = Math.max(160, containerWidth - 24);
+  const maxH = Math.max(320, Math.round(window.innerHeight * 0.62));
+  let fitWidth = Math.min(
+    maxW,
+    Math.min(naturalWidth * 4, Math.max(naturalWidth, Math.min(580, Math.round(maxW * 0.72)))),
+  );
+  if (naturalHeight > 0 && (fitWidth * naturalHeight) / naturalWidth > maxH) {
+    fitWidth = Math.max(120, Math.floor((maxH * naturalWidth) / naturalHeight));
+  }
+  return Math.max(1, Math.round(fitWidth * zoom));
+}
+
+export function sizePreviewImage(pages: HTMLElement, image: HTMLImageElement, zoom: number) {
+  image.dataset.zoom = String(zoom);
+  if (image.complete && image.naturalWidth > 0) {
+    image.classList.toggle('preview-fit', zoom === 1);
+    image.style.inlineSize = `${computeImageWidth(pages.clientWidth || 480, image.naturalWidth, image.naturalHeight, zoom)}px`;
+    return;
+  }
+  if (zoom === 1) {
+    image.classList.add('preview-fit');
+    image.style.inlineSize = '';
+  } else {
+    image.classList.remove('preview-fit');
+    image.style.inlineSize = `${Math.round(zoom * 100)}%`;
+  }
 }
 
 function clearPreview(stage: HTMLElement) {
   previewGeneration += 1;
   activePreview?.release();
   activePreview = undefined;
-  stage.replaceChildren();
+  stage.querySelector('.preview-pages')?.remove();
+  stage.querySelector('.preview-zoom')?.remove();
+  stage.querySelector('[data-image-compare]')?.remove();
+}
+
+export function clearPreviewComparison(stage: HTMLElement) {
+  stage.querySelector('[data-image-compare]')?.remove();
+  const customPreview = stage.querySelector<HTMLElement>('image-preview');
+  if (customPreview) {
+    customPreview.dispatchEvent(new CustomEvent('image-compare', { detail: { mode: 'before' } }));
+    return;
+  }
+  const image = stage.querySelector<HTMLImageElement>('.preview-pages img');
+  const beforeUrl = image?.dataset.beforeUrl;
+  if (image && beforeUrl) {
+    image.src = beforeUrl;
+    image.alt = image.dataset.beforeAlt ?? '';
+    const pages = image.closest<HTMLElement>('.preview-pages');
+    if (pages) sizePreviewImage(pages, image, Number(image.dataset.zoom || 1));
+  }
+}
+
+export function setPreviewComparison(
+  stage: HTMLElement,
+  options: { beforeUrl?: string; afterUrl: string; beforeAlt: string; afterAlt: string },
+) {
+  stage.querySelector('[data-image-compare]')?.remove();
+  const customPreview = stage.querySelector<HTMLElement>('image-preview');
+  if (customPreview) {
+    const compare = buildCompareBar((mode) => {
+      customPreview.dispatchEvent(new CustomEvent('image-compare', { detail: { mode, afterUrl: options.afterUrl } }));
+    });
+    stage.querySelector('.preview-toolbar')?.after(compare);
+    customPreview.dispatchEvent(new CustomEvent('image-compare', { detail: { mode: 'after', afterUrl: options.afterUrl } }));
+    return;
+  }
+  const pages = stage.querySelector<HTMLElement>('.preview-pages');
+  if (!pages) return;
+  let image = pages.querySelector<HTMLImageElement>('img');
+  if (!image) {
+    pages.replaceChildren();
+    image = document.createElement('img');
+    image.onload = () => sizePreviewImage(pages, image!, Number(image!.dataset.zoom || 1));
+    pages.append(image);
+  }
+  if (!image.dataset.beforeUrl && options.beforeUrl) {
+    image.dataset.beforeUrl = options.beforeUrl;
+    image.dataset.beforeAlt = options.beforeAlt;
+  }
+  const beforeUrl = image.dataset.beforeUrl || options.beforeUrl;
+  const applyMode = (mode: 'before' | 'after') => {
+    const targetSrc = mode === 'after' ? options.afterUrl : beforeUrl;
+    if (!targetSrc || !image) return;
+    image.src = targetSrc;
+    image.alt = mode === 'after' ? options.afterAlt : (image.dataset.beforeAlt || options.beforeAlt);
+    sizePreviewImage(pages, image, Number(image.dataset.zoom || 1));
+  };
+  if (beforeUrl) {
+    const compare = buildCompareBar(applyMode);
+    stage.querySelector('.preview-toolbar')?.after(compare);
+  }
+  applyMode('after');
+}
+
+function buildCompareBar(onChange: (mode: 'before' | 'after') => void) {
+  const group = document.createElement('div');
+  group.className = 'preview-compare';
+  group.dataset.imageCompare = '';
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', 'Compare images');
+  for (const [label, mode] of [['Before', 'before'], ['After', 'after']] as const) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'button secondary';
+    button.dataset.compare = mode;
+    button.textContent = label;
+    button.setAttribute('aria-pressed', String(mode === 'after'));
+    button.addEventListener('click', () => {
+      for (const item of group.querySelectorAll('button')) {
+        item.setAttribute('aria-pressed', String(item === button));
+      }
+      onChange(mode);
+    });
+    group.append(button);
+  }
+  return group;
 }
 
 export async function renderFilePreview(
@@ -77,17 +185,14 @@ export async function renderFilePreview(
   const [file] = files;
   if (!file) return;
   const text = messages(locale).tool;
-  const total = files.reduce((sum, item) => sum + item.size, 0);
-  meta.textContent = files.length > 1
-    ? `${files.length} files (${fileSize(total, locale)})`
-    : `${file.name} (${fileSize(file.size, locale)})`;
+  meta.title = files.map(item => item.name).join('\n');
+  meta.textContent = files.length > 1 ? text.selectedCount(files.length) : file.name;
   clearPreview(stage);
   const generation = previewGeneration;
 
-  const { bar, out, label, plus, fit, count } = buildToolbar(locale);
-  const pages = document.createElement('div');
-  pages.className = 'preview-pages';
-  stage.append(bar, pages);
+  const { group, out, label, plus, fit } = buildZoom(locale);
+  stage.querySelector('.preview-toolbar')!.prepend(group);
+  const customPreview = stage.querySelector<HTMLElement>('image-preview');
 
   let zoomIndex = 2;
   let session: PreviewSession | undefined;
@@ -99,16 +204,46 @@ export async function renderFilePreview(
     plus.disabled = zoomIndex === ZOOM_STEPS.length - 1;
   };
 
+  if (customPreview && isImage(file)) {
+    const applyCustomZoom = () => {
+      if (!alive()) return;
+      customPreview.dispatchEvent(new CustomEvent('image-zoom', { detail: { zoom: ZOOM_STEPS[zoomIndex] } }));
+      syncControls();
+    };
+    out.addEventListener('click', () => {
+      if (zoomIndex > 0) {
+        zoomIndex -= 1;
+        applyCustomZoom();
+      }
+    });
+    plus.addEventListener('click', () => {
+      if (zoomIndex < ZOOM_STEPS.length - 1) {
+        zoomIndex += 1;
+        applyCustomZoom();
+      }
+    });
+    fit.addEventListener('click', () => {
+      zoomIndex = 2;
+      applyCustomZoom();
+    });
+    applyCustomZoom();
+    return;
+  }
+
+  const pages = document.createElement('div');
+  pages.className = 'preview-pages';
+  stage.append(pages);
+
   if (isPdf(file)) {
     try {
       const { openLocalPdf } = await import('./pdf/local-pdf');
       if (!alive()) return;
-      const pdf = await openLocalPdf(file, { maxPages: 30 });
+      const pdf = await openLocalPdf(file);
       if (!alive()) {
         await pdf.close().catch(() => {});
         return;
       }
-      count.textContent = pdf.pageCount === 1 ? '1 page' : `${pdf.pageCount} pages`;
+      pages.dataset.pageCount = String(pdf.pageCount);
       let rendered: { release(): void }[] = [];
       session = {
         release() {
@@ -124,18 +259,20 @@ export async function renderFilePreview(
       const availableWidth = Math.max(160, pages.clientWidth - 32);
       const stageHeight = Math.max(380, Math.min(540, Math.round(window.innerHeight * 0.54)));
       const fitScale = Math.min(2, availableWidth / unitWidth, stageHeight / unitHeight);
+      let revision = 0;
       const paintPdfPages = async (scale: number) => {
+        const request = ++revision;
         for (const page of rendered) page.release();
         rendered = [];
         pages.replaceChildren();
         // Bound total memory across all visible canvases: a single page may use
-        // up to 12 MP for a genuinely sharp 500% zoom, while a 30-page document
+        // up to 12 MP for a genuinely sharp 500% zoom, while a multi-page document
         // shares a ~48 MP budget so every page still gains resolution with zoom.
         const perPagePixels = Math.min(12_000_000, Math.floor(48_000_000 / pdf.pageCount));
         for (let number = 1; number <= pdf.pageCount; number += 1) {
           if (!alive()) return;
           const output = await pdf.renderPage(number, { scale, maxSide: 3000, maxPixels: perPagePixels });
-          if (!alive()) {
+          if (!alive() || request !== revision) {
             output.release();
             return;
           }
@@ -143,17 +280,20 @@ export async function renderFilePreview(
           frame.className = 'preview-page';
           const caption = document.createElement('figcaption');
           caption.textContent = `Page ${number} of ${pdf.pageCount}`;
-          frame.append(output.canvas, caption);
+          const paper = document.createElement('div');
+          paper.className = 'preview-paper';
+          const { viewBox, rotation } = output.viewport;
+          const sideways = rotation === 90 || rotation === 270;
+          paper.dataset.width = String(sideways ? viewBox[3] - viewBox[1] : viewBox[2] - viewBox[0]);
+          paper.dataset.height = String(sideways ? viewBox[2] - viewBox[0] : viewBox[3] - viewBox[1]);
+          paper.append(output.canvas);
+          frame.append(paper, caption);
           pages.append(frame);
           rendered.push(output);
         }
-      };
-      const repaint = async () => {
-        if (!alive()) return;
-        await paintPdfPages(fitScale * ZOOM_STEPS[zoomIndex]);
-        if (!alive()) return;
         syncControls();
       };
+      const repaint = () => paintPdfPages(fitScale * ZOOM_STEPS[zoomIndex]);
       out.onclick = () => {
         if (zoomIndex > 0) {
           zoomIndex -= 1;
@@ -171,11 +311,9 @@ export async function renderFilePreview(
         void repaint();
       };
       await paintPdfPages(fitScale);
-      if (!alive()) return;
-      syncControls();
     } catch {
       if (!alive()) return;
-      count.textContent = '';
+      delete pages.dataset.pageCount;
       paintPlaceholder(pages, files, 'Preview unavailable. You can still process this file.');
     }
     return;
@@ -183,14 +321,18 @@ export async function renderFilePreview(
 
   if (isImage(file)) {
     if (!isPreviewable(file)) {
-      bar.hidden = true;
+      group.remove();
       if (!alive()) return;
       paintPlaceholder(pages, files, messages(locale).imagePreview.unavailableFormat);
       return;
     }
+    paintImage(pages, file, text.selectedCount(files.length), ZOOM_STEPS[zoomIndex]);
+    syncControls();
     const repaint = () => {
       if (!alive()) return;
-      paintImage(pages, file, text.selectedCount(files.length), ZOOM_STEPS[zoomIndex]);
+      const existing = pages.querySelector<HTMLImageElement>('img');
+      if (existing) sizePreviewImage(pages, existing, ZOOM_STEPS[zoomIndex]);
+      else paintImage(pages, file, text.selectedCount(files.length), ZOOM_STEPS[zoomIndex]);
       syncControls();
     };
     out.addEventListener('click', () => {
@@ -209,11 +351,9 @@ export async function renderFilePreview(
       zoomIndex = 2;
       repaint();
     });
-    repaint();
     return;
   }
 
-  count.textContent = '';
   paintPlaceholder(pages, files);
   syncControls();
   out.disabled = true;
@@ -224,36 +364,41 @@ export async function renderFilePreview(
 function paintImage(pages: HTMLElement, file: File, alt: string, zoom: number) {
   pages.replaceChildren();
   const url = URL.createObjectURL(file);
+  const image = document.createElement('img');
+  image.dataset.beforeUrl = url;
+  image.dataset.beforeAlt = alt;
+  image.alt = alt;
+  const observer = typeof ResizeObserver !== 'undefined'
+    ? new ResizeObserver(() => sizePreviewImage(pages, image, Number(image.dataset.zoom || zoom)))
+    : undefined;
+  observer?.observe(pages);
+  image.addEventListener('load', () => sizePreviewImage(pages, image, Number(image.dataset.zoom || zoom)));
+  image.src = url;
+  sizePreviewImage(pages, image, zoom);
   const previous = activePreview;
   activePreview = {
     release() {
+      observer?.disconnect();
       previous?.release();
       URL.revokeObjectURL(url);
     },
   };
-  const image = document.createElement('img');
-  image.src = url;
-  image.alt = alt;
-  if (zoom === 1) {
-    image.classList.add('preview-fit');
-    image.style.inlineSize = '';
-  } else {
-    image.classList.remove('preview-fit');
-    image.style.inlineSize = `${Math.round(zoom * 100)}%`;
-  }
   pages.append(image);
 }
 
-function paintPlaceholder(pages: HTMLElement, files: readonly File[], message = 'Ready to process on this device.') {
+function paintPlaceholder(pages: HTMLElement, files: readonly File[], message?: string) {
   pages.replaceChildren();
   const placeholder = document.createElement('div');
   placeholder.className = 'converter-preview-placeholder';
   const name = document.createElement('strong');
   const [file] = files;
   name.textContent = files.length > 1 ? `${files.length} files selected` : file?.name ?? '';
-  const hint = document.createElement('span');
-  hint.textContent = message;
-  placeholder.append(name, hint);
+  placeholder.append(name);
+  if (message) {
+    const hint = document.createElement('span');
+    hint.textContent = message;
+    placeholder.append(hint);
+  }
   pages.append(placeholder);
 }
 
@@ -280,8 +425,14 @@ export function hideGenericWorkspace(form: HTMLFormElement) {
   const shell = form.querySelector<HTMLElement>('[data-generic-workspace]');
   const stage = form.querySelector<HTMLElement>('[data-generic-preview]');
   if (!shell || !stage) return;
+  returnToPicker(shell, stage);
+}
+
+export function returnToPicker(shell: HTMLElement, stage: HTMLElement) {
   shell.hidden = true;
-  if (!document.body.classList.contains('app-empty')) document.body.classList.remove('tool-workspace-active');
+  const classes = document.body.classList;
+  if (classes.contains('app-shell')) classes.add('tool-workspace-active', 'app-empty');
+  else if (!classes.contains('app-empty')) classes.remove('tool-workspace-active');
   releaseFilePreview(stage);
 }
 

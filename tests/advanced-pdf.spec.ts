@@ -196,9 +196,9 @@ test('a guest makes completed form fields permanent while preserving searchable 
   await pickPdf(page, await pdf.save(), 'application.pdf');
   await page.getByLabel(/Make form entries permanent/).check();
   await page.getByRole('button', { name: 'Flatten PDF', exact: true }).click();
-  await expect(page.locator('[data-result-summary]')).toContainText('Done');
+  await expect(page.locator('[data-compress-done]')).toContainText('Done');
   await expect(page.getByText('1 page · form entries permanent, text still searchable')).toBeVisible();
-  await expect(page.locator('[data-result-continue]')).toContainText('Compress PDF');
+  await expect(page.locator('[data-compress-continue]')).toContainText('Merge');
   const bytes = await downloadPdf(page);
   expect((await readText(bytes)).join(' ')).toContain('Original PDF text Jordan Rivera');
   const output = getDocument({ data: new Uint8Array(bytes) });
@@ -220,8 +220,9 @@ test('a guest renders a static copy with the original visible page size and rota
   await pickPdf(page, await pdf.save());
   await page.getByLabel(/Render pages as images/).check();
   await page.getByRole('button', { name: 'Flatten PDF', exact: true }).click();
+  await expect(page.locator('[data-compress-done]')).toContainText('Done');
   await expect(page.getByText('2 pages · rendered as images, no selectable text')).toBeVisible();
-  await expect(page.locator('[data-result-continue]')).toContainText('Compress PDF');
+  await expect(page.locator('[data-compress-continue]')).toContainText('Merge');
   const bytes = await downloadPdf(page);
   const output = getDocument({ data: new Uint8Array(bytes) });
   try {

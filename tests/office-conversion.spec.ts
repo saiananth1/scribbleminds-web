@@ -68,9 +68,9 @@ test('a guest converts a Word file to PDF on-device with no upload', async ({ pa
   const docx = await readFile(new URL('./fixtures/office/meeting.docx', import.meta.url));
   await choose(page, 'Choose Word', 'meeting.docx', docx, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
   await expect(page.locator('[data-generic-workspace]')).toBeVisible();
-  await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
-  await expect(page.locator('[data-generic-workspace]').getByText('First run downloads a conversion engine of about 243 MB and needs about 1.3 GB of free memory; later runs reuse it.')).toBeVisible();
-  await expect(page.getByText('Chinese, Japanese, and Korean characters may not convert correctly because the built-in fonts do not cover them.', { exact: true })).toBeVisible();
+  await expect(page.locator('[data-generic-workspace]')).not.toContainText('This tool processes files on your device.');
+  await expect(page.locator('[data-generic-workspace]').getByText('First run downloads a conversion engine of about 243 MB and needs about 1.3 GB of free memory; later runs reuse it.')).toHaveCount(0);
+  await expect(page.locator('[data-generic-workspace]').getByText('Chinese, Japanese, and Korean characters may not convert correctly because the built-in fonts do not cover them.', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Convert Word to PDF' }).click();
   const downloading = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Download PDF meeting.pdf', exact: true }).click();
@@ -95,8 +95,8 @@ test('a guest converts an ODT file to PDF on-device with no upload', async ({ pa
   const odt = await readFile(new URL('./fixtures/office/notes.odt', import.meta.url));
   await choose(page, 'Choose ODT', 'notes.odt', odt, 'application/vnd.oasis.opendocument.text');
   await expect(page.locator('[data-generic-workspace]')).toBeVisible();
-  await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
-  await expect(page.locator('[data-generic-workspace]').getByText('First run downloads a conversion engine of about 243 MB and needs about 1.3 GB of free memory; later runs reuse it.')).toBeVisible();
+  await expect(page.locator('[data-generic-workspace]')).not.toContainText('This tool processes files on your device.');
+  await expect(page.locator('[data-generic-workspace]').getByText('First run downloads a conversion engine of about 243 MB and needs about 1.3 GB of free memory; later runs reuse it.')).toHaveCount(0);
   await page.getByRole('button', { name: 'Convert ODT to PDF' }).click();
   const downloading = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Download PDF notes.pdf', exact: true }).click();
@@ -145,7 +145,7 @@ test('pdf-to-word discloses the upload and fails honestly without a provider', a
   expect(apiTraffic).toEqual([]);
 
   await page.getByRole('button', { name: 'Upload and convert', exact: true }).click();
-  await expect(page.getByText('PDF to Word conversion is not configured on this server yet. Your upload is kept temporarily so you can retry later, and no file was produced.')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('[data-pdf-to-word-workspace]').getByRole('alert').getByText('PDF to Word conversion is not configured on this server yet. Your upload is kept temporarily so you can retry later, and no file was produced.')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('link', { name: /Download/i })).toHaveCount(0);
   // The failure is recoverable by retrying (for example after an
   // administrator configures a provider), so Retry stays available.
@@ -164,12 +164,13 @@ test('pdf-to-word retry requeues a failed job', async ({ page }) => {
   await choose(page, 'Choose PDF', 'retry.pdf', pdfBytes, 'application/pdf');
   await page.getByRole('button', { name: 'Upload and convert', exact: true }).click();
   const honest = 'PDF to Word conversion is not configured on this server yet. Your upload is kept temporarily so you can retry later, and no file was produced.';
-  await expect(page.getByText(honest)).toBeVisible({ timeout: 60_000 });
+  const workspace = page.locator('[data-pdf-to-word-workspace]');
+  await expect(workspace.getByRole('alert').getByText(honest)).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'Retry conversion', exact: true }).click();
   // The server claims a queued job on first poll, so the requeued lifecycle
   // is observable as processing before it settles again.
-  await expect(page.getByText('Converting on the server…')).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText(honest)).toBeVisible({ timeout: 60_000 });
+  await expect(workspace.getByText('Converting on the server…')).toBeVisible({ timeout: 30_000 });
+  await expect(workspace.getByRole('alert').getByText(honest)).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('link', { name: /Download/i })).toHaveCount(0);
 });
 

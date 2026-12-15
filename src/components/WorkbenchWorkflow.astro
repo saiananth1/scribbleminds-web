@@ -38,6 +38,12 @@ const sourceIds = sourceFields[tool.slug] ?? (
   file?.kind === 'file' && (!file.optional || !textareas.length) ? [] : textareas.length ? textareas.map(f => f.id) : scalar ? [scalar.id] : []
 );
 const heroMode = file && !sourceIds.length ? 'file' : sourceIds.length ? 'text' : 'launch';
+const isCalculator =
+  tool.slug.endsWith('-calculator') ||
+  copy.title.endsWith('Calculator') ||
+  (!file && !textareas.length && tool.fields.length > 0 && (
+    tool.category === 'utilities' || tool.category === 'business' || tool.slug.endsWith('-converter')
+  ));
 const initialStage = appMode ? 'workspace' : 'landing';
 const config = {
   slug: tool.slug,
@@ -51,6 +57,7 @@ const config = {
   class="wb-shell tool-hero-shell"
   aria-label={copy.title}
   data-wb-hero={heroMode}
+  data-calculator={isCalculator ? '' : undefined}
   data-wb-stage={initialStage}
 >
   <form
@@ -274,7 +281,7 @@ const config = {
           <button type="submit" class="button wb-run-btn" data-wb-run>
             <span class="wb-hero-only">{heroMode === 'launch' ? 'Open tool' : copy.action}</span>
             <span class="wb-workspace-label">{copy.action}</span><Icon name="arrow" size={18} /></button>
-          <span class="wb-status" data-wb-status aria-live="polite">Ready · 100% local</span>
+          <span class="wb-status" data-wb-status aria-live="polite"></span>
         </div>
       </section>
 
@@ -284,26 +291,9 @@ const config = {
           <div class="wb-bar-actions" data-wb-actions></div>
         </div>
         <p class="wb-meta" data-wb-meta hidden></p>
-        <div class="wb-output-stage" data-wb-output>
-          <p class="wb-placeholder">Your results will appear here.</p>
-        </div>
+        <div class="wb-output-stage" data-wb-output></div>
       </section>
     </div>
-
-    {appMode && (
-      <div class="wb-meta-notes">
-        <p class="wb-note">
-          <Icon name="shield" size={16} />
-          <span>{copy.processingNote}</span>
-        </p>
-        <div class="wb-instructions">
-          <h3>How to use {copy.title}</h3>
-          <ol>
-            {copy.instructions.map((step) => <li>{step}</li>)}
-          </ol>
-        </div>
-      </div>
-    )}
   </form>
   <slot name="after-hero" />
 </section>
@@ -319,10 +309,10 @@ const config = {
     background: var(--canvas-soft);
     border-block-end: 1px solid var(--line);
     min-block-size: calc(100dvh - 64px);
-    padding: var(--gutter) var(--gutter) 40px;
+    padding: 0;
   }
   :global(body.tool-workspace-active) .wb-shell[data-wb-stage='workspace'] .wb-form {
-    max-inline-size: var(--workspace);
+    max-inline-size: none;
     margin-inline: auto;
   }
   .wb-shell:is([data-wb-stage='landing'], [data-wb-stage='app-empty']) .wb-grid {
@@ -460,8 +450,49 @@ const config = {
     background: var(--canvas);
   }
   .wb-shell[data-wb-stage='workspace'] .wb-panel {
-    border-radius: 12px;
-    border-color: var(--line);
+    border: 0;
+    border-block-end: 1px solid var(--line);
+  }
+  .wb-shell[data-wb-stage='workspace'] .wb-grid { gap: 0; }
+  .wb-shell[data-wb-stage='workspace'] .wb-panel-bar {
+    min-block-size: 65px;
+    background: var(--canvas);
+    border-radius: 0;
+  }
+  .wb-shell[data-calculator] .wb-meta {
+    font-size: clamp(1.125rem, 2vw, 1.5rem);
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    padding: 16px;
+    background: var(--primary-tint);
+  }
+  .wb-shell[data-calculator] :global(.wb-table :is(th, td):last-child) {
+    text-align: end;
+  }
+  .wb-shell[data-calculator] :global(.wb-table td:last-child) {
+    font-weight: 600;
+  }
+  @media (min-width: 900px) {
+    .wb-shell[data-wb-stage='workspace'] .wb-grid { min-block-size: calc(100dvh - 65px); }
+    .wb-shell[data-wb-stage='workspace'] .wb-input-panel { border-inline-end: 1px solid var(--line); }
+    .wb-shell[data-wb-stage='workspace'][data-calculator] .wb-grid { grid-template-columns: minmax(20rem, 40%) minmax(0, 1fr); }
+    .wb-shell[data-wb-stage='workspace'][data-wb-hero='text'] :is(.wb-textarea, :global(.wb-pre)) {
+      min-block-size: clamp(16rem, 40svh, 36rem);
+    }
+  }
+  @media (max-width: 899px) {
+    .wb-shell[data-wb-stage='workspace'] .wb-submit-row {
+      position: sticky;
+      inset-block-end: 0;
+      z-index: 2;
+      background: var(--canvas);
+      padding-block: 8px max(8px, env(safe-area-inset-bottom));
+    }
+    .wb-shell[data-wb-stage='workspace'] .wb-run-btn { inline-size: 100%; }
+  }
+  .wb-shell[data-wb-stage='workspace'] .wb-bar-actions :global(.wb-action-btn) {
+    overflow-wrap: anywhere;
+    min-inline-size: 0;
   }
   .wb-panel .wb-panel-bar { border-radius: 12px 12px 0 0; }
   .wb-panel .wb-panel-bar h2 { font-weight: 620; }
@@ -469,6 +500,10 @@ const config = {
     border-radius: 8px;
     padding: 16px;
     border-color: #94a3bb;
+  }
+  .wb-shell[data-wb-stage='workspace'] :global(.wb-pre) {
+    border-radius: 8px;
+    padding: 16px;
   }
   .wb-shell .wb-panel .wb-textarea:is(:focus, :hover) { border-color: var(--primary); }
   .wb-shell[data-wb-stage='workspace'] .wb-panel .button:not(.wb-drop-choose) { border-radius: 8px; }
@@ -513,7 +548,7 @@ const config = {
     letter-spacing: -0.015em;
     color: var(--deep-blue);
   }
-  .wb-panel-bar :global(svg), .wb-note :global(svg) { color: var(--primary); }
+  .wb-panel-bar :global(svg) { color: var(--primary); }
   .wb-bar-actions { display: flex; flex-wrap: wrap; gap: 8px; min-inline-size: 0; }
   .wb-btn-sm, :global(.wb-action-btn) {
     min-block-size: var(--touch);
@@ -588,23 +623,13 @@ const config = {
     color: var(--ink);
   }
   .wb-output-stage { gap: 12px; align-content: start; }
-  .wb-output-stage:has(> :global(.wb-placeholder)) {
+  .wb-output-stage:empty {
     min-block-size: 10rem;
     background: color-mix(in srgb, var(--hover) 55%, var(--canvas));
-    align-content: center;
-    justify-items: center;
-    padding: 24px;
-  }
-  :global(.wb-placeholder) {
-    color: var(--muted);
-    font-size: 0.9375rem;
-    max-inline-size: 34ch;
-    text-wrap: balance;
-    text-align: center;
   }
   @media (min-width: 900px) {
     .wb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
-    .wb-output-panel:has(:global(.wb-placeholder)) { grid-template-rows: auto 1fr; }
+    .wb-output-panel:has(.wb-output-stage:empty) { grid-template-rows: auto 1fr; }
   }
   @media (max-width: 479px) {
     .wb-submit-row { justify-content: center; }
@@ -618,7 +643,6 @@ const config = {
     background: var(--canvas-softer);
     border: 1px solid var(--line);
     overflow-x: auto;
-    max-block-size: 460px;
     white-space: pre-wrap;
     word-break: break-word;
     font-size: 0.875rem;
@@ -632,7 +656,6 @@ const config = {
   :global(.wb-table-wrap) {
     overflow-x: auto;
     border: 1px solid var(--line);
-    max-block-size: 420px;
   }
   :global(.wb-table) {
     inline-size: 100%;
@@ -667,22 +690,4 @@ const config = {
     color: var(--muted);
     margin: 0;
   }
-  .wb-meta-notes {
-    display: grid;
-    gap: 16px;
-    padding: 18px 20px;
-    background: var(--canvas-soft);
-    border: 1px solid var(--line);
-  }
-  .wb-note {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0;
-    font-size: 0.9375rem;
-    font-weight: 500;
-    color: var(--ink);
-  }
-  .wb-instructions h3 { font-size: 1rem; margin-block-end: 8px; }
-  .wb-instructions ol { margin: 0; padding-inline-start: 20px; display: grid; gap: 4px; font-size: 0.9375rem; color: var(--text); }
 </style>

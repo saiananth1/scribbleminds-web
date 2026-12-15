@@ -93,8 +93,8 @@ test('a guest converts an Excel file to PDF on-device with no upload', async ({ 
   const xlsx = await readFile(new URL('./fixtures/office/budget.xlsx', import.meta.url));
   await choose(page, 'Choose Excel', 'budget.xlsx', xlsx, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   await expect(page.locator('[data-generic-workspace]')).toBeVisible();
-  await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
-  await expect(page.getByText('First run downloads a conversion engine of about 243 MB and needs about 1.3 GB of free memory; later runs reuse it.')).toBeVisible();
+  await expect(page.locator('[data-generic-workspace]')).not.toContainText('This tool processes files on your device.');
+  await expect(page.locator('[data-generic-workspace]').getByText('First run downloads a conversion engine of about 243 MB and needs about 1.3 GB of free memory; later runs reuse it.')).toHaveCount(0);
   await page.getByRole('button', { name: 'Convert Excel to PDF' }).click();
   const downloading = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Download PDF budget.pdf', exact: true }).click();
@@ -125,7 +125,7 @@ test('a guest converts a PowerPoint file to PDF on-device with no upload', async
   const pptx = await readFile(new URL('./fixtures/office/deck.pptx', import.meta.url));
   await choose(page, 'Choose PowerPoint', 'deck.pptx', pptx, 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
   await expect(page.locator('[data-generic-workspace]')).toBeVisible();
-  await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
+  await expect(page.locator('[data-generic-workspace]')).not.toContainText('This tool processes files on your device.');
   await page.getByRole('button', { name: 'Convert PowerPoint to PDF' }).click();
   const downloading = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Download PDF deck.pdf', exact: true }).click();
@@ -214,7 +214,7 @@ test('pdf-to-excel discloses the upload and fails honestly without a provider', 
   expect(apiTraffic).toEqual([]);
 
   await page.getByRole('button', { name: 'Upload and convert', exact: true }).click();
-  await expect(page.getByText('PDF to Excel conversion is not configured on this server yet. Your upload is kept temporarily so you can retry later, and no file was produced.')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('[data-pdf-to-excel-workspace]').getByRole('alert').getByText('PDF to Excel conversion is not configured on this server yet. Your upload is kept temporarily so you can retry later, and no file was produced.')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('link', { name: /Download/i })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Retry conversion', exact: true })).toBeVisible();
   expect(apiTraffic.length).toBeGreaterThan(0);
@@ -230,7 +230,7 @@ test('pdf-to-powerpoint discloses the upload and fails honestly without a provid
   await choose(page, 'Choose PDF', 'export.pdf', pdfBytes, 'application/pdf');
   await expect(page.locator('[data-pdf-to-powerpoint-workspace]')).toBeVisible();
   await page.getByRole('button', { name: 'Upload and convert', exact: true }).click();
-  await expect(page.getByText('PDF to PowerPoint conversion is not configured on this server yet. Your upload is kept temporarily so you can retry later, and no file was produced.')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('[data-pdf-to-powerpoint-workspace]').getByRole('alert').getByText('PDF to PowerPoint conversion is not configured on this server yet. Your upload is kept temporarily so you can retry later, and no file was produced.')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('link', { name: /Download/i })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Retry conversion', exact: true })).toBeVisible();
 });

@@ -192,6 +192,247 @@ function renderCompressContinue(host: HTMLElement, isApp: boolean): void {
   host.append(nav);
 }
 
+/**
+ * Standard single-file result screen for all BrowserWorkflow tools.
+ * Mirrors the Compress PDF layout (Done card, split Download, Export As,
+ * Share/Print/Delete, Or-continue-in) without compress-specific estimate,
+ * savings bar, or retry copy. Keeps accessible download names stable so
+ * existing `Download PDF <filename>` assertions keep passing.
+ */
+export function renderStandardResult(
+  host: HTMLElement,
+  deps: CompressResultDeps,
+  input: { name: string; size: number } | undefined,
+  output: ToolResult,
+): void {
+  const { blob, filename } = output;
+  const row = document.createElement('li');
+  row.setAttribute('data-compress-result', '');
+  row.setAttribute('data-standard-result', '');
+
+  const done = document.createElement('div');
+  done.setAttribute('data-compress-done', '');
+  done.className = 'compress-done';
+  const doneLine = document.createElement('p');
+  doneLine.className = 'compress-done-line';
+  const check = document.createElement('span');
+  check.setAttribute('aria-hidden', 'true');
+  check.textContent = '✓';
+  doneLine.append(check, ' Done');
+  const nameLine = document.createElement('p');
+  nameLine.className = 'compress-filename';
+  nameLine.textContent = filename;
+  const card = document.createElement('div');
+  card.className = 'compress-card';
+  const sizes = document.createElement('p');
+  sizes.className = 'compress-sizes';
+  const label = document.createElement('span');
+  label.className = 'compress-label';
+  label.textContent = 'Finished';
+  const measured = document.createElement('strong');
+  measured.textContent = fileSize(blob.size, deps.locale);
+  if (input) {
+    const struck = document.createElement('s');
+    struck.textContent = fileSize(input.size, deps.locale);
+    struck.setAttribute('aria-label', `Original size ${fileSize(input.size, deps.locale)}`);
+    sizes.append(label, ' ', measured, ' ', struck);
+  } else {
+    sizes.append(label, ' ', measured);
+  }
+  card.append(sizes);
+  if (output.note) {
+    const note = document.createElement('p');
+    note.className = 'result-note';
+    note.textContent = output.note;
+    card.append(note);
+  }
+  if (output.notice) {
+    const callout = document.createElement('p');
+    callout.className = 'result-notice';
+    callout.textContent = output.notice;
+    card.append(callout);
+  }
+  done.append(doneLine, nameLine, card);
+  row.append(done);
+
+  const downloadUrl = URL.createObjectURL(blob);
+  deps.urls.add(downloadUrl);
+
+  const split = document.createElement('div');
+  split.className = 'compress-split';
+  split.setAttribute('data-compress-download-split', '');
+  const primary = document.createElement('a');
+  primary.className = 'button';
+  primary.href = downloadUrl;
+  primary.download = filename;
+  primary.textContent = deps.downloadLabel;
+  primary.setAttribute('aria-label', `${deps.downloadLabel} ${filename}`);
+  const chevron = document.createElement('button');
+  chevron.type = 'button';
+  chevron.className = 'button compress-chevron';
+  chevron.setAttribute('aria-label', `Download options for ${filename}`);
+  chevron.setAttribute('aria-haspopup', 'menu');
+  chevron.setAttribute('aria-expanded', 'false');
+  const chevronGlyph = document.createElement('span');
+  chevronGlyph.setAttribute('aria-hidden', 'true');
+  chevronGlyph.textContent = '▾';
+  chevron.append(chevronGlyph);
+  const downloadMenu = document.createElement('div');
+  downloadMenu.className = 'compress-menu';
+  downloadMenu.setAttribute('data-compress-download-menu', '');
+  downloadMenu.setAttribute('role', 'menu');
+  downloadMenu.setAttribute('aria-label', `Download options for ${filename}`);
+  downloadMenu.hidden = true;
+  const downloadClose = wireMenu(chevron, downloadMenu);
+  const isPdf = blob.type === 'application/pdf' || filename.toLowerCase().endsWith('.pdf');
+  downloadMenu.append(
+    menuItem(deps.downloadLabel, () => primary.click(), () => downloadClose.close()),
+    ...(canShareResult(output)
+      ? [menuItem(`${deps.shareLabel}…`, () => openShareResult(output), () => downloadClose.close())]
+      : []),
+    ...(isPdf ? [menuItem(`Print (up to ${pdfLimits.printPages} pages)`, () => void printOutput(), () => downloadClose.close())] : []),
+  );
+  split.append(primary, chevron, downloadMenu);
+  row.append(split);
+
+  if (isPdf) {
+    const exportWrap = document.createElement('div');
+    exportWrap.className = 'compress-export';
+    const exportTrigger = document.createElement('button');
+    exportTrigger.type = 'button';
+    exportTrigger.className = 'button secondary';
+    exportTrigger.textContent = 'Export As';
+    exportTrigger.setAttribute('aria-haspopup', 'menu');
+    exportTrigger.setAttribute('aria-expanded', 'false');
+    const exportMenu = document.createElement('div');
+    exportMenu.className = 'compress-menu';
+    exportMenu.setAttribute('data-compress-export-menu', '');
+    exportMenu.setAttribute('role', 'menu');
+    exportMenu.setAttribute('aria-label', `Export ${filename} as another format`);
+    exportMenu.hidden = true;
+    const exportClose = wireMenu(exportTrigger, exportMenu);
+    exportMenu.append(
+      menuItem('Image (.jpg)', () => void exportOutput('jpg'), () => exportClose.close()),
+      menuItem('Image (.png)', () => void exportOutput('png'), () => exportClose.close()),
+    );
+    exportWrap.append(exportTrigger, exportMenu);
+    row.append(exportWrap);
+  }
+
+  const icons = document.createElement('div');
+  icons.className = 'compress-icons';
+  icons.setAttribute('data-compress-icons', '');
+  if (canShareResult(output)) {
+    const share = document.createElement('button');
+    share.type = 'button';
+    share.className = 'button secondary';
+    share.textContent = 'Share';
+    share.setAttribute('aria-label', `Share result ${filename}`);
+    share.addEventListener('click', () => openShareResult(output));
+    icons.append(share);
+  }
+  if (isPdf) {
+    const print = document.createElement('button');
+    print.type = 'button';
+    print.className = 'button secondary';
+    print.textContent = 'Print';
+    print.setAttribute('aria-label', `Print result ${filename}`);
+    print.addEventListener('click', () => void printOutput());
+    icons.append(print);
+  }
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'button secondary';
+  remove.textContent = 'Delete';
+  remove.setAttribute('aria-label', 'Delete result');
+  remove.addEventListener('click', () => deps.invokeStartOver());
+  icons.append(remove);
+  row.append(icons);
+
+  // Same follow-up pattern as Compress PDF: glyph tiles + Show more/less.
+  // Navigates without carrying file bytes, matching the rest of the app.
+  renderCompressContinue(row, deps.isApp);
+
+  async function printOutput() {
+    if (deps.isBusy()) return;
+    deps.status.textContent = 'Preparing print preview…';
+    try {
+      const { openLocalPdf } = await import('./local-pdf');
+      const document_ = await openLocalPdf(new File([blob], filename, { type: 'application/pdf' }));
+      try {
+        const { printPdf } = await import('./print-pdf');
+        const controller = new AbortController();
+        await printPdf(document_, controller.signal, (text) => { deps.status.textContent = text; });
+      } finally {
+        await document_.close().catch(() => {});
+      }
+      deps.status.textContent = 'Print dialog requested. Use your browser’s print options to continue.';
+    } catch (error) {
+      deps.reportError(error instanceof ToolError ? error.message : 'The file could not be printed. Try downloading it instead.');
+      deps.status.textContent = '';
+    }
+  }
+
+  let exporting = false;
+  async function exportOutput(format: 'jpg' | 'png') {
+    if (deps.isBusy() || exporting) return;
+    exporting = true;
+    const label = format.toUpperCase();
+    deps.status.textContent = `Preparing ${label} export…`;
+    const release: Array<() => void> = [];
+    try {
+      const { exportPages } = await import('./export-pages');
+      const source = new File([blob], filename, { type: 'application/pdf' });
+      const artifacts = await exportPages(
+        { files: { pdf: [source] }, fields: {}, messages: {}, signal: new AbortController().signal, onDispose: (fn) => release.push(fn) },
+        format,
+      );
+      if (artifacts.length === 1) {
+        const [single] = artifacts;
+        const url = URL.createObjectURL(single.blob);
+        deps.urls.add(url);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = single.filename;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        deps.status.textContent = `Exported 1 ${label} image.`;
+        return;
+      }
+      const entries = [];
+      for (const { blob: pageBlob, filename: pageName } of artifacts) {
+        entries.push({ filename: pageName, data: new Uint8Array(await pageBlob.arrayBuffer()) });
+      }
+      const archive = createZipArchive(entries);
+      const url = URL.createObjectURL(archive);
+      deps.urls.add(url);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = zipFilename(fileStem(input?.name ?? filename), `${format}-pages`);
+      document.body.append(link);
+      link.click();
+      link.remove();
+      deps.status.textContent = `Exported ${artifacts.length} ${label} images as a ZIP file.`;
+    } catch (error) {
+      const message = error instanceof ToolError && /30 pages/.test(error.message)
+        ? 'This PDF has more than 30 pages. Export As supports up to 30 pages.'
+        : error instanceof ToolError
+          ? error.message
+          : 'The pages could not be exported. Try downloading the PDF instead.';
+      deps.reportError(message);
+      deps.status.textContent = '';
+    } finally {
+      for (const dispose of release) {
+        try { dispose(); } catch { /* ignore cleanup failures */ }
+      }
+      exporting = false;
+    }
+  }
+
+  host.append(row);
+}
+
 export function renderCompressResult(
   host: HTMLElement,
   deps: CompressResultDeps,
@@ -373,7 +614,7 @@ export function renderCompressResult(
   remove.type = 'button';
   remove.className = 'button secondary';
   remove.textContent = 'Delete';
-  remove.setAttribute('aria-label', 'Delete result and start over');
+  remove.setAttribute('aria-label', 'Delete result');
   remove.addEventListener('click', () => deps.invokeStartOver());
   icons.append(print, remove);
   row.append(icons);

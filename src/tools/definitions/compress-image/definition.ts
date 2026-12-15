@@ -15,15 +15,9 @@ export default defineTool({
         heading: 'Compress image',
       },
       fields: {
-        bytes: {
-          label: 'Maximum bytes',
-          hint: 'Pick a limit below or type an exact number of bytes. 1 KB = 1,000 bytes.',
-        },
+        bytes: { label: 'Maximum bytes' },
         output: { label: 'Output format', choices: { jpg: 'JPG', webp: 'WebP' } },
-        downscale: {
-          label: 'Allow smaller dimensions',
-          hint: 'Only resize if reducing quality alone can’t meet your limit.',
-        },
+        downscale: { label: 'Allow smaller dimensions' },
       },
       marketing: {
         subtitle: 'Set a size limit for your JPG or WebP and choose whether to keep the original dimensions.',

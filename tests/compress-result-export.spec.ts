@@ -133,7 +133,7 @@ test('icon row shares, prints and deletes with accessible names', async ({ page 
   await row.getByRole('button', { name: /Print.*result/ }).click();
   await expect(page.locator('body')).toHaveAttribute('data-printed', '2');
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
-  await row.getByRole('button', { name: /Delete result and start over/ }).click();
+  await row.getByRole('button', { name: /Delete result/ }).click();
   await expect(page.getByRole('link', { name: /Download PDF/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Choose PDF', exact: true })).toBeVisible();
   await expect(page.locator('[data-compress-done]')).toHaveCount(0);

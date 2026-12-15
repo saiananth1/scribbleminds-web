@@ -23,7 +23,6 @@ const base = pdfForm('number-pdf-pages', {
     },
     margin: {
       label: 'Margin',
-      hint: 'Distance from the page edge.',
       choices: { close: 'Close', standard: 'Standard', generous: 'Generous' },
     },
     start: { label: 'First page number' },

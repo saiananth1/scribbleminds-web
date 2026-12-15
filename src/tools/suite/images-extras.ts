@@ -1,5 +1,7 @@
 import { createZipArchive } from '../zip';
 import type { WorkbenchOutput } from '../types';
+import { fileSize } from '../../i18n';
+import { deltaPercent } from '../result-summary';
 
 const MAX_PIXELS = 40_000_000;
 const MAX_FILES = 20;
@@ -12,6 +14,28 @@ function makeCanvas(width: number, height: number): [HTMLCanvasElement, CanvasRe
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D context is unavailable.');
   return [canvas, ctx];
+}
+
+/** Scale the whole line about its anchor, including any outline, without distorting glyphs. */
+function drawFittedLine(ctx: CanvasRenderingContext2D, text: string, x: number, y: number,
+  top: number, bottom: number, outline = false) {
+  const metrics = ctx.measureText(text);
+  const pad = Math.min(4, ctx.canvas.width * 0.04, x / 2, (ctx.canvas.width - x) / 2);
+  const stroke = outline ? ctx.lineWidth / 2 : 0;
+  const scale = Math.min(1,
+    (x - pad) / Math.max(1, metrics.actualBoundingBoxLeft + stroke),
+    (ctx.canvas.width - x - pad) / Math.max(1, metrics.actualBoundingBoxRight + stroke),
+    (y - top) / Math.max(1, metrics.actualBoundingBoxAscent + stroke),
+    (bottom - y) / Math.max(1, metrics.actualBoundingBoxDescent + stroke));
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  if (outline) {
+    ctx.lineJoin = 'round';
+    ctx.strokeText(text, 0, 0);
+  }
+  ctx.fillText(text, 0, 0);
+  ctx.restore();
 }
 
 function toBlob(canvas: HTMLCanvasElement, mime = 'image/png', quality = 0.92): Promise<Blob> {
@@ -740,6 +764,10 @@ export async function processImagesExtras(
     const targetWidth = Math.round(num('width', 0));
     const downloads: { filename: string; blob: Blob; previewKind: 'img' }[] = [];
     const zipEntries: { filename: string; data: Uint8Array<ArrayBuffer> }[] = [];
+    const showSavings = slug === 'batch-compress' || slug === 'image-optimizer';
+    const rows: string[][] | undefined = showSavings ? [['File', 'Original', 'Compressed', 'Saved']] : undefined;
+    let totalIn = 0;
+    let totalOut = 0;
     const bitmaps = await loadBitmaps(files);
     try {
       for (let i = 0; i < files.length; i += 1) {
@@ -754,15 +782,22 @@ export async function processImagesExtras(
         ctx.drawImage(bitmap, 0, 0, w, h);
         const blob = await toBlob(canvas, mime, quality);
         const filename = `${stemOf(files[i])}.${extFor(format)}`;
+        totalIn += files[i].size;
+        totalOut += blob.size;
+        rows?.push([filename, fileSize(files[i].size, 'en'), fileSize(blob.size, 'en'), deltaPercent(files[i].size, blob.size)]);
         if (files.length === 1 && slug !== 'batch-images' && slug !== 'batch-convert' && slug !== 'batch-compress') downloads.push({ filename, blob, previewKind: 'img' });
         else if (files.length === 1) downloads.push({ filename, blob, previewKind: 'img' });
         else zipEntries.push({ filename, data: new Uint8Array(await blob.arrayBuffer()) });
       }
-      const meta = slug === 'image-optimizer'
+      const baseMeta = slug === 'image-optimizer'
         ? `Optimized ${files.length} image(s) to WebP at ${Math.round(quality * 100)}% quality.`
         : `Converted ${files.length} image(s) to ${format.toUpperCase()}.`;
-      if (zipEntries.length) return { meta: `${meta} Delivered as ZIP.`, downloads: [{ filename: 'converted-images.zip', blob: createZipArchive(zipEntries), previewKind: 'img' }] };
-      return { meta, downloads };
+      const metaWithZip = zipEntries.length ? `${baseMeta} Delivered as ZIP.` : baseMeta;
+      const meta = showSavings
+        ? `${metaWithZip} · ${fileSize(totalIn, 'en')} → ${fileSize(totalOut, 'en')} (${deltaPercent(totalIn, totalOut)})`
+        : metaWithZip;
+      if (zipEntries.length) return { meta, ...(rows ? { rows } : {}), downloads: [{ filename: 'converted-images.zip', blob: createZipArchive(zipEntries), previewKind: 'img' }] };
+      return { meta, ...(rows ? { rows } : {}), downloads };
     } finally { closeAll(bitmaps); }
   }
 
@@ -1094,7 +1129,8 @@ export async function processImagesExtras(
       ctx.font = `500 ${Math.max(16, Math.round(barH * 0.36))}px Inter, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(caption.slice(0, 90), canvas.width / 2, (position === 'top' ? 0 : bitmap.height) + barH / 2);
+      const barTop = position === 'top' ? 0 : bitmap.height;
+      drawFittedLine(ctx, caption.slice(0, 90), canvas.width / 2, barTop + barH / 2, barTop, barTop + barH);
       const blob = await toBlob(canvas);
       return { meta: `Caption “${caption.slice(0, 40)}” added at the ${position}.`, downloads: [{ filename: `${stemOf(file)}-captioned.png`, blob, previewKind: 'img' }] };
     } finally { bitmap.close(); }
@@ -1112,14 +1148,15 @@ export async function processImagesExtras(
     try {
       const [canvas, ctx] = makeCanvas(bitmap.width, bitmap.height);
       ctx.drawImage(bitmap, 0, 0);
-      const fontPx = Math.max(12, Math.round((bitmap.height * sizePct) / 100));
+      const fontPx = Math.min(bitmap.height / 2, Math.max(12, Math.round((bitmap.height * sizePct) / 100)));
+      const inset = Math.min(fontPx * 0.6, bitmap.width / 4);
       ctx.font = `700 ${fontPx}px Inter, sans-serif`;
       ctx.fillStyle = color;
       const positions: Record<string, [number, number, CanvasTextAlign]> = {
         'bottom-center': [bitmap.width / 2, bitmap.height - fontPx * 0.8, 'center'],
         'top-center': [bitmap.width / 2, fontPx * 1.1, 'center'],
-        'bottom-left': [fontPx * 0.6, bitmap.height - fontPx * 0.8, 'left'],
-        'bottom-right': [bitmap.width - fontPx * 0.6, bitmap.height - fontPx * 0.8, 'right'],
+        'bottom-left': [inset, bitmap.height - fontPx * 0.8, 'left'],
+        'bottom-right': [bitmap.width - inset, bitmap.height - fontPx * 0.8, 'right'],
         center: [bitmap.width / 2, bitmap.height / 2, 'center'],
       };
       const [x, y, align] = positions[position] ?? positions['bottom-center'];
@@ -1128,9 +1165,8 @@ export async function processImagesExtras(
       if (outline) {
         ctx.strokeStyle = 'rgba(0,0,0,0.65)';
         ctx.lineWidth = Math.max(2, fontPx / 12);
-        ctx.strokeText(text, x, y);
       }
-      ctx.fillText(text, x, y);
+      drawFittedLine(ctx, text, x, y, 0, bitmap.height, outline);
       const blob = await toBlob(canvas);
       return { meta: `Text placed (${position}).`, downloads: [{ filename: `${stemOf(file)}-text.png`, blob, previewKind: 'img' }] };
     } finally { bitmap.close(); }

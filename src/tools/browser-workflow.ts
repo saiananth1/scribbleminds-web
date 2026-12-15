@@ -1,14 +1,14 @@
 import { fileSize, messages, type Locale } from '../i18n';
 import { loadProcessor } from './processor-loader';
-import { hideGenericWorkspace, renderFilePreview, showGenericWorkspace } from './tool-workspace';
+import { clearPreviewComparison, hideGenericWorkspace, renderFilePreview, setPreviewComparison, showGenericWorkspace } from './tool-workspace';
 import { canShareResult, openShareResult } from '../sharing/share-client';
 import { ToolError, type FieldValue, type FileGroup, type ToolResult } from './types';
 import { describeGroup, pageNumbers } from './pdf/page-ranges';
 import { splitEveryN, splitPerFileError } from './pdf/split-groups';
 import { createZipArchive, zipFilename } from './zip';
 import { continueHref, continueTargetsFor, isThumbnailRenderable } from './continue-links';
-import { renderCompressResult } from './pdf/compress-result';
-import { fileStem, summarizeResults } from './result-summary';
+import { renderCompressResult, renderStandardResult } from './pdf/compress-result';
+import { deltaPercent, fileStem, summarizeResults } from './result-summary';
 
 interface WorkflowConfig {
   slug: string;
@@ -223,6 +223,8 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     lastInputs = [];
     run.removeAttribute('data-converted');
     status.textContent = '';
+    const stage = form.querySelector<HTMLElement>('[data-generic-preview]');
+    if (stage) clearPreviewComparison(stage);
   }
 
   function clearSummary() {
@@ -294,7 +296,7 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     group.selection.hidden = !files.length;
     if (group.schema.id === 'image') preview?.dispatchEvent(new CustomEvent('image-selection', { detail: files[0] }));
     form.dispatchEvent(new CustomEvent('tool-files', { detail: [...files] }));
-    status.textContent = text.selectedCount(files.length);
+    status.textContent = files.length > 1 ? text.selectedCount(files.length) : '';
 
     if (form.hasAttribute('data-converter-workspace')) {
       void import('./converter-workspace').then(({ hideConverterWorkspace, showConverterWorkspace }) => {
@@ -485,7 +487,9 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
 
     lastOutputs = outputs.map((output) => ({ ...output }));
     lastInputs = fileGroups.flatMap((group) => group.files.map((file) => ({ name: file.name, size: file.size })));
-    if (config.slug === 'compress-pdf' && lastOutputs.length === 1 && lastInputs.length === 1) {
+    const singleInSingleOut = lastOutputs.length === 1 && lastInputs.length === 1;
+    const isCompressSingle = config.slug === 'compress-pdf' && singleInSingleOut;
+    if (isCompressSingle) {
       renderCompressResult(
         resultList,
         {
@@ -505,7 +509,49 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
         lastInputs[0],
         lastOutputs[0],
       );
-    } else {
+      // Fall through to generic summary/zip/continue/reset so existing
+      // compress contracts (Start over, etc.) stay intact.
+    }
+    if (singleInSingleOut && config.slug !== 'compress-pdf' && config.slug !== 'compress-image' && config.slug !== 'pdf-converter' && config.slug !== 'split-pdf') {
+      const [single] = lastOutputs;
+      const isPdfOutput = single.blob.type === 'application/pdf' || single.filename.toLowerCase().endsWith('.pdf');
+      if (isPdfOutput) {
+      renderStandardResult(
+        resultList,
+        {
+          form,
+          locale: config.locale,
+          downloadLabel: config.download,
+          shareLabel: copy.shareResult,
+          isApp: window.location.pathname.startsWith('/app/') || document.body.classList.contains('app-shell'),
+          status,
+          urls,
+          isBusy: () => Boolean(active),
+          clearSummary,
+          clearStaleResult: clearResult,
+          invokeStartOver: () => startOver.click(),
+          reportError: (message) => reportError(message),
+        },
+        lastInputs[0],
+        lastOutputs[0],
+      );
+      // Rich card owns the summary + continue list; keep the generic
+      // Start over row visible so existing tests/keyboard flows keep working.
+      summary.hidden = true;
+      zipRow.hidden = true;
+      continueNav.replaceChildren();
+      continueNav.hidden = true;
+      resetRow.hidden = false;
+      result.hidden = false;
+      resultsReady = true;
+      run.setAttribute('data-converted', 'true');
+      status.textContent = config.success;
+      if (config.slug === 'unlock-pdf') showUnlockedPreview(form, lastOutputs, config.locale);
+      result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      return;
+      }
+    }
+    if (!isCompressSingle) {
     for (const { blob, filename, exactSize, dimensions, note, notice } of outputs) {
       const row = document.createElement('li');
       const link = document.createElement('a');
@@ -525,12 +571,56 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
         );
         file.append(' · ', detail);
       }
+      if (config.slug === 'compress-image' && lastInputs.length === 1 && outputs.length === 1) {
+        const inputSize = lastInputs[0].size;
+        const signed = deltaPercent(inputSize, blob.size);
+        const ratio = inputSize > 0 ? blob.size / inputSize : 1;
+        const fill = Math.min(100, Math.max(2, Math.round(ratio * 100)));
+        const card = document.createElement('div');
+        card.className = 'compress-card';
+        const sizes = document.createElement('p');
+        sizes.className = 'compress-sizes';
+        const label = document.createElement('span');
+        label.className = 'compress-label';
+        label.textContent = 'Compressed';
+        const measured = document.createElement('strong');
+        measured.textContent = fileSize(blob.size, config.locale);
+        const struck = document.createElement('s');
+        struck.textContent = fileSize(inputSize, config.locale);
+        struck.setAttribute('aria-label', `Original size ${fileSize(inputSize, config.locale)}`);
+        const delta = document.createElement('span');
+        delta.className = 'compress-delta';
+        delta.textContent = `(${signed})`;
+        sizes.append(label, ' ', measured, ' ', struck, ' ', delta);
+        const bar = document.createElement('div');
+        bar.className = 'compress-bar';
+        bar.setAttribute('data-compress-bar', '');
+        bar.setAttribute('role', 'img');
+        bar.setAttribute('aria-label', `Compressed file is ${Math.round(ratio * 100)}% of the original size (${signed}).`);
+        const barFill = document.createElement('span');
+        barFill.style.width = `${fill}%`;
+        bar.append(barFill);
+        card.append(sizes, bar);
+        file.append(card);
+      }
       if (isThumbnailRenderable(blob.type)) {
         const image = document.createElement('img');
         image.className = 'result-image';
         image.alt = copy.imagePreview.resultAlt;
         image.src = url;
         file.append(image);
+        const stage = form.querySelector<HTMLElement>('[data-generic-preview]');
+        const original = fileGroups[0]?.files[0];
+        if (stage && lastInputs.length === 1 && outputs.length === 1) {
+          const beforeUrl = original && isThumbnailRenderable(original.type) ? URL.createObjectURL(original) : undefined;
+          if (beforeUrl) urls.add(beforeUrl);
+          setPreviewComparison(stage, {
+            beforeUrl,
+            afterUrl: url,
+            beforeAlt: original?.name ?? copy.imagePreview.originalAlt,
+            afterAlt: 'Main preview of the finished image',
+          });
+        }
       }
       if (note) {
         const line = document.createElement('p');
@@ -573,7 +663,11 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
       lastInputs,
       lastOutputs.map(({ blob, filename }) => ({ name: filename, size: blob.size })),
     );
-    summary.hidden = false;
+    // Single-file rows already show name + size next to Download, so the
+    // one-line summary would duplicate it (and a % delta is noise for format
+    // conversions like PDF → JPG). Keep it only for multi-file results and
+    // compress-pdf, whose delta test asserts it.
+    summary.hidden = lastOutputs.length === 1 && config.slug !== 'compress-pdf';
     if (lastOutputs.length > 1) {
       const suffix = config.slug === 'split-pdf' ? 'split' : 'pages';
       zipButton.onclick = () => void (async () => {
@@ -639,6 +733,7 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
     resultsReady = true;
     run.setAttribute('data-converted', 'true');
     status.textContent = config.success;
+    result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
   startOver.addEventListener('click', () => {
@@ -742,7 +837,7 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
       if (option instanceof HTMLInputElement) {
         if (option.type === 'checkbox') entries.push([option.name, option.checked]);
         else if (option.type === 'radio') { if (option.checked) entries.push([option.name, option.value]); }
-        else if (option.type === 'number') entries.push([option.name, option.value === '' ? null : option.valueAsNumber]);
+        else if (option.type === 'number' || option.type === 'range') entries.push([option.name, option.value === '' ? null : option.valueAsNumber]);
         else entries.push([option.name, option.value]);
       } else entries.push([option.name, option.value]);
     }

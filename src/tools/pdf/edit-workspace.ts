@@ -1,4 +1,6 @@
-import { editContentLimits, type EditColor, type EditFont, type PageEditObject } from './edit-content';
+import { editTextLayout, imageLayout, fitRegion } from './page-layout';
+import { addLine, textLayer } from './preview-text';
+import { editContentLimits, fonts, type EditColor, type EditFont, type PageEditObject } from './edit-content';
 import { canShareResult, openShareResult } from '../../sharing/share-client';
 import { ToolError, type ToolResult } from '../types';
 import type { LocalPdf } from './local-pdf';
@@ -22,6 +24,7 @@ interface Placed {
   font: EditFont;
   filled: boolean;
   vertical: boolean;
+  aspect?: number;
   imageUrl?: string;
   imageBytes?: Uint8Array;
   imageMime?: 'image/png' | 'image/jpeg';
@@ -37,7 +40,7 @@ const kindLabels: Record<Kind, string> = {
 
 const fontFaces: Record<EditFont, string> = {
   helvetica: 'Helvetica, Arial, sans-serif',
-  'helvetica-bold': '700 Helvetica, Arial, sans-serif',
+  'helvetica-bold': 'Helvetica, Arial, sans-serif',
   times: 'Georgia, "Times New Roman", serif',
   courier: '"Courier New", monospace',
 };
@@ -65,7 +68,6 @@ export function attachEditPdf(root: HTMLElement) {
   const choose = root.querySelector<HTMLButtonElement>('[data-choose]')!;
   const drop = root.querySelector<HTMLElement>('[data-drop]')!;
   const workspace = root.querySelector<HTMLElement>('[data-workspace]')!;
-  const sheet = root.querySelector<HTMLElement>('[data-sheet]')!;
   const overlay = root.querySelector<HTMLElement>('[data-overlay]')!;
   const position = root.querySelector<HTMLElement>('[data-edit-position]')!;
   const objectsList = root.querySelector<HTMLUListElement>('[data-objects]')!;
@@ -116,17 +118,13 @@ export function attachEditPdf(root: HTMLElement) {
 
   async function ensureDims(index: number) {
     if (!current || dimsCache.has(index)) return;
+    const source = current;
     try {
-      dimsCache.set(index, await current.pdf.pageSize(index + 1));
+      const dims = await source.pdf.pageSize(index + 1, true);
+      if (source === current) dimsCache.set(index, dims);
     } catch {
-      // Fall back to estimated text sizing when the page size is unavailable.
+      // The page preview reports rendering failures.
     }
-  }
-
-  function pxPerPt() {
-    const dims = dimsCache.get(preview.index);
-    if (!dims || dims.width <= 0) return undefined;
-    return sheet.clientWidth / dims.width;
   }
 
   function describe(object: Placed, index: number) {
@@ -147,11 +145,24 @@ export function attachEditPdf(root: HTMLElement) {
   }
 
   function renderOverlay() {
-    const scale = pxPerPt();
+    const dims = dimsCache.get(preview.index);
+    if (!dims) {
+      resizeHandle.hidden = true;
+      return overlay.replaceChildren();
+    }
     const hadFocus = overlay.contains(document.activeElement);
     overlay.replaceChildren(...objects
       .filter((object) => object.page === preview.index)
       .map((object) => {
+        const text = object.text.trim() || 'Empty text';
+        const layout = object.kind === 'text' ? editTextLayout(dims, text, fonts[object.font], object.size) : undefined;
+        if (layout) {
+          object.width = layout.width;
+          object.height = layout.height;
+        } else if (object.kind === 'image' && object.aspect) {
+          Object.assign(object, imageLayout(dims, object.width, object.aspect));
+        }
+        Object.assign(object, fitRegion(object));
         const node = document.createElement('div');
         node.className = 'edit-object';
         node.dataset.editObject = object.id;
@@ -163,12 +174,15 @@ export function attachEditPdf(root: HTMLElement) {
         if (object.id === selectedId) node.toggleAttribute('data-selected', true);
         node.style.left = `${object.left * 100}%`;
         node.style.top = `${object.top * 100}%`;
-        if (object.kind === 'text') {
-          node.textContent = object.text.trim() || 'Empty text';
-          node.style.font = fontFaces[object.font];
+        if (layout) {
+          node.style.width = `${object.width * 100}%`;
+          node.style.height = `${object.height * 100}%`;
+          node.style.fontFamily = fontFaces[object.font];
+          node.style.fontWeight = object.font === 'helvetica-bold' ? '700' : '400';
           node.style.color = inkCss[object.color];
-          node.style.fontSize = scale ? `${Math.max(6, object.size * scale)}px` : `${Math.max(12, object.size * 0.75)}px`;
-          node.style.padding = '2px 6px';
+          const svg = textLayer({ width: object.width * dims.width, height: object.height * dims.height });
+          addLine(svg, text, layout.size * 0.1, layout.size, layout.size, layout.length);
+          node.append(svg);
           node.style.background = 'rgb(255 255 255 / 72%)';
         } else if (object.kind === 'image' && object.imageUrl) {
           const image = document.createElement('img');
@@ -176,6 +190,8 @@ export function attachEditPdf(root: HTMLElement) {
           image.alt = '';
           image.style.display = 'block';
           image.style.inlineSize = '100%';
+          image.style.blockSize = '100%';
+          node.style.height = `${object.height * 100}%`;
           node.style.width = `${object.width * 100}%`;
           node.append(image);
         } else if (object.kind === 'cover') {
@@ -233,8 +249,8 @@ export function attachEditPdf(root: HTMLElement) {
       return;
     }
     resizeHandle.hidden = false;
-    resizeHandle.style.left = `${Math.min(0.95, object.left + object.width) * 100}%`;
-    resizeHandle.style.top = `${Math.min(0.95, object.top + object.height) * 100}%`;
+    resizeHandle.style.left = `clamp(var(--touch) / 2, ${(object.left + object.width) * 100}%, 100% - var(--touch) / 2)`;
+    resizeHandle.style.top = `clamp(var(--touch) / 2, ${(object.top + object.height) * 100}%, 100% - var(--touch) / 2)`;
   }
 
   function renderList() {
@@ -376,7 +392,7 @@ export function attachEditPdf(root: HTMLElement) {
       const object: Placed = {
         id: `edit-${nextId++}`, kind, page: preview.index,
         left: centered.left, top: centered.top, width,
-        height: width / Math.max(0.2, pendingImage.aspect),
+        height: width, aspect: pendingImage.aspect,
         text: '', size: 18, color: 'black', font: 'helvetica', filled: false, vertical: false,
         imageUrl: pendingImage.url, imageBytes: pendingImage.bytes, imageMime: pendingImage.mime,
       };
@@ -438,6 +454,7 @@ export function attachEditPdf(root: HTMLElement) {
     announce();
     const node = overlay.querySelector<HTMLElement>(`[data-edit-object="${id}"]`);
     const bounds = overlay.getBoundingClientRect();
+    overlay.setPointerCapture(event.pointerId);
     drag = { pointer: event.pointerId, originX: event.clientX, originY: event.clientY, width: bounds.width, height: bounds.height, id };
     node?.focus();
   }
@@ -485,7 +502,12 @@ export function attachEditPdf(root: HTMLElement) {
     };
   }
 
+  // A captured drag can end with a click on the overlay. Only a press on
+  // the blank sheet should place a new object.
+  let pressedPaper = false;
+  overlay.addEventListener('pointerdown', event => { pressedPaper = event.target === overlay; }, true);
   overlay.addEventListener('click', (event) => {
+    if (event.detail && !pressedPaper) return;
     if (busy || !current || event.target !== overlay) return;
     const point = overlayPoint(event);
     placeAt(point.left, point.top);
@@ -683,10 +705,13 @@ export function attachEditPdf(root: HTMLElement) {
         return;
       }
       current = { file, pdf };
+      const filename = workspace.querySelector<HTMLElement>('[data-editor-meta]')!;
+      filename.textContent = file.name;
+      filename.title = file.name;
       workspace.hidden = false;
       document.body.classList.add('tool-workspace-active');
       document.body.classList.remove('app-empty');
-      status.textContent = `${file.name} · ${pdf.pageCount} ${pdf.pageCount === 1 ? 'page' : 'pages'}`;
+      status.textContent = '';
       preview.set({
         length: pdf.pageCount,
         label: (index) => `Page ${index + 1}`,

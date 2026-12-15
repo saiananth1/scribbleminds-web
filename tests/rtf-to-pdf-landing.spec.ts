@@ -146,7 +146,7 @@ test('rtf-to-pdf landing presents the guide without sample files and preserves p
   // header check (RTF is plain text, not a ZIP), password rejection, Pages/HWP
   // unsupported, complex-table caveat, same-stem output name, and the CJK limit.
   const requirements = page.locator('section[aria-labelledby="file-requirements"]');
-  await expect(requirements).toContainText('.rtf · 1 file · 10 MB per file');
+  await expect(requirements).toContainText('One .rtf file up to 10 MB');
   await expect(requirements).toContainText('10 MB (10 × 1,024 × 1,024 bytes)');
   await expect(requirements).toContainText('No separate page cap');
   await expect(requirements).toContainText('Password-protected documents are rejected');
@@ -192,7 +192,7 @@ test('rtf-to-pdf test fixture runs through the real controls: memo.rtf to memo.p
 
   await choose(page, 'memo.rtf', await readFile(exampleRtf), rtfMime);
   await expect(page.locator('[data-generic-workspace]')).toBeVisible();
-  await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
+  await expect(page.locator('[data-generic-workspace]')).not.toContainText('This tool processes files on your device.');
 
   const run = runControl(page);
   await expect(run.first()).toContainText('Convert RTF to PDF');

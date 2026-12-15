@@ -177,7 +177,9 @@ export function mountWorkbench(form: HTMLFormElement): void {
         link.href = url;
         link.download = item.filename;
         link.className = 'button wb-action-btn';
-        link.textContent = `Download ${item.filename}`;
+        link.setAttribute('aria-label', `Download ${item.filename}`);
+        link.title = item.filename;
+        link.textContent = res.downloads.length === 1 ? 'Download' : `Download ${item.filename}`;
         outputActionsEl.append(link);
 
         if (item.previewKind === 'img') {
@@ -216,13 +218,6 @@ export function mountWorkbench(form: HTMLFormElement): void {
       printBtn.addEventListener('click', () => window.print());
       outputActionsEl.append(printBtn);
     }
-
-    if (!outputStageEl.children.length) {
-      const empty = document.createElement('p');
-      empty.className = 'wb-placeholder';
-      empty.textContent = 'Your results will appear here.';
-      outputStageEl.append(empty);
-    }
   };
 
   const execute = async (silent = false) => {
@@ -235,7 +230,7 @@ export function mountWorkbench(form: HTMLFormElement): void {
     running = true;
     showError('');
     runBtn.disabled = true;
-    setStatus('Processing locally…');
+    setStatus('Processing…');
 
     try {
       const processor = await loadWorkbenchSuite(config.suite);
@@ -243,7 +238,7 @@ export function mountWorkbench(form: HTMLFormElement): void {
       const result = await processor(config.slug, collectValues(), selectedFiles);
       if (currentId !== runId) return;
       renderOutput(result);
-      setStatus('Done · 100% local');
+      setStatus('Done');
     } catch (err) {
       if (currentId !== runId) return;
       if (!silent) {
@@ -253,7 +248,7 @@ export function mountWorkbench(form: HTMLFormElement): void {
           .find((el) => !el.value.trim());
         emptyRequired?.focus();
       } else {
-        setStatus('Ready');
+        setStatus('');
       }
     } finally {
       running = false;
@@ -278,7 +273,7 @@ export function mountWorkbench(form: HTMLFormElement): void {
         const entering = stage !== 'workspace';
         if (entering) setStage('workspace', false);
         if (config.liveRun) scheduleRun(entering ? 0 : 60);
-        else setStatus('Ready · review options and run');
+        else setStatus('');
       }
     });
   }
@@ -298,7 +293,7 @@ export function mountWorkbench(form: HTMLFormElement): void {
         const entering = stage !== 'workspace';
         if (entering) setStage('workspace', false);
         if (config.liveRun) scheduleRun(entering ? 0 : 60);
-        else setStatus('Ready · review options and run');
+        else setStatus('');
       }
     });
   }
@@ -374,7 +369,7 @@ export function mountWorkbench(form: HTMLFormElement): void {
     outputMetaEl.hidden = true;
     outputActionsEl.replaceChildren();
     renderOutput({});
-    setStatus('Ready');
+    setStatus('');
   };
 
   clearBtn.addEventListener('click', resetFormState);

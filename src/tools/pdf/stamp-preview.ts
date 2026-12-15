@@ -8,46 +8,16 @@
  * controls remain the source of truth. All processing stays browser-local.
  */
 
-const MARGIN_INSETS: Record<string, string> = { close: '4%', standard: '8%', generous: '14%' };
-
-const STYLE_ID = 'stamp-preview-styles';
-
-function ensureStyles() {
-  if (document.getElementById(STYLE_ID)) return;
-  const style = document.createElement('style');
-  style.id = STYLE_ID;
-  style.textContent = `
-    figure.preview-page.stamp-frame { position: relative; overflow: hidden; }
-    [data-number-preview] {
-      position: absolute; z-index: 2; pointer-events: none;
-      font-weight: 700; font-size: 14px; line-height: 1; color: #000;
-    }
-    [data-number-preview][data-pos^='top-'] { top: var(--stamp-inset, 8%); }
-    [data-number-preview][data-pos^='bottom-'] { bottom: var(--stamp-inset, 8%); }
-    [data-number-preview][data-pos$='-left'] { left: var(--stamp-inset, 8%); }
-    [data-number-preview][data-pos$='-right'] { right: var(--stamp-inset, 8%); }
-    [data-number-preview][data-pos$='-center'] { left: 50%; transform: translateX(-50%); }
-    [data-watermark-preview] {
-      position: absolute; inset: 0; z-index: 2; pointer-events: none;
-      display: flex; align-items: center; justify-content: center;
-      overflow: hidden; white-space: nowrap;
-      color: rgba(90, 100, 110, 0.35); font-weight: 700;
-    }
-    [data-watermark-preview] > span { display: inline-block; transform: rotate(-30deg); }
-  `;
-  document.head.append(style);
-}
+import { marginPresets, stampLayout } from './page-layout';
+import { textLayer, addLine } from './preview-text';
 
 function pageFrames(form: HTMLFormElement): HTMLElement[] {
-  return [...form.querySelectorAll<HTMLElement>('[data-generic-preview] figure.preview-page')];
+  return [...form.querySelectorAll<HTMLElement>('[data-generic-preview] .preview-paper')];
 }
 
 function pageCount(form: HTMLFormElement): number {
-  const figures = pageFrames(form).length;
-  if (figures) return figures;
-  const count = form.querySelector('[data-preview-count]')?.textContent ?? '';
-  const match = count.match(/(\d+)\s+pages?/i);
-  return match ? Number(match[1]) : 0;
+  const pages = form.querySelector<HTMLElement>('[data-generic-preview] .preview-pages');
+  return Number(pages?.dataset.pageCount) || pageFrames(form).length;
 }
 
 function readStart(form: HTMLFormElement): number {
@@ -63,7 +33,7 @@ function readPosition(form: HTMLFormElement): string {
 
 function readMargin(form: HTMLFormElement): string {
   const select = form.querySelector<HTMLSelectElement>('select[name="margin"]');
-  return select && select.value in MARGIN_INSETS ? select.value : 'standard';
+  return select && select.value in marginPresets ? select.value : 'standard';
 }
 
 function readWatermark(form: HTMLFormElement): string {
@@ -74,59 +44,49 @@ function setText(node: HTMLElement, text: string) {
   if (node.textContent !== text) node.textContent = text;
 }
 
+function paintStamp(paper: HTMLElement, text: string, position?: string, margin?: string) {
+  const width = Number(paper.dataset.width);
+  const height = Number(paper.dataset.height);
+  const existing = paper.querySelector('svg');
+  if (!text) {
+    existing?.remove();
+    return;
+  }
+  // Pages arrive one at a time. Leave already painted sheets alone as the document loads.
+  if (existing && existing.textContent === text && existing.dataset.position === position &&
+    existing.dataset.margin === margin) return;
+  const { x, y, angle, size, length } = stampLayout({ width, height }, text, position, margin);
+  const svg = existing ?? textLayer({ width, height });
+  svg.setAttribute('aria-hidden', 'true');
+  svg.replaceChildren();
+  const label = addLine(svg, text, 0, 0, size, length);
+  label.setAttribute('transform', `translate(${x} ${height - y}) rotate(${-angle})`);
+  if (position) {
+    svg.dataset.position = position;
+    svg.dataset.margin = margin;
+    label.setAttribute('data-number-preview', '');
+    label.setAttribute('fill', '#000');
+  } else {
+    svg.setAttribute('data-watermark-preview', '');
+    label.setAttribute('fill', '#3d4754');
+    label.style.opacity = 'var(--watermark-opacity)';
+  }
+  if (!existing) paper.append(svg);
+}
+
 function paintNumberPreview(form: HTMLFormElement) {
-  const live = form.querySelector('[data-number-live]');
-  const total = pageCount(form);
+  const live = form.querySelector<HTMLElement>('[data-number-live]');
   const start = readStart(form);
   const position = readPosition(form);
-  const inset = MARGIN_INSETS[readMargin(form)];
+  const margin = readMargin(form);
   const frames = pageFrames(form);
-  frames.forEach((frame, index) => {
-    frame.classList.add('stamp-frame');
-    let overlay = frame.querySelector<HTMLElement>('[data-number-preview]');
-    if (!overlay) {
-      overlay = document.createElement('div');
-      overlay.setAttribute('data-number-preview', '');
-      overlay.setAttribute('aria-hidden', 'true');
-      frame.append(overlay);
-    }
-    setText(overlay, String(start + index));
-    if (overlay.getAttribute('data-pos') !== position) overlay.setAttribute('data-pos', position);
-    if (overlay.style.getPropertyValue('--stamp-inset') !== inset) {
-      overlay.style.setProperty('--stamp-inset', inset);
-    }
-  });
-  if (live) {
-    setText(live as HTMLElement, frames.length
-      ? `Previewing page 1 of ${total || frames.length}, number ${start}`
-      : '');
-  }
+  frames.forEach((frame, index) => paintStamp(frame, String(start + index), position, margin));
+  if (live) setText(live, frames.length ? `Previewing page 1 of ${pageCount(form)}, number ${start}` : '');
 }
 
 function paintWatermarkPreview(form: HTMLFormElement) {
   const text = readWatermark(form);
-  for (const frame of pageFrames(form)) {
-    frame.classList.add('stamp-frame');
-    const existing = frame.querySelector('[data-watermark-preview]');
-    if (!text) {
-      existing?.remove();
-      continue;
-    }
-    let overlay = existing as HTMLElement | null;
-    if (!overlay) {
-      overlay = document.createElement('div');
-      overlay.setAttribute('data-watermark-preview', '');
-      overlay.setAttribute('aria-hidden', 'true');
-      const inner = document.createElement('span');
-      overlay.append(inner);
-      frame.append(overlay);
-    }
-    const inner = overlay.querySelector('span')!;
-    setText(inner, text);
-    const width = Math.max(120, frame.clientWidth || 240);
-    const size = `${Math.round(Math.min(width * 0.16, Math.max(10, width / Math.max(1, text.length * 0.62))))}px`;
-    if (inner.style.fontSize !== size) inner.style.fontSize = size;
-  }
+  for (const frame of pageFrames(form)) paintStamp(frame, text);
 }
 
 function currentCounterId(form: HTMLFormElement): string {
@@ -137,7 +97,6 @@ function currentCounterId(form: HTMLFormElement): string {
 
 function syncWatermarkMeta(form: HTMLFormElement) {
   const counter = form.querySelector<HTMLElement>('[data-stamp-counter]');
-  const scope = form.querySelector<HTMLElement>('[data-stamp-scope]');
   const input = form.querySelector<HTMLInputElement>('input[name="text"]');
   const text = input?.value ?? '';
   if (counter) {
@@ -150,12 +109,6 @@ function syncWatermarkMeta(form: HTMLFormElement) {
         input.setAttribute('aria-describedby', [...described].join(' '));
       }
     }
-  }
-  if (scope) {
-    const total = pageCount(form);
-    const shouldHide = total <= 0;
-    if (scope.hidden !== shouldHide) scope.hidden = shouldHide;
-    setText(scope, shouldHide ? '' : `Applied to all ${total} ${total === 1 ? 'page' : 'pages'}.`);
   }
   updateWatermarkRun(form);
 }
@@ -198,7 +151,6 @@ function updateWatermarkRun(form: HTMLFormElement) {
 }
 
 export function attachStampPreview(form: HTMLFormElement, slug: 'number-pdf-pages' | 'watermark-pdf') {
-  ensureStyles();
   form.dataset.slug = slug;
   const repaint = () => {
     if (slug === 'number-pdf-pages') paintNumberPreview(form);
@@ -208,28 +160,37 @@ export function attachStampPreview(form: HTMLFormElement, slug: 'number-pdf-page
     }
   };
 
-  form.addEventListener('input', (event) => {
+  const onOption = (event: Event) => {
     const target = event.target;
     if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) return;
-    if (['start', 'position', 'margin', 'text'].includes(target.name)) {
-      if (slug === 'watermark-pdf' && target.name === 'text') {
-        markWatermarkInline(form, watermarkError(form));
-      }
-      repaint();
+    if (!['start', 'position', 'margin', 'text'].includes(target.name)) return;
+    // The shared form clears field errors on both input and change (including blur).
+    if (slug === 'watermark-pdf' && target.name === 'text') {
+      markWatermarkInline(form, watermarkError(form));
     }
-  });
-  form.addEventListener('change', (event) => {
-    const target = event.target;
-    if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement) repaint();
-  });
+    repaint();
+  };
+  form.addEventListener('input', onOption);
+  form.addEventListener('change', onOption);
 
   // Preview pages re-render on file selection and on every zoom change.
   const stage = form.querySelector('[data-generic-preview]');
   if (stage) {
-    new MutationObserver(repaint).observe(stage, { childList: true, subtree: true });
+    new MutationObserver(records => {
+      if (records.some(({ target }) => target === stage || (target instanceof Element &&
+        target.matches('.preview-pages')))) repaint();
+    }).observe(stage, { childList: true, subtree: true });
   }
 
   if (slug === 'watermark-pdf') {
+    const opacity = form.querySelector<HTMLInputElement>('input[name="opacity"]')!;
+    // Update all current and future overlays without laying out each page again.
+    const syncOpacity = () => form.style.setProperty('--watermark-opacity', String(opacity.valueAsNumber / 100));
+    opacity.addEventListener('input', syncOpacity);
+    opacity.addEventListener('change', syncOpacity);
+    form.addEventListener('reset', () => queueMicrotask(syncOpacity));
+    syncOpacity();
+
     // Mirror processor glyph errors inline as well as in the summary.
     const summary = form.querySelector('[data-error]');
     if (summary) {
@@ -250,8 +211,6 @@ export function attachStampPreview(form: HTMLFormElement, slug: 'number-pdf-page
       new MutationObserver(() => updateWatermarkRun(form)).observe(files, { childList: true });
     }
     updateWatermarkRun(form);
-    syncWatermarkMeta(form);
-  } else {
-    repaint();
   }
+  repaint();
 }

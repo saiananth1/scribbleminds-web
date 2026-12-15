@@ -37,7 +37,7 @@ test('a guest downloads a paginated, searchable TXT conversion without uploading
   const notes = ['Café meeting notes', ...Array.from({ length: 65 }, (_, index) => `Note ${index + 1}`), 'Last line'];
   await choose(page, 'Choose TXT', 'minutes.txt', '\uFEFF' + notes.join('\r\n'));
   await expect(page.locator('[data-generic-workspace]')).toBeVisible();
-  await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
+  await expect(page.locator('[data-generic-workspace]')).not.toContainText('This tool processes files on your device.');
   await page.getByRole('button', { name: 'Convert TXT to PDF' }).click();
   const pages = await readDownload(page, 'minutes.pdf');
   expect(pages).toHaveLength(2);

@@ -33,8 +33,8 @@ export interface RenderedPdfPage {
 
 export interface LocalPdf {
   readonly pageCount: number;
-  /** Width and height of a page in PDF points (scale 1), before rotation handling. */
-  pageSize(pageNumber: number): Promise<{ width: number; height: number }>;
+  /** Visible dimensions after rotation. Use page units for drawing in pdf-lib. */
+  pageSize(pageNumber: number, pageUnits?: boolean): Promise<{ width: number; height: number }>;
   hasPageText(pageNumber: number): Promise<boolean>;
   /** Page numbers are one-based. The caller owns the returned canvas and must release it. */
   renderPage(pageNumber: number, options: RenderOptions): Promise<RenderedPdfPage>;
@@ -95,12 +95,13 @@ export async function openLocalPdf(file: Blob, options: { signal?: AbortSignal; 
           page.cleanup();
         }
       },
-      async pageSize(number) {
+      async pageSize(number, pageUnits) {
         signal?.throwIfAborted();
         const page = await pdf.getPage(number);
         try {
           const viewport = page.getViewport({ scale: 1 });
-          return { width: viewport.width, height: viewport.height };
+          const unit = pageUnits ? viewport.userUnit : 1;
+          return { width: viewport.width / unit, height: viewport.height / unit };
         } finally {
           page.cleanup();
         }

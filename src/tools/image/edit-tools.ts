@@ -5,12 +5,12 @@ import { basicInputs, colorNote, frameNote, limitsNote } from './formats';
 type Labels = NonNullable<BrowserTool['copy']['en']['fields']>;
 type LabeledField = [ToolField, Labels[string]];
 
-const number = (id: string, label: string, min: number, max: number, initial?: number, hint?: string): LabeledField =>
-  [{ id, kind: 'number', min, max, initial }, { label, hint }];
+const number = (id: string, label: string, min: number, max: number, initial?: number): LabeledField =>
+  [{ id, kind: 'number', min, max, initial }, { label }];
 const select = (id: string, label: string, choices: Record<string, string>, initial: string): LabeledField =>
   [{ id, kind: 'select', values: Object.keys(choices), initial }, { label, choices }];
-const checkbox = (id: string, label: string, hint?: string): LabeledField =>
-  [{ id, kind: 'checkbox' }, { label, hint }];
+const checkbox = (id: string, label: string): LabeledField =>
+  [{ id, kind: 'checkbox' }, { label }];
 const area: LabeledField[] = [
   number('left', 'Left edge (%)', 0, 99, 0),
   number('top', 'Top edge (%)', 0, 99, 0),
@@ -19,14 +19,14 @@ const area: LabeledField[] = [
 ];
 const resize: LabeledField[] = [
   select('mode', 'Resize method', { fit: 'Fit within dimensions', exact: 'Exact dimensions', scale: 'Percentage of original' }, 'fit'),
-  number('width', 'Width (px)', 1, 4096, undefined, 'Enter a width, a height or both for a dimension-based resize.'),
+  number('width', 'Width (px)', 1, 4096),
   number('height', 'Height (px)', 1, 4096),
-  number('scale', 'Scale (%)', 1, 400, 50, 'Used when you select Percentage of original.'),
+  number('scale', 'Scale (%)', 1, 400, 50),
 ];
 const textSettings: LabeledField[] = [
   select('position', 'Text placement', { top: 'Top', center: 'Center', bottom: 'Bottom' }, 'bottom'),
   select('text-color', 'Text color', { white: 'White', black: 'Black' }, 'white'),
-  number('text-size', 'Text size (%)', 3, 40, 12, 'Measured as a percentage of the shorter image side.'),
+  number('text-size', 'Text size (%)', 3, 40, 12),
 ];
 
 const editors = {
@@ -39,7 +39,7 @@ const editors = {
     fields: [
       number('bytes', 'Maximum bytes', 1, 16_777_216, 250_000),
       select('output', 'Output format', { jpg: 'JPG', webp: 'WebP' }, 'jpg'),
-      checkbox('downscale', 'Allow smaller dimensions', 'Only used when reducing quality cannot meet the ceiling.'),
+      checkbox('downscale', 'Allow smaller dimensions'),
     ],
     searchTerms: ['image compressor', 'compress image to target size', 'maximum file size', 'reduce image kb'],
   },
@@ -90,7 +90,7 @@ const editors = {
       [{ id: 'text', kind: 'text', required: true, maxLength: 100 }, { label: 'Watermark text' }],
       ...textSettings,
       select('logo-corner', 'Logo corner', { 'top-left': 'Top left', 'top-right': 'Top right', 'bottom-left': 'Bottom left', 'bottom-right': 'Bottom right' }, 'bottom-right'),
-      number('logo-size', 'Logo size (%)', 5, 50, 20, 'Logo width as a percentage of the image width.'),
+      number('logo-size', 'Logo size (%)', 5, 50, 20),
       number('opacity', 'Watermark opacity (%)', 10, 100, 50),
     ],
   },
@@ -116,12 +116,12 @@ const editors = {
     fields: [
       ...area,
       number('strength', 'Blur strength (%)', 1, 100, 75),
-      checkbox('include-second', 'Include second area', 'Blur a second box in the same run.'),
+      checkbox('include-second', 'Include second area'),
       number('left-2', 'Second area left edge (%)', 0, 99, 50),
       number('top-2', 'Second area top edge (%)', 0, 99, 50),
       number('area-width-2', 'Second area width (%)', 1, 100, 50),
       number('area-height-2', 'Second area height (%)', 1, 100, 50),
-      checkbox('include-third', 'Include third area', 'Blur a third box in the same run.'),
+      checkbox('include-third', 'Include third area'),
       number('left-3', 'Third area left edge (%)', 0, 99, 25),
       number('top-3', 'Third area top edge (%)', 0, 99, 25),
       number('area-width-3', 'Third area width (%)', 1, 100, 50),

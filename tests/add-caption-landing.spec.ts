@@ -189,3 +189,21 @@ test('app workspace for add-caption stays noindex and carries no landing guide',
   await expect(page.locator('.tool-marketing-stack')).toHaveCount(0);
   await expect(page.locator('.ac-diagram')).toHaveCount(0);
 });
+
+test('a long caption leaves both edges of the bar clear', async ({ page }) => {
+  await page.goto('/app/add-caption/');
+  await page.locator('input[type=file]').setInputFiles(fixtureScene);
+  await page.getByLabel(/Caption text/).fill('W'.repeat(25));
+  const png = await caption(page, 'scene-captioned.png');
+  const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  let letters = 0;
+  for (let y = 80; y < info.height; y++) {
+    for (let x = 0; x < info.width; x++) {
+      if (data[4 * (y * info.width + x)] > 50) {
+        expect(Math.min(x, info.width - x - 1)).toBeGreaterThanOrEqual(3);
+        letters++;
+      }
+    }
+  }
+  expect(letters).toBeGreaterThan(30);
+});

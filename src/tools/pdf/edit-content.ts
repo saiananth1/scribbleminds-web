@@ -1,6 +1,7 @@
-import { rgb, StandardFonts, type PDFFont } from 'pdf-lib';
+import { editTextLayout, imageLayout, fitRegion } from './page-layout';
+import { popGraphicsState, rgb, StandardFonts, type PDFFont } from 'pdf-lib';
 import { ToolError, type ToolResult } from '../types';
-import { loadEditablePdf, savePdf, visibleBox } from './edit-pdf';
+import { loadEditablePdf, savePdf, beginVisiblePage } from './edit-pdf';
 import { addResult, pdfStem } from './pdf-files';
 
 export const editContentLimits = {
@@ -67,7 +68,7 @@ const inks = {
   white: rgb(1, 1, 1),
 } as const;
 
-const fonts: Record<EditFont, (typeof StandardFonts)[keyof typeof StandardFonts]> = {
+export const fonts: Record<EditFont, (typeof StandardFonts)[keyof typeof StandardFonts]> = {
   helvetica: StandardFonts.Helvetica,
   'helvetica-bold': StandardFonts.HelveticaBold,
   times: StandardFonts.TimesRoman,
@@ -131,7 +132,7 @@ export async function applyEdits(file: File, objects: readonly PageEditObject[],
       throw new ToolError(`${label} is on a missing page. Place it again.`);
     }
     const page = pdf.getPage(object.page - 1);
-    const box = visibleBox(page);
+    const box = beginVisiblePage(page);
     if (object.kind === 'text') {
       const text = object.text.trim();
       if (!text) throw new ToolError(`${label} has no text. Type the wording you want to add.`);
@@ -149,18 +150,20 @@ export async function applyEdits(file: File, objects: readonly PageEditObject[],
       }
       const left = fraction(object.left, label);
       const top = fraction(object.top, label);
+      const layout = editTextLayout(box, text, fonts[object.font], object.size);
+      const fitted = fitRegion({ left, top, ...layout });
       page.drawText(text, {
-        x: box.x + left * box.width,
-        y: box.y + box.height - top * box.height - object.size,
-        size: object.size,
+        x: fitted.left * box.width + layout.size * 0.1,
+        y: box.height - fitted.top * box.height - layout.size,
+        size: layout.size,
         font,
         color: inks[checkColor(object.color)],
       });
     } else if (object.kind === 'cover') {
-      const left = fraction(object.left, label);
-      const top = fraction(object.top, label);
-      const width = span(object.width, label);
-      const height = span(object.height, label);
+      const { left, top, width, height } = fitRegion({
+        left: fraction(object.left, label), top: fraction(object.top, label),
+        width: span(object.width, label), height: span(object.height, label),
+      });
       page.drawRectangle({
         x: box.x + left * box.width,
         y: box.y + box.height - (top + height) * box.height,
@@ -187,27 +190,29 @@ export async function applyEdits(file: File, objects: readonly PageEditObject[],
         throw new ToolError(`${label} could not be read as a PNG or JPEG image. Choose another file.`);
       }
       signal.throwIfAborted();
-      const widthPt = width * box.width;
-      const heightPt = widthPt * (image.height / Math.max(1, image.width));
+      const fitted = fitRegion({ left, top, ...imageLayout(box, width, image.width / image.height) });
+      const widthPt = fitted.width * box.width;
+      const heightPt = fitted.height * box.height;
       page.drawImage(image, {
-        x: box.x + left * box.width,
-        y: box.y + box.height - top * box.height - heightPt,
+        x: fitted.left * box.width,
+        y: box.height - fitted.top * box.height - heightPt,
         width: widthPt,
         height: heightPt,
       });
     } else {
-      const left = fraction(object.left, label);
-      const top = fraction(object.top, label);
-      const width = span(object.width, label);
-      const height = span(object.height, label);
+      const { left, top, width, height } = fitRegion({
+        left: fraction(object.left, label), top: fraction(object.top, label),
+        width: span(object.width, label), height: span(object.height, label),
+      });
       const color = inks[checkColor(object.color)];
       if (object.kind === 'rect') {
+        const borderWidth = object.filled ? 0 : Math.min(2, width * box.width / 2, height * box.height / 2);
         page.drawRectangle({
-          x: box.x + left * box.width,
-          y: box.y + box.height - (top + height) * box.height,
-          width: width * box.width,
-          height: height * box.height,
-          ...(object.filled ? { color } : { borderColor: color, borderWidth: 2 }),
+          x: left * box.width + borderWidth / 2,
+          y: box.height - (top + height) * box.height + borderWidth / 2,
+          width: width * box.width - borderWidth,
+          height: height * box.height - borderWidth,
+          ...(object.filled ? { color } : { borderColor: color, borderWidth }),
         });
       } else {
         const lengthPt = (object.vertical ? height * box.height : width * box.width);
@@ -217,11 +222,12 @@ export async function applyEdits(file: File, objects: readonly PageEditObject[],
         page.drawLine({
           start: object.vertical ? { x: cx, y: cy - half } : { x: cx - half, y: cy },
           end: object.vertical ? { x: cx, y: cy + half } : { x: cx + half, y: cy },
-          thickness: 3,
+          thickness: Math.min(3, object.vertical ? width * box.width : height * box.height),
           color,
         });
       }
     }
+    page.pushOperators(popGraphicsState());
   }
 
   signal.throwIfAborted();

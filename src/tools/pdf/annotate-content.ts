@@ -1,6 +1,7 @@
-import { rgb, StandardFonts, type PDFPage } from 'pdf-lib';
+import { fitRegion, noteLayout } from './page-layout';
+import { popGraphicsState, rgb, StandardFonts, type PDFFont, type PDFPage } from 'pdf-lib';
 import { ToolError, type ToolResult } from '../types';
-import { loadEditablePdf, savePdf, visibleBox } from './edit-pdf';
+import { loadEditablePdf, savePdf, beginVisiblePage } from './edit-pdf';
 import { addResult, pdfStem } from './pdf-files';
 
 export const annotateLimits = {
@@ -85,40 +86,11 @@ function span(value: unknown, name: string) {
   return value;
 }
 
-/** Greedy word wrap using real font metrics so note text never overflows its box. */
-function wrapLines(
-  font: { widthOfTextAtSize(text: string, size: number): number },
-  text: string,
-  size: number,
-  maxWidth: number,
-) {
-  const lines: string[] = [];
-  for (const paragraph of text.split('\n')) {
-    const words = paragraph.split(/\s+/).filter(Boolean);
-    if (!words.length) {
-      lines.push('');
-      continue;
-    }
-    let current = '';
-    for (const word of words) {
-      const candidate = current ? `${current} ${word}` : word;
-      if (font.widthOfTextAtSize(candidate, size) <= maxWidth || !current) {
-        current = candidate;
-      } else {
-        lines.push(current);
-        current = word;
-      }
-    }
-    lines.push(current);
-  }
-  return lines;
-}
-
 function drawHighlight(page: PDFPage, object: HighlightAnnotation, box: { x: number; y: number; width: number; height: number }) {
-  const left = fraction(object.left, 'Highlight');
-  const top = fraction(object.top, 'Highlight');
-  const width = span(object.width, 'Highlight');
-  const height = span(object.height, 'Highlight');
+  const { left, top, width, height } = fitRegion({
+    left: fraction(object.left, 'Highlight'), top: fraction(object.top, 'Highlight'),
+    width: span(object.width, 'Highlight'), height: span(object.height, 'Highlight'),
+  });
   page.drawRectangle({
     x: box.x + left * box.width,
     y: box.y + box.height - (top + height) * box.height,
@@ -141,22 +113,24 @@ function drawInk(page: PDFPage, object: InkAnnotation, box: { x: number; y: numb
     throw new ToolError(`${label} has an invalid stroke width.`);
   }
   const color = inks[checkColor(object.color)];
+  const thickness = Math.min(object.size, box.width, box.height);
+  const bound = (value: number, extent: number) =>
+    Math.min(extent - thickness / 2, Math.max(thickness / 2, fraction(value, label) * extent));
   const pts = object.points.map((point) => ({
-    x: box.x + fraction(point.x, label) * box.width,
-    y: box.y + box.height - fraction(point.y, label) * box.height,
+    x: box.x + bound(point.x, box.width),
+    y: box.y + box.height - bound(point.y, box.height),
   }));
   for (let index = 1; index < pts.length; index += 1) {
-    page.drawLine({ start: pts[index - 1], end: pts[index], thickness: object.size, color, opacity: 0.9 });
+    page.drawLine({ start: pts[index - 1], end: pts[index], thickness, color, opacity: 0.9 });
   }
   for (const point of [pts[0], pts[pts.length - 1]]) {
-    page.drawCircle({ x: point.x, y: point.y, size: object.size / 2, color, opacity: 0.9, borderWidth: 0 });
+    page.drawCircle({ x: point.x, y: point.y, size: thickness / 2, color, opacity: 0.9, borderWidth: 0 });
   }
 }
 
 function drawNote(
   page: PDFPage,
-  font: { widthOfTextAtSize(text: string, size: number): number; encodeText?: (text: string) => void },
-  helvetica: { widthOfTextAtSize(text: string, size: number): number },
+  font: PDFFont,
   object: NoteAnnotation,
   box: { x: number; y: number; width: number; height: number },
   label: string,
@@ -167,68 +141,69 @@ function drawNote(
     throw new ToolError(`${label} is too long. Keep notes to ${annotateLimits.noteLength} characters.`);
   }
   try {
-    font.encodeText?.(text);
+    font.encodeText(text);
   } catch {
     throw new ToolError(`${label} uses characters outside the Latin font. Use Latin text and common punctuation.`);
   }
-  const left = fraction(object.left, label);
-  const top = fraction(object.top, label);
   const width = span(object.width, label);
-  void helvetica;
-  const size = 11;
-  const pad = 6;
+  const { size, pad, lines, lineHeight, height } = noteLayout(box, width, text);
+  const { left, top } = fitRegion({
+    left: fraction(object.left, label), top: fraction(object.top, label), width, height,
+  });
   const x = box.x + left * box.width;
   const widthPt = width * box.width;
-  const lines = wrapLines(font, text, size, Math.max(20, widthPt - pad * 2));
-  const lineHeight = size * 1.35;
-  const heightPt = lines.length * lineHeight + pad * 2;
+  const heightPt = height * box.height;
+  const borderWidth = Math.min(1.5, widthPt / 4, heightPt / 4);
   const topPt = box.y + box.height - top * box.height;
   page.drawRectangle({
-    x,
-    y: topPt - heightPt,
-    width: widthPt,
-    height: heightPt,
+    x: x + borderWidth / 2,
+    y: topPt - heightPt + borderWidth / 2,
+    width: widthPt - borderWidth,
+    height: heightPt - borderWidth,
     color: noteFill,
     borderColor: inks[checkColor(object.color) === 'yellow' ? 'black' : object.color],
-    borderWidth: 1.5,
+    borderWidth,
   });
   lines.forEach((line, index) => {
     page.drawText(line, {
       x: x + pad,
       y: topPt - pad - size - index * lineHeight,
       size,
-      font: font as never,
+      font,
       color: inks.black,
     });
   });
 }
 
 function drawShape(page: PDFPage, object: ShapeAnnotation, box: { x: number; y: number; width: number; height: number }, label: string) {
-  const left = fraction(object.left, label);
-  const top = fraction(object.top, label);
-  const width = span(object.width, label);
-  const height = span(object.height, label);
+  const { left, top, width, height } = fitRegion({
+    left: fraction(object.left, label), top: fraction(object.top, label),
+    width: span(object.width, label), height: span(object.height, label),
+  });
   const color = inks[checkColor(object.color)];
-  const x = box.x + left * box.width;
-  const y = box.y + box.height - (top + height) * box.height;
-  const w = width * box.width;
-  const h = height * box.height;
+  const borderWidth = Math.min(2.5, width * box.width / 2, height * box.height / 2);
+  const inset = object.filled ? 0 : borderWidth / 2;
+  const x = box.x + left * box.width + inset;
+  const y = box.y + box.height - (top + height) * box.height + inset;
+  const w = width * box.width - 2 * inset;
+  const h = height * box.height - 2 * inset;
   if (object.shape === 'rect') {
     page.drawRectangle({
       x, y, width: w, height: h,
-      ...(object.filled ? { color } : { borderColor: color, borderWidth: 2.5 }),
+      ...(object.filled ? { color } : { borderColor: color, borderWidth }),
     });
   } else if (object.shape === 'ellipse') {
     page.drawEllipse({
       x: x + w / 2, y: y + h / 2, xScale: w / 2, yScale: h / 2,
-      ...(object.filled ? { color } : { borderColor: color, borderWidth: 2.5 }),
+      ...(object.filled ? { color } : { borderColor: color, borderWidth }),
     });
   } else if (object.shape === 'arrow') {
     const vertical = h >= w;
     const start = vertical ? { x: x + w / 2, y: y + h } : { x, y: y + h / 2 };
     const end = vertical ? { x: x + w / 2, y } : { x: x + w, y: y + h / 2 };
-    page.drawLine({ start, end, thickness: 3, color });
-    const head = Math.min(14, (vertical ? h : w) / 3, 24);
+    const thickness = Math.min(3, w / 2, h / 2);
+    page.drawLine({ start, end, thickness, color });
+    const head = Math.min(14, (vertical ? h : w) / 3, (vertical ? w : h) / 2);
     const dx = end.x - start.x;
     const dy = end.y - start.y;
     const length = Math.hypot(dx, dy) || 1;
@@ -240,7 +215,7 @@ function drawShape(page: PDFPage, object: ShapeAnnotation, box: { x: number; y: 
       page.drawLine({
         start: end,
         end: { x: end.x + Math.cos(angle) * head, y: end.y + Math.sin(angle) * head },
-        thickness: 3,
+        thickness,
         color,
       });
     }
@@ -281,11 +256,12 @@ export async function applyAnnotations(
       throw new ToolError(`${label} is on a missing page. Place it again.`);
     }
     const page = pdf.getPage(object.page - 1);
-    const box = visibleBox(page);
+    const box = beginVisiblePage(page);
     if (object.kind === 'highlight') drawHighlight(page, object, box);
     else if (object.kind === 'ink') drawInk(page, object, box, label);
-    else if (object.kind === 'note') drawNote(page, font, font, object, box, label);
+    else if (object.kind === 'note') drawNote(page, font, object, box, label);
     else drawShape(page, object, box, label);
+    page.pushOperators(popGraphicsState());
   }
 
   let flattenedForms = 0;

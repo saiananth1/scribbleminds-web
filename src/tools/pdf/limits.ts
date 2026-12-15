@@ -14,6 +14,8 @@ export const pdfLimits = {
   printPages: 30,
 } as const;
 
+export const watermarkOpacity = { min: 1, max: 100, initial: 30 } as const;
+
 export const pageImageRender = { scale: 2, maxSide: 4_000, maxPixels: 16_000_000 } as const;
 
 export const pdfAccept = '.pdf,application/pdf';

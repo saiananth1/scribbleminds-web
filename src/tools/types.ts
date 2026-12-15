@@ -116,6 +116,7 @@ type FieldBase = { id: string };
 export type ToolField = FieldBase & (
   | { kind: 'text' | 'password'; initial?: string; required?: boolean; maxLength?: number }
   | { kind: 'number'; initial?: number; required?: boolean; min?: number; max?: number; step?: number | 'any' }
+  | { kind: 'range'; initial: number; min: number; max: number; step?: number; unit?: string }
   | { kind: 'select'; initial: string; values: readonly string[] }
   | { kind: 'radio'; initial: string; values: readonly string[] }
   | { kind: 'checkbox'; initial?: boolean }
@@ -144,7 +145,7 @@ export interface BrowserToolCopy extends ToolCopy {
   download: string;
   success: string;
   files: Record<string, { label: string; choose: string; formats: string }>;
-  fields?: Record<string, { label: string; hint?: string; choices?: Record<string, string> }>;
+  fields?: Record<string, { label: string; hint?: string; placeholder?: string; choices?: Record<string, string> }>;
   processorMessages?: Record<string, string>;
 }
 

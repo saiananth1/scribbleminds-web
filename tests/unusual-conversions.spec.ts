@@ -51,8 +51,8 @@ test('a guest converts an RTF file to PDF on-device with no upload', async ({ pa
   const rtf = await readFile(new URL('./fixtures/office/memo.rtf', import.meta.url));
   await choose(page, 'Choose RTF', 'memo.rtf', rtf, 'text/rtf');
   await expect(page.locator('[data-generic-workspace]')).toBeVisible();
-  await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
-  await expect(page.locator('[data-generic-workspace]').getByText('First run downloads a conversion engine of about 243 MB and needs about 1.3 GB of free memory; later runs reuse it.')).toBeVisible();
+  await expect(page.locator('[data-generic-workspace]')).not.toContainText('This tool processes files on your device.');
+  await expect(page.locator('[data-generic-workspace]').getByText('First run downloads a conversion engine of about 243 MB and needs about 1.3 GB of free memory; later runs reuse it.')).toHaveCount(0);
   await page.getByRole('button', { name: 'Convert RTF to PDF' }).click();
   const downloading = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Download PDF memo.pdf', exact: true }).click();
@@ -97,7 +97,7 @@ test('a guest converts a mixed ZIP archive to individual PDFs with no upload', a
   const mixed = await readFile(new URL('./fixtures/office/mixed.zip', import.meta.url));
   await choose(page, 'Choose ZIP', 'mixed.zip', mixed, 'application/zip');
   await expect(page.locator('[data-generic-workspace]')).toBeVisible();
-  await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
+  await expect(page.locator('[data-generic-workspace]')).not.toContainText('This tool processes files on your device.');
   await page.getByRole('button', { name: 'Convert ZIP to PDFs' }).click();
   // Both supported entries convert; the .txt is skipped with an honest
   // message while the batch still succeeds.

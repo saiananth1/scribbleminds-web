@@ -22,8 +22,8 @@ const base = pdfForm('split-pdf', {
         ranges: 'Custom ranges',
       },
     },
-    per: { label: 'Pages per file', hint: 'Break the PDF after every N pages. For example, 2 turns a 4-page PDF into two files.' },
-    ranges: { label: 'Page ranges', hint: 'For custom ranges, enter 1–3; 6; 8–10. Each group becomes a separate PDF. Commas combine pages within a group.' },
+    per: { label: 'Pages per file' },
+    ranges: { label: 'Page ranges', placeholder: '1–3; 6; 8–10', hint: 'Use commas to combine pages and semicolons to split files.' },
   },
 }, [
   { id: 'mode', kind: 'select', initial: 'pages', values: ['pages', 'every-n', 'ranges'] },

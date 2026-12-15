@@ -100,7 +100,6 @@ export function attachPdfWorkspace(root: HTMLElement) {
   const cropKept = root.querySelector<HTMLElement>('[data-crop-kept]');
   const cropGuideHint = root.querySelector<HTMLElement>('[data-crop-guide-hint]');
   const cropSummary = root.querySelector<HTMLElement>('[data-crop-summary]');
-  const cropScopeNote = root.querySelector<HTMLElement>('[data-crop-scope-note]');
   const previewDrawer = root.querySelector<HTMLElement>('[data-preview-drawer]');
   const closePreview = root.querySelector<HTMLButtonElement>('[data-close-preview]');
   const marginInputs = root.querySelectorAll<HTMLInputElement>('[data-margin]');
@@ -112,9 +111,6 @@ export function attachPdfWorkspace(root: HTMLElement) {
     outputFieldset.setAttribute('data-output-mode', '');
     const legend = document.createElement('legend');
     legend.textContent = 'Output files';
-    const help = document.createElement('p');
-    help.className = 'pdf-hint';
-    help.textContent = 'Separate files are named after their page number and download together.';
     const combinedLabel = document.createElement('label');
     combinedLabel.className = 'pdf-radio';
     const combined = document.createElement('input');
@@ -130,7 +126,7 @@ export function attachPdfWorkspace(root: HTMLElement) {
     separate.name = 'pdf-output-mode';
     separate.value = 'separate';
     separateLabel.append(separate, 'Separate PDF for each chosen page');
-    outputFieldset.append(legend, combinedLabel, separateLabel, help);
+    outputFieldset.append(legend, combinedLabel, separateLabel);
     outputFieldset.addEventListener('change', () => {
       separateOutput = separate.checked;
       afterChange();
@@ -460,7 +456,6 @@ export function attachPdfWorkspace(root: HTMLElement) {
     if (cropRadios.length) {
       const single = pages.length <= 1;
       for (const radio of cropRadios) radio.disabled = single || !pages.length;
-      if (cropScopeNote) cropScopeNote.hidden = !single || !pages.length;
     }
     if (announce) status.textContent = `${count} of ${pages.length} pages selected.`;
     updateCrop();
@@ -520,7 +515,10 @@ export function attachPdfWorkspace(root: HTMLElement) {
       row.dataset.dragTarget = '';
     });
     row.addEventListener('dragleave', () => delete row.dataset.dragTarget);
-    row.addEventListener('dragend', () => { dragFrom = undefined; });
+    row.addEventListener('dragend', () => {
+      dragFrom = undefined;
+      list?.querySelectorAll('[data-drag-target]').forEach(item => item.removeAttribute('data-drag-target'));
+    });
     row.addEventListener('drop', (event) => {
       if (dragFrom === undefined) return;
       event.preventDefault();

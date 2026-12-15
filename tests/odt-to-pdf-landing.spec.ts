@@ -152,7 +152,7 @@ test('odt-to-pdf landing presents the guide without sample files and preserves p
   // Requirements carry the verified caps: .odt only, 1 file, 10 MB, ZIP package
   // check, password rejection, same-stem output name, and the CJK font limit.
   const requirements = page.locator('section[aria-labelledby="file-requirements"]');
-  await expect(requirements).toContainText('.odt · 1 file · 10 MB per file');
+  await expect(requirements).toContainText('One .odt file up to 10 MB');
   await expect(requirements).toContainText('10 MB (10 × 1,024 × 1,024 bytes)');
   await expect(requirements).toContainText('No separate page cap');
   await expect(requirements).toContainText('ZIP package');
@@ -196,7 +196,7 @@ test('odt-to-pdf test fixture runs through the real controls: notes.odt to notes
 
   await choose(page, 'notes.odt', await readFile(exampleOdt), odtMime);
   await expect(page.locator('[data-generic-workspace]')).toBeVisible();
-  await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
+  await expect(page.locator('[data-generic-workspace]')).not.toContainText('This tool processes files on your device.');
 
   const run = runControl(page);
   await expect(run.first()).toContainText('Convert ODT to PDF');

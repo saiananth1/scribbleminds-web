@@ -115,11 +115,6 @@ export const en = {
     settings: 'Settings',
     outputOptions: 'Output options',
     drag: 'or drag files here',
-    groupLimits: (format: string, min: number, max: number, size: string) => {
-      const count = min === max ? String(max) : min === 0 ? `Up to ${max}` : `${min}–${max}`;
-      return `${format} · ${count} ${max === 1 ? 'file' : 'files'} · ${size} per file`;
-    },
-    totalLimit: (size: string) => `Up to ${size} across all files.`,
     selectedCount: (count: number) => `${count} ${count === 1 ? 'file' : 'files'} selected.`,
     clear: 'Clear selection',
     minFiles: (count: number) => `Choose ${count === 1 ? 'a file' : `at least ${count} files`} to continue.`,

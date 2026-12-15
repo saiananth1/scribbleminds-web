@@ -215,6 +215,9 @@ export function attachRedactPdf(root: HTMLElement) {
       marks = [];
       pageTotal = pdf.pageCount;
       coords.reset();
+      const filename = workspace.querySelector<HTMLElement>('[data-editor-meta]')!;
+      filename.textContent = file.name;
+      filename.title = file.name;
       workspace.hidden = false;
       document.body.classList.add('tool-workspace-active');
       document.body.classList.remove('app-empty');

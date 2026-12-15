@@ -97,7 +97,7 @@ test('pdf-to-word landing presents the guide without sample files and preserves 
   // Steps quote the real controls and carry the required upload disclosure.
   const steps = page.locator('.pw-steps');
   await expect(steps).toContainText('Choose PDF');
-  await expect(steps).toContainText('PDF (.pdf) · 1 file · 10 MB per file');
+  await expect(steps).toContainText('one unlocked PDF up to 10 MB');
   await expect(steps).toContainText('Export to editable Word');
   await expect(steps).toContainText('Upload and convert');
   await expect(steps).toContainText('Download Word file');
@@ -143,7 +143,7 @@ test('pdf-to-word landing presents the guide without sample files and preserves 
   // Requirements carry the verified caps: .pdf only, 1 file, 10 MB, unlocked,
   // %PDF- magic, same-stem .docx naming on configured servers, OCR-first for scans.
   const requirements = page.locator('section[aria-labelledby="file-requirements"]');
-  await expect(requirements).toContainText('PDF (.pdf) · 1 file · 10 MB per file');
+  await expect(requirements).toContainText('One unlocked .pdf up to 10 MB');
   await expect(requirements).toContainText('10 MB (10 × 1,024 × 1,024 bytes)');
   await expect(requirements).toContainText('No separate page cap');
   await expect(requirements).toContainText('%PDF-');

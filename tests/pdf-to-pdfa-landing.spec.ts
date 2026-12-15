@@ -191,7 +191,7 @@ test('pdf-to-pdfa landing presents the guide without sample files and preserves 
   // Requirements carry the verified caps: .pdf only, 1 file, 10 MB, %PDF- header
   // check, password rejection, the 30-page image-rebuild limit, same-stem output.
   const requirements = page.locator('section[aria-labelledby="file-requirements"]');
-  await expect(requirements).toContainText('.pdf · 1 file · 10 MB per file');
+  await expect(requirements).toContainText('One .pdf file up to 10 MB');
   await expect(requirements).toContainText('10 MB (10 × 1,024 × 1,024 bytes)');
   await expect(requirements).toContainText('No separate page cap is set for the direct export');
   await expect(requirements).toContainText('30-page limit applies only');
@@ -239,7 +239,7 @@ test('pdf-to-pdfa test fixture runs through the real controls: meeting.pdf to me
 
   await choose(page, 'meeting.pdf', fixtureBytes, pdfMime);
   await expect(page.locator('[data-generic-workspace]')).toBeVisible();
-  await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
+  await expect(page.locator('[data-generic-workspace]')).not.toContainText('This tool processes files on your device.');
 
   const run = runControl(page);
   await expect(run.first()).toContainText('Convert to PDF/A-2b');

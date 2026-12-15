@@ -14,7 +14,6 @@ const base = advancedPdfTool('compress-pdf', 100, [{
   fields: {
     level: {
       label: 'Compression strength',
-      hint: 'Basic keeps text selectable. Moderate and Strong rebuild pages as images, so text becomes pixels and cannot be selected.',
       choices: {
         basic: 'Basic — lossless cleanup, keeps selectable text and page size',
         moderate: 'Moderate — pages become images up to 1,700 px, text not selectable',

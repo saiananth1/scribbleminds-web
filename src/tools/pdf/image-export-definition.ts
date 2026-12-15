@@ -18,6 +18,6 @@ export function pdfImageExport(format: 'jpg' | 'png') {
       ...(format === 'jpg' ? ['JPG uses lossy compression.'] : []),
     ],
     instructions: ['Choose a PDF.', 'Enter the pages to export. Leave the field blank to export all pages in a PDF with up to 30 pages.', `Convert the PDF and download the ${name} files.`],
-    fields: { pages: { label: 'Pages to export', hint: 'Optional. Enter page numbers and ranges separated by commas, such as 1, 3–5.' } },
+    fields: { pages: { label: 'Pages to export', placeholder: 'All pages or 1, 3–5' } },
   }, [{ id: 'pages', kind: 'text', maxLength: 400 }], name);
 }

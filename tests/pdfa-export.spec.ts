@@ -77,7 +77,7 @@ test('a guest converts a PDF to PDF/A-2b on-device with no upload', async ({ pag
   await expect(page.locator('[data-generic-workspace]')).toBeVisible();
   await expect(page.locator('[data-generic-preview] .preview-page canvas')).toHaveCount(2);
   expect(workerErrors).toEqual([]);
-  await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
+  await expect(page.locator('[data-generic-workspace]')).not.toContainText('This tool processes files on your device.');
   await expect(page.locator('[data-generic-workspace]').getByText('PDF/A-2b', { exact: false }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Convert to PDF/A-2b' }).click();
   const downloading = page.waitForEvent('download');

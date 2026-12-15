@@ -8,17 +8,25 @@
   padding-block-end: 16px;
 }
 .app-shell .studio {
-  max-inline-size: var(--workspace);
-  margin-inline: auto;
-  padding: var(--gutter);
+  max-inline-size: none;
+  margin-inline: 0;
+  padding: clamp(16px, 2vw, 24px);
 }
-.studio-bar, .studio-note {
+.app-shell .studio-workspace-wrap > .studio {
+  padding: 0;
+}
+body.tool-workspace-active .studio:has(> .studio-stage:not([hidden])) {
+  min-block-size: calc(100dvh - 65px);
+  align-content: start;
+}
+.studio-bar {
   font-size: 0.875rem;
   color: var(--muted);
   text-align: center;
   text-wrap: pretty;
+  font-variant-numeric: tabular-nums;
 }
-.studio-bar { font-variant-numeric: tabular-nums; }
+.studio-bar:has(.studio-status:empty) { display: none; }
 .studio-count, .studio-meta { color: var(--muted); font-size: 0.875rem; }
 .studio-count { margin-inline-start: auto; }
 .studio-actions, .studio-controls, .studio-row, .studio-result, .studio-thumbs {
@@ -72,7 +80,7 @@
   overflow: auto;
   font-weight: 400;
 }
-article.studio-preview { padding: 16px; max-height: 35rem; }
+article.studio-preview { padding: 16px; }
 .studio-preview > * + * { margin-block-start: 16px; }
 .studio-preview blockquote { margin-inline: 0; border-inline-start: 3px solid var(--primary); padding-inline-start: 16px; }
 .studio-preview pre, .studio-output {
@@ -82,7 +90,7 @@ article.studio-preview { padding: 16px; max-height: 35rem; }
   overflow: auto;
   font: 0.875rem/1.5 var(--studio-code);
 }
-.studio-output { margin: 0; max-height: 26rem; white-space: pre-wrap; }
+.studio-output { margin: 0; white-space: pre-wrap; }
 
 /* Native pickers occupy the whole label and stay in the tab order. */
 .studio-file, .studio-drop { position: relative; cursor: pointer; }
@@ -98,7 +106,7 @@ article.studio-preview { padding: 16px; max-height: 35rem; }
   outline: 3px solid var(--primary);
   outline-offset: 3px;
 }
-body:not(.tool-workspace-active):not(.app-shell) .utility > .studio > :is(.studio-bar, .studio-note) {
+body:not(.tool-workspace-active):not(.app-shell) .utility > .studio > .studio-bar {
   display: none;
 }
 .studio-drop:hover .button { background: var(--primary-pressed); }
@@ -112,8 +120,14 @@ body:not(.tool-workspace-active):not(.app-shell) .utility > .studio > :is(.studi
   grid-template-columns: minmax(0, 1fr);
   place-items: center;
 }
-.studio-stage { padding: 16px; background: var(--canvas-soft); border: 1px solid var(--line); overflow: auto; }
-.studio-stage img { max-height: 35rem; cursor: zoom-in; }
+.studio-stage {
+  padding: 16px;
+  min-block-size: min(62vh, 36rem);
+  background: var(--canvas-soft);
+  border: 1px solid var(--line);
+  overflow: auto;
+}
+.studio-stage img { max-height: 72vh; cursor: zoom-in; }
 .studio-stage[data-stage] { background: var(--deep-blue); }
 .studio-stage:fullscreen { padding: 0; border: 0; }
 .studio-slide { width: 100%; }

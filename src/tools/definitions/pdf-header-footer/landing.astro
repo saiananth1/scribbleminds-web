@@ -29,7 +29,7 @@ const numberHref = localizedPath('/pdf-tools/number-pdf-pages/', locale);
     <p class="hf-lede">
       Despite the name, this tool draws a single header line. It does not add a footer line, and it
       does not add page numbers. The <strong>Header label</strong> text is stamped at the top left of
-      every page — 48 pt from the left edge, baseline 28 pt below the top edge — in 10 pt bold
+      every page. On a standard Letter page, it starts 48 pt from the left edge, baseline 28 pt below the top edge in up to 10 pt bold
       Helvetica, grey on top of whatever the page already shows there.
     </p>
     <dl class="hf-rows">
@@ -75,8 +75,7 @@ const numberHref = localizedPath('/pdf-tools/number-pdf-pages/', locale);
         <h3>Set the Header label</h3>
         <p>
           Type the line in <strong>Header label</strong>. It starts filled with
-          <code>CONFIDENTIAL</code> and accepts up to 64 characters. Keep it short: the stamp never
-          shrinks or wraps (see below).
+          <code>CONFIDENTIAL</code> and accepts up to 64 characters. The stamp shrinks to fit each page on one line.
         </p>
       </li>
       <li>
@@ -118,11 +117,10 @@ const numberHref = localizedPath('/pdf-tools/number-pdf-pages/', locale);
         </dd>
       </div>
       <div>
-        <dt>Long labels run off the page</dt>
+        <dt>Long labels fit on one line</dt>
         <dd>
-          The size is fixed at 10 pt with no shrink-to-fit. Measured at that size on Letter,
-          64 wide characters starting at x = 48 pt reach past the 612 pt right edge and are clipped.
-          Shorten the label instead of filling the 64-character allowance.
+          The stamp uses up to 10 pt type and shrinks to fit the visible width on each page.
+          Use a shorter label to keep the letters easy to read on narrow pages.
         </dd>
       </div>
     </dl>
@@ -131,8 +129,8 @@ const numberHref = localizedPath('/pdf-tools/number-pdf-pages/', locale);
   <section class="hf-section" aria-labelledby="collision-check">
     <h2 id="collision-check" tabindex="-1">Check the top-left corner first</h2>
     <p>
-      The stamp is drawn over the page content at a fixed spot: 48 pt from the left edge, baseline
-      28 pt below the top edge, on pages of any size. There is no position or margin field to move
+      The stamp is drawn over the page content at a fixed spot near the top left. On smaller pages,
+      the margins shrink to keep the label visible. There is no position or margin field to move
       it. If the document already carries a letterhead, running header or title block in that corner,
       the label sits on top of it.
     </p>
@@ -146,8 +144,8 @@ const numberHref = localizedPath('/pdf-tools/number-pdf-pages/', locale);
       <summary>Technical details <Icon name="chevron" size={20} /></summary>
       <div>
         <ul>
-          <li><strong>Position:</strong> x = 48 pt; y = page height &minus; 28 pt, taken from each page&rsquo;s stored size. No rotation adjustment is applied.</li>
-          <li><strong>Style:</strong> Helvetica Bold, 10 pt, grey (rgb 0.3, 0.3, 0.3), fully opaque. No size, font, colour, alignment or margin control exists.</li>
+          <li><strong>Position:</strong> Up to 48 pt from the left and 28 pt from the top of the visible page, accounting for cropping and rotation.</li>
+          <li><strong>Style:</strong> Helvetica Bold, up to 10 pt, grey (rgb 0.3, 0.3, 0.3), fully opaque. No size, font, colour, alignment or margin control exists.</li>
           <li><strong>Scope:</strong> every page in the loaded PDF, same text. No page range, odd/even or skip-first-page option.</li>
           <li><strong>Output:</strong> filename gains <code>-header-footer.pdf</code>; the result line is “Stamped N page(s).”</li>
           <li><strong>Probe:</strong> 3-page 612 × 792 pt input (1,527 bytes) → 2,313 bytes with <code>CONFIDENTIAL</code> at (48, 764); token-looking text and the empty-label fallback were checked the same way.</li>

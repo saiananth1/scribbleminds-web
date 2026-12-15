@@ -65,7 +65,6 @@ export default defineTool({
       fields: {
         'pdf-output': {
           label: 'Output format when converting a PDF',
-          hint: 'Used when your selected file is a PDF.',
           choices: {
             jpg: 'JPG images (one per page)',
             png: 'PNG images (one per page)',
@@ -73,7 +72,6 @@ export default defineTool({
         },
         'paper-size': {
           label: 'Page size when converting an image to PDF',
-          hint: 'Used when your selected file is an image.',
           choices: {
             a4: 'A4 portrait',
             letter: 'US Letter portrait',
@@ -82,7 +80,6 @@ export default defineTool({
         },
         'image-orientation': {
           label: 'Orientation when converting an image to PDF',
-          hint: 'Used when your selected file is an image. Landscape swaps A4 and US Letter dimensions.',
           choices: {
             portrait: 'Portrait',
             landscape: 'Landscape',
@@ -90,7 +87,6 @@ export default defineTool({
         },
         'image-margin': {
           label: 'Margins when converting an image to PDF',
-          hint: 'Used when your selected file is an image. Applies to Fit to image pages.',
           choices: {
             none: 'None',
             small: 'Small',

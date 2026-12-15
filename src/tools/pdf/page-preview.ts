@@ -26,13 +26,14 @@ export function attachPagePreview(root: HTMLElement, onPage: (index: number) => 
   let pending: AbortController | undefined;
   let released: Pick<RenderedPdfPage, 'release'> | undefined;
 
+  // The stage grows with the sheet, so its height cannot determine the zoom base.
+  function baseWidth(maxWidth: number, ratio?: number) {
+    const height = Math.max(240, window.innerHeight - 220);
+    return Math.min(720, maxWidth, fitViewport && ratio ? Math.max(1, Math.floor(height * ratio)) : 720);
+  }
+
   function sheetWidth(ratio?: number) {
-    const maxW = Math.max(180, stage.clientWidth - 40);
-    const maxH = fitViewport && ratio && stage.clientHeight > 120
-      ? Math.floor((stage.clientHeight - 40) * ratio)
-      : 720;
-    const fit = Math.min(720, maxW, maxH);
-    return Math.round(fit * zoom / 100);
+    return Math.round(baseWidth(Math.max(180, stage.clientWidth - 40), ratio) * zoom / 100);
   }
 
   function clear() {
@@ -98,10 +99,7 @@ export function attachPagePreview(root: HTMLElement, onPage: (index: number) => 
   zoomFit?.addEventListener('click', () => {
     if (!source) return;
     const maxW = Math.max(180, stage.clientWidth - 40);
-    const maxH = fitViewport && lastRatio && stage.clientHeight > 120
-      ? Math.floor((stage.clientHeight - 40) * lastRatio)
-      : 720;
-    const fit = Math.min(720, maxW, maxH);
+    const fit = baseWidth(maxW, lastRatio);
     // Fit the sheet to the stage width so long documents read without
     // horizontal scrolling. Clamped to the same 50–500% range as the
     // step zoom so studio and classic previews behave identically.

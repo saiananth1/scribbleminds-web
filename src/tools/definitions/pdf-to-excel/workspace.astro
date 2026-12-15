@@ -1,6 +1,8 @@
 ---
+import PreviewToolbar from '../../../components/PreviewToolbar.astro';
 import UploadArt from '../../../components/UploadArt.astro';
 import Icon from '../../../components/Icon.astro';
+import ToolGlyph from '../../../components/ToolGlyph.astro';
 import type { Locale } from '../../../i18n';
 import type { CustomTool } from '../../types';
 
@@ -21,15 +23,19 @@ const copy = tool.copy.en;
         </div>
         <span class="drag-hint">or drop a PDF here</span>
       </div>
-      <p class="tool-hero-formats">PDF (.pdf) · 1 file · 10 MB per file</p>
       <p class="group-error" role="alert" data-pick-error></p>
     </div>
   </div>
   <slot name="after-hero" />
   <div class="converter-workspace" data-workspace hidden data-pdf-to-excel-workspace>
     <div class="converter-workspace-grid">
+      <div class="converter-preview">
+        <div class="converter-preview-stage" data-preview role="region" aria-label="Source PDF preview" tabindex="0">
+          <PreviewToolbar variant="form" />
+        </div>
+      </div>
       <div class="converter-panel">
-        <h2 data-title tabindex="-1"><Icon name="pdf" size={28} /> Export to editable Excel</h2>
+        <h2 data-title tabindex="-1"><ToolGlyph slug={tool.slug} size={28} /> Export to editable Excel</h2>
         <p class="converter-panel-note" data-disclosure>
           This uploads your file to Scribbleminds for a conversion service to process.
           Retryable uploads and downloads
@@ -50,11 +56,6 @@ const copy = tool.copy.en;
           <p data-result-note></p>
           <p><a class="button" data-download>Download Excel file</a></p>
         </section>
-        <details>
-          <summary>Server processing and limits</summary>
-          <p>{copy.processingNote}</p>
-          <ul>{copy.limitations.map((limit) => <li>{limit}</li>)}</ul>
-        </details>
       </div>
     </div>
   </div>

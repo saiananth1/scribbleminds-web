@@ -31,7 +31,7 @@ export default defineTool({
           {
             icon: 'sliders',
             title: 'Consistent Column Sizing & Overflow Protection',
-            body: 'Columns share the printable page width evenly so tables stay balanced when viewed or printed. Cell values longer than 48 characters are cleanly shortened with an ellipsis so text never spills into neighboring cells.',
+            body: 'Columns share the printable page width evenly so tables stay balanced when viewed or printed. Values that exceed the column width or the 48-character limit end in an ellipsis.',
           },
           {
             icon: 'pdf',
@@ -73,7 +73,7 @@ export default defineTool({
           {
             question: 'How does the tool format long cell text and columns?',
             answer:
-              'The usable US Letter width is divided equally across all detected columns, with a bold first row for headers and 0.75 pt borders around every cell. Strings exceeding 48 characters are truncated with an ellipsis (…) so rows stay tidy and readable.',
+              'The usable US Letter width is divided equally across all detected columns, with a bold first row for headers and 0.75 pt borders around every cell. Each cell holds up to 48 characters. Values too wide for the column at 7.5 pt are shortened with an ellipsis (…).',
           },
           {
             question: 'Are quoted fields with commas and empty rows handled properly?',

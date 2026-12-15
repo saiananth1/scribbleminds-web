@@ -214,3 +214,13 @@ test('app workspace for pdf-converter stays noindex and carries no landing guide
   await expect(page.locator('.tool-marketing-stack')).toHaveCount(0);
   await expect(page.locator('.pc-example-grid')).toHaveCount(0);
 });
+
+test('Start over restores the file picker in the PDF Converter app', async ({ page }) => {
+  await page.goto('/app/pdf-converter/');
+  await choose(page, 'notes.txt', 'text/plain', Buffer.from('First document'));
+  await page.getByRole('button', { name: 'Convert file' }).click();
+  await page.getByRole('button', { name: 'Start over' }).click();
+  await expect(page.getByRole('button', { name: 'Choose file' })).toBeVisible();
+  await choose(page, 'second.txt', 'text/plain', Buffer.from('Next document'));
+  await expect(page.getByRole('button', { name: 'Convert file' })).toBeEnabled();
+});

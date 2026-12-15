@@ -30,11 +30,18 @@ test('a guest downloads a JPEG with the original dimensions and a white backgrou
   await page.getByRole('button', { name: 'Choose PNG' }).click();
   await (await picker).setFiles(fixture);
   await expect(page.locator('[data-generic-workspace]')).toBeVisible();
-  await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
-  await expect(page.getByText('Transparent areas become white.', { exact: true })).toBeVisible();
+  await expect(page.locator('[data-generic-workspace]')).not.toContainText('This tool processes files on your device.');
+  await expect(page.locator('[data-generic-workspace]').getByText('Transparent areas become white.', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Convert PNG to JPG' }).click();
   const downloadLink = page.getByRole('link', { name: 'Download JPG' });
   await expect(page.getByRole('status')).toHaveText('Your JPG is ready to download.');
+  const comparison = page.getByRole('group', { name: 'Compare images' });
+  const image = page.locator('[data-generic-preview] .preview-pages img');
+  const after = await image.getAttribute('src');
+  await comparison.getByRole('button', { name: 'Before' }).click();
+  await expect(image).not.toHaveAttribute('src', after!);
+  await comparison.getByRole('button', { name: 'After' }).click();
+  await expect(image).toHaveAttribute('src', after!);
   const [download] = await Promise.all([page.waitForEvent('download'), downloadLink.click()]);
   expect(download.suggestedFilename()).toBe('red-and-transparent.jpg');
 
@@ -183,7 +190,8 @@ test('a desktop guest can drop a PNG into the workspace', async ({ page, isMobil
     return transfer;
   }, bytes);
   await page.locator('[data-drop-zone]').dispatchEvent('drop', { dataTransfer: files });
-  await expect(page.getByRole('status')).toHaveText('1 file selected.');
+  await expect(page.locator('[data-generic-meta]')).toHaveText('dropped.png');
+  await expect(page.getByText('1 file selected.')).toHaveCount(0);
   await page.getByRole('button', { name: 'Convert PNG to JPG' }).click();
   await expect(page.getByRole('link', { name: 'Download JPG dropped.jpg' })).toBeVisible();
 });

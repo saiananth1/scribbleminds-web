@@ -111,7 +111,7 @@ test('excel-to-pdf test fixture runs through the real controls: both sheets, eva
   });
   await page.goto('/pdf-tools/excel-to-pdf/');
   await page.locator('input[type=file]').setInputFiles(exampleXlsx);
-  await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
+  await expect(page.locator('[data-generic-workspace]')).not.toContainText('This tool processes files on your device.');
   await page.getByRole('button', { name: 'Convert Excel to PDF', exact: true }).click();
   const link = page.getByRole('link', { name: 'Download PDF budget.pdf', exact: true });
   await expect(link).toBeVisible({ timeout: 120_000 });

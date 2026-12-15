@@ -13,6 +13,8 @@ const allowedDomains = sharingOrigin ? [{
 
 export default defineConfig({
   site: sharingOrigin?.origin,
+  // The development toolbar covers the PDF viewer's zoom controls in Playwright.
+  devToolbar: { enabled: process.env.NODE_ENV !== 'test' },
   // Astro's built-in cross-site POST check is off: the Office job API does
   // its own Host-based same-origin validation (see office/server/origin.ts),
   // and sharing validates against its configured origin. Prerendered pages

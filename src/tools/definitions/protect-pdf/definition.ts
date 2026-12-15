@@ -10,8 +10,8 @@ const base = advancedPdfTool('protect-pdf', 100, [
   searchTerms: ['encrypt pdf', 'password protection', 'lock pdf', 'AES-256'],
   action: 'Protect PDF',
   fields: {
-    password: { label: 'Open password', hint: 'Save this password somewhere safe. You will need it to open the exported copy.' },
-    'confirm-password': { label: 'Confirm password', hint: 'Re-enter the same password to make sure it matches.' },
+    password: { label: 'Open password' },
+    'confirm-password': { label: 'Confirm password' },
   },
   limitations: ['Choose an unlocked PDF. Exporting rewrites the file and can invalidate existing certificate signatures.'],
   instructions: ['Choose a PDF and enter the password readers will use to open it, twice to confirm it.', 'Protect PDF and download the encrypted copy.'],

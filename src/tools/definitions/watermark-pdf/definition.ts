@@ -1,16 +1,22 @@
 import type { ToolMarketingContent } from '../../types';
-import { singlePdfLimits } from '../../pdf/limits';
+import { singlePdfLimits, watermarkOpacity } from '../../pdf/limits';
 import { copiesNote, pdfForm, unlockedNote } from '../../pdf/tool-definitions';
 
 const base = pdfForm('watermark-pdf', {
   title: 'Watermark PDF',
-  description: 'Add a diagonal, translucent text watermark across every page of a PDF.',
+  description: 'Add a diagonal text watermark to every page of a PDF and adjust its opacity.',
   action: 'Add watermark',
   searchTerms: ['watermark pdf', 'add draft stamp to pdf', 'stamp PDF'],
   limitations: [singlePdfLimits, unlockedNote, 'One PDF at a time — the stamp is applied to every page.', 'Use one line of Latin text and common punctuation, up to 80 characters. The output can be up to 80 MB.', copiesNote],
-  instructions: ['Choose a PDF.', 'Enter the text to appear across each page.', 'Add the watermark and download the PDF.'],
-  fields: { text: { label: 'Watermark text', hint: 'For example, DRAFT or CONFIDENTIAL.' } },
-}, [{ id: 'text', kind: 'text', maxLength: 80, required: true }]);
+  instructions: ['Choose a PDF.', 'Enter the watermark text and adjust the opacity.', 'Add the watermark and download the PDF.'],
+  fields: {
+    text: { label: 'Watermark text', placeholder: 'DRAFT' },
+    opacity: { label: 'Watermark opacity' },
+  },
+}, [
+  { id: 'text', kind: 'text', maxLength: 80, required: true },
+  { id: 'opacity', kind: 'range', ...watermarkOpacity, unit: '%' },
+]);
 
 export default {
   ...base,
@@ -18,12 +24,12 @@ export default {
     en: {
       ...base.copy.en,
       marketing: {
-        subtitle: 'Add a translucent text watermark diagonally across every page.',
+        subtitle: 'Adjust the opacity of a diagonal text watermark on every page.',
         features: [
           {
             icon: 'layers',
-            title: 'Consistent Translucent Diagonal Watermarks',
-            body: 'Watermark PDF places a centered, 30%-opacity slate-gray label diagonally across every page, automatically adapting font size and orientation to portrait, landscape, and rotated sheets.',
+            title: 'Adjustable Watermark Opacity',
+            body: 'Start at 30% opacity and adjust from 1% to 100%. The preview shows how the gray watermark looks over your text as you move the slider.',
           },
           {
             icon: 'shield',
@@ -62,7 +68,7 @@ export default {
         howToSteps: [
           'Select or drop an unlocked PDF (up to 20 MB and 100 pages) into the upload box.',
           'Type your single-line watermark label (such as DRAFT or CONFIDENTIAL, up to 80 characters).',
-          'Click Add watermark to stamp the diagonal translucent text across all pages locally.',
+          'Adjust the opacity in the preview, then click Add watermark to stamp every page.',
           'Download your watermarked PDF or share results up to 10 MB via a private link.',
         ],
         artworkVariant: 'pdf-pages',
@@ -70,7 +76,7 @@ export default {
         faqs: [
           {
             question: 'How does the watermark look on different page sizes and orientations?',
-            answer: 'Each page receives a centered, 30%-opacity bold gray stamp tilted diagonally and scaled proportionally to that page’s visible dimensions, staying properly oriented even on rotated landscape or portrait pages.',
+            answer: 'The bold gray watermark scales to fit each page, including rotated pages. It stays centered on the diagonal and uses the opacity you choose throughout the PDF.',
           },
           {
             question: 'What text characters and length are supported?',

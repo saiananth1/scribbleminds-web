@@ -1,3 +1,4 @@
+import { releaseFilePreview, renderFilePreview } from '../tool-workspace';
 import {
   officePollMaxMs,
   officePollStartMs,
@@ -42,10 +43,12 @@ export function attachOfficeExport(root: HTMLElement, config: OfficeExportConfig
   const drop = root.querySelector<HTMLElement>('[data-drop]')!;
   const pickError = root.querySelector<HTMLElement>('[data-pick-error]')!;
   const workspace = root.querySelector<HTMLElement>('[data-workspace]')!;
+  const preview = root.querySelector<HTMLElement>('[data-preview]');
+  const meta = root.querySelector<HTMLElement>('[data-preview-meta]');
   const selection = root.querySelector<HTMLElement>('[data-selection]')!;
   const upload = root.querySelector<HTMLButtonElement>('[data-upload]')!;
   const retry = root.querySelector<HTMLButtonElement>('[data-retry]')!;
-  const replace = root.querySelector<HTMLButtonElement>('[data-replace]')!;
+  const replaces = [...root.querySelectorAll<HTMLButtonElement>('[data-replace]')];
   const status = root.querySelector<HTMLElement>('[data-status]')!;
   const errorSummary = root.querySelector<HTMLElement>('[data-error-summary]')!;
   const errorText = root.querySelector<HTMLElement>('[data-error]')!;
@@ -79,7 +82,7 @@ export function attachOfficeExport(root: HTMLElement, config: OfficeExportConfig
     upload.disabled = busy;
     retry.disabled = busy;
     choose.disabled = busy;
-    replace.disabled = busy;
+    for (const btn of replaces) btn.disabled = busy;
     if (appReset) appReset.disabled = busy;
     root.setAttribute('aria-busy', String(busy));
   }
@@ -93,6 +96,7 @@ export function attachOfficeExport(root: HTMLElement, config: OfficeExportConfig
     file = undefined;
     jobId = undefined;
     picker.value = '';
+    if (preview) releaseFilePreview(preview);
     workspace.hidden = true;
     retry.hidden = true;
     upload.hidden = false;
@@ -129,6 +133,7 @@ export function attachOfficeExport(root: HTMLElement, config: OfficeExportConfig
     document.body.classList.add('tool-workspace-active');
     document.body.classList.remove('app-empty');
     workspace.hidden = false;
+    if (preview && meta) void renderFilePreview(preview, meta, [candidate], 'en').catch(() => {});
     title.focus();
   }
 
@@ -274,6 +279,6 @@ export function attachOfficeExport(root: HTMLElement, config: OfficeExportConfig
     reset();
     choose.focus();
   }
-  replace.addEventListener('click', startOver);
+  for (const btn of replaces) btn.addEventListener('click', startOver);
   appReset?.addEventListener('click', startOver);
 }

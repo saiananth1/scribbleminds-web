@@ -135,7 +135,7 @@ test('ods-to-pdf test fixture runs through the real controls: evaluated formulas
   });
   await page.goto('/pdf-tools/ods-to-pdf/');
   await page.locator('input[type=file]').setInputFiles(exampleOds);
-  await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
+  await expect(page.locator('[data-generic-workspace]')).not.toContainText('This tool processes files on your device.');
   await clickRun(page);
   const link = page.getByRole('link', { name: 'Download PDF ledger.pdf', exact: true });
   await expect(link).toBeVisible({ timeout: 240_000 });

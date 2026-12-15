@@ -60,7 +60,7 @@ test('images accepts webp and bmp stills with margins, totals and continue links
   ]);
   await expect(page.locator('[data-status]')).toContainText('of 50 MB');
   await page.getByLabel('Margins').selectOption('small');
-  await page.getByLabel('Orientation').selectOption('landscape');
+  await page.getByRole('combobox', { name: 'Orientation' }).selectOption('landscape');
   await page.getByRole('button', { name: 'Create PDF' }).click();
   const result = await download(page, page.getByRole('link', { name: /Download PDF/ }));
   expect(result.name).toBe('images.pdf');
@@ -85,7 +85,7 @@ test('converter image panel offers orientation and margins with continue links',
   await page.goto('/pdf-tools/pdf-converter/');
   const png = await readFile(new URL('./fixtures/red-and-transparent.png', import.meta.url));
   await pick(page, 'Choose file', [{ name: 'import.png', mimeType: 'image/png', buffer: png }]);
-  await expect(page.getByText('One file per conversion.')).toBeVisible();
+  await expect(page.locator('.converter-scope')).toHaveCount(0);
   await expect(page.getByText('Convert to PDF:')).toBeVisible();
   await page.getByRole('button', { name: 'Landscape' }).click();
   await page.locator('[data-converter-margin]').selectOption('small');
@@ -96,11 +96,12 @@ test('converter image panel offers orientation and margins with continue links',
   await expect(page.locator('[data-result-continue]')).toContainText('Compress PDF');
 });
 
-test('converter document note no longer promises searchable OCR', async ({ page }) => {
+test('converter shows the PDF output without extra instructions or OCR promises', async ({ page }) => {
   await page.goto('/pdf-tools/pdf-converter/');
   const txt = Buffer.from('hello converter');
   await pick(page, 'Choose file', [{ name: 'note.txt', mimeType: 'text/plain', buffer: txt }]);
-  await expect(page.getByText('This file becomes a PDF on your device.')).toBeVisible();
+  await expect(page.locator('[data-converter-heading]')).toContainText('Convert to PDF');
+  await expect(page.locator('.converter-panel-note')).toHaveCount(0);
   await expect(page.getByText('searchable PDF')).toHaveCount(0);
 });
 

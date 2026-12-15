@@ -1,4 +1,5 @@
 ---
+import PreviewToolbar from '../../../components/PreviewToolbar.astro';
 import UploadArt from '../../../components/UploadArt.astro';
 import Icon from '../../../components/Icon.astro';
 import ShareResultDialog from '../../../components/ShareResultDialog.astro';
@@ -22,7 +23,6 @@ const coordinates = ['Left', 'Top', 'Width', 'Height'];
         </div>
         <p class="drag-hint">or drop a PDF here</p>
       </div>
-      <p class="tool-hero-formats">{copy.limitations[0]}</p>
       <p class="redact-error" role="alert" data-pick-error></p>
     </div>
   </div>
@@ -30,14 +30,11 @@ const coordinates = ['Left', 'Top', 'Width', 'Height'];
   <div class="converter-workspace" data-workspace hidden>
     <div class="converter-workspace-grid">
       <div class="converter-preview redact-preview">
-        <div class="redact-toolbar">
+        <PreviewToolbar variant="editor" />
+        <div class="editor-pagination" role="group" aria-label="Page navigation">
           <button type="button" class="button secondary" data-prev aria-label="Previous page">←</button>
           <label class="redact-page"><input aria-label="Page number" data-page type="number" inputmode="numeric" min="1" step="1" /> <span data-page-count></span></label>
           <button type="button" class="button secondary" data-next aria-label="Next page">→</button>
-          <button type="button" class="button secondary" data-zoom-out aria-label="Zoom out">−</button>
-          <span data-zoom aria-live="polite">100%</span>
-          <button type="button" class="button secondary" data-zoom-in aria-label="Zoom in">+</button>
-          <button type="button" class="button secondary" data-zoom-fit aria-label="Fit width">Fit width</button>
         </div>
         <div class="converter-preview-stage redact-stage" data-stage tabindex="0" role="region" aria-label="PDF preview">
           <div class="redact-sheet" data-sheet>
@@ -48,7 +45,7 @@ const coordinates = ['Left', 'Top', 'Width', 'Height'];
       </div>
       <div class="converter-panel redact-panel">
         <h2 data-title tabindex="-1"><ToolGlyph slug={tool.slug} size={28} /> Redaction areas</h2>
-        <p>Draw a box over each area to remove. Review the exported pages before sharing.</p>
+        <p>Draw a box over each area to remove.</p>
         <button class="button secondary" type="button" data-draw aria-pressed="false">Draw boxes</button>
         <details>
           <summary>Enter coordinates instead</summary>
@@ -71,10 +68,9 @@ const coordinates = ['Left', 'Top', 'Width', 'Height'];
           <p>Check every page below before applying. The exported file cannot be undone.</p>
           <ol class="redact-list" data-review-list></ol>
         </details>
-        <p>{copy.limitations[1]}</p>
+        <p>Redaction permanently removes marked content and turns all pages into images.</p>
         <div class="redact-actions">
           <button class="button" type="button" data-save>Apply redactions</button>
-          <button class="button secondary" type="button" data-replace>Choose another PDF</button>
         </div>
         <p class="redact-error" role="alert" data-error></p>
         <p role="status" data-status></p>
@@ -95,8 +91,7 @@ const coordinates = ['Left', 'Top', 'Width', 'Height'];
 
 <style>
   .redact-preview, .redact-panel { min-inline-size: 0; }
-  .redact-toolbar, .redact-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  .redact-toolbar .button { padding-inline: 10px; min-inline-size: var(--touch); }
+  .redact-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .redact-panel h2, .redact-page { display: flex; align-items: center; gap: 6px; }
   .redact-page input, .redact-coordinates input {
     inline-size: 100%; padding: 6px; min-block-size: var(--touch); font: inherit;
@@ -113,6 +108,8 @@ const coordinates = ['Left', 'Top', 'Width', 'Height'];
   [data-draw][aria-pressed='true'] { border-color: var(--primary); color: var(--primary); }
   [data-coordinate-form] fieldset { border: 0; padding: 0; margin: 8px 0; min-inline-size: 0; }
   .redact-coordinates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .redact-coordinates label { display: grid; gap: 4px; font-size: 0.875rem; font-weight: 500; color: var(--ink); }
+  .redact-actions :global(.button), [data-coordinate-form] .button { min-block-size: var(--touch); }
   .redact-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
   .redact-list :global(li) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; }
   .redact-list :global(.button) { padding-inline: 10px; min-block-size: var(--touch); }

@@ -41,9 +41,9 @@ export default defineTool({
       download: 'Download JPG',
       files: { image: { label: 'PNG image', choose: 'Choose PNG', formats: 'PNG (.png)' } },
       fields: {
-        width: { label: 'Width (px)', hint: 'Leave blank to keep the original width. When both sides are set, the image fits inside them without changing shape.' },
-        height: { label: 'Height (px)', hint: 'Leave blank to keep the original height.' },
-        quality: { label: 'JPG quality', hint: 'JPEG quality from 1 to 100. Leave blank for the default of 92.' },
+        width: { label: 'Width (px)', placeholder: 'Original' },
+        height: { label: 'Height (px)', placeholder: 'Original' },
+        quality: { label: 'JPG quality', placeholder: '92' },
       },
       processorMessages: {
         invalid: 'This file could not be read as a PNG. Choose a valid PNG image and try again.',

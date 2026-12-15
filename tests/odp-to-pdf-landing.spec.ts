@@ -209,7 +209,7 @@ test('odp-to-pdf test fixture runs through the real controls: slides.pdf with on
   await page.goto('/pdf-tools/odp-to-pdf/');
   await choose(page, 'slides.odp', await readFile(exampleOdp), odpMime);
   await expect(page.locator('[data-generic-workspace]')).toBeVisible();
-  await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
+  await expect(page.locator('[data-generic-workspace]')).not.toContainText('This tool processes files on your device.');
   await runButton(page).click();
   const downloadLink = page.getByRole('link', { name: 'Download PDF slides.pdf', exact: true });
   await expect(downloadLink).toBeVisible({ timeout: 540_000 });

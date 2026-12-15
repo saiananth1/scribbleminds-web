@@ -101,7 +101,7 @@ test('powerpoint-to-pdf landing presents the guide without sample files and pres
   // fidelity cards and failure rows name the documented limits verbatim.
   const steps = page.locator('.pp-steps');
   await expect(steps).toContainText('Choose PowerPoint');
-  await expect(steps).toContainText('10 MB per file');
+  await expect(steps).toContainText('.pptx file up to 10 MB');
   await expect(steps).toContainText('Convert PowerPoint to PDF');
   await expect(steps).toContainText('Download PDF');
   await expect(steps).toContainText('PowerPoint file');
@@ -145,7 +145,7 @@ test('powerpoint-to-pdf test fixture runs through the real controls: deck.pdf wi
   await page.goto('/pdf-tools/powerpoint-to-pdf/');
   await choose(page, 'Choose PowerPoint', 'deck.pptx', await readFile(examplePptx), pptxMime);
   await expect(page.locator('[data-generic-workspace]')).toBeVisible();
-  await expect(page.getByText('This tool processes files on your device.')).toBeVisible();
+  await expect(page.locator('[data-generic-workspace]')).not.toContainText('This tool processes files on your device.');
   await page.getByRole('button', { name: 'Convert PowerPoint to PDF' }).click();
   const downloading = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Download PDF deck.pdf', exact: true }).click();

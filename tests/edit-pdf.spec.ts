@@ -117,7 +117,7 @@ test('cover plus retype discloses its limits and the export keeps both layers ho
   await expect(page.getByText('Page 1 ready.')).toBeVisible();
 
   // Honest disclosure: covers hide visually but do not delete text.
-  await expect(page.getByText('New content is drawn over the page: original text is not reflowed.')).toBeVisible();
+  await expect(page.locator('[data-workspace]').getByText('Cover boxes leave text searchable. Use Redact PDF to remove it.')).toBeVisible();
 
   await page.getByLabel('Cover box', { exact: true }).check();
   await placeAt(page, 0.2, 0.15);

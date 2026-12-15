@@ -16,11 +16,16 @@ const describedBy = copy.hint ? `${id}-hint ${id}-error` : `${id}-error`;
       <input type="checkbox" id={id} name={field.id} checked={field.initial} aria-describedby={describedBy} />
       {copy.label}
     </label>
+  ) : field.kind === 'range' ? (
+    <div class="range-header">
+      <label for={id}>{copy.label}</label>
+      <output for={id} data-unit={field.unit}>{field.initial}{field.unit}</output>
+    </div>
   ) : (
     <label for={id}>{copy.label}</label>
   )}
   {field.kind === 'text' && (
-    <input type="text" id={id} name={field.id} value={field.initial} required={field.required}
+    <input type="text" id={id} name={field.id} placeholder={copy.placeholder} value={field.initial} required={field.required}
       maxlength={field.maxLength} aria-describedby={describedBy} />
   )}
   {field.kind === 'password' && (
@@ -36,8 +41,12 @@ const describedBy = copy.hint ? `${id}-hint ${id}-error` : `${id}-error`;
       >Show</button>
     </div>
   )}
+  {field.kind === 'range' && (
+    <input type="range" id={id} name={field.id} value={field.initial} min={field.min} max={field.max}
+      step={field.step ?? 1} aria-describedby={describedBy} data-field-range />
+  )}
   {field.kind === 'number' && (
-    <input type="number" id={id} name={field.id} value={field.initial} required={field.required}
+    <input type="number" id={id} name={field.id} placeholder={copy.placeholder} value={field.initial} required={field.required}
       min={field.min} max={field.max} step={field.step ?? 'any'} aria-describedby={describedBy} />
   )}
   {field.kind === 'select' && (
@@ -62,7 +71,17 @@ const describedBy = copy.hint ? `${id}-hint ${id}-error` : `${id}-error`;
 <style>
   .field { display: grid; gap: 8px; align-content: start; }
   label { color: var(--ink); font-weight: 500; }
-  input:not([type='checkbox']) {
+  .range-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  output { color: var(--primary); font-weight: 600; font-variant-numeric: tabular-nums; }
+  input[type='range'] {
+    inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: var(--touch);
+    margin: 0;
+    accent-color: var(--primary);
+    cursor: pointer;
+  }
+  input:not([type='checkbox'], [type='range']) {
     block-size: var(--touch);
     min-block-size: var(--touch);
     min-inline-size: 0;
@@ -95,17 +114,21 @@ const describedBy = copy.hint ? `${id}-hint ${id}-error` : `${id}-error`;
     grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
     gap: 8px;
   }
+  .radio-grid:has(> .radio-cell:nth-child(3):last-child) {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .radio-cell {
     display: flex;
     align-items: center;
-    justify-content: center;
-    gap: 8px;
+    justify-content: flex-start;
+    gap: 10px;
     min-block-size: var(--touch);
-    padding: 8px;
+    padding: 10px 12px;
     border: 1px solid var(--control);
     background: var(--canvas);
     color: var(--ink);
     font-size: 0.875rem;
+    text-align: start;
     cursor: pointer;
   }
   .radio-cell:has(input:checked) {
@@ -121,6 +144,18 @@ const describedBy = copy.hint ? `${id}-hint ${id}-error` : `${id}-error`;
   .error { color: var(--error); }
 </style>
 <script>
+  document.querySelectorAll<HTMLInputElement>('[data-field-range]').forEach((slider) => {
+    const output = slider.closest('[data-option]')!.querySelector('output')!;
+    const sync = () => {
+      output.value = slider.value + (output.dataset.unit ?? '');
+      slider.setAttribute('aria-valuetext', output.value);
+    };
+    slider.addEventListener('input', sync);
+    slider.addEventListener('change', sync);
+    slider.form?.addEventListener('reset', () => queueMicrotask(sync));
+    sync();
+  });
+
   document.querySelectorAll<HTMLButtonElement>('[data-toggle-password]').forEach((toggle) => {
     toggle.addEventListener('click', () => {
       const form = toggle.closest('form');

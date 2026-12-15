@@ -1,4 +1,4 @@
-import { PDFDocument, EncryptedPDFError, degrees, type PDFPage } from 'pdf-lib';
+import { PDFDocument, EncryptedPDFError, degrees, concatTransformationMatrix, pushGraphicsState, type PDFPage } from 'pdf-lib';
 import { ToolError, type ToolResult } from '../types';
 import { pdfLimits } from './limits';
 import { addResult, checkPageCount, pdfStem, readPdfBytes } from './pdf-files';
@@ -55,6 +55,20 @@ export function visibleBox(page: PDFPage) {
   const width = Math.min(crop.x + crop.width, media.x + media.width) - x;
   const height = Math.min(crop.y + crop.height, media.y + media.height) - y;
   return width > 0 && height > 0 ? { x, y, width, height } : media;
+}
+
+/** Draw in the visible, upright page coordinates used by PDF.js. Pair with popGraphicsState. */
+export function beginVisiblePage(page: PDFPage) {
+  const { x, y, width, height } = visibleBox(page);
+  const rotation = normalizeRotation(page.getRotation().angle);
+  const matrix = rotation === 90 ? concatTransformationMatrix(0, 1, -1, 0, x + width, y)
+    : rotation === 180 ? concatTransformationMatrix(-1, 0, 0, -1, x + width, y + height)
+    : rotation === 270 ? concatTransformationMatrix(0, -1, 1, 0, x, y + height)
+    : concatTransformationMatrix(1, 0, 0, 1, x, y);
+  page.pushOperators(pushGraphicsState(), matrix);
+  return rotation === 90 || rotation === 270
+    ? { x: 0, y: 0, width: height, height: width }
+    : { x: 0, y: 0, width, height };
 }
 
 function applyCrop(page: PDFPage, margins: CropMargins) {

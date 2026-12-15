@@ -10,7 +10,6 @@ const { variant, locale } = Astro.props;
 const text = messages(locale).imagePreview;
 ---
 <image-preview data-mode={variant} hidden>
-  <p class="preview-label">{text.original}</p>
   <p class="preview-status" role="status" hidden></p>
   <div class="original-frame" hidden>
     <div class="image-frame">
@@ -45,20 +44,57 @@ const text = messages(locale).imagePreview;
       })).filter((box) => box.toggle && box.fields.every((field) => field));
       let current: AbortController | undefined;
       let url: string | undefined;
+      let afterUrl: string | undefined;
+      let compareMode: 'before' | 'after' = 'before';
+      let currentZoom = 1;
       let selected: File | undefined;
       let interrupted: File | undefined;
+
+      function applyZoom() {
+        if (!image.naturalWidth || output.hidden) return;
+        const containerW = Math.max(160, (output.clientWidth || thisHostWidth()) - 24);
+        const maxH = Math.max(320, Math.round(window.innerHeight * 0.62));
+        let fitWidth = Math.min(
+          containerW,
+          Math.min(image.naturalWidth * 4, Math.max(image.naturalWidth, Math.min(580, Math.round(containerW * 0.72)))),
+        );
+        if (image.naturalHeight > 0 && (fitWidth * image.naturalHeight) / image.naturalWidth > maxH) {
+          fitWidth = Math.max(120, Math.floor((maxH * image.naturalWidth) / image.naturalHeight));
+        }
+        image.style.inlineSize = `${Math.max(1, Math.round(fitWidth * currentZoom))}px`;
+      }
+
+      const thisHostWidth = () => this.clientWidth || this.parentElement?.clientWidth || 480;
+
+      const resizeObserver = typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => applyZoom())
+        : undefined;
+      resizeObserver?.observe(this);
 
       function clear() {
         current?.abort();
         current = undefined;
         if (url) URL.revokeObjectURL(url);
         url = undefined;
+        afterUrl = undefined;
+        compareMode = 'before';
         image.removeAttribute('src');
+        image.style.removeProperty('inline-size');
         output.hidden = true;
       }
 
-      function drawOutline() {
+      function setOverlayVisible(visible: boolean) {
         if (!outline) return;
+        if (!visible) {
+          outline.hidden = true;
+          for (const extra of frame.querySelectorAll<HTMLElement>('[data-extra-box]')) extra.hidden = true;
+          return;
+        }
+        drawOutline();
+      }
+
+      function drawOutline() {
+        if (!outline || compareMode === 'after') return;
         drawBox(fields, true, outline);
         for (const [index, box] of extraBoxes.entries()) {
           let extra = frame.querySelector<HTMLElement>(`[data-extra-box="${index}"]`);
@@ -81,6 +117,38 @@ const text = messages(locale).imagePreview;
         if (target.hidden) return;
         Object.assign(target.style, { left: `${x}%`, top: `${y}%`, width: `${width}%`, height: `${height}%` });
       }
+
+      this.addEventListener('image-zoom', (event) => {
+        const zoom = (event as CustomEvent<{ zoom?: number }>).detail?.zoom;
+        if (typeof zoom === 'number' && zoom > 0) {
+          currentZoom = zoom;
+          applyZoom();
+        }
+      });
+
+      this.addEventListener('image-compare', (event) => {
+        const detail = (event as CustomEvent<{ mode: 'before' | 'after'; afterUrl?: string }>).detail;
+        if (!detail) return;
+        if (detail.afterUrl) afterUrl = detail.afterUrl;
+        if (detail.mode === 'after' && afterUrl) {
+          compareMode = 'after';
+          setOverlayVisible(false);
+          image.alt = 'After comparison image';
+          image.src = afterUrl;
+          void image.decode().then(() => applyZoom()).catch(() => applyZoom());
+        } else if (url) {
+          compareMode = 'before';
+          image.alt = text.originalAlt;
+          image.src = url;
+          void image.decode().then(() => {
+            applyZoom();
+            setOverlayVisible(true);
+          }).catch(() => {
+            applyZoom();
+            setOverlayVisible(true);
+          });
+        }
+      });
 
       this.addEventListener('image-selection', async (event) => {
         clear();
@@ -107,11 +175,13 @@ const text = messages(locale).imagePreview;
           });
           preview.signal.throwIfAborted();
           url = URL.createObjectURL(result.blob);
+          image.alt = text.originalAlt;
           image.src = url;
           await image.decode();
           preview.signal.throwIfAborted();
           output.hidden = false;
           status.hidden = true;
+          applyZoom();
           drawOutline();
         } catch {
           if (!preview.signal.aborted) status.textContent = text.unavailable;
@@ -138,7 +208,7 @@ const text = messages(locale).imagePreview;
           for (const field of box.fields) field!.addEventListener('input', drawOutline);
         }
         frame.addEventListener('click', (event) => {
-          if (form.querySelector<HTMLFieldSetElement>('[data-controls]')?.disabled || outline.hidden) return;
+          if (form.querySelector<HTMLFieldSetElement>('[data-controls]')?.disabled || outline.hidden || compareMode === 'after') return;
           const { left, top, width, height } = image.getBoundingClientRect();
           const [boxWidth, boxHeight] = fields.slice(2).map((field) => field.valueAsNumber);
           const position = [
@@ -155,6 +225,7 @@ const text = messages(locale).imagePreview;
       }
       window.addEventListener('pagehide', () => {
         selected = interrupted = undefined;
+        resizeObserver?.disconnect();
         clear();
         this.hidden = true;
       });
@@ -164,12 +235,31 @@ const text = messages(locale).imagePreview;
   if (!customElements.get('image-preview')) customElements.define('image-preview', ImagePreview);
 </script>
 <style>
-  image-preview { display: grid; align-content: start; justify-items: start; gap: 8px; min-width: 0; }
-  .preview-label { color: var(--ink); font-weight: 500; }
-  .preview-status, .preview-hint { font-size: 0.875rem; color: var(--muted); }
-  .original-frame { display: flex; justify-content: center; width: 100%; background: var(--canvas-soft); border: 1px solid var(--line); padding: 8px; }
-  .image-frame { position: relative; width: fit-content; background: repeating-conic-gradient(var(--line) 0% 25%, var(--canvas) 0% 50%) 0 0 / 16px 16px; }
-  img { display: block; object-fit: contain; max-height: 420px; max-width: 100%; width: auto; height: auto; }
+  image-preview {
+    display: grid;
+    align-content: start;
+    justify-items: center;
+    gap: 10px;
+    inline-size: 100%;
+    min-width: 0;
+    padding: 12px 12px 20px;
+  }
+  .preview-status, .preview-hint { font-size: 0.875rem; color: var(--muted); text-align: center; margin: 0; }
+  .original-frame {
+    display: flex;
+    justify-content: safe center;
+    width: 100%;
+    overflow-x: auto;
+    padding: 4px;
+  }
+  .image-frame {
+    position: relative;
+    width: fit-content;
+    background: repeating-conic-gradient(var(--line) 0% 25%, var(--canvas) 0% 50%) 0 0 / 16px 16px;
+    border: 1px solid var(--line-strong);
+    box-shadow: 0 8px 24px rgb(5 28 44 / 8%);
+  }
+  img { display: block; width: auto; height: auto; max-width: none; }
   image-preview[data-mode="region"] img { cursor: crosshair; }
   .outline { position: absolute; border: 2px solid var(--primary); box-shadow: 0 0 0 1px var(--canvas); pointer-events: none; }
 </style>

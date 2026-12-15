@@ -87,7 +87,7 @@ test('pdf-to-powerpoint landing presents the guide without sample files and pres
   // Steps quote the real controls and state the unconfigured behaviour plainly.
   const steps = page.locator('.ppt-steps');
   await expect(steps).toContainText('Choose PDF');
-  await expect(steps).toContainText('PDF (.pdf) · 1 file · 10 MB per file');
+  await expect(steps).toContainText('one unlocked PDF up to 10 MB');
   await expect(steps).toContainText('Upload and convert');
   await expect(steps).toContainText('not configured on this server yet');
   await expect(steps).toContainText(UNCONFIGURED);

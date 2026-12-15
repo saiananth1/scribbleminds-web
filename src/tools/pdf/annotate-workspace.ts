@@ -1,3 +1,5 @@
+import { fitRegion, noteLayout, textUnits } from './page-layout';
+import { addLine, textLayer } from './preview-text';
 import { annotateLimits, type AnnotationColor, type PageAnnotation } from './annotate-content';
 import { canShareResult, openShareResult } from '../../sharing/share-client';
 import { ToolError, type ToolResult } from '../types';
@@ -55,7 +57,6 @@ export function attachPdfAnnotator(root: HTMLElement) {
   const choose = root.querySelector<HTMLButtonElement>('[data-choose]')!;
   const drop = root.querySelector<HTMLElement>('[data-drop]')!;
   const workspace = root.querySelector<HTMLElement>('[data-workspace]')!;
-  const sheet = root.querySelector<HTMLElement>('[data-sheet]')!;
   const overlay = root.querySelector<HTMLElement>('[data-overlay]')!;
   const svg = root.querySelector<SVGSVGElement>('[data-svg]')!;
   const position = root.querySelector<HTMLElement>('[data-annotation-position]')!;
@@ -104,17 +105,13 @@ export function attachPdfAnnotator(root: HTMLElement) {
 
   async function ensureDims(index: number) {
     if (!current || dimsCache.has(index)) return;
+    const source = current;
     try {
-      dimsCache.set(index, await current.pdf.pageSize(index + 1));
+      const dims = await source.pdf.pageSize(index + 1, true);
+      if (source === current) dimsCache.set(index, dims);
     } catch {
-      // Fall back to unscaled chip text when the page size is unavailable.
+      // The page preview reports rendering failures.
     }
-  }
-
-  function pxPerPt() {
-    const dims = dimsCache.get(preview.index);
-    if (!dims || dims.width <= 0) return undefined;
-    return sheet.clientWidth / dims.width;
   }
 
   function inkPath(points: { x: number; y: number }[]) {
@@ -123,6 +120,7 @@ export function attachPdfAnnotator(root: HTMLElement) {
 
   function renderInk() {
     svg.setAttribute('viewBox', '0 0 100 100');
+    svg.setAttribute('preserveAspectRatio', 'none');
     svg.replaceChildren(...objects
       .filter((object) => object.kind === 'ink' && object.page === preview.index)
       .map((object) => {
@@ -165,11 +163,20 @@ export function attachPdfAnnotator(root: HTMLElement) {
   }
 
   function renderOverlay() {
-    const scale = pxPerPt();
+    const dims = dimsCache.get(preview.index);
+    if (!dims) {
+      resizeHandle.hidden = true;
+      return overlay.replaceChildren();
+    }
     const hadFocus = overlay.contains(document.activeElement);
     overlay.replaceChildren(...objects
       .filter((object) => object.page === preview.index && object.kind !== 'ink')
       .map((object) => {
+        if (object.kind === 'note') object.width = Math.max(0.08, object.width);
+        const note = object.kind === 'note'
+          ? noteLayout(dims, object.width, object.text.trim() || 'Empty note') : undefined;
+        if (note) object.height = note.height;
+        Object.assign(object, fitRegion(object));
         const node = document.createElement('div');
         node.className = 'annotation-object';
         node.dataset.annotation = object.id;
@@ -188,13 +195,18 @@ export function attachPdfAnnotator(root: HTMLElement) {
           node.style.height = `${object.height * 100}%`;
           node.style.background = 'rgb(255 235 59 / 45%)';
           node.style.padding = '0';
-        } else if (object.kind === 'note') {
-          node.style.width = `${Math.max(0.08, object.width) * 100}%`;
+        } else if (note) {
+          node.style.width = `${object.width * 100}%`;
+          node.style.height = `${object.height * 100}%`;
           node.style.background = '#fff9d6';
-          node.style.border = `2px solid ${inkCss[object.color === 'yellow' ? 'black' : object.color]}`;
-          node.style.padding = '6px 8px';
-          node.style.fontSize = scale ? `${Math.max(9, 11 * scale)}px` : '12px';
-          node.textContent = object.text.trim() || 'Empty note';
+          node.style.boxShadow = `inset 0 0 0 1px ${inkCss[object.color === 'yellow' ? 'black' : object.color]}`;
+          node.style.fontFamily = 'Helvetica, Arial, sans-serif';
+          node.style.color = inkCss.black;
+          const layer = textLayer({ width: object.width * dims.width, height: object.height * dims.height });
+          note.lines.forEach((line, index) => {
+            addLine(layer, line, note.pad, note.pad + note.size + index * note.lineHeight, note.size, textUnits(line) * note.size);
+          });
+          node.append(layer);
         } else if (object.kind === 'rect') {
           node.style.width = `${object.width * 100}%`;
           node.style.height = `${object.height * 100}%`;
@@ -210,7 +222,7 @@ export function attachPdfAnnotator(root: HTMLElement) {
           if (!object.filled) node.style.border = `2.5px solid ${inkCss[object.color]}`;
         } else {
           node.style.width = `${object.width * 100}%`;
-          node.style.height = `${Math.max(0.02, object.height) * 100}%`;
+          node.style.height = `${object.height * 100}%`;
           node.style.padding = '0';
           const bar = document.createElement('span');
           bar.style.position = 'absolute';
@@ -253,11 +265,12 @@ export function attachPdfAnnotator(root: HTMLElement) {
       chip.setAttribute('role', 'button');
       chip.setAttribute('aria-label', `${describe(object, objects.indexOf(object))} Press Delete to remove.`);
       if (object.id === selectedId) chip.toggleAttribute('data-selected', true);
-      const bounds = strokeBounds(object.points);
+      const stroke = strokeBounds(object.points);
+      const bounds = fitRegion({ ...stroke, width: Math.max(0.04, stroke.width), height: Math.max(0.03, stroke.height) });
       chip.style.left = `${bounds.left * 100}%`;
       chip.style.top = `${bounds.top * 100}%`;
-      chip.style.width = `${Math.max(0.04, bounds.width) * 100}%`;
-      chip.style.height = `${Math.max(0.03, bounds.height) * 100}%`;
+      chip.style.width = `${bounds.width * 100}%`;
+      chip.style.height = `${bounds.height * 100}%`;
       chip.style.background = 'transparent';
       chip.addEventListener('keydown', (event) => onObjectKey(event, object.id));
       chip.addEventListener('focus', () => {
@@ -292,8 +305,8 @@ export function attachPdfAnnotator(root: HTMLElement) {
       return;
     }
     resizeHandle.hidden = false;
-    resizeHandle.style.left = `${Math.min(0.95, object.left + object.width) * 100}%`;
-    resizeHandle.style.top = `${Math.min(0.95, object.top + object.height) * 100}%`;
+    resizeHandle.style.left = `clamp(var(--touch) / 2, ${(object.left + object.width) * 100}%, 100% - var(--touch) / 2)`;
+    resizeHandle.style.top = `clamp(var(--touch) / 2, ${(object.top + object.height) * 100}%, 100% - var(--touch) / 2)`;
   }
 
   function renderList() {
@@ -442,6 +455,7 @@ export function attachPdfAnnotator(root: HTMLElement) {
     announce();
     const node = overlay.querySelector<HTMLElement>(`[data-annotation="${id}"]`);
     const bounds = overlay.getBoundingClientRect();
+    overlay.setPointerCapture(event.pointerId);
     drag = { pointer: event.pointerId, originX: event.clientX, originY: event.clientY, width: bounds.width, height: bounds.height, id };
     node?.focus();
   }
@@ -568,7 +582,12 @@ export function attachPdfAnnotator(root: HTMLElement) {
     drag = undefined;
     svg.querySelector('[data-live-stroke]')?.remove();
   });
+  // A captured drag can end with a click on the overlay. Only a press on
+  // the blank sheet should place a new object.
+  let pressedPaper = false;
+  overlay.addEventListener('pointerdown', event => { pressedPaper = event.target === overlay; }, true);
   overlay.addEventListener('click', (event) => {
+    if (event.detail && !pressedPaper) return;
     if (busy || !current || event.target !== overlay || selectedKind() === 'ink') return;
     const point = overlayPoint(event);
     placeAt(point.left, point.top);
@@ -688,10 +707,13 @@ export function attachPdfAnnotator(root: HTMLElement) {
         return;
       }
       current = { file, pdf };
+      const filename = workspace.querySelector<HTMLElement>('[data-editor-meta]')!;
+      filename.textContent = file.name;
+      filename.title = file.name;
       workspace.hidden = false;
       document.body.classList.add('tool-workspace-active');
       document.body.classList.remove('app-empty');
-      status.textContent = `${file.name} · ${pdf.pageCount} ${pdf.pageCount === 1 ? 'page' : 'pages'}`;
+      status.textContent = '';
       preview.set({
         length: pdf.pageCount,
         label: (index) => `Page ${index + 1}`,

@@ -13,7 +13,6 @@ export default advancedPdfTool('flatten-pdf', 30, [{
   fields: {
     mode: {
       label: 'Flattening mode',
-      hint: 'Form mode keeps searchable page text. Image mode removes selectable text, links, and interactive controls.',
       choices: {
         form: 'Make form entries permanent — keeps searchable text and links',
         image: 'Render pages as images — static copy, no selectable text or links',

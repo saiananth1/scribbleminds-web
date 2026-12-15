@@ -1,3 +1,6 @@
+import { signatureLayout, type styleFonts } from './sign-layout';
+import { textLayer, addLine } from './preview-text';
+import type { PageSize } from './page-layout';
 import { signPdfLimits } from '../definitions/sign-pdf/definition';
 import { canShareResult, openShareResult } from '../../sharing/share-client';
 import { ToolError, type ToolResult } from '../types';
@@ -9,11 +12,6 @@ import type { Locale } from '../../i18n';
 interface Placement { x: number; y: number; scale: number }
 
 const inks: Record<string, string> = { black: '#000000', blue: '#2251ff', red: '#d51f31' };
-const styleFonts: Record<string, string> = {
-  classic: 'italic 1em Georgia, "Times New Roman", serif',
-  handwritten: '1em "Segoe Script", "Brush Script MT", cursive',
-  bold: 'bold 1em "Courier New", monospace',
-};
 const latinPattern = /^[\u0020-\u007E\u00A0-\u00FF]*$/;
 
 function clampPlacement(value: number) {
@@ -30,7 +28,6 @@ export function attachSignPdf(root: HTMLElement) {
   const choose = root.querySelector<HTMLButtonElement>('[data-choose]')!;
   const drop = root.querySelector<HTMLElement>('[data-drop]')!;
   const workspace = root.querySelector<HTMLElement>('[data-workspace]')!;
-  const sheet = root.querySelector<HTMLElement>('[data-sheet]')!;
   const overlay = root.querySelector<HTMLElement>('[data-overlay]')!;
   const position = root.querySelector<HTMLElement>('[data-sig-position]')!;
   const title = root.querySelector<HTMLElement>('[data-title]')!;
@@ -68,8 +65,16 @@ export function attachSignPdf(root: HTMLElement) {
   let busy = false;
   let drag: { pointer: number; originX: number; originY: number; width: number; height: number } | undefined;
 
-  const preview = attachPagePreview(root, () => {
-    renderChip();
+  let dims: PageSize | undefined;
+  const preview = attachPagePreview(root, (index) => {
+    const source = current;
+    if (!source) return;
+    void source.pdf.pageSize(index + 1, true).then(box => {
+      if (source !== current || preview.index !== index) return;
+      dims = box;
+      renderChip();
+      announce();
+    }).catch(() => { /* The preview reports page loading errors. */ });
     announce();
   });
 
@@ -87,7 +92,7 @@ export function attachSignPdf(root: HTMLElement) {
   }
 
   function renderChip() {
-    if (!current) {
+    if (!current || !dims) {
       overlay.replaceChildren();
       return;
     }
@@ -102,27 +107,43 @@ export function attachSignPdf(root: HTMLElement) {
       chip.addEventListener('keydown', onChipKey);
       overlay.append(chip);
     }
+    const drawn = selected(modeInputs, 'typed') === 'drawn';
+    const style = selected(styleInputs, 'classic') as keyof typeof styleFonts;
+    const text = name.value.trim() || 'Your signature';
+    const layout = signatureLayout(dims, placement, text, style, drawn ? pad.width / pad.height : undefined);
+    placement.x = layout.left / dims.width;
+    placement.y = layout.top / dims.height;
     chip.style.left = `${placement.x * 100}%`;
     chip.style.top = `${placement.y * 100}%`;
-    const mode = selected(modeInputs, 'typed');
-    chip.replaceChildren();
-    if (mode === 'drawn') {
-      if (drawingUrl) {
-        const image = document.createElement('img');
-        image.src = drawingUrl;
-        image.alt = 'Drawn signature preview';
-        image.style.inlineSize = `${Math.max(48, sheet.clientWidth * 0.4 * placement.scale)}px`;
-        chip.append(image);
-      } else {
-        chip.textContent = 'Draw in the pad to preview';
-      }
+    chip.style.width = `${layout.width / dims.width * 100}%`;
+    chip.style.height = `${layout.height / dims.height * 100}%`;
+    chip.style.color = inks[selected(colorInputs, 'black')] ?? inks.black;
+    const layer = textLayer(layout);
+    layer.style.fontFamily = 'Helvetica, Arial, sans-serif';
+    chip.replaceChildren(layer);
+    if (drawn && drawingUrl) {
+      const image = document.createElement('img');
+      image.src = drawingUrl;
+      image.alt = 'Drawn signature preview';
+      image.style.cssText = `position:absolute;top:0;left:0;width:${layout.markWidth / layout.width * 100}%;pointer-events:none`;
+      chip.append(image);
+    } else if (drawn) {
+      addLine(layer, 'Draw in the pad to preview', 0, layout.markHeight / 2,
+        Math.min(layout.labelSize, layout.markHeight / 2), layout.width);
     } else {
-      chip.textContent = name.value.trim() || 'Your signature';
-      chip.style.font = styleFonts[selected(styleInputs, 'classic')] ?? styleFonts.classic;
-      chip.style.color = inks[selected(colorInputs, 'black')] ?? inks.black;
-      chip.style.fontSize = `${Math.max(12, sheet.clientWidth * 0.06 * placement.scale)}px`;
+      const line = addLine(layer, text, layout.offset, layout.size, layout.size, layout.markWidth);
+      line.style.fontStyle = 'italic';
+      if (style === 'handwritten') line.style.fontFamily = '"Times New Roman", serif';
+      if (style === 'bold') line.style.fontFamily = '"Courier New", monospace';
+      const rule = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      rule.setAttribute('d', `M0 ${layout.markHeight}h${layout.ruleWidth}`);
+      rule.setAttribute('stroke', 'currentColor');
+      rule.setAttribute('stroke-width', String(Math.min(1, layout.size / 5)));
+      layer.append(rule);
     }
+    addLine(layer, layout.label, 0, layout.labelBaseline, layout.labelSize, layout.labelWidth).style.fill = '#333';
     sizeValue.textContent = `${size.value}%`;
+    announce();
   }
 
   function setBusy(value: boolean) {
@@ -169,6 +190,7 @@ export function attachSignPdf(root: HTMLElement) {
     drag = undefined;
     if (current) void current.pdf.close().catch(() => {});
     current = undefined;
+    dims = undefined;
     placement = { x: 0.08, y: 0.72, scale: 1 };
     hasInk = false;
     drawingUrl = undefined;
@@ -222,18 +244,21 @@ export function attachSignPdf(root: HTMLElement) {
       clearResult();
       error.textContent = '';
       status.textContent = '';
+      const filename = workspace.querySelector<HTMLElement>('[data-editor-meta]')!;
+      filename.textContent = file.name;
+      filename.title = file.name;
       workspace.hidden = false;
       document.body.classList.add('tool-workspace-active');
       document.body.classList.remove('app-empty');
       const last = pdf.pageCount - 1;
-      const box = await pdf.pageSize(pdf.pageCount);
-      if (!signal.aborted) {
-        placement = {
-          x: clampPlacement(40 / Math.max(80, box.width)),
-          y: clampPlacement(1 - 98 / Math.max(120, box.height)),
-          scale: 1,
-        };
-      }
+      const box = await pdf.pageSize(pdf.pageCount, true);
+      if (signal.aborted) return;
+      dims = box;
+      placement = {
+        x: clampPlacement(40 / Math.max(80, box.width)),
+        y: clampPlacement(1 - 98 / Math.max(120, box.height)),
+        scale: 1,
+      };
       preview.set({
         length: pdf.pageCount,
         label: (index) => `Page ${index + 1}`,

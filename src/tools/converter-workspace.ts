@@ -1,5 +1,5 @@
 import type { Locale } from '../i18n';
-import { bindWorkspaceShellActions, renderFilePreview, releaseFilePreview } from './tool-workspace';
+import { bindWorkspaceShellActions, renderFilePreview, returnToPicker } from './tool-workspace';
 
 function pickSelect(form: HTMLFormElement, name: string) {
   return form.querySelector<HTMLSelectElement>(`select[name="${name}"]`);
@@ -26,12 +26,10 @@ export async function showConverterWorkspace(form: HTMLFormElement, file: File) 
 
   const panelPdf = shell.querySelector<HTMLElement>('[data-panel="pdf"]');
   const panelImage = shell.querySelector<HTMLElement>('[data-panel="image"]');
-  const panelDoc = shell.querySelector<HTMLElement>('[data-panel="document"]');
   const isPdfFile = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
   const isImageFile = file.type.startsWith('image/');
   panelPdf?.toggleAttribute('hidden', !isPdfFile);
   panelImage?.toggleAttribute('hidden', !isImageFile);
-  panelDoc?.toggleAttribute('hidden', isPdfFile || isImageFile);
 
   const heading = shell.querySelector('[data-converter-heading]');
   if (heading) {
@@ -62,9 +60,7 @@ export function hideConverterWorkspace(form: HTMLFormElement) {
   const shell = form.querySelector<HTMLElement>('[data-converter-workspace]');
   const stage = form.querySelector<HTMLElement>('[data-converter-preview]');
   if (!shell || !stage) return;
-  shell.hidden = true;
-  if (!document.body.classList.contains('app-empty')) document.body.classList.remove('tool-workspace-active');
-  releaseFilePreview(stage);
+  returnToPicker(shell, stage);
 }
 
 export function attachConverterWorkspace(form: HTMLFormElement) {

@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { textUnits } from '../pdf/page-layout';
 import { DocumentError, PdfText, pdfFilename } from './text-pdf';
 
 const margin = 36;
@@ -49,7 +50,9 @@ export async function csvPdf(text: string, signal: AbortSignal) {
   const renderRow = (cells: string[], header: boolean) => {
     if (writer.y - rowHeight < margin) writer.nextPage();
     const font = header ? bold : regular;
-    const size = header ? headerSize : cellSize;
+    const face = header ? StandardFonts.HelveticaBold : StandardFonts.Helvetica;
+    const maxSize = header ? headerSize : cellSize;
+    const maxWidth = colWidth - 8;
     for (let c = 0; c < columns; c += 1) {
       const value = (cells[c] ?? '').trim();
       if (![...value].every((ch) => (writer.characters as Set<number>).has(ch.codePointAt(0)!))) {
@@ -57,9 +60,23 @@ export async function csvPdf(text: string, signal: AbortSignal) {
       }
       const x = margin + c * colWidth;
       writer.page.drawRectangle({ x, y: writer.y - rowHeight, width: colWidth, height: rowHeight, borderWidth: 0.75, borderColor: rgb(0.65, 0.65, 0.65) });
-      const clipped = value.length > 48 ? `${value.slice(0, 47)}…` : value;
-      if (clipped) {
-        writer.page.drawText(clipped, { x: x + 4, y: writer.y - rowHeight + 4, size, font });
+      if (value) {
+        // Keep the existing character cap and shorten further when even 7.5 pt would overflow.
+        let shown = value.length > 48 ? `${value.slice(0, 47)}…` : value;
+        let units = textUnits(shown, face);
+        if (units * 7.5 > maxWidth) {
+          units = textUnits('…', face);
+          let end = 0;
+          for (const char of value) {
+            const advance = textUnits(char, face);
+            if (end >= 47 || (units + advance) * 7.5 > maxWidth) break;
+            units += advance;
+            end++;
+          }
+          shown = value.slice(0, end) + '…';
+        }
+        const size = Math.min(maxSize, maxWidth / units);
+        writer.page.drawText(shown, { x: x + 4, y: writer.y - rowHeight + 4, size, font });
       }
       signal.throwIfAborted();
     }

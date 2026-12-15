@@ -1,4 +1,5 @@
 ---
+import PreviewToolbar from './PreviewToolbar.astro';
 import UploadArt from './UploadArt.astro';
 import Icon from './Icon.astro';
 import ImagePreview from './ImagePreview.astro';
@@ -6,7 +7,7 @@ import SizePresets from '../tools/definitions/compress-image/SizePresets.astro';
 import ToolField from './ToolField.astro';
 import ToolGlyph from './ToolGlyph.astro';
 import ShareResultDialog from './ShareResultDialog.astro';
-import { fileSize, messages, type Locale } from '../i18n';
+import { messages, type Locale } from '../i18n';
 import type { BrowserTool } from '../tools/types';
 
 interface Props {
@@ -37,11 +38,7 @@ const config = {
     <fieldset class="controls hero-controls" data-controls>
       <legend class="visually-hidden">{text.limits}</legend>
       {inputs.map((group) => {
-        const { label, choose, formats } = copy.files[group.id];
-        const size = fileSize(group.maxFileBytes, locale);
-        // Some PDF tools supply a complete sentence including the size and page cap.
-        const limits = formats.includes(size) ? formats : text.groupLimits(formats, group.minFiles, group.maxFiles, size);
-        const hint = `file-${group.id}-hint`;
+        const { label, choose } = copy.files[group.id];
         const error = `file-${group.id}-error`;
         return (
           <fieldset class="file-group" data-group={group.id}>
@@ -52,14 +49,13 @@ const config = {
               </div>
               <div class="pick-actions">
                 <input type="file" data-file accept={group.accept.join(',')} multiple={group.maxFiles > 1} hidden />
-                <button id={`choose-${group.id}`} type="button" class="button hero-choose" data-choose aria-describedby={`${hint} ${error}`} disabled>
+                <button id={`choose-${group.id}`} type="button" class="button hero-choose" data-choose aria-describedby={error} disabled>
                   <Icon name="upload" size={22} />
                   {choose}
                 </button>
               </div>
               <span class="drag-hint">{text.drag}</span>
             </div>
-            <p id={hint} class="tool-hero-formats">{limits}</p>
             <p id={error} class="group-error" data-group-error aria-live="polite"></p>
             <div class="selection" data-selection hidden>
               <ul data-files></ul>
@@ -68,60 +64,43 @@ const config = {
           </fieldset>
         );
       })}
-      {(inputs.length > 1 || inputs.some(({ maxFiles, maxFileBytes }) => maxFiles > 1 || maxFileBytes > maxTotalBytes)) && (
-        <p class="total-hint">{text.totalLimit(fileSize(maxTotalBytes, locale))}</p>
-      )}
     </fieldset>
     {!converterWorkspace && (
       <div class="converter-workspace" data-generic-workspace hidden>
         <div class="converter-workspace-grid">
           <div class="converter-preview">
-            <div class="converter-preview-stage" data-generic-preview></div>
-            <p class="converter-preview-meta" data-generic-meta></p>
-            <div class="workspace-preview-actions">
-              <button type="button" class="button secondary workspace-upload-again" data-upload-again>
-                <Icon name="upload" size={16} />
-                Upload again
-              </button>
+            <div class="converter-preview-stage" data-generic-preview>
+              <PreviewToolbar variant="generic" />
+              {tool.imagePreview && <ImagePreview variant={tool.imagePreview} locale={locale} />}
             </div>
           </div>
           <aside class="converter-panel">
             <h2 class="sr-heading" tabindex="-1" data-generic-title>{copy.title}</h2>
             <h3><ToolGlyph slug={tool.slug} size={28} /> {copy.action}</h3>
-            {(fields.length > 0 || tool.imagePreview) && (
-              <div class:list={['tool-hero-options', { 'with-preview': tool.imagePreview }]}>
-                {fields.length > 0 && (
-                  <fieldset class="settings">
-                    <legend>{text.outputOptions}</legend>
-                    <div class="settings-grid">
-                      {fields.map((field) => (
-                        <ToolField field={field} copy={copy.fields![field.id]}>
-                          {tool.slug === 'compress-image' && field.id === 'bytes' && <SizePresets />}
-                        </ToolField>
-                      ))}
-                    </div>
-                    {tool.slug === 'watermark-pdf' && (
-                      <div class="stamp-extras">
-                        <p class="stamp-counter" data-stamp-counter aria-live="polite">0 / 80</p>
-                        <p class="stamp-note">Preview shows placement. The saved stamp is a centred diagonal mark in translucent grey, auto-sized to fit each page.</p>
-                        <p class="stamp-note" data-stamp-scope hidden></p>
-                      </div>
-                    )}
-                    {tool.slug === 'number-pdf-pages' && (
-                      <div class="stamp-extras">
-                        <p class="stamp-note">Preview shows the pending numeral exactly where it will print.</p>
-                        <p class="visually-hidden" data-number-live aria-live="polite"></p>
-                      </div>
-                    )}
-                  </fieldset>
-                )}
-                {tool.imagePreview && <ImagePreview variant={tool.imagePreview} locale={locale} />}
+            {fields.length > 0 && (
+              <div class="tool-hero-options">
+                <fieldset class="settings">
+                  <legend class="visually-hidden">{text.outputOptions}</legend>
+                  <div class="settings-grid">
+                    {fields.map((field) => (
+                      <ToolField field={field} copy={copy.fields![field.id]}>
+                        {tool.slug === 'watermark-pdf' && field.id === 'text' && (
+                          <p class="stamp-counter" data-stamp-counter aria-live="polite">0 / 80</p>
+                        )}
+                        {tool.slug === 'compress-image' && field.id === 'bytes' && <SizePresets />}
+                      </ToolField>
+                    ))}
+                  </div>
+                  {tool.slug === 'number-pdf-pages' && (
+                    <p class="visually-hidden" data-number-live aria-live="polite"></p>
+                  )}
+                </fieldset>
               </div>
             )}
             {tool.slug === 'split-pdf' && (
               <div class="split-assist" data-split-assist hidden>
                 <div class="split-breaks" data-split-breaks-wrap>
-                  <p class="hint" id="split-breaks-label">Split points — use the page previews above as a guide.</p>
+                  <p class="hint" id="split-breaks-label">Split points</p>
                   <div class="split-break-list" data-split-breaks role="group" aria-labelledby="split-breaks-label"></div>
                   <p class="hint" data-split-breaks-note hidden></p>
                 </div>
@@ -144,14 +123,6 @@ const config = {
                 <h2 id="result-title">{text.result}</h2>
                 <ul data-result-list></ul>
               </section>
-              <div class="tool-workflow-panel">
-                <div class="workspace-meta">
-                  <p class="local-note"><Icon name="lock" size={18} />{copy.processingNote}</p>
-                  {copy.limitations.length > 0 && (
-                    <ul class="limitations">{copy.limitations.map((limit) => <li>{limit}</li>)}</ul>
-                  )}
-                </div>
-              </div>
             </div>
           </aside>
         </div>
@@ -160,16 +131,10 @@ const config = {
     {converterWorkspace && pdfOutput && paperSize && (
       <div class="converter-workspace" data-converter-workspace hidden>
         <h2 class="sr-heading" tabindex="-1" data-converter-title>{copy.title}</h2>
-        <p class="converter-scope">One file per conversion. For bundles, use <a href="/pdf-tools/images-to-pdf/">Images to PDF</a> or <a href="/pdf-tools/merge-pdf/">Merge PDFs</a>.</p>
         <div class="converter-workspace-grid">
           <div class="converter-preview">
-            <div class="converter-preview-stage" data-converter-preview></div>
-            <p class="converter-preview-meta" data-converter-meta></p>
-            <div class="workspace-preview-actions">
-              <button type="button" class="button secondary workspace-upload-again" data-upload-again>
-                <Icon name="upload" size={16} />
-                Upload again
-              </button>
+            <div class="converter-preview-stage" data-converter-preview>
+              <PreviewToolbar variant="converter" />
             </div>
           </div>
           <aside class="converter-panel">
@@ -181,15 +146,14 @@ const config = {
                     <button type="button" class="converter-tile" data-format-field="pdf-output" data-format-value={value} aria-pressed={value === 'jpg'}>
                       <span class="converter-tile-icon">{value === 'jpg' ? 'JPG' : 'PNG'}</span>
                       <span>
-                        <strong>{value === 'jpg' ? 'Image' : 'PNG image'}</strong>
-                        <small>(.{value}) — {pdfOutput.choices?.[value]}</small>
+                        <strong>{value === 'jpg' ? 'JPG image' : 'PNG image'}</strong>
+                        <small>{pdfOutput.choices?.[value]}</small>
                       </span>
                       <Icon name="chevron" size={16} />
                     </button>
                   </li>
                 ))}
               </ul>
-              <p class="converter-panel-note">PDFs export as page images here. Word and ODT files convert on their dedicated pages; editable Office exports and OCR are not offered in this browser converter. Archival copies run on the <a href="/pdf-tools/pdf-to-pdfa/">Convert PDF to PDF/A</a> page.</p>
             </div>
             <div data-panel="image" hidden>
               <ul class="converter-tiles" role="list">
@@ -213,7 +177,6 @@ const config = {
                       <span class="converter-tile-icon">{value === 'portrait' ? '|' : '—'}</span>
                       <span>
                         <strong>{value === 'portrait' ? 'Portrait' : 'Landscape'}</strong>
-                        <small>{value === 'portrait' ? 'Tall pages' : 'Wide pages (swaps A4 and Letter)'}</small>
                       </span>
                       <Icon name="chevron" size={16} />
                     </button>
@@ -227,32 +190,27 @@ const config = {
                   <option value="large">Large</option>
                 </select>
               </label>
-              <p class="converter-panel-note">Margins apply to Fit to image pages. Large photos are reduced to 2,400 px / 5 MP per page at high quality.</p>
-            </div>
-            <div data-panel="document" hidden>
-              <p class="converter-panel-note">This file becomes a PDF on your device. Choose Convert file when you are ready.</p>
             </div>
             <div class="converter-panel-actions">
-              <p class="local-note"><Icon name="lock" size={18} />{copy.processingNote}</p>
               <button type="submit" class="button" data-run disabled>{copy.action}</button>
               <p class="status" data-status role="status" aria-atomic="true"></p>
               <div class="form-error" data-error-summary tabindex="-1">
                 <p data-error role="alert"></p>
                 <ul data-error-links hidden></ul>
               </div>
+              <section class="results" data-results aria-labelledby="converter-result-title" hidden>
+                <h2 id="converter-result-title">{text.result}</h2>
+                <ul data-result-list></ul>
+              </section>
             </div>
           </aside>
         </div>
-        <section class="results" data-results aria-labelledby="result-title" hidden>
-          <h2 id="result-title">{text.result}</h2>
-          <ul data-result-list></ul>
-        </section>
       </div>
     )}
     {converterWorkspace && fields.length > 0 && (
       <div hidden>
         <fieldset class="settings">
-          <legend>{text.outputOptions}</legend>
+          <legend class="visually-hidden">{text.outputOptions}</legend>
           <div class="settings-grid">
             {fields.map((field) => <ToolField field={field} copy={copy.fields![field.id]} />)}
           </div>
@@ -268,12 +226,11 @@ const config = {
   import { attachConverterWorkspace } from '../tools/converter-workspace';
   import { attachGenericWorkspace } from '../tools/tool-workspace';
   import { attachCompressWorkspace } from '../tools/pdf/compress-workspace';
-  import { attachStampPreview } from '../tools/pdf/stamp-preview';
   document.querySelectorAll<HTMLFormElement>('form[data-browser-tool]').forEach((form) => {
     attachBrowserWorkflow(form);
     const slug = (JSON.parse(form.dataset.browserTool!) as { slug: string }).slug;
     if (slug === 'number-pdf-pages' || slug === 'watermark-pdf') {
-      attachStampPreview(form, slug);
+      void import('../tools/pdf/stamp-preview').then(({ attachStampPreview }) => attachStampPreview(form, slug));
     }
     if (slug === 'compress-pdf') attachCompressWorkspace(form);
     if (form.hasAttribute('data-converter-workspace')) attachConverterWorkspace(form);
@@ -281,8 +238,6 @@ const config = {
   });
 </script>
 <style>
-  .converter-scope { font-size: 0.875rem; color: var(--text); }
-  .converter-scope a { color: var(--primary); }
   .converter-margin { display: grid; gap: 4px; margin-block-start: 10px; font-weight: 500; }
   .results :global(.result-continue) { font-size: 0.875rem; color: var(--text); margin-block: 8px; }
   .results :global(.result-continue a) { color: var(--primary); }
@@ -291,7 +246,6 @@ const config = {
   fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
   legend { color: var(--ink); font-weight: 500; padding: 0; margin-block-end: 8px; }
   .hero-controls { display: grid; gap: 16px; min-inline-size: 0; }
-  .total-hint { grid-column: 1 / -1; color: var(--muted); font-size: 0.875rem; text-align: center; }
   .group-error:empty, .status:empty { margin: 0; }
   .group-error:not(:empty) {
     color: var(--error);
@@ -305,7 +259,6 @@ const config = {
   .selection li + li { margin-block-start: 4px; }
   .selection button { margin-block-start: 10px; }
   .selection :global(small), .results :global(small) { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .converter-panel-actions .tool-workflow-panel { border: 0; margin-block-start: 12px; }
   .results :global(.result-image) {
     display: block;
     width: auto;
@@ -318,16 +271,9 @@ const config = {
   }
   .settings { padding-block-start: 4px; }
   .settings-grid { display: grid; gap: 16px; }
-  .stamp-extras { display: grid; gap: 8px; margin-block-start: 12px; }
   .stamp-counter { font-size: 0.875rem; color: var(--muted); font-variant-numeric: tabular-nums; margin: 0; }
-  .stamp-note { font-size: 0.875rem; color: var(--text); margin: 0; }
-  .workspace-meta { padding-block-start: 16px; display: grid; gap: 12px; border-block-start: 1px solid var(--line); }
-  .local-note { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; color: var(--ink); font-weight: 500; }
-  .local-note :global(svg) { color: var(--primary); }
-  .limitations { padding-inline-start: 20px; color: var(--text); font-size: 0.875rem; }
-  .limitations li + li { margin-block-start: 4px; }
   .action-row .button { inline-size: 100%; min-block-size: 48px; }
-  .split-assist { display: grid; gap: 8px; padding: 16px 20px; border-block-start: 1px solid var(--line); }
+  .split-assist { display: grid; gap: 8px; padding: 16px 0 0; border-block-start: 1px solid var(--line); }
   .split-assist .hint { font-size: 0.875rem; color: var(--muted); margin: 0; }
   .split-break-list { display: flex; flex-wrap: wrap; gap: 8px; max-block-size: 12rem; overflow: auto; padding-block: 4px; }
   .split-break-list .button { min-block-size: var(--touch); }

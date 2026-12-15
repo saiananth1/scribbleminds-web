@@ -1,4 +1,5 @@
 ---
+import PreviewToolbar from '../../../components/PreviewToolbar.astro';
 import UploadArt from '../../../components/UploadArt.astro';
 import Icon from '../../../components/Icon.astro';
 import ShareResultDialog from '../../../components/ShareResultDialog.astro';
@@ -21,7 +22,6 @@ const copy = tool.copy[locale];
         </div>
         <p class="drag-hint">or drop a fillable PDF here</p>
       </div>
-      <p class="tool-hero-formats">{copy.limitations[0]}</p>
       <p role="alert" class="form-message" data-pick-error></p>
     </div>
   </div>
@@ -29,18 +29,20 @@ const copy = tool.copy[locale];
   <div class="converter-workspace" data-workspace hidden>
     <div class="converter-workspace-grid">
       <div class="converter-preview">
-        <div class="converter-preview-stage" data-preview role="region" aria-label="Source PDF preview" tabindex="0"></div>
-        <p class="converter-preview-meta" data-preview-meta></p>
-        <button class="button secondary" type="button" data-replace>Choose another PDF</button>
+        <div class="converter-preview-stage" data-preview role="region" aria-label="Source PDF preview" tabindex="0">
+          <PreviewToolbar variant="form" />
+        </div>
       </div>
       <div class="converter-panel">
         <h2 data-title tabindex="-1"><ToolGlyph slug={tool.slug} size={28} /> Form fields</h2>
-        <p>Enter values here, then save a copy. The preview shows your original PDF.</p>
+        <p>Preview shows the original PDF only.</p>
         <form data-fields-form>
           <fieldset data-fields class="fill-fields">
             <legend class="visually-hidden">Editable PDF fields</legend>
           </fieldset>
-          <button class="button" type="submit" data-save>Save filled PDF</button>
+          <div class="fill-actions">
+            <button class="button" type="submit" data-save>Save filled PDF</button>
+          </div>
         </form>
         <p class="form-message" role="alert" data-error></p>
         <p role="status" data-status></p>
@@ -49,11 +51,6 @@ const copy = tool.copy[locale];
           <a class="button" data-download>Download PDF</a>
           <button class="button secondary" type="button" data-share hidden>Share privately</button>
         </div>
-        <details>
-          <summary>Local processing and limits</summary>
-          <p>{copy.processingNote}</p>
-          <ul>{copy.limitations.map((limit) => <li>{limit}</li>)}</ul>
-        </details>
       </div>
     </div>
   </div>
