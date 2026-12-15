@@ -1,0 +1,313 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const fadeHref = localizedPath('/media-tools/audio-fade/', locale);
+const sections = [
+  { id: 'trim-steps', label: 'Trim the clip' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'range-and-edges', label: 'Range rules and hard edges' },
+  { id: 'file-requirements', label: 'File requirements' },
+  { id: 'if-it-fails', label: 'If the run stops' },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="at-section" aria-labelledby="trim-steps">
+    <h2 id="trim-steps" tabindex="-1">Keep one span by setting start and end seconds</h2>
+    <ol class="at-steps">
+      <li>
+        <h3>Choose audio file</h3>
+        <p>
+          Under <strong>Choose audio file</strong>, select one audio file, or drop it into the same area.
+          The picker accepts audio files. There is no waveform to drag: the span is chosen with the two
+          second fields below.
+        </p>
+      </li>
+      <li>
+        <h3>Set Start and End, then select Trim Audio</h3>
+        <p>
+          <strong>Start (seconds)</strong> starts at 0 and <strong>End (seconds)</strong> starts at 2.
+          Select <strong>Trim Audio</strong>: the output line reports the kept length, such as
+          “Trimmed to 1.50s WAV (22050 Hz).” Download <code>&lt;name&gt;-trimmed.wav</code> — the chosen
+          file’s name without its final extension, plus <code>-trimmed.wav</code>.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="at-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: 4.00 s clip, keep 1.10 s to 2.60 s</h2>
+    <p>
+      The probe clip is mono at 22,050 Hz (88,200 frames): a 397 Hz tone for the first second, an 883 Hz
+      tone for the second, then 229 Hz to the end, each at half full scale. Trimming Start 1.10 to End 2.60
+      keeps frames 24,255 to 57,330 — 33,075 frames, which is 1.50 s. What remains is the last 0.90 s of
+      the 883 Hz tone followed by 0.60 s of the 229 Hz tone; zero-crossing estimates on the kept audio
+      read 882.9 Hz and 228.8 Hz.
+    </p>
+    <div class="at-strip" aria-hidden="true">
+      <span class="at-seg at-seg-cut">Cut · 1.10 s</span>
+      <span class="at-seg at-seg-keep">Kept · 1.50 s</span>
+      <span class="at-seg at-seg-cut">Cut · 1.40 s</span>
+    </div>
+    <dl class="at-rows">
+      <div>
+        <dt>Frame arithmetic</dt>
+        <dd>
+          Start: round(1.10 × 22,050) = frame 24,255. End: round(2.60 × 22,050) = frame 57,330, exclusive.
+          Kept length: 57,330 − 24,255 = 33,075 frames = 1.50 s at that rate. The seconds fields replace the
+          clip’s start and end; everything before the start frame and from the end frame onward is dropped.
+        </dd>
+      </div>
+      <div>
+        <dt>Level unchanged</dt>
+        <dd>
+          No gain is applied. The kept region peaks at 16,383 in 16-bit units before and after trimming,
+          and its RMS stays 0.3536 — the output is the same audio over a shorter span.
+        </dd>
+      </div>
+      <div>
+        <dt>File written</dt>
+        <dd>
+          <code>tones-4s-trimmed.wav</code>, 16-bit PCM WAV. In the probe arithmetic at 22,050 Hz the kept
+          span is 33,075 frames — 66,194 bytes including the 44-byte header.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="at-section" aria-labelledby="range-and-edges">
+    <h2 id="range-and-edges" tabindex="-1">Range rules, clamping and hard edges</h2>
+    <ul class="at-points">
+      <li>
+        <strong>Times convert to the nearest frame.</strong> Start and End are multiplied by the decoded
+        sample rate and rounded, so a value like 1.05 s lands on frame 23,153 at 22,050 Hz, not on an exact
+        boundary sample. The fields step by 0.1 s, but other values can be typed.
+      </li>
+      <li>
+        <strong>Out-of-range ends clamp instead of failing.</strong> A start below 0 becomes frame 0, and an
+        end past the clip’s duration becomes the last frame: Start 3.50 with End 99 on the 4.00 s probe clip
+        keeps the final 0.50 s. The output line reports the length actually kept, so read it to confirm the
+        clamp. With the defaults (Start 0, End 2), a longer clip keeps only its first 2 seconds.
+      </li>
+      <li>
+        <strong>An empty or reversed range stops the run.</strong> If the clamped start is at or past the
+        clamped end — equal values, Start after End, a start beyond the duration, or End 0 — the run stops
+        with “Choose a valid range within 0–4.00s.” on the probe clip; the number shown is the chosen clip’s
+        duration to two decimals.
+      </li>
+      <li>
+        <strong>Edges are hard cuts — no fade is applied.</strong> Kept frames are copied exactly as decoded,
+        with no fade-in, fade-out or search for a quiet sample. In the probe the first kept sample sits at
+        0.4755 of full scale (15,580 in 16-bit units) and the last at 0.3196, so playback jumps straight to
+        those levels. A boundary that falls mid-waveform can click or pop; choose the span at a pause or a
+        quiet moment, or soften the result afterwards with <a href={fadeHref}>Audio Fade</a>.
+      </li>
+      <li>
+        <strong>Sample rate and channels carry over.</strong> The output keeps the decoded buffer’s channel
+        count and sample rate. Decoding presents audio at the decoding context’s sample rate, which can
+        differ from the file’s nominal rate while the duration stays the same.
+      </li>
+    </ul>
+  </section>
+
+  <section class="at-section" aria-labelledby="file-requirements">
+    <h2 id="file-requirements" tabindex="-1">File requirements</h2>
+    <p>One audio file is trimmed. Only the first chosen file is used.</p>
+    <details class="at-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="at-rows">
+          <div>
+            <dt>Each file</dt>
+            <dd>A chosen file over 50 MB stops the run with “Choose an audio/media file up to 50 MB.” The picker’s audio list does not guarantee decoding: a file still has to decode in this browser, or the run stops with “Could not decode audio in this browser.”</dd>
+          </div>
+          <div>
+            <dt>Output ceiling</dt>
+            <dd>The trimmed PCM data — kept frames × channels × 2 bytes, plus the 44-byte header — must stay within 100 MB. Past that, the run stops with “Output WAV exceeds the 100 MB browser memory ceiling.” Trimming only shortens the data, so a source that decoded successfully stays under the ceiling unless its decoded span is very long, high-rate or many-channel.</dd>
+          </div>
+          <div>
+            <dt>Output format</dt>
+            <dd>16-bit PCM WAV named <code>&lt;name&gt;-trimmed.wav</code>. The WAV writer writes only the RIFF header and PCM data, so titles and artwork from the source file are not carried into the download. In probe arithmetic, re-encoding the decoded samples matched the re-encoded source slice exactly and differed from the source file’s stored samples by at most 1 unit in 16-bit terms.</dd>
+          </div>
+          <div>
+            <dt>Range edges</dt>
+            <dd>Start is clamped at frame 0 and End at the final frame before the range check, and both are rounded to the nearest frame. A missing or non-numeric Start falls back to 0 and a missing End falls back to the clip’s full duration, but the fields always carry values in normal use.</dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+
+  <section class="at-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If the run stops, read the message literally</h2>
+    <dl class="at-rows at-rows-failures">
+      <div>
+        <dt>“Choose a local audio or video file first.”</dt>
+        <dd>No file was chosen. Choose one audio file, set Start and End, then select <strong>Trim Audio</strong> again.</dd>
+      </div>
+      <div>
+        <dt>“Choose a valid range within 0–4.00s.”</dt>
+        <dd>The clamped start is at or past the clamped end for this clip (the seconds shown are its duration). Set Start before End and inside the clip — for example Start 1.10, End 2.60 on a 4.00 s clip — then run again.</dd>
+      </div>
+      <div>
+        <dt>“Choose an audio/media file up to 50 MB.”</dt>
+        <dd>The chosen file is over the 50 MB per-file limit. Shorten or re-export that file, then choose it again.</dd>
+      </div>
+      <div>
+        <dt>“Could not decode audio in this browser.”</dt>
+        <dd>The chosen file could not be decoded — it may be damaged, or a format this browser’s decoder cannot read, whatever its name suggests. Replace or re-export that file and choose it again.</dd>
+      </div>
+      <div>
+        <dt>“Output WAV exceeds the 100 MB browser memory ceiling.”</dt>
+        <dd>The trimmed span, written out as 16-bit PCM, passes the 100 MB output limit above. Shorten the kept span so the data size fits, then run again.</dd>
+      </div>
+    </dl>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .at-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .at-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .at-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .at-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .at-section p { margin: 0; max-inline-size: 76ch; }
+  .at-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .at-section a:hover, .at-section a:focus-visible { text-decoration-thickness: 2px; }
+  .at-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- steps --- */
+  .at-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: at-step;
+  }
+  .at-steps li {
+    counter-increment: at-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .at-steps li::before {
+    content: counter(at-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .at-steps p { margin: 0; }
+
+  /* --- worked example strip --- */
+  .at-strip {
+    display: flex;
+    max-inline-size: 36rem;
+    border: 1px solid var(--line-strong, #d4d4d4);
+    border-radius: 0;
+    overflow: hidden;
+  }
+  .at-seg {
+    display: grid;
+    place-items: center;
+    min-block-size: 44px;
+    padding: 8px;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .at-seg-cut { flex: 1 1 0; background: #64748b; color: #fff; }
+  .at-seg-keep { flex: 1.36 1 0; background: #009965; color: #fff; }
+
+  /* --- points --- */
+  .at-points { display: grid; gap: 12px; margin: 0; padding-inline-start: 20px; max-inline-size: 76ch; }
+  .at-points li::marker { color: var(--primary, #2251ff); }
+
+  /* --- labelled rows --- */
+  .at-rows { display: grid; margin: 0; }
+  .at-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .at-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .at-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .at-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .at-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  /* --- technical details --- */
+  .at-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-block-end: 1px solid var(--line, #e6e6e6); }
+  .at-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    cursor: pointer;
+  }
+  .at-technical summary::-webkit-details-marker { display: none; }
+  .at-technical summary:hover, .at-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .at-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .at-technical[open] :global(svg) { transform: rotate(90deg); }
+  .at-technical > div { padding-block-end: 8px; }
+
+  @media (min-width: 640px) {
+    .at-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .at-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (min-width: 768px) {
+    .at-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .at-section * { transition: none; }
+  }
+</style>
