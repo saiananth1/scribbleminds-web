@@ -1,0 +1,233 @@
+{
+  "encode": [
+    {
+      "name": "empty",
+      "input": "",
+      "expected": ""
+    },
+    {
+      "name": "Hi",
+      "input": "Hi",
+      "expected": "72 105"
+    },
+    {
+      "name": "Hello",
+      "input": "Hello",
+      "expected": "72 101 108 108 111"
+    },
+    {
+      "name": "Hi!",
+      "input": "Hi!",
+      "expected": "72 105 33"
+    },
+    {
+      "name": "single space",
+      "input": " ",
+      "expected": "32"
+    },
+    {
+      "name": "A space B",
+      "input": "A B",
+      "expected": "65 32 66"
+    },
+    {
+      "name": "a space b",
+      "input": "a b",
+      "expected": "97 32 98"
+    },
+    {
+      "name": "digit 0",
+      "input": "0",
+      "expected": "48"
+    },
+    {
+      "name": "tab",
+      "input": "\t",
+      "expected": "9"
+    },
+    {
+      "name": "line break inside",
+      "input": "a\nb",
+      "expected": "97 10 98"
+    },
+    {
+      "name": "DEL char",
+      "input": "",
+      "expected": "127"
+    },
+    {
+      "name": "e-acute U+00E9",
+      "input": "é",
+      "expected": "233"
+    },
+    {
+      "name": "euro sign",
+      "input": "€",
+      "expected": "8364"
+    },
+    {
+      "name": "cafe with e-acute",
+      "input": "café",
+      "expected": "99 97 102 233"
+    },
+    {
+      "name": "grinning face U+1F600",
+      "input": "😀",
+      "expected": "55357"
+    },
+    {
+      "name": "A + e-acute + emoji",
+      "input": "Aé😀",
+      "expected": "65 233 55357"
+    },
+    {
+      "name": "e + combining acute U+0301",
+      "input": "é",
+      "expected": "101 769"
+    }
+  ],
+  "decode": [
+    {
+      "name": "empty",
+      "input": "",
+      "expected": ""
+    },
+    {
+      "name": "spaces only",
+      "input": "   ",
+      "expected": ""
+    },
+    {
+      "name": "Hi space-separated",
+      "input": "72 105",
+      "expected": "Hi"
+    },
+    {
+      "name": "Hi! space-separated",
+      "input": "72 105 33",
+      "expected": "Hi!"
+    },
+    {
+      "name": "Hi! comma-separated",
+      "input": "72,105,33",
+      "expected": "Hi!"
+    },
+    {
+      "name": "Hi! comma+space",
+      "input": "72, 105, 33",
+      "expected": "Hi!"
+    },
+    {
+      "name": "Hi double space",
+      "input": "72  105",
+      "expected": "Hi"
+    },
+    {
+      "name": "Hi newline separated",
+      "input": "72\n105",
+      "expected": "Hi"
+    },
+    {
+      "name": "Hi tab separated",
+      "input": "72\t105",
+      "expected": "Hi"
+    },
+    {
+      "name": "padded Hi",
+      "input": " 72 105 ",
+      "expected": "Hi"
+    },
+    {
+      "name": "A space B",
+      "input": "65 32 66",
+      "expected": "A B"
+    },
+    {
+      "name": "single space code",
+      "input": "32",
+      "expected": " "
+    },
+    {
+      "name": "digit 0 code",
+      "input": "48",
+      "expected": "0"
+    },
+    {
+      "name": "tab code then A",
+      "input": "9 65",
+      "expected": "\tA"
+    },
+    {
+      "name": "line feed code inside",
+      "input": "97 10 98",
+      "expected": "a\nb"
+    },
+    {
+      "name": "leading-zero code 065",
+      "input": "065",
+      "expected": "A"
+    },
+    {
+      "name": "plus-signed code +65",
+      "input": "+65",
+      "expected": "A"
+    },
+    {
+      "name": "whole-valued 65.0",
+      "input": "65.0",
+      "expected": "A"
+    },
+    {
+      "name": "hex-looking 0x41 via Number()",
+      "input": "0x41",
+      "expected": "A"
+    },
+    {
+      "name": "exponent-looking 1e2 via Number()",
+      "input": "1e2",
+      "expected": "d"
+    }
+  ],
+  "refusals": [
+    {
+      "name": "code 128",
+      "input": "128",
+      "error": "Enter decimal ASCII codes between 0 and 127."
+    },
+    {
+      "name": "encoded e-acute 233",
+      "input": "233",
+      "error": "Enter decimal ASCII codes between 0 and 127."
+    },
+    {
+      "name": "encoded emoji 55357",
+      "input": "55357",
+      "error": "Enter decimal ASCII codes between 0 and 127."
+    },
+    {
+      "name": "negative code",
+      "input": "-1",
+      "error": "Enter decimal ASCII codes between 0 and 127."
+    },
+    {
+      "name": "fractional code",
+      "input": "65.5",
+      "error": "Enter decimal ASCII codes between 0 and 127."
+    },
+    {
+      "name": "letters",
+      "input": "abc",
+      "error": "Enter decimal ASCII codes between 0 and 127."
+    },
+    {
+      "name": "valid then letters",
+      "input": "72 abc",
+      "error": "Enter decimal ASCII codes between 0 and 127."
+    },
+    {
+      "name": "unseparated run 72105",
+      "input": "72105",
+      "error": "Enter decimal ASCII codes between 0 and 127."
+    }
+  ]
+}
