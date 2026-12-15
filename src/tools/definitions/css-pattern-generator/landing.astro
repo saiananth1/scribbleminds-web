@@ -1,0 +1,384 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'generate-pattern', label: 'Generate a pattern' },
+  { id: 'preset-catalogue', label: 'Preset catalogue' },
+  { id: 'how-size-and-colour-work', label: 'How Size and colour work' },
+  { id: 'limits-and-output', label: 'Limits and output' },
+] as const;
+
+// Preset names, defaults and output strings verified by replicating the
+// processor branch in .scratch/css-pattern-generator-probe/probe.mjs
+// (the css-pattern-generator branch in src/tools/suite/images-extras.ts,
+// with the field defaults from src/tools/suite/registry.ts). The same
+// dots and checkerboard custom outputs were also recorded from the live
+// tool in .scratch/results/css-pattern-generator.json, and the probe
+// reproduces both byte for byte. Cases for the tests live in
+// tests/fixtures/examples/css-pattern-generator/cases.json.
+const presets = [
+  {
+    title: 'stripes — the starting preset',
+    inputs: 'Pattern stripes · Foreground #2251ff · Background #ffffff · Size 24',
+    meta: 'CSS stripes pattern.',
+    style: 'background: repeating-linear-gradient(45deg, #2251ff 0 8px, #ffffff 8px 24px);',
+    css: '.pattern {\n  background: repeating-linear-gradient(45deg, #2251ff 0 8px, #ffffff 8px 24px);\n}',
+    note: 'One background shorthand line. The repeat runs every 24px along a fixed 45deg line: Foreground fills 0 to 8px, Background fills the rest of the repeat, 8px to 24px. There is no background-size line and no angle control.',
+  },
+  {
+    title: 'checkerboard — tile doubled',
+    inputs: 'Pattern checkerboard · Foreground #2251ff · Background #ffffff · Size 24',
+    meta: 'CSS checkerboard pattern.',
+    style: 'background: repeating-conic-gradient(#2251ff 0% 25%, #ffffff 0% 50%) 0 0 / 48px 48px;',
+    css: '.pattern {\n  background: repeating-conic-gradient(#2251ff 0% 25%, #ffffff 0% 50%) 0 0 / 48px 48px;\n}',
+    note: 'One background shorthand line again, but the tile after the slash is Size × 2: 48px × 48px at the defaults. Each square in the board is therefore Size wide — 24px here — not 48px.',
+  },
+  {
+    title: 'dots — one dot per tile',
+    inputs: 'Pattern dots · Foreground #2251ff · Background #ffffff · Size 24',
+    meta: 'CSS dots pattern.',
+    style: 'background-color: #ffffff; background-image: radial-gradient(circle, #2251ff 4px, transparent 6px); background-size: 24px 24px;',
+    css: '.pattern {\n  background-image: radial-gradient(circle, #2251ff 4px, transparent 6px);\nbackground-size: 24px 24px;\nbackground-color: #ffffff;\n}',
+    note: 'Three declarations: the dot gradient, the 24px × 24px tile, then the Background colour. The Foreground stop sits at 4px and the transparent stop at 6px, so the dot edge blends between those two points.',
+  },
+  {
+    title: 'grid — 1px lines, Size spacing',
+    inputs: 'Pattern grid · Foreground #2251ff · Background #ffffff · Size 24',
+    meta: 'CSS grid pattern.',
+    style: 'background-color: #ffffff; background-image: linear-gradient(#2251ff 1px, transparent 1px), linear-gradient(90deg, #2251ff 1px, transparent 1px); background-size: 24px 24px;',
+    css: '.pattern {\n  background-image: linear-gradient(#2251ff 1px, transparent 1px), linear-gradient(90deg, #2251ff 1px, transparent 1px);\nbackground-size: 24px 24px;\nbackground-color: #ffffff;\n}',
+    note: 'Three declarations like dots: two perpendicular 1px Foreground lines on a 24px × 24px tile over the Background colour. Size changes the spacing only — the lines stay 1px however large Size gets.',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="cpat-section" aria-labelledby="generate-pattern">
+    <h2 id="generate-pattern" tabindex="-1">Set Pattern, colours and Size, then read the CSS</h2>
+    <ol class="cpat-steps">
+      <li>
+        <span>
+          <strong>Set Pattern, Foreground, Background and Size.</strong> Pattern starts at
+          stripes, Foreground at #2251ff, Background at #ffffff and Size at 24. Those four are
+          the whole input set: there is no angle field, no thickness field and no repeat-count
+          field.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select CSS Pattern Generator.</strong> The result line reads the preset name
+          back, for example “CSS stripes pattern.” at the defaults. A preview tile is shown at
+          96px tall, and the CSS text block starts <code>.pattern &#123;</code>.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Change Size to change the repeat.</strong> Size 24 repeats every 24px in dots
+          and grid, every 48px in checkerboard, and sets the 24px repeat length along the stripe
+          line in stripes. Changing Foreground or Background changes only the colour strings —
+          the stops and tile sizes stay where Size put them.
+        </span>
+      </li>
+    </ol>
+    <p>
+      Every preset emits one <code>.pattern</code> block and nothing else. Stripes and
+      checkerboard emit a single <code>background</code> shorthand line; dots and grid emit
+      three lines — <code>background-image</code>, <code>background-size</code> and
+      <code>background-color</code> — so paste the whole block, not only the gradient line.
+    </p>
+  </section>
+
+  <section class="cpat-section" aria-labelledby="preset-catalogue">
+    <h2 id="preset-catalogue" tabindex="-1">Preset catalogue: all four, at the defaults</h2>
+    <p>
+      The catalogue is complete. The Pattern list holds exactly four values — stripes,
+      checkerboard, dots and grid — and each card below gives the exact result line and the
+      exact CSS text the processor assembles at Foreground #2251ff, Background #ffffff and
+      Size 24. The small tile under each title is drawn with that preset’s own declarations.
+    </p>
+    <ul class="cpat-examples">
+      {presets.map((preset) => (
+        <li>
+          <h3>{preset.title}</h3>
+          <p class="cpat-inputs">{preset.inputs}</p>
+          <p>
+            <span class="cpat-shape" style={preset.style} aria-hidden="true"></span>
+            <strong>{preset.meta}</strong>
+          </p>
+          <pre class="cpat-code">{preset.css}</pre>
+          <p class="cpat-meta">{preset.note}</p>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="cpat-section" aria-labelledby="how-size-and-colour-work">
+    <h2 id="how-size-and-colour-work" tabindex="-1">How Size and the two colours work</h2>
+    <dl class="cpat-rows">
+      <div>
+        <dt>Size means four different things</dt>
+        <dd>
+          In stripes, Size is the repeat length: the Foreground band runs from 0 to
+          <code>max(2, Size ÷ 3)</code>px and the Background band runs from there to Size, so at
+          Size 24 the bands are 8px and 16px. In checkerboard, Size is the width of one square
+          and the emitted tile is Size × 2 — 48px at the defaults. In dots, Size is the tile
+          edge, and the stops scale with it: the Foreground stop is
+          <code>max(1, Size ÷ 6)</code>px and the transparent stop is
+          <code>max(2, Size ÷ 4)</code>px — 4px and 6px at Size 24. In grid, Size is only the
+          tile edge; the lines are fixed at 1px.
+        </dd>
+      </div>
+      <div>
+        <dt>Foreground and Background swap roles by preset</dt>
+        <dd>
+          In stripes and checkerboard both colours sit inside the single
+          <code>background</code> shorthand, so there is no separate background colour line to
+          paste. In dots the Foreground is the dot and the Background is the
+          <code>background-color</code> showing between dots. In grid the Foreground is the
+          lines and the Background is again the <code>background-color</code> underneath. The
+          preview uses the same split: stripes and checkerboard previews carry the shorthand,
+          while dots and grid previews carry background colour, image and size as three fields.
+        </dd>
+      </div>
+      <div>
+        <dt>The stripe angle is fixed at 45deg</dt>
+        <dd>
+          Stripes always emit <code>repeating-linear-gradient(45deg, …)</code>. The field list
+          has no angle input, so a horizontal or vertical stripe is not a setting here — it is
+          an edit to the copied text after generation, for example replacing 45deg with 0deg or
+          90deg in your own stylesheet. Grid is the only preset with a second direction built
+          in, through its 90deg line.
+        </dd>
+      </div>
+      <div>
+        <dt>A customised set, copied exactly</dt>
+        <dd>
+          Dots with Foreground #e11d48, Background #fef3c7 and Size 36 reads
+          “CSS dots pattern.” and emits
+          <code>radial-gradient(circle, #e11d48 6px, transparent 9px)</code> on a
+          <code>background-size: 36px 36px</code> tile over
+          <code>background-color: #fef3c7</code>. The 6px and 9px stops are Size ÷ 6 and
+          Size ÷ 4 at Size 36, where the defaults at Size 24 gave 4px and 6px.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="cpat-section" aria-labelledby="limits-and-output">
+    <h2 id="limits-and-output" tabindex="-1">Limits and output: one block, a 6px floor</h2>
+    <dl class="cpat-rows">
+      <div>
+        <dt>Output</dt>
+        <dd>
+          One <code>.pattern</code> block. Stripes and checkerboard put one
+          <code>background</code> declaration inside it; dots and grid put three declarations
+          inside it. There is no file output and no second rule. In the dots and grid text only
+          the first declaration is indented by two spaces — the
+          <code>background-size</code> and <code>background-color</code> lines start at the
+          first column, exactly as emitted.
+        </dd>
+      </div>
+      <div>
+        <dt>Size floors at 6, with no coded ceiling</dt>
+        <dd>
+          Size is rounded to a whole number and then raised to at least 6, so Size 1 draws
+          stripes with a 2px Foreground band on a 6px repeat. The processor applies no maximum:
+          Size 5000 stays 5000 in checkerboard as a 10000px × 10000px tile. Size 24.6 rounds
+          to 25 before any division happens.
+        </dd>
+      </div>
+      <div>
+        <dt>Divided stops are not rounded</dt>
+        <dd>
+          Size itself is rounded, but the derived stops are not. At Size 25 the stripes
+          Foreground stop is 25 ÷ 3, emitted as 8.333333333333334px, and the dots stops are
+          4.166666666666667px and 6.25px. Choosing a Size divisible by 12 keeps every derived
+          stop a whole number of pixels.
+        </dd>
+      </div>
+    </dl>
+    <details class="cpat-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="cpat-rows">
+          <div>
+            <dt>Exact assembly per preset</dt>
+            <dd>
+              The block is <code>.pattern &#123;</code>, newline, two spaces, then the
+              declaration text, newline, then <code>&#125;</code>. Stripes:
+              <code>background: repeating-linear-gradient(45deg, FG 0 max(2, Size÷3)px, BG max(2, Size÷3)px Sizepx);</code>
+              Checkerboard:
+              <code>background: repeating-conic-gradient(FG 0% 25%, BG 0% 50%) 0 0 / Size×2px Size×2px;</code>
+              Dots and grid join their three declarations with newline characters that carry no
+              indentation.
+            </dd>
+          </div>
+          <div>
+            <dt>Defaults when a value is missing</dt>
+            <dd>
+              An empty or missing Foreground falls back to #2251ff and an empty or missing
+              Background to #ffffff; a missing Pattern falls back to stripes. A non-finite Size
+              falls back to 24, but an empty Size converts to 0, so the 6px floor applies
+              instead. The branch does not validate the colour strings: any non-empty value is
+              passed into the CSS text as given. It throws no error.
+            </dd>
+          </div>
+          <div>
+            <dt>Unknown Pattern values take the stripes path</dt>
+            <dd>
+              At processor level, any Pattern value other than checkerboard, dots or grid takes
+              the stripes declaration, while the result line still names the value sent in. The
+              Pattern list in the tool offers only the four catalogue values, so this path is
+              reachable only by calling the processor directly.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .cpat-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .cpat-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .cpat-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .cpat-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .cpat-section p { margin: 0; max-inline-size: 74ch; }
+  .cpat-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .cpat-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: cpat-step;
+  }
+  .cpat-steps li {
+    counter-increment: cpat-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .cpat-steps li::before {
+    content: counter(cpat-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .cpat-steps span { min-inline-size: 0; }
+
+  .cpat-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .cpat-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .cpat-examples h3 { margin: 0; }
+  .cpat-examples p { overflow-wrap: anywhere; }
+  .cpat-inputs { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+  .cpat-meta { color: var(--muted, #5a6b7a); }
+  .cpat-shape {
+    display: inline-block;
+    inline-size: 3rem;
+    block-size: 3rem;
+    margin-inline-end: 10px;
+    vertical-align: -0.9em;
+    border: 1px solid var(--line, #e6e6e6);
+  }
+  .cpat-code {
+    margin: 0;
+    padding: 12px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .cpat-rows { display: grid; margin: 0; }
+  .cpat-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .cpat-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .cpat-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cpat-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .cpat-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .cpat-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .cpat-technical summary::-webkit-details-marker { display: none; }
+  .cpat-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .cpat-technical[open] :global(svg) { transform: rotate(90deg); }
+  .cpat-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .cpat-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .cpat-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cpat-section * { transition: none; }
+  }
+</style>

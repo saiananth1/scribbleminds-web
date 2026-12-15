@@ -1,0 +1,390 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'generate-noise', label: 'Generate noise' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-two-values-work', label: 'How the two values work' },
+  { id: 'limits-and-output', label: 'Limits and output' },
+] as const;
+
+// Inputs and output strings verified by replicating the processor branch
+// in .scratch/css-noise-generator-probe/probe.mjs (the css-noise-generator
+// branch in src/tools/suite/design-extras.ts, with the field defaults
+// from src/tools/suite/registry.ts). The same helper assembly below —
+// clamp, fixed 300x300 SVG template, encodeURIComponent — is what the
+// probe ran; the 0.12/1.7 and 0.65/0.45 strings also match the live
+// recording in .scratch/results/css-noise-generator.json.
+function makeNoise(opacityInput: number, frequencyInput: number) {
+  const opacity = Math.max(0.02, Math.min(1, opacityInput));
+  const baseFrequency = Math.max(0.1, Math.min(5, frequencyInput));
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='${baseFrequency}' numOctaves='3' stitchTiles='stitch'/></filter><rect width='300' height='300' filter='url(%23n)' opacity='${opacity}'/></svg>`;
+  const uri = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  return {
+    opacity,
+    baseFrequency,
+    svg,
+    uri,
+    meta: `SVG noise tile (opacity ${opacity}, frequency ${baseFrequency}).`,
+    css: `.noise {\n  background-image: url("${uri}");\n}\n.noise::after {\n  content: "";\n  position: absolute;\n  inset: 0;\n  background-image: url("${uri}");\n  opacity: ${opacity};\n  pointer-events: none;\n}`,
+  };
+}
+
+const examples = [
+  {
+    title: 'Defaults — opacity 0.35, frequency 0.8',
+    inputs: 'Opacity 0.35 · Frequency 0.8',
+    note: 'The starting tile: baseFrequency=\'0.8\' and rect opacity=\'0.35\' inside the decoded SVG, with opacity: 0.35 again on the ::after rule.',
+    ...makeNoise(0.35, 0.8),
+  },
+  {
+    title: 'Opacity 0.12, frequency 1.7',
+    inputs: 'Opacity 0.12 · Frequency 1.7',
+    note: 'Only the two clamped numbers move: the encoded URI carries baseFrequency%3D\'1.7\' and opacity%3D\'0.12\', and the ::after line reads opacity: 0.12. Everything else — 300x300 tile, numOctaves=\'3\', stitchTiles=\'stitch\' — is unchanged.',
+    ...makeNoise(0.12, 1.7),
+  },
+  {
+    title: 'Zeros are clamped up, not refused',
+    inputs: 'Opacity 0 · Frequency 0',
+    note: 'Opacity 0 becomes 0.02 and Frequency 0 becomes 0.1 before any string is built, so the result line reads “SVG noise tile (opacity 0.02, frequency 0.1).” No error is shown.',
+    ...makeNoise(0, 0),
+  },
+  {
+    title: 'Large values are clamped down',
+    inputs: 'Opacity 2 · Frequency 9',
+    note: 'Opacity 2 becomes 1 and Frequency 9 becomes 5, written without decimals as opacity=\'1\' and baseFrequency=\'5\'. Numbers are never rounded to a fixed decimal count.',
+    ...makeNoise(2, 9),
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="cnoise-section" aria-labelledby="generate-noise">
+    <h2 id="generate-noise" tabindex="-1">Set Opacity and Frequency, then read the CSS</h2>
+    <ol class="cnoise-steps">
+      <li>
+        <span>
+          <strong>Set Opacity and Frequency.</strong> Opacity starts at 0.35 and Frequency at
+          0.8. These two number fields are the whole input set: there is no tile-size control,
+          no octaves control, no seed and no monochrome toggle.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select CSS Noise Generator.</strong> The result line reads, for example,
+          “SVG noise tile (opacity 0.35, frequency 0.8).” A preview strip shows the tile, and
+          the CSS text block starts <code>.noise &#123;</code> with a
+          <code>background-image</code> pointing at a <code>data:image/svg+xml,…</code> URI.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Read the same URI twice.</strong> The text holds a <code>.noise</code> rule
+          and a <code>.noise::after</code> rule, and both carry the identical data URI. Changing
+          either field rebuilds that URI and the <code>opacity</code> line on
+          <code>::after</code>; nothing else in the block changes shape.
+        </span>
+      </li>
+    </ol>
+    <p>
+      The noise itself is not an image file in the output: it is a 300×300 SVG whose
+      <code>feTurbulence</code> filter the browser rasterises wherever the background is used.
+      The emitted text contains no <code>seed</code> attribute and no random draw, so the same
+      two values always rebuild the identical text — probe-checked by running the assembly
+      twice and comparing the full strings.
+    </p>
+  </section>
+
+  <section class="cnoise-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>
+      Each example gives the field values, the exact result line and the exact CSS text the
+      processor assembles. The long line is the encoded SVG; decoding it once returns the
+      small SVG described under “How the two values work”.
+    </p>
+    <ul class="cnoise-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p class="cnoise-inputs">{example.inputs}</p>
+          <p>
+            <span class="cnoise-swatch" style={`background-image:url("${example.uri}");height:90px`} aria-hidden="true"></span>
+            <strong>{example.meta}</strong>
+          </p>
+          <pre class="cnoise-code">{example.css}</pre>
+          <p class="cnoise-meta">{example.note}</p>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="cnoise-section" aria-labelledby="how-two-values-work">
+    <h2 id="how-two-values-work" tabindex="-1">How the two values make the tile</h2>
+    <dl class="cnoise-rows">
+      <div>
+        <dt>Frequency — one write, as baseFrequency</dt>
+        <dd>
+          Frequency is written only inside the decoded SVG, as the
+          <code>feTurbulence</code> attribute <code>baseFrequency='…'</code>. It does not appear
+          as a CSS declaration. In the defaults example that decoded fragment is
+          <code>baseFrequency='0.8'</code>; at Frequency 1.7 it is <code>baseFrequency='1.7'</code>,
+          which the encoded URI carries as <code>baseFrequency%3D'1.7'</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>Opacity — written three times</dt>
+        <dd>
+          The clamped Opacity value is written as the rect attribute
+          <code>opacity='…'</code> inside the SVG — so it appears in both encoded URIs — and
+          once more as the CSS line <code>opacity: …;</code> on <code>.noise::after</code>.
+          There is no separate control for the two places: one field sets all three writings,
+          and the meta line reports that same clamped number.
+        </dd>
+      </div>
+      <div>
+        <dt>Fixed parts — 300×300, three octaves, stitched</dt>
+        <dd>
+          Decoded once, every example is the same skeleton with only the two numbers swapped:
+          <code>&lt;svg … width='300' height='300'&gt;</code>, a filter with id <code>n</code>,
+          <code>&lt;feTurbulence type='fractalNoise' … numOctaves='3' stitchTiles='stitch'/&gt;</code>,
+          then a 300×300 rect filtered by <code>url(%23n)</code>. The <code>stitchTiles='stitch'</code>
+          setting is what lets repeated tiles join at their edges. There is no
+          <code>feColorMatrix</code> element and no size field: the tile is always 300×300 and
+          always three octaves.
+        </dd>
+      </div>
+      <div>
+        <dt>Encoding — why the URI shows %2523n</dt>
+        <dd>
+          The whole SVG string is passed through <code>encodeURIComponent</code> and prefixed
+          with <code>data:image/svg+xml,</code>. That turns <code>&lt;</code> into
+          <code>%3C</code>, spaces into <code>%20</code> and <code>=</code> into
+          <code>%3D</code>, while single quotes stay as they are. The SVG already contains
+          <code>url(%23n)</code> for its filter reference, so encoding its percent sign gives
+          <code>url(%2523n)</code> in the emitted URI. Decoding the emitted URI once returns
+          <code>url(%23n)</code> again — copy the encoded form exactly as shown.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="cnoise-section" aria-labelledby="limits-and-output">
+    <h2 id="limits-and-output" tabindex="-1">Limits and output: two rules, clamped numbers</h2>
+    <dl class="cnoise-rows">
+      <div>
+        <dt>Output</dt>
+        <dd>
+          Two rules: <code>.noise</code> with one <code>background-image</code> declaration, then
+          <code>.noise::after</code> with <code>content: "";</code>, <code>position: absolute;</code>,
+          <code>inset: 0;</code>, the same <code>background-image</code>, <code>opacity</code> and
+          <code>pointer-events: none;</code>. There is no file output and no second tile variant.
+        </dd>
+      </div>
+      <div>
+        <dt>Both ranges are clamped, never refused</dt>
+        <dd>
+          Opacity is clamped to 0.02–1 and Frequency to 0.1–5 before assembly, so Opacity 0 with
+          Frequency 0 reads “SVG noise tile (opacity 0.02, frequency 0.1).” and Opacity 2 with
+          Frequency 9 reads “SVG noise tile (opacity 1, frequency 5).” This branch throws no
+          error for out-of-range numbers; the clamped values are what reach the SVG and the meta.
+        </dd>
+      </div>
+      <div>
+        <dt>What the base rule does not set</dt>
+        <dd>
+          The <code>.noise</code> rule sets no <code>position</code>, no <code>background-size</code>
+          and no blend mode, so the absolutely positioned <code>::after</code> anchors to the
+          nearest positioned ancestor and the 300×300 tile is used at its intrinsic size unless
+          your own stylesheet adds more. The tool preview is separate again: a 90px-high strip
+          using the same URI, none of which is part of the copied text.
+        </dd>
+      </div>
+    </dl>
+    <details class="cnoise-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="cnoise-rows">
+          <div>
+            <dt>Generator, step by step</dt>
+            <dd>
+              Opacity is <code>Math.max(0.02, Math.min(1, …))</code> and Frequency is
+              <code>Math.max(0.1, Math.min(5, …))</code>. The SVG template is fixed except for
+              those two insertions: <code>baseFrequency='&lt;frequency&gt;'</code> on
+              <code>feTurbulence</code> and <code>opacity='&lt;opacity&gt;'</code> on the rect.
+              The URI is <code>data:image/svg+xml,</code> plus
+              <code>encodeURIComponent(svg)</code>, inserted twice into the text template.
+            </dd>
+          </div>
+          <div>
+            <dt>Defaults when a value is not a number</dt>
+            <dd>
+              At processor level, a non-finite Opacity falls back to 0.35 and a non-finite
+              Frequency to 0.8. An empty field is different: it converts to 0, so the floors
+              apply instead — opacity 0.02, frequency 0.1. Values inside the ranges are kept
+              exactly as numbers: 0.123456 stays 0.123456, and trailing zeros are not preserved
+              (0.350 reads back as 0.35).
+            </dd>
+          </div>
+          <div>
+            <dt>Exact output assembly</dt>
+            <dd>
+              The text is <code>.noise &#123;</code>, newline, two spaces,
+              <code>background-image: url("&lt;uri&gt;");</code>, newline, <code>&#125;</code>,
+              newline, <code>.noise::after &#123;</code>, then the six
+              <code>::after</code> declarations listed above, each on its own two-space-indented
+              line, ending with <code>pointer-events: none;</code>, newline and a closing
+              <code>&#125;</code> with no trailing newline. The same
+              <code>&lt;uri&gt;</code> string is used in both rules.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .cnoise-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .cnoise-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .cnoise-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .cnoise-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .cnoise-section p { margin: 0; max-inline-size: 74ch; }
+  .cnoise-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .cnoise-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: cnoise-step;
+  }
+  .cnoise-steps li {
+    counter-increment: cnoise-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .cnoise-steps li::before {
+    content: counter(cnoise-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .cnoise-steps span { min-inline-size: 0; }
+
+  .cnoise-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .cnoise-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .cnoise-examples h3 { margin: 0; }
+  .cnoise-examples p { overflow-wrap: anywhere; }
+  .cnoise-inputs { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+  .cnoise-meta { color: var(--muted, #5a6b7a); }
+  .cnoise-swatch {
+    display: block;
+    inline-size: 100%;
+    max-inline-size: 18rem;
+    margin-block-end: 10px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background-repeat: repeat;
+  }
+  .cnoise-code {
+    margin: 0;
+    padding: 12px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .cnoise-rows { display: grid; margin: 0; }
+  .cnoise-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .cnoise-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .cnoise-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cnoise-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .cnoise-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .cnoise-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .cnoise-technical summary::-webkit-details-marker { display: none; }
+  .cnoise-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .cnoise-technical[open] :global(svg) { transform: rotate(90deg); }
+  .cnoise-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .cnoise-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .cnoise-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cnoise-section * { transition: none; }
+  }
+</style>

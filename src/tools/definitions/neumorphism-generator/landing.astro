@@ -1,0 +1,338 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'generate-neumorphism', label: 'Generate neumorphism CSS' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-output-is-assembled', label: 'How the output is assembled' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// CSS strings verified against the slug === 'neumorphism-generator' branch
+// of src/tools/suite/design-suite.ts in
+// .scratch/neumorphism-generator-probe/probe.mjs (plain-JS replication of
+// the branch assembly), with field labels, starting values and ranges
+// from src/tools/suite/registry.ts.
+const examples = [
+  {
+    title: 'Defaults — Surface hex #e0e5ec, Elevation distance (px) 10',
+    inputs: 'Surface hex #e0e5ec · Elevation distance (px) 10',
+    css: [
+      'background: #e0e5ec;',
+      'border-radius: 16px;',
+      'box-shadow: 10px 10px 20px rgba(0, 0, 0, 0.14), -10px -10px 20px rgba(255, 255, 255, 0.8);',
+    ].join('\n'),
+  },
+  {
+    title: 'Deeper elevation — Surface hex #cfd8ff, Elevation distance (px) 18',
+    inputs: 'Surface hex #cfd8ff · Elevation distance (px) 18',
+    css: [
+      'background: #cfd8ff;',
+      'border-radius: 16px;',
+      'box-shadow: 18px 18px 36px rgba(0, 0, 0, 0.14), -18px -18px 36px rgba(255, 255, 255, 0.8);',
+    ].join('\n'),
+  },
+  {
+    title: 'Black surface — the two shadows do not change',
+    inputs: 'Surface hex #000000 · Elevation distance (px) 10',
+    css: [
+      'background: #000000;',
+      'border-radius: 16px;',
+      'box-shadow: 10px 10px 20px rgba(0, 0, 0, 0.14), -10px -10px 20px rgba(255, 255, 255, 0.8);',
+    ].join('\n'),
+  },
+  {
+    title: 'Largest field value — Elevation distance (px) 40, blur 80px',
+    inputs: 'Surface hex #e0e5ec · Elevation distance (px) 40',
+    css: [
+      'background: #e0e5ec;',
+      'border-radius: 16px;',
+      'box-shadow: 40px 40px 80px rgba(0, 0, 0, 0.14), -40px -40px 80px rgba(255, 255, 255, 0.8);',
+    ].join('\n'),
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="nmg-section" aria-labelledby="generate-neumorphism">
+    <h2 id="generate-neumorphism" tabindex="-1">Set the surface hex and elevation, then select Generate Neumorphism</h2>
+    <ol class="nmg-steps">
+      <li>
+        <span>
+          <strong>Pick the Surface hex.</strong> The color picker starts at #e0e5ec. Whatever you
+          pick is written into the <code>background</code> line exactly as picked — it is not
+          lightened or darkened anywhere else in the output.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Elevation distance (px).</strong> It starts at 10, with a field range of 4
+          to 40 in steps of 1. This one number sets both shadow offsets and both blurs: at 10 the
+          offsets are 10px and the blur is 20px.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Generate Neumorphism.</strong> The result line reads
+          <code>Soft neumorphism (10px elevation)</code> at the starting values, and the code
+          block shows three lines ending in the paired <code>box-shadow</code>. A preview box in
+          the surface colour, carrying both shadows, appears above the code.
+          <strong>Copy output</strong> copies the three lines.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="nmg-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>Set the two fields as shown:</p>
+    <ul class="nmg-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p class="nmg-css"><code>{example.css}</code></p>
+          <p class="nmg-meta">{example.inputs}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      The third example is the edge case to notice: a #000000 surface keeps the same
+      <code>rgba(0, 0, 0, 0.14)</code> and <code>rgba(255, 255, 255, 0.8)</code> shadows as every
+      other colour. A #ffffff surface does the same, so its light shadow stays white at 0.8 alpha
+      on a white background.
+    </p>
+  </section>
+
+  <section class="nmg-section" aria-labelledby="how-output-is-assembled">
+    <h2 id="how-output-is-assembled" tabindex="-1">Three lines: the picked colour, a fixed radius, then two fixed shadows</h2>
+    <p>Every result is these three lines in this order, joined by line breaks:</p>
+    <p class="nmg-css"><code>{[
+      'background: <#surface hex>;',
+      'border-radius: 16px;',
+      'box-shadow: <d>px <d>px <2d>px rgba(0, 0, 0, 0.14), -<d>px -<d>px <2d>px rgba(255, 255, 255, 0.8);',
+    ].join('\n')}</code></p>
+    <ul class="nmg-units">
+      <li><strong>Surface hex</strong> — the picker value, copied into <code>background</code> unchanged. It never feeds the shadow colours.</li>
+      <li><strong>border-radius: 16px</strong> — a fixed line. There is no radius field, so 16px appears at every elevation.</li>
+      <li><strong>Dark shadow first</strong> — <code>&lt;d&gt;px &lt;d&gt;px &lt;2d&gt;px rgba(0, 0, 0, 0.14)</code>: offset down and right, always black at 0.14 alpha, whatever the surface.</li>
+      <li><strong>Light shadow second</strong> — <code>-&lt;d&gt;px -&lt;d&gt;px &lt;2d&gt;px rgba(255, 255, 255, 0.8)</code>: the mirror offset up and left, always white at 0.8 alpha. The light side is fixed; there is no direction control.</li>
+      <li><strong>Elevation distance (px)</strong> — rounded to a whole pixel and held at 4 or above, then used three times: both offsets take it, and the blur is exactly double it. Distance 18 therefore gives 18px offsets and a 36px blur on both shadows.</li>
+    </ul>
+    <p>
+      Neither shadow carries a spread length or the <code>inset</code> keyword — three lengths and a
+      colour each. Because the shadows are fixed colours, the raised look also depends on the
+      element sitting on a surface of the same colour as its <code>background</code> line.
+    </p>
+  </section>
+
+  <section class="nmg-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and fixed shadow colours</h2>
+    <dl class="nmg-rows">
+      <div>
+        <dt>No colour derivation</dt>
+        <dd>
+          The dark shadow is rgba(0, 0, 0, 0.14) and the light shadow is
+          rgba(255, 255, 255, 0.8) for every surface hex — #000000 and #ffffff included. There is
+          no intensity field and no mixing toward the picked colour, so a surface far from
+          mid-light keeps these same two shadows.
+        </dd>
+      </div>
+      <div>
+        <dt>Two fields only</dt>
+        <dd>
+          Surface hex and Elevation distance (px) are the only controls. There is no blur field
+          (the blur is always double the distance), no radius field (16px is fixed), no shape or
+          light-direction choice, and no <code>inset</code> pressed state — a pressed variant has
+          to be written by hand in your stylesheet.
+        </dd>
+      </div>
+      <div>
+        <dt>Outputs</dt>
+        <dd>
+          The result line, a preview box, the three-line code block and Copy output. The result
+          line is the elevation summary, not CSS. There is no download and no table.
+        </dd>
+      </div>
+    </dl>
+    <details class="nmg-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="nmg-rows">
+          <div>
+            <dt>Rounding and the 4px floor</dt>
+            <dd>
+              Elevation distance is rounded to a whole pixel, then held at 4 or above. Distance
+              10.6 gives 11px offsets and a 22px blur; 2.6 rounds to 3 and is raised to the floor,
+              giving 4px 4px 8px and -4px -4px 8px. Clearing the field sends it through as 0,
+              which the floor also turns into the same 4px output. A missing distance at
+              processor level falls back to 10.
+            </dd>
+          </div>
+          <div>
+            <dt>Field range versus processor range</dt>
+            <dd>
+              The field allows 4 to 40, but the processor applies no upper limit: a supplied 55
+              produces 55px 55px 110px and -55px -55px 110px with the result line
+              “Soft neumorphism (55px elevation)”. The 4px floor is the only clamp.
+            </dd>
+          </div>
+          <div>
+            <dt>Missing surface colour</dt>
+            <dd>
+              An empty Surface hex at processor level falls back to #e0e5ec. A supplied value is
+              written verbatim, case included, so #E0E5EC stays #E0E5EC in the background line
+              while both shadows stay fixed.
+            </dd>
+          </div>
+          <div>
+            <dt>Preview box</dt>
+            <dd>
+              The preview is a box at 75% width and 72px height, with 16px auto margins and a
+              16px radius, in the picked surface colour and carrying both shadows. Its shadow
+              value writes the rgba() channels without spaces — rgba(0,0,0,0.14) — where the code
+              block writes rgba(0, 0, 0, 0.14).
+            </dd>
+          </div>
+          <div>
+            <dt>Errors</dt>
+            <dd>
+              This branch defines no refusal: any picker colour with a numeric distance produces
+              the three lines. If copying is blocked, the message is “Clipboard access is blocked.
+              Select the output text and copy manually.”
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .nmg-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .nmg-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .nmg-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .nmg-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .nmg-section p { margin: 0; max-inline-size: 74ch; }
+  .nmg-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .nmg-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: nmg-step;
+  }
+  .nmg-steps li {
+    counter-increment: nmg-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .nmg-steps li::before {
+    content: counter(nmg-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .nmg-steps span { min-inline-size: 0; }
+
+  .nmg-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .nmg-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .nmg-examples h3 { margin: 0; }
+  .nmg-examples p { overflow-wrap: anywhere; }
+  .nmg-css { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .nmg-css code { white-space: pre-wrap; }
+  .nmg-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .nmg-units { display: grid; gap: 6px; margin: 0; padding-inline-start: 1.25rem; }
+  .nmg-units li { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+  .nmg-rows { display: grid; margin: 0; }
+  .nmg-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .nmg-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .nmg-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .nmg-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .nmg-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .nmg-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .nmg-technical summary::-webkit-details-marker { display: none; }
+  .nmg-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .nmg-technical[open] :global(svg) { transform: rotate(90deg); }
+  .nmg-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .nmg-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .nmg-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .nmg-section * { transition: none; }
+  }
+</style>
