@@ -1,0 +1,337 @@
+{
+  "note": "Expectations replicate the keydown/clear logic in src/components/interactive/KeyboardTester.astro (lines 46-73) in .scratch/keyboard-tester-probe/probe.mjs, with standard Chromium KeyboardEvent values for the keys used (a: key a, code KeyA, keyCode 65, no modifiers; A with Shift: key A, code KeyA, keyCode 65, shiftKey true). Live event values are asserted in the browser spec (tests/keyboard-tester-landing.spec.ts). History entries are prepended newest-first, never deduped, and trimmed to the newest 25 while the event count keeps rising. Clear History empties the list and resets every readout.",
+  "source": {
+    "component": "src/components/interactive/KeyboardTester.astro",
+    "workspaceComponent": "src/tools/definitions/keyboard-tester/workspace.astro",
+    "padLabel": "Keyboard test area",
+    "padTabIndex": 0,
+    "readoutInitial": "Press a key…",
+    "countInitial": "0 key events",
+    "statusInitial": "Click or tab to the test area, then press a key. Tab moves out of the test area.",
+    "labels": {
+      "key": "Key",
+      "code": "Code",
+      "keycode": "Key code",
+      "modifiers": "Modifiers"
+    },
+    "clearLabel": "Clear History",
+    "preventDefaultCondition": "e.key !== 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey",
+    "modifierOrder": [
+      "Ctrl",
+      "Alt",
+      "Shift",
+      "Meta"
+    ],
+    "historyCap": 25,
+    "historyOrder": "prepend (newest first)",
+    "historyDeduped": false,
+    "events": "keydown only; no keyup listener"
+  },
+  "cases": [
+    {
+      "name": "press a",
+      "live": true,
+      "press": "a",
+      "event": {
+        "key": "a",
+        "code": "KeyA",
+        "keyCode": 65,
+        "ctrlKey": false,
+        "altKey": false,
+        "shiftKey": false,
+        "metaKey": false
+      },
+      "expected": {
+        "readout": "a",
+        "key": "a",
+        "code": "KeyA",
+        "keycode": "65",
+        "modifiers": "none",
+        "count": 1,
+        "countText": "1 key event",
+        "status": "Last: a (KeyA)",
+        "history": [
+          "a  ·  KeyA  ·  modifiers: none"
+        ],
+        "historyCount": 1,
+        "preventDefault": true
+      }
+    },
+    {
+      "name": "press A with Shift",
+      "live": true,
+      "press": "A",
+      "event": {
+        "key": "A",
+        "code": "KeyA",
+        "keyCode": 65,
+        "ctrlKey": false,
+        "altKey": false,
+        "shiftKey": true,
+        "metaKey": false
+      },
+      "expected": {
+        "readout": "A",
+        "key": "A",
+        "code": "KeyA",
+        "keycode": "65",
+        "modifiers": "Shift",
+        "count": 1,
+        "countText": "1 key event",
+        "status": "Last: A (KeyA)",
+        "history": [
+          "A  ·  KeyA  ·  modifiers: Shift"
+        ],
+        "historyCount": 1,
+        "preventDefault": true
+      }
+    },
+    {
+      "name": "sequence a, A, a again keeps duplicates newest-first",
+      "live": true,
+      "press": [
+        "a",
+        "A",
+        "a"
+      ],
+      "events": [
+        {
+          "key": "a",
+          "code": "KeyA",
+          "keyCode": 65,
+          "ctrlKey": false,
+          "altKey": false,
+          "shiftKey": false,
+          "metaKey": false
+        },
+        {
+          "key": "A",
+          "code": "KeyA",
+          "keyCode": 65,
+          "ctrlKey": false,
+          "altKey": false,
+          "shiftKey": true,
+          "metaKey": false
+        },
+        {
+          "key": "a",
+          "code": "KeyA",
+          "keyCode": 65,
+          "ctrlKey": false,
+          "altKey": false,
+          "shiftKey": false,
+          "metaKey": false
+        }
+      ],
+      "expected": {
+        "readout": "a",
+        "key": "a",
+        "code": "KeyA",
+        "keycode": "65",
+        "modifiers": "none",
+        "count": 3,
+        "countText": "3 key events",
+        "status": "Last: a (KeyA)",
+        "history": [
+          "a  ·  KeyA  ·  modifiers: none",
+          "A  ·  KeyA  ·  modifiers: Shift",
+          "a  ·  KeyA  ·  modifiers: none"
+        ],
+        "historyCount": 3,
+        "preventDefault": true
+      }
+    },
+    {
+      "name": "press Control+A",
+      "live": false,
+      "press": "Control+a",
+      "event": {
+        "key": "a",
+        "code": "KeyA",
+        "keyCode": 65,
+        "ctrlKey": true,
+        "altKey": false,
+        "shiftKey": false,
+        "metaKey": false
+      },
+      "expected": {
+        "readout": "a",
+        "key": "a",
+        "code": "KeyA",
+        "keycode": "65",
+        "modifiers": "Ctrl",
+        "count": 1,
+        "countText": "1 key event",
+        "status": "Last: a (KeyA)",
+        "history": [
+          "a  ·  KeyA  ·  modifiers: Ctrl"
+        ],
+        "historyCount": 1,
+        "preventDefault": false
+      }
+    },
+    {
+      "name": "press Shift alone",
+      "live": false,
+      "press": "Shift",
+      "event": {
+        "key": "Shift",
+        "code": "ShiftLeft",
+        "keyCode": 16,
+        "ctrlKey": false,
+        "altKey": false,
+        "shiftKey": true,
+        "metaKey": false
+      },
+      "expected": {
+        "readout": "Shift",
+        "key": "Shift",
+        "code": "ShiftLeft",
+        "keycode": "16",
+        "modifiers": "Shift",
+        "count": 1,
+        "countText": "1 key event",
+        "status": "Last: Shift (ShiftLeft)",
+        "history": [
+          "Shift  ·  ShiftLeft  ·  modifiers: Shift"
+        ],
+        "historyCount": 1,
+        "preventDefault": true
+      }
+    },
+    {
+      "name": "press Space",
+      "live": false,
+      "press": " ",
+      "event": {
+        "key": " ",
+        "code": "Space",
+        "keyCode": 32,
+        "ctrlKey": false,
+        "altKey": false,
+        "shiftKey": false,
+        "metaKey": false
+      },
+      "expected": {
+        "readout": "Space",
+        "key": " ",
+        "code": "Space",
+        "keycode": "32",
+        "modifiers": "none",
+        "count": 1,
+        "countText": "1 key event",
+        "status": "Last:   (Space)",
+        "history": [
+          "   ·  Space  ·  modifiers: none"
+        ],
+        "historyCount": 1,
+        "preventDefault": true
+      }
+    },
+    {
+      "name": "press Tab leaves the test area",
+      "live": false,
+      "press": "Tab",
+      "event": {
+        "key": "Tab",
+        "code": "Tab",
+        "keyCode": 9,
+        "ctrlKey": false,
+        "altKey": false,
+        "shiftKey": false,
+        "metaKey": false
+      },
+      "expected": {
+        "readout": "Tab",
+        "key": "Tab",
+        "code": "Tab",
+        "keycode": "9",
+        "modifiers": "none",
+        "count": 1,
+        "countText": "1 key event",
+        "status": "Last: Tab (Tab)",
+        "history": [
+          "Tab  ·  Tab  ·  modifiers: none"
+        ],
+        "historyCount": 1,
+        "preventDefault": false
+      }
+    },
+    {
+      "name": "clear after presses empties history and resets readouts",
+      "live": true,
+      "press": [
+        "a",
+        "A"
+      ],
+      "action": "clear",
+      "expected": {
+        "readout": "Press a key…",
+        "key": "—",
+        "code": "—",
+        "keycode": "—",
+        "modifiers": "—",
+        "count": 0,
+        "countText": "0 key events",
+        "status": "History cleared. Focus the test area to try another key.",
+        "history": [],
+        "historyCount": 0,
+        "preventDefault": false
+      }
+    },
+    {
+      "name": "history capped at 25 newest while count keeps rising",
+      "live": false,
+      "press": "a x30",
+      "repeats": 30,
+      "event": {
+        "key": "a",
+        "code": "KeyA",
+        "keyCode": 65,
+        "ctrlKey": false,
+        "altKey": false,
+        "shiftKey": false,
+        "metaKey": false
+      },
+      "expected": {
+        "readout": "a",
+        "key": "a",
+        "code": "KeyA",
+        "keycode": "65",
+        "modifiers": "none",
+        "count": 30,
+        "countText": "30 key events",
+        "status": "Last: a (KeyA)",
+        "history": [
+          "a  ·  KeyA  ·  modifiers: none",
+          "a  ·  KeyA  ·  modifiers: none",
+          "a  ·  KeyA  ·  modifiers: none",
+          "a  ·  KeyA  ·  modifiers: none",
+          "a  ·  KeyA  ·  modifiers: none",
+          "a  ·  KeyA  ·  modifiers: none",
+          "a  ·  KeyA  ·  modifiers: none",
+          "a  ·  KeyA  ·  modifiers: none",
+          "a  ·  KeyA  ·  modifiers: none",
+          "a  ·  KeyA  ·  modifiers: none",
+          "a  ·  KeyA  ·  modifiers: none",
+          "a  ·  KeyA  ·  modifiers: none",
+          "a  ·  KeyA  ·  modifiers: none",
+          "a  ·  KeyA  ·  modifiers: none",
+          "a  ·  KeyA  ·  modifiers: none",
+          "a  ·  KeyA  ·  modifiers: none",
+          "a  ·  KeyA  ·  modifiers: none",
+          "a  ·  KeyA  ·  modifiers: none",
+          "a  ·  KeyA  ·  modifiers: none",
+          "a  ·  KeyA  ·  modifiers: none",
+          "a  ·  KeyA  ·  modifiers: none",
+          "a  ·  KeyA  ·  modifiers: none",
+          "a  ·  KeyA  ·  modifiers: none",
+          "a  ·  KeyA  ·  modifiers: none",
+          "a  ·  KeyA  ·  modifiers: none"
+        ],
+        "historyCount": 25,
+        "preventDefault": true
+      }
+    }
+  ]
+}

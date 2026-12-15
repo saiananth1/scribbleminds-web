@@ -1,0 +1,128 @@
+{
+  "worked": {
+    "name": "worked-example",
+    "input": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyLTEwNDIiLCJuYW1lIjoiQW5hw69zIPCfmoAiLCJyb2xlIjoiZWRpdG9yIiwiaWF0IjoxNzE1NjkyODAwLCJleHAiOjE3MTU3NzkyMDB9.ZHVtbXktc2lnbmF0dXJlLWJ5dGVz",
+    "expectedMeta": "alg: HS256 · exp: 2024-05-15T13:20:00.000Z (EXPIRED)",
+    "expectedText": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"payload\": {\n    \"sub\": \"user-1042\",\n    \"name\": \"Anaïs 🚀\",\n    \"role\": \"editor\",\n    \"iat\": 1715692800,\n    \"exp\": 1715779200\n  },\n  \"signaturePresent\": true\n}",
+    "headerSegment": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9",
+    "payloadSegment": "eyJzdWIiOiJ1c2VyLTEwNDIiLCJuYW1lIjoiQW5hw69zIPCfmoAiLCJyb2xlIjoiZWRpdG9yIiwiaWF0IjoxNzE1NjkyODAwLCJleHAiOjE3MTU3NzkyMDB9",
+    "signatureSegment": "ZHVtbXktc2lnbmF0dXJlLWJ5dGVz"
+  },
+  "earlyError": "Enter a JWT token with header.payload.signature segments.",
+  "decodeError": "Could not decode JWT header/payload JSON.",
+  "cases": [
+    {
+      "name": "worked-example",
+      "input": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyLTEwNDIiLCJuYW1lIjoiQW5hw69zIPCfmoAiLCJyb2xlIjoiZWRpdG9yIiwiaWF0IjoxNzE1NjkyODAwLCJleHAiOjE3MTU3NzkyMDB9.ZHVtbXktc2lnbmF0dXJlLWJ5dGVz",
+      "expectedMeta": "alg: HS256 · exp: 2024-05-15T13:20:00.000Z (EXPIRED)",
+      "expectedText": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"payload\": {\n    \"sub\": \"user-1042\",\n    \"name\": \"Anaïs 🚀\",\n    \"role\": \"editor\",\n    \"iat\": 1715692800,\n    \"exp\": 1715779200\n  },\n  \"signaturePresent\": true\n}"
+    },
+    {
+      "name": "future-exp-not-expired",
+      "input": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyLTEwNDIiLCJuYW1lIjoiSmFuZSBEb2UiLCJpYXQiOjE3MTU3NzkyMDAsImV4cCI6NDEwMjQ0NDgwMH0.ZHVtbXktc2lnbmF0dXJlLWJ5dGVz",
+      "expectedMeta": "alg: HS256 · exp: 2100-01-01T00:00:00.000Z",
+      "expectedText": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"payload\": {\n    \"sub\": \"user-1042\",\n    \"name\": \"Jane Doe\",\n    \"iat\": 1715779200,\n    \"exp\": 4102444800\n  },\n  \"signaturePresent\": true\n}"
+    },
+    {
+      "name": "missing-exp-claim",
+      "input": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyLTEwNDIiLCJuYW1lIjoiSmFuZSBEb2UiLCJpYXQiOjE3MTU3NzkyMDB9.ZHVtbXktc2lnbmF0dXJlLWJ5dGVz",
+      "expectedMeta": "alg: HS256 · exp: None",
+      "expectedText": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"payload\": {\n    \"sub\": \"user-1042\",\n    \"name\": \"Jane Doe\",\n    \"iat\": 1715779200\n  },\n  \"signaturePresent\": true\n}"
+    },
+    {
+      "name": "exp-as-string-is-not-a-date",
+      "input": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyLTEwNDIiLCJleHAiOiI0MTAyNDQ0ODAwIn0.ZHVtbXktc2lnbmF0dXJlLWJ5dGVz",
+      "expectedMeta": "alg: HS256 · exp: None",
+      "expectedText": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"payload\": {\n    \"sub\": \"user-1042\",\n    \"exp\": \"4102444800\"\n  },\n  \"signaturePresent\": true\n}"
+    },
+    {
+      "name": "missing-signature-part-two-segments",
+      "input": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyLTEwNDIiLCJuYW1lIjoiQW5hw69zIPCfmoAiLCJyb2xlIjoiZWRpdG9yIiwiaWF0IjoxNzE1NjkyODAwLCJleHAiOjE3MTU3NzkyMDB9",
+      "expectedMeta": "alg: HS256 · exp: 2024-05-15T13:20:00.000Z (EXPIRED)",
+      "expectedText": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"payload\": {\n    \"sub\": \"user-1042\",\n    \"name\": \"Anaïs 🚀\",\n    \"role\": \"editor\",\n    \"iat\": 1715692800,\n    \"exp\": 1715779200\n  },\n  \"signaturePresent\": false\n}"
+    },
+    {
+      "name": "empty-signature-part",
+      "input": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyLTEwNDIiLCJuYW1lIjoiQW5hw69zIPCfmoAiLCJyb2xlIjoiZWRpdG9yIiwiaWF0IjoxNzE1NjkyODAwLCJleHAiOjE3MTU3NzkyMDB9.",
+      "expectedMeta": "alg: HS256 · exp: 2024-05-15T13:20:00.000Z (EXPIRED)",
+      "expectedText": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"payload\": {\n    \"sub\": \"user-1042\",\n    \"name\": \"Anaïs 🚀\",\n    \"role\": \"editor\",\n    \"iat\": 1715692800,\n    \"exp\": 1715779200\n  },\n  \"signaturePresent\": false\n}"
+    },
+    {
+      "name": "four-parts-extra-segment-ignored",
+      "input": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyLTEwNDIiLCJuYW1lIjoiQW5hw69zIPCfmoAiLCJyb2xlIjoiZWRpdG9yIiwiaWF0IjoxNzE1NjkyODAwLCJleHAiOjE3MTU3NzkyMDB9.ZHVtbXktc2lnbmF0dXJlLWJ5dGVz.extra",
+      "expectedMeta": "alg: HS256 · exp: 2024-05-15T13:20:00.000Z (EXPIRED)",
+      "expectedText": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"payload\": {\n    \"sub\": \"user-1042\",\n    \"name\": \"Anaïs 🚀\",\n    \"role\": \"editor\",\n    \"iat\": 1715692800,\n    \"exp\": 1715779200\n  },\n  \"signaturePresent\": true\n}"
+    },
+    {
+      "name": "garbage-signature-never-decoded",
+      "input": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyLTEwNDIiLCJuYW1lIjoiQW5hw69zIPCfmoAiLCJyb2xlIjoiZWRpdG9yIiwiaWF0IjoxNzE1NjkyODAwLCJleHAiOjE3MTU3NzkyMDB9.!!!not-base64!!!",
+      "expectedMeta": "alg: HS256 · exp: 2024-05-15T13:20:00.000Z (EXPIRED)",
+      "expectedText": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"payload\": {\n    \"sub\": \"user-1042\",\n    \"name\": \"Anaïs 🚀\",\n    \"role\": \"editor\",\n    \"iat\": 1715692800,\n    \"exp\": 1715779200\n  },\n  \"signaturePresent\": true\n}"
+    },
+    {
+      "name": "whitespace-padded-token",
+      "input": " \n\teyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyLTEwNDIiLCJuYW1lIjoiQW5hw69zIPCfmoAiLCJyb2xlIjoiZWRpdG9yIiwiaWF0IjoxNzE1NjkyODAwLCJleHAiOjE3MTU3NzkyMDB9.ZHVtbXktc2lnbmF0dXJlLWJ5dGVz \n",
+      "expectedMeta": "alg: HS256 · exp: 2024-05-15T13:20:00.000Z (EXPIRED)",
+      "expectedText": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"payload\": {\n    \"sub\": \"user-1042\",\n    \"name\": \"Anaïs 🚀\",\n    \"role\": \"editor\",\n    \"iat\": 1715692800,\n    \"exp\": 1715779200\n  },\n  \"signaturePresent\": true\n}"
+    },
+    {
+      "name": "unicode-payload-utf8",
+      "input": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyLTciLCJuYW1lIjoiSm9zw6kg8J-agCBjYWbDqSDigJQgQW5hw69zIn0.ZHVtbXktc2lnbmF0dXJlLWJ5dGVz",
+      "expectedMeta": "alg: HS256 · exp: None",
+      "expectedText": "{\n  \"header\": {\n    \"alg\": \"HS256\",\n    \"typ\": \"JWT\"\n  },\n  \"payload\": {\n    \"sub\": \"user-7\",\n    \"name\": \"José 🚀 café — Anaïs\"\n  },\n  \"signaturePresent\": true\n}"
+    },
+    {
+      "name": "header-without-alg",
+      "input": "eyJ0eXAiOiJKV1QifQ.eyJzdWIiOiJ1c2VyLTEwNDIifQ.ZHVtbXktc2lnbmF0dXJlLWJ5dGVz",
+      "expectedMeta": "alg: unknown · exp: None",
+      "expectedText": "{\n  \"header\": {\n    \"typ\": \"JWT\"\n  },\n  \"payload\": {\n    \"sub\": \"user-1042\"\n  },\n  \"signaturePresent\": true\n}"
+    }
+  ],
+  "refusals": [
+    {
+      "name": "empty-input",
+      "input": "",
+      "error": "Enter a JWT token with header.payload.signature segments."
+    },
+    {
+      "name": "whitespace-only-input",
+      "input": "  \n\t ",
+      "error": "Enter a JWT token with header.payload.signature segments."
+    },
+    {
+      "name": "single-segment-no-dot",
+      "input": "abc123",
+      "error": "Enter a JWT token with header.payload.signature segments."
+    },
+    {
+      "name": "bad-base64-payload",
+      "input": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.!!!.ZHVtbXktc2lnbmF0dXJlLWJ5dGVz",
+      "error": "Could not decode JWT header/payload JSON."
+    },
+    {
+      "name": "bad-base64-header",
+      "input": "!!!.eyJzdWIiOiJ1c2VyLTEwNDIiLCJuYW1lIjoiQW5hw69zIPCfmoAiLCJyb2xlIjoiZWRpdG9yIiwiaWF0IjoxNzE1NjkyODAwLCJleHAiOjE3MTU3NzkyMDB9.ZHVtbXktc2lnbmF0dXJlLWJ5dGVz",
+      "error": "Could not decode JWT header/payload JSON."
+    },
+    {
+      "name": "payload-not-json",
+      "input": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.bm90IGpzb24gew.ZHVtbXktc2lnbmF0dXJlLWJ5dGVz",
+      "error": "Could not decode JWT header/payload JSON."
+    },
+    {
+      "name": "header-not-json",
+      "input": "bm90IGpzb24gew.eyJzdWIiOiJ1c2VyLTEwNDIiLCJuYW1lIjoiQW5hw69zIPCfmoAiLCJyb2xlIjoiZWRpdG9yIiwiaWF0IjoxNzE1NjkyODAwLCJleHAiOjE3MTU3NzkyMDB9.ZHVtbXktc2lnbmF0dXJlLWJ5dGVz",
+      "error": "Could not decode JWT header/payload JSON."
+    },
+    {
+      "name": "payload-json-null",
+      "input": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.bnVsbA.ZHVtbXktc2lnbmF0dXJlLWJ5dGVz",
+      "error": "Could not decode JWT header/payload JSON."
+    },
+    {
+      "name": "header-json-null",
+      "input": "bnVsbA.eyJzdWIiOiJ1c2VyLTEwNDIiLCJuYW1lIjoiQW5hw69zIPCfmoAiLCJyb2xlIjoiZWRpdG9yIiwiaWF0IjoxNzE1NjkyODAwLCJleHAiOjE3MTU3NzkyMDB9.ZHVtbXktc2lnbmF0dXJlLWJ5dGVz",
+      "error": "Could not decode JWT header/payload JSON."
+    }
+  ]
+}

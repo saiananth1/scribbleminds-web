@@ -1,0 +1,151 @@
+{
+  "source": "src/tools/suite/data-extras.ts json-viewer branch (lines 173-196, input coercion line 98), replicated in .scratch/json-viewer-probe/probe.mjs",
+  "nodeVersion": "v26.15.0",
+  "workedInput": "{\"server\":{\"host\":\"example.com\",\"port\":8443,\"tls\":{\"enabled\":true,\"cert\":null}},\"routes\":[\"/api\",\"/health\"]}",
+  "workedOutput": "$ — object{2}\n  $.server — object{3}\n    $.server.host = \"example.com\"\n    $.server.port = 8443\n    $.server.tls — object{2}\n      $.server.tls.enabled = true\n      $.server.tls.cert = null\n  $.routes — array[2]\n    $.routes[0] = \"/api\"\n    $.routes[1] = \"/health\"",
+  "workedMeta": "Tree view, 10 node(s).",
+  "validCases": [
+    {
+      "name": "worked example: nested object and array, first levels read top-down",
+      "live": true,
+      "input": "{\"server\":{\"host\":\"example.com\",\"port\":8443,\"tls\":{\"enabled\":true,\"cert\":null}},\"routes\":[\"/api\",\"/health\"]}",
+      "expected": "$ — object{2}\n  $.server — object{3}\n    $.server.host = \"example.com\"\n    $.server.port = 8443\n    $.server.tls — object{2}\n      $.server.tls.enabled = true\n      $.server.tls.cert = null\n  $.routes — array[2]\n    $.routes[0] = \"/api\"\n    $.routes[1] = \"/health\"",
+      "meta": "Tree view, 10 node(s)."
+    },
+    {
+      "name": "flat object: two-space indent per level, scalar values JSON.stringify-ed",
+      "live": true,
+      "input": "{\"name\":\"Ada\",\"age\":30,\"active\":true}",
+      "expected": "$ — object{3}\n  $.name = \"Ada\"\n  $.age = 30\n  $.active = true",
+      "meta": "Tree view, 4 node(s)."
+    },
+    {
+      "name": "scalars: string quotes and escapes kept, number spellings re-rendered",
+      "live": true,
+      "input": "{\"s\":\"hi \\\"there\\\"\\nnext\",\"exp\":1e2,\"dec\":1.50,\"yes\":true,\"no\":false,\"nothing\":null}",
+      "expected": "$ — object{6}\n  $.s = \"hi \\\"there\\\"\\nnext\"\n  $.exp = 100\n  $.dec = 1.5\n  $.yes = true\n  $.no = false\n  $.nothing = null",
+      "meta": "Tree view, 7 node(s)."
+    },
+    {
+      "name": "empty containers are single lines with zero counts and no children",
+      "live": true,
+      "input": "{\"empty_obj\":{},\"empty_arr\":[],\"nested\":{\"also_empty\":{}}}",
+      "expected": "$ — object{3}\n  $.empty_obj — object{0}\n  $.empty_arr — array[0]\n  $.nested — object{1}\n    $.nested.also_empty — object{0}",
+      "meta": "Tree view, 5 node(s)."
+    },
+    {
+      "name": "top-level empty object and array",
+      "live": true,
+      "input": "{}",
+      "expected": "$ — object{0}",
+      "meta": "Tree view, 1 node(s)."
+    },
+    {
+      "name": "top-level empty array",
+      "live": true,
+      "input": "[]",
+      "expected": "$ — array[0]",
+      "meta": "Tree view, 1 node(s)."
+    },
+    {
+      "name": "top-level scalars: string, number, boolean and null after $ =",
+      "live": true,
+      "input": "\"hi there\"",
+      "expected": "$ = \"hi there\"",
+      "meta": "Tree view, 1 node(s)."
+    },
+    {
+      "name": "top-level number scalar with surrounding whitespace",
+      "live": true,
+      "input": " 42\n",
+      "expected": "$ = 42",
+      "meta": "Tree view, 1 node(s)."
+    },
+    {
+      "name": "top-level array of scalars uses bracket indices",
+      "live": true,
+      "input": "[1,\"two\",true,null]",
+      "expected": "$ — array[4]\n  $[0] = 1\n  $[1] = \"two\"\n  $[2] = true\n  $[3] = null",
+      "meta": "Tree view, 5 node(s)."
+    },
+    {
+      "name": "deep nesting: no depth limit in the walk, two more spaces per level",
+      "live": true,
+      "input": "{\"a\":{\"b\":{\"c\":{\"d\":{\"e\":{\"f\":7}}}}}}",
+      "expected": "$ — object{1}\n  $.a — object{1}\n    $.a.b — object{1}\n      $.a.b.c — object{1}\n        $.a.b.c.d — object{1}\n          $.a.b.c.d.e — object{1}\n            $.a.b.c.d.e.f = 7",
+      "meta": "Tree view, 7 node(s)."
+    },
+    {
+      "name": "long string value is printed whole on one line, never truncated by the processor",
+      "live": true,
+      "input": "{\"bio\":\"abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij\"}",
+      "expected": "$ — object{1}\n  $.bio = \"abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij\"",
+      "meta": "Tree view, 2 node(s)."
+    },
+    {
+      "name": "keys are interpolated unquoted: dots, spaces and empty key stay ambiguous in the path",
+      "live": true,
+      "input": "{\"a.b\":1,\"sp ace\":2,\"\":3}",
+      "expected": "$ — object{3}\n  $.a.b = 1\n  $.sp ace = 2\n  $. = 3",
+      "meta": "Tree view, 4 node(s)."
+    },
+    {
+      "name": "duplicate keys collapse after parsing: last value wins, count is 1",
+      "live": true,
+      "input": "{\"a\":1,\"a\":2}",
+      "expected": "$ — object{1}\n  $.a = 2",
+      "meta": "Tree view, 2 node(s)."
+    },
+    {
+      "name": "array wider than 200: first 200 items plus a \"more items\" line",
+      "live": true,
+      "input": "[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,133,134,135,136,137,138,139,140,141,142,143,144,145,146,147,148,149,150,151,152,153,154,155,156,157,158,159,160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,204]",
+      "expected": "$ — array[205]\n  $[0] = 0\n  $[1] = 1\n  $[2] = 2\n  $[3] = 3\n  $[4] = 4\n  $[5] = 5\n  $[6] = 6\n  $[7] = 7\n  $[8] = 8\n  $[9] = 9\n  $[10] = 10\n  $[11] = 11\n  $[12] = 12\n  $[13] = 13\n  $[14] = 14\n  $[15] = 15\n  $[16] = 16\n  $[17] = 17\n  $[18] = 18\n  $[19] = 19\n  $[20] = 20\n  $[21] = 21\n  $[22] = 22\n  $[23] = 23\n  $[24] = 24\n  $[25] = 25\n  $[26] = 26\n  $[27] = 27\n  $[28] = 28\n  $[29] = 29\n  $[30] = 30\n  $[31] = 31\n  $[32] = 32\n  $[33] = 33\n  $[34] = 34\n  $[35] = 35\n  $[36] = 36\n  $[37] = 37\n  $[38] = 38\n  $[39] = 39\n  $[40] = 40\n  $[41] = 41\n  $[42] = 42\n  $[43] = 43\n  $[44] = 44\n  $[45] = 45\n  $[46] = 46\n  $[47] = 47\n  $[48] = 48\n  $[49] = 49\n  $[50] = 50\n  $[51] = 51\n  $[52] = 52\n  $[53] = 53\n  $[54] = 54\n  $[55] = 55\n  $[56] = 56\n  $[57] = 57\n  $[58] = 58\n  $[59] = 59\n  $[60] = 60\n  $[61] = 61\n  $[62] = 62\n  $[63] = 63\n  $[64] = 64\n  $[65] = 65\n  $[66] = 66\n  $[67] = 67\n  $[68] = 68\n  $[69] = 69\n  $[70] = 70\n  $[71] = 71\n  $[72] = 72\n  $[73] = 73\n  $[74] = 74\n  $[75] = 75\n  $[76] = 76\n  $[77] = 77\n  $[78] = 78\n  $[79] = 79\n  $[80] = 80\n  $[81] = 81\n  $[82] = 82\n  $[83] = 83\n  $[84] = 84\n  $[85] = 85\n  $[86] = 86\n  $[87] = 87\n  $[88] = 88\n  $[89] = 89\n  $[90] = 90\n  $[91] = 91\n  $[92] = 92\n  $[93] = 93\n  $[94] = 94\n  $[95] = 95\n  $[96] = 96\n  $[97] = 97\n  $[98] = 98\n  $[99] = 99\n  $[100] = 100\n  $[101] = 101\n  $[102] = 102\n  $[103] = 103\n  $[104] = 104\n  $[105] = 105\n  $[106] = 106\n  $[107] = 107\n  $[108] = 108\n  $[109] = 109\n  $[110] = 110\n  $[111] = 111\n  $[112] = 112\n  $[113] = 113\n  $[114] = 114\n  $[115] = 115\n  $[116] = 116\n  $[117] = 117\n  $[118] = 118\n  $[119] = 119\n  $[120] = 120\n  $[121] = 121\n  $[122] = 122\n  $[123] = 123\n  $[124] = 124\n  $[125] = 125\n  $[126] = 126\n  $[127] = 127\n  $[128] = 128\n  $[129] = 129\n  $[130] = 130\n  $[131] = 131\n  $[132] = 132\n  $[133] = 133\n  $[134] = 134\n  $[135] = 135\n  $[136] = 136\n  $[137] = 137\n  $[138] = 138\n  $[139] = 139\n  $[140] = 140\n  $[141] = 141\n  $[142] = 142\n  $[143] = 143\n  $[144] = 144\n  $[145] = 145\n  $[146] = 146\n  $[147] = 147\n  $[148] = 148\n  $[149] = 149\n  $[150] = 150\n  $[151] = 151\n  $[152] = 152\n  $[153] = 153\n  $[154] = 154\n  $[155] = 155\n  $[156] = 156\n  $[157] = 157\n  $[158] = 158\n  $[159] = 159\n  $[160] = 160\n  $[161] = 161\n  $[162] = 162\n  $[163] = 163\n  $[164] = 164\n  $[165] = 165\n  $[166] = 166\n  $[167] = 167\n  $[168] = 168\n  $[169] = 169\n  $[170] = 170\n  $[171] = 171\n  $[172] = 172\n  $[173] = 173\n  $[174] = 174\n  $[175] = 175\n  $[176] = 176\n  $[177] = 177\n  $[178] = 178\n  $[179] = 179\n  $[180] = 180\n  $[181] = 181\n  $[182] = 182\n  $[183] = 183\n  $[184] = 184\n  $[185] = 185\n  $[186] = 186\n  $[187] = 187\n  $[188] = 188\n  $[189] = 189\n  $[190] = 190\n  $[191] = 191\n  $[192] = 192\n  $[193] = 193\n  $[194] = 194\n  $[195] = 195\n  $[196] = 196\n  $[197] = 197\n  $[198] = 198\n  $[199] = 199\n  … 5 more items",
+      "meta": "Tree view, 202 node(s)."
+    },
+    {
+      "name": "object wider than 200: first 200 entries only, silently, no \"more items\" line",
+      "live": true,
+      "input": "{\"k0\":0,\"k1\":1,\"k2\":2,\"k3\":3,\"k4\":4,\"k5\":5,\"k6\":6,\"k7\":7,\"k8\":8,\"k9\":9,\"k10\":10,\"k11\":11,\"k12\":12,\"k13\":13,\"k14\":14,\"k15\":15,\"k16\":16,\"k17\":17,\"k18\":18,\"k19\":19,\"k20\":20,\"k21\":21,\"k22\":22,\"k23\":23,\"k24\":24,\"k25\":25,\"k26\":26,\"k27\":27,\"k28\":28,\"k29\":29,\"k30\":30,\"k31\":31,\"k32\":32,\"k33\":33,\"k34\":34,\"k35\":35,\"k36\":36,\"k37\":37,\"k38\":38,\"k39\":39,\"k40\":40,\"k41\":41,\"k42\":42,\"k43\":43,\"k44\":44,\"k45\":45,\"k46\":46,\"k47\":47,\"k48\":48,\"k49\":49,\"k50\":50,\"k51\":51,\"k52\":52,\"k53\":53,\"k54\":54,\"k55\":55,\"k56\":56,\"k57\":57,\"k58\":58,\"k59\":59,\"k60\":60,\"k61\":61,\"k62\":62,\"k63\":63,\"k64\":64,\"k65\":65,\"k66\":66,\"k67\":67,\"k68\":68,\"k69\":69,\"k70\":70,\"k71\":71,\"k72\":72,\"k73\":73,\"k74\":74,\"k75\":75,\"k76\":76,\"k77\":77,\"k78\":78,\"k79\":79,\"k80\":80,\"k81\":81,\"k82\":82,\"k83\":83,\"k84\":84,\"k85\":85,\"k86\":86,\"k87\":87,\"k88\":88,\"k89\":89,\"k90\":90,\"k91\":91,\"k92\":92,\"k93\":93,\"k94\":94,\"k95\":95,\"k96\":96,\"k97\":97,\"k98\":98,\"k99\":99,\"k100\":100,\"k101\":101,\"k102\":102,\"k103\":103,\"k104\":104,\"k105\":105,\"k106\":106,\"k107\":107,\"k108\":108,\"k109\":109,\"k110\":110,\"k111\":111,\"k112\":112,\"k113\":113,\"k114\":114,\"k115\":115,\"k116\":116,\"k117\":117,\"k118\":118,\"k119\":119,\"k120\":120,\"k121\":121,\"k122\":122,\"k123\":123,\"k124\":124,\"k125\":125,\"k126\":126,\"k127\":127,\"k128\":128,\"k129\":129,\"k130\":130,\"k131\":131,\"k132\":132,\"k133\":133,\"k134\":134,\"k135\":135,\"k136\":136,\"k137\":137,\"k138\":138,\"k139\":139,\"k140\":140,\"k141\":141,\"k142\":142,\"k143\":143,\"k144\":144,\"k145\":145,\"k146\":146,\"k147\":147,\"k148\":148,\"k149\":149,\"k150\":150,\"k151\":151,\"k152\":152,\"k153\":153,\"k154\":154,\"k155\":155,\"k156\":156,\"k157\":157,\"k158\":158,\"k159\":159,\"k160\":160,\"k161\":161,\"k162\":162,\"k163\":163,\"k164\":164,\"k165\":165,\"k166\":166,\"k167\":167,\"k168\":168,\"k169\":169,\"k170\":170,\"k171\":171,\"k172\":172,\"k173\":173,\"k174\":174,\"k175\":175,\"k176\":176,\"k177\":177,\"k178\":178,\"k179\":179,\"k180\":180,\"k181\":181,\"k182\":182,\"k183\":183,\"k184\":184,\"k185\":185,\"k186\":186,\"k187\":187,\"k188\":188,\"k189\":189,\"k190\":190,\"k191\":191,\"k192\":192,\"k193\":193,\"k194\":194,\"k195\":195,\"k196\":196,\"k197\":197,\"k198\":198,\"k199\":199,\"k200\":200,\"k201\":201,\"k202\":202,\"k203\":203,\"k204\":204}",
+      "expected": "$ — object{205}\n  $.k0 = 0\n  $.k1 = 1\n  $.k2 = 2\n  $.k3 = 3\n  $.k4 = 4\n  $.k5 = 5\n  $.k6 = 6\n  $.k7 = 7\n  $.k8 = 8\n  $.k9 = 9\n  $.k10 = 10\n  $.k11 = 11\n  $.k12 = 12\n  $.k13 = 13\n  $.k14 = 14\n  $.k15 = 15\n  $.k16 = 16\n  $.k17 = 17\n  $.k18 = 18\n  $.k19 = 19\n  $.k20 = 20\n  $.k21 = 21\n  $.k22 = 22\n  $.k23 = 23\n  $.k24 = 24\n  $.k25 = 25\n  $.k26 = 26\n  $.k27 = 27\n  $.k28 = 28\n  $.k29 = 29\n  $.k30 = 30\n  $.k31 = 31\n  $.k32 = 32\n  $.k33 = 33\n  $.k34 = 34\n  $.k35 = 35\n  $.k36 = 36\n  $.k37 = 37\n  $.k38 = 38\n  $.k39 = 39\n  $.k40 = 40\n  $.k41 = 41\n  $.k42 = 42\n  $.k43 = 43\n  $.k44 = 44\n  $.k45 = 45\n  $.k46 = 46\n  $.k47 = 47\n  $.k48 = 48\n  $.k49 = 49\n  $.k50 = 50\n  $.k51 = 51\n  $.k52 = 52\n  $.k53 = 53\n  $.k54 = 54\n  $.k55 = 55\n  $.k56 = 56\n  $.k57 = 57\n  $.k58 = 58\n  $.k59 = 59\n  $.k60 = 60\n  $.k61 = 61\n  $.k62 = 62\n  $.k63 = 63\n  $.k64 = 64\n  $.k65 = 65\n  $.k66 = 66\n  $.k67 = 67\n  $.k68 = 68\n  $.k69 = 69\n  $.k70 = 70\n  $.k71 = 71\n  $.k72 = 72\n  $.k73 = 73\n  $.k74 = 74\n  $.k75 = 75\n  $.k76 = 76\n  $.k77 = 77\n  $.k78 = 78\n  $.k79 = 79\n  $.k80 = 80\n  $.k81 = 81\n  $.k82 = 82\n  $.k83 = 83\n  $.k84 = 84\n  $.k85 = 85\n  $.k86 = 86\n  $.k87 = 87\n  $.k88 = 88\n  $.k89 = 89\n  $.k90 = 90\n  $.k91 = 91\n  $.k92 = 92\n  $.k93 = 93\n  $.k94 = 94\n  $.k95 = 95\n  $.k96 = 96\n  $.k97 = 97\n  $.k98 = 98\n  $.k99 = 99\n  $.k100 = 100\n  $.k101 = 101\n  $.k102 = 102\n  $.k103 = 103\n  $.k104 = 104\n  $.k105 = 105\n  $.k106 = 106\n  $.k107 = 107\n  $.k108 = 108\n  $.k109 = 109\n  $.k110 = 110\n  $.k111 = 111\n  $.k112 = 112\n  $.k113 = 113\n  $.k114 = 114\n  $.k115 = 115\n  $.k116 = 116\n  $.k117 = 117\n  $.k118 = 118\n  $.k119 = 119\n  $.k120 = 120\n  $.k121 = 121\n  $.k122 = 122\n  $.k123 = 123\n  $.k124 = 124\n  $.k125 = 125\n  $.k126 = 126\n  $.k127 = 127\n  $.k128 = 128\n  $.k129 = 129\n  $.k130 = 130\n  $.k131 = 131\n  $.k132 = 132\n  $.k133 = 133\n  $.k134 = 134\n  $.k135 = 135\n  $.k136 = 136\n  $.k137 = 137\n  $.k138 = 138\n  $.k139 = 139\n  $.k140 = 140\n  $.k141 = 141\n  $.k142 = 142\n  $.k143 = 143\n  $.k144 = 144\n  $.k145 = 145\n  $.k146 = 146\n  $.k147 = 147\n  $.k148 = 148\n  $.k149 = 149\n  $.k150 = 150\n  $.k151 = 151\n  $.k152 = 152\n  $.k153 = 153\n  $.k154 = 154\n  $.k155 = 155\n  $.k156 = 156\n  $.k157 = 157\n  $.k158 = 158\n  $.k159 = 159\n  $.k160 = 160\n  $.k161 = 161\n  $.k162 = 162\n  $.k163 = 163\n  $.k164 = 164\n  $.k165 = 165\n  $.k166 = 166\n  $.k167 = 167\n  $.k168 = 168\n  $.k169 = 169\n  $.k170 = 170\n  $.k171 = 171\n  $.k172 = 172\n  $.k173 = 173\n  $.k174 = 174\n  $.k175 = 175\n  $.k176 = 176\n  $.k177 = 177\n  $.k178 = 178\n  $.k179 = 179\n  $.k180 = 180\n  $.k181 = 181\n  $.k182 = 182\n  $.k183 = 183\n  $.k184 = 184\n  $.k185 = 185\n  $.k186 = 186\n  $.k187 = 187\n  $.k188 = 188\n  $.k189 = 189\n  $.k190 = 190\n  $.k191 = 191\n  $.k192 = 192\n  $.k193 = 193\n  $.k194 = 194\n  $.k195 = 195\n  $.k196 = 196\n  $.k197 = 197\n  $.k198 = 198\n  $.k199 = 199",
+      "meta": "Tree view, 201 node(s)."
+    }
+  ],
+  "invalidCases": [
+    {
+      "name": "empty input: invalid, no tree is produced",
+      "live": true,
+      "input": "",
+      "nodeError": "Unexpected end of JSON input",
+      "expectedError": "Invalid JSON: Unexpected end of JSON input"
+    },
+    {
+      "name": "whitespace-only input: invalid like empty",
+      "live": true,
+      "input": "  \n\t ",
+      "nodeError": "Unexpected end of JSON input",
+      "expectedError": "Invalid JSON: Unexpected end of JSON input"
+    },
+    {
+      "name": "trailing comma: invalid",
+      "live": true,
+      "input": "{\"a\":1,}",
+      "nodeError": "Expected double-quoted property name in JSON at position 7 (line 1 column 8)",
+      "expectedError": "Invalid JSON: Expected double-quoted property name in JSON at position 7 (line 1 column 8)"
+    },
+    {
+      "name": "bad token (tru): invalid",
+      "live": true,
+      "input": "{\"a\": tru}",
+      "nodeError": "Unexpected token '}', \"{\"a\": tru}\" is not valid JSON",
+      "expectedError": "Invalid JSON: Unexpected token '}', \"{\"a\": tru}\" is not valid JSON"
+    },
+    {
+      "name": "single-quoted key: invalid",
+      "live": true,
+      "input": "{'a': 1}",
+      "nodeError": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+      "expectedError": "Invalid JSON: Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+    }
+  ]
+}

@@ -1,0 +1,359 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const sections = [
+  { id: 'mockup-steps', label: 'Put a picture on the screen' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'drawn-laptop', label: 'The drawn laptop, piece by piece' },
+  { id: 'limits-and-failures', label: 'Limits and refusals' },
+] as const;
+const browserHref = localizedPath('/image-tools/browser-mockup/', locale);
+
+// Worked-example pixels verified with .scratch/laptop-mockup-probe/probe.mjs, which mirrors
+// the processor in src/tools/suite/images-extras.ts (slug 'laptop-mockup', lines 667-728):
+// canvas (W+64) x (H+92) cleared transparent; bezel roundRect(22, 2, W+20, H+26, r18) fill
+// #1f2937; image drawn unscaled at (32, 18); base roundRect(-12, H+32, W+88, 26, [6,6,18,18])
+// fill #374151. Sharp/SVG rendering stands in for Canvas2D fills; flat interior pixels matched
+// exactly. Fixture: tests/fixtures/examples/laptop-mockup/screenshot.png (200 x 120 px, left
+// half red, right half blue), a test fixture only, never served from this page.
+const points = [
+  { where: 'Canvas corner (0, 0) and bottom-right (263, 211)', value: 'transparent, alpha 0' },
+  { where: 'Top bezel strip centre (132, 10)', value: 'rgb(31, 41, 55), #1f2937' },
+  { where: 'Left bezel strip centre (27, 78); right strip (236, 78)', value: 'rgb(31, 41, 55), #1f2937' },
+  { where: 'Bottom bezel strip centre (132, 142)', value: 'rgb(31, 41, 55), #1f2937' },
+  { where: 'Red block centre: source (49, 59) lands at (81, 77)', value: 'rgb(255, 0, 0)' },
+  { where: 'Blue block centre: source (149, 59) lands at (181, 77)', value: 'rgb(0, 0, 255)' },
+  { where: 'Gap between lid and base (132, 150)', value: 'transparent, alpha 0' },
+  { where: 'Base slab centre (132, 164); left edge (2, 164); right edge (261, 164)', value: 'rgb(55, 65, 81), #374151' },
+  { where: 'Below the base (132, 200)', value: 'transparent, alpha 0' },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="lm-section" aria-labelledby="mockup-steps">
+    <h2 id="mockup-steps" tabindex="-1">Put one picture on a drawn laptop screen</h2>
+    <ol class="lm-steps">
+      <li>
+        <h3>Choose file</h3>
+        <p>
+          Select <strong>Choose file</strong> or drag one image file into the area above. The file field
+          accepts <code>.png</code>, <code>.jpg</code>, <code>.jpeg</code>, <code>.webp</code>,
+          <code>.gif</code>, <code>.avif</code>, <code>.bmp</code>, <code>.svg</code>,
+          <code>.tiff</code>, <code>.heic</code>, <code>.ico</code> and <code>.tga</code>. One picture is
+          placed per run, at its natural size.
+        </p>
+      </li>
+      <li>
+        <h3>There is nothing else to set</h3>
+        <p>
+          The file field is the only field: no colour, angle, background, fit, title or size control follows it.
+          The lid shape, the two greys below and the transparent surround are fixed drawing, so what differs
+          between two runs is only the picture supplied.
+        </p>
+      </li>
+      <li>
+        <h3>Run Laptop Mockup, then download</h3>
+        <p>
+          Select <strong>Laptop Mockup</strong> and download <code>screenshot-laptop-mockup.png</code> — your
+          file&rsquo;s name plus <code>-laptop-mockup.png</code>. The result line reads &ldquo;Laptop mockup
+          rendered.&rdquo;
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="lm-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: 200 × 120 px becomes 264 × 212 px</h2>
+    <p class="lm-lede">
+      The canvas grows by <strong>64 px in width</strong> and <strong>92 px in height</strong>, whatever the
+      picture: output is <code>(width + 64) &times; (height + 92)</code>. A 1440 &times; 900 px screenshot
+      downloads at 1504 &times; 992 px. To hit an exact final size, prepare the picture at
+      <code>final width &minus; 64</code> by <code>final height &minus; 92</code> first.
+    </p>
+    <dl class="lm-rows">
+      <div>
+        <dt>Placed, never fitted</dt>
+        <dd>
+          The picture is drawn at its natural size with its top-left pixel at <strong>(32, 18)</strong> — no
+          scaling, cropping, stretching or letterboxing to a screen ratio. Source pixel (0, 0) lands at
+          (32, 18) and source pixel (199, 119) lands at (231, 137) in the worked example, so a square or
+          portrait picture gets a square or portrait &ldquo;screen&rdquo;: the lid follows the picture&rsquo;s
+          shape exactly, and any screen shape you want has to be prepared before fitting.
+        </dd>
+      </div>
+      <div>
+        <dt>Sampled pixels in the 264 × 212 px result</dt>
+        <dd>
+          The fixture is red on its left half and blue on its right half, so the block centres show the placement
+          without any edge ambiguity:
+        </dd>
+      </div>
+    </dl>
+    <div class="lm-scroll" role="region" aria-labelledby="worked-example" tabindex="0">
+      <table>
+        <caption class="visually-hidden">
+          Output position in the 264 by 212 pixel worked example and the pixel found there
+        </caption>
+        <thead>
+          <tr><th scope="col">Position in the download</th><th scope="col">Pixel</th></tr>
+        </thead>
+        <tbody>
+          {points.map(({ where, value }) => (
+            <tr><th scope="row">{where}</th><td>{value}</td></tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="lm-section" aria-labelledby="drawn-laptop">
+    <h2 id="drawn-laptop" tabindex="-1">A dark lid, a plain slab for a base, and nothing else drawn</h2>
+    <p class="lm-lede">
+      The laptop is flat canvas drawing at fixed pixel sizes, not a view you can turn. Knowing the exact pieces
+      matters because several expected parts of a laptop mockup are simply not there.
+    </p>
+    <dl class="lm-rows">
+      <div>
+        <dt>Drawn first: the lid in #1f2937</dt>
+        <dd>
+          A rounded rectangle starts at (22, 2), is 20 px wider and 26 px taller than your picture, and has a
+          corner radius of 18 px. Around the placed picture that leaves a 10 px strip on the left, right and
+          bottom and a taller 16 px strip across the top — the strips sampled at (27, 78), (236, 78), (132, 142)
+          and (132, 10) above, all <code>#1f2937</code>. There is no webcam dot, logo or chin marking in any strip.
+        </dd>
+      </div>
+      <div>
+        <dt>Drawn second: a 26 px base slab in #374151</dt>
+        <dd>
+          Below the lid sits one solid slab, 26 px tall in <code>#374151</code>, starting 32 px below your
+          picture&rsquo;s height with corner radii 6 px at the top and 18 px at the bottom. It is 44 px wider than
+          the picture on each side, so it runs from x = &minus;12 to 12 px past the right edge of the canvas: at
+          mid-height the slab is cut off square by both canvas edges, which is why (2, 164) and (261, 164) are
+          slab colour. There are no keys, trackpad, hinge details or perspective on it — it reads as a base
+          because of where it sits, not because of anything drawn on it.
+        </dd>
+      </div>
+      <div>
+        <dt>Transparent everywhere outside the laptop</dt>
+        <dd>
+          The canvas starts cleared, so the surround is transparent rather than filled: only 2 px above the lid,
+          22 px to its left, and 34 px below the base slab. A 4 px transparent gap also separates the lid&rsquo;s
+          bottom edge from the slab&rsquo;s top edge. Drop the PNG onto a coloured section and that transparency is
+          what shows; the laptop itself never moves in the canvas.
+        </dd>
+      </div>
+      <div>
+        <dt>Transparent pixels in your picture</dt>
+        <dd>
+          The lid is painted before your picture is drawn over it, so a fully transparent pixel inside the screen
+          area shows the lid colour <code>#1f2937</code>, and a half-transparent pixel blends with that same colour
+          behind it. Transparency survives only outside the lid outline.
+        </dd>
+      </div>
+      <div>
+        <dt>Not drawn, and not on offer</dt>
+        <dd>
+          No browser bar is added across the top strip — the extra height there is bezel, not a title bar — and no
+          angle, lid opening, body colour, background, glare, shadow, fit mode or export size can be chosen. For a
+          window instead of laptop hardware, the{' '}
+          <a class="lm-link" href={browserHref}>Browser Window Screenshot Mockup</a> is the neighbouring tool.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="lm-section" aria-labelledby="limits-and-failures">
+    <h2 id="limits-and-failures" tabindex="-1">Limits and refusals</h2>
+    <p class="lm-lede">
+      The enlarged canvas is capped at 40 megapixels, and the added 64 &times; 92 px counts toward that total.
+      A picture that fits under the cap on its own can cross it once the lid and base are added.
+    </p>
+    <details class="lm-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="lm-rows">
+          <div>
+            <dt>Output</dt>
+            <dd>
+              Always a PNG named from your file plus <code>-laptop-mockup.png</code>, whatever the input format
+              was, at <code>(width + 64) &times; (height + 92)</code>. The 18 px corner radius, the 26 px base slab
+              and the 4 px gap below the lid are fixed pixel sizes at every source size, so they loom large on a
+              tiny picture and shrink to a thin outline on a large one. The result line reads &ldquo;Laptop mockup
+              rendered.&rdquo;
+            </dd>
+          </div>
+          <div>
+            <dt>40-megapixel output cap</dt>
+            <dd>
+              If the enlarged canvas exceeds 40,000,000 pixels the run stops with &ldquo;Image exceeds the
+              40-megapixel browser canvas limit.&rdquo; The largest square picture that passes is 6,246 &times; 6,246 px,
+              giving 6,310 &times; 6,338 px (39,992,780 px); one pixel more on each side gives 6,311 &times; 6,339 px
+              (40,005,429 px) and is refused. Shrink a copy first, then frame the smaller copy.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Choose a screenshot or image first.&rdquo;</dt>
+            <dd>No picture has been selected yet. Choose one, then select Laptop Mockup again.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Canvas 2D context is unavailable.&rdquo;</dt>
+            <dd>The browser could not provide a canvas drawing context for the decoded picture.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Could not encode image.&rdquo;</dt>
+            <dd>The mockup canvas could not be written out as a PNG.</dd>
+          </div>
+          <div>
+            <dt>A file that cannot be read</dt>
+            <dd>
+              A damaged download, or a file renamed to an image extension whose contents are something else, is
+              rejected by the decoder and produces no download. Re-export it as an image and check the contents, not
+              just the name.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+
+</ToolLandingGuide>
+
+<style>
+  .lm-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .lm-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .lm-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .lm-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .lm-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .lm-section a:hover, .lm-section a:focus-visible { text-decoration-thickness: 2px; }
+  .lm-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .lm-lede { max-inline-size: 72ch; margin: 0; }
+  .lm-section p { margin: 0; max-inline-size: 74ch; }
+  .lm-link {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+    padding-inline: 4px;
+  }
+
+  .lm-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: lm-step;
+  }
+  .lm-steps li {
+    counter-increment: lm-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .lm-steps li::before {
+    content: counter(lm-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .lm-steps p { margin: 0; }
+
+  .lm-rows { display: grid; margin: 0; }
+  .lm-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .lm-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .lm-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .lm-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .lm-scroll { overflow-x: auto; min-inline-size: 0; }
+  .lm-scroll:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
+  .lm-section table { inline-size: 100%; min-inline-size: 30rem; border-collapse: collapse; }
+  .lm-section :is(td, th) {
+    text-align: start;
+    vertical-align: top;
+    padding: 12px 16px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    line-height: 1.55;
+    font-variant-numeric: tabular-nums;
+  }
+  .lm-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
+  .lm-section thead { background: var(--hover-gray, #f1f3fd); }
+
+  .lm-technical {
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+  }
+  .lm-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    list-style: none;
+    cursor: pointer;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .lm-technical summary::-webkit-details-marker { display: none; }
+  .lm-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .lm-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .lm-technical[open] :global(svg) { transform: rotate(90deg); }
+  .lm-technical summary:is(:hover, :focus-visible) { color: var(--primary, #2251ff); text-decoration: underline; text-underline-offset: .2em; }
+  .lm-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .lm-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lm-section * { transition: none; }
+  }
+</style>

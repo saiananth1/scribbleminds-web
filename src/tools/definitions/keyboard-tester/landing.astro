@@ -1,0 +1,383 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'focus-and-press-a-key', label: 'Focus the test area and press a key' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'key-code-and-modifiers', label: 'Key, Code and Modifiers' },
+  { id: 'limits-and-history', label: 'Limits and history' },
+] as const;
+
+// Readouts verified against KeyboardTester.astro (the keydown handler at
+// lines 48-64) in .scratch/keyboard-tester-probe/probe.mjs, with the standard
+// Chromium event values for the A key: key a or A, code KeyA, key code 65.
+const examples = [
+  {
+    title: 'Press a',
+    readout: 'a',
+    key: 'a',
+    code: 'KeyA',
+    keycode: '65',
+    modifiers: 'none',
+    history: 'a  ·  KeyA  ·  modifiers: none',
+    note: 'No modifier is held, so Modifiers reads none and the count reads 1 key event.',
+  },
+  {
+    title: 'Press Shift+A (A)',
+    readout: 'A',
+    key: 'A',
+    code: 'KeyA',
+    keycode: '65',
+    modifiers: 'Shift',
+    history: 'A  ·  KeyA  ·  modifiers: Shift',
+    note: 'Key changes to the capital letter, but Code stays KeyA: the same physical key was pressed.',
+  },
+  {
+    title: 'Press Control+A',
+    readout: 'a',
+    key: 'a',
+    code: 'KeyA',
+    keycode: '65',
+    modifiers: 'Ctrl',
+    history: 'a  ·  KeyA  ·  modifiers: Ctrl',
+    note: 'Ctrl does not change the letter. Combinations with Ctrl, Meta or Alt are not held back by the test area.',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="kt-section" aria-labelledby="focus-and-press-a-key">
+    <h2 id="focus-and-press-a-key" tabindex="-1">Focus the test area, then press a key</h2>
+    <ol class="kt-steps">
+      <li>
+        <span>
+          <strong>Focus the Keyboard test area.</strong> Click it, or tab to it: it
+          is a focusable area labelled “Keyboard test area”. The status line begins
+          “Click or tab to the test area, then press a key. Tab moves out of the
+          test area.” Keys pressed while focus is elsewhere are not recorded.
+          Use test keys only, because recent keystrokes stay visible in the history.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Press a key or a combination.</strong> The large readout and the
+          four fields update on keydown: <strong>Key</strong>, <strong>Code</strong>,
+          <strong>Key code</strong> and <strong>Modifiers</strong>. Compare the Key
+          value with the physical Code, and check Modifiers for Shift, Ctrl, Alt or
+          Meta. The counter beside the button reads, for example, “1 key event”
+          after one press and “2 key events” after two.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Read the history, then clear it when you are done.</strong> Each
+          press adds a line to the history list, newest first. Select
+          <strong>Clear History</strong> to empty the list: the count returns to
+          “0 key events”, the readout returns to “Press a key…”, every field
+          returns to “—”, and the status reads “History cleared. Focus the test
+          area to try another key.”
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="kt-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>
+      Each example starts from the empty test area, so the history shown is the
+      single line that press adds. The letter printed on the key and the physical
+      position it sits in can move apart when the layout or a modifier changes —
+      that gap between Key and Code is what the two fields separate.
+    </p>
+    <ul class="kt-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p>
+            Readout <strong>{example.readout}</strong> · Key <strong>{example.key}</strong> · Code{' '}
+            <strong>{example.code}</strong> · Key code <strong>{example.keycode}</strong> · Modifiers{' '}
+            <strong>{example.modifiers}</strong>
+          </p>
+          <p class="kt-snippet"><code>{example.history}</code></p>
+          <p class="kt-meta">{example.note}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      Press a, then A, then a again and the history holds three lines, newest
+      first: the two identical a lines are kept as separate entries, with the A
+      line between them. Nothing merges duplicates.
+    </p>
+  </section>
+
+  <section class="kt-section" aria-labelledby="key-code-and-modifiers">
+    <h2 id="key-code-and-modifiers" tabindex="-1">Key, Code and Modifiers</h2>
+    <dl class="kt-rows">
+      <div>
+        <dt>Key is the character produced</dt>
+        <dd>
+          Key follows your keyboard layout and the modifiers held: the same
+          physical A key gives “a” plain and “A” with Shift. For a key with no
+          printed character, Key is a name such as “Shift” or “Tab”.
+        </dd>
+      </div>
+      <div>
+        <dt>Code is the physical position</dt>
+        <dd>
+          Code names where the key sits, not the letter it types, and it is not
+          altered by the layout or by modifier state. That is why plain a and
+          Shift+A both report KeyA, and why Control+A still reports KeyA. Use
+          Code when a shortcut or game binding has to follow the position rather
+          than the character.
+        </dd>
+      </div>
+      <div>
+        <dt>Key code is the legacy number</dt>
+        <dd>
+          The Key code field shows the older numeric value for the key — 65 for
+          the A key in these examples. It is shown as text and is not used to
+          decide the Key or Code readings.
+        </dd>
+      </div>
+      <div>
+        <dt>Modifiers in a fixed order</dt>
+        <dd>
+          Held modifiers are listed as Ctrl, Alt, Shift and Meta in that fixed
+          order, joined with “ + ”, or “none” when no modifier is held. Holding
+          Shift and Ctrl while pressing A reads “Ctrl + Shift”, whichever of the
+          two you pressed first.
+        </dd>
+      </div>
+      <div>
+        <dt>Only keydown is recorded</dt>
+        <dd>
+          Pressing updates the readout; releasing the key does not clear it,
+          because only the keydown event is listened for. Holding a key down
+          sends repeated keydowns, and each repeat adds another entry and
+          increments the counter.
+        </dd>
+      </div>
+      <div>
+        <dt>Most keys are held back, Tab is not</dt>
+        <dd>
+          While the test area has focus, a keydown is held back from its usual
+          page action unless it is Tab or a combination with Ctrl, Meta or Alt.
+          So Space does not scroll the page away and Shift+A is captured, but
+          Tab moves focus out of the test area instead of being trapped, and a
+          Ctrl, Meta or Alt combination is left for the browser to act on in
+          the usual way.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="kt-section" aria-labelledby="limits-and-history">
+    <h2 id="limits-and-history" tabindex="-1">Limits and history</h2>
+    <dl class="kt-rows">
+      <div>
+        <dt>History keeps the newest 25 lines</dt>
+        <dd>
+          The list holds at most 25 entries. A 26th press removes the oldest
+          line from the end. The counter is separate and keeps counting: after
+          30 presses of a it reads “30 key events” while the list still shows
+          25 lines.
+        </dd>
+      </div>
+      <div>
+        <dt>Duplicates are kept</dt>
+        <dd>
+          Pressing the same key again adds another identical line at the top of
+          the history rather than merging it with the earlier one, and the
+          counter goes up by one each time.
+        </dd>
+      </div>
+      <div>
+        <dt>Only keydowns that reach the test area appear</dt>
+        <dd>
+          There is no on-screen keyboard grid and no highlight or sound for a
+          key: the output is the readout fields, the count and the history
+          lines. A press that never arrives as a keydown on the focused test
+          area — focus somewhere else, or a shortcut taken before the page
+          sees it — leaves the previous reading unchanged.
+        </dd>
+      </div>
+      <div>
+        <dt>Clear History resets everything shown</dt>
+        <dd>
+          Clearing empties the history, sets the count to “0 key events”,
+          returns the readout to “Press a key…” and every field to “—”. Focus
+          stays on the Clear History button, so click the test area again
+          before pressing more keys.
+        </dd>
+      </div>
+    </dl>
+    <details class="kt-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="kt-rows">
+          <div>
+            <dt>History entry format</dt>
+            <dd>
+              Each line is the key value, two spaces, a middle dot, two spaces,
+              the code, then “ · modifiers: ” and the modifier text — for
+              example the a line in the worked examples. New lines are put at
+              the front of the list, and while the list holds more than 25
+              lines the last (oldest) line is removed.
+            </dd>
+          </div>
+          <div>
+            <dt>Held-back rule</dt>
+            <dd>
+              A keydown inside the test area is held back when the key is not
+              Tab and Ctrl, Meta and Alt are all up. That is the whole rule: a
+              lone Shift or Shift+A is held back, while any Ctrl, Meta or Alt
+              combination, and Tab on its own, is not.
+            </dd>
+          </div>
+          <div>
+            <dt>Space shows two ways</dt>
+            <dd>
+              The large readout shows the word “Space” for the space bar, while
+              the Key field holds the single space character itself. The status
+              line after a press reads in the form “Last: a (KeyA)”.
+            </dd>
+          </div>
+          <div>
+            <dt>Repeats and releases</dt>
+            <dd>
+              There is no check on the repeat flag and no keyup listener, so a
+              held key’s auto-repeat entries pile up in the history and a
+              release changes nothing on screen.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .kt-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .kt-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .kt-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .kt-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .kt-section p { margin: 0; max-inline-size: 74ch; }
+  .kt-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .kt-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: kt-step;
+  }
+  .kt-steps li {
+    counter-increment: kt-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .kt-steps li::before {
+    content: counter(kt-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .kt-steps span { min-inline-size: 0; }
+
+  .kt-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .kt-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .kt-examples h3 { margin: 0; }
+  .kt-examples p { overflow-wrap: anywhere; }
+  .kt-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+  .kt-snippet { font-variant-numeric: tabular-nums; }
+
+  .kt-rows { display: grid; margin: 0; }
+  .kt-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .kt-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .kt-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .kt-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .kt-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .kt-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .kt-technical summary::-webkit-details-marker { display: none; }
+  .kt-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .kt-technical[open] :global(svg) { transform: rotate(90deg); }
+  .kt-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .kt-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .kt-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .kt-section * { transition: none; }
+  }
+</style>

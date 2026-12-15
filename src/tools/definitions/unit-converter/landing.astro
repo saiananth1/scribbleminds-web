@@ -1,0 +1,305 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'convert-units', label: 'Convert a length' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-conversion-works', label: 'How conversion works' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Outputs verified against the unit-converter branch of
+// src/tools/suite/calc-suite.ts in .scratch/unit-converter-probe/probe.mjs
+// (plain-JS replication of LENGTH_M, the fmt formatter and the meta/rows code).
+const examples = [
+  {
+    title: '1 m → ft',
+    result: '1 m = 3.28084 ft',
+    meta: 'mm 1,000 · cm 100 · m 1 · km 0.001 · in 39.370079 · ft 3.28084 · yd 1.093613 · mi 0.000621',
+  },
+  {
+    title: '100 cm → m',
+    result: '100 cm = 1 m',
+    meta: 'mm 1,000 · cm 100 · m 1 · km 0.001 · in 39.370079 · ft 3.28084 · yd 1.093613 · mi 0.000621',
+  },
+  {
+    title: '1 mi → km',
+    result: '1 mi = 1.609344 km',
+    meta: 'mm 1,609,344 · cm 160,934.4 · m 1,609.344 · km 1.609344 · in 63,360 · ft 5,280 · yd 1,760 · mi 1',
+  },
+  {
+    title: '25.4 mm → in',
+    result: '25.4 mm = 1 in',
+    meta: 'mm 25.4 · cm 2.54 · m 0.0254 · km 0.000025 · in 1 · ft 0.083333 · yd 0.027778 · mi 0.000016',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="uc-section" aria-labelledby="convert-units">
+    <h2 id="convert-units" tabindex="-1">Enter one length, then choose the two units</h2>
+    <ol class="uc-steps">
+      <li>
+        <span>
+          <strong>Set Value.</strong> Type the measurement. It starts at 1, and this is the
+          only field on the landing stage.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Convert Units.</strong> It runs straight away with the starting units —
+          From <strong>m</strong>, To <strong>ft</strong> — and opens the workspace, where the
+          From and To dropdowns appear.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set From and To, then select Convert Units again.</strong> Read the result line,
+          such as “1 m = 3.28084 ft”, and the Unit/Value table under it, which lists the
+          same length in all eight units.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="uc-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>Set Value, From and To as shown:</p>
+    <ul class="uc-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p><strong>{example.result}</strong>.</p>
+          <p class="uc-meta">{example.meta}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      The first example is the starting conversion: Value 1, From m, To ft. Unrounded,
+      1 ÷ 0.3048 = 3.280839895… feet, displayed as 3.28084 ft. The second is a pure metric
+      check: 100 cm is exactly 1 m. The third shows the mile factor end to end — 1 mi is
+      5,280 ft and 1.609344 km. The fourth is the definition everything imperial hangs on:
+      25.4 mm is exactly 1 in. A fractional entry behaves the same way, for example
+      1.8 m = 5.905512 ft.
+    </p>
+  </section>
+
+  <section class="uc-section" aria-labelledby="how-conversion-works">
+    <h2 id="how-conversion-works" tabindex="-1">One length, eight units — every conversion goes through metres</h2>
+    <p>
+      Each unit is stored as the number of metres in one of it. The converter multiplies
+      by the From factor to reach metres, then divides by the To factor. The eight units,
+      in dropdown order, with their metre factors, are:
+    </p>
+    <ul class="uc-units">
+      <li><strong>mm</strong> — millimetres · 0.001 m</li>
+      <li><strong>cm</strong> — centimetres · 0.01 m</li>
+      <li><strong>m</strong> — metres · 1 m</li>
+      <li><strong>km</strong> — kilometres · 1,000 m</li>
+      <li><strong>in</strong> — inches · 0.0254 m</li>
+      <li><strong>ft</strong> — feet · 0.3048 m</li>
+      <li><strong>yd</strong> — yards · 0.9144 m</li>
+      <li><strong>mi</strong> — miles · 1,609.344 m</li>
+    </ul>
+    <p>
+      None of these coded factors is a rounded shortcut. The metric four are exact powers
+      of ten. The imperial four follow from the exact definitions: 1 in = 25.4 mm, so
+      1 ft = 12 in = 304.8 mm = 0.3048 m, 1 yd = 3 ft = 0.9144 m, and
+      1 mi = 5,280 ft = 1,609.344 m. Choosing the same unit for From and To returns the
+      value unchanged — for example, 2.5 m = 2.5 m.
+    </p>
+  </section>
+
+  <section class="uc-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and display rounding</h2>
+    <dl class="uc-rows">
+      <div>
+        <dt>Eight length units only</dt>
+        <dd>
+          From and To offer only mm, cm, m, km, in, ft, yd and mi. There are no nautical
+          miles, no US survey foot, and no combined feet-and-inches or fraction output —
+          every result is a plain decimal in a single unit.
+        </dd>
+      </div>
+      <div>
+        <dt>Outputs</dt>
+        <dd>
+          The result line for the chosen pair, plus a Unit/Value table covering all eight
+          units. Changing To changes the result line; the table always lists every unit.
+        </dd>
+      </div>
+    </dl>
+    <details class="uc-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="uc-rows">
+          <div>
+            <dt>Matching units</dt>
+            <dd>
+              A From or To outside the eight units stops with “Select matching source and target
+              units.” The dropdowns offer no other unit, so ordinary use does not reach it.
+            </dd>
+          </div>
+          <div>
+            <dt>Empty, zero and negative</dt>
+            <dd>
+              Clearing Value counts as 0 and converts to 0 in every unit; the field sets no minimum
+              or maximum. Negative values are converted as negatives rather than refused — for
+              example, -2 m = -6.56168 ft.
+            </dd>
+          </div>
+          <div>
+            <dt>Display rounding</dt>
+            <dd>
+              Values show at most 6 decimal places, with thousands separators and trailing zeros
+              dropped. So 1 m shows as 3.28084 ft, while 1,000 m shows its ft row in full as
+              3,280.839895. A tiny result such as 0.001 mm in km shows as 0 km in the result
+              line (0.001 mm = 0 km). The rounding is in the display; the factors above are
+              exact.
+            </dd>
+          </div>
+          <div>
+            <dt>International foot only</dt>
+            <dd>
+              The foot here is the international foot: exactly 0.3048 m, from 12 inches at
+              exactly 25.4 mm each. There is no US survey foot option, so do not use this
+              converter where a survey-foot figure is required.
+            </dd>
+          </div>
+          <div>
+            <dt>Unmatched source or target unit</dt>
+            <dd>“Select matching source and target units.”</dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .uc-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .uc-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .uc-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .uc-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .uc-section p { margin: 0; max-inline-size: 74ch; }
+  .uc-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .uc-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: uc-step;
+  }
+  .uc-steps li {
+    counter-increment: uc-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .uc-steps li::before {
+    content: counter(uc-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .uc-steps span { min-inline-size: 0; }
+
+  .uc-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .uc-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .uc-examples h3 { margin: 0; }
+  .uc-examples p { overflow-wrap: anywhere; }
+  .uc-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .uc-units { display: grid; gap: 6px; margin: 0; padding-inline-start: 1.25rem; }
+  .uc-units li { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+  .uc-rows { display: grid; margin: 0; }
+  .uc-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .uc-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .uc-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .uc-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .uc-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .uc-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .uc-technical summary::-webkit-details-marker { display: none; }
+  .uc-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .uc-technical[open] :global(svg) { transform: rotate(90deg); }
+  .uc-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .uc-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .uc-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .uc-section * { transition: none; }
+  }
+</style>

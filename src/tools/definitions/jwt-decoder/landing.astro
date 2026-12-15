@@ -1,0 +1,378 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'decode-a-token', label: 'Decode a token' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'how-the-segments-are-read', label: 'How the segments are read' },
+  { id: 'limits-and-failures', label: 'Limits and failures' },
+] as const;
+
+// Exact token, segments, meta line and output from the processor in
+// src/tools/suite/dev-suite.ts (jwt-decoder branch plus the decodeBase64
+// helper), verified with .scratch/jwt-decoder-probe/probe.mjs. The segments
+// were crafted for this example: the signature segment is base64url of the
+// dummy bytes "dummy-signature-bytes", not a real signature.
+const workedHeaderSegment = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9';
+const workedPayloadSegment =
+  'eyJzdWIiOiJ1c2VyLTEwNDIiLCJuYW1lIjoiQW5hw69zIPCfmoAiLCJyb2xlIjoiZWRpdG9yIiwiaWF0IjoxNzE1NjkyODAwLCJleHAiOjE3MTU3NzkyMDB9';
+const workedSignatureSegment = 'ZHVtbXktc2lnbmF0dXJlLWJ5dGVz';
+const workedToken = `${workedHeaderSegment}.${workedPayloadSegment}.${workedSignatureSegment}`;
+const workedMeta = 'alg: HS256 · exp: 2024-05-15T13:20:00.000Z (EXPIRED)';
+const workedOutput = [
+  '{',
+  '  "header": {',
+  '    "alg": "HS256",',
+  '    "typ": "JWT"',
+  '  },',
+  '  "payload": {',
+  '    "sub": "user-1042",',
+  '    "name": "Anaïs 🚀",',
+  '    "role": "editor",',
+  '    "iat": 1715692800,',
+  '    "exp": 1715779200',
+  '  },',
+  '  "signaturePresent": true',
+  '}',
+].join('\n');
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="jwt-section" aria-labelledby="decode-a-token">
+    <h2 id="decode-a-token" tabindex="-1">Decode a token into its header and claims</h2>
+    <p class="jwt-warning">
+      <strong>Decoding is not verifying.</strong> This tool reads the header and payload segments and shows the
+      JSON they contain. It does <strong>not</strong> check the signature, and there is no key or secret field to
+      check it with. A token whose claims were edited after signing, or whose third segment is invented, decodes
+      exactly like a genuine one — so treat the output as a reading of what the token says, never as proof of who
+      issued it.
+    </p>
+    <ol class="jwt-steps">
+      <li>
+        <span>
+          <strong>Paste the token into JWT token (header.payload.signature).</strong> Paste the token string
+          itself. Whitespace around the whole token is trimmed before the token is split on its dots.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Decode JWT.</strong> The token is split into segments on this page; the first two are
+          base64url-decoded and parsed as JSON, and the third is only checked for presence.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Read the meta line, then the JSON.</strong> The meta line names the header <code>alg</code> and
+          converts a numeric <code>exp</code> claim to a UTC date. The output itself is one JSON object with{' '}
+          <code>header</code>, <code>payload</code> and <code>signaturePresent</code> — every claim is shown as the
+          number, string or nested value it was encoded as. Use <strong>Copy output</strong> to take the JSON away.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="jwt-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: three segments, two decoded</h2>
+    <p>
+      A compact JWT is three base64url segments joined by dots: header, payload, signature. Here is the example
+      token, segment by segment:
+    </p>
+    <div class="jwt-segments">
+      <figure>
+        <figcaption>Segment 1 — header</figcaption>
+        <pre class="jwt-segment">{workedHeaderSegment}</pre>
+      </figure>
+      <figure>
+        <figcaption>Segment 2 — payload (the claims)</figcaption>
+        <pre class="jwt-segment">{workedPayloadSegment}</pre>
+      </figure>
+      <figure>
+        <figcaption>Segment 3 — signature</figcaption>
+        <pre class="jwt-segment">{workedSignatureSegment}</pre>
+      </figure>
+      <figure>
+        <figcaption>Full token — header.payload.signature</figcaption>
+        <pre class="jwt-segment jwt-token">{workedToken}</pre>
+      </figure>
+    </div>
+    <p>
+      Pasting that token and selecting <strong>Decode JWT</strong> gives this meta line:{' '}
+      <code class="jwt-meta">{workedMeta}</code>
+    </p>
+    <p>…and this output:</p>
+    <pre class="jwt-output">{workedOutput}</pre>
+    <p>
+      The header <code>alg</code> (HS256) is copied into the meta line, and the numeric <code>exp</code> is
+      converted there — and only there — to the UTC date <code>2024-05-15T13:20:00.000Z</code>, marked{' '}
+      <code>(EXPIRED)</code> because that moment is in the past. Inside the JSON, <code>exp</code> and{' '}
+      <code>iat</code> stay as the numbers they were encoded as, and the unicode name <code>Anaïs 🚀</code> comes
+      back as readable UTF-8 text. The signature segment contributes only <code>signaturePresent: true</code>:
+      it is never decoded and never compared with anything.
+    </p>
+  </section>
+
+  <section class="jwt-section" aria-labelledby="how-the-segments-are-read">
+    <h2 id="how-the-segments-are-read" tabindex="-1">How the segments are read</h2>
+    <dl class="jwt-rows">
+      <div>
+        <dt>The split needs at least two dot-separated parts</dt>
+        <dd>
+          The trimmed input is split on <code>.</code>. Fewer than two parts — empty input, whitespace only, or a
+          single segment with no dot — stops with <code>Enter a JWT token with header.payload.signature segments.</code>
+          Two parts are enough to decode, and parts after the third are ignored.
+        </dd>
+      </div>
+      <div>
+        <dt>Base64url is turned back into UTF-8 JSON</dt>
+        <dd>
+          Each of the first two segments is trimmed, has <code>-</code> swapped back to <code>+</code> and{' '}
+          <code>_</code> back to <code>/</code>, is padded with <code>=</code> characters up to a multiple of four,
+          and is decoded as UTF-8 text before being parsed as JSON. That is why the padding usually missing from a
+          JWT does not matter, and why non-ASCII names survive the round trip.
+        </dd>
+      </div>
+      <div>
+        <dt>The meta line reads only alg and exp</dt>
+        <dd>
+          The line above the JSON is built from two fields only: <code>alg</code> from the header (or{' '}
+          <code>unknown</code> when the header has no <code>alg</code>) and <code>exp</code> from the payload. When{' '}
+          <code>exp</code> is a number it is shown as an ISO 8601 UTC date, with <code>(EXPIRED)</code> appended
+          when that moment has passed; a missing <code>exp</code>, or an <code>exp</code> stored as a string, shows
+          as <code>exp: None</code>. Nothing else is summarised — <code>iat</code>, <code>nbf</code>,{' '}
+          <code>iss</code>, <code>sub</code>, <code>aud</code> and every custom claim appear only inside the payload
+          JSON, in the order and with the values they were encoded with.
+        </dd>
+      </div>
+      <div>
+        <dt>signaturePresent is a presence check, not a proof</dt>
+        <dd>
+          The output reports <code>signaturePresent: true</code> when a third segment exists and is non-empty, and{' '}
+          <code>false</code> when there is no third segment or it is empty. The segment's contents are never
+          decoded or displayed, so an invented or malformed signature segment still reports{' '}
+          <code>true</code>.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="jwt-section" aria-labelledby="limits-and-failures">
+    <h2 id="limits-and-failures" tabindex="-1">Limits and failures to check before you reuse a result</h2>
+    <dl class="jwt-rows">
+      <div>
+        <dt>Nothing here verifies a token</dt>
+        <dd>
+          Because the signature is not checked, a successful decode says nothing about who issued the token or
+          whether its claims were altered. Anyone can assemble a token with any payload, encode it and attach any
+          third segment; this tool will read it back the same way. Checking a signature, and the issuer, audience
+          and time claims against your own rules, is a separate step that needs the right key in your own code.
+        </dd>
+      </div>
+      <div>
+        <dt>Header and payload are encoded, not encrypted</dt>
+        <dd>
+          A signed token's first two segments are plain base64url, readable by anyone who holds the token string —
+          and a live token string itself works as a credential until it expires. There is also no key field here,
+          so an encrypted (JWE) token cannot be opened: its second segment is not the claims JSON and will not
+          decode as one.
+        </dd>
+      </div>
+      <div>
+        <dt>Short tokens stop with the segments message</dt>
+        <dd>
+          With fewer than two dot-separated parts, the message is{' '}
+          <code>Enter a JWT token with header.payload.signature segments.</code> That covers an empty field,
+          whitespace alone and a single segment without a dot.
+        </dd>
+      </div>
+      <div>
+        <dt>Every other failure shares one message</dt>
+        <dd>
+          Bad base64url characters in either of the first two segments, a header that decodes to text which is not
+          JSON, a payload that decodes to text which is not JSON, and even a payload or header that decodes to the
+          JSON value <code>null</code> all stop with the same message:{' '}
+          <code>Could not decode JWT header/payload JSON.</code> The message does not say which segment failed, so
+          check the header segment and the payload segment separately.
+        </dd>
+      </div>
+      <div>
+        <dt>Two-part and four-part tokens still decode</dt>
+        <dd>
+          A token with only <code>header.payload</code> decodes with <code>signaturePresent: false</code>, as does
+          one ending in a dot with an empty third segment. A token with a fourth segment decodes with{' '}
+          <code>true</code> and the extra segment ignored. Successful decoding therefore does not prove the input
+          was a well-formed three-part token.
+        </dd>
+      </div>
+    </dl>
+    <details class="jwt-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="jwt-rows">
+          <div>
+            <dt>How decoding is computed</dt>
+            <dd>
+              The trimmed input is split on <code>.</code>. The header and payload segments each pass through a
+              helper that trims the segment, maps <code>-</code> and <code>_</code> back to <code>+</code> and{' '}
+              <code>/</code>, appends <code>=</code> padding to a multiple of four, decodes the bytes with{' '}
+              <code>atob</code> and reads them with <code>TextDecoder</code> as UTF-8. Both texts are parsed with{' '}
+              <code>JSON.parse</code>, the meta line is built from <code>header.alg</code> and a numeric{' '}
+              <code>payload.exp</code> (converted with <code>toISOString()</code>), and the result is{' '}
+              <code>JSON.stringify</code> of an object holding <code>header</code>, <code>payload</code> and{' '}
+              <code>signaturePresent</code> with two-space indentation. No cryptographic verification call is made
+              for this tool.
+            </dd>
+          </div>
+          <div>
+            <dt>Text result with Copy output</dt>
+            <dd>
+              The result is JSON text on screen with a Copy output button; this tool offers no file download. The
+              on-screen preview is truncated after 600 lines or 120,000 characters with a note naming the total,
+              while Copy output still copies the full decoded JSON — use it rather than selecting from a truncated
+              preview.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .jwt-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .jwt-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .jwt-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .jwt-section p { margin: 0; max-inline-size: 74ch; }
+  .jwt-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .jwt-warning {
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid #b42318;
+    background: var(--canvas, #fff);
+  }
+
+  .jwt-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: jwt-step;
+  }
+  .jwt-steps li {
+    counter-increment: jwt-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .jwt-steps li::before {
+    content: counter(jwt-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .jwt-steps span { min-inline-size: 0; }
+
+  .jwt-segments { display: grid; gap: 16px; min-inline-size: 0; margin: 0; }
+  .jwt-segments figure { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
+  .jwt-segments figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .jwt-segments pre, .jwt-output {
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-x: auto;
+    min-inline-size: 0;
+  }
+  .jwt-meta { overflow-wrap: anywhere; }
+
+  .jwt-rows { display: grid; margin: 0; }
+  .jwt-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .jwt-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .jwt-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .jwt-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .jwt-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .jwt-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .jwt-technical summary::-webkit-details-marker { display: none; }
+  .jwt-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .jwt-technical[open] :global(svg) { transform: rotate(90deg); }
+  .jwt-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .jwt-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .jwt-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .jwt-section * { transition: none; }
+  }
+</style>
