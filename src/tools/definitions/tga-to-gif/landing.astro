@@ -1,0 +1,278 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const tgaPngHref = localizedPath('/image-tools/tga-to-png/', locale);
+const sections = [
+  { id: 'convert-steps', label: 'Convert a TGA' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'origin-alpha', label: 'Origin and alpha' },
+  { id: 'limits-and-failures', label: 'Limits and failures' },
+];
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="tg-section" aria-labelledby="convert-steps">
+    <h2 id="convert-steps" tabindex="-1">Convert a TGA to GIF</h2>
+    <ol class="tg-steps">
+      <li>
+        <h3>Choose TGA</h3>
+        <p>Under <strong>Source image</strong>, select <strong>Choose TGA</strong> or drag one <code>.tga</code> file into the area above. Which TGA variants are recognised is spelled out under Limits below — TGA has no magic bytes at the start of the file, so recognition rests on the header and footer.</p>
+      </li>
+      <li>
+        <h3>Leave the size blank, or set one side</h3>
+        <p><strong>Width (px)</strong> and <strong>Height (px)</strong> blank keep the displayed size. One side set scales the other proportionally; both set fit the picture inside them without changing its shape. There is no quality field for a GIF download.</p>
+      </li>
+      <li>
+        <h3>Convert TGA to GIF, then download</h3>
+        <p>Select <strong>Convert TGA to GIF</strong>, then use <strong>Download image</strong> for the <code>.gif</code> file. The name keeps the source base name — <code>sprite.tga</code> downloads as <code>sprite.gif</code>.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="tg-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: 64 × 32 px, stored bottom row first</h2>
+    <p>
+      The measured test file is a 64 × 32 px 32-bit TGA of 8,210 bytes with descriptor
+      <code>0x08</code>: 8 alpha bits, rows stored bottom-to-top. As displayed, the top-left quarter is opaque
+      <code>220, 36, 34</code>, the top-right quarter is fully transparent, the bottom-left quarter is
+      <code>32, 120, 208</code>, and the bottom-right quarter is <code>24, 190, 96</code> at alpha 128 (half
+      transparent). Its download is a 191-byte GIF89a at 64 × 32 px with one frame and a 4-entry global palette.
+    </p>
+    <dl class="tg-rows">
+      <div>
+        <dt>Opaque quarters</dt>
+        <dd>Read back as <code>220, 36, 34, 255</code> and <code>32, 120, 208, 255</code> — the same colours at the same size, turned upright from bottom-first storage.</dd>
+      </div>
+      <div>
+        <dt>Fully transparent quarter</dt>
+        <dd>Stays transparent: <code>0, 0, 0, 0</code>. It is not filled with white or black.</dd>
+      </div>
+      <div>
+        <dt>Half-alpha quarter</dt>
+        <dd>Comes out as <code>24, 190, 96, 255</code>. The colour survives and the half alpha does not: a GIF pixel here is either transparent or opaque.</dd>
+      </div>
+      <div>
+        <dt>Width set to 32</dt>
+        <dd>With Height left blank, the same file downloads at 32 × 16 px (238 bytes in the measured probe).</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="tg-section" aria-labelledby="origin-alpha">
+    <h2 id="origin-alpha" tabindex="-1">Stored bottom-up, shown upright; alpha snaps at 128</h2>
+    <p>
+      By default a TGA stores its first row at the bottom. Descriptor bit 5 (<code>0x20</code>) marks
+      top-to-bottom storage instead, and bit 4 marks right-to-left storage. The decoder reads those origin
+      bits, so the GIF shows the picture upright whichever corner the file starts from. In probing, one
+      8 × 4 px picture saved three ways — bottom-left (<code>0x00</code>), top-left (<code>0x20</code>) and
+      top-right (<code>0x30</code>) — produced byte-identical 101-byte GIFs.
+    </p>
+    <p>
+      In a 32-bit file the fourth byte of each pixel is its alpha. Probing every step of that byte shows the
+      snap point: alpha below 128 comes out transparent, alpha 128 and above opaque. A GIF carries a single
+      transparent palette index, so feathered shadows and anti-aliased edges harden instead of fading, and a
+      transparent pixel&rsquo;s colour is discarded. Colour is normalised while the TGA is decoded: pixels
+      become 8-bit sRGB at depth 8 and embedded metadata is stripped. A 24-bit source has no alpha byte, and
+      its GIF has no transparent index at all — every pixel is opaque.
+    </p>
+    <p>
+      A GIF stores pixels as indices into a palette of up to 256 entries. Smooth gradients and skin tones can
+      break into visible bands after that reduction. This tool gives you no palette-size, dither or
+      quality control to trade against it — Width and Height are the only settings — so for gradients or soft
+      edges, <a href={tgaPngHref}>TGA to PNG</a> is the closer copy.
+    </p>
+  </section>
+
+  <section class="tg-section" aria-labelledby="limits-and-failures">
+    <h2 id="limits-and-failures" tabindex="-1">Limits, recognition and refusal messages</h2>
+    <p>
+      One TGA up to 16 MB. The decoded picture can be up to 4,096 px on either side and 12.5 megapixels;
+      those caps are checked before any resizing, so setting a smaller Width cannot rescue a picture that is
+      already over them.
+    </p>
+    <details class="tg-technical">
+      <summary>Recognition, output name and every refusal message <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="tg-rows tg-rows-failures">
+          <div>
+            <dt>How a TGA is recognised</dt>
+            <dd>
+              Two ways in. A TGA 2.0 footer signature (<code>TRUEVISION-XFILE.</code>) at the end of the file
+              is enough on its own, and the decoder then reads the file it is given — in probing, footer
+              files with run-length packets and with a colour map decoded, and adding the footer to the
+              worked example changed nothing. Without that signature the header has to be uncompressed
+              true-colour (type 2, no colour map, 24 or 32 bits per pixel, each side at most 4,096 px) and
+              the total length has to match exactly: 18 header bytes plus the ID length in byte 0 plus
+              width × height × bytes per pixel, optionally plus 26 footer bytes.
+            </dd>
+          </div>
+          <div>
+            <dt>Input file and caps</dt>
+            <dd>
+              One <code>.tga</code> up to 16 MB. The decoded picture can be up to 4,096 px per side and
+              12.5 megapixels. Width and Height accept whole numbers from 1 to 4,096 px and fit the picture
+              inside the box without changing its shape.
+            </dd>
+          </div>
+          <div>
+            <dt>Output</dt>
+            <dd>
+              A single-frame GIF named after the source (<code>sprite.tga</code> → <code>sprite.gif</code>),
+              verified as GIF data before download. With both size fields blank it keeps the decoded width
+              and height; metadata stripped at decode time does not carry into the GIF.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This TGA file uses compression or a pixel depth this tool cannot read. Re-save it as an uncompressed 24-bit or 32-bit TGA and try again.&rdquo;</dt>
+            <dd>The header looks like a TGA (a known image type and pixel depth) but the file fails recognition: typically a run-length encoded TGA (types 9, 10 or 11) without the footer signature, a 16-bit file, an 8-bit greyscale file, or a truncated download whose length no longer matches its header. Re-save from the program that made it as an uncompressed 24-bit or 32-bit true-colour TGA and convert that instead.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
+            <dd>The bytes are not recognised as a TGA at all — commonly a damaged download, or a JPG, PNG or GIF renamed to <code>.tga</code>. Re-export a genuine TGA and check the contents, not just the extension; a real TGA is identified by its header fields or its footer signature, since the format has no opening magic bytes.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
+            <dd>The decoded picture is recognised but over 4,096 px on a side or over 12.5 megapixels. Make a smaller TGA copy and retry; the size fields here are applied after this check.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
+            <dd>A Width or Height value was not a whole number between 1 and 4,096. Clear the field to keep the original side, or type a valid size and convert again.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
+            <dd>The GIF encode failed on this device. Reducing Width or Height is the practical next step; <a href={tgaPngHref}>TGA to PNG</a> avoids the palette encode entirely.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
+            <dd>Conversion ran out of time on this device. A smaller TGA is the reliable fix; retrying the same large file usually reaches the same stop.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
+            <dd>The decoding worker itself failed to start on this device. Reload the page and convert again; a file that stops here never reached the recognition checks above.</dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .tg-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .tg-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .tg-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .tg-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .tg-section p { margin: 0; max-inline-size: 74ch; overflow-wrap: break-word; }
+  .tg-section a {
+    color: var(--primary-pressed, #1c44dc);
+    text-underline-offset: 3px;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+  }
+  .tg-section a:hover, .tg-section a:focus-visible { text-decoration-thickness: 2px; }
+  .tg-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- steps --- */
+  .tg-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: tg-step;
+  }
+  .tg-steps li {
+    counter-increment: tg-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .tg-steps li::before {
+    content: counter(tg-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-variant-numeric: tabular-nums;
+  }
+  .tg-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .tg-rows { display: grid; margin: 0; }
+  .tg-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .tg-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .tg-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .tg-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .tg-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
+
+  /* --- technical details --- */
+  .tg-technical { border-block: 1px solid var(--line, #e6e6e6); }
+  .tg-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+  .tg-technical summary::-webkit-details-marker { display: none; }
+  .tg-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .tg-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .tg-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .tg-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .tg-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .tg-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tg-section * { transition: none; }
+  }
+</style>
