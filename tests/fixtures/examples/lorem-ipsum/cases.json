@@ -1,0 +1,240 @@
+{
+  "note": "Deterministic rotation, not random text. The lorem-ipsum branch in src/tools/suite/text-suite.ts (lines 320-337) holds five fixed sentences and rotates through them by index: sentences mode joins count sentences (index i mod 5) with single spaces in one block with no newline; paragraphs mode makes exactly 4 sentences per paragraph (paragraph p starts at index p mod 5), joins sentences with single spaces and paragraphs with a blank line. Count is Math.max(1, Math.min(30, Number(count) || 3)): 99 clamps to 30, while 0, empty, null and non-numeric fall back to 3 (not 1); a negative clamps to 1. The branch returns text only (meta is null/absent). Same settings always produce the same text. Expectations verified in .scratch/lorem-ipsum-probe/probe.mjs; the sample field is exact probe output for sentences count 2, marked sample.",
+  "sample": {
+    "marked": "sample",
+    "name": "sentences 2 exact output",
+    "input": {
+      "unit": "sentences",
+      "count": 2
+    },
+    "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.",
+    "meta": null
+  },
+  "cases": [
+    {
+      "name": "paragraphs default 3",
+      "input": {
+        "unit": "paragraphs",
+        "count": "3"
+      },
+      "expected": {
+        "paragraphs": 3,
+        "sentencesPerParagraph": 4,
+        "totalSentences": 12,
+        "meta": null
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "paragraphs 1",
+      "input": {
+        "unit": "paragraphs",
+        "count": "1"
+      },
+      "expected": {
+        "paragraphs": 1,
+        "sentencesPerParagraph": 4,
+        "totalSentences": 4,
+        "meta": null
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "paragraphs 2",
+      "input": {
+        "unit": "paragraphs",
+        "count": "2"
+      },
+      "expected": {
+        "paragraphs": 2,
+        "sentencesPerParagraph": 4,
+        "totalSentences": 8,
+        "meta": null
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "paragraphs 5 rotation cycle",
+      "input": {
+        "unit": "paragraphs",
+        "count": "5"
+      },
+      "expected": {
+        "paragraphs": 5,
+        "sentencesPerParagraph": 4,
+        "totalSentences": 20,
+        "meta": null
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "sentences 1",
+      "input": {
+        "unit": "sentences",
+        "count": "1"
+      },
+      "expected": {
+        "paragraphs": 1,
+        "sentencesPerParagraph": 1,
+        "totalSentences": 1,
+        "meta": null
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "sentences 2 sample",
+      "input": {
+        "unit": "sentences",
+        "count": "2"
+      },
+      "expected": {
+        "paragraphs": 1,
+        "sentencesPerParagraph": 2,
+        "totalSentences": 2,
+        "meta": null
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "sentences 3",
+      "input": {
+        "unit": "sentences",
+        "count": "3"
+      },
+      "expected": {
+        "paragraphs": 1,
+        "sentencesPerParagraph": 3,
+        "totalSentences": 3,
+        "meta": null
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "sentences 7 wraps rotation",
+      "input": {
+        "unit": "sentences",
+        "count": "7"
+      },
+      "expected": {
+        "paragraphs": 1,
+        "sentencesPerParagraph": 7,
+        "totalSentences": 7,
+        "meta": null
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "sentences 30 maximum",
+      "input": {
+        "unit": "sentences",
+        "count": "30"
+      },
+      "expected": {
+        "paragraphs": 1,
+        "sentencesPerParagraph": 30,
+        "totalSentences": 30,
+        "meta": null
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "sentences 99 clamps to 30",
+      "input": {
+        "unit": "sentences",
+        "count": "99"
+      },
+      "expected": {
+        "paragraphs": 1,
+        "sentencesPerParagraph": 30,
+        "totalSentences": 30,
+        "meta": null
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "paragraphs 99 clamps to 30",
+      "input": {
+        "unit": "paragraphs",
+        "count": "99"
+      },
+      "expected": {
+        "paragraphs": 30,
+        "sentencesPerParagraph": 4,
+        "totalSentences": 120,
+        "meta": null
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "zero count falls back to 3 paragraphs",
+      "input": {
+        "unit": "paragraphs",
+        "count": "0"
+      },
+      "expected": {
+        "paragraphs": 3,
+        "sentencesPerParagraph": 4,
+        "totalSentences": 12,
+        "meta": null
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "empty count falls back to 3 sentences",
+      "input": {
+        "unit": "sentences",
+        "count": ""
+      },
+      "expected": {
+        "paragraphs": 1,
+        "sentencesPerParagraph": 3,
+        "totalSentences": 3,
+        "meta": null
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "negative count clamps to 1 (processor only)",
+      "input": {
+        "unit": "sentences",
+        "count": "-5"
+      },
+      "expected": {
+        "paragraphs": 1,
+        "sentencesPerParagraph": 1,
+        "totalSentences": 1,
+        "meta": null
+      },
+      "error": null,
+      "live": false
+    },
+    {
+      "name": "fractional count truncates in Array.from (processor only)",
+      "input": {
+        "unit": "sentences",
+        "count": "2.5"
+      },
+      "expected": {
+        "paragraphs": 1,
+        "sentencesPerParagraph": 2,
+        "totalSentences": 2,
+        "meta": null
+      },
+      "error": null,
+      "live": false
+    }
+  ]
+}

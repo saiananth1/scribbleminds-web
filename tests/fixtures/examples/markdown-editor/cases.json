@@ -1,0 +1,338 @@
+{
+  "tool": "markdown-editor",
+  "route": "/text-tools/markdown-editor/",
+  "title": "Markdown Editor",
+  "sourceFiles": {
+    "definition": "src/tools/definitions/markdown-editor/definition.ts",
+    "workspace": "src/tools/definitions/markdown-editor/workspace.astro",
+    "component": "src/components/interactive/MarkdownStudio.astro",
+    "shell": "src/components/interactive/StudioHeroShell.astro"
+  },
+  "staticExtraction": {
+    "studioRoot": "#studio-markdown-editor",
+    "entryField": "textarea[data-entry-for=\"input\"]",
+    "entryLabel": "Markdown to preview",
+    "entryPlaceholder": "Paste your Markdown",
+    "editorField": "textarea[data-input]",
+    "editorLabel": "Markdown",
+    "previewElement": "article[data-preview]",
+    "statusElement": "[data-status]",
+    "initialStatus": "0 words · 0 characters",
+    "emptyPreviewFallback": "<p><em>Nothing to preview yet.</em></p>",
+    "actions": {
+      "downloadHtml": "[data-action=\"download-html\"]",
+      "downloadMarkdown": "[data-action=\"download-md\"]",
+      "clear": "[data-action=\"clear\"]"
+    },
+    "launchButton": "[data-studio-launch]",
+    "parser": {
+      "kind": "custom inline converter in MarkdownStudio.astro (no markdown package)",
+      "usesMarkedPackage": false,
+      "usesDomPurify": false,
+      "previewAssignment": "previewEl.innerHTML = toHtml(text) || fallback",
+      "escaping": "esc() replaces & < > before inline markup is built",
+      "inlineOrder": [
+        "code",
+        "strong",
+        "em",
+        "link"
+      ],
+      "linkPattern": "[text](https?://...) with no spaces or ) in the address"
+    },
+    "wordCount": {
+      "basis": "source text",
+      "wordsExpression": "text.trim() ? text.trim().split(/\\s+/).length : 0",
+      "charactersExpression": "text.length",
+      "statusFormat": "`${words.toLocaleString()} words · ${text.length.toLocaleString()} characters`"
+    },
+    "downloads": [
+      {
+        "action": "download-md",
+        "label": "Download Markdown",
+        "filename": "markdown.md",
+        "blobType": "text/markdown",
+        "content": "editor source verbatim"
+      },
+      {
+        "action": "download-html",
+        "label": "Download HTML",
+        "filename": "markdown.html",
+        "blobType": "text/html",
+        "content": "fixed doctype/meta/title/body template around toHtml(source); no html/head element, no stylesheet"
+      }
+    ],
+    "initialContent": "",
+    "persistence": {
+      "localStorage": false,
+      "sessionStorage": false
+    },
+    "keyboardShortcuts": false,
+    "fileInput": false
+  },
+  "cases": [
+    {
+      "name": "worked mini-document",
+      "kind": "worked",
+      "live": true,
+      "note": "Heading, paragraph with strong, two-item list with inline code, blockquote, http link paragraph.",
+      "source": "# Weekly notes\n\nDraft the **release** notes.\n\n- Write the heading\n- Check the `preview`\n\n> Read it back before sending.\n\nSee [the guide](https://example.com/guide).",
+      "expectedPreviewHtml": "<h1>Weekly notes</h1>\n<p>Draft the <strong>release</strong> notes.</p>\n<ul>\n<li>Write the heading</li>\n<li>Check the <code>preview</code></li>\n</ul>\n<blockquote>Read it back before sending.</blockquote>\n<p>See <a href=\"https://example.com/guide\" rel=\"noopener noreferrer\" target=\"_blank\">the guide</a>.</p>",
+      "expectedPreviewShown": "<h1>Weekly notes</h1>\n<p>Draft the <strong>release</strong> notes.</p>\n<ul>\n<li>Write the heading</li>\n<li>Check the <code>preview</code></li>\n</ul>\n<blockquote>Read it back before sending.</blockquote>\n<p>See <a href=\"https://example.com/guide\" rel=\"noopener noreferrer\" target=\"_blank\">the guide</a>.</p>",
+      "words": 24,
+      "characters": 164,
+      "expectedStatus": "24 words · 164 characters",
+      "downloadMarkdown": {
+        "filename": "markdown.md",
+        "blobType": "text/markdown",
+        "content": "# Weekly notes\n\nDraft the **release** notes.\n\n- Write the heading\n- Check the `preview`\n\n> Read it back before sending.\n\nSee [the guide](https://example.com/guide)."
+      },
+      "downloadHtml": {
+        "filename": "markdown.html",
+        "blobType": "text/html",
+        "content": "<!doctype html>\n<meta charset=\"utf-8\">\n<title>Markdown preview</title>\n<body>\n<h1>Weekly notes</h1>\n<p>Draft the <strong>release</strong> notes.</p>\n<ul>\n<li>Write the heading</li>\n<li>Check the <code>preview</code></li>\n</ul>\n<blockquote>Read it back before sending.</blockquote>\n<p>See <a href=\"https://example.com/guide\" rel=\"noopener noreferrer\" target=\"_blank\">the guide</a>.</p>\n</body>"
+      }
+    },
+    {
+      "name": "empty editor",
+      "kind": "empty",
+      "live": true,
+      "note": "toHtml returns empty string; preview shows the fallback paragraph; downloads carry empty content.",
+      "source": "",
+      "expectedPreviewHtml": "",
+      "expectedPreviewShown": "<p><em>Nothing to preview yet.</em></p>",
+      "words": 0,
+      "characters": 0,
+      "expectedStatus": "0 words · 0 characters",
+      "downloadMarkdown": {
+        "filename": "markdown.md",
+        "blobType": "text/markdown",
+        "content": ""
+      },
+      "downloadHtml": {
+        "filename": "markdown.html",
+        "blobType": "text/html",
+        "content": "<!doctype html>\n<meta charset=\"utf-8\">\n<title>Markdown preview</title>\n<body>\n\n</body>"
+      }
+    },
+    {
+      "name": "headings and inline emphasis",
+      "kind": "headings",
+      "live": true,
+      "note": "Heading hashes count as words in the source-based status (10 words for this case).",
+      "source": "# Title\n\n## Section *two*\n\nA **bold** word and `code`.",
+      "expectedPreviewHtml": "<h1>Title</h1>\n<h2>Section <em>two</em></h2>\n<p>A <strong>bold</strong> word and <code>code</code>.</p>",
+      "expectedPreviewShown": "<h1>Title</h1>\n<h2>Section <em>two</em></h2>\n<p>A <strong>bold</strong> word and <code>code</code>.</p>",
+      "words": 10,
+      "characters": 54,
+      "expectedStatus": "10 words · 54 characters",
+      "downloadMarkdown": {
+        "filename": "markdown.md",
+        "blobType": "text/markdown",
+        "content": "# Title\n\n## Section *two*\n\nA **bold** word and `code`."
+      },
+      "downloadHtml": {
+        "filename": "markdown.html",
+        "blobType": "text/html",
+        "content": "<!doctype html>\n<meta charset=\"utf-8\">\n<title>Markdown preview</title>\n<body>\n<h1>Title</h1>\n<h2>Section <em>two</em></h2>\n<p>A <strong>bold</strong> word and <code>code</code>.</p>\n</body>"
+      }
+    },
+    {
+      "name": "markdown symbols counted as words",
+      "kind": "word-count",
+      "live": true,
+      "note": "Tokens are whitespace-separated source tokens: **bold**, and, *italic*, -, first, -, second = 7 words.",
+      "source": "**bold** and *italic*\n\n- first\n- second",
+      "expectedPreviewHtml": "<p><strong>bold</strong> and <em>italic</em></p>\n<ul>\n<li>first</li>\n<li>second</li>\n</ul>",
+      "expectedPreviewShown": "<p><strong>bold</strong> and <em>italic</em></p>\n<ul>\n<li>first</li>\n<li>second</li>\n</ul>",
+      "words": 7,
+      "characters": 39,
+      "expectedStatus": "7 words · 39 characters",
+      "downloadMarkdown": {
+        "filename": "markdown.md",
+        "blobType": "text/markdown",
+        "content": "**bold** and *italic*\n\n- first\n- second"
+      },
+      "downloadHtml": {
+        "filename": "markdown.html",
+        "blobType": "text/html",
+        "content": "<!doctype html>\n<meta charset=\"utf-8\">\n<title>Markdown preview</title>\n<body>\n<p><strong>bold</strong> and <em>italic</em></p>\n<ul>\n<li>first</li>\n<li>second</li>\n</ul>\n</body>"
+      }
+    },
+    {
+      "name": "fenced code escapes markup and ignores language",
+      "kind": "code-fence",
+      "live": true,
+      "note": "The js word after the fence adds no class; < and > are escaped in code and in the paragraph.",
+      "source": "```js\nconst label = \"<b>hi</b>\";\n```\n\nUse <b>literal</b> tags.",
+      "expectedPreviewHtml": "<pre><code>\nconst label = \"&lt;b&gt;hi&lt;/b&gt;\";\n</code></pre>\n<p>Use &lt;b&gt;literal&lt;/b&gt; tags.</p>",
+      "expectedPreviewShown": "<pre><code>\nconst label = \"&lt;b&gt;hi&lt;/b&gt;\";\n</code></pre>\n<p>Use &lt;b&gt;literal&lt;/b&gt; tags.</p>",
+      "words": 9,
+      "characters": 62,
+      "expectedStatus": "9 words · 62 characters",
+      "downloadMarkdown": {
+        "filename": "markdown.md",
+        "blobType": "text/markdown",
+        "content": "```js\nconst label = \"<b>hi</b>\";\n```\n\nUse <b>literal</b> tags."
+      },
+      "downloadHtml": {
+        "filename": "markdown.html",
+        "blobType": "text/html",
+        "content": "<!doctype html>\n<meta charset=\"utf-8\">\n<title>Markdown preview</title>\n<body>\n<pre><code>\nconst label = \"&lt;b&gt;hi&lt;/b&gt;\";\n</code></pre>\n<p>Use &lt;b&gt;literal&lt;/b&gt; tags.</p>\n</body>"
+      }
+    },
+    {
+      "name": "links accept http and https only",
+      "kind": "links",
+      "live": true,
+      "note": "Relative, mailto and bare URLs stay literal text; only [text](http(s)://...) becomes an anchor.",
+      "source": "See [the guide](https://example.com/guide), [local](/local), [mail](mailto:ada@example.com) and https://example.com/plain.",
+      "expectedPreviewHtml": "<p>See <a href=\"https://example.com/guide\" rel=\"noopener noreferrer\" target=\"_blank\">the guide</a>, [local](/local), [mail](mailto:ada@example.com) and https://example.com/plain.</p>",
+      "expectedPreviewShown": "<p>See <a href=\"https://example.com/guide\" rel=\"noopener noreferrer\" target=\"_blank\">the guide</a>, [local](/local), [mail](mailto:ada@example.com) and https://example.com/plain.</p>",
+      "words": 7,
+      "characters": 122,
+      "expectedStatus": "7 words · 122 characters",
+      "downloadMarkdown": {
+        "filename": "markdown.md",
+        "blobType": "text/markdown",
+        "content": "See [the guide](https://example.com/guide), [local](/local), [mail](mailto:ada@example.com) and https://example.com/plain."
+      },
+      "downloadHtml": {
+        "filename": "markdown.html",
+        "blobType": "text/html",
+        "content": "<!doctype html>\n<meta charset=\"utf-8\">\n<title>Markdown preview</title>\n<body>\n<p>See <a href=\"https://example.com/guide\" rel=\"noopener noreferrer\" target=\"_blank\">the guide</a>, [local](/local), [mail](mailto:ada@example.com) and https://example.com/plain.</p>\n</body>"
+      }
+    },
+    {
+      "name": "ordered lists tables strikethrough and images stay paragraphs",
+      "kind": "unsupported",
+      "live": true,
+      "note": "No ordered-list, table or strikethrough rule exists; the image syntax leaves ! before a link.",
+      "source": "1. first\n2. second\n\n| A | B |\n| --- | --- |\n\n~~gone~~ and ![alt](https://example.com/x.png)",
+      "expectedPreviewHtml": "<p>1. first</p>\n<p>2. second</p>\n<p>| A | B |</p>\n<p>| --- | --- |</p>\n<p>~~gone~~ and !<a href=\"https://example.com/x.png\" rel=\"noopener noreferrer\" target=\"_blank\">alt</a></p>",
+      "expectedPreviewShown": "<p>1. first</p>\n<p>2. second</p>\n<p>| A | B |</p>\n<p>| --- | --- |</p>\n<p>~~gone~~ and !<a href=\"https://example.com/x.png\" rel=\"noopener noreferrer\" target=\"_blank\">alt</a></p>",
+      "words": 17,
+      "characters": 91,
+      "expectedStatus": "17 words · 91 characters",
+      "downloadMarkdown": {
+        "filename": "markdown.md",
+        "blobType": "text/markdown",
+        "content": "1. first\n2. second\n\n| A | B |\n| --- | --- |\n\n~~gone~~ and ![alt](https://example.com/x.png)"
+      },
+      "downloadHtml": {
+        "filename": "markdown.html",
+        "blobType": "text/html",
+        "content": "<!doctype html>\n<meta charset=\"utf-8\">\n<title>Markdown preview</title>\n<body>\n<p>1. first</p>\n<p>2. second</p>\n<p>| A | B |</p>\n<p>| --- | --- |</p>\n<p>~~gone~~ and !<a href=\"https://example.com/x.png\" rel=\"noopener noreferrer\" target=\"_blank\">alt</a></p>\n</body>"
+      }
+    },
+    {
+      "name": "blockquote needs space and stays per line",
+      "kind": "blockquote",
+      "live": true,
+      "note": "Each > line is its own blockquote; >tight without the space is a paragraph.",
+      "source": "> one\n> two\n\n>tight",
+      "expectedPreviewHtml": "<blockquote>one</blockquote>\n<blockquote>two</blockquote>\n<p>&gt;tight</p>",
+      "expectedPreviewShown": "<blockquote>one</blockquote>\n<blockquote>two</blockquote>\n<p>&gt;tight</p>",
+      "words": 5,
+      "characters": 19,
+      "expectedStatus": "5 words · 19 characters",
+      "downloadMarkdown": {
+        "filename": "markdown.md",
+        "blobType": "text/markdown",
+        "content": "> one\n> two\n\n>tight"
+      },
+      "downloadHtml": {
+        "filename": "markdown.html",
+        "blobType": "text/html",
+        "content": "<!doctype html>\n<meta charset=\"utf-8\">\n<title>Markdown preview</title>\n<body>\n<blockquote>one</blockquote>\n<blockquote>two</blockquote>\n<p>&gt;tight</p>\n</body>"
+      }
+    },
+    {
+      "name": "unclosed list and fence are closed at end",
+      "kind": "unclosed",
+      "live": true,
+      "note": "The blank line closes the list; the open fence is closed after the last line.",
+      "source": "- one\n- two\n\n```\nnever closed",
+      "expectedPreviewHtml": "<ul>\n<li>one</li>\n<li>two</li>\n</ul>\n<pre><code>\nnever closed\n</code></pre>",
+      "expectedPreviewShown": "<ul>\n<li>one</li>\n<li>two</li>\n</ul>\n<pre><code>\nnever closed\n</code></pre>",
+      "words": 7,
+      "characters": 29,
+      "expectedStatus": "7 words · 29 characters",
+      "downloadMarkdown": {
+        "filename": "markdown.md",
+        "blobType": "text/markdown",
+        "content": "- one\n- two\n\n```\nnever closed"
+      },
+      "downloadHtml": {
+        "filename": "markdown.html",
+        "blobType": "text/html",
+        "content": "<!doctype html>\n<meta charset=\"utf-8\">\n<title>Markdown preview</title>\n<body>\n<ul>\n<li>one</li>\n<li>two</li>\n</ul>\n<pre><code>\nnever closed\n</code></pre>\n</body>"
+      }
+    },
+    {
+      "name": "inline replacements run code then strong",
+      "kind": "inline-order",
+      "live": true,
+      "note": "Code spans are replaced first, then strong runs over the whole line, including inside the code element.",
+      "source": "Use `**code**` here.",
+      "expectedPreviewHtml": "<p>Use <code><strong>code</strong></code> here.</p>",
+      "expectedPreviewShown": "<p>Use <code><strong>code</strong></code> here.</p>",
+      "words": 3,
+      "characters": 20,
+      "expectedStatus": "3 words · 20 characters",
+      "downloadMarkdown": {
+        "filename": "markdown.md",
+        "blobType": "text/markdown",
+        "content": "Use `**code**` here."
+      },
+      "downloadHtml": {
+        "filename": "markdown.html",
+        "blobType": "text/html",
+        "content": "<!doctype html>\n<meta charset=\"utf-8\">\n<title>Markdown preview</title>\n<body>\n<p>Use <code><strong>code</strong></code> here.</p>\n</body>"
+      }
+    },
+    {
+      "name": "heading needs space and underscores stay literal",
+      "kind": "heading-space",
+      "live": true,
+      "note": "#Title without a space is a paragraph; underscore emphasis is never converted.",
+      "source": "#Title\n\nUse _italic_ and __bold__.",
+      "expectedPreviewHtml": "<p>#Title</p>\n<p>Use _italic_ and __bold__.</p>",
+      "expectedPreviewShown": "<p>#Title</p>\n<p>Use _italic_ and __bold__.</p>",
+      "words": 5,
+      "characters": 34,
+      "expectedStatus": "5 words · 34 characters",
+      "downloadMarkdown": {
+        "filename": "markdown.md",
+        "blobType": "text/markdown",
+        "content": "#Title\n\nUse _italic_ and __bold__."
+      },
+      "downloadHtml": {
+        "filename": "markdown.html",
+        "blobType": "text/html",
+        "content": "<!doctype html>\n<meta charset=\"utf-8\">\n<title>Markdown preview</title>\n<body>\n<p>#Title</p>\n<p>Use _italic_ and __bold__.</p>\n</body>"
+      }
+    },
+    {
+      "name": "CRLF lines are normalized",
+      "kind": "crlf",
+      "live": true,
+      "note": "toHtml replaces CRLF with LF before splitting.",
+      "source": "# Title\r\n\r\nNext line",
+      "expectedPreviewHtml": "<h1>Title</h1>\n<p>Next line</p>",
+      "expectedPreviewShown": "<h1>Title</h1>\n<p>Next line</p>",
+      "words": 4,
+      "characters": 20,
+      "expectedStatus": "4 words · 20 characters",
+      "downloadMarkdown": {
+        "filename": "markdown.md",
+        "blobType": "text/markdown",
+        "content": "# Title\r\n\r\nNext line"
+      },
+      "downloadHtml": {
+        "filename": "markdown.html",
+        "blobType": "text/html",
+        "content": "<!doctype html>\n<meta charset=\"utf-8\">\n<title>Markdown preview</title>\n<body>\n<h1>Title</h1>\n<p>Next line</p>\n</body>"
+      }
+    }
+  ]
+}

@@ -1,0 +1,291 @@
+{
+  "source": "src/tools/suite/text-extras.ts markdown-diff branch (lines 175-202), replicated verbatim in .scratch/markdown-diff-probe/probe.mjs",
+  "workedLeft": "# Guide draft\nIntro line stays.\n## Install\nRun install first.\n## Usage\nPress Run.",
+  "workedRight": "# Guide draft\nIntro line stays.\n## Install\nRun install second.\n## Usage\nPress Run.\n## Changelog\nNew section.",
+  "workedOutput": "## Install — Changed\n## Install\nRun install second.\n\n## Changelog — Added\n## Changelog\nNew section.",
+  "workedMeta": "4 Markdown section(s) compared.",
+  "workedRows": [
+    [
+      "Section",
+      "Status"
+    ],
+    [
+      "Guide draft",
+      "Unchanged"
+    ],
+    [
+      "Install",
+      "Changed"
+    ],
+    [
+      "Usage",
+      "Unchanged"
+    ],
+    [
+      "Changelog",
+      "Added"
+    ]
+  ],
+  "cases": [
+    {
+      "name": "identical documents: one Unchanged section, fallback text",
+      "live": true,
+      "left": "# Notes\nAlpha line.\nBeta line.",
+      "right": "# Notes\nAlpha line.\nBeta line.",
+      "expectedText": "No section differences.",
+      "expectedMeta": "1 Markdown section(s) compared.",
+      "expectedRows": [
+        [
+          "Section",
+          "Status"
+        ],
+        [
+          "Notes",
+          "Unchanged"
+        ]
+      ]
+    },
+    {
+      "name": "one line changed: whole new section printed under a Changed header",
+      "live": true,
+      "left": "# Notes\nAlpha line.\nBeta line.",
+      "right": "# Notes\nAlpha line.\nBeta changed.",
+      "expectedText": "## Notes — Changed\n# Notes\nAlpha line.\nBeta changed.",
+      "expectedMeta": "1 Markdown section(s) compared.",
+      "expectedRows": [
+        [
+          "Section",
+          "Status"
+        ],
+        [
+          "Notes",
+          "Changed"
+        ]
+      ]
+    },
+    {
+      "name": "line added: section Changed, detail shows the right side",
+      "live": true,
+      "left": "# Notes\nAlpha line.",
+      "right": "# Notes\nAlpha line.\nBeta line.",
+      "expectedText": "## Notes — Changed\n# Notes\nAlpha line.\nBeta line.",
+      "expectedMeta": "1 Markdown section(s) compared.",
+      "expectedRows": [
+        [
+          "Section",
+          "Status"
+        ],
+        [
+          "Notes",
+          "Changed"
+        ]
+      ]
+    },
+    {
+      "name": "line removed: section Changed and the removed line is absent from detail",
+      "live": true,
+      "left": "# Notes\nAlpha line.\nBeta line.",
+      "right": "# Notes\nAlpha line.",
+      "expectedText": "## Notes — Changed\n# Notes\nAlpha line.",
+      "expectedMeta": "1 Markdown section(s) compared.",
+      "expectedRows": [
+        [
+          "Section",
+          "Status"
+        ],
+        [
+          "Notes",
+          "Changed"
+        ]
+      ]
+    },
+    {
+      "name": "moved line within a section: whole section Changed, no move marking",
+      "live": true,
+      "left": "# Notes\nAlpha line.\nBeta line.\nGamma line.",
+      "right": "# Notes\nGamma line.\nAlpha line.\nBeta line.",
+      "expectedText": "## Notes — Changed\n# Notes\nGamma line.\nAlpha line.\nBeta line.",
+      "expectedMeta": "1 Markdown section(s) compared.",
+      "expectedRows": [
+        [
+          "Section",
+          "Status"
+        ],
+        [
+          "Notes",
+          "Changed"
+        ]
+      ]
+    },
+    {
+      "name": "blank-line insertion inside a section is ignored",
+      "live": true,
+      "left": "# Notes\nAlpha line.\nBeta line.",
+      "right": "# Notes\nAlpha line.\n\nBeta line.",
+      "expectedText": "No section differences.",
+      "expectedMeta": "1 Markdown section(s) compared.",
+      "expectedRows": [
+        [
+          "Section",
+          "Status"
+        ],
+        [
+          "Notes",
+          "Unchanged"
+        ]
+      ]
+    },
+    {
+      "name": "trailing newline difference is ignored",
+      "live": true,
+      "left": "# Notes\nAlpha line.",
+      "right": "# Notes\nAlpha line.\n",
+      "expectedText": "No section differences.",
+      "expectedMeta": "1 Markdown section(s) compared.",
+      "expectedRows": [
+        [
+          "Section",
+          "Status"
+        ],
+        [
+          "Notes",
+          "Unchanged"
+        ]
+      ]
+    },
+    {
+      "name": "empty left: preamble Removed with empty body, heading section Added",
+      "live": true,
+      "left": "",
+      "right": "# Notes\nAlpha line.",
+      "expectedText": "## (preamble) — Removed\n\n\n## Notes — Added\n# Notes\nAlpha line.",
+      "expectedMeta": "1 Markdown section(s) compared.",
+      "expectedRows": [
+        [
+          "Section",
+          "Status"
+        ],
+        [
+          "Notes",
+          "Added"
+        ]
+      ]
+    },
+    {
+      "name": "empty both sides: 0 sections compared, fallback text",
+      "live": true,
+      "left": "",
+      "right": "",
+      "expectedText": "No section differences.",
+      "expectedMeta": "0 Markdown section(s) compared.",
+      "expectedRows": [
+        [
+          "Section",
+          "Status"
+        ]
+      ]
+    },
+    {
+      "name": "heading text change: old section Removed, new section Added",
+      "live": true,
+      "left": "# Old title\nAlpha line.",
+      "right": "# New title\nAlpha line.",
+      "expectedText": "## Old title — Removed\n# Old title\nAlpha line.\n\n## New title — Added\n# New title\nAlpha line.",
+      "expectedMeta": "2 Markdown section(s) compared.",
+      "expectedRows": [
+        [
+          "Section",
+          "Status"
+        ],
+        [
+          "Old title",
+          "Removed"
+        ],
+        [
+          "New title",
+          "Added"
+        ]
+      ]
+    },
+    {
+      "name": "heading level change with same text: section Changed",
+      "live": true,
+      "left": "# Title\nAlpha line.",
+      "right": "## Title\nAlpha line.",
+      "expectedText": "## Title — Changed\n## Title\nAlpha line.",
+      "expectedMeta": "1 Markdown section(s) compared.",
+      "expectedRows": [
+        [
+          "Section",
+          "Status"
+        ],
+        [
+          "Title",
+          "Changed"
+        ]
+      ]
+    },
+    {
+      "name": "preamble-only change: detail printed but meta counts 0 sections",
+      "live": true,
+      "left": "Alpha line.\nBeta line.",
+      "right": "Alpha line.\nBeta changed.",
+      "expectedText": "## (preamble) — Changed\nAlpha line.\nBeta changed.",
+      "expectedMeta": "0 Markdown section(s) compared.",
+      "expectedRows": [
+        [
+          "Section",
+          "Status"
+        ]
+      ]
+    },
+    {
+      "name": "CRLF on the left matches LF on the right (function level only)",
+      "live": false,
+      "left": "# Notes\r\nAlpha line.",
+      "right": "# Notes\nAlpha line.",
+      "expectedText": "No section differences.",
+      "expectedMeta": "1 Markdown section(s) compared.",
+      "expectedRows": [
+        [
+          "Section",
+          "Status"
+        ],
+        [
+          "Notes",
+          "Unchanged"
+        ]
+      ]
+    },
+    {
+      "name": "worked example: one Changed and one Added section among Unchanged ones",
+      "live": true,
+      "left": "# Guide draft\nIntro line stays.\n## Install\nRun install first.\n## Usage\nPress Run.",
+      "right": "# Guide draft\nIntro line stays.\n## Install\nRun install second.\n## Usage\nPress Run.\n## Changelog\nNew section.",
+      "expectedText": "## Install — Changed\n## Install\nRun install second.\n\n## Changelog — Added\n## Changelog\nNew section.",
+      "expectedMeta": "4 Markdown section(s) compared.",
+      "expectedRows": [
+        [
+          "Section",
+          "Status"
+        ],
+        [
+          "Guide draft",
+          "Unchanged"
+        ],
+        [
+          "Install",
+          "Changed"
+        ],
+        [
+          "Usage",
+          "Unchanged"
+        ],
+        [
+          "Changelog",
+          "Added"
+        ]
+      ]
+    }
+  ]
+}

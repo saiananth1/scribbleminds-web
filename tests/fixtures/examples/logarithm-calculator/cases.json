@@ -1,0 +1,449 @@
+{
+  "note": "Cases for the logarithm-calculator branch in src/tools/suite/calc-suite.ts (lines 741-749): x = num('value', 1000), base = num('base', 10), guard `x <= 0 || base <= 0 || base === 1` throws 'Enter x > 0 and base > 0 (base != 1).' before any Math.log runs, meta `log_${base}(${x}) = ${fmt(Math.log(x) / Math.log(base), 6)}` (change of base via natural logs), rows [['Function','Result'], [custom log_base(x), ...], ['ln(x)', ...], ['log10(x)', ...], ['log2(x)', ...]] with every value formatted fmt(v, 6) (Intl en-US, maximumFractionDigits 6, thousands grouped, trailing zeros dropped). The ln/log10/log2 row labels are literal and do not change with the chosen base; only the first row substitutes the entered base and value. num() (lines 75-78) falls back (1000 / 10) only when Number(value) is not finite; empty number fields arrive from the workbench client as null and Number(null) === 0 === Number(''), so empties hit the guard and are refused, never -Infinity/NaN rows. Registry defaults are value 1000 / base 10 (src/tools/suite/registry.ts lines 3535-3549). Expectations were verified by replicating that branch in .scratch/logarithm-calculator-probe/probe.mjs. Processor-only shapes (non-numeric fallback) are marked live:false because the numeric fields do not accept that typed input.",
+  "cases": [
+    {
+      "name": "registry defaults 1000 base 10",
+      "input": {
+        "value": "1000",
+        "base": "10"
+      },
+      "expected": {
+        "meta": "log_10(1000) = 3",
+        "rows": [
+          [
+            "Function",
+            "Result"
+          ],
+          [
+            "log_10(1000)",
+            "3"
+          ],
+          [
+            "ln(x)",
+            "6.907755"
+          ],
+          [
+            "log10(x)",
+            "3"
+          ],
+          [
+            "log2(x)",
+            "9.965784"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "value 1 is zero in every base",
+      "input": {
+        "value": "1",
+        "base": "10"
+      },
+      "expected": {
+        "meta": "log_10(1) = 0",
+        "rows": [
+          [
+            "Function",
+            "Result"
+          ],
+          [
+            "log_10(1)",
+            "0"
+          ],
+          [
+            "ln(x)",
+            "0"
+          ],
+          [
+            "log10(x)",
+            "0"
+          ],
+          [
+            "log2(x)",
+            "0"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "value e approx 2.718281828 has ln of 1",
+      "input": {
+        "value": "2.718281828",
+        "base": "10"
+      },
+      "expected": {
+        "meta": "log_10(2.718281828) = 0.434294",
+        "rows": [
+          [
+            "Function",
+            "Result"
+          ],
+          [
+            "log_10(2.718281828)",
+            "0.434294"
+          ],
+          [
+            "ln(x)",
+            "1"
+          ],
+          [
+            "log10(x)",
+            "0.434294"
+          ],
+          [
+            "log2(x)",
+            "1.442695"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "value 8 base 2 custom row is exactly 3",
+      "input": {
+        "value": "8",
+        "base": "2"
+      },
+      "expected": {
+        "meta": "log_2(8) = 3",
+        "rows": [
+          [
+            "Function",
+            "Result"
+          ],
+          [
+            "log_2(8)",
+            "3"
+          ],
+          [
+            "ln(x)",
+            "2.079442"
+          ],
+          [
+            "log10(x)",
+            "0.90309"
+          ],
+          [
+            "log2(x)",
+            "3"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "value 8 base 0.5 custom row is exactly -3",
+      "input": {
+        "value": "8",
+        "base": "0.5"
+      },
+      "expected": {
+        "meta": "log_0.5(8) = -3",
+        "rows": [
+          [
+            "Function",
+            "Result"
+          ],
+          [
+            "log_0.5(8)",
+            "-3"
+          ],
+          [
+            "ln(x)",
+            "2.079442"
+          ],
+          [
+            "log10(x)",
+            "0.90309"
+          ],
+          [
+            "log2(x)",
+            "3"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "value 1 base 0.5",
+      "input": {
+        "value": "1",
+        "base": "0.5"
+      },
+      "expected": {
+        "meta": "log_0.5(1) = -0",
+        "rows": [
+          [
+            "Function",
+            "Result"
+          ],
+          [
+            "log_0.5(1)",
+            "-0"
+          ],
+          [
+            "ln(x)",
+            "0"
+          ],
+          [
+            "log10(x)",
+            "0"
+          ],
+          [
+            "log2(x)",
+            "0"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "tiny value 0.0001 base 10",
+      "input": {
+        "value": "0.0001",
+        "base": "10"
+      },
+      "expected": {
+        "meta": "log_10(0.0001) = -4",
+        "rows": [
+          [
+            "Function",
+            "Result"
+          ],
+          [
+            "log_10(0.0001)",
+            "-4"
+          ],
+          [
+            "ln(x)",
+            "-9.21034"
+          ],
+          [
+            "log10(x)",
+            "-4"
+          ],
+          [
+            "log2(x)",
+            "-13.287712"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "large value 1000000000000 base 10",
+      "input": {
+        "value": "1000000000000",
+        "base": "10"
+      },
+      "expected": {
+        "meta": "log_10(1000000000000) = 12",
+        "rows": [
+          [
+            "Function",
+            "Result"
+          ],
+          [
+            "log_10(1000000000000)",
+            "12"
+          ],
+          [
+            "ln(x)",
+            "27.631021"
+          ],
+          [
+            "log10(x)",
+            "12"
+          ],
+          [
+            "log2(x)",
+            "39.863137"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "value 100 base 3 non-integer custom row",
+      "input": {
+        "value": "100",
+        "base": "3"
+      },
+      "expected": {
+        "meta": "log_3(100) = 4.191807",
+        "rows": [
+          [
+            "Function",
+            "Result"
+          ],
+          [
+            "log_3(100)",
+            "4.191807"
+          ],
+          [
+            "ln(x)",
+            "4.60517"
+          ],
+          [
+            "log10(x)",
+            "2"
+          ],
+          [
+            "log2(x)",
+            "6.643856"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "base 1 is refused",
+      "input": {
+        "value": "1000",
+        "base": "1"
+      },
+      "expected": {
+        "meta": null,
+        "rows": null
+      },
+      "error": "Enter x > 0 and base > 0 (base != 1).",
+      "live": true
+    },
+    {
+      "name": "value 0 is refused",
+      "input": {
+        "value": "0",
+        "base": "10"
+      },
+      "expected": {
+        "meta": null,
+        "rows": null
+      },
+      "error": "Enter x > 0 and base > 0 (base != 1).",
+      "live": true
+    },
+    {
+      "name": "value -5 is refused",
+      "input": {
+        "value": "-5",
+        "base": "10"
+      },
+      "expected": {
+        "meta": null,
+        "rows": null
+      },
+      "error": "Enter x > 0 and base > 0 (base != 1).",
+      "live": true
+    },
+    {
+      "name": "base 0 is refused",
+      "input": {
+        "value": "1000",
+        "base": "0"
+      },
+      "expected": {
+        "meta": null,
+        "rows": null
+      },
+      "error": "Enter x > 0 and base > 0 (base != 1).",
+      "live": true
+    },
+    {
+      "name": "base -2 is refused",
+      "input": {
+        "value": "1000",
+        "base": "-2"
+      },
+      "expected": {
+        "meta": null,
+        "rows": null
+      },
+      "error": "Enter x > 0 and base > 0 (base != 1).",
+      "live": true
+    },
+    {
+      "name": "both fields empty are refused (empty reads as 0)",
+      "input": {
+        "value": "",
+        "base": ""
+      },
+      "expected": {
+        "meta": null,
+        "rows": null
+      },
+      "error": "Enter x > 0 and base > 0 (base != 1).",
+      "live": true
+    },
+    {
+      "name": "empty value with base 10 is refused",
+      "input": {
+        "value": "",
+        "base": "10"
+      },
+      "expected": {
+        "meta": null,
+        "rows": null
+      },
+      "error": "Enter x > 0 and base > 0 (base != 1).",
+      "live": true
+    },
+    {
+      "name": "empty base with value 1000 is refused",
+      "input": {
+        "value": "1000",
+        "base": ""
+      },
+      "expected": {
+        "meta": null,
+        "rows": null
+      },
+      "error": "Enter x > 0 and base > 0 (base != 1).",
+      "live": true
+    },
+    {
+      "name": "non-numeric processor values fall back to 1000 and 10",
+      "input": {
+        "value": "abc",
+        "base": "xyz"
+      },
+      "expected": {
+        "meta": "log_10(1000) = 3",
+        "rows": [
+          [
+            "Function",
+            "Result"
+          ],
+          [
+            "log_10(1000)",
+            "3"
+          ],
+          [
+            "ln(x)",
+            "6.907755"
+          ],
+          [
+            "log10(x)",
+            "3"
+          ],
+          [
+            "log2(x)",
+            "9.965784"
+          ]
+        ]
+      },
+      "error": null,
+      "live": false
+    }
+  ]
+}
