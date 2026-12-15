@@ -1,0 +1,333 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'calculate-emi', label: 'Calculate EMI' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-emi-is-counted', label: 'How EMI is counted' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Outputs verified against the processor code with the node probe in
+// .scratch/emi-calculator-probe/probe.mjs (same arithmetic as
+// src/tools/suite/calc-extras.ts, emi-calculator branch). Amounts carry a
+// $ prefix in the outputs: the processor formats them with a hardcoded $
+// and two decimal places.
+const examples = [
+  {
+    title: 'Defaults left unchanged: 250,000 over 20 years at 7.5%',
+    calculation:
+      'Monthly rate 7.5 ÷ 1200 = 0.00625. Tenure becomes 20 × 12 = 240 months, and (1 + r)^240 is about 4.4608. The monthly EMI comes from the reducing-balance formula in the next section.',
+    result: 'Monthly EMI $2,013.98 over 240 months.',
+    meta: 'Principal $250,000.00 · Annual rate 7.50% · Tenure 20 year(s) (240 months) · Monthly EMI $2,013.98 · Total interest $233,355.92 · Total payable $483,355.92',
+  },
+  {
+    title: '100,000 over 1 year at 10%',
+    calculation:
+      'Monthly rate 10 ÷ 1200 = 0.008333…, tenure 1 × 12 = 12 months, and (1 + r)^12 is about 1.104713. Applying the same formula gives the monthly figure below.',
+    result: 'Monthly EMI $8,791.59 over 12 months.',
+    meta: 'Principal $100,000.00 · Annual rate 10.00% · Tenure 1 year(s) (12 months) · Monthly EMI $8,791.59 · Total interest $5,499.06 · Total payable $105,499.06',
+  },
+  {
+    title: '12,000 over 1 year at 0% — the separate zero-rate branch',
+    calculation:
+      'At a 0% annual rate there is no interest to spread, so the calculator divides the principal by the number of months: 12,000 ÷ 12 = 1,000. Total interest is 0.00 and total payable equals the principal.',
+    result: 'Monthly EMI $1,000.00 over 12 months.',
+    meta: 'Principal $12,000.00 · Annual rate 0.00% · Tenure 1 year(s) (12 months) · Monthly EMI $1,000.00 · Total interest $0.00 · Total payable $12,000.00',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="emi-section" aria-labelledby="calculate-emi">
+    <h2 id="calculate-emi" tabindex="-1">Enter the loan amount, annual rate and years, then read the monthly estimate</h2>
+    <ol class="emi-steps">
+      <li>
+        <span>
+          <strong>Set Principal amount.</strong> It starts at 250000. Enter the amount to be
+          repaid over the term, as a plain number in one money unit — the results below add a
+          $ prefix to their formatting.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Annual rate (%) and Years.</strong> They start at 7.5 and 20. Enter the
+          rate as a yearly percentage (7.5, not 0.075) and the term in years; fractional years
+          are allowed, so 1.5 means 18 months. On the landing stage only Principal amount
+          shows — select <strong>EMI Calculator</strong> once to open the workspace, where the
+          annual rate and years fields appear, then set them.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select EMI Calculator, then read the rows.</strong> The line above the table
+          gives the monthly EMI and the number of months. The rows are
+          <strong>Principal</strong>, <strong>Annual rate</strong>, <strong>Tenure</strong>,
+          <strong>Monthly EMI</strong>, <strong>Total interest</strong> and
+          <strong>Total payable</strong>. Treat these as estimates worked out from the values
+          you entered, using one fixed annual rate.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="emi-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <ul class="emi-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p>{example.calculation}</p>
+          <p><strong>{example.result}</strong></p>
+          <p class="emi-meta">{example.meta}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      Totals are multiplied out from the unrounded monthly EMI before anything is displayed.
+      In the second example the displayed $8,791.59 × 12 would be $105,499.08, while Total
+      payable shows $105,499.06 — that two-cent gap is display rounding, not a different loan.
+      A fractional term works the same way: 50,000 over 1.5 years at 12% gives a Monthly EMI
+      of $3,049.10 over 18 months, with Total interest $4,883.84.
+    </p>
+  </section>
+
+  <section class="emi-section" aria-labelledby="how-emi-is-counted">
+    <h2 id="how-emi-is-counted" tabindex="-1">How the monthly EMI is counted</h2>
+    <p>
+      The annual percentage is first turned into a monthly rate,
+      <code>r = Annual rate (%) ÷ 1200</code>, and the term in years is turned into a number of
+      months, <code>n = Years × 12</code> rounded to the nearest whole month. When
+      <code>r</code> is above zero, the equal monthly payment is the reducing-balance formula
+      <code>EMI = P × r × (1 + r)^n ÷ ((1 + r)^n − 1)</code>, where <code>P</code> is the
+      principal amount. That is the fixed payment that would repay the principal over
+      <code>n</code> months when each month’s interest is charged on the balance still
+      outstanding, so the interest part of later payments is smaller as the balance falls.
+      When <code>r</code> is zero the formula is replaced by a plain split,
+      <code>EMI = P ÷ n</code>. Total payable is the unrounded EMI multiplied by
+      <code>n</code>, and Total interest is Total payable minus the principal. Only the three
+      entered values are used — one principal, one fixed annual rate and one term — so fees,
+      taxes, insurance, prepayments and rate changes are not part of these figures.
+    </p>
+  </section>
+
+  <section class="emi-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and very short tenures</h2>
+    <dl class="emi-rows">
+      <div>
+        <dt>No refusal message — but a zero-month tenure produces unusable rows</dt>
+        <dd>
+          There is no error text for empty, zero or negative entries. An empty Years field is
+          read as 0 and then floored to 0.01 years, which rounds to 0 months; with a positive
+          principal the monthly EMI then shows as $∞ and Total interest and Total payable as
+          $NaN. Zero and negative Years land on exactly the same rows. Treat any such row as
+          invalid and enter a term of at least a month (0.05 years already rounds to 1 month)
+          instead.
+        </dd>
+      </div>
+      <div>
+        <dt>Outputs</dt>
+        <dd>
+          Principal, Annual rate, Tenure, Monthly EMI, Total interest and Total payable only.
+          There is no month-by-month schedule, no split of each payment into interest and
+          principal, no remaining-balance or payoff-date figure to set or read.
+        </dd>
+      </div>
+    </dl>
+    <details class="emi-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="emi-rows">
+          <div>
+            <dt>Rounding and display</dt>
+            <dd>
+              Principal, Monthly EMI, Total interest and Total payable are shown with a $
+              prefix and exactly two decimal places. The Annual rate row shows the entered
+              percentage to two decimals followed by %, and the Tenure row shows the years
+              value as entered (after the 0.01 floor described above) next to the rounded
+              month count actually used. All money arithmetic uses the unrounded EMI, so the
+              displayed monthly figure times the months can differ from displayed Total
+              payable by a few cents, as in the $8,791.59 example above.
+            </dd>
+          </div>
+          <div>
+            <dt>Defaults</dt>
+            <dd>
+              The three fields start at 250000 principal, a 7.5 annual rate and 20 years, so
+              selecting EMI Calculator without changing anything gives a Monthly EMI of
+              $2,013.98 over 240 months, Total interest $233,355.92 and Total payable
+              $483,355.92.
+            </dd>
+          </div>
+          <div>
+            <dt>Empty and negative entries</dt>
+            <dd>
+              An empty field is read as 0 rather than replaced by its starting value. An empty
+              or negative Principal amount is treated as 0, giving $0.00 on every money row
+              over the entered term. An empty or negative Annual rate is treated as 0%, which
+              takes the zero-rate branch: 12,000 over 1 year with a blank or −3 rate gives the
+              same $1,000.00 monthly figure as an explicit 0%. Empty, zero and negative Years
+              are floored to 0.01 years and round to 0 months, producing the $∞ and $NaN rows
+              described above rather than an error message.
+            </dd>
+          </div>
+          <div>
+            <dt>Fractional years and month rounding</dt>
+            <dd>
+              Years is multiplied by 12 and rounded to the nearest whole month before the
+              formula runs, while the Tenure row still shows the years value you entered:
+              80,000 over 2.54 years at 9% shows “2.54 year(s) (30 months)” and uses 30
+              months, giving a Monthly EMI of $2,987.85, Total interest $9,635.59 and Total
+              payable $89,635.59. Enter whole years or exact fractions such as 1.5 when the
+              month count matters to you.
+            </dd>
+          </div>
+          <div>
+            <dt>One fixed rate, equal payments</dt>
+            <dd>
+              A single annual rate is held constant for the whole term and every monthly
+              payment is the same amount. There are no inputs for a changing or floating rate,
+              extra or missed payments, fees, taxes or insurance, and no payment start date —
+              amounts a lender or contract actually charges under different terms will differ
+              from this estimate, so compare the entered rate and term against your own
+              paperwork rather than treating the rows as an offer.
+            </dd>
+          </div>
+          <div>
+            <dt>The $ prefix</dt>
+            <dd>
+              Every money row carries a $ prefix with no currency field and no conversion: it
+              is part of the display formatting. Enter your amounts in a single unit and read
+              the $ as that formatting, not as a statement about which currency the loan is in.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .emi-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .emi-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .emi-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .emi-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .emi-section p { margin: 0; max-inline-size: 74ch; }
+  .emi-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .emi-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: emi-step;
+  }
+  .emi-steps li {
+    counter-increment: emi-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .emi-steps li::before {
+    content: counter(emi-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .emi-steps span { min-inline-size: 0; }
+
+  .emi-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .emi-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .emi-examples h3 { margin: 0; }
+  .emi-examples p { overflow-wrap: anywhere; }
+  .emi-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .emi-rows { display: grid; margin: 0; }
+  .emi-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .emi-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .emi-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .emi-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .emi-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .emi-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .emi-technical summary::-webkit-details-marker { display: none; }
+  .emi-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .emi-technical[open] :global(svg) { transform: rotate(90deg); }
+  .emi-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .emi-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .emi-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .emi-section * { transition: none; }
+  }
+</style>

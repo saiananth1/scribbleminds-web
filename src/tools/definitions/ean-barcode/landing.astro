@@ -1,0 +1,400 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'make-an-ean-13', label: 'Make an EAN-13' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'how-encoding-works', label: 'How encoding works' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Module pattern, check digit and sizes below were verified against the
+// tool's own encoding code in .scratch/ean-barcode-probe/probe.mjs. That
+// probe regenerated the SVG from a mirror of the encoder, then decoded the
+// rects independently — chunking the 95 modules, reverse-looking-up each
+// 7-module pattern, recovering the first digit from the L/G parity sequence
+// at probe time — and recomputing the mod-10 check digit. The pattern below
+// is the 95 modules of 5901234123457 in order.
+const exampleModules = '10100010110100111011001100100110111101001110101010110011011011001000010101110010011101000100101';
+const examples = [
+  {
+    text: '590123412345',
+    weighted: '5×1 + 9×3 + 0×1 + 1×3 + 2×1 + 3×3 + 4×1 + 1×3 + 2×1 + 3×3 + 4×1 + 5×3 = 83',
+    check: '83 mod 10 = 3, so the check digit is (10 − 3) mod 10 = 7',
+    full: 'Full number: 5901234123457',
+    meta: 'Parity LGGLLG · 95 modules · SVG 222 × 114 · 49 filled-module rects · ean-barcode-5901234123457.svg',
+  },
+  {
+    text: '400638133393',
+    weighted: '4×1 + 0×3 + 0×1 + 6×3 + 3×1 + 8×3 + 1×1 + 3×3 + 3×1 + 3×3 + 9×1 + 3×3 = 89',
+    check: '89 mod 10 = 9, so the check digit is (10 − 9) mod 10 = 1',
+    full: 'Full number: 4006381333931',
+    meta: 'Parity LGLLGG · 95 modules · SVG 222 × 114 · 45 filled-module rects · ean-barcode-4006381333931.svg',
+  },
+] as const;
+
+const parityRows = [
+  ['0', 'LLLLLL'],
+  ['1', 'LLGLGG'],
+  ['2', 'LLGGLG'],
+  ['3', 'LLGGGL'],
+  ['4', 'LGLLGG'],
+  ['5', 'LGGLLG'],
+  ['6', 'LGGGLL'],
+  ['7', 'LGLGLG'],
+  ['8', 'LGLGGL'],
+  ['9', 'LGGLGL'],
+] as const;
+
+const digitRows = [
+  ['0', '0001101', '0100111', '1110010'],
+  ['1', '0011001', '0110011', '1100110'],
+  ['2', '0010011', '0011011', '1101100'],
+  ['3', '0111101', '0100001', '1000010'],
+  ['4', '0100011', '0011101', '1011100'],
+  ['5', '0110001', '0111001', '1001110'],
+  ['6', '0101111', '0000101', '1010000'],
+  ['7', '0111011', '0010001', '1000100'],
+  ['8', '0110111', '0001001', '1001000'],
+  ['9', '0001011', '0010111', '1110100'],
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="ean-section" aria-labelledby="make-an-ean-13">
+    <h2 id="make-an-ean-13" tabindex="-1">Enter 12 digits, then generate the SVG</h2>
+    <ol class="ean-steps">
+      <li>
+        <span>
+          <strong>Enter the first 12 digits.</strong> The field is labelled
+          “First 12 digits (check digit auto-computed)” and holds at most
+          13 characters. Leading and trailing whitespace is removed, and
+          only digits are kept for the count that follows.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Generate EAN-13.</strong> The tool computes the
+          13th digit itself. The result line reads
+          “EAN-BARCODE (5901234123457)” for the worked example below, and
+          the output shows the SVG source and a preview of the bars with
+          all 13 digits printed underneath.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Download the .svg file.</strong> SVG is the only download
+          format — there is no PNG option and no setting for bar width, bar
+          height or colour. The filename is <code>ean-barcode-</code> plus
+          the full 13-digit number.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="ean-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: 590123412345</h2>
+    <div class="ean-diagram" aria-hidden="true">
+      <div class="ean-modules">
+        {exampleModules.split('').map((bit) => <span class:list={{ on: bit === '1' }} />)}
+      </div>
+      <p>101 &nbsp;·&nbsp; six left digits &nbsp;·&nbsp; 01010 &nbsp;·&nbsp; six right digits &nbsp;·&nbsp; 101</p>
+    </div>
+    <ul class="ean-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.text}</h3>
+          <p>{example.weighted}.</p>
+          <p>{example.check}.</p>
+          <p>{example.full}.</p>
+          <p class="ean-meta">{example.meta}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      Decoding the first example’s rects gives the same digits back:
+      the left six patterns are the L and G patterns below, their parity
+      sequence LGGLLG identifies the first digit 5, the right six patterns
+      are R patterns for 123457, and recomputing the weighted sum over
+      590123412345 returns check digit 7. Every EAN-13 from this tool is
+      95 modules — 3 + 42 + 5 + 42 + 3 — so at 2 units per module with
+      16 units of blank margin at each end the SVG is always
+      95 × 2 + 32 = 222 units wide and 114 units high.
+    </p>
+  </section>
+
+  <section class="ean-section" aria-labelledby="how-encoding-works">
+    <h2 id="how-encoding-works" tabindex="-1">How the encoding works</h2>
+    <p>
+      The check digit is computed from the 12 digits you enter: digits in
+      odd positions (1st, 3rd, 5th … from the left) are multiplied by 1
+      and digits in even positions by 3, the twelve products are added,
+      and the check digit is <code>(10 − (sum mod 10)) mod 10</code>. For
+      590123412345 the products add to 83, 83 mod 10 is 3, and
+      (10 − 3) mod 10 is 7, giving the 13-digit number 5901234123457.
+    </p>
+    <p>
+      The bars themselves run left to right as: a 3-module start guard
+      <code>101</code>, the second to seventh digits in six 7-module
+      patterns, a 5-module centre guard <code>01010</code>, the eighth to
+      thirteenth digits — the last of them the check digit — in six
+      7-module R patterns, and a 3-module end guard <code>101</code>. The
+      first digit has no pattern of its own: it is carried by whether
+      each of the six left patterns uses the L set or the G set. A first
+      digit of 5 selects LGGLLG, so the left digits 901234 are drawn as
+      L9, G0, G1, L2, L3, G4. The full 13-digit number is printed under
+      the bars in the SVG, centred at x = 111.
+    </p>
+  </section>
+
+  <section class="ean-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and the blank margins</h2>
+    <dl class="ean-rows">
+      <div>
+        <dt>Too few digits</dt>
+        <dd>
+          After non-digits are removed, fewer than 12 digits stops the
+          generation with “Enter at least 12 digits.” A short number and
+          a field of letters reach the same message, because only the
+          digit count is tested.
+        </dd>
+      </div>
+      <div>
+        <dt>The 13th digit is not checked</dt>
+        <dd>
+          The tool keeps the first 12 digits and computes a new check
+          digit, so a 13-digit value is accepted without comparing its
+          last digit. Entering 5901234123459 — with a wrong final digit —
+          still downloads the label 5901234123457. There is no
+          bad-check-digit message in this tool: check the result line
+          before downloading.
+        </dd>
+      </div>
+      <div>
+        <dt>Empty field</dt>
+        <dd>
+          A completely empty field encodes the default 400638133393
+          instead, giving 4006381333931. Whitespace alone is different:
+          it is trimmed to nothing, leaves a digit count of zero, and
+          stops with “Enter at least 12 digits.”
+        </dd>
+      </div>
+      <div>
+        <dt>Fixed drawing</dt>
+        <dd>
+          Every download uses the same drawing: 2-unit modules, bars
+          74 units high starting 14 units from the top, a 13-unit
+          monospace label at y = 104, and a 222 × 114 canvas. The guard
+          bars and centre guard are drawn at the same height as every
+          other bar. Nothing in the tool changes module width, bar
+          height, colours or margins.
+        </dd>
+      </div>
+      <div>
+        <dt>Blank margins</dt>
+        <dd>
+          Each end of the bars has a 16-unit blank margin inside the SVG —
+          eight 2-unit modules. That is the whole margin the file
+          contains, and there is no setting to widen it. This page makes
+          no claim about reading the code at any particular printed size;
+          keep the blank ends intact when you place the SVG, rather than
+          cropping them away.
+        </dd>
+      </div>
+    </dl>
+    <details class="ean-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="ean-rows">
+          <div>
+            <dt>First-digit parity</dt>
+            <dd>
+              The first digit selects the L/G sequence for the six left
+              digits, exactly as coded:
+              <span class="ean-table">
+                {parityRows.map(([digit, pattern]) => (
+                  <span><strong>{digit}</strong> {pattern}</span>
+                ))}
+              </span>
+              Digit 0 selects LLLLLL, the same left patterns used when
+              the number is written as a 12-digit UPC-A with a leading 0.
+            </dd>
+          </div>
+          <div>
+            <dt>Digit patterns</dt>
+            <dd>
+              Each digit pattern is seven modules, chosen by lookup from
+              the coded tables (L, then G, then R):
+              <span class="ean-table">
+                {digitRows.map(([digit, l, g, r]) => (
+                  <span><strong>{digit}</strong> L {l} · G {g} · R {r}</span>
+                ))}
+              </span>
+            </dd>
+          </div>
+          <div>
+            <dt>One rect per filled module</dt>
+            <dd>
+              Each filled (“1”) module is emitted as its own rectangle,
+              2 units wide and 74 units high, at y = 14. That is why the
+              rect counts above — 49 for 5901234123457 and 45 for
+              4006381333931 — match the count of 1-modules in each
+              95-module pattern.
+            </dd>
+          </div>
+          <div>
+            <dt>Check digit zero</dt>
+            <dd>
+              When the weighted sum already ends in 0, the outer modulo
+              in <code>(10 − (sum mod 10)) mod 10</code> gives check
+              digit 0 rather than 10. Twelve zeroes are the limiting
+              case in the probe: sum 0, check digit 0, parity LLLLLL.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .ean-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .ean-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ean-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ean-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .ean-section p { margin: 0; max-inline-size: 74ch; }
+  .ean-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .ean-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: ean-step;
+  }
+  .ean-steps li {
+    counter-increment: ean-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .ean-steps li::before {
+    content: counter(ean-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .ean-steps span { min-inline-size: 0; }
+
+  .ean-diagram {
+    display: grid;
+    gap: 10px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+    text-align: center;
+  }
+  .ean-modules { display: flex; inline-size: 100%; min-inline-size: 0; }
+  .ean-modules span { flex: 1 1 0; block-size: 56px; min-inline-size: 0; }
+  .ean-modules span.on { background: var(--deep-blue, #051c2c); }
+  .ean-diagram p { margin: 0 auto; color: var(--muted, #5a6b7a); font-size: 0.875rem; overflow-wrap: anywhere; }
+
+  .ean-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .ean-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .ean-examples h3 { margin: 0; overflow-wrap: anywhere; }
+  .ean-examples p { overflow-wrap: anywhere; }
+  .ean-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .ean-rows { display: grid; margin: 0; }
+  .ean-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ean-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ean-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ean-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+  .ean-table { display: grid; gap: 2px; margin-block-start: 8px; font-family: monospace; font-size: 0.8125rem; }
+  .ean-table span { overflow-wrap: anywhere; }
+
+  .ean-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .ean-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .ean-technical summary::-webkit-details-marker { display: none; }
+  .ean-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .ean-technical[open] :global(svg) { transform: rotate(90deg); }
+  .ean-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .ean-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .ean-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ean-section * { transition: none; }
+  }
+</style>

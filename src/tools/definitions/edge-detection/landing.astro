@@ -1,0 +1,387 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+const sections = [
+  { id: 'edge-steps', label: 'Run edge detection' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'how-gradient-works', label: 'How the gradient works' },
+  { id: 'limits-and-output', label: 'Limits and output' },
+];
+
+// Worked-example pixels verified with .scratch/edge-detection-probe/probe.mjs, which
+// mirrors the processor in src/tools/suite/images-extras.ts (slug 'edge-detection'):
+//   gray = R*0.299 + G*0.587 + B*0.114          (stored in a Float32Array, 0-255 scale)
+//   gx = -TL - 2*L - BL + TR + 2*R + BR        (3x3 Sobel, left column against right)
+//   gy = -TL - 2*T - TR + BL + 2*B + BR        (3x3 Sobel, top row against bottom)
+//   mag = Math.min(255, Math.hypot(gx, gy))    written to R, G and B; alpha written 255
+// Neighbour coordinates outside the picture are clamped to the nearest edge pixel.
+// Fixtures: tests/fixtures/examples/edge-detection/{step,soft-step,colour-step,flat,impulse}.png.
+// They are test fixtures only, not served from this page.
+const points = [
+  { name: 'step.png (16 × 12 px), flat black at (3, 6)', around: 'Black on every side: the 3 × 3 neighbourhood is all black', output: 'rgb(0, 0, 0)', outputHex: '#000000' },
+  { name: 'step.png, edge column at (7, 6) and (8, 6)', around: 'Black left half against white right half', output: 'rgb(255, 255, 255)', outputHex: '#ffffff' },
+  { name: 'step.png, top row at (7, 0)', around: 'Same black–white boundary, in the top row of the picture', output: 'rgb(255, 255, 255)', outputHex: '#ffffff' },
+  { name: 'soft-step.png (16 × 12 px), edge at (7, 6)', around: 'Gray 80 against gray 112, a difference of 32', output: 'rgb(128, 128, 128)', outputHex: '#808080' },
+  { name: 'colour-step.png (16 × 12 px), edge at (7, 6)', around: 'Pure blue rgb(0, 0, 255) against pure red rgb(255, 0, 0)', output: 'rgb(189, 189, 189)', outputHex: '#bdbdbd' },
+  { name: 'flat.png (12 × 12 px), centre at (6, 6)', around: 'One flat rust colour rgb(200, 120, 60) everywhere', output: 'rgb(0, 0, 0)', outputHex: '#000000' },
+  { name: 'impulse.png (9 × 9 px), centre pixel at (4, 4)', around: 'The single gray 100 pixel on black; it is the centre of its own neighbourhood', output: 'rgb(0, 0, 0)', outputHex: '#000000' },
+  { name: 'impulse.png, neighbour at (3, 4)', around: 'Immediately left of the gray 100 pixel', output: 'rgb(200, 200, 200)', outputHex: '#c8c8c8' },
+  { name: 'impulse.png, diagonal neighbour at (3, 3)', around: 'Diagonally up-left of the gray 100 pixel', output: 'rgb(141, 141, 141)', outputHex: '#8d8d8d' },
+] as const;
+---
+
+<ToolLandingGuide {marketing} {sections} singleColumn>
+
+  <section class="edge-section" aria-labelledby="edge-steps">
+    <h2 id="edge-steps" tabindex="-1">Find where the picture changes, and draw only that</h2>
+    <p>
+      Each run reads one picture, scores the change in brightness around every pixel with a pair of
+      3 &times; 3 Sobel kernels, and writes that change as a gray value: black where the neighbourhood
+      is flat, brighter where it changes quickly. A flat white area comes out black just as a flat
+      black area does — the output records local change, not the picture&rsquo;s own tones or colours.
+    </p>
+    <ol class="edge-steps">
+      <li>
+        <h3>Choose file</h3>
+        <p>
+          Select <strong>Choose file</strong> or drag one image file into the area above. The file field
+          accepts <code>.png</code>, <code>.jpg</code>, <code>.jpeg</code>, <code>.webp</code>,
+          <code>.gif</code>, <code>.avif</code>, <code>.bmp</code>, <code>.svg</code>,
+          <code>.tiff</code>, <code>.heic</code>, <code>.ico</code> and <code>.tga</code>. One image is
+          processed per run — the processor reads the first file it is given, at its original width
+          and height.
+        </p>
+      </li>
+      <li>
+        <h3>There is no threshold or intensity control</h3>
+        <p>
+          The file field is the only field: there is no threshold, intensity, blur or kernel-choice
+          option to set. The weighted grayscale conversion, the two Sobel kernels and the clamp at 255
+          below are fixed in code, so a faint change and a hard edge are both reported, at their own
+          strength, with nothing binarised away.
+        </p>
+      </li>
+      <li>
+        <h3>Run Edge Detection, then download</h3>
+        <p>
+          Select <strong>Edge Detection</strong> and download the PNG named from your file plus
+          <code>-edges</code>, such as <code>step-edges.png</code>. The result line reads
+          &ldquo;step-edges.png (16 &times; 12).&rdquo; for a 16 &times; 12 px source.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="edge-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: steps, a flat field and a single pixel</h2>
+    <p>
+      Five small opaque pictures — a black–white step, a gray 80-to-112 step, a blue-to-red step, a
+      flat rust field and a single gray 100 pixel on black — each unchanged in size. Output pixels at
+      the named points of the downloaded PNG:
+    </p>
+    <div class="edge-scroll" role="region" aria-labelledby="worked-example" tabindex="0">
+      <table>
+        <caption class="visually-hidden">
+          Fixture and point, the neighbourhood there, and the exact output pixel for the worked edge-detection examples
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Fixture and point</th>
+            <th scope="col">Neighbourhood at that point</th>
+            <th scope="col">Output pixel</th>
+          </tr>
+        </thead>
+        <tbody>
+          {points.map(({ name, around, output, outputHex }) => (
+            <tr>
+              <th scope="row">{name}</th>
+              <td>{around}</td>
+              <td><span class="edge-swatch" style={`background:${outputHex}`} aria-hidden="true"></span>{output}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p>
+      A sharp step lands on two adjacent columns, one on each side of the boundary: at <code>(7, 6)</code>
+      and <code>(8, 6)</code> both neighbours across the edge are counted, so both pixels reach
+      <code>rgb(255, 255, 255)</code>. The top row is no exception — <code>(7, 0)</code> is
+      <code>rgb(255, 255, 255)</code> too, because out-of-range neighbours repeat the edge pixel
+      rather than reading as black padding. A 32-level gray step stops at <code>rgb(128, 128, 128)</code>
+      instead of being forced to white, and the flat rust field is black everywhere: its colour is
+      scored as one gray value, and a neighbourhood that never changes has a gradient of zero.
+    </p>
+  </section>
+
+  <section class="edge-section" aria-labelledby="how-gradient-works">
+    <h2 id="how-gradient-works" tabindex="-1">How the gradient is computed, pixel by pixel</h2>
+    <dl class="edge-rows">
+      <div>
+        <dt>Grayscale first, on the 0–255 scale</dt>
+        <dd>
+          Each pixel is reduced to one gray value, <code>R&times;0.299 + G&times;0.587 + B&times;0.114</code>:
+          green counts most, blue least, and the score is kept on the ordinary 0–255 scale with no
+          division by 255. Colour reaches the kernels only through this number, so two colours with
+          the same weighted score are indistinguishable to the next step.
+        </dd>
+      </div>
+      <div>
+        <dt>Two Sobel kernels over the 3 × 3 neighbourhood</dt>
+        <dd>
+          Left–right change is <code>gx = −TL − 2L − BL + TR + 2R + BR</code> and top–bottom change is
+          <code>gy = −TL − 2T − TR + BL + 2B + BR</code>, using the gray values of the eight neighbours.
+          The middle row or column of each kernel carries the weight 2. The Sobel pair is applied
+          directly to that gray array — there is no separate blur pass in the code before it.
+        </dd>
+      </div>
+      <div>
+        <dt>Euclidean magnitude, clamped, with no threshold</dt>
+        <dd>
+          Each output pixel is <code>min(255, hypot(gx, gy))</code>, written to the red, green and blue
+          channels alike, with alpha written as 255. There is no threshold step, no thinning to a
+          one-pixel line and no rescaling of the result to fill 0–255: a magnitude of 128 stays
+          <code>rgb(128, 128, 128)</code>, and anything past 255 is cut off at 255.
+        </dd>
+      </div>
+      <div>
+        <dt>Borders repeat the edge pixel; size and alpha</dt>
+        <dd>
+          A neighbour position outside the picture is clamped to the nearest edge pixel, so the top
+          row reuses the top row and the left column reuses the left column. The output PNG is the
+          same width and height as the decoded picture — no resizing, cropping, padding or added
+          frame — and every output pixel is fully opaque gray.
+        </dd>
+      </div>
+    </dl>
+    <details class="edge-technical">
+      <summary>Arithmetic and edge cases, exactly as coded <Icon name="chevron" size={20} /></summary>
+      <div>
+        <p>
+          The soft step by hand: gray 80 against gray 112 differs by 32, so at the boundary
+          <code>gx = (1 + 2 + 1) &times; 112 − (1 + 2 + 1) &times; 80 = 128</code> and <code>gy = 0</code>,
+          giving <code>hypot(128, 0) = 128</code>. The colour step: blue scores
+          <code>0.114 &times; 255 = 29.07</code> and red scores <code>0.299 &times; 255 = 76.245</code>, a
+          difference of 47.175, so <code>gx = 4 &times; 47.175 = 188.7</code>, which the byte channel
+          rounds to 189. The code stores the gray array in a <code>Float32Array</code> before the
+          kernels read it.
+        </p>
+        <p>
+          Saturation arrives quickly. On a straight vertical or horizontal step the responding kernel
+          sums four times the gray difference, so a difference of 64 already gives a magnitude of 256
+          and is clamped to 255 — the black–white step&rsquo;s 1020 is cut to the same white as a
+          far gentler step&rsquo;s. The single-pixel fixture shows the other end of the arithmetic:
+          the centre pixel itself scores 0, because the centre carries weight 0 in both kernels, its
+          side neighbours reach <code>2 &times; 100 = 200</code> in one kernel, and a diagonal neighbour
+          gets <code>gx = 100</code> and <code>gy = 100</code>, so
+          <code>hypot(100, 100) = 141.42</code> rounds to 141. Pixels two or more away never see the
+          bright pixel in their 3 &times; 3 neighbourhood and stay black.
+        </p>
+      </div>
+    </details>
+  </section>
+
+  <section class="edge-section" aria-labelledby="limits-and-output">
+    <h2 id="limits-and-output" tabindex="-1">Limits and output</h2>
+    <p class="edge-lede">
+      The picture is capped at 40 megapixels, the download is always a same-size PNG, and the stop
+      messages below are the processor&rsquo;s own words.
+    </p>
+    <details class="edge-technical">
+      <summary>Limits, output naming and stop messages <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="edge-rows edge-rows-failures">
+          <div>
+            <dt>Pixel cap</dt>
+            <dd>
+              Width &times; height may not pass 40,000,000 pixels (40 megapixels): a 6,324 &times; 6,324 px
+              picture (39,992,976 px) is under it, while 6,325 &times; 6,325 px (40,005,625 px) is refused
+              with &ldquo;Image exceeds the 40-megapixel browser canvas limit.&rdquo; rather than shrunk.
+              This processor sets no byte-size or per-side limit of its own in code.
+            </dd>
+          </div>
+          <div>
+            <dt>Output</dt>
+            <dd>
+              One PNG at the same width and height as the decoded picture, named
+              <code>your-file-edges.png</code>, for example <code>step-edges.png</code> for the worked
+              example. The result line reads &ldquo;step-edges.png (16 &times; 12).&rdquo; for that source.
+              A re-run of the same source suggests the same name again — the name carries no settings,
+              and there are none to record.
+            </dd>
+          </div>
+          <div>
+            <dt>Decoding</dt>
+            <dd>
+              The picture is decoded as a single bitmap from the first file supplied, and the canvas is
+              sized from that bitmap. The code passes no options object to the bitmap decoder, so no
+              explicit orientation or resize option is applied by this processor.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Choose an image first.&rdquo;</dt>
+            <dd>The processor&rsquo;s guard for a run with no file supplied. Choose an image, then select Edge Detection again.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Canvas 2D context is unavailable.&rdquo;</dt>
+            <dd>The browser could not provide a canvas drawing context for the decoded picture.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Could not encode image.&rdquo;</dt>
+            <dd>The edge canvas could not be written out as a PNG.</dd>
+          </div>
+          <div>
+            <dt>A file that cannot be decoded</dt>
+            <dd>
+              The bytes are not a readable image — commonly a damaged download, or a file renamed to an
+              image extension whose contents are something else. Re-export it as an image and check the
+              contents, not just the extension.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .edge-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .edge-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .edge-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .edge-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .edge-section p { margin: 0; overflow-wrap: break-word; }
+  .edge-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .edge-lede { max-inline-size: 72ch; }
+
+  /* --- steps --- */
+  .edge-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: edge-step;
+  }
+  .edge-steps li {
+    counter-increment: edge-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .edge-steps li::before {
+    content: counter(edge-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .edge-steps p { margin: 0; }
+
+  /* --- worked-example table --- */
+  .edge-scroll { overflow-x: auto; min-inline-size: 0; }
+  .edge-scroll:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
+  .edge-section table { inline-size: 100%; min-inline-size: 30rem; border-collapse: collapse; }
+  .edge-section :is(td, th) {
+    text-align: start;
+    vertical-align: top;
+    padding: 12px 16px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    line-height: 1.55;
+    font-variant-numeric: tabular-nums;
+  }
+  .edge-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
+  .edge-section thead { background: var(--hover-gray, #f1f3fd); }
+  .edge-swatch {
+    display: inline-block;
+    inline-size: 14px;
+    block-size: 14px;
+    margin-inline-end: 8px;
+    border: 1px solid var(--line-strong, #d0d0d0);
+    border-radius: 0;
+    vertical-align: -2px;
+  }
+
+  /* --- labelled rows --- */
+  .edge-rows { display: grid; margin: 0; }
+  .edge-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .edge-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .edge-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .edge-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .edge-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
+
+  /* --- technical details --- */
+  .edge-technical { border-block: 1px solid var(--line, #e6e6e6); }
+  .edge-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+  .edge-technical summary::-webkit-details-marker { display: none; }
+  .edge-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .edge-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .edge-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .edge-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .edge-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .edge-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (min-width: 768px) {
+    .edge-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .edge-section * { transition: none; }
+  }
+</style>

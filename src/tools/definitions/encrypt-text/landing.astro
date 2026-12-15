@@ -1,0 +1,312 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'encrypt-steps', label: 'Encrypt the text' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'output-format', label: 'What the output contains' },
+  { id: 'limits-and-errors', label: 'Passphrase rule, limits and errors' },
+] as const;
+
+// Structural counts verified with the mirrored encrypt/decrypt code in
+// .scratch/encrypt-text-probe/probe.mjs (cases in
+// tests/fixtures/examples/encrypt-text/cases.json). Salt and IV are drawn
+// fresh on every run, so no single ciphertext string is quoted here: the
+// example below fixes the plaintext and the resulting byte/character counts
+// only. The throwaway passphrase used in the probe is not printed.
+const examplePlaintext = 'Archive the signed copy in the blue folder before Friday.';
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <div class="et-guide">
+    <section class="et-section" aria-labelledby="encrypt-steps">
+      <h2 id="encrypt-steps" tabindex="-1">Enter the plaintext and passphrase, then encrypt</h2>
+      <ol class="et-steps">
+        <li>
+          <span>
+            <strong>Put the text to be encrypted in Plaintext message.</strong> The encrypt branch
+            encodes that field as UTF-8 bytes; it adds no title, filename or other header of its own.
+          </span>
+        </li>
+        <li>
+          <span>
+            <strong>Type the passphrase into Encryption passphrase (min 4 chars).</strong> That field
+            is the only key material Encrypt Text asks for. There is no field for a salt, IV, raw key
+            or iteration count — the first two are generated during the run and the rest are fixed
+            in the code (below).
+          </span>
+        </li>
+        <li>
+          <span>
+            <strong>Select Encrypt Text and copy the sm1:... output.</strong> The output text is a
+            single string beginning <code>sm1:</code>. Decrypt Text later needs that whole string
+            plus the same passphrase.
+          </span>
+        </li>
+      </ol>
+    </section>
+
+    <section class="et-section" aria-labelledby="worked-example">
+      <h2 id="worked-example" tabindex="-1">Worked example: same length, different characters each run</h2>
+      <p>Enter this plaintext (57 UTF-8 bytes) in <strong>Plaintext message</strong>:</p>
+      <p><code class="et-code">{examplePlaintext}</code></p>
+      <p>
+        Add a passphrase that meets the coded rule below — in the probe and tests this is a throwaway
+        value, described generically here and not printed on this page — then select
+        <strong>Encrypt Text</strong>.
+      </p>
+      <p>
+        The output has this shape: <code>sm1:</code> followed by 135 base64url characters, 139
+        characters in total, with no <code>=</code> padding and no <code>+</code> or <code>/</code>
+        characters. Encrypting the same plaintext with the same passphrase again produces a
+        <em>different</em> 139-character string, because the salt and IV bytes are redrawn for every
+        run; either string decrypts back to the plaintext above with that passphrase, and a different
+        passphrase does not decrypt it.
+      </p>
+    </section>
+
+    <section class="et-section" aria-labelledby="output-format">
+      <h2 id="output-format" tabindex="-1">What is packed into the sm1: string</h2>
+      <p>
+        Each run draws a fresh 16-byte salt and a fresh 12-byte IV with
+        <code>crypto.getRandomValues</code>, derives an AES-256 key from the passphrase and that salt
+        using PBKDF2-HMAC-SHA-256 with 120,000 iterations, and encrypts the UTF-8 bytes with AES-GCM
+        using that IV. The three resulting byte ranges are concatenated in this order, encoded as
+        base64url (the <code>-</code> and <code>_</code> alphabet, with <code>=</code> padding
+        removed) and prefixed with <code>sm1:</code>:
+      </p>
+      <dl class="et-rows">
+        <div>
+          <dt>Bytes 0–15: salt (16 bytes)</dt>
+          <dd>
+            The PBKDF2 salt drawn for this run. It travels inside the string so Decrypt Text can
+            re-derive the same key from the passphrase; the 120,000 iteration count is fixed in the
+            code and is not stored in the string.
+          </dd>
+        </div>
+        <div>
+          <dt>Bytes 16–27: IV (12 bytes)</dt>
+          <dd>The AES-GCM <code>iv</code> drawn for this run, packed between the salt and the encrypted bytes.</dd>
+        </div>
+        <div>
+          <dt>Bytes 28 to the end: ciphertext + tag</dt>
+          <dd>
+            The encrypted UTF-8 bytes with the 16-byte (128-bit) GCM authentication tag appended. No
+            additional authenticated data is set, and no tag length is chosen separately — the
+            defaults of that encrypt call are what Decrypt Text later verifies.
+          </dd>
+        </div>
+      </dl>
+      <p>
+        Size check for the worked example: 57 plaintext bytes + 16 salt + 12 IV + 16 tag = 101 packed
+        bytes, encoded as 135 base64url characters after the <code>sm1:</code> prefix. In general a
+        plaintext of <em>P</em> UTF-8 bytes packs to <em>P</em> + 44 bytes, so the length of the
+        output string follows the byte length of the input text.
+      </p>
+    </section>
+
+    <section class="et-section" aria-labelledby="limits-and-errors">
+      <h2 id="limits-and-errors" tabindex="-1">Passphrase rule, limits and errors</h2>
+      <dl class="et-rows">
+        <div>
+          <dt>Minimum passphrase length: 4 characters</dt>
+          <dd>
+            The encrypt branch refuses any passphrase shorter than 4 characters with “Use a passphrase
+            of at least 4 characters.” That includes an empty passphrase, which gets this same
+            message — there is no separate empty-passphrase message on the encrypt side. Exactly 4
+            characters passes this check; the branch checks no other passphrase property and sets no
+            maximum.
+          </dd>
+        </div>
+        <div>
+          <dt>Empty plaintext</dt>
+          <dd>
+            An empty <strong>Plaintext message</strong> is refused with “Enter text to encrypt.” This
+            check runs before the passphrase-length check, so empty text with an empty or short
+            passphrase still reports the empty-text message.
+          </dd>
+        </div>
+        <div>
+          <dt>Only two inputs</dt>
+          <dd>
+            The tool takes the plaintext field and the passphrase field only. There is no hex input,
+            no raw-key field and no way to supply a salt, IV or iteration count, so the output layout
+            above is the only one this tool writes.
+          </dd>
+        </div>
+        <div>
+          <dt>Remembering the passphrase</dt>
+          <dd>
+            Decrypt Text asks for the same passphrase and reads the salt and IV out of the string;
+            nothing in the string records the passphrase, and this tool has no passphrase-recovery
+            field. A string encrypted under one passphrase does not decrypt under another.
+          </dd>
+        </div>
+      </dl>
+      <details class="et-technical">
+        <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+        <div>
+          <dl class="et-rows">
+            <div>
+              <dt>Error messages, verbatim</dt>
+              <dd>
+                Empty plaintext: “Enter text to encrypt.” Passphrase shorter than 4 characters
+                (empty included): “Use a passphrase of at least 4 characters.” Those are the only two
+                refusals in the encrypt branch.
+              </dd>
+            </div>
+            <div>
+              <dt>Fresh salt and IV per run</dt>
+              <dd>
+                <code>crypto.getRandomValues</code> fills a new 16-byte salt and a new 12-byte IV on
+                every encryption, which is why repeated runs on identical inputs differ in their
+                characters while keeping the same decoded length. The derived key is used with
+                usages <code>encrypt</code> and <code>decrypt</code> and is not exported by the encrypt
+                branch.
+              </dd>
+            </div>
+            <div>
+              <dt>Fixed derivation parameters</dt>
+              <dd>
+                PBKDF2-HMAC-SHA-256, 120,000 iterations, AES-256-GCM with the packed 12-byte IV and
+                the default 128-bit tag, no additional authenticated data. Only the salt, IV,
+                ciphertext and tag are stored in the string (after <code>sm1:</code>); there is no
+                stored iteration count, algorithm choice or version field beyond that prefix.
+              </dd>
+            </div>
+            <div>
+              <dt>No trimming in the encrypt branch</dt>
+              <dd>
+                The branch reads the two fields as given: the empty-text check is a plain falsiness
+                test, so whitespace-only plaintext is encrypted as its UTF-8 bytes rather than
+                refused, and passphrase length is the field length as typed. Spaces that are part of
+                either field are therefore part of what is encrypted or derived from.
+              </dd>
+            </div>
+            <div>
+              <dt>Output</dt>
+              <dd>
+                The <code>sm1:</code> string as the output text, with a status line naming AES-256-GCM
+                and PBKDF2 at 120,000 SHA-256 iterations. The tool does not save a copy of the
+                plaintext or passphrase in the output string.
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </details>
+    </section>
+  </div>
+</ToolLandingGuide>
+
+<style>
+  .et-guide { display: grid; gap: 40px; min-inline-size: 0; }
+  .et-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .et-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .et-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .et-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .et-section p { margin: 0; max-inline-size: 74ch; }
+  .et-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .et-code { overflow-wrap: anywhere; word-break: break-all; }
+
+  .et-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: et-step;
+  }
+  .et-steps li {
+    counter-increment: et-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .et-steps li::before {
+    content: counter(et-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .et-steps span { min-inline-size: 0; }
+
+  .et-rows { display: grid; margin: 0; }
+  .et-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .et-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .et-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .et-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .et-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .et-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .et-technical summary::-webkit-details-marker { display: none; }
+  .et-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .et-technical[open] :global(svg) { transform: rotate(90deg); }
+  .et-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .et-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .et-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .et-section * { transition: none; }
+  }
+</style>
