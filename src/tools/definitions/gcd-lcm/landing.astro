@@ -1,0 +1,347 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'enter-two-integers', label: 'Enter two integers' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-gcd-and-lcm-work', label: 'How GCD and LCM work' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Outputs verified against the processor code with the node probe in
+// .scratch/gcd-lcm-probe/probe.mjs (same arithmetic as
+// src/tools/suite/calc-suite.ts, gcd-lcm branch: truncate both fields
+// toward zero and take absolute values, refuse a truncated field of 0,
+// find the gcd by repeated remainders, then form the LCM as
+// (first integer / gcd) × second integer). The remainder pairs and
+// divisions in the worked steps are the hand-checked maths behind each
+// result; the tool itself shows no working steps.
+const examples = [
+  {
+    title: 'Defaults left unchanged: 48 and 18',
+    calculation:
+      'The greatest common divisor of 48 and 18 is 6. The LCM follows the order the tool uses — divide the first integer by the GCD, then multiply by the second: (48 ÷ 6) × 18 = 8 × 18 = 144. Dividing both integers by 6 also gives the reduced pair 8 / 3.',
+    result: 'GCD (Greatest Common Divisor): 6',
+    meta: 'Line: GCD = 6 · LCM = 144 · LCM (Least Common Multiple): 144 · Simplified Fraction: 8 / 3',
+  },
+  {
+    title: 'Coprime integers: 7 and 13',
+    calculation:
+      '7 and 13 share no divisor above 1, so the GCD is 1 and the pair is coprime. The LCM is (7 ÷ 1) × 13 = 91, and dividing both integers by 1 leaves the reduced pair unchanged at 7 / 13.',
+    result: 'GCD (Greatest Common Divisor): 1',
+    meta: 'Line: GCD = 1 · LCM = 91 · LCM (Least Common Multiple): 91 · Simplified Fraction: 7 / 13',
+  },
+  {
+    title: 'Equal integers: 12 and 12',
+    calculation:
+      'When both integers are the same, that value is its own greatest common divisor. The GCD is 12, the LCM is (12 ÷ 12) × 12 = 1 × 12 = 12, and the reduced pair is 1 / 1.',
+    result: 'GCD (Greatest Common Divisor): 12',
+    meta: 'Line: GCD = 12 · LCM = 12 · LCM (Least Common Multiple): 12 · Simplified Fraction: 1 / 1',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="gl-section" aria-labelledby="enter-two-integers">
+    <h2 id="enter-two-integers" tabindex="-1">Enter two integers, then read the GCD, LCM and reduced pair</h2>
+    <ol class="gl-steps">
+      <li>
+        <span>
+          <strong>Set Integer A.</strong> It starts at 48. This is the first of the exactly two
+          integers this tool works on.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Integer B, then select Compute GCD &amp; LCM.</strong> It starts at 18. On the
+          landing stage only Integer A shows — select <strong>Compute GCD &amp; LCM</strong> once to
+          open the workspace, where the Integer B field appears, then set it.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Read the line, then the table.</strong> The line reads
+          <strong>GCD = 6 · LCM = 144</strong> for the defaults. Under a Metric / Value header the
+          rows are <strong>GCD (Greatest Common Divisor)</strong>,
+          <strong>LCM (Least Common Multiple)</strong> and
+          <strong>Simplified Fraction</strong> — nothing else is shown.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="gl-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <ul class="gl-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p>{example.calculation}</p>
+          <p><strong>{example.result}</strong>.</p>
+          <p class="gl-meta">{example.meta}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      The two answers always satisfy GCD × LCM = first integer × second integer, which is a quick
+      check on any run: for the defaults, 6 × 144 = 864 and 48 × 18 = 864. Swapping the order to
+      18 and 48 leaves the GCD and LCM unchanged at 6 and 144, but the reduced pair reverses to
+      3 / 8 because Integer A is reduced first. When one integer divides the other, such as 5 and
+      10, the GCD is the smaller integer, the LCM is the larger one, and the reduced pair is 1 / 2.
+    </p>
+  </section>
+
+  <section class="gl-section" aria-labelledby="how-gcd-and-lcm-work">
+    <h2 id="how-gcd-and-lcm-work" tabindex="-1">How the GCD and LCM are worked out</h2>
+    <p>
+      Both entries are first cut down to whole numbers, dropping any decimal part toward zero, and
+      any minus sign is removed, so the calculation runs on the sizes of the two integers. The
+      greatest common divisor is then found by repeated remainders: replace the pair with the
+      second number and the remainder of the first divided by the second, until the remainder is
+      0. For 48 and 18 the pairs run (48, 18) → (18, 12) → (12, 6) → (6, 0), leaving 6.
+    </p>
+    <p>
+      The LCM does not multiply the two integers first. It divides Integer A by the GCD, then
+      multiplies the result by Integer B — written as <code>(a / g) × b</code> in the code, so
+      (48 ÷ 6) × 18 = 144 for the defaults. That gives the same value as the product divided by
+      the GCD, while keeping the intermediate at a ÷ g before the final multiplication. The
+      Simplified Fraction row shows both integers divided by the GCD, with spaces around the
+      slash exactly as displayed: <code>8 / 3</code> for the defaults and <code>7 / 13</code> for
+      7 and 13. There are exactly two integer fields and no list field, so the GCD or LCM of
+      three or more numbers sits outside a single run.
+    </p>
+  </section>
+
+  <section class="gl-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and decimal entries</h2>
+    <dl class="gl-rows">
+      <div>
+        <dt>Both integers must be non-zero after truncation.</dt>
+        <dd>
+          That is the only refusal. It covers a field set to 0, an empty field, and a fractional
+          entry between −1 and 1 such as 0.5 or −0.5, which is cut to 0 before the check. The
+          message is <strong>Enter two non-zero integers.</strong> — an empty Integer A over a
+          valid Integer B is refused the same way, not read as a usable value.
+        </dd>
+      </div>
+      <div>
+        <dt>Decimal entries are truncated, signs are removed</dt>
+        <dd>
+          Any decimal part is dropped toward zero before the calculation: 48.9 and 18.9 behave
+          exactly as 48 and 18, and −48.9 becomes 48, not −49 or −48. A minus sign on either or
+          both fields is likewise removed, so −48 and 18, 48 and −18, and −12 and −18 give the
+          same positive results as their unsigned pairs. Enter whole numbers if you want the
+          integers you typed; there are only the Integer A and Integer B number fields, with no
+          comma-separated list field.
+        </dd>
+      </div>
+      <div>
+        <dt>Outputs</dt>
+        <dd>
+          The line above the table plus the GCD, LCM and Simplified Fraction rows only. The tool
+          shows no remainder steps, no prime factorizations and no list of common divisors — the
+          working in the examples above is explanation, not part of the output. The reduced pair
+          keeps a denominator of 1 when both integers reduce to it, and the first number in the
+          pair always comes from Integer A.
+        </dd>
+      </div>
+    </dl>
+    <details class="gl-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="gl-rows">
+          <div>
+            <dt>How the divisor is found</dt>
+            <dd>
+              The GCD is worked out from the absolute values of the two truncated entries by
+              repeated remainders: replace the pair with the second number and the remainder of
+              the first divided by the second, until the remainder is 0. For 12 and 18 the pairs
+              run (12, 18) → (18, 12) → (12, 6) → (6, 0), leaving 6, and the LCM is then
+              (12 ÷ 6) × 18 = 36. Ordering the pair either way reaches the same GCD, which is
+              why 18 and 48 still give GCD = 6 · LCM = 144.
+            </dd>
+          </div>
+          <div>
+            <dt>Divide first, then multiply</dt>
+            <dd>
+              The LCM is formed as Integer A divided by the GCD, multiplied by Integer B, in
+              that order. With a large shared factor this keeps the intermediate small: 999999999
+              and 333333333 have GCD 333333333, so the LCM is (999999999 ÷ 333333333) × 333333333
+              = 3 × 333333333 = 999999999 and the reduced pair is 3 / 1. When the integers are
+              coprime the divisor is 1 and no reduction happens: consecutive integers 100 and
+              101 give GCD 1, LCM 10100 and the unchanged pair 100 / 101.
+            </dd>
+          </div>
+          <div>
+            <dt>Signs never reach the output</dt>
+            <dd>
+              Because any minus sign is removed before the GCD is found, −48 and 18, 48 and −18
+              and −48 and −18 all report GCD = 6 · LCM = 144 with Simplified Fraction 8 / 3,
+              exactly as 48 and 18 do. There is no negative GCD or LCM row to read, and the
+              reduced pair is shown from the unsigned values, with Integer A reduced first.
+            </dd>
+          </div>
+          <div>
+            <dt>Equal values and the value 1</dt>
+            <dd>
+              Equal integers reduce to 1 / 1 with the GCD and LCM both equal to that integer:
+              12 and 12 gives GCD 12 and LCM 12, and 1 and 1 gives GCD 1 and LCM 1. A pair such
+              as 9 and 1 keeps its 1 in the reduced pair — Simplified Fraction 9 / 1 — rather
+              than dropping it. The GCD × LCM = product check still holds in every case here,
+              since both values come from the same two integers.
+            </dd>
+          </div>
+          <div>
+            <dt>Defaults, empty fields and very large entries</dt>
+            <dd>
+              The fields start at Integer A 48 and Integer B 18, so selecting Compute GCD &amp;
+              LCM without changing anything gives GCD = 6 · LCM = 144. An empty field is read as
+              0 rather than restored to its starting value, so it is refused; only a non-finite
+              parsed value falls back to 48 and 18 in the processor, and Infinity cannot be
+              typed into these number fields. Entries are held
+              as binary floating-point numbers, so past about 9 quadrillion
+              (2⁵³ = 9007199254740992) the last digits stop being exact: 9007199254740993 is
+              held as 9007199254740992 and, paired with 2, reports GCD 2 and LCM
+              9007199254740992.
+            </dd>
+          </div>
+          <div>
+            <dt>Large coprime products round as doubles</dt>
+            <dd>
+              Dividing by the GCD first cannot rescue a product that is already past the exact
+              integer range. The coprime pair 999999937 and 999999929 has GCD 1, so the LCM is
+              the full product held as a double and is shown as 999999866000004500, while the
+              exact product is 999999866000004473. Trust the GCD in such a pair — it is still
+              exact — but read the last digits of a very large LCM as rounded.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .gl-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .gl-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .gl-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .gl-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .gl-section p { margin: 0; max-inline-size: 74ch; }
+  .gl-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .gl-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: gl-step;
+  }
+  .gl-steps li {
+    counter-increment: gl-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .gl-steps li::before {
+    content: counter(gl-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .gl-steps span { min-inline-size: 0; }
+
+  .gl-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .gl-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .gl-examples h3 { margin: 0; }
+  .gl-examples p { overflow-wrap: anywhere; }
+  .gl-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .gl-rows { display: grid; margin: 0; }
+  .gl-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .gl-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .gl-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .gl-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .gl-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .gl-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .gl-technical summary::-webkit-details-marker { display: none; }
+  .gl-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .gl-technical[open] :global(svg) { transform: rotate(90deg); }
+  .gl-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .gl-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .gl-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .gl-section * { transition: none; }
+  }
+</style>

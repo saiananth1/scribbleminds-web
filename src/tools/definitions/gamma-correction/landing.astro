@@ -1,0 +1,385 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+const sections = [
+  { id: 'gamma-steps', label: 'Apply gamma correction' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'how-lut-works', label: 'How the lookup table works' },
+  { id: 'limits-and-output', label: 'Limits and output' },
+];
+
+// Worked-example pixels verified with .scratch/gamma-correction-probe/probe.mjs, which
+// mirrors the processor in src/tools/suite/images-extras.ts (slug 'gamma-correction'):
+//   gamma = clamp(num('gamma', 1.4), 0.1, 4)
+//   lut[i] = Math.round(255 * (i / 255) ** (1 / gamma))   for i in 0..255
+//   each red, green and blue byte is replaced by lut[byte]; the alpha byte is never written.
+// Fixture: tests/fixtures/examples/gamma-correction/swatches.png (300 x 60 px, five
+// opaque 60 px blocks). It is a test fixture only, not served from this page.
+const blocks = [
+  { name: 'Black', input: 'rgb(0, 0, 0)', inputHex: '#000000', output: 'rgb(0, 0, 0)', outputHex: '#000000' },
+  { name: 'Gray 64', input: 'rgb(64, 64, 64)', inputHex: '#404040', output: 'rgb(95, 95, 95)', outputHex: '#5f5f5f' },
+  { name: 'Gray 128', input: 'rgb(128, 128, 128)', inputHex: '#808080', output: 'rgb(156, 156, 156)', outputHex: '#9c9c9c' },
+  { name: 'Rust', input: 'rgb(200, 120, 60)', inputHex: '#c8783c', output: 'rgb(214, 149, 91)', outputHex: '#d6955b' },
+  { name: 'White', input: 'rgb(255, 255, 255)', inputHex: '#ffffff', output: 'rgb(255, 255, 255)', outputHex: '#ffffff' },
+] as const;
+---
+
+<ToolLandingGuide {marketing} {sections} singleColumn>
+
+  <section class="gam-section" aria-labelledby="gamma-steps">
+    <h2 id="gamma-steps" tabindex="-1">Lift or drop the midtones with one exponent</h2>
+    <p>
+      Each run builds a 256-entry lookup table from the single <strong>Gamma</strong> number and sends
+      every red, green and blue byte through it. The exponent actually applied is <code>1 / gamma</code>,
+      so raising Gamma <em>brightens</em> the in-between tones and lowering it below 1 <em>darkens</em>
+      them, while pure black and pure white stay put at every setting. Width, height and the alpha
+      channel are not resized or remapped.
+    </p>
+    <ol class="gam-steps">
+      <li>
+        <h3>Choose an image</h3>
+        <p>
+          Select <strong>Choose file(s)</strong> or drag one image file into the area above. The file
+          field accepts <code>.png</code>, <code>.jpg</code>, <code>.jpeg</code>, <code>.webp</code>,
+          <code>.gif</code>, <code>.avif</code>, <code>.bmp</code>, <code>.svg</code>,
+          <code>.tiff</code>, <code>.heic</code>, <code>.ico</code> and <code>.tga</code> files. One
+          image is corrected per run — the processor reads the first file it is given, at its decoded
+          width and height.
+        </p>
+      </li>
+      <li>
+        <h3>Set Gamma</h3>
+        <p>
+          <strong>Gamma</strong> is a typed number, not a slider, starting at <code>1.4</code>. There is
+          no second control: no brightness offset, no exposure multiplier and no separate per-channel
+          setting. The processor clamps the value it uses to the range 0.1 to 4 (see the detail below),
+          so typing past an end behaves as that end, and typing <code>1</code> leaves every channel
+          unchanged.
+        </p>
+      </li>
+      <li>
+        <h3>Select Gamma Correction, then download</h3>
+        <p>
+          Select <strong>Gamma Correction</strong> and download the PNG named from your file plus
+          <code>-gamma</code>, such as <code>swatches-gamma.png</code> for the worked example below.
+          The result line reads &ldquo;swatches-gamma.png (300 &times; 60).&rdquo; for a
+          300 &times; 60 px source.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="gam-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: five blocks at the starting Gamma</h2>
+    <p>
+      A 300 &times; 60 px picture made of five opaque 60 px blocks — black, gray 64, gray 128, rust
+      <code>rgb(200, 120, 60)</code> and white — at the starting Gamma <code>1.4</code>, unchanged in
+      size. Centre pixels of the downloaded PNG:
+    </p>
+    <div class="gam-scroll" role="region" aria-labelledby="worked-example" tabindex="0">
+      <table>
+        <caption class="visually-hidden">
+          Input centre pixel and output centre pixel for the five colour blocks at the starting Gamma of 1.4
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Block</th>
+            <th scope="col">Input centre pixel</th>
+            <th scope="col">Output centre pixel</th>
+          </tr>
+        </thead>
+        <tbody>
+          {blocks.map(({ name, input, inputHex, output, outputHex }) => (
+            <tr>
+              <th scope="row">{name}</th>
+              <td><span class="gam-swatch" style={`background:${inputHex}`} aria-hidden="true"></span>{input}</td>
+              <td><span class="gam-swatch" style={`background:${outputHex}`} aria-hidden="true"></span>{output}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Black and white do not move: 0 maps to 0 and 255 maps to 255, at this Gamma and at every other.
+      Everything between lifts at 1.4 — gray 64 becomes 95, gray 128 becomes 156, and rust becomes
+      <code>rgb(214, 149, 91)</code>, each channel lifted by a different amount because each started at
+      a different value. With Gamma set to <code>2.2</code> instead, the same blocks read gray 64 as
+      <code>rgb(136, 136, 136)</code>, gray 128 as <code>rgb(186, 186, 186)</code> and rust as
+      <code>rgb(228, 181, 132)</code>; with Gamma at <code>0.5</code> the direction reverses and gray
+      128 falls to <code>rgb(64, 64, 64)</code>. Gamma <code>1</code> reproduces every input channel
+      exactly.
+    </p>
+  </section>
+
+  <section class="gam-section" aria-labelledby="how-lut-works">
+    <h2 id="how-lut-works" tabindex="-1">How the lookup table is computed, channel by channel</h2>
+    <dl class="gam-rows">
+      <div>
+        <dt>One table, applied to red, green and blue alike</dt>
+        <dd>
+          Before touching any pixel, the code fills a 256-entry <code>Uint8ClampedArray</code> with
+          <code>lut[i] = Math.round(255 * (i / 255) ** (1 / gamma))</code> for <code>i</code> from 0 to
+          255, then replaces each pixel&rsquo;s red, green and blue bytes with
+          <code>lut[byte]</code>. The same table serves all three channels, so equal inputs stay equal:
+          a neutral gray stays neutral, and a channel already at 0 or 255 is returned unchanged.
+        </dd>
+      </div>
+      <div>
+        <dt>The exponent is the reciprocal — higher Gamma is lighter</dt>
+        <dd>
+          Because the power is <code>1 / gamma</code>, the direction is the opposite of raising a value
+          to the gamma power itself. At Gamma 2.2 the exponent is about 0.4545 and input 128 comes out
+          lighter at 186; at Gamma 0.5 the exponent is 2 and input 128 comes out darker at 64; at Gamma
+          1 the exponent is 1 and the table is the identity. If your mental model of &ldquo;gamma
+          2.2&rdquo; is a display curve that darkens midtones, this control&rsquo;s number names the
+          correction, not the darkening curve: type the larger number to brighten.
+        </dd>
+      </div>
+      <div>
+        <dt>No offset and no stretch — the ends are anchored</dt>
+        <dd>
+          The only arithmetic is the power, the rescale by 255 and the rounding. Nothing is added after
+          it and the picture&rsquo;s own darkest or brightest pixel is never measured, so black stays
+          black and white stays white instead of being stretched to meet new endpoints. It behaves as a
+          midtone curve pinned at both ends, not as a brightness or exposure shift, which would move
+          the endpoints as well.
+        </dd>
+      </div>
+      <div>
+        <dt>Width, height and alpha</dt>
+        <dd>
+          The output PNG is the same width and height as the decoded picture — no resizing, cropping or
+          padding — and the loop writes only the red, green and blue bytes, leaving each pixel&rsquo;s
+          alpha byte as it was read. Alpha never goes through the table.
+        </dd>
+      </div>
+    </dl>
+    <details class="gam-technical">
+      <summary>Hand arithmetic, clamping and edge cases, exactly as coded <Icon name="chevron" size={20} /></summary>
+      <div>
+        <p>
+          Gray 128 at the starting Gamma, worked through:
+          <code>255 &times; (128 / 255) ** (1 / 1.4) = 255 &times; 0.50196 ** 0.714286 = 155.859</code>,
+          rounded to <code>156</code>. At Gamma 2.2 the same channel is
+          <code>255 &times; 0.50196 ** 0.454545 = 186.415</code>, rounded to <code>186</code>; at Gamma
+          0.5 it is <code>255 &times; 0.50196 ** 2 = 64.251</code>, rounded to <code>64</code>. Rust at
+          1.4 follows channel by channel: 200 &rarr; 214, 120 &rarr; 149, 60 &rarr; 91.
+        </p>
+        <p>
+          The value used is clamped in code to the range 0.1 to 4 before the table is built. A finite
+          number below 0.1 — 0 itself included — behaves as 0.1, where the exponent is 10 and gray 128
+          collapses to 0; a finite number above 4 behaves as 4, where the exponent is 0.25 and gray 128
+          rises to 215. A value that does not read as a finite number falls back to the starting
+          <code>1.4</code>, because the processor&rsquo;s number reader returns its fallback whenever
+          <code>Number(&hellip;)</code> is not finite, and only then is the clamp applied. At either
+          clamp end, 0 and 255 still map to themselves.
+        </p>
+      </div>
+    </details>
+  </section>
+
+  <section class="gam-section" aria-labelledby="limits-and-output">
+    <h2 id="limits-and-output" tabindex="-1">Limits and output</h2>
+    <p class="gam-lede">
+      The picture is capped at 40 megapixels, the download is always a same-size PNG, and the stop
+      messages below are the processor&rsquo;s own words.
+    </p>
+    <details class="gam-technical">
+      <summary>Limits, output naming and stop messages <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="gam-rows gam-rows-failures">
+          <div>
+            <dt>Pixel cap</dt>
+            <dd>
+              Width &times; height may not pass 40,000,000 pixels (40 megapixels): a 6,324 &times; 6,324 px
+              picture (39,992,976 px) is under it, while 6,325 &times; 6,325 px (40,005,625 px) is refused
+              with &ldquo;Image exceeds the 40-megapixel browser canvas limit.&rdquo; rather than shrunk.
+              This processor sets no byte-size or per-side limit of its own in code.
+            </dd>
+          </div>
+          <div>
+            <dt>Output</dt>
+            <dd>
+              One PNG at the same width and height as the decoded picture, named
+              <code>your-file-gamma.png</code>, for example <code>swatches-gamma.png</code> for the worked
+              example. The result line reads &ldquo;swatches-gamma.png (300 &times; 60).&rdquo; for that
+              source. A re-run of the same source suggests the same name again, whatever Gamma is then
+              set — the name carries no Gamma value, so renamed copies are needed to tell runs apart.
+            </dd>
+          </div>
+          <div>
+            <dt>Decoding</dt>
+            <dd>
+              The picture is decoded as a single bitmap from the first file supplied, and the canvas is
+              sized from that bitmap. The code passes no options object to the bitmap decoder, so no
+              explicit orientation or resize option is applied by this processor.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Choose an image first.&rdquo;</dt>
+            <dd>The processor&rsquo;s guard for a run with no file supplied. Choose an image, set Gamma, then select Gamma Correction again.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Canvas 2D context is unavailable.&rdquo;</dt>
+            <dd>The browser could not provide a canvas drawing context for the decoded picture.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Could not encode image.&rdquo;</dt>
+            <dd>The corrected canvas could not be written out as a PNG.</dd>
+          </div>
+          <div>
+            <dt>A file that cannot be decoded</dt>
+            <dd>
+              The bytes are not a readable image — commonly a damaged download, or a file renamed to an
+              image extension whose contents are something else. Re-export it as an image and check the
+              contents, not just the extension.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .gam-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .gam-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .gam-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .gam-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .gam-section p { margin: 0; overflow-wrap: break-word; }
+  .gam-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .gam-lede { max-inline-size: 72ch; }
+
+  /* --- steps --- */
+  .gam-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: gam-step;
+  }
+  .gam-steps li {
+    counter-increment: gam-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .gam-steps li::before {
+    content: counter(gam-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .gam-steps p { margin: 0; }
+
+  /* --- worked-example table --- */
+  .gam-scroll { overflow-x: auto; min-inline-size: 0; }
+  .gam-scroll:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
+  .gam-section table { inline-size: 100%; min-inline-size: 30rem; border-collapse: collapse; }
+  .gam-section :is(td, th) {
+    text-align: start;
+    vertical-align: top;
+    padding: 12px 16px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    line-height: 1.55;
+    font-variant-numeric: tabular-nums;
+  }
+  .gam-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
+  .gam-section thead { background: var(--hover-gray, #f1f3fd); }
+  .gam-swatch {
+    display: inline-block;
+    inline-size: 14px;
+    block-size: 14px;
+    margin-inline-end: 8px;
+    border: 1px solid var(--line-strong, #d0d0d0);
+    border-radius: 0;
+    vertical-align: -2px;
+  }
+
+  /* --- labelled rows --- */
+  .gam-rows { display: grid; margin: 0; }
+  .gam-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .gam-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .gam-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .gam-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .gam-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
+
+  /* --- technical details --- */
+  .gam-technical { border-block: 1px solid var(--line, #e6e6e6); }
+  .gam-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+  .gam-technical summary::-webkit-details-marker { display: none; }
+  .gam-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .gam-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .gam-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .gam-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .gam-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .gam-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (min-width: 768px) {
+    .gam-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .gam-section * { transition: none; }
+  }
+</style>

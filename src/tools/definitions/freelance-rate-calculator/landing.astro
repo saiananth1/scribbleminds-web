@@ -1,0 +1,326 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'calculate-freelance-rate', label: 'Calculate freelance rate' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-freelance-rate-is-counted', label: 'How the freelance rate is counted' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Outputs verified against the processor code with the node probe in
+// .scratch/freelance-rate-calculator-probe/probe.mjs (same arithmetic as
+// src/tools/suite/calc-suite.ts, freelance-rate-calculator branch).
+// Amounts carry no currency symbol or code in the outputs: the processor
+// formats them as bare two-decimal numbers.
+const examples = [
+  {
+    title: 'Defaults left unchanged: 90,000 target annual income, 6,000 annual overhead / expenses, 1,200 billable hours',
+    calculation:
+      '90,000 + 6,000 = 96,000.00 to cover. 96,000 ÷ 1,200 = 80.00 per hour. The day rate is that hourly rate × 8 hours.',
+    result: 'Suggested rate: 80.00/hr',
+    meta: 'Target Income + Expenses 96,000.00 · Minimum Hourly Rate 80.00 · Day Rate (8h) 640.00',
+  },
+  {
+    title: '66,000 target annual income, 9,000 annual overhead / expenses, 1,000 billable hours — exact division',
+    calculation:
+      '66,000 + 9,000 = 75,000.00. 75,000 ÷ 1,000 = 75.00 exactly, so display rounding changes nothing. The day rate is 75.00 × 8 before display.',
+    result: 'Suggested rate: 75.00/hr',
+    meta: 'Target Income + Expenses 75,000.00 · Minimum Hourly Rate 75.00 · Day Rate (8h) 600.00',
+  },
+  {
+    title: 'A sum that does not divide evenly: 85,000, 7,500 and 1,100 billable hours',
+    calculation:
+      '85,000 + 7,500 = 92,500.00. 92,500 ÷ 1,100 = 84.0909…, shown to two decimals as 84.09. The day rate comes from the unrounded rate: 84.0909… × 8 = 672.7272…, shown as 672.73.',
+    result: 'Suggested rate: 84.09/hr',
+    meta: 'Target Income + Expenses 92,500.00 · Minimum Hourly Rate 84.09 · Day Rate (8h) 672.73',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="fr-section" aria-labelledby="calculate-freelance-rate">
+    <h2 id="calculate-freelance-rate" tabindex="-1">Enter a target income, annual expenses and billable hours, then read the hourly rate</h2>
+    <ol class="fr-steps">
+      <li>
+        <span>
+          <strong>Set Target annual income.</strong> It starts at 90000. Enter the annual income
+          amount you are counting from, in the same money unit as the expenses below — the outputs
+          carry no currency symbol or code.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Annual overhead / expenses and Billable hours per year.</strong> They start
+          at 6000 and 1200. On the landing stage only Target annual income shows — select
+          <strong>Calculate Rate</strong> once to open the workspace, where the overhead and
+          billable-hours fields appear, then set them. Billable hours per year is the annual total
+          already entered as one number; the calculator does not build it from weeks or a percentage.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Calculate Rate, then read the line and the three rows.</strong> The line
+          above the table reads <strong>Suggested rate: …/hr</strong>. The rows are
+          <strong>Target Income + Expenses</strong>, <strong>Minimum Hourly Rate</strong> and
+          <strong>Day Rate (8h)</strong>, under the headings Metric and Amount.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="fr-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <ul class="fr-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p>{example.calculation}</p>
+          <p><strong>{example.result}</strong>.</p>
+          <p class="fr-meta">{example.meta}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      Changing only the billable-hours entry rescales the rate: with the defaults’ 96,000.00 sum,
+      entering 600 billable hours instead of 1,200 doubles the quotient to 160.00 per hour and
+      1,280.00 for the 8-hour day row, because the same sum is divided by half as many hours. The
+      calculator does not judge whether an entered hours total matches the hours you will actually
+      bill — it divides the entered sum by the entered hours.
+    </p>
+  </section>
+
+  <section class="fr-section" aria-labelledby="how-freelance-rate-is-counted">
+    <h2 id="how-freelance-rate-is-counted" tabindex="-1">How the freelance rate is counted</h2>
+    <p>
+      Add the two money entries first, then divide that sum by the billable-hours entry:
+      <code>(Target annual income + Annual overhead / expenses) ÷ Billable hours per year</code>.
+      In words, the quotient spreads the entered annual sum evenly over the entered billable hours,
+      so it is an arithmetic result from those three entries and nothing else. The day row is then
+      the unrounded hourly rate multiplied by 8:
+      <code>Day Rate (8h) = hourly rate × 8</code>. There is no tax percentage, profit buffer,
+      weeks-per-year conversion, utilisation percentage, or choice of day length in the inputs, and
+      no currency field — a tax or buffer amount can only enter the arithmetic as part of one of
+      the two money entries you type.
+    </p>
+  </section>
+
+  <section class="fr-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and zero billable hours</h2>
+    <dl class="fr-rows">
+      <div>
+        <dt>No refusal message — billable hours floor at 1</dt>
+        <dd>
+          There is no error text for empty, zero or negative entries. Billable hours per year is
+          floored at 1 before the division, so the defaults with 0 billable hours give a
+          Minimum Hourly Rate of 96,000.00 and a Day Rate (8h) of 768,000.00 — the whole
+          96,000.00 sum divided by 1, not by an entered hours total that can be used as a rate
+          basis. Re-enter a positive billable-hours total for a quotient over your intended annual
+          hours. A genuinely zero income-plus-expenses sum also shows 0.00, by division rather
+          than by the floor.
+        </dd>
+      </div>
+      <div>
+        <dt>Outputs</dt>
+        <dd>
+          Target Income + Expenses, Minimum Hourly Rate and Day Rate (8h) only, under a
+          “Suggested rate: …/hr” line. There is no weekly or monthly rate, no project or fixed-fee
+          figure, no tax gross-up, profit buffer, market comparison, or hours-per-week conversion
+          to set or read.
+        </dd>
+      </div>
+    </dl>
+    <details class="fr-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="fr-rows">
+          <div>
+            <dt>Rounding and display</dt>
+            <dd>
+              Every amount is shown to two decimal places with a thousands separator once a value
+              reaches four figures, and with no currency symbol or code. The day rate is worked out
+              from the unrounded hourly rate and only then displayed: 92,500 ÷ 1,100 shows an
+              hourly rate of 84.09 but a day rate of 672.73, whereas 84.09 × 8 would be 672.72. A
+              very small quotient can display as zero while the day row does not: 0.01 ÷ 3 =
+              0.0033…, shown as 0.00/hr, with a day rate of 0.03 from the unrounded value.
+            </dd>
+          </div>
+          <div>
+            <dt>Defaults</dt>
+            <dd>
+              The three fields start at 90000 target annual income, 6000 annual overhead / expenses
+              and 1200 billable hours per year, so selecting Calculate Rate without changing
+              anything gives “Suggested rate: 80.00/hr” and rows of 96,000.00, 80.00 and 640.00.
+            </dd>
+          </div>
+          <div>
+            <dt>Empty and negative entries</dt>
+            <dd>
+              An empty field is read as 0 rather than replaced by its starting value. Target annual
+              income and Annual overhead / expenses are then floored at 0, while Billable hours per
+              year is floored at 1. So an empty or negative target income with the default 6000
+              expenses and 1200 hours gives 5.00/hr and 40.00 for the day row; an empty or negative
+              expenses entry with the default income gives 75.00/hr and 600.00; and an empty, zero
+              or negative billable-hours entry lands on the floored-at-1 figures above. All three
+              fields empty gives 0.00 in every row. None of these is an error message.
+            </dd>
+          </div>
+          <div>
+            <dt>Fractional entries are divided as typed</dt>
+            <dd>
+              Money and billable hours are not rounded to whole numbers before the division:
+              60000 income, 6000 expenses and 999.5 billable hours gives 66,000.00 ÷ 999.5 =
+              66.0330…, shown as 66.03/hr with a day rate of 528.26. A fractional entry therefore
+              stays in the quotient exactly as parsed, subject only to the floors above.
+            </dd>
+          </div>
+          <div>
+            <dt>One entered sum, one entered hours total</dt>
+            <dd>
+              A single target income, a single annual overhead / expenses amount and a single
+              billable-hours-per-year total are assumed to belong together. There are no separate
+              tax, insurance, retirement, software or fee inputs, no second income goal, and no
+              way to split the sum or the hours by client, skill or period — amounts you want
+              counted must be included in the entries themselves, and the result is one quotient
+              over everything entered.
+            </dd>
+          </div>
+          <div>
+            <dt>Entered values only</dt>
+            <dd>
+              Dividing the entered sum by the entered billable hours gives the three rows. This
+              calculator has no market-rate, earnings, utilisation or tax field and produces no
+              comparison with other rates — its outputs are the sum and the two quotients formed
+              from the entries, with the day row fixed at eight times the hourly rate.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .fr-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .fr-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .fr-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .fr-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .fr-section p { margin: 0; max-inline-size: 74ch; }
+  .fr-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .fr-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: fr-step;
+  }
+  .fr-steps li {
+    counter-increment: fr-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .fr-steps li::before {
+    content: counter(fr-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .fr-steps span { min-inline-size: 0; }
+
+  .fr-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .fr-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .fr-examples h3 { margin: 0; }
+  .fr-examples p { overflow-wrap: anywhere; }
+  .fr-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .fr-rows { display: grid; margin: 0; }
+  .fr-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .fr-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .fr-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .fr-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .fr-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .fr-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .fr-technical summary::-webkit-details-marker { display: none; }
+  .fr-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .fr-technical[open] :global(svg) { transform: rotate(90deg); }
+  .fr-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .fr-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .fr-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fr-section * { transition: none; }
+  }
+</style>

@@ -1,0 +1,360 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'calculate-cvr', label: 'Calculate CVR' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-cvr-is-counted', label: 'How CVR is counted' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Outputs verified against the processor code with the node probe in
+// .scratch/conversion-rate-probe/probe.mjs (same arithmetic as
+// src/tools/suite/calc-suite.ts, conversion-rate branch), and the same
+// cases are recorded in tests/fixtures/examples/conversion-rate/cases.json.
+// Despite the funnel title, the registry has exactly two fields (visitors
+// 5000, conversions 165) and the processor returns one division: there
+// are no stage fields, editable stage names, per-step rows or an overall
+// row. The funnel-pair examples below are separate one-pair runs.
+const examples = [
+  {
+    title: 'Defaults left unchanged: 5,000 visitors, 165 conversions',
+    calculation:
+      '165 ÷ 5,000 × 100 = 3.3, shown to two decimals as 3.30%.',
+    result: 'Conversion Rate: 3.30%',
+    rowsLine: 'Visitors 5,000 · Conversions 165 · Conversion Rate 3.30%',
+  },
+  {
+    title: 'A larger run that divides evenly: 12,800 visitors, 704 conversions',
+    calculation:
+      '704 ÷ 12,800 × 100 = 5.5 exactly, shown as 5.50%.',
+    result: 'Conversion Rate: 5.50%',
+    rowsLine: 'Visitors 12,800 · Conversions 704 · Conversion Rate 5.50%',
+  },
+  {
+    title: 'A rate that does not divide evenly: 12,345 visitors, 678 conversions',
+    calculation:
+      '678 ÷ 12,345 × 100 = 5.4921…%, shown rounded to 5.49%. The percentage is worked out from the full division before any display rounding.',
+    result: 'Conversion Rate: 5.49%',
+    rowsLine: 'Visitors 12,345 · Conversions 678 · Conversion Rate 5.49%',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="cvr-section" aria-labelledby="calculate-cvr">
+    <h2 id="calculate-cvr" tabindex="-1">Enter one pair of counts, then read the single rate</h2>
+    <ol class="cvr-steps">
+      <li>
+        <span>
+          <strong>Set Total visitors / sessions.</strong> It starts at 5000. This is the
+          denominator: the count that had the chance to convert for the pair you are
+          measuring. On the landing stage only this primary field shows — select
+          <strong>Calculate CVR</strong> once to open the workspace, where the Completed
+          conversions field appears, then set it.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Completed conversions.</strong> It starts at 165. This is the numerator
+          for the same pair, period and counting unit as the visitors figure. There are no
+          stage-name fields and no rows to add: the two labels stay fixed whatever pair you
+          enter, so a funnel step and a top-to-bottom figure are both typed into these same
+          two fields, in separate runs.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Calculate CVR, then read the line and the three rows.</strong> The
+          line above the table reads <strong>Conversion Rate: …%</strong>. The rows are
+          <strong>Visitors</strong>, <strong>Conversions</strong> and
+          <strong>Conversion Rate</strong>, with the two counts echoed back above the rate.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="cvr-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <ul class="cvr-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p>{example.calculation}</p>
+          <p><strong>{example.result}</strong>.</p>
+          <p class="cvr-meta">{example.rowsLine}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      For a funnel, run one adjacent pair at a time. Put the count entering a step in Total
+      visitors / sessions and the count reaching the next stage in Completed conversions:
+      10,000 then 2,500 gives <strong>25.00%</strong> for that step. Run the next step the
+      same way — 2,500 then 500 gives <strong>20.00%</strong>. The top-to-bottom figure is a
+      third, separate run with the first and final counts as one pair: 10,000 then 500 gives
+      <strong> 5.00%</strong>. With those same counts that overall figure is also the product
+      of the step figures (25% × 20% = 5%), but this calculator does not multiply steps for
+      you — each run is a single division, and which stages a result belongs to is for you to
+      note. Keep every pair on the same cohort and period, or the step rates and the overall
+      figure mix different groups.
+    </p>
+  </section>
+
+  <section class="cvr-section" aria-labelledby="how-cvr-is-counted">
+    <h2 id="how-cvr-is-counted" tabindex="-1">How the rate is counted, one pair at a time</h2>
+    <p>
+      Divide Completed conversions by Total visitors / sessions, then multiply by 100:
+      <code>Conversion Rate = Completed conversions ÷ Total visitors / sessions × 100</code>.
+      In words, the percentage reads as conversions per 100 in the denominator — 3.30% at the
+      defaults means 3.3 conversions for every 100 visitors or sessions in the totals entered.
+      The formula does not know which pair you typed: for a single funnel step the denominator
+      is the previous stage count and the numerator is the next stage count, while for an
+      overall figure the denominator is the first stage count and the numerator is the final
+      stage count. Only those two totals enter the arithmetic — there are no intermediate
+      stage fields, dates, channels or segments to split by, and nothing here labels the
+      weakest step, counts drop-off, or judges whether a rate is good. Choose one counting
+      unit for a pair (people or sessions, converting people or orders) and keep the two
+      counts from the same cohort and period; a later stage counted over a different window
+      than the first stage makes the percentage describe two different groups.
+    </p>
+  </section>
+
+  <section class="cvr-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and zero visitors</h2>
+    <dl class="cvr-rows">
+      <div>
+        <dt>One pair per run — no stage list</dt>
+        <dd>
+          Despite the funnel title, there are exactly two fields. There are no stage rows to
+          add, rename or reorder, no per-step table and no overall row produced in one run:
+          a step rate comes from putting its two stage counts into the visitors and
+          conversions fields, and an overall rate comes from putting the first and final
+          counts into the same two fields. Run each pair separately and keep track of which
+          pair each result belongs to.
+        </dd>
+      </div>
+      <div>
+        <dt>No refusal message — zero visitors floors to 1</dt>
+        <dd>
+          There is no error text for empty, zero or negative entries. Total visitors / sessions
+          is floored at 1 and Completed conversions at 0, and an empty field is read as 0
+          before that floor is applied — so 0 visitors with the default 165 conversions is
+          counted as 1 visitor and returns a Conversion Rate of 16500.00% on both the line
+          above the table and the Conversion Rate row, while the Visitors row shows 1. Treat
+          a rate built on a floored entry as invalid and re-enter the actual count instead.
+        </dd>
+      </div>
+      <div>
+        <dt>Outputs</dt>
+        <dd>
+          The Conversion Rate line plus the Visitors, Conversions and Conversion Rate rows
+          only. There is no drop-off count or percentage, no biggest-leak label, no
+          conversions-needed figure for a target rate, no benchmark or verdict on whether a
+          rate is good, and no date or channel fields.
+        </dd>
+      </div>
+    </dl>
+    <details class="cvr-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="cvr-rows">
+          <div>
+            <dt>Rounding and display</dt>
+            <dd>
+              The line above the table and the Conversion Rate row show the same percentage
+              to two decimal places. The Visitors and Conversions rows show the entered
+              counts to zero decimals with thousands separators. Each percentage is worked
+              out before display rounding: 7 conversions from 900 visitors is 0.777…%,
+              shown as 0.78% in both places. A tiny rate can round away entirely — 1
+              conversion in 100,000 visitors is 0.001%, shown as 0.00% — so read the
+              Conversions row alongside the rate before treating 0.00% as no conversions.
+            </dd>
+          </div>
+          <div>
+            <dt>Defaults</dt>
+            <dd>
+              The two fields start at 5000 visitors and 165 conversions, so selecting
+              Calculate CVR without changing anything gives the line “Conversion Rate:
+              3.30%” and rows of 5,000, 165 and 3.30%.
+            </dd>
+          </div>
+          <div>
+            <dt>Empty, negative and missing entries</dt>
+            <dd>
+              An empty field is read as 0 rather than replaced by its starting value.
+              Visitors are then floored at 1 and conversions at 0, so an empty visitors field
+              with 165 conversions gives the floored 16500.00% above, an empty conversions
+              field at the defaults gives 0.00%, and clearing both fields gives a Visitors
+              row of 1, a Conversions row of 0 and a rate of 0.00% — calm-looking figures
+              built entirely on floored entries. Negative entries floor the same way as zero
+              for that field: −10 conversions at the defaults still reads 0.00%. A missing
+              or non-numeric value reaching the calculation falls back to the starting
+              values of 5000 and 165 instead of 0.
+            </dd>
+          </div>
+          <div>
+            <dt>Zero conversions</dt>
+            <dd>
+              With a genuine 0 in Completed conversions and visitors entered, the division
+              gives 0.00% in both the line and the row. That 0.00% is not the same display
+              as the tiny-rate case above: there the Conversions row shows 1 while the rate
+              rounds to 0.00%, whereas a true zero shows 0 in the Conversions row as well.
+            </dd>
+          </div>
+          <div>
+            <dt>More conversions than visitors is not capped</dt>
+            <dd>
+              Nothing limits the rate to 100%. Entering 250 conversions from 100 visitors
+              reads 250.00%, 750 from 500 reads 150.00%, and equal counts read 100.00%, with
+              no error. For a funnel step a rate above 100% means the numerator is not a
+              subset of the denominator — the counts may cover different periods or groups,
+              entries may have joined at a later stage, or the numerator may count repeated
+              actions rather than converting people — so check that the pair belongs together
+              before using the row.
+            </dd>
+          </div>
+          <div>
+            <dt>Same pair, same period — and fractional entries</dt>
+            <dd>
+              The rate divides the conversions total by the visitors total exactly as
+              entered. There are no date, channel or segment fields, no weighting and no
+              deduplication — visitors may be people or sessions, but a pair must not mix
+              units, and orders divided by visitors is a different measure from converting
+              visitors divided by visitors. Fractional entries are likewise divided as
+              parsed rather than rounded to whole counts first, even though the count rows
+              display to zero decimals: 165.5 conversions from 5,000 visitors gives 3.31%
+              while the Conversions row shows 166, and 5000.5 visitors still shows 3.30% at
+              the defaults while the Visitors row shows 5,001. Enter whole counts from your
+              report when you have them.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .cvr-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .cvr-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .cvr-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .cvr-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .cvr-section p { margin: 0; max-inline-size: 74ch; }
+  .cvr-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .cvr-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: cvr-step;
+  }
+  .cvr-steps li {
+    counter-increment: cvr-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .cvr-steps li::before {
+    content: counter(cvr-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .cvr-steps span { min-inline-size: 0; }
+
+  .cvr-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .cvr-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .cvr-examples h3 { margin: 0; }
+  .cvr-examples p { overflow-wrap: anywhere; }
+  .cvr-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .cvr-rows { display: grid; margin: 0; }
+  .cvr-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .cvr-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .cvr-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cvr-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .cvr-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .cvr-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .cvr-technical summary::-webkit-details-marker { display: none; }
+  .cvr-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .cvr-technical[open] :global(svg) { transform: rotate(90deg); }
+  .cvr-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .cvr-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .cvr-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cvr-section * { transition: none; }
+  }
+</style>
