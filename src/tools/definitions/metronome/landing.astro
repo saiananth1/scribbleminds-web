@@ -1,0 +1,354 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'set-the-tempo', label: 'Set the tempo' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-beats-are-counted', label: 'How beats are counted' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Displays verified against the tool's own code (TimerStudio.astro
+// metronome branch: the 60000/BPM interval and the beat counter that
+// accents every beats-th beat) in .scratch/metronome-probe/probe.mjs,
+// which extracted the slider range, defaults and tone frequencies from
+// the source and simulated the counter for 1, 3, 4 and 12 beats per bar.
+const examples = [
+  {
+    title: '120 BPM, 4 beats per bar',
+    display: '500 ms between beats',
+    note: 'One bar lasts 2 seconds. The counter runs Beat 1 / 4, Beat 2 / 4, Beat 3 / 4, Beat 4 / 4, then back to Beat 1 / 4, and the first beat of each bar is the higher tone.',
+  },
+  {
+    title: '60 BPM, 3 beats per bar',
+    display: '1,000 ms between beats',
+    note: 'One bar lasts 3 seconds: Beat 1 / 3, Beat 2 / 3, Beat 3 / 3, with the higher tone on every Beat 1 / 3.',
+  },
+  {
+    title: '240 BPM, 4 beats per bar',
+    display: '250 ms between beats',
+    note: 'The fastest slider setting. One bar lasts 1 second, so the higher first beat returns once a second, every fourth beat.',
+  },
+  {
+    title: '30 BPM, 12 beats per bar',
+    display: '2,000 ms between beats',
+    note: 'The slowest slider setting with the widest bar. One bar lasts 24 seconds before the higher first beat returns.',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="mn-section" aria-labelledby="set-the-tempo">
+    <h2 id="set-the-tempo" tabindex="-1">Set a tempo and beats per bar, then start the beat</h2>
+    <ol class="mn-steps">
+      <li>
+        <span>
+          <strong>Set the BPM slider.</strong> It runs from 30 to 240 and starts
+          at 100, with the current value shown beside it. If you type a tempo
+          into the <strong>Beats per minute</strong> field on the opening panel
+          and open the tool, that value carries into the slider.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Beats per bar.</strong> This is a number field, not a
+          dropdown: type a whole number from 1 to 12. It starts at 4. The count
+          is per bar only — there is no time-signature name such as 6/8 to pick,
+          just how many beats each bar holds.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Start Metronome.</strong> The first beat plays straight
+          away, the large text cycles through <strong>Beat 1 / 4</strong>,
+          <strong>Beat 2 / 4</strong> and so on, the status line reads the tempo
+          you set (for example <strong>120 BPM</strong>), and sound plays through
+          your audio output. The first beat of every bar sounds higher than the
+          beats after it, so the barlines are easy to hear. There is no file to
+          download afterwards — the beat is the output.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Pause before changing the settings.</strong> Select
+          <strong>Pause</strong> (the status reads “Metronome stopped.”), move
+          the slider or change Beats per bar, then select Start Metronome again.
+          Settings are read when Start Metronome is pressed, so changing them
+          mid-bar does not alter the beat that is already running.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="mn-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>
+      The gap between beats is 60,000 divided by the BPM, in milliseconds. The
+      examples below hold that arithmetic fixed for four settings near the
+      middle and the ends of the slider.
+    </p>
+    <ul class="mn-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p><strong>{example.display}</strong>.</p>
+          <p class="mn-meta">{example.note}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      The untouched defaults — 100 BPM and 4 beats per bar — give a beat every
+      600 ms and a bar every 2.4 seconds, with the higher tone on
+      <strong>Beat 1 / 4</strong>.
+    </p>
+  </section>
+
+  <section class="mn-section" aria-labelledby="how-beats-are-counted">
+    <h2 id="how-beats-are-counted" tabindex="-1">How the beats are counted and accented</h2>
+    <dl class="mn-rows">
+      <div>
+        <dt>First beat now, then every interval</dt>
+        <dd>
+          Starting plays one beat immediately, then repeats on a timer set to
+          60,000 divided by the BPM: 500 ms at 120 BPM, 1,000 ms at 60 BPM,
+          250 ms at 240 BPM. The counter behind the text counts 1, 2, 3 … up to
+          the beats-per-bar value, then restarts at 1.
+        </dd>
+      </div>
+      <div>
+        <dt>The first beat of the bar is higher</dt>
+        <dd>
+          Every beat that starts a bar uses a 1,568 Hz tone and every other beat
+          uses 880 Hz, each lasting 0.07 seconds. With 4 beats per bar the
+          higher tone lands on beats 1, 5, 9 and so on. With 1 beat per bar,
+          every beat is a bar start, so every beat is the higher tone.
+        </dd>
+      </div>
+      <div>
+        <dt>The indicator is the beat text</dt>
+        <dd>
+          There is no flashing dot row. The large text itself is the indicator:
+          it reads <code>Beat 1 / 4</code>, <code>Beat 2 / 4</code> and on, one
+          value per beat, matching the tone you hear. Before the first start it
+          shows the resting clock text instead.
+        </dd>
+      </div>
+      <div>
+        <dt>Settings are taken at Start</dt>
+        <dd>
+          Pressing Start Metronome reads the slider and the Beats per bar field
+          once and holds the BPM within 30–240 and the count within 1–12.
+          Dragging the slider afterwards only changes the number beside it; the
+          running interval and bar length stay as they started until you pause
+          and start again.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="mn-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits and errors</h2>
+    <dl class="mn-rows">
+      <div>
+        <dt>No sound until Start Metronome is pressed</dt>
+        <dd>
+          The audio context is created and resumed inside the Start Metronome
+          press, because browsers only allow sound after a user gesture.
+          Nothing plays on page load, and if audio is unavailable the beat text
+          still advances on its timer — only the tones are missing.
+        </dd>
+      </div>
+      <div>
+        <dt>Pause before changing tempo or beats per bar</dt>
+        <dd>
+          The controls stay clickable while the beat runs, but they do not take
+          effect mid-run: pressing Start Metronome again while running changes
+          nothing either. Pause first (status “Metronome stopped.”), adjust,
+          then start again so the counter restarts at Beat 1 with the new
+          settings.
+        </dd>
+      </div>
+      <div>
+        <dt>Fixed ranges, no extra controls</dt>
+        <dd>
+          The slider covers 30–240 BPM and Beats per bar covers 1–12. There is
+          no tap tempo, volume control, choice of click sound, or subdivision
+          clicks between beats, and the Reset button stops the beat and returns
+          the large text to “— BPM”.
+        </dd>
+      </div>
+    </dl>
+    <details class="mn-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="mn-rows">
+          <div>
+            <dt>Plain interval scheduling, as coded</dt>
+            <dd>
+              The beat is driven by a plain <code>setInterval(beat, 60000 / bpm)</code>
+              started after the immediate first beat — there is no lookahead
+              queue scheduling tones ahead on the audio clock. Each tone is an
+              oscillator started at once and stopped 0.07 seconds later, so a
+              busy main thread can delay a tick the way any interval timer is
+              delayed.
+            </dd>
+          </div>
+          <div>
+            <dt>Accent is pitch only</dt>
+            <dd>
+              Accented and ordinary beats share the same envelope: the gain
+              starts at 0.18 and decays exponentially to 0.001 across the
+              0.07-second tone. The first beat of the bar is higher (1,568 Hz
+              against 880 Hz), not louder — at 1 beat per bar every tone is the
+              higher one.
+            </dd>
+          </div>
+          <div>
+            <dt>Pause keeps the last beat text; Reset clears it</dt>
+            <dd>
+              Pause clears the interval and leaves the last
+              <code>Beat x / y</code> reading on screen under “Metronome
+              stopped.” Reset clears the interval as well, sets the large text
+              to “— BPM” and the status to “Reset.” Starting again after Pause
+              resets the counter to Beat 1 of the new bar length.
+            </dd>
+          </div>
+          <div>
+            <dt>Leaving the page stops the beat</dt>
+            <dd>
+              A pagehide handler clears the interval, so navigating away stops
+              the tones instead of leaving a timer running on a page you have
+              left. The audio context itself is not closed; it is reused if you
+              start the beat again on the same page.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .mn-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .mn-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .mn-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .mn-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .mn-section p { margin: 0; max-inline-size: 74ch; }
+  .mn-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .mn-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: mn-step;
+  }
+  .mn-steps li {
+    counter-increment: mn-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .mn-steps li::before {
+    content: counter(mn-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .mn-steps span { min-inline-size: 0; }
+
+  .mn-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .mn-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .mn-examples h3 { margin: 0; }
+  .mn-examples p { overflow-wrap: anywhere; }
+  .mn-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .mn-rows { display: grid; margin: 0; }
+  .mn-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .mn-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .mn-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .mn-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .mn-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .mn-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .mn-technical summary::-webkit-details-marker { display: none; }
+  .mn-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .mn-technical[open] :global(svg) { transform: rotate(90deg); }
+  .mn-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .mn-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .mn-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mn-section * { transition: none; }
+  }
+</style>

@@ -1,0 +1,466 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'generate-steps', label: 'Generate' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'schema-and-formats', label: 'Schema and formats' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Exact output for Count 2, Seed 42 in each Format, verified against the
+// branch in src/tools/suite/data-extras.ts (lines 130-151) with
+// .scratch/mock-data-generator-probe/probe.mjs, whose fixture cases are
+// in tests/fixtures/examples/mock-data-generator/cases.json. The rows are
+// generated once, before any format branch runs, so all four shapes below
+// carry the same two records.
+const jsonOutput = [
+  '[',
+  '  {',
+  '    "id": 1,',
+  '    "name": "Frank Johnson",',
+  '    "email": "frank.johnson@mail.org",',
+  '    "city": "New York",',
+  '    "amount": 581.51,',
+  '    "active": "true",',
+  '    "created_at": "2026-02-07"',
+  '  },',
+  '  {',
+  '    "id": 2,',
+  '    "name": "Rosa Moreau",',
+  '    "email": "rosa.moreau@corp.net",',
+  '    "city": "Seoul",',
+  '    "amount": 854.67,',
+  '    "active": "true",',
+  '    "created_at": "2026-02-14"',
+  '  }',
+  ']',
+].join('\n');
+
+const csvOutput = [
+  'id,name,email,city,amount,active,created_at',
+  '1,Frank Johnson,frank.johnson@mail.org,New York,581.51,true,2026-02-07',
+  '2,Rosa Moreau,rosa.moreau@corp.net,Seoul,854.67,true,2026-02-14',
+].join('\n');
+
+const sqlOutput = [
+  "INSERT INTO users (id, name, email, city, amount, active, created_at) VALUES (1, 'Frank Johnson', 'frank.johnson@mail.org', 'New York', 581.51, 'true', '2026-02-07');",
+  "INSERT INTO users (id, name, email, city, amount, active, created_at) VALUES (2, 'Rosa Moreau', 'rosa.moreau@corp.net', 'Seoul', 854.67, 'true', '2026-02-14');",
+].join('\n');
+
+const typescriptOutput = [
+  'export interface User { id: number; name: string; email: string; city: string; amount: number; active: string; created_at: string }',
+  '',
+  'export const users: User[] = ' + jsonOutput + ';',
+].join('\n');
+
+const workedExamples = [
+  { title: 'JSON — a pretty-printed array, two-space indent', meta: 'Generated 2 mock row(s) (seed 42).', output: jsonOutput },
+  { title: 'CSV — header row, then one line per record', meta: 'Generated 2 mock row(s) (seed 42).', output: csvOutput },
+  { title: 'SQL — one INSERT per row into users', meta: 'Generated 2 mock INSERT(s).', output: sqlOutput },
+  { title: 'TypeScript — interface User plus a typed users array', meta: 'Generated 2 typed mock row(s).', output: typescriptOutput },
+];
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <div class="mdg-guide">
+    <section class="mdg-section" aria-labelledby="generate-steps">
+      <h2 id="generate-steps" tabindex="-1">One seeded dataset, four shapes for different stacks</h2>
+      <ol class="mdg-steps">
+        <li>
+          <h3>Set Count, then open the workspace</h3>
+          <p>
+            <strong>Count</strong> starts at 10 and is the field shown first. Select{' '}
+            <strong>Mock Data Generator</strong> once to open the workspace, where the other two fields appear:{' '}
+            <strong>Seed</strong> (starts at 42) and <strong>Format</strong> (starts on{' '}
+            <code>json</code>, with <code>csv</code>, <code>sql</code> and <code>typescript</code> alongside it).
+          </p>
+        </li>
+        <li>
+          <h3>Pick a seed and a format — the rows do not change</h3>
+          <p>
+            The rows are drawn first from <strong>Seed</strong>, and only then printed in the chosen{' '}
+            <strong>Format</strong>. Switching Format re-prints the same records: Count 2 with Seed 42 gives
+            Frank Johnson and Rosa Moreau in every shape below. Keep the seed beside a saved fixture — the same
+            Count, Seed and Format always reproduce the same text, on any machine.
+          </p>
+        </li>
+        <li>
+          <h3>Read the meta line, then copy or download</h3>
+          <p>
+            <strong>Copy output</strong> is offered for every format. A download link appears only for JSON
+            (<code>mock-data.json</code>) and CSV (<code>mock-data.csv</code>); SQL and TypeScript return text
+            only, so copy those. The meta line above the output differs by format — see the table under{' '}
+            <em>Schema and formats</em>.
+          </p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="mdg-section" aria-labelledby="worked-examples">
+      <h2 id="worked-examples" tabindex="-1">Worked examples — Count 2, Seed 42</h2>
+      <p>
+        Each block is the exact output for Count 2 and Seed 42 in that Format. Notice the same two records in
+        all four: the format changes the printing, never the rows.
+      </p>
+      <div class="mdg-examples">
+        {workedExamples.map((example) => (
+          <figure class="mdg-example">
+            <figcaption>{example.title}</figcaption>
+            <p class="mdg-inputs">Count 2 · Seed 42 · Format as titled — meta: <code>{example.meta}</code></p>
+            <pre class="mdg-snippet">{example.output}</pre>
+          </figure>
+        ))}
+      </div>
+      <p>
+        Pick by destination: JSON for an API mock or a committed fixture file, CSV for a spreadsheet or bulk
+        import, SQL to seed a <code>users</code> table, TypeScript when the fixture must type-check against a{' '}
+        <code>User</code> interface. One seed can feed all four, so a demo, a test fixture and a seed script
+        built from it stay in step.
+      </p>
+    </section>
+
+    <section class="mdg-section" aria-labelledby="schema-and-formats">
+      <h2 id="schema-and-formats" tabindex="-1">The fixed schema, and how each format prints it</h2>
+      <p>
+        There is no schema editor on this page. Every row has the same seven fields, in this order, built from
+        small built-in lists: 20 first names, 16 surnames, 10 cities and 4 email domains.
+      </p>
+      <div class="mdg-table-wrap">
+        <table class="mdg-table">
+          <caption>Row fields, in order, as coded</caption>
+          <thead>
+            <tr><th scope="col">Field</th><th scope="col">Value</th><th scope="col">Notes</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row"><code>id</code></th>
+              <td>Sequential number, 1-based</td>
+              <td>Row position, not drawn from the seed — row 1 is always <code>id</code> 1 at any seed.</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>name</code></th>
+              <td><code>First Last</code>, for example Frank Johnson</td>
+              <td>First name and surname are separate seeded draws.</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>email</code></th>
+              <td><code>first.last@domain</code>, lower-cased</td>
+              <td>Built from the same first and last names as the row&rsquo;s <code>name</code>; the domain is a seeded pick from example.com, mail.org, corp.net and team.io.</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>city</code></th>
+              <td>One of 10 city names</td>
+              <td>New York, Tokyo, Berlin, Toronto, Sydney, Lisbon, Oslo, Nairobi, Seoul or Austin — picked independently of the email domain.</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>amount</code></th>
+              <td>Number from 10 to 1000, rounded to two decimals</td>
+              <td>Computed as round((10 + draw × 990) × 100) / 100, so a whole result prints with no decimals, as in <code>246</code>, not <code>246.00</code>.</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>active</code></th>
+              <td>The <em>string</em> <code>'true'</code> or <code>'false'</code></td>
+              <td>Quoted text in every format, never a boolean or a bare SQL word. The draw must exceed 0.35 for <code>'true'</code>.</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>created_at</code></th>
+              <td><code>2026-MM-DD</code> text</td>
+              <td>Month 01–12 and day 01–28 are seeded draws, so the year is always 2026, the day never exceeds 28, and there is no time part.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <dl class="mdg-rows">
+        <div>
+          <dt>JSON</dt>
+          <dd>
+            The rows as a JSON array, pretty-printed with two-space indent and no trailing line feed. Meta:{' '}
+            <code>Generated N mock row(s) (seed S).</code> Download: <code>mock-data.json</code> (application/json).
+          </dd>
+        </div>
+        <div>
+          <dt>CSV</dt>
+          <dd>
+            A header row with the seven field names, then one line per row, joined with a line feed and no
+            trailing line feed. Every value is written as plain text; a value is wrapped in double quotes only
+            if it contains a comma, a double quote or a line feed, with embedded quotes doubled — none of the
+            built-in names, cities or domains need quoting, as the worked example shows. Meta is the same
+            seeded line as JSON. Download: <code>mock-data.csv</code> (text/csv).
+          </dd>
+        </div>
+        <div>
+          <dt>SQL</dt>
+          <dd>
+            One statement per row, joined with a line feed: <code>INSERT INTO users (id, name, email, city, amount, active, created_at) VALUES (…);</code>{' '}
+            The table name <code>users</code> is fixed — there is no table-name field and no{' '}
+            <code>CREATE TABLE</code>. Numbers (<code>id</code>, <code>amount</code>) are written bare; every
+            other value is single-quoted, with a single quote doubled if one ever appears. Meta:{' '}
+            <code>Generated N mock INSERT(s).</code> — note it carries no seed. No download is returned; use{' '}
+            <strong>Copy output</strong>.
+          </dd>
+        </div>
+        <div>
+          <dt>TypeScript</dt>
+          <dd>
+            One line — <code>export interface User</code> with all seven fields separated by semicolons — then a
+            blank line, then <code>export const users: User[] =</code> followed by the same two-space JSON array
+            as the JSON format, closed with a semicolon. Field types come from the row values: <code>id</code>{' '}
+            and <code>amount</code> are <code>number</code>; the other five, including <code>active</code>, are{' '}
+            <code>string</code>. Meta: <code>Generated N typed mock row(s).</code> No download is returned.
+          </dd>
+        </div>
+        <div>
+          <dt>Seeded draws — eight per row, in a fixed order</dt>
+          <dd>
+            Each row draws, in order: first name, surname, amount, day of month, email domain, city, active,
+            month. The generator is a small linear congruential generator: each draw updates the state to
+            state × 1664525 + 1013904223, kept to 32 bits, divided by 2³². Because rows are drawn in sequence,
+            raising Count at the same seed keeps the earlier rows unchanged and appends new ones after them.
+          </dd>
+        </div>
+      </dl>
+      <details class="mdg-technical">
+        <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+        <div>
+          <dl class="mdg-rows">
+            <div>
+              <dt>Count and Seed handling, exactly as coded</dt>
+              <dd>
+                Count is rounded, then clamped to between 1 and 500 rows. A Count of 0 or an empty Count is
+                treated as 10 before clamping; a negative Count clamps to 1, and anything above 500 clamps to
+                500. Seed is rounded. A Seed of 0 or an empty Seed is treated as 42 — so seed 0 and seed 42
+                produce identical rows and the same meta line. Any other seed, including a negative one,
+                feeds the 32-bit state directly.
+              </dd>
+            </div>
+            <div>
+              <dt>Meta lines and downloads, per format</dt>
+              <dd>
+                JSON and CSV share the meta line naming the count and the seed, and each returns its own file:
+                mock-data.json for JSON, mock-data.csv for CSV. SQL returns the meta line Generated N mock
+                INSERT(s). with no seed in it, and TypeScript returns Generated N typed mock row(s).; neither
+                returns a file, so both rely on Copy output. The Format select offers only the four values
+                shown; a value outside those four, if one ever reached the generator, would fall through to
+                the JSON printing branch, and a missing Format also prints JSON.
+              </dd>
+            </div>
+            <div>
+              <dt>Value rendering details</dt>
+              <dd>
+                In SQL, a value whose row type is number is written bare and every other value is wrapped in
+                single quotes with each single quote doubled; statements end with a semicolon and carry no
+                trailing line feed. In TypeScript the interface is built from the first row only, so its types
+                are number for id and amount and string for the rest. CSV joins rows with a line feed and adds
+                no trailing line feed, quoting a field only when it contains the comma delimiter, a double
+                quote or a line feed. Amounts are rounded to two decimals when drawn, then printed from the
+                rounded number, so trailing zeros do not appear.
+              </dd>
+            </div>
+            <div>
+              <dt>Large counts</dt>
+              <dd>
+                At 500 rows the JSON and TypeScript outputs run to thousands of lines, and the on-screen
+                preview is cut short with a truncation note; Copy output and the JSON/CSV downloads still
+                carry the full generated text. The same seed at different counts shares its opening rows, so
+                a 2-row fixture and the first 2 rows of a 500-row run at that seed are the same records.
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </details>
+    </section>
+
+    <section class="mdg-section" aria-labelledby="limits-and-errors">
+      <h2 id="limits-and-errors" tabindex="-1">Limits — one fixed user shape, nothing to edit</h2>
+      <dl class="mdg-rows">
+        <div>
+          <dt>Despite the page description, there are no orders</dt>
+          <dd>
+            The tool&rsquo;s short description promises &ldquo;users, orders and more&rdquo;, but the generator
+            has a single fixed schema: the seven user-like fields in the table above. There are no order,
+            product or address fields, no choice of record type, and no way to add, remove or rename a field.
+            If you need orders, rename and reshape the output in your own code after copying it.
+          </dd>
+        </div>
+        <div>
+          <dt>No table name, dialect or schema choices</dt>
+          <dd>
+            SQL always targets a table called <code>users</code> with no <code>CREATE TABLE</code> statement,
+            no multi-row batching and no dialect setting (no backticks, brackets or <code>TRUE</code>/<code>
+            FALSE</code> words — <code>active</code> stays the quoted text <code>'true'</code>). TypeScript
+            always declares <code>interface User</code> and <code>export const users</code>. Edit the copied
+            text if your table or types are named differently.
+          </dd>
+        </div>
+        <div>
+          <dt>Counts and seeds are quietly normalised</dt>
+          <dd>
+            Count is rounded and clamped to 1–500, with 0 or empty meaning 10. Seed is rounded, with 0 or
+            empty meaning 42 — the meta line shows the seed actually used, so check it when a fixture built
+            with seed 0 matches the seed 42 output. There is no error message for out-of-range values; the
+            meta line is the record of what was generated.
+          </dd>
+        </div>
+        <div>
+          <dt>Fields stay independent — apart from the email</dt>
+          <dd>
+            Apart from <code>email</code>, which is built from the row&rsquo;s own names, every field is an
+            independent draw: a row can pair any city with any domain and any amount, names can repeat across
+            rows, and <code>id</code> is the only guaranteed-unique field. Treat the rows as plausible filler
+            for layouts and loaders, not as coherent people or accounts.
+          </dd>
+        </div>
+        <div>
+          <dt>Dates are confined to 2026, days 01–28</dt>
+          <dd>
+            <code>created_at</code> always falls in 2026 with a day between 01 and 28 — never a 29th, 30th or
+            31st, and never another year. Tests that need month-end or leap-day dates have to set those values
+            themselves after generating.
+          </dd>
+        </div>
+      </dl>
+    </section>
+  </div>
+</ToolLandingGuide>
+
+<style>
+  .mdg-guide { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .mdg-section { display: grid; gap: 20px; min-inline-size: 0; }
+  .mdg-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .mdg-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .mdg-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .mdg-section p { max-inline-size: 74ch; margin: 0; }
+  .mdg-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .mdg-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: mdg-step; }
+  .mdg-steps li {
+    counter-increment: mdg-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .mdg-steps li::before {
+    content: counter(mdg-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .mdg-steps p { margin: 0; }
+
+  .mdg-examples { display: grid; gap: 16px; min-inline-size: 0; }
+  .mdg-example { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
+  .mdg-example figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .mdg-inputs { color: var(--muted, #5b6b7a); overflow-wrap: anywhere; }
+  .mdg-snippet {
+    margin: 0;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    background: var(--canvas-soft, #f7f7f7);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-x: auto;
+    white-space: pre;
+  }
+
+  .mdg-table-wrap { overflow-x: auto; min-inline-size: 0; }
+  .mdg-table { border-collapse: collapse; inline-size: 100%; min-inline-size: 30rem; font-size: 0.9375rem; }
+  .mdg-table caption {
+    text-align: start;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+    padding-block-end: 8px;
+  }
+  .mdg-table th, .mdg-table td {
+    text-align: start;
+    vertical-align: start;
+    padding: 10px 12px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+  }
+  .mdg-table thead th {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .mdg-table tbody th { font-weight: 600; color: var(--deep-blue, #051c2c); }
+
+  .mdg-rows { display: grid; margin: 0; }
+  .mdg-rows > div { display: grid; gap: 4px; padding-block: 14px; border-block-start: 1px solid var(--line, #e6e6e6); min-inline-size: 0; }
+  .mdg-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .mdg-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .mdg-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .mdg-technical { border-block: 1px solid var(--line, #e6e6e6); }
+  .mdg-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    font-weight: 600;
+    color: var(--deep-blue, #051c2c);
+    cursor: pointer;
+    list-style: none;
+  }
+  .mdg-technical summary::-webkit-details-marker { display: none; }
+  .mdg-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .mdg-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .mdg-technical summary:hover, .mdg-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
+  .mdg-technical > div { display: grid; gap: 12px; padding-block-end: 20px; max-inline-size: 76ch; }
+
+  @media (min-width: 640px) {
+    .mdg-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mdg-guide * { transition: none; }
+  }
+</style>

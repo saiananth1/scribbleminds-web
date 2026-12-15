@@ -1,0 +1,186 @@
+{
+  "note": "mock-json branch in src/tools/suite/dev-extras.ts lines 548-560 (registry line 3947, num helper lines 96-99). No Math.random, no seed field and no seededRandom: every field is a fixed formula of the record index i. id=i+1, name=\"User \"+(i+1), email=\"user\"+(i+1)+\"@example.com\", active=i%3!==2 (true,true,false repeating), score=50+((i*37)%50) integer 50..99, created_at=new Date(now-i*86400000).toISOString().slice(0,10) (YYYY-MM-DD UTC, first record today, each next one day earlier). Count is Math.max(1, Math.min(200, Math.round(num(count,5)))): 0/negative clamp to 1, 201+ clamp to 200, fractional rounds, non-finite/missing falls back to 5, empty string resolves to 0 then clamps to 1. Output is JSON.stringify(rows,null,2) with no trailing newline; meta is \"Generated <clamped count> mock record(s).\"; no downloads field. Same count on the same UTC day is byte-identical; on a later UTC day only created_at shifts. exactFrozenCases are exact for frozenNowIso; live cases recompute the exact expected text from the current UTC date. There is no user-supplied schema: the registry description \"Synthetic JSON records from a schema.\" refers to this fixed internal shape, which the user cannot change. This branch does not use mockRows/seededRandom from data-extras.ts (those serve mock-csv/mock-data-generator with a different schema).",
+  "frozenNowIso": "2026-12-15T12:34:56.789Z",
+  "frozenNowDate": "2026-12-15",
+  "workedExample": {
+    "marked": "exact for the stated frozen date",
+    "name": "count 3 with today (UTC) 2026-12-15",
+    "input": {
+      "count": "3"
+    },
+    "expectedCount": 3,
+    "text": "[\n  {\n    \"id\": 1,\n    \"name\": \"User 1\",\n    \"email\": \"user1@example.com\",\n    \"active\": true,\n    \"score\": 50,\n    \"created_at\": \"2026-12-15\"\n  },\n  {\n    \"id\": 2,\n    \"name\": \"User 2\",\n    \"email\": \"user2@example.com\",\n    \"active\": true,\n    \"score\": 87,\n    \"created_at\": \"2026-12-14\"\n  },\n  {\n    \"id\": 3,\n    \"name\": \"User 3\",\n    \"email\": \"user3@example.com\",\n    \"active\": false,\n    \"score\": 74,\n    \"created_at\": \"2026-12-13\"\n  }\n]",
+    "meta": "Generated 3 mock record(s)."
+  },
+  "exactFrozenCases": [
+    {
+      "name": "count 3 frozen exact",
+      "input": {
+        "count": "3"
+      },
+      "expectedCount": 3,
+      "expectedText": "[\n  {\n    \"id\": 1,\n    \"name\": \"User 1\",\n    \"email\": \"user1@example.com\",\n    \"active\": true,\n    \"score\": 50,\n    \"created_at\": \"2026-12-15\"\n  },\n  {\n    \"id\": 2,\n    \"name\": \"User 2\",\n    \"email\": \"user2@example.com\",\n    \"active\": true,\n    \"score\": 87,\n    \"created_at\": \"2026-12-14\"\n  },\n  {\n    \"id\": 3,\n    \"name\": \"User 3\",\n    \"email\": \"user3@example.com\",\n    \"active\": false,\n    \"score\": 74,\n    \"created_at\": \"2026-12-13\"\n  }\n]",
+      "meta": "Generated 3 mock record(s)."
+    },
+    {
+      "name": "count 5 frozen exact",
+      "input": {
+        "count": "5"
+      },
+      "expectedCount": 5,
+      "expectedText": "[\n  {\n    \"id\": 1,\n    \"name\": \"User 1\",\n    \"email\": \"user1@example.com\",\n    \"active\": true,\n    \"score\": 50,\n    \"created_at\": \"2026-12-15\"\n  },\n  {\n    \"id\": 2,\n    \"name\": \"User 2\",\n    \"email\": \"user2@example.com\",\n    \"active\": true,\n    \"score\": 87,\n    \"created_at\": \"2026-12-14\"\n  },\n  {\n    \"id\": 3,\n    \"name\": \"User 3\",\n    \"email\": \"user3@example.com\",\n    \"active\": false,\n    \"score\": 74,\n    \"created_at\": \"2026-12-13\"\n  },\n  {\n    \"id\": 4,\n    \"name\": \"User 4\",\n    \"email\": \"user4@example.com\",\n    \"active\": true,\n    \"score\": 61,\n    \"created_at\": \"2026-12-12\"\n  },\n  {\n    \"id\": 5,\n    \"name\": \"User 5\",\n    \"email\": \"user5@example.com\",\n    \"active\": true,\n    \"score\": 98,\n    \"created_at\": \"2026-12-11\"\n  }\n]",
+      "meta": "Generated 5 mock record(s)."
+    }
+  ],
+  "cases": [
+    {
+      "name": "count 1",
+      "input": {
+        "count": "1"
+      },
+      "expectedCount": 1,
+      "meta": "Generated 1 mock record(s).",
+      "live": true,
+      "liveMode": "exact text recomputed for the current UTC date (created_at is Date.now()-based)"
+    },
+    {
+      "name": "count 3",
+      "input": {
+        "count": "3"
+      },
+      "expectedCount": 3,
+      "meta": "Generated 3 mock record(s).",
+      "live": true,
+      "liveMode": "exact text recomputed for the current UTC date (created_at is Date.now()-based)"
+    },
+    {
+      "name": "count 5 default value",
+      "input": {
+        "count": "5"
+      },
+      "expectedCount": 5,
+      "meta": "Generated 5 mock record(s).",
+      "live": true,
+      "liveMode": "exact text recomputed for the current UTC date (created_at is Date.now()-based)"
+    },
+    {
+      "name": "count 0 clamps to 1",
+      "input": {
+        "count": "0"
+      },
+      "expectedCount": 1,
+      "meta": "Generated 1 mock record(s).",
+      "live": true,
+      "liveMode": "exact text recomputed for the current UTC date (created_at is Date.now()-based)"
+    },
+    {
+      "name": "count 201 clamps to 200",
+      "input": {
+        "count": "201"
+      },
+      "expectedCount": 200,
+      "meta": "Generated 200 mock record(s).",
+      "live": false,
+      "liveMode": "meta only live: 200 records exceed the 600-line on-screen preview, so the full text is not asserted from the preview"
+    },
+    {
+      "name": "count 999 clamps to 200",
+      "input": {
+        "count": "999"
+      },
+      "expectedCount": 200,
+      "meta": "Generated 200 mock record(s).",
+      "live": false,
+      "liveMode": "meta only live: 200 records exceed the 600-line on-screen preview, so the full text is not asserted from the preview"
+    },
+    {
+      "name": "fractional 2.5 rounds to 3 (processor only)",
+      "input": {
+        "count": "2.5"
+      },
+      "expectedCount": 3,
+      "meta": "Generated 3 mock record(s).",
+      "live": false,
+      "liveMode": "processor only (not replayed through the spinbutton)"
+    },
+    {
+      "name": "fractional 2.4 rounds to 2 (processor only)",
+      "input": {
+        "count": "2.4"
+      },
+      "expectedCount": 2,
+      "meta": "Generated 2 mock record(s).",
+      "live": false,
+      "liveMode": "processor only (not replayed through the spinbutton)"
+    },
+    {
+      "name": "negative -5 clamps to 1 (processor only)",
+      "input": {
+        "count": "-5"
+      },
+      "expectedCount": 1,
+      "meta": "Generated 1 mock record(s).",
+      "live": false,
+      "liveMode": "processor only (not replayed through the spinbutton)"
+    },
+    {
+      "name": "empty count resolves to 0 then clamps to 1 (processor only)",
+      "input": {
+        "count": ""
+      },
+      "expectedCount": 1,
+      "meta": "Generated 1 mock record(s).",
+      "live": false,
+      "liveMode": "processor only (not replayed through the spinbutton)"
+    },
+    {
+      "name": "non-numeric count falls back to 5 (processor only)",
+      "input": {
+        "count": "abc"
+      },
+      "expectedCount": 5,
+      "meta": "Generated 5 mock record(s).",
+      "live": false,
+      "liveMode": "processor only (not replayed through the spinbutton)"
+    },
+    {
+      "name": "missing count falls back to 5 (processor only)",
+      "input": {
+        "count": ""
+      },
+      "expectedCount": 5,
+      "meta": "Generated 5 mock record(s).",
+      "live": false,
+      "liveMode": "processor only (not replayed through the spinbutton)"
+    }
+  ],
+  "schema": {
+    "keys": [
+      "id",
+      "name",
+      "email",
+      "active",
+      "score",
+      "created_at"
+    ],
+    "rules": {
+      "id": "integer i+1, starting at 1",
+      "name": "string \"User \" + (i+1)",
+      "email": "string \"user\" + (i+1) + \"@example.com\"",
+      "active": "boolean i%3!==2 (true, true, false, repeating)",
+      "score": "integer 50+((i*37)%50), range 50..99; first values 50, 87, 74, 61, 98",
+      "created_at": "string YYYY-MM-DD (UTC): today minus i days"
+    },
+    "scoreRange": [
+      50,
+      99
+    ],
+    "activePattern": [
+      true,
+      true,
+      false
+    ],
+    "countClamp": "Math.max(1, Math.min(200, Math.round(num(count, 5))))",
+    "output": "JSON array pretty-printed with two-space indent, no trailing newline"
+  }
+}

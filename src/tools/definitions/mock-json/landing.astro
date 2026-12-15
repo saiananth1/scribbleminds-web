@@ -1,0 +1,369 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'generate-mock-records', label: 'Generate mock records' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'record-schema', label: 'Record schema' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Exact count-3 text for a run whose "today" (UTC) is 2026-12-15, verified
+// against the mock-json branch in src/tools/suite/dev-extras.ts
+// (lines 548-560) with .scratch/mock-json-probe/probe.mjs. Only created_at
+// depends on the run date; see the schema section below.
+const workedOutput = [
+  '[',
+  '  {',
+  '    "id": 1,',
+  '    "name": "User 1",',
+  '    "email": "user1@example.com",',
+  '    "active": true,',
+  '    "score": 50,',
+  '    "created_at": "2026-12-15"',
+  '  },',
+  '  {',
+  '    "id": 2,',
+  '    "name": "User 2",',
+  '    "email": "user2@example.com",',
+  '    "active": true,',
+  '    "score": 87,',
+  '    "created_at": "2026-12-14"',
+  '  },',
+  '  {',
+  '    "id": 3,',
+  '    "name": "User 3",',
+  '    "email": "user3@example.com",',
+  '    "active": false,',
+  '    "score": 74,',
+  '    "created_at": "2026-12-13"',
+  '  }',
+  ']',
+].join('\n');
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <div class="mj-guide">
+    <section class="mj-section" aria-labelledby="generate-mock-records">
+      <h2 id="generate-mock-records" tabindex="-1">Set Count, then generate the records</h2>
+      <ol class="mj-steps">
+        <li>
+          <span>
+            <strong>Set Count.</strong> That number field is the only setting on this tool. It starts at
+            5, and there is no seed, field picker or schema box to fill in beside it.
+          </span>
+        </li>
+        <li>
+          <span>
+            <strong>Select Mock JSON Generator.</strong> The output is a JSON array of records printed
+            with a two-space indent, headed by a meta line such as
+            <code>Generated 3 mock record(s).</code> for a count of 3.
+          </span>
+        </li>
+        <li>
+          <span>
+            <strong>Copy output for your fixture or test.</strong> Use Copy output rather than selecting
+            the on-screen preview, which can be truncated on a long run. Running the same count again on
+            the same UTC day gives the same text back — see Worked example for the one date-based field.
+          </span>
+        </li>
+      </ol>
+    </section>
+
+    <section class="mj-section" aria-labelledby="worked-example">
+      <h2 id="worked-example" tabindex="-1">Worked example: Count 3</h2>
+      <p>
+        This is the exact output for a count of 3 on a run whose today (UTC) is 2026-12-15. Run Count 3
+        on a later day and every value except <code>created_at</code> is unchanged; the dates move
+        forward by the number of days between the runs, still stepping back one day per record.
+      </p>
+      <figure class="mj-example">
+        <figcaption>After — Count 3, today (UTC) 2026-12-15</figcaption>
+        <pre class="mj-output">{workedOutput}</pre>
+      </figure>
+      <p>
+        Read the pattern across the three records: <code>id</code>, <code>name</code> and{' '}
+        <code>email</code> count up from 1 in step; <code>active</code> is{' '}
+        <code>true</code>, <code>true</code>, <code>false</code>; <code>score</code> is 50, 87, 74 (the
+        next two records would be 61 and 98); and <code>created_at</code> steps back one day per record.
+      </p>
+    </section>
+
+    <section class="mj-section" aria-labelledby="record-schema">
+      <h2 id="record-schema" tabindex="-1">The fixed record schema</h2>
+      <p>
+        Every record has these six keys, always in this order, with these types. Nothing here is
+        configurable: the shape below is built into the generator, record by record, from the record's
+        position in the array (call that position <em>n</em>, starting at 1).
+      </p>
+      <dl class="mj-rows">
+        <div>
+          <dt>id — number starting at 1</dt>
+          <dd>
+            The record's position: the first record is 1, the second is 2, and so on up to the clamped
+            count. It is a plain integer with no padding and no prefix.
+          </dd>
+        </div>
+        <div>
+          <dt>name — string, e.g. "User 1"</dt>
+          <dd>
+            The word User, a space, then the same position number as <code>id</code>. These are
+            placeholder labels, not drawn from a list of person names.
+          </dd>
+        </div>
+        <div>
+          <dt>email — string, e.g. "user1@example.com"</dt>
+          <dd>
+            The lowercase word user with the position number, at the fixed domain{' '}
+            <code>example.com</code>. The domain never varies and the address always matches the{' '}
+            <code>name</code> number on the same record.
+          </dd>
+        </div>
+        <div>
+          <dt>active — boolean, true / true / false repeating</dt>
+          <dd>
+            Records 1 and 2 are <code>true</code>, record 3 is <code>false</code>, then the cycle
+            repeats — every third record is <code>false</code> and the rest are <code>true</code>. It is
+            a real JSON boolean, not the string "true".
+          </dd>
+        </div>
+        <div>
+          <dt>score — integer from 50 to 99</dt>
+          <dd>
+            A fixed arithmetic cycle, not a random pick: the first five scores are 50, 87, 74, 61 and
+            98, each step adds 37 and wraps within the 50–99 range. Every score is a whole number in
+            that range, whatever the count.
+          </dd>
+        </div>
+        <div>
+          <dt>created_at — string, YYYY-MM-DD in UTC</dt>
+          <dd>
+            Today's UTC date for the first record, then one day earlier for each following record. Only
+            the date is written — there is no time part — so a run near UTC midnight uses that UTC
+            day's date.
+          </dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="mj-section" aria-labelledby="limits-and-errors">
+      <h2 id="limits-and-errors" tabindex="-1">Limits: one fixed shape, clamped count, date-based rows</h2>
+      <dl class="mj-rows">
+        <div>
+          <dt>Deterministic apart from created_at — no seed to set</dt>
+          <dd>
+            There is no random step and no seed field. The same count run twice on the same UTC day
+            returns byte-identical text, and there is no setting that would make a run differ. Across
+            UTC days, only <code>created_at</code> changes. If you fork the output into a committed
+            fixture, regenerate the dates after a day boundary or the stored dates will be stale.
+          </dd>
+        </div>
+        <div>
+          <dt>Count is rounded and clamped to 1–200</dt>
+          <dd>
+            The count is rounded to a whole number, then held between 1 and 200: 0 and negative values
+            become 1 record, and 201 or more become 200 records. A fractional count rounds (2.5 becomes
+            3 records). A blank, missing or non-numeric count goes back to the starting value of 5 in
+            the processor — an empty field resolves to 0 and so clamps to 1 instead.
+          </dd>
+        </div>
+        <div>
+          <dt>"From a schema" means one built-in schema</dt>
+          <dd>
+            The tool description says synthetic records from a schema, but you cannot supply one: there
+            is no schema input, no way to rename, add or drop a key, and no choice of entity type,
+            domain, name list or date range. If your fixture needs a different shape, post-process this
+            output or write the records in code.
+          </dd>
+        </div>
+        <div>
+          <dt>Plain placeholders, not realistic people</dt>
+          <dd>
+            Names are User 1, User 2 and so on, emails sit on <code>example.com</code>, and scores
+            follow a short arithmetic cycle that repeats. That is enough to fill a list or stub a
+            response, but it will not exercise long names, varied domains, score distributions or
+            unusual dates — set those cases up by hand where your tests need them.
+          </dd>
+        </div>
+      </dl>
+      <details class="mj-technical">
+        <summary>Technical details <Icon name="chevron" size={20} /></summary>
+        <div>
+          <dl class="mj-rows">
+            <div>
+              <dt>Where the shape is built</dt>
+              <dd>
+                The mock-json branch in src/tools/suite/dev-extras.ts (lines 548-560) builds each record
+                from its zero-based index i: id and the name/email numbers are i + 1, active is
+                <code>i % 3 !== 2</code>, score is 50 plus ((i × 37) mod 50), and created_at is today's
+                UTC date minus i days, sliced to YYYY-MM-DD. The registry entry (line 3947) exposes
+                only the Count number field, starting at 5, and describes the tool as synthetic JSON
+                records from a schema — that schema is this fixed internal shape, not user input.
+              </dd>
+            </div>
+            <div>
+              <dt>Not the seeded mock-data generator</dt>
+              <dd>
+                This tool does not use the seeded random generator behind Mock CSV and Mock Data
+                Generator in src/tools/suite/data-extras.ts (lines 65-92 and 130-151), whose records
+                carry person names, cities, amounts and string-valued active flags. The two tools have
+                different schemas and different repeatability; do not carry expectations from one to
+                the other.
+              </dd>
+            </div>
+            <div>
+              <dt>Output text and meta</dt>
+              <dd>
+                The result is the records array printed with JSON.stringify at a two-space indent, with
+                no trailing newline and no wrapper object. The meta line reads Generated N mock
+                record(s). with N replaced by the rounded, clamped count — for example{' '}
+                <code>Generated 3 mock record(s).</code> The branch returns no file download, so Copy
+                output is the way to take the full text into a fixture file.
+              </dd>
+            </div>
+            <div>
+              <dt>Count edges, exactly</dt>
+              <dd>
+                Count handling is Math.max(1, Math.min(200, Math.round(...))) over the numeric count,
+                with a fallback of 5 when the value is not a finite number. Verified edges: 0 becomes
+                1, -5 becomes 1, 2.4 becomes 2, 2.5 becomes 3, 201 and 999 become 200, and an empty
+                value becomes 1 while a non-numeric or missing value becomes 5.
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </details>
+    </section>
+  </div>
+</ToolLandingGuide>
+
+<style>
+  .mj-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .mj-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .mj-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .mj-section p { margin: 0; max-inline-size: 74ch; }
+  .mj-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .mj-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: mj-step;
+  }
+  .mj-steps li {
+    counter-increment: mj-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .mj-steps li::before {
+    content: counter(mj-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .mj-steps span { min-inline-size: 0; }
+
+  .mj-example { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
+  .mj-example figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .mj-example pre {
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-x: auto;
+    min-inline-size: 0;
+  }
+
+  .mj-rows { display: grid; margin: 0; }
+  .mj-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .mj-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .mj-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .mj-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .mj-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .mj-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .mj-technical summary::-webkit-details-marker { display: none; }
+  .mj-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .mj-technical[open] :global(svg) { transform: rotate(90deg); }
+  .mj-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .mj-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .mj-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mj-section * { transition: none; }
+  }
+</style>
