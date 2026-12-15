@@ -1,0 +1,1290 @@
+{
+  "engine": "canvas ctx.filter = filters[preset] ?? filters.noir (images-extras.ts:856), drawn once, then ctx.filter reset to none; probe replicates documented CSS filter math per function in coded order on straight RGBA, clamp 0..255 after each function, round at end, alpha identity",
+  "presets": {
+    "noir": "grayscale(1) contrast(1.25) brightness(0.92)",
+    "warm": "sepia(0.45) saturate(1.25) hue-rotate(-12deg)",
+    "matte": "contrast(0.9) brightness(1.06) saturate(0.82)",
+    "vivid": "saturate(1.7) contrast(1.15)",
+    "fade": "contrast(0.85) brightness(1.12) saturate(0.7) sepia(0.18)",
+    "cool": "saturate(1.1) hue-rotate(18deg) brightness(1.03)",
+    "mono": "grayscale(1) contrast(1.08)",
+    "chrome": "saturate(0.35) contrast(1.2) brightness(1.04)"
+  },
+  "presetHandling": "String(values.preset || 'noir'); unknown preset falls back to noir chain (unreachable through the control, which offers only the eight values)",
+  "output": "always PNG via singleOutput (image/png), same size as decoded bitmap; filename `${stem}-${preset}.png`; meta `${filename} (W x H).`",
+  "cases": [
+    {
+      "name": "noir black",
+      "preset": "noir",
+      "chain": "grayscale(1) contrast(1.25) brightness(0.92)",
+      "input": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "expected": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "output": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "hand-derived"
+    },
+    {
+      "name": "noir red",
+      "preset": "noir",
+      "chain": "grayscale(1) contrast(1.25) brightness(0.92)",
+      "input": [
+        255,
+        0,
+        0,
+        255
+      ],
+      "expected": [
+        33,
+        33,
+        33,
+        255
+      ],
+      "output": [
+        33,
+        33,
+        33,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "hand-derived"
+    },
+    {
+      "name": "noir green",
+      "preset": "noir",
+      "chain": "grayscale(1) contrast(1.25) brightness(0.92)",
+      "input": [
+        0,
+        255,
+        0,
+        255
+      ],
+      "expected": [
+        180,
+        180,
+        180,
+        255
+      ],
+      "output": [
+        180,
+        180,
+        180,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "hand-derived"
+    },
+    {
+      "name": "noir blue",
+      "preset": "noir",
+      "chain": "grayscale(1) contrast(1.25) brightness(0.92)",
+      "input": [
+        0,
+        0,
+        255,
+        255
+      ],
+      "expected": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "output": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "hand-derived"
+    },
+    {
+      "name": "noir grey128",
+      "preset": "noir",
+      "chain": "grayscale(1) contrast(1.25) brightness(0.92)",
+      "input": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "expected": [
+        118,
+        118,
+        118,
+        255
+      ],
+      "output": [
+        118,
+        118,
+        118,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "hand-derived"
+    },
+    {
+      "name": "noir skin",
+      "preset": "noir",
+      "chain": "grayscale(1) contrast(1.25) brightness(0.92)",
+      "input": [
+        200,
+        150,
+        120,
+        255
+      ],
+      "expected": [
+        153,
+        153,
+        153,
+        255
+      ],
+      "output": [
+        153,
+        153,
+        153,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "hand-derived"
+    },
+    {
+      "name": "warm black",
+      "preset": "warm",
+      "chain": "sepia(0.45) saturate(1.25) hue-rotate(-12deg)",
+      "input": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "expected": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "output": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "hand-derived"
+    },
+    {
+      "name": "warm red",
+      "preset": "warm",
+      "chain": "sepia(0.45) saturate(1.25) hue-rotate(-12deg)",
+      "input": [
+        255,
+        0,
+        0,
+        255
+      ],
+      "expected": [
+        221,
+        27,
+        52,
+        255
+      ],
+      "output": [
+        221,
+        27,
+        52,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "hand-derived"
+    },
+    {
+      "name": "warm green",
+      "preset": "warm",
+      "chain": "sepia(0.45) saturate(1.25) hue-rotate(-12deg)",
+      "input": [
+        0,
+        255,
+        0,
+        255
+      ],
+      "expected": [
+        99,
+        221,
+        11,
+        255
+      ],
+      "output": [
+        99,
+        221,
+        11,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "hand-derived"
+    },
+    {
+      "name": "warm blue",
+      "preset": "warm",
+      "chain": "sepia(0.45) saturate(1.25) hue-rotate(-12deg)",
+      "input": [
+        0,
+        0,
+        255,
+        255
+      ],
+      "expected": [
+        0,
+        27,
+        181,
+        255
+      ],
+      "output": [
+        0,
+        27,
+        181,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "hand-derived"
+    },
+    {
+      "name": "warm grey128",
+      "preset": "warm",
+      "chain": "sepia(0.45) saturate(1.25) hue-rotate(-12deg)",
+      "input": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "expected": [
+        154,
+        138,
+        123,
+        255
+      ],
+      "output": [
+        154,
+        138,
+        123,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "hand-derived"
+    },
+    {
+      "name": "warm skin",
+      "preset": "warm",
+      "chain": "sepia(0.45) saturate(1.25) hue-rotate(-12deg)",
+      "input": [
+        200,
+        150,
+        120,
+        255
+      ],
+      "expected": [
+        225,
+        164,
+        133,
+        255
+      ],
+      "output": [
+        225,
+        164,
+        133,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "hand-derived"
+    },
+    {
+      "name": "matte black",
+      "preset": "matte",
+      "chain": "contrast(0.9) brightness(1.06) saturate(0.82)",
+      "input": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "expected": [
+        14,
+        14,
+        14,
+        255
+      ],
+      "output": [
+        14,
+        14,
+        14,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "probe-output"
+    },
+    {
+      "name": "matte red",
+      "preset": "matte",
+      "chain": "contrast(0.9) brightness(1.06) saturate(0.82)",
+      "input": [
+        255,
+        0,
+        0,
+        255
+      ],
+      "expected": [
+        221,
+        23,
+        23,
+        255
+      ],
+      "output": [
+        221,
+        23,
+        23,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "probe-output"
+    },
+    {
+      "name": "matte green",
+      "preset": "matte",
+      "chain": "contrast(0.9) brightness(1.06) saturate(0.82)",
+      "input": [
+        0,
+        255,
+        0,
+        255
+      ],
+      "expected": [
+        45,
+        243,
+        45,
+        255
+      ],
+      "output": [
+        45,
+        243,
+        45,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "probe-output"
+    },
+    {
+      "name": "matte blue",
+      "preset": "matte",
+      "chain": "contrast(0.9) brightness(1.06) saturate(0.82)",
+      "input": [
+        0,
+        0,
+        255,
+        255
+      ],
+      "expected": [
+        17,
+        17,
+        215,
+        255
+      ],
+      "output": [
+        17,
+        17,
+        215,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "probe-output"
+    },
+    {
+      "name": "matte grey128",
+      "preset": "matte",
+      "chain": "contrast(0.9) brightness(1.06) saturate(0.82)",
+      "input": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "expected": [
+        136,
+        136,
+        136,
+        255
+      ],
+      "output": [
+        136,
+        136,
+        136,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "probe-output"
+    },
+    {
+      "name": "matte skin",
+      "preset": "matte",
+      "chain": "contrast(0.9) brightness(1.06) saturate(0.82)",
+      "input": [
+        200,
+        150,
+        120,
+        255
+      ],
+      "expected": [
+        197,
+        158,
+        135,
+        255
+      ],
+      "output": [
+        197,
+        158,
+        135,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "probe-output"
+    },
+    {
+      "name": "vivid black",
+      "preset": "vivid",
+      "chain": "saturate(1.7) contrast(1.15)",
+      "input": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "expected": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "output": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "probe-output"
+    },
+    {
+      "name": "vivid red",
+      "preset": "vivid",
+      "chain": "saturate(1.7) contrast(1.15)",
+      "input": [
+        255,
+        0,
+        0,
+        255
+      ],
+      "expected": [
+        255,
+        0,
+        0,
+        255
+      ],
+      "output": [
+        255,
+        0,
+        0,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "probe-output"
+    },
+    {
+      "name": "vivid green",
+      "preset": "vivid",
+      "chain": "saturate(1.7) contrast(1.15)",
+      "input": [
+        0,
+        255,
+        0,
+        255
+      ],
+      "expected": [
+        0,
+        255,
+        0,
+        255
+      ],
+      "output": [
+        0,
+        255,
+        0,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "probe-output"
+    },
+    {
+      "name": "vivid blue",
+      "preset": "vivid",
+      "chain": "saturate(1.7) contrast(1.15)",
+      "input": [
+        0,
+        0,
+        255,
+        255
+      ],
+      "expected": [
+        0,
+        0,
+        255,
+        255
+      ],
+      "output": [
+        0,
+        0,
+        255,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "probe-output"
+    },
+    {
+      "name": "vivid grey128",
+      "preset": "vivid",
+      "chain": "saturate(1.7) contrast(1.15)",
+      "input": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "expected": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "output": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "probe-output"
+    },
+    {
+      "name": "vivid skin",
+      "preset": "vivid",
+      "chain": "saturate(1.7) contrast(1.15)",
+      "input": [
+        200,
+        150,
+        120,
+        255
+      ],
+      "expected": [
+        244,
+        147,
+        88,
+        255
+      ],
+      "output": [
+        244,
+        147,
+        88,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "probe-output"
+    },
+    {
+      "name": "fade black",
+      "preset": "fade",
+      "chain": "contrast(0.85) brightness(1.12) saturate(0.7) sepia(0.18)",
+      "input": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "expected": [
+        23,
+        22,
+        21,
+        255
+      ],
+      "output": [
+        23,
+        22,
+        21,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "probe-output"
+    },
+    {
+      "name": "fade red",
+      "preset": "fade",
+      "chain": "contrast(0.85) brightness(1.12) saturate(0.7) sepia(0.18)",
+      "input": [
+        255,
+        0,
+        0,
+        255
+      ],
+      "expected": [
+        184,
+        48,
+        44,
+        255
+      ],
+      "output": [
+        184,
+        48,
+        44,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "probe-output"
+    },
+    {
+      "name": "fade green",
+      "preset": "fade",
+      "chain": "contrast(0.85) brightness(1.12) saturate(0.7) sepia(0.18)",
+      "input": [
+        0,
+        255,
+        0,
+        255
+      ],
+      "expected": [
+        99,
+        228,
+        86,
+        255
+      ],
+      "output": [
+        99,
+        228,
+        86,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "probe-output"
+    },
+    {
+      "name": "fade blue",
+      "preset": "fade",
+      "chain": "contrast(0.85) brightness(1.12) saturate(0.7) sepia(0.18)",
+      "input": [
+        0,
+        0,
+        255,
+        255
+      ],
+      "expected": [
+        34,
+        32,
+        164,
+        255
+      ],
+      "output": [
+        34,
+        32,
+        164,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "probe-output"
+    },
+    {
+      "name": "fade grey128",
+      "preset": "fade",
+      "chain": "contrast(0.85) brightness(1.12) saturate(0.7) sepia(0.18)",
+      "input": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "expected": [
+        152,
+        149,
+        142,
+        255
+      ],
+      "output": [
+        152,
+        149,
+        142,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "probe-output"
+    },
+    {
+      "name": "fade skin",
+      "preset": "fade",
+      "chain": "contrast(0.85) brightness(1.12) saturate(0.7) sepia(0.18)",
+      "input": [
+        200,
+        150,
+        120,
+        255
+      ],
+      "expected": [
+        206,
+        174,
+        150,
+        255
+      ],
+      "output": [
+        206,
+        174,
+        150,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "probe-output"
+    },
+    {
+      "name": "cool black",
+      "preset": "cool",
+      "chain": "saturate(1.1) hue-rotate(18deg) brightness(1.03)",
+      "input": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "expected": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "output": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "probe-output"
+    },
+    {
+      "name": "cool red",
+      "preset": "cool",
+      "chain": "saturate(1.1) hue-rotate(18deg) brightness(1.03)",
+      "input": [
+        255,
+        0,
+        0,
+        255
+      ],
+      "expected": [
+        235,
+        14,
+        0,
+        255
+      ],
+      "output": [
+        235,
+        14,
+        0,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "probe-output"
+    },
+    {
+      "name": "cool green",
+      "preset": "cool",
+      "chain": "saturate(1.1) hue-rotate(18deg) brightness(1.03)",
+      "input": [
+        0,
+        255,
+        0,
+        255
+      ],
+      "expected": [
+        0,
+        255,
+        67,
+        255
+      ],
+      "output": [
+        0,
+        255,
+        67,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "probe-output"
+    },
+    {
+      "name": "cool blue",
+      "preset": "cool",
+      "chain": "saturate(1.1) hue-rotate(18deg) brightness(1.03)",
+      "input": [
+        0,
+        0,
+        255,
+        255
+      ],
+      "expected": [
+        76,
+        0,
+        255,
+        255
+      ],
+      "output": [
+        76,
+        0,
+        255,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "probe-output"
+    },
+    {
+      "name": "cool grey128",
+      "preset": "cool",
+      "chain": "saturate(1.1) hue-rotate(18deg) brightness(1.03)",
+      "input": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "expected": [
+        132,
+        132,
+        132,
+        255
+      ],
+      "output": [
+        132,
+        132,
+        132,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "probe-output"
+    },
+    {
+      "name": "cool skin",
+      "preset": "cool",
+      "chain": "saturate(1.1) hue-rotate(18deg) brightness(1.03)",
+      "input": [
+        200,
+        150,
+        120,
+        255
+      ],
+      "expected": [
+        194,
+        160,
+        107,
+        255
+      ],
+      "output": [
+        194,
+        160,
+        107,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "probe-output"
+    },
+    {
+      "name": "mono black",
+      "preset": "mono",
+      "chain": "grayscale(1) contrast(1.08)",
+      "input": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "expected": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "output": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "hand-derived"
+    },
+    {
+      "name": "mono red",
+      "preset": "mono",
+      "chain": "grayscale(1) contrast(1.08)",
+      "input": [
+        255,
+        0,
+        0,
+        255
+      ],
+      "expected": [
+        48,
+        48,
+        48,
+        255
+      ],
+      "output": [
+        48,
+        48,
+        48,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "hand-derived"
+    },
+    {
+      "name": "mono green",
+      "preset": "mono",
+      "chain": "grayscale(1) contrast(1.08)",
+      "input": [
+        0,
+        255,
+        0,
+        255
+      ],
+      "expected": [
+        187,
+        187,
+        187,
+        255
+      ],
+      "output": [
+        187,
+        187,
+        187,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "hand-derived"
+    },
+    {
+      "name": "mono blue",
+      "preset": "mono",
+      "chain": "grayscale(1) contrast(1.08)",
+      "input": [
+        0,
+        0,
+        255,
+        255
+      ],
+      "expected": [
+        10,
+        10,
+        10,
+        255
+      ],
+      "output": [
+        10,
+        10,
+        10,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "hand-derived"
+    },
+    {
+      "name": "mono grey128",
+      "preset": "mono",
+      "chain": "grayscale(1) contrast(1.08)",
+      "input": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "expected": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "output": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "hand-derived"
+    },
+    {
+      "name": "mono skin",
+      "preset": "mono",
+      "chain": "grayscale(1) contrast(1.08)",
+      "input": [
+        200,
+        150,
+        120,
+        255
+      ],
+      "expected": [
+        161,
+        161,
+        161,
+        255
+      ],
+      "output": [
+        161,
+        161,
+        161,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "hand-derived"
+    },
+    {
+      "name": "chrome black",
+      "preset": "chrome",
+      "chain": "saturate(0.35) contrast(1.2) brightness(1.04)",
+      "input": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "expected": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "output": [
+        0,
+        0,
+        0,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "probe-output"
+    },
+    {
+      "name": "chrome red",
+      "preset": "chrome",
+      "chain": "saturate(0.35) contrast(1.2) brightness(1.04)",
+      "input": [
+        255,
+        0,
+        0,
+        255
+      ],
+      "expected": [
+        129,
+        18,
+        18,
+        255
+      ],
+      "output": [
+        129,
+        18,
+        18,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "probe-output"
+    },
+    {
+      "name": "chrome green",
+      "preset": "chrome",
+      "chain": "saturate(0.35) contrast(1.2) brightness(1.04)",
+      "input": [
+        0,
+        255,
+        0,
+        255
+      ],
+      "expected": [
+        121,
+        233,
+        121,
+        255
+      ],
+      "output": [
+        121,
+        233,
+        121,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "probe-output"
+    },
+    {
+      "name": "chrome blue",
+      "preset": "chrome",
+      "chain": "saturate(0.35) contrast(1.2) brightness(1.04)",
+      "input": [
+        0,
+        0,
+        255,
+        255
+      ],
+      "expected": [
+        0,
+        0,
+        100,
+        255
+      ],
+      "output": [
+        0,
+        0,
+        100,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "probe-output"
+    },
+    {
+      "name": "chrome grey128",
+      "preset": "chrome",
+      "chain": "saturate(0.35) contrast(1.2) brightness(1.04)",
+      "input": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "expected": [
+        133,
+        133,
+        133,
+        255
+      ],
+      "output": [
+        133,
+        133,
+        133,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "probe-output"
+    },
+    {
+      "name": "chrome skin",
+      "preset": "chrome",
+      "chain": "saturate(0.35) contrast(1.2) brightness(1.04)",
+      "input": [
+        200,
+        150,
+        120,
+        255
+      ],
+      "expected": [
+        189,
+        168,
+        154,
+        255
+      ],
+      "output": [
+        189,
+        168,
+        154,
+        255
+      ],
+      "ok": true,
+      "expectedSource": "probe-output"
+    }
+  ],
+  "fixture": {
+    "file": "swatches.png",
+    "width": 360,
+    "height": 60,
+    "blocks": [
+      {
+        "name": "black",
+        "rgba": [
+          0,
+          0,
+          0,
+          255
+        ],
+        "centreX": 30,
+        "centreY": 30
+      },
+      {
+        "name": "red",
+        "rgba": [
+          255,
+          0,
+          0,
+          255
+        ],
+        "centreX": 90,
+        "centreY": 30
+      },
+      {
+        "name": "green",
+        "rgba": [
+          0,
+          255,
+          0,
+          255
+        ],
+        "centreX": 150,
+        "centreY": 30
+      },
+      {
+        "name": "blue",
+        "rgba": [
+          0,
+          0,
+          255,
+          255
+        ],
+        "centreX": 210,
+        "centreY": 30
+      },
+      {
+        "name": "grey128",
+        "rgba": [
+          128,
+          128,
+          128,
+          255
+        ],
+        "centreX": 270,
+        "centreY": 30
+      },
+      {
+        "name": "skin",
+        "rgba": [
+          200,
+          150,
+          120,
+          255
+        ],
+        "centreX": 330,
+        "centreY": 30
+      }
+    ]
+  }
+}

@@ -1,0 +1,233 @@
+{
+  "processor": "src/tools/suite/images-workbench-suite.ts:254-265 (slug image-to-base64): raw file.arrayBuffer() bytes, 32768-byte String.fromCharCode chunks, btoa(), mime = file.type || image/png, no canvas/decode on this branch. No-file guard at line 252.",
+  "equivalence": "Node btoa() over the chunk-built Latin-1 binary string and Buffer.toString(base64) both produce the RFC 4648 standard alphabet with = padding; asserted equal on every case.",
+  "fixture": {
+    "name": "worked example: 1x1 opaque red PNG",
+    "file": "dot.png",
+    "type": "image/png",
+    "width": 1,
+    "height": 1,
+    "byteCount": 73,
+    "bytesHex": "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c48900000010494441547801010500faff00ff0000ff050001fffa5c88d10000000049454e44ae426082",
+    "mimeUsed": "image/png",
+    "payload": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/AP8AAP8FAAH/+lyI0QAAAABJRU5ErkJggg==",
+    "dataUri": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/AP8AAP8FAAH/+lyI0QAAAABJRU5ErkJggg==",
+    "imgSnippet": "<img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/AP8AAP8FAAH/+lyI0QAAAABJRU5ErkJggg==\" alt=\"dot.png\" />",
+    "text": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/AP8AAP8FAAH/+lyI0QAAAABJRU5ErkJggg==\n\n<!-- HTML -->\n<img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/AP8AAP8FAAH/+lyI0QAAAABJRU5ErkJggg==\" alt=\"dot.png\" />",
+    "meta": "dot.png → 122 chars",
+    "payloadChars": 100,
+    "dataUriChars": 122,
+    "textChars": 288
+  },
+  "cases": [
+    {
+      "name": "'>' x3 -> payload contains '+'",
+      "note": "0x3e3e3e",
+      "filename": "plus.png",
+      "fileType": "image/png",
+      "bytesHex": "3e3e3e",
+      "byteCount": 3,
+      "mimeUsed": "image/png",
+      "payload": "Pj4+",
+      "dataUri": "data:image/png;base64,Pj4+",
+      "imgSnippet": "<img src=\"data:image/png;base64,Pj4+\" alt=\"plus.png\" />",
+      "text": "data:image/png;base64,Pj4+\n\n<!-- HTML -->\n<img src=\"data:image/png;base64,Pj4+\" alt=\"plus.png\" />",
+      "meta": "plus.png → 26 chars"
+    },
+    {
+      "name": "'?' x3 -> payload contains '/'",
+      "note": "0x3f3f3f",
+      "filename": "slash.png",
+      "fileType": "image/png",
+      "bytesHex": "3f3f3f",
+      "byteCount": 3,
+      "mimeUsed": "image/png",
+      "payload": "Pz8/",
+      "dataUri": "data:image/png;base64,Pz8/",
+      "imgSnippet": "<img src=\"data:image/png;base64,Pz8/\" alt=\"slash.png\" />",
+      "text": "data:image/png;base64,Pz8/\n\n<!-- HTML -->\n<img src=\"data:image/png;base64,Pz8/\" alt=\"slash.png\" />",
+      "meta": "slash.png → 26 chars"
+    },
+    {
+      "name": "'A' x1 -> '==' padding",
+      "note": "single byte, remainder 1",
+      "filename": "one.png",
+      "fileType": "image/png",
+      "bytesHex": "41",
+      "byteCount": 1,
+      "mimeUsed": "image/png",
+      "payload": "QQ==",
+      "dataUri": "data:image/png;base64,QQ==",
+      "imgSnippet": "<img src=\"data:image/png;base64,QQ==\" alt=\"one.png\" />",
+      "text": "data:image/png;base64,QQ==\n\n<!-- HTML -->\n<img src=\"data:image/png;base64,QQ==\" alt=\"one.png\" />",
+      "meta": "one.png → 26 chars"
+    },
+    {
+      "name": "'AB' x2 -> '=' padding, jpeg mime from file.type",
+      "note": "two bytes, remainder 2",
+      "filename": "two.jpg",
+      "fileType": "image/jpeg",
+      "bytesHex": "4142",
+      "byteCount": 2,
+      "mimeUsed": "image/jpeg",
+      "payload": "QUI=",
+      "dataUri": "data:image/jpeg;base64,QUI=",
+      "imgSnippet": "<img src=\"data:image/jpeg;base64,QUI=\" alt=\"two.jpg\" />",
+      "text": "data:image/jpeg;base64,QUI=\n\n<!-- HTML -->\n<img src=\"data:image/jpeg;base64,QUI=\" alt=\"two.jpg\" />",
+      "meta": "two.jpg → 27 chars"
+    },
+    {
+      "name": "'ABC' x3 -> no padding, svg mime",
+      "note": "three bytes, remainder 0",
+      "filename": "three.svg",
+      "fileType": "image/svg+xml",
+      "bytesHex": "414243",
+      "byteCount": 3,
+      "mimeUsed": "image/svg+xml",
+      "payload": "QUJD",
+      "dataUri": "data:image/svg+xml;base64,QUJD",
+      "imgSnippet": "<img src=\"data:image/svg+xml;base64,QUJD\" alt=\"three.svg\" />",
+      "text": "data:image/svg+xml;base64,QUJD\n\n<!-- HTML -->\n<img src=\"data:image/svg+xml;base64,QUJD\" alt=\"three.svg\" />",
+      "meta": "three.svg → 30 chars"
+    },
+    {
+      "name": "mime fallback: empty File.type falls back to image/png",
+      "note": "file.type is empty string",
+      "filename": "no-type.png",
+      "fileType": "",
+      "bytesHex": "414243",
+      "byteCount": 3,
+      "mimeUsed": "image/png",
+      "payload": "QUJD",
+      "dataUri": "data:image/png;base64,QUJD",
+      "imgSnippet": "<img src=\"data:image/png;base64,QUJD\" alt=\"no-type.png\" />",
+      "text": "data:image/png;base64,QUJD\n\n<!-- HTML -->\n<img src=\"data:image/png;base64,QUJD\" alt=\"no-type.png\" />",
+      "meta": "no-type.png → 26 chars"
+    },
+    {
+      "name": "empty file, image/png",
+      "note": "zero bytes encode to an empty payload; no error is thrown by this branch",
+      "filename": "empty.png",
+      "fileType": "image/png",
+      "bytesHex": "",
+      "byteCount": 0,
+      "mimeUsed": "image/png",
+      "payload": "",
+      "dataUri": "data:image/png;base64,",
+      "imgSnippet": "<img src=\"data:image/png;base64,\" alt=\"empty.png\" />",
+      "text": "data:image/png;base64,\n\n<!-- HTML -->\n<img src=\"data:image/png;base64,\" alt=\"empty.png\" />",
+      "meta": "empty.png → 22 chars"
+    },
+    {
+      "name": "empty file, empty File.type -> image/png fallback",
+      "note": "zero bytes plus fallback mime",
+      "filename": "empty-no-type.png",
+      "fileType": "",
+      "bytesHex": "",
+      "byteCount": 0,
+      "mimeUsed": "image/png",
+      "payload": "",
+      "dataUri": "data:image/png;base64,",
+      "imgSnippet": "<img src=\"data:image/png;base64,\" alt=\"empty-no-type.png\" />",
+      "text": "data:image/png;base64,\n\n<!-- HTML -->\n<img src=\"data:image/png;base64,\" alt=\"empty-no-type.png\" />",
+      "meta": "empty-no-type.png → 22 chars"
+    },
+    {
+      "name": "filename with spaces interpolated verbatim into alt",
+      "note": "spaces survive inside the quoted alt attribute",
+      "filename": "my dot.png",
+      "fileType": "image/png",
+      "bytesHex": "414243",
+      "byteCount": 3,
+      "mimeUsed": "image/png",
+      "payload": "QUJD",
+      "dataUri": "data:image/png;base64,QUJD",
+      "imgSnippet": "<img src=\"data:image/png;base64,QUJD\" alt=\"my dot.png\" />",
+      "text": "data:image/png;base64,QUJD\n\n<!-- HTML -->\n<img src=\"data:image/png;base64,QUJD\" alt=\"my dot.png\" />",
+      "meta": "my dot.png → 26 chars"
+    },
+    {
+      "name": "filename with double quotes interpolated verbatim (breaks alt attribute)",
+      "note": "no escaping in the processor: alt=\"my \"dot\".png\"",
+      "filename": "my \"dot\".png",
+      "fileType": "image/png",
+      "bytesHex": "414243",
+      "byteCount": 3,
+      "mimeUsed": "image/png",
+      "payload": "QUJD",
+      "dataUri": "data:image/png;base64,QUJD",
+      "imgSnippet": "<img src=\"data:image/png;base64,QUJD\" alt=\"my \"dot\".png\" />",
+      "text": "data:image/png;base64,QUJD\n\n<!-- HTML -->\n<img src=\"data:image/png;base64,QUJD\" alt=\"my \"dot\".png\" />",
+      "meta": "my \"dot\".png → 26 chars"
+    }
+  ],
+  "overhead": {
+    "formula": "payloadChars = 4 * ceil(fileBytes / 3); dataUriChars = \"data:image/png;base64,\".length (22) + payloadChars. Each base64 char is one ASCII byte.",
+    "prefixChars": 22,
+    "checks": [
+      {
+        "fileBytes": 0,
+        "payloadChars": 0,
+        "prefixChars": 22,
+        "dataUriChars": 22,
+        "overheadVsFilePct": null
+      },
+      {
+        "fileBytes": 1,
+        "payloadChars": 4,
+        "prefixChars": 22,
+        "dataUriChars": 26,
+        "overheadVsFilePct": 300
+      },
+      {
+        "fileBytes": 2,
+        "payloadChars": 4,
+        "prefixChars": 22,
+        "dataUriChars": 26,
+        "overheadVsFilePct": 100
+      },
+      {
+        "fileBytes": 3,
+        "payloadChars": 4,
+        "prefixChars": 22,
+        "dataUriChars": 26,
+        "overheadVsFilePct": 33.33
+      },
+      {
+        "fileBytes": 4,
+        "payloadChars": 8,
+        "prefixChars": 22,
+        "dataUriChars": 30,
+        "overheadVsFilePct": 100
+      },
+      {
+        "fileBytes": 73,
+        "payloadChars": 100,
+        "prefixChars": 22,
+        "dataUriChars": 122,
+        "overheadVsFilePct": 36.99
+      },
+      {
+        "fileBytes": 1024,
+        "payloadChars": 1368,
+        "prefixChars": 22,
+        "dataUriChars": 1390,
+        "overheadVsFilePct": 33.59
+      },
+      {
+        "fileBytes": 3000,
+        "payloadChars": 4000,
+        "prefixChars": 22,
+        "dataUriChars": 4022,
+        "overheadVsFilePct": 33.33
+      },
+      {
+        "fileBytes": 100000,
+        "payloadChars": 133336,
+        "prefixChars": 22,
+        "dataUriChars": 133358,
+        "overheadVsFilePct": 33.34
+      }
+    ]
+  }
+}

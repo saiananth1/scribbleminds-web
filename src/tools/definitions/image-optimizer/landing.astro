@@ -1,0 +1,308 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const sections = [
+  { id: 'quality-setting', label: 'Choosing quality' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'alpha-animation', label: 'Alpha and animation' },
+  { id: 'limits-downloads', label: 'Limits and downloads' },
+] as const;
+const pngToWebpHref = localizedPath('/image-tools/png-to-webp/', locale);
+const imageConvertHref = localizedPath('/image-tools/image-convert/', locale);
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="io-section" aria-labelledby="quality-setting">
+    <h2 id="quality-setting" tabindex="-1">WebP at the quality you set — and nothing else to set</h2>
+    <p class="io-lede">
+      There is no format picker, no width or height field and no target file-size field here. Every run decodes
+      the chosen image, draws it at its own dimensions and encodes a single WebP. The only number you set is
+      <strong>Quality</strong>, and it starts at 72. Settle the picture’s pixel size before the run — this tool
+      will not shrink or enlarge it for you.
+    </p>
+    <p>
+      <strong>Quality</strong> is rounded and clamped to 1–100 before encoding, then divided by 100 for the
+      encoder: type 0 and it encodes as 1; type 101 and it encodes as 100; 72.6 encodes as 73. A missing or
+      non-numeric value falls back to 72 in the processor.
+    </p>
+    <div class="io-table-wrap" role="region" aria-label="Quality values typed and the value encoded" tabindex="0">
+      <table>
+        <caption class="visually-hidden">Quality typed in the field and the percent actually encoded</caption>
+        <thead>
+          <tr><th scope="col">Typed</th><th scope="col">Encodes as</th><th scope="col">Passed to encoder</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">0 (or −5)</th><td>1%</td><td><code>0.01</code></td></tr>
+          <tr><th scope="row">50</th><td>50%</td><td><code>0.50</code></td></tr>
+          <tr><th scope="row">72 — the starting value</th><td>72%</td><td><code>0.72</code></td></tr>
+          <tr><th scope="row">72.6</th><td>73%</td><td><code>0.73</code></td></tr>
+          <tr><th scope="row">101</th><td>100%</td><td><code>1</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <dl class="io-rows">
+      <div>
+        <dt>Lower Quality when the file is still too heavy for its job</dt>
+        <dd>
+          A lower number discards more detail and usually produces a smaller file. Smooth, photo-like pictures
+          displayed small tolerate it best. Judge the download at its actual display size — small text, sharp
+          edges and fine detail are where loss shows first. Always check the downloaded size yourself: a JPG or
+          WebP re-encoded at a higher Quality than it was saved at can come out larger than its source, and this
+          tool gives no warning.
+        </dd>
+      </div>
+      <div>
+        <dt>Raise Quality when detail is the point</dt>
+        <dd>
+          A higher number keeps more detail and usually produces a larger file. Raise it for product detail,
+          large display sizes and pictures with small text or hard edges, where lower settings soften first.
+          Even so, Quality 100 is only the highest number this tool passes to the encoder — there is no lossless
+          switch, so do not treat 100 as a bit-exact copy. For line art or text that must stay exact, keep a PNG
+          version instead; <a href={imageConvertHref}>Image Converter</a> at Format <code>png</code> covers that
+          choice.
+        </dd>
+      </div>
+      <div>
+        <dt>Already WebP or JPG?</dt>
+        <dd>
+          The file is still decoded and re-encoded — nothing is copied through unchanged. Converting WebP to
+          WebP or JPG to WebP here adds another lossy generation, so convert once from the best source you have.
+          For the direct PNG-to-WebP pairing, see <a href={pngToWebpHref}>PNG to WebP</a>.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="io-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: a 64 × 64 gradient PNG at the default</h2>
+    <p class="io-lede">
+      <code>probe-gradient.png</code> is a hand-made 64 × 64 px PNG (4,021 bytes): an opaque gradient on the
+      left (<code>R = x × 4</code>, <code>G = y × 4</code>, B 128 — pixel (8, 12) is 32, 48, 128, 255), a fully
+      transparent strip from x = 52 whose stored colour is magenta (255, 0, 255, 0), and one half-transparent
+      blue pixel at (56, 32). At the default Quality 72 the download keeps the same dimensions and the same
+      alpha layout, with gradient colours re-encoded lossily:
+    </p>
+    <div class="io-table-wrap" role="region" aria-label="Worked example for probe-gradient.png" tabindex="0">
+      <table>
+        <caption class="visually-hidden">Input probe-gradient.png and its WebP download at Quality 72</caption>
+        <thead>
+          <tr><th scope="col">Stage</th><th scope="col">File</th><th scope="col">What to check</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Input</th>
+            <td><code>probe-gradient.png</code> — PNG, 64 × 64 px, 4,021 B</td>
+            <td>Opaque gradient, clear strip, one half-transparent blue pixel</td>
+          </tr>
+          <tr>
+            <th scope="row">Output at Quality 72</th>
+            <td><code>probe-gradient.webp</code> — named <code>.webp</code>, 64 × 64 px</td>
+            <td>Same dimensions; clear strip stays clear, the blue pixel stays half-transparent</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="io-note">
+      The result line reads verbatim “Optimized 1 image(s) to WebP at 72% quality.” — and stops there. No
+      before-and-after byte counts, no dimensions and no savings figure are reported, so compare the downloaded
+      file’s size yourself when size matters. Only the input size above is quoted here, because it is the size
+      measured for this exact fixture.
+    </p>
+  </section>
+
+  <section class="io-section" aria-labelledby="alpha-animation">
+    <h2 id="alpha-animation" tabindex="-1">Alpha stays; animation does not</h2>
+    <dl class="io-rows">
+      <div>
+        <dt>Transparency is kept</dt>
+        <dd>
+          The decoded picture is drawn once onto a fresh transparent canvas — this processor paints no
+          background fill first — and encoded as WebP, which carries an alpha channel. Fully transparent and
+          half-transparent pixels therefore stay transparent or half-transparent in the download, and the colour
+          stored underneath a fully transparent pixel is not painted visible. Colours themselves are lossy at
+          the Quality setting, so pixels next to a hard clear edge can shift slightly.
+        </dd>
+      </div>
+      <div>
+        <dt>Animated input becomes one still</dt>
+        <dd>
+          An animated GIF, WebP or AVIF does not stay animated: the processor decodes one bitmap, draws it once
+          and encodes a single still WebP. The WebP format itself can carry animation, but this tool writes no
+          frames, delays or loop count — motion is not preserved. If the movement must survive, use a converter
+          that keeps frames, and check that any download here is the still picture you intended.
+        </dd>
+      </div>
+      <div>
+        <dt>Metadata is not carried through</dt>
+        <dd>
+          Encoding starts from decoded pixels and writes a fresh WebP blob; the source file’s bytes are never
+          copied through. Camera, location and other metadata stored in the source file are therefore not
+          carried into the download.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="io-section" aria-labelledby="limits-downloads">
+    <h2 id="limits-downloads" tabindex="-1">One file, one WebP name, stated limits</h2>
+    <p>
+      The picker takes a single file per run, dimensions pass through unchanged, and the one download is named
+      by swapping the source extension for <code>.webp</code>. The details below collect where runs stop.
+    </p>
+    <details class="io-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="io-rows">
+          <div>
+            <dt>Files per run</dt>
+            <dd>
+              This tool’s file field is not multiple — the picker accepts one file, and dropping several files
+              keeps only the first. Run the tool once per image. The underlying processor is shared with batch
+              tools and can ZIP several files for those, but that path is not offered by this page’s picker.
+            </dd>
+          </div>
+          <div>
+            <dt>Per-image cap</dt>
+            <dd>
+              Each decoded image is drawn at its own dimensions onto a canvas of at most 40,000,000 pixels
+              (width × height). One image over that cap stops the run with “Image exceeds the 40-megapixel
+              browser canvas limit.” There is no separate per-side cap or per-file byte cap in this processor.
+            </dd>
+          </div>
+          <div>
+            <dt>Accepted inputs</dt>
+            <dd>
+              The picker lists <code>.png</code>, <code>.jpg</code>, <code>.jpeg</code>, <code>.webp</code>,
+              <code>.gif</code>, <code>.avif</code>, <code>.bmp</code>, <code>.svg</code>, <code>.tiff</code>,
+              <code>.heic</code>, <code>.ico</code> and <code>.tga</code>. Whether a file can be used is decided
+              when it is decoded — a listed format the current decoder cannot read, HEIC in some browsers for
+              example, stops the run. An SVG is converted at its decoded pixel size, since there are no size
+              fields here to choose another.
+            </dd>
+          </div>
+          <div>
+            <dt>Output names</dt>
+            <dd>
+              Each download is the source filename minus its final extension, plus <code>.webp</code>, always:
+              <code>archive.tar.png</code> becomes <code>archive.tar.webp</code>, <code>holiday.jpg</code>
+              becomes <code>holiday.webp</code>, and <code>photo</code> with no extension becomes
+              <code>photo.webp</code>. A name that is only an extension falls back to <code>image.webp</code>.
+            </dd>
+          </div>
+          <div>
+            <dt>If a run stops</dt>
+            <dd>
+              Starting with no file chosen says “Choose at least one image first.”; an undecodable file stops
+              the run with the decoder’s error and no download; a failure to write the output says “Could not
+              encode image.” Re-export or replace the offending file, then run again.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .io-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .io-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .io-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .io-section p { max-inline-size: 76ch; margin: 0; }
+  .io-lede { max-inline-size: 74ch; }
+  .io-note { font-size: 0.9375rem; color: var(--muted, #555); }
+  .io-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .io-section a:hover, .io-section a:focus-visible { text-decoration-thickness: 2px; }
+  .io-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- tables --- */
+  .io-table-wrap { overflow-x: auto; min-inline-size: 0; border-radius: 0; }
+  .io-section table { inline-size: 100%; min-inline-size: 34rem; border-collapse: collapse; }
+  .io-section :is(td, th) {
+    text-align: start;
+    vertical-align: top;
+    padding: 16px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    line-height: 1.55;
+    font-weight: 400;
+  }
+  .io-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
+  .io-section thead { background: var(--hover-gray, #f1f3fd); }
+  .io-section tbody th { inline-size: 30%; }
+  .io-table-wrap:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
+
+  /* --- labelled rows --- */
+  .io-rows { display: grid; margin: 0; }
+  .io-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .io-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .io-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .io-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  /* --- technical details --- */
+  .io-technical {
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+  }
+  .io-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    list-style: none;
+    cursor: pointer;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .io-technical summary::-webkit-details-marker { display: none; }
+  .io-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .io-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .io-technical[open] :global(svg) { transform: rotate(90deg); }
+  .io-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+  .io-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
+
+  @media (min-width: 640px) {
+    .io-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .io-section * { transition: none; }
+  }
+</style>

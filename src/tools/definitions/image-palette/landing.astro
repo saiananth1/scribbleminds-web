@@ -1,0 +1,415 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const extractorHref = localizedPath('/image-tools/color-extractor/', locale);
+
+const sections = [
+  { id: 'palette-steps', label: 'Turn an image into a palette' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'how-counting-works', label: 'How the palette is counted' },
+  { id: 'limits-output', label: 'Limits and output' },
+] as const;
+
+// Exact processor output for the fixture in
+// tests/fixtures/examples/image-palette/blocks-40x100.png, generated and
+// asserted by .scratch/image-palette-probe/probe.mjs (verbatim port of the
+// image-palette branch in src/tools/suite/images-extras.ts:347-380).
+const workedRows = [
+  { band: 'Top band, rows 0–59 — rgb(204, 32, 24), 60% of the pixels', hex: '#cc2018', rgb: '204, 32, 24' },
+  { band: 'Middle band, rows 60–89 — rgb(24, 160, 72), 30% of the pixels', hex: '#18a048', rgb: '24, 160, 72' },
+  { band: 'Bottom band, rows 90–99 — rgb(32, 64, 192), 10% of the pixels', hex: '#2040c0', rgb: '32, 64, 192' },
+] as const;
+const workedCss = '--palette-1: #cc2018;\n--palette-2: #18a048;\n--palette-3: #2040c0;';
+---
+
+<ToolLandingGuide {marketing} {sections} singleColumn>
+
+  <section class="ipal-section" aria-labelledby="palette-steps">
+    <h2 id="palette-steps" tabindex="-1">Turn one image into CSS colour lines</h2>
+    <p>
+      Each run decodes one image at its native size, counts its colours into coarse buckets, and
+      returns the busiest buckets first: a colour strip, a small table, and one CSS custom-property
+      line per colour. There is no colour-count setting, no format choice and no clustering step to
+      tune — the sampling and bucket rules below are fixed in the code.
+    </p>
+    <ol class="ipal-steps">
+      <li>
+        <h3>Choose file(s)</h3>
+        <p>
+          Select one image — PNG, JPG, JPEG, WebP, GIF, AVIF, BMP, SVG, TIFF, HEIC, ICO or TGA are
+          listed in the picker. The processor reads only the first file it is given, and the palette
+          comes from the single decoded bitmap of that file.
+        </p>
+      </li>
+      <li>
+        <h3>Select Image Palette</h3>
+        <p>
+          With a file chosen, select <strong>Image Palette</strong>. The result line reads
+          &ldquo;Dominant palette (N colors).&rdquo; — for the worked example below,
+          &ldquo;Dominant palette (3 colors).&rdquo; — followed by the strip, the
+          Color/HEX/RGB table, and the copyable CSS text.
+        </p>
+      </li>
+      <li>
+        <h3>Paste the lines into your stylesheet</h3>
+        <p>
+          The text block is bare declarations such as <code>--palette-1: #cc2018;</code>, with no
+          selector around them. Wrap them yourself where declarations belong, for example inside
+          <code>:root &#123; &hellip; &#125;</code>, then refer to them as
+          <code>var(--palette-1)</code>. Rename the variables if your stylesheet already uses those
+          names.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="ipal-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: three bands, 60 / 30 / 10</h2>
+    <p>
+      The fixture is a 40 &times; 100 px opaque PNG with three horizontal bands: a red band across
+      the top 60% of rows, a green band across the middle 30%, and a blue band across the bottom
+      10%. The processor visits every fourth pixel in scan order &mdash; 1,000 sampled pixels here
+      &mdash; and the sampled bucket counts are 600, 300 and 100, in the same proportions as the
+      bands because the 40 px width divides evenly by the sampling step. The output table and text
+      are exactly:
+    </p>
+    <div class="ipal-scroll" role="region" aria-labelledby="worked-example" tabindex="0">
+      <table>
+        <caption class="visually-hidden">
+          Exact Image Palette output for the three-band fixture: order, HEX and RGB per row
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Color</th>
+            <th scope="col">Fixture band</th>
+            <th scope="col">HEX</th>
+            <th scope="col">RGB</th>
+          </tr>
+        </thead>
+        <tbody>
+          {workedRows.map((row, i) => (
+            <tr>
+              <th scope="row">{i + 1}</th>
+              <td>{row.band}</td>
+              <td><span class="ipal-swatch" style={`background:${row.hex}`} aria-hidden="true"></span><code>{row.hex}</code></td>
+              <td>{row.rgb}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <pre class="ipal-code">{workedCss}</pre>
+    <p>
+      Each band is a solid colour, so each bucket&rsquo;s average is the band colour itself. A
+      one-colour image collapses the same way: a 32 &times; 32 px solid
+      <code>rgb(18, 144, 207)</code> gives a single row — HEX <code>#1290cf</code>, RGB
+      <code>18, 144, 207</code> — the text <code>--palette-1: #1290cf;</code>, and the result line
+      &ldquo;Dominant palette (1 colors).&rdquo;
+    </p>
+  </section>
+
+  <section class="ipal-section" aria-labelledby="how-counting-works">
+    <h2 id="how-counting-works" tabindex="-1">How the palette is counted</h2>
+    <dl class="ipal-rows">
+      <div>
+        <dt>Sampled at native size, every fourth pixel</dt>
+        <dd>
+          The decoded image is drawn onto a canvas at its own width and height — there is no
+          downscale in this tool — and pixels are then read in row-major scan order, visiting
+          indices 0, 4, 8, &hellip; of the flattened pixel data. Roughly a quarter of the pixels
+          are visited, starting at the first pixel, so the sampling phase shifts from row to row
+          when the width is not a multiple of four.
+        </dd>
+      </div>
+      <div>
+        <dt>Bucketed by the top three bits of each channel</dt>
+        <dd>
+          Each visited pixel is filed under <code>r &gt;&gt; 5, g &gt;&gt; 5, b &gt;&gt; 5</code>:
+          each channel is divided into eight ranges of 32 values (0&ndash;31, 32&ndash;63, &hellip;,
+          224&ndash;255), giving at most 512 buckets. Colours inside one 32-wide cube merge into a
+          single bucket; colours that straddle a boundary such as 31/32 stay in different buckets
+          however close they look. This fixed grid is the whole quantizer — there is no median-cut
+          splitting and no k-means clustering behind it.
+        </dd>
+      </div>
+      <div>
+        <dt>Each bucket reports its average colour</dt>
+        <dd>
+          A bucket keeps the sum of its pixels&rsquo; red, green and blue values and their count,
+          and reports the per-channel mean, rounded to a whole number. On a varied photo the
+          printed hex is that bucket average — it need not match any single pixel in the image,
+          because nearby shades have already been merged.
+        </dd>
+      </div>
+      <div>
+        <dt>Ordered by sampled count, eight at most</dt>
+        <dd>
+          Buckets are sorted by count, largest first, and only the first eight are kept, numbered
+          from 1 in that order. Equal counts keep the order in which the bucket was first met while
+          scanning. The strip above the table spreads the listed colours evenly across its width;
+          its segment widths carry no share information, and no percentages are printed anywhere in
+          this tool&rsquo;s output.
+        </dd>
+      </div>
+      <div>
+        <dt>Alpha below 128 is skipped</dt>
+        <dd>
+          A sampled pixel with alpha under 128 contributes nothing. At alpha 128 and above the
+          pixel is counted at its full RGB values, with the same weight as an opaque pixel — the
+          code tests the alpha byte threshold only and does not scale the colour by the exact
+          alpha.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="ipal-section" aria-labelledby="limits-output">
+    <h2 id="limits-output" tabindex="-1">Limits and output</h2>
+    <dl class="ipal-rows">
+      <div>
+        <dt>At most eight colours</dt>
+        <dd>
+          The palette is capped at eight rows: the eight busiest buckets, or fewer when the image
+          has fewer buckets — one row for a solid image, none when every sampled pixel is below
+          alpha 128. Colours outside the busiest buckets do not appear, however vivid they are.
+        </dd>
+      </div>
+      <div>
+        <dt>Text out, no file</dt>
+        <dd>
+          The result is the strip, the Color/HEX/RGB table and the CSS text block, with a copy
+          action for that text. The processor returns no file, so there is nothing to save from
+          this tool: copy the <code>--palette-N</code> lines (hex is lowercase
+          <code>#rrggbb</code>, zero-padded) into your own stylesheet.
+        </dd>
+      </div>
+      <div>
+        <dt>Pixel cap</dt>
+        <dd>
+          Width &times; height may not pass 40,000,000 pixels: a 6,324 &times; 6,324 px picture
+          (39,992,976 px) is under the cap, while 6,325 &times; 6,325 px (40,005,625 px) is refused
+          rather than shrunk.
+        </dd>
+      </div>
+      <div>
+        <dt>Decoding is the browser&rsquo;s</dt>
+        <dd>
+          The file is decoded as a single bitmap with <code>createImageBitmap</code> and no sizing
+          options from this processor, so a listed format the browser cannot decode — HEIC in some
+          browsers, for example — stops the run with the decoder&rsquo;s error, and an SVG is read
+          at the size the decoder gives it.
+        </dd>
+      </div>
+      <div>
+        <dt>A sibling with different maths</dt>
+        <dd>
+          <a href={extractorHref}>Extract Dominant Colors</a> is a separate tool with separate
+          counting: it draws the image into a 64 &times; 64 square, rounds channels to multiples
+          of 32, and prints uppercase hex with percentage shares. Use that one for shares and plain
+          hex lines; use this one when you want the RGB table and ready-made CSS variable lines.
+        </dd>
+      </div>
+    </dl>
+    <details class="ipal-technical">
+      <summary>Technical details, ties and stop messages <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="ipal-rows ipal-rows-failures">
+          <div>
+            <dt>Hex and RGB formatting</dt>
+            <dd>
+              Each reported channel is the bucket mean passed through <code>Math.round</code>, then
+              written with <code>toString(16)</code> padded to two digits, so hex letters are
+              lowercase. The RGB column joins the same rounded means with comma and space, as in
+              <code>204, 32, 24</code>. The text lines are
+              <code>--palette-&#123;n&#125;: &#123;hex&#125;;</code> joined by newlines, with no
+              trailing newline and no selector.
+            </dd>
+          </div>
+          <div>
+            <dt>Equal counts keep scan order</dt>
+            <dd>
+              Buckets are collected in a map in first-met order and the count sort is stable, so
+              tied buckets stay in scan order. In the grey-gradient fixture (eight equal bands of
+              16, 48, 80, 112, 144, 176, 208, 240, 100 sampled pixels each) the rows come out
+              top-band first: <code>#101010</code>, <code>#303030</code>, <code>#505050</code>,
+              <code>#707070</code>, <code>#909090</code>, <code>#b0b0b0</code>,
+              <code>#d0d0d0</code>, <code>#f0f0f0</code>.
+            </dd>
+          </div>
+          <div>
+            <dt>Every sampled pixel below alpha 128</dt>
+            <dd>
+              No bucket is formed: the result line reads &ldquo;Dominant palette (0 colors).&rdquo;,
+              the table shows only its Color/HEX/RGB header row, and the CSS text is empty.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Choose an image file for palette extraction first.&rdquo;</dt>
+            <dd>The run was started with no file supplied.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Image exceeds the 40-megapixel browser canvas limit.&rdquo;</dt>
+            <dd>The decoded width &times; height is over 40,000,000 pixels. Resize a copy below the cap, then extract from the copy.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Canvas 2D context is unavailable.&rdquo;</dt>
+            <dd>The browser could not provide a canvas drawing context for the decoded picture.</dd>
+          </div>
+          <div>
+            <dt>The file cannot be decoded</dt>
+            <dd>
+              The bytes are not a readable image — a damaged download, or a file renamed to an
+              image extension whose contents are something else. Re-export it in a listed format
+              and check the contents, not just the extension.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .ipal-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .ipal-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ipal-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ipal-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .ipal-section p { margin: 0; overflow-wrap: break-word; }
+  .ipal-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .ipal-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: ipal-step;
+  }
+  .ipal-steps li {
+    counter-increment: ipal-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .ipal-steps li::before {
+    content: counter(ipal-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .ipal-steps p { margin: 0; }
+
+  .ipal-scroll { overflow-x: auto; min-inline-size: 0; }
+  .ipal-scroll:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
+  .ipal-section table { inline-size: 100%; min-inline-size: 34rem; border-collapse: collapse; }
+  .ipal-section :is(td, th) {
+    text-align: start;
+    vertical-align: top;
+    padding: 12px 16px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    line-height: 1.55;
+    font-variant-numeric: tabular-nums;
+  }
+  .ipal-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
+  .ipal-section thead { background: var(--hover-gray, #f1f3fd); }
+  .ipal-swatch {
+    display: inline-block;
+    inline-size: 14px;
+    block-size: 14px;
+    margin-inline-end: 8px;
+    border: 1px solid var(--line-strong, #d0d0d0);
+    vertical-align: -2px;
+  }
+  .ipal-code {
+    margin: 0;
+    padding: 12px 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    background: var(--canvas, #fff);
+    font-size: 0.875rem;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .ipal-rows { display: grid; margin: 0; }
+  .ipal-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ipal-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ipal-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ipal-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .ipal-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
+
+  .ipal-technical { border-block: 1px solid var(--line, #e6e6e6); }
+  .ipal-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+  .ipal-technical summary::-webkit-details-marker { display: none; }
+  .ipal-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .ipal-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .ipal-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .ipal-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .ipal-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .ipal-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (min-width: 768px) {
+    .ipal-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ipal-section * { transition: none; }
+  }
+</style>
