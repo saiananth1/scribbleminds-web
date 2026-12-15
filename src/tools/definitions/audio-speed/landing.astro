@@ -1,0 +1,293 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const pitchHref = localizedPath('/media-tools/audio-pitch/', locale);
+const sections = [
+  { id: 'speed-steps', label: 'Change the speed' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'pitch-follows-speed', label: 'Pitch follows speed' },
+  { id: 'file-requirements', label: 'File requirements' },
+  { id: 'if-it-fails', label: 'If the run stops' },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="as-section" aria-labelledby="speed-steps">
+    <h2 id="speed-steps" tabindex="-1">Speed up or slow down one clip by a factor</h2>
+    <ol class="as-steps">
+      <li>
+        <h3>Choose file</h3>
+        <p>
+          Under <strong>Choose file</strong>, select one audio file, or drop it into the same area.
+          The picker lists <code>.mp3</code>, <code>.wav</code>, <code>.ogg</code>, <code>.m4a</code>,
+          <code>.flac</code> and <code>.webm</code> files. The file line then shows the chosen name and size.
+        </p>
+      </li>
+      <li>
+        <h3>Set Factor, then select Audio Speed</h3>
+        <p>
+          <strong>Factor</strong> starts at 1.25. Values above 1 play faster, values below 1 play slower.
+          Select <strong>Audio Speed</strong>: the output line reports the factor used, such as
+          “Played at 1.25× speed (pitch shifts with speed).” Download
+          <code>&lt;name&gt;-sped.wav</code> — the chosen file’s name without its final extension, plus
+          <code>-sped.wav</code>.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="as-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: 2.00 s at 1.25× becomes 1.60 s</h2>
+    <p>
+      The probe clip is a mono 440 Hz tone at half full scale, 2.00 s at 22,050 Hz (44,100 frames).
+      At the default factor the output is 44,100 ÷ 1.25 = 35,280 frames, which is 1.60 s at that rate:
+      new duration is the old duration divided by the factor.
+    </p>
+    <div class="as-strip" aria-hidden="true">
+      <span class="as-seg as-seg-in">440 Hz · 2.00 s</span>
+      <span class="as-seg as-seg-out">550 Hz · 1.60 s</span>
+    </div>
+    <dl class="as-rows">
+      <div>
+        <dt>Duration</dt>
+        <dd>2.00 s ÷ 1.25 = <strong>1.60 s</strong>. To hit a target length, set Factor to current length ÷ target length — a 2.00 s clip that must play in 1.60 s needs 2.00 ÷ 1.60 = 1.25×.</dd>
+      </div>
+      <div>
+        <dt>Pitch in the same step</dt>
+        <dd>440 Hz × 1.25 = <strong>550 Hz</strong>. Duration divides by the factor while pitch multiplies by it, as the next section explains.</dd>
+      </div>
+      <div>
+        <dt>File written</dt>
+        <dd><code>tone-2s-sped.wav</code>, 16-bit PCM WAV. In the probe arithmetic at 22,050 Hz the output is 70,604 bytes (44-byte header + 35,280 frames × 2 bytes, mono).</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="as-section" aria-labelledby="pitch-follows-speed">
+    <h2 id="pitch-follows-speed" tabindex="-1">Pitch follows speed — there is no pitch-preserved mode here</h2>
+    <ul class="as-points">
+      <li>
+        <strong>The tape effect is the method.</strong> The clip is rendered with its playback rate set
+        to the factor, so every frequency is multiplied by that same factor. Faster sounds higher — the
+        squeaky “chipmunk” direction at large factors — and slower sounds lower and deeper. At 2× a
+        440 Hz tone becomes 880 Hz (one octave up) in 1.00 s; at 0.5× it becomes 220 Hz (one octave down)
+        in 4.00 s.
+      </li>
+      <li>
+        <strong>Nothing here holds pitch steady while tempo changes.</strong> There is no separate
+        time-stretch setting in this workspace, and the output line says so: “pitch shifts with speed.”
+        If the voice or music must stay in its original key at a new tempo, this run will not do that —
+        expect the key to move with the speed. A pitch-only change with the length kept is handled
+        separately in <a href={pitchHref}>Audio Pitch</a>.
+      </li>
+      <li>
+        <strong>Factors are clamped to 0.1–4.</strong> The chosen factor is limited to that range before
+        rendering, and the output line reports the clamped value, so 99 runs at 4× and 0 runs at 0.1×.
+        Extreme factors move pitch a long way with duration: 4× is two octaves up, 0.1× is more than
+        three octaves down.
+      </li>
+      <li>
+        <strong>Slowing down makes more data, not less.</strong> At 0.1× the probe clip’s 44,100 frames
+        become 441,000 frames — 20.00 s from 2.00 s before the output ceiling in the file requirements
+        is checked. Speeding up shrinks the frame count; slowing down grows it.
+      </li>
+    </ul>
+  </section>
+
+  <section class="as-section" aria-labelledby="file-requirements">
+    <h2 id="file-requirements" tabindex="-1">File requirements</h2>
+    <p>One audio file is sped up or slowed down. Factor is clamped to 0.1–4 before rendering.</p>
+    <details class="as-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="as-rows">
+          <div>
+            <dt>Each file</dt>
+            <dd>A chosen file over 50 MB stops the run with “Choose an audio/media file up to 50 MB.” The picker’s extension list does not guarantee decoding: a file still has to decode in this browser, or the run stops with “Could not decode audio in this browser.” Only the first chosen file is used.</dd>
+          </div>
+          <div>
+            <dt>Output ceiling</dt>
+            <dd>The output PCM data — output frames × channels × 2 bytes, plus the 44-byte header — must stay within 100 MB. Past that, the run stops with “Output WAV exceeds the 100 MB browser memory ceiling.” Because slowing down multiplies the frame count (10× at 0.1×), a slowed clip can pass the ceiling even when the same clip sped up fits easily; use a factor closer to 1 or a shorter clip to bring the data size down.</dd>
+          </div>
+          <div>
+            <dt>Output format</dt>
+            <dd>16-bit PCM WAV named <code>&lt;name&gt;-sped.wav</code>. The render keeps the decoded buffer’s channel count and sample rate, with the frame count divided by the factor, so duration follows the factor while the channel count carries over. Decoding presents audio at the decoding context’s sample rate, which can differ from the file’s nominal rate while the duration ratio stays the same. The WAV writer writes only the RIFF header and PCM data, so titles and artwork from the source file are not carried into the download.</dd>
+          </div>
+          <div>
+            <dt>Factor at the edges</dt>
+            <dd>Values outside 0.1–4 are clamped before rendering, and the output line reports the clamped factor. The rendered length is the source frame count divided by that factor, rounded to the nearest frame, with a minimum of one frame.</dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+
+  <section class="as-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If the run stops, read the message literally</h2>
+    <dl class="as-rows as-rows-failures">
+      <div>
+        <dt>“Choose an audio file first.”</dt>
+        <dd>No file was chosen. Choose one audio file, set Factor, then select <strong>Audio Speed</strong> again.</dd>
+      </div>
+      <div>
+        <dt>“Choose an audio/media file up to 50 MB.”</dt>
+        <dd>The chosen file is over the 50 MB per-file limit. Shorten or re-export that file, then choose it again.</dd>
+      </div>
+      <div>
+        <dt>“Could not decode audio in this browser.”</dt>
+        <dd>The chosen file could not be decoded — it may be damaged, or a format this browser’s decoder cannot read, whatever its extension. Replace or re-export that file and choose it again.</dd>
+      </div>
+      <div>
+        <dt>“Output WAV exceeds the 100 MB browser memory ceiling.”</dt>
+        <dd>The sped-up or slowed-down audio, written out as 16-bit PCM, passes the 100 MB output limit above. Speeding up shrinks the data; if you need a slower result, shorten the clip (or use fewer channels) so the data size fits, then run again.</dd>
+      </div>
+    </dl>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .as-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .as-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .as-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .as-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .as-section p { margin: 0; max-inline-size: 76ch; }
+  .as-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .as-section a:hover, .as-section a:focus-visible { text-decoration-thickness: 2px; }
+  .as-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- steps --- */
+  .as-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: as-step;
+  }
+  .as-steps li {
+    counter-increment: as-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .as-steps li::before {
+    content: counter(as-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .as-steps p { margin: 0; }
+
+  /* --- worked example strip --- */
+  .as-strip {
+    display: flex;
+    max-inline-size: 36rem;
+    border: 1px solid var(--line-strong, #d4d4d4);
+    border-radius: 0;
+    overflow: hidden;
+  }
+  .as-seg {
+    display: grid;
+    place-items: center;
+    min-block-size: 44px;
+    padding: 8px;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .as-seg-in { flex: 5 1 0; background: #2251ff; color: #fff; }
+  .as-seg-out { flex: 4 1 0; background: #009965; color: #fff; }
+
+  /* --- points --- */
+  .as-points { display: grid; gap: 12px; margin: 0; padding-inline-start: 20px; max-inline-size: 76ch; }
+  .as-points li::marker { color: var(--primary, #2251ff); }
+
+  /* --- labelled rows --- */
+  .as-rows { display: grid; margin: 0; }
+  .as-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .as-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .as-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .as-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .as-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  /* --- technical details --- */
+  .as-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-block-end: 1px solid var(--line, #e6e6e6); }
+  .as-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    cursor: pointer;
+  }
+  .as-technical summary::-webkit-details-marker { display: none; }
+  .as-technical summary:hover, .as-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .as-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .as-technical[open] :global(svg) { transform: rotate(90deg); }
+  .as-technical > div { padding-block-end: 8px; }
+
+  @media (min-width: 640px) {
+    .as-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .as-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (min-width: 768px) {
+    .as-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .as-section * { transition: none; }
+  }
+</style>
