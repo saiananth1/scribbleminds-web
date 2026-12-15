@@ -1,0 +1,110 @@
+{
+  "note": "Cases for the exponent-calculator branch in src/tools/suite/calc-suite.ts (lines 734-739): base = num('base', 2), exp = num('exponent', 10), res = Math.pow(base, exp), meta `${base}^${exp} = ${fmt(res, 6)}` (Intl en-US, maximumFractionDigits 6, thousands grouped, trailing zeros dropped), text String(res) (ungrouped, unrounded). There is no rows array, no throw, no mode select and no root/log branch; NaN and Infinity are plain results, not errors. num() falls back (2 / 10) only when Number(value) is not finite; empty number fields arrive from the workbench client as null and Number(null) === 0, so they read as 0. Registry defaults are base 2 / exponent 10 (src/tools/suite/registry.ts lines 3520-3534). Expectations were verified by replicating that branch in .scratch/exponent-calculator-probe/probe.mjs. Processor-only shapes (non-numeric fallback) are marked live:false because the numeric fields do not accept that typed input.",
+  "cases": [
+    {
+      "name": "registry defaults 2 to the power of 10",
+      "input": { "base": "2", "exponent": "10" },
+      "expected": { "meta": "2^10 = 1,024", "text": "1024" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "negative exponent 2 to the power of -3 is the reciprocal 0.125",
+      "input": { "base": "2", "exponent": "-3" },
+      "expected": { "meta": "2^-3 = 0.125", "text": "0.125" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "fractional exponent 9 to the power of 0.5 is the square root 3",
+      "input": { "base": "9", "exponent": "0.5" },
+      "expected": { "meta": "9^0.5 = 3", "text": "3" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "cube root by decimal approximation 27 to the power of 0.3333333333333333",
+      "input": { "base": "27", "exponent": "0.3333333333333333" },
+      "expected": { "meta": "27^0.3333333333333333 = 3", "text": "3" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "negative base odd integer exponent -2 to the power of 3",
+      "input": { "base": "-2", "exponent": "3" },
+      "expected": { "meta": "-2^3 = -8", "text": "-8" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "negative base even integer exponent -2 to the power of 4",
+      "input": { "base": "-2", "exponent": "4" },
+      "expected": { "meta": "-2^4 = 16", "text": "16" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "negative base fractional exponent -4 to the power of 0.5 is NaN, not an error",
+      "input": { "base": "-4", "exponent": "0.5" },
+      "expected": { "meta": "-4^0.5 = NaN", "text": "NaN" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "zero to the power of zero is 1 as coded",
+      "input": { "base": "0", "exponent": "0" },
+      "expected": { "meta": "0^0 = 1", "text": "1" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "zero to a negative exponent overflows to Infinity",
+      "input": { "base": "0", "exponent": "-1" },
+      "expected": { "meta": "0^-1 = ∞", "text": "Infinity" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "overflow 10 to the power of 400 shows Infinity, meta shows the infinity symbol",
+      "input": { "base": "10", "exponent": "400" },
+      "expected": { "meta": "10^400 = ∞", "text": "Infinity" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "tiny result 10 to the power of -7 rounds to 0 on the meta line but stays 1e-7 below",
+      "input": { "base": "10", "exponent": "-7" },
+      "expected": { "meta": "10^-7 = 0", "text": "1e-7" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "meta rounds to six decimals 2 to the power of -10 while the plain result keeps 0.0009765625",
+      "input": { "base": "2", "exponent": "-10" },
+      "expected": { "meta": "2^-10 = 0.000977", "text": "0.0009765625" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "empty fields read as 0, so both empty is 0 to the power of 0",
+      "input": { "base": "", "exponent": "" },
+      "expected": { "meta": "0^0 = 1", "text": "1" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "empty exponent reads as 0, so 2 to the power of 0 is 1",
+      "input": { "base": "2", "exponent": "" },
+      "expected": { "meta": "2^0 = 1", "text": "1" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "non-numeric processor values fall back to the 2 and 10 starts",
+      "input": { "base": "abc", "exponent": "xyz" },
+      "expected": { "meta": "2^10 = 1,024", "text": "1024" },
+      "error": null,
+      "live": false
+    }
+  ]
+}

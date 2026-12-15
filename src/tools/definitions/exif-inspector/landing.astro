@@ -1,0 +1,317 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+---
+
+<ToolLandingGuide
+  marketing={marketing}
+  sections={[
+    { id: 'inspect-steps', label: 'Inspect' },
+    { id: 'what-is-listed', label: 'Listed segments' },
+    { id: 'worked-example', label: 'Worked example' },
+    { id: 'input-and-output', label: 'Input and output' },
+    { id: 'if-it-fails', label: 'If it fails' },
+  ]}
+  singleColumn
+>
+  <div class="ei-guide">
+    <section class="ei-section" aria-labelledby="inspect-steps">
+      <h2 id="inspect-steps" tabindex="-1">Inspect a JPEG&rsquo;s metadata segments</h2>
+      <ol class="ei-steps">
+        <li>
+          <h3>Choose an image file</h3>
+          <p>
+            Use <strong>Choose an image file</strong> — the picker accepts <code>image/*</code> — or drop
+            one file onto the drop area. Choosing or dropping a file starts the inspection straight away.
+            There are no other fields to set on this page, and only the first chosen file is inspected.
+          </p>
+        </li>
+        <li>
+          <h3>Press Inspect Metadata to run it again</h3>
+          <p>
+            The run button is labelled <strong>Inspect Metadata</strong>. Selecting it again re-reads the
+            currently chosen file and replaces the result below.
+          </p>
+        </li>
+        <li>
+          <h3>Read the meta line, then the text block</h3>
+          <p>
+            The meta line reads <code>&lt;file name&gt; · &lt;width&gt; × &lt;height&gt; px</code>. Under it, a text
+            block lists <code>File:</code>, <code>Type:</code>, <code>Size:</code> and <code>Dimensions:</code> for the
+            chosen file, then a <code>Metadata segments:</code> list. That text block is the whole result —
+            this tool produces no download for it.
+          </p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="ei-section" aria-labelledby="what-is-listed">
+      <h2 id="what-is-listed" tabindex="-1">Which segments are listed — and which values are not</h2>
+      <p class="ei-lede">
+        Every line is rendered from the one chosen file: its name, declared type and full byte size, its
+        decoded pixel dimensions, and a walk over the JPEG segment markers in its first
+        <code>512 KiB</code>. The walk looks at segment markers and lengths only. It never opens the TIFF
+        directories inside an EXIF block, so individual EXIF values are never printed here.
+      </p>
+      <dl class="ei-rows">
+        <div>
+          <dt>APP1 EXIF segment</dt>
+          <dd>An APP1 segment whose payload starts with <code>Exif</code> prints <code>APP1 EXIF segment (&lt;N&gt; bytes) — may contain camera model, timestamps, or GPS tags.</code> The number is the segment&rsquo;s length-field value, which counts its own 2 length bytes but not the 2 marker bytes. Camera make and model, ISO, exposure settings, capture dates, orientation and resolution values stored inside that segment are <strong>not</strong> shown — there is no Make, Model, ISO or DateTime line on this page.</dd>
+        </div>
+        <div>
+          <dt>Location values</dt>
+          <dd>GPS latitude, longitude, altitude and the other GPS tags are <strong>not</strong> shown either. Even when a file&rsquo;s EXIF block carries a GPS section, the page prints only the APP1 presence line above, whose wording warns that the segment <em>may</em> contain GPS tags. No coordinate from the chosen file appears in the output.</dd>
+        </div>
+        <div>
+          <dt>Non-EXIF APP1 (XMP / Extended)</dt>
+          <dd>Any other APP1 segment prints <code>APP1 XMP/Extended segment (&lt;N&gt; bytes): &lt;preview&gt;</code>, where the preview is at most the first 48 bytes of the segment, decoded as text with every byte outside printable ASCII (<code>0x20</code>–<code>0x7E</code>) replaced by a space, then trimmed. The rest of an XMP packet is not shown.</dd>
+        </div>
+        <div>
+          <dt>APP2 and APP13</dt>
+          <dd>Every APP2 segment prints <code>APP2 ICC Profile / Extended (&lt;N&gt; bytes)</code> and every APP13 prints <code>APP13 IPTC / Photoshop metadata (&lt;N&gt; bytes)</code>. The contents of those segments are not decoded, and their identifying headers are not checked — the label follows the marker alone.</dd>
+        </div>
+        <div>
+          <dt>COM comment</dt>
+          <dd>A COM segment is the one segment whose contents are printed in full: <code>COM JPEG Comment: &lt;text&gt;</code>, decoded with bytes outside printable ASCII replaced by spaces and the ends trimmed. If nothing printable remains, the line reads <code>COM JPEG Comment: (binary)</code>. Treat this line as file content — whatever the comment says is shown as-is.</dd>
+        </div>
+        <div>
+          <dt>Everything else</dt>
+          <dd>Other markers — APP0 JFIF, quantization and Huffman tables, frame headers and the rest — are stepped over without a line. The walk stops at the start-of-scan and end-of-image markers, at the first byte that is not <code>FF</code>, at a length below 2, or where a segment would run past the scanned bytes. Lines already collected are still printed.</dd>
+        </div>
+      </dl>
+      <details class="ei-technical">
+        <summary>Segment-detection quirks <Icon name="chevron" size={20} /></summary>
+        <div>
+          <ul>
+            <li>EXIF detection is a prefix check only: the first bytes of an APP1 payload are tested for a leading <code>Exif</code>, whatever follows. An APP1 segment that begins those four letters is reported as EXIF; one that does not is reported with the 48-byte preview instead, including ordinary XMP segments.</li>
+            <li>The 48-byte preview cuts mid-text. In the worked example below, <code>http://ns.adobe.com/xap/1.0/</code> plus the null byte after it (shown as a space) and the start of the packet fill all 48 bytes, and everything after is dropped from the output.</li>
+            <li>Because APP2 and APP13 labels follow the marker alone, an APP2 segment holding something other than an ICC profile is still printed as <code>ICC Profile / Extended</code>, and likewise for APP13.</li>
+            <li>Comment and preview text uses an ASCII-only replacement: letters outside <code>0x20</code>–<code>0x7E</code>, including multi-byte UTF-8 characters, become spaces, so non-ASCII comment text is mangled rather than preserved. A comment of only such bytes trims to nothing and prints <code>(binary)</code>.</li>
+            <li>Segments are recognised only before the walk stops. Metadata written after the start-of-scan marker — or after a malformed length — is not reached and does not appear, even though it is still in the file.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <section class="ei-section" aria-labelledby="worked-example">
+      <h2 id="worked-example" tabindex="-1">Worked example</h2>
+      <p>
+        A 24 × 16 JPEG whose EXIF block carries camera Make and Model, a capture date, ISO 200,
+        72-unit resolution values, orientation 1 — and a GPS section with latitude and longitude tags.
+        Inspecting it gives the meta line <code>photo-with-exif.jpg · 24 × 16 px</code> and exactly:
+      </p>
+      <div class="ei-example">
+        <pre><code>File: photo-with-exif.jpg
+Type: image/jpeg
+Size: 1,199 bytes
+Dimensions: 24 × 16 px
+
+Metadata segments:
+- APP1 EXIF segment (426 bytes) — may contain camera model, timestamps, or GPS tags.
+- APP2 ICC Profile / Extended (496 bytes)</code></pre>
+        <p>
+          None of the values stored in that EXIF block — not the make or model text, not the ISO, not a
+          date, and not the GPS latitude or longitude — appears anywhere in the output. The only EXIF
+          information shown is that an APP1 EXIF segment is present, and the size in its length field.
+          The second line is the embedded ICC profile in APP2, reported by marker and length alone.
+        </p>
+      </div>
+      <p>
+        A 20 × 10 PNG with no metadata segments gives meta line <code>plain.png · 20 × 10 px</code> and
+        its whole <code>Metadata segments:</code> list is the single line
+        <code>- Not a JPEG file — scanning basic container metadata only.</code> A JPEG with no APP1, APP2,
+        APP13 or COM segment before the walk stops instead ends with
+        <code>- No EXIF, IPTC, XMP, or comment metadata segments found in this JPEG.</code>
+      </p>
+    </section>
+
+    <section class="ei-section" aria-labelledby="input-and-output">
+      <h2 id="input-and-output" tabindex="-1">Input and output requirements</h2>
+      <dl class="ei-rows">
+        <div>
+          <dt>Input control</dt>
+          <dd>One <strong>Choose an image file</strong> picker accepting <code>image/*</code>, plus drop onto the same area. A single file is taken; extra chosen files are ignored because the inspection reads the first file only. No format, quality or segment options exist on this page.</dd>
+        </div>
+        <div>
+          <dt>Formats</dt>
+          <dd>The picker accepts any image type, but the segment walk recognises only JPEG bytes: a file must start with the JPEG start-of-image bytes <code>FF D8</code>. A PNG, WebP, GIF or other non-JPEG image still reports its file name, declared type, full size and decoded dimensions — its metadata list is then just the <code>Not a JPEG file</code> line, because the walk returns before any container chunks are examined. PNG text chunks, WebP metadata and similar container data are not listed by this tool.</dd>
+        </div>
+        <div>
+          <dt>Scan limit</dt>
+          <dd>Only the first <code>512 KiB</code> (512 × 1024 bytes) of the chosen file are scanned for segments; a segment that would extend beyond those bytes ends the walk. <code>Size:</code> is always the whole file&rsquo;s byte count and <code>Dimensions:</code> comes from decoding the whole file, so those two lines are not limited to the scanned prefix.</dd>
+        </div>
+        <div>
+          <dt>Output</dt>
+          <dd>The meta line and the text block described in step 3: <code>File:</code>, <code>Type:</code>, <code>Size:</code>, <code>Dimensions:</code>, a blank line, <code>Metadata segments:</code> and one <code>- </code> line per finding. A <code>Type:</code> of <code>Unknown</code> means the chosen file carried no declared type, and <code>Dimensions: Unavailable</code> means the file could not be decoded as an image. The text result comes with the workbench <strong>Copy output</strong> button; no download is produced.</dd>
+        </div>
+      </dl>
+      <details class="ei-technical">
+        <summary>Limits behind the page <Icon name="chevron" size={20} /></summary>
+        <div>
+          <ul>
+            <li>The 512 KiB scan cap matters for files whose metadata sits late: JPEG metadata normally appears before the image data, well inside that prefix, but a file padded past 512 KiB before its first APP1, APP2, APP13 or COM segment would report as if that segment were absent.</li>
+            <li>Long text results are preview-limited by the workbench: past 600 lines or 120,000 characters the on-page preview is truncated with a note, while Copy output still copies the full text. Segment lists from this tool are normally far shorter than that.</li>
+            <li>Dimensions come from decoding the chosen file as an image. A truncated or corrupt file can still be walked for segments, but then reads <code>Dimensions: Unavailable</code> in both the meta line and the text block.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <section class="ei-section" aria-labelledby="if-it-fails">
+      <h2 id="if-it-fails" tabindex="-1">If inspection stops, or the list looks wrong</h2>
+      <dl class="ei-rows ei-rows-failures">
+        <div>
+          <dt>&ldquo;Choose an image file to inspect metadata.&rdquo;</dt>
+          <dd>Inspect Metadata was pressed with no file chosen, so there is nothing to walk. Choose an image file first — choosing one also starts the first inspection — then press <strong>Inspect Metadata</strong> again if you need a fresh run.</dd>
+        </div>
+        <div>
+          <dt>An EXIF segment is listed, but no camera or GPS values appear</dt>
+          <dd>That is the full extent of this page&rsquo;s EXIF reading. It checks an APP1 payload&rsquo;s first bytes for <code>Exif</code> and reports the segment&rsquo;s length-field size; it does not parse the TIFF directories inside, so Make, Model, ISO, dates, orientation, resolution and GPS coordinates stored in the file are not displayed. Read the APP1 line as a presence warning — a segment is there that <em>may</em> hold those values — not as a decode of them.</dd>
+        </div>
+        <div>
+          <dt>&ldquo;Not a JPEG file — scanning basic container metadata only.&rdquo;</dt>
+          <dd>Not an error: the chosen file does not start with <code>FF D8</code>, so after the File, Type, Size and Dimensions lines this single line is the whole metadata list. Convert or re-save the image as a JPEG if you need its APP1, APP2, APP13 or COM segments walked; metadata kept only in PNG, WebP or other container chunks is not listed here.</dd>
+        </div>
+        <div>
+          <dt>&ldquo;No EXIF, IPTC, XMP, or comment metadata segments found in this JPEG.&rdquo;</dt>
+          <dd>Also a result, not a failure: the walk reached the end of the pre-scan segments — start-of-scan, a non-<code>FF</code> byte, a bad length, or the end of the scanned bytes — without meeting APP1, APP2, APP13 or COM. A plain JFIF JPEG with only an APP0 segment lands here, as does a JPEG whose metadata was stripped before saving.</dd>
+        </div>
+        <div>
+          <dt>Dimensions read Unavailable</dt>
+          <dd>The chosen bytes could not be decoded as an image — a truncated file, or text renamed to an image extension. The segment walk still runs over the first 512 KiB, so a JPEG-headed truncated file can list segments beside <code>Dimensions: Unavailable</code>, while non-JPEG bytes add the <code>Not a JPEG file</code> line instead.</dd>
+        </div>
+      </dl>
+    </section>
+  </div>
+</ToolLandingGuide>
+
+<style>
+  .ei-guide {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .ei-section { display: grid; gap: 20px; min-inline-size: 0; }
+  .ei-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ei-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ei-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .ei-section p { max-inline-size: 72ch; margin: 0; }
+  .ei-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .ei-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: ei-step; }
+  .ei-steps li {
+    counter-increment: ei-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .ei-steps li::before {
+    content: counter(ei-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .ei-steps p { margin: 0; }
+
+  .ei-example {
+    display: grid;
+    gap: 12px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .ei-example pre {
+    margin: 0;
+    padding: 12px;
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    white-space: pre;
+  }
+  .ei-example p { margin: 0; }
+
+  .ei-rows { display: grid; margin: 0; }
+  .ei-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ei-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ei-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ei-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .ei-rows dd { margin: 0; max-inline-size: 76ch; }
+
+  .ei-technical { border-block: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .ei-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    font-weight: 600;
+    color: var(--deep-blue, #051c2c);
+    cursor: pointer;
+    list-style: none;
+  }
+  .ei-technical summary::-webkit-details-marker { display: none; }
+  .ei-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .ei-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .ei-technical summary:hover, .ei-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
+  .ei-technical > div { display: grid; gap: 12px; padding-block-end: 20px; max-inline-size: 76ch; }
+  .ei-technical ul { margin: 0; padding-inline-start: 20px; }
+  .ei-technical li + li { margin-block-start: 8px; }
+  .ei-technical code { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .ei-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .ei-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ei-guide * { transition: none; }
+  }
+</style>

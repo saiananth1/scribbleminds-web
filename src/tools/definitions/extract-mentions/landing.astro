@@ -1,0 +1,391 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'collect-mentions', label: 'Collect mentions' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-a-mention-is-formed', label: 'How a mention is formed' },
+  { id: 'limits-and-edge-cases', label: 'Limits and edge cases' },
+] as const;
+
+// Counts and lines verified by replicating the extract-mentions branch in
+// src/tools/suite/text-extras.ts in .scratch/extract-mentions-probe/probe.mjs:
+// raw matches come from /@[\p{L}\p{N}_][\p{L}\p{N}_.-]*/gu, trailing full stops
+// are stripped, duplicates are compared on the lowercased cleaned form, and
+// the first occurrence (with its original casing) is kept, one per line.
+const examples = [
+  {
+    text: 'Thanks @alice and @bob.dev for #launch — @alice again!',
+    meta: 'Found 2 unique mention(s).',
+    shown: '@alice · @bob.dev',
+  },
+  {
+    text: '@Alice @ALICE @alice. @Bob_2, @bob_2!',
+    meta: 'Found 2 unique mention(s).',
+    shown: '@Alice · @Bob_2',
+  },
+  {
+    text: 'Email alice@example.com, mention @dave. Also user.name@host.co.uk',
+    meta: 'Found 3 unique mention(s).',
+    shown: '@example.com · @dave · @host.co.uk',
+  },
+  {
+    text: '@café @CAFÉ @Ωμέγα @日本語 @naïve',
+    meta: 'Found 4 unique mention(s).',
+    shown: '@café · @Ωμέγα · @日本語 · @naïve',
+  },
+] as const;
+
+const decomposedCafe = 'café';
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="xm-section" aria-labelledby="collect-mentions">
+    <h2 id="collect-mentions" tabindex="-1">Paste text, then select Extract Mentions</h2>
+    <ol class="xm-steps">
+      <li>
+        <span>
+          <strong>Type or paste into Input text.</strong> That textarea is the only input this
+          tool defines — there is no setting for hashtags, email addresses, case or a minimum
+          length to choose first.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Extract Mentions.</strong> Read the summary line, for example
+          “Found 2 unique mention(s).”, then the list below it: one mention per line, each
+          still starting with <code>@</code>.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Check the list before you copy it.</strong> Each distinct mention appears
+          once, in the order it first occurs and with that first spelling&rsquo;s casing. The
+          list does not show how many times a mention occurred, or where it sat in the text.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="xm-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>
+      Each row is the exact result for the text shown: the summary line and the mentions in
+      output order. In the table the mentions are separated by <code>·</code>; in the tool
+      itself each one is on its own line.
+    </p>
+    <div class="xm-table-wrap">
+      <table class="xm-table">
+        <thead>
+          <tr>
+            <th scope="col">Text entered</th>
+            <th scope="col">Summary line</th>
+            <th scope="col">Mentions shown (one per line in the output)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {examples.map((example) => (
+            <tr>
+              <td class="xm-example-text"><code>{example.text}</code></td>
+              <td>{example.meta}</td>
+              <td>{example.shown}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p>
+      In the first example the hashtag <code>#launch</code> is not extracted at all, and the
+      second <code>@alice</code> adds nothing because that mention is already in the list.
+      In the second example <code>@ALICE</code> and <code>@alice.</code> are the same mention
+      as <code>@Alice</code> once case and the trailing full stop are set aside, so the first
+      spelling, <code>@Alice</code>, is the one kept.
+    </p>
+    <p>
+      The third example is the one to check most carefully: nothing checks what stands before
+      the <code>@</code>, so the address <code>alice@example.com</code> contributes
+      <code>@example.com</code>, and <code>user.name@host.co.uk</code> contributes
+      <code>@host.co.uk</code>. The full stop after <code>@dave.</code> is sentence
+      punctuation and is removed. In the fourth example, accented and non-Latin letters are
+      ordinary mention characters, and <code>@CAFÉ</code> merges with <code>@café</code>.
+    </p>
+  </section>
+
+  <section class="xm-section" aria-labelledby="how-a-mention-is-formed">
+    <h2 id="how-a-mention-is-formed" tabindex="-1">How a mention is formed</h2>
+    <dl class="xm-rows">
+      <div>
+        <dt>An @, then a letter, number or underscore</dt>
+        <dd>
+          A mention starts at an <code>@</code> whose next character is a Unicode letter, a
+          Unicode number or an underscore. One such character is enough: <code>@a</code>,
+          <code>@_</code>, <code>@1</code> and <code>@123</code> are all mentions. A hyphen or
+          a full stop cannot come first, so <code>@-no</code> and <code>@.no</code> produce
+          nothing from that <code>@</code>, and a bare <code>@</code> produces nothing either.
+        </dd>
+      </div>
+      <div>
+        <dt>Letters, numbers, underscores, full stops and hyphens may follow</dt>
+        <dd>
+          After that first character, the mention continues while it meets Unicode letters or
+          numbers, underscores, full stops or hyphens. That is why <code>@bob.dev</code>,
+          <code>@mary-jane</code> and <code>@mary_jane</code> are three different mentions.
+          Anything else — a space, comma, colon, slash, bracket, <code>#</code> or emoji —
+          ends the mention there.
+        </dd>
+      </div>
+      <div>
+        <dt>Nothing is checked before the @</dt>
+        <dd>
+          There is no word-boundary check in front of the <code>@</code>. It may follow a
+          space or punctuation, as in <code>(@erin)</code>, but it may just as well follow a
+          letter, as in <code>a@b</code> giving <code>@b</code>, a slash, as in a URL path
+          ending <code>/@path</code> giving <code>@path</code>, another <code>@</code>, or the
+          local part of an email address. Every such <code>@</code> is treated the same way.
+        </dd>
+      </div>
+      <div>
+        <dt>Trailing full stops are removed, then duplicates are dropped</dt>
+        <dd>
+          Full stops at the very end of a match are stripped: <code>@alice.</code> becomes
+          <code>@alice</code> and <code>@c...</code> becomes <code>@c</code>. The cleaned
+          mentions are then compared in lower case, so later copies are dropped whatever
+          their casing, and the first occurrence — with its original casing — is kept. The
+          summary counts the mentions that remain.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="xm-section" aria-labelledby="limits-and-edge-cases">
+    <h2 id="limits-and-edge-cases" tabindex="-1">Limits and edge cases to check</h2>
+    <dl class="xm-rows">
+      <div>
+        <dt>Email addresses are not excluded</dt>
+        <dd>
+          Because nothing is checked before the <code>@</code>, an email address contributes
+          the part after its <code>@</code> as a mention: <code>alice@example.com</code>
+          gives <code>@example.com</code>. Remove lines like that from the output if you only
+          wanted handles people wrote as mentions.
+        </dd>
+      </div>
+      <div>
+        <dt>A second @ starts the mention</dt>
+        <dd>
+          In <code>@@double</code> the first <code>@</code> is followed by another
+          <code>@</code>, which cannot start a mention, so the match begins at the second one
+          and the result is <code>@double</code>. The same idea splits <code>@c@d</code> into
+          <code>@c</code> and <code>@d</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>Only trailing full stops are cleaned up</dt>
+        <dd>
+          A trailing hyphen stays: <code>@mary-</code> and <code>@mary</code> are different
+          lines in the output. Full stops and hyphens inside a mention also stay exactly as
+          written, so <code>@a..b</code> and <code>@a.b</code> are different mentions, and
+          <code>@ann.-</code> keeps its ending because it does not end in a full stop.
+        </dd>
+      </div>
+      <div>
+        <dt>Hashtags are never extracted</dt>
+        <dd>
+          Text such as <code>#launch</code> gives no line at all, and a <code>#</code> inside
+          the text ends a mention instead: <code>@alice#tag</code> gives <code>@alice</code>.
+          There is no switch on this page to collect hashtags as well.
+        </dd>
+      </div>
+    </dl>
+    <details class="xm-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="xm-rows">
+          <div>
+            <dt>Exact pipeline</dt>
+            <dd>
+              The branch in <code>src/tools/suite/text-extras.ts</code> matches with
+              <code>{'input.match(/@[\\p{L}\\p{N}_][\\p{L}\\p{N}_.-]*/gu)'}</code>, cleans each
+              match with <code>{'m.replace(/\\.+$/u, \'\')'}</code>, compares
+              <code>cleaned.toLowerCase()</code>, and keeps a mention only while
+              <code>cleaned.length &gt; 1</code> and its lowercased form is unseen. The result
+              is <code>{'mentions.join(\'\\n\') || \'(No @mentions found)\''}</code> with meta
+              <code>{'`Found ${mentions.length} unique mention(s).`'}</code>. There is no
+              boundary assertion before the <code>@</code> and no cap on the number of lines.
+            </dd>
+          </div>
+          <div>
+            <dt>Length check in practice</dt>
+            <dd>
+              The pattern already requires one letter, number or underscore after the
+              <code>@</code>, so a kept mention is at least two characters long and the
+              length check removes nothing further. Probe check:
+              <code>@@double @a @_x @ @-no @.no end</code> returns <code>@double</code>,
+              <code>@a</code> and <code>@_x</code>; <code>@_ @_a @a_ @- @._ @_. @..a</code>
+              returns <code>@_</code>, <code>@_a</code> and <code>@a_</code>.
+            </dd>
+          </div>
+          <div>
+            <dt>Combining marks and emoji end a mention</dt>
+            <dd>
+              Only Unicode letter and number categories continue a mention, so a combining
+              mark is not part of one. Probe check: <code>{'@'}{decomposedCafe}</code> (e plus
+              combining acute U+0301) returns <code>@cafe</code>, kept separate from
+              precomposed <code>@café</code>, and <code>@user😀</code> returns
+              <code>@user</code>. No Unicode normalisation is applied before matching.
+            </dd>
+          </div>
+          <div>
+            <dt>Case folding is plain toLowerCase()</dt>
+            <dd>
+              Deduplication lowercases the whole cleaned mention with no expansion of special
+              letters. Probe check: <code>@Straße @STRASSE @straße @ẞtraße</code> returns
+              <code>@Straße</code>, <code>@STRASSE</code> and <code>@ẞtraße</code> — the plain
+              <code>@straße</code> merges with <code>@Straße</code>, while the other two
+              lowercase to different forms.
+            </dd>
+          </div>
+          <div>
+            <dt>Empty or mention-free text</dt>
+            <dd>
+              With nothing in Input text, or with text containing no match — hashtags alone
+              count here — the summary reads “Found 0 unique mention(s).” and the output text
+              is <code>(No @mentions found)</code>. The branch defines no error for empty text.
+            </dd>
+          </div>
+          <div>
+            <dt>Long output preview</dt>
+            <dd>
+              The on-screen output preview is truncated after 600 lines or 120,000 characters,
+              with a note naming the total. Copy output still copies the full list, so use it
+              rather than selecting from a truncated preview.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .xm-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .xm-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .xm-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .xm-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .xm-section p { margin: 0; max-inline-size: 74ch; }
+  .xm-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .xm-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: xm-step;
+  }
+  .xm-steps li {
+    counter-increment: xm-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .xm-steps li::before {
+    content: counter(xm-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .xm-steps span { min-inline-size: 0; }
+
+  .xm-table-wrap { min-inline-size: 0; overflow-x: auto; border: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .xm-table { inline-size: 100%; border-collapse: collapse; background: var(--canvas, #fff); }
+  .xm-table th, .xm-table td {
+    padding: 12px 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+  .xm-table thead th { border-block-start: 0; background: var(--canvas-soft, #f7f7f7); color: var(--deep-blue, #051c2c); }
+  .xm-table tbody tr:first-child th, .xm-table tbody tr:first-child td { border-block-start-width: 2px; }
+  .xm-example-text code { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  .xm-rows { display: grid; margin: 0; }
+  .xm-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .xm-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .xm-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .xm-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .xm-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .xm-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .xm-technical summary::-webkit-details-marker { display: none; }
+  .xm-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .xm-technical[open] :global(svg) { transform: rotate(90deg); }
+  .xm-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .xm-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .xm-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .xm-section * { transition: none; }
+  }
+</style>
