@@ -1,0 +1,401 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'generate-clamp', label: 'Generate a clamp()' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-slope-and-intercept-work', label: 'How slope and intercept work' },
+  { id: 'limits-and-output', label: 'Limits and output' },
+] as const;
+
+// Inputs, defaults and output strings verified by replicating the
+// clamp-generator branch in .scratch/clamp-generator-probe/probe.mjs
+// (the branch in src/tools/suite/design-suite.ts, with the field
+// defaults from src/tools/suite/registry.ts). The 20px to 64px across
+// 375px to 1440px example also matches the recorded live run in
+// .scratch/results/clamp-generator.json.
+const examples = [
+  {
+    title: 'Defaults — 18px to 48px across 360px to 1280px',
+    inputs: 'Min font size 18px · Max font size 48px · Min viewport 360px · Max viewport 1280px',
+    meta: '18px → 48px across 360px–1280px',
+    clamp: 'clamp(1.125rem, 0.3913rem + 3.2609vw, 3.000rem)',
+    css: 'font-size: clamp(1.125rem, 0.3913rem + 3.2609vw, 3.000rem);',
+    note: 'Slope = (48 − 18) ÷ (1280 − 360) = 30 ÷ 920, written × 100 as 3.2609vw. Intercept = 18 − slope × 360 = 6.2609px, ÷ 16 = 0.3913rem. The bounds are 18 ÷ 16 = 1.125rem and 48 ÷ 16 = 3.000rem.',
+  },
+  {
+    title: 'Wider heading range — 20px to 64px across 375px to 1440px',
+    inputs: 'Min font size 20px · Max font size 64px · Min viewport 375px · Max viewport 1440px',
+    meta: '20px → 64px across 375px–1440px',
+    clamp: 'clamp(1.250rem, 0.2817rem + 4.1315vw, 4.000rem)',
+    css: 'font-size: clamp(1.250rem, 0.2817rem + 4.1315vw, 4.000rem);',
+    note: 'Widening the viewport range and the size range at once gives a steeper vw term than the defaults: (64 − 20) ÷ (1440 − 375) × 100 = 4.1315vw, with intercept 20 − slope × 375 = 0.2817rem.',
+  },
+  {
+    title: 'Narrow body range — 16px to 24px across 320px to 1280px',
+    inputs: 'Min font size 16px · Max font size 24px · Min viewport 320px · Max viewport 1280px',
+    meta: '16px → 24px across 320px–1280px',
+    clamp: 'clamp(1.000rem, 0.8333rem + 0.8333vw, 1.500rem)',
+    css: 'font-size: clamp(1.000rem, 0.8333rem + 0.8333vw, 1.500rem);',
+    note: 'A small size range over a wide viewport range makes a shallow slope: 8 ÷ 960 × 100 = 0.8333vw. Most of the preferred value is the fixed 0.8333rem intercept, so the size moves only gently as the screen widens.',
+  },
+  {
+    title: 'Steep range — the intercept goes negative',
+    inputs: 'Min font size 16px · Max font size 80px · Min viewport 360px · Max viewport 1280px',
+    meta: '16px → 80px across 360px–1280px',
+    clamp: 'clamp(1.000rem, -0.5652rem + 6.9565vw, 5.000rem)',
+    css: 'font-size: clamp(1.000rem, -0.5652rem + 6.9565vw, 5.000rem);',
+    note: 'Here slope × 360px (25.0435px) is larger than the 16px minimum, so intercept = 16 − 25.0435 = −9.0435px, written as −0.5652rem. A negative intercept is still joined with “ + ” before the vw term.',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="clampgen-section" aria-labelledby="generate-clamp">
+    <h2 id="generate-clamp" tabindex="-1">Set the four px fields, then read the one-line clamp()</h2>
+    <ol class="clampgen-steps">
+      <li>
+        <span>
+          <strong>Set Min font size, Max font size, Min viewport and Max viewport.</strong> All
+          four are entered in px and start at 18, 48, 360 and 1280. There is no unit toggle, no
+          root font-size field and no property picker: the output property is always
+          <code>font-size</code>.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Generate clamp().</strong> The result line reads, for the defaults,
+          “18px → 48px across 360px–1280px.” The output is a single line starting
+          <code>font-size: clamp(</code> — there is no selector, no rule block and no
+          <code>calc()</code> wrapper around the middle term.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Move the viewports to move where growth starts and stops.</strong> The line
+          reaches the minimum size at Min viewport and the maximum size at Max viewport, then
+          the clamp bounds hold it outside that range. If Max viewport is not greater than Min
+          viewport, the tool reports an error instead of a value — see Limits below.
+        </span>
+      </li>
+    </ol>
+    <p>
+      Pixels go in; rem and vw come out. The two bounds and the intercept are divided by 16 and
+      written in rem, and the slope is multiplied by 100 and written in vw. The divisor 16 is
+      fixed in the code, so the rem numbers assume 16px per rem.
+    </p>
+  </section>
+
+  <section class="clampgen-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>
+      Each example gives the four field values, the exact result line and the exact CSS line the
+      processor assembles. The “Ag” sample beside each result line is set in that example’s
+      clamp() value, so it grows and shrinks with this page’s width.
+    </p>
+    <ul class="clampgen-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p class="clampgen-inputs">{example.inputs}</p>
+          <p>
+            <span class="clampgen-sample" style={`font-size:${example.clamp}`} aria-hidden="true">Ag</span>
+            <strong>{example.meta}</strong>
+          </p>
+          <pre class="clampgen-code">{example.css}</pre>
+          <p class="clampgen-meta">{example.note}</p>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="clampgen-section" aria-labelledby="how-slope-and-intercept-work">
+    <h2 id="how-slope-and-intercept-work" tabindex="-1">How slope and intercept build the middle term</h2>
+    <dl class="clampgen-rows">
+      <div>
+        <dt>Slope — the vw term</dt>
+        <dd>
+          Slope = (Max font size − Min font size) ÷ (Max viewport − Min viewport), then × 100.
+          For the defaults that is (48 − 18) ÷ (1280 − 360) = 30 ÷ 920 = 0.0326087, written as
+          3.2609vw. A wider size range or a narrower viewport range makes this number larger;
+          a small size range over a wide viewport range makes it smaller, as in the 0.8333vw
+          body-text example above.
+        </dd>
+      </div>
+      <div>
+        <dt>Intercept — the fixed rem term</dt>
+        <dd>
+          Intercept = Min font size − slope × Min viewport, calculated in px and then divided
+          by 16. For the defaults: 18 − 0.0326087 × 360 = 6.2609px, which is 0.3913rem. The
+          intercept shifts the line so it passes through the starting point: with unrounded
+          values the line gives 18px at a 360px viewport and 48px at 1280px. The printed
+          numbers are rounded (see Limits), so checking them by hand lands within a rounding
+          step of those endpoints, not exactly on them.
+        </dd>
+      </div>
+      <div>
+        <dt>Bounds — min size first, max size last</dt>
+        <dd>
+          The clamp() shape is <code>clamp(MIN, intercept + slope, MAX)</code>: Min font size
+          ÷ 16 first, then the preferred middle term, then Max font size ÷ 16, each bound
+          formatted to three decimal places. The defaults therefore read 1.125rem and 3.000rem.
+          Trailing zeros are kept: a bound that lands on a whole rem still prints three decimals,
+          as 3.000rem and 1.500rem do above.
+        </dd>
+      </div>
+      <div>
+        <dt>Always “ + ”, never a calc() wrapper</dt>
+        <dd>
+          The middle term is assembled as <code>&lt;intercept&gt;rem + &lt;slope × 100&gt;vw</code>
+          with a literal plus sign, whatever the signs of the two numbers. A steep range gives a
+          negative intercept joined as <code>-0.5652rem + 6.9565vw</code>, and reversed sizes give
+          a negative slope joined as <code>+ -3.2609vw</code> (see Limits). The zero-length check:
+          16px to 64px across 320px to 1280px gives slope 0.05 and intercept exactly 0, printed
+          as <code>0.0000rem + 5.0000vw</code> — the rem term is not dropped when it reaches zero.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="clampgen-section" aria-labelledby="limits-and-output">
+    <h2 id="limits-and-output" tabindex="-1">Limits and output: one line, viewport order is the only refusal</h2>
+    <dl class="clampgen-rows">
+      <div>
+        <dt>Output</dt>
+        <dd>
+          One line: <code>font-size: clamp(&lt;min&gt;rem, &lt;intercept&gt;rem + &lt;slope&gt;vw,
+          &lt;max&gt;rem);</code> ending with a semicolon. There is no file output, no selector
+          and no second declaration. The same three numbers are summarised in the result line,
+          for example “20px → 64px across 375px–1440px”.
+        </dd>
+      </div>
+      <div>
+        <dt>Max viewport must exceed Min viewport</dt>
+        <dd>
+          The one refusal is viewport order: if Max viewport is less than or equal to Min
+          viewport — equal values included — the tool throws “Max viewport width must be greater
+          than min viewport width.” and shows it as the error. Min viewport 800px with Max
+          viewport 800px is refused the same way as 1280px with 360px.
+        </dd>
+      </div>
+      <div>
+        <dt>Sizes are not swapped, sorted or clamped</dt>
+        <dd>
+          Min font size 48 with Max font size 18 is not corrected: the slope is (18 − 48) ÷ 920,
+          the result line reads “48px → 18px across 360px–1280px” and the output is
+          <code>font-size: clamp(3.000rem, 3.7337rem + -3.2609vw, 1.125rem);</code>, with the
+          larger bound first. Equal sizes give a flat line: 24px to 24px across 360px to 1280px
+          prints <code>clamp(1.500rem, 1.5000rem + 0.0000vw, 1.500rem)</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>Inputs are not rounded; output places are fixed</dt>
+        <dd>
+          Fractional inputs pass through: 18.5px to 32.25px across 360px to 1280px reads
+          “18.5px → 32.25px across 360px–1280px” in the result line. What is rounded is the
+          output text: bounds use <code>toFixed(3)</code> and the intercept and slope × 100 use
+          <code>toFixed(4)</code>, so 1.125rem keeps three places and 0.3913rem keeps four.
+        </dd>
+      </div>
+    </dl>
+    <details class="clampgen-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="clampgen-rows">
+          <div>
+            <dt>Generator, step by step</dt>
+            <dd>
+              Each field goes through <code>Number(...)</code> and a non-finite result falls back
+              to its default in the code: 18, 48, 360 or 1280. Then slope = (maxSize − minSize) ÷
+              (maxViewport − minViewport) and intercept = minSize − slope × minViewport, both
+              unrounded. Only the printed text is rounded: bounds are
+              <code>(px ÷ 16).toFixed(3)</code>, the intercept is
+              <code>(intercept ÷ 16).toFixed(4)</code> and the vw term is
+              <code>(slope × 100).toFixed(4)</code>. There is no root-size field, so the divisor
+              is always 16.
+            </dd>
+          </div>
+          <div>
+            <dt>Defaults when a value is not a number</dt>
+            <dd>
+              At processor level a non-finite value falls back to its code default, so non-numeric
+              entries reproduce the defaults example. An empty Min font size is different:
+              <code>Number("")</code> is 0, which is finite, so 0px is used and, with the other
+              defaults, the output is
+              <code>font-size: clamp(0.000rem, -1.1739rem + 5.2174vw, 3.000rem);</code> with result
+              line “0px → 48px across 360px–1280px”.
+            </dd>
+          </div>
+          <div>
+            <dt>Field minima are attributes, not processor clamps</dt>
+            <dd>
+              The field definitions carry minima of 8, 8, 200 and 320, written to the number
+              inputs as min attributes. The processor itself applies no maximum or minimum clamp
+              to the sizes: replaying its arithmetic for 4px to 12px across 100px to 900px gives
+              <code>font-size: clamp(0.250rem, 0.1875rem + 1.0000vw, 0.750rem);</code>, and a
+              Max font size of 500 is accepted as 500px in the result line. The only throw in
+              this branch is the viewport-order check above.
+            </dd>
+          </div>
+          <div>
+            <dt>Exact output assembly</dt>
+            <dd>
+              The text is <code>font-size: </code>, then
+              <code>clamp(&lt;min&gt;rem, &lt;intercept&gt;rem + &lt;slope&gt;vw, &lt;max&gt;rem)</code>,
+              then <code>;</code> — one line, no newline and no <code>calc()</code> wrapper. The
+              processor returns only that text, the result-line meta and a code format; it sets
+              no preview style of its own. The “Ag” samples in the worked examples above are
+              this guide’s styling, not tool output.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .clampgen-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .clampgen-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .clampgen-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .clampgen-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .clampgen-section p { margin: 0; max-inline-size: 74ch; }
+  .clampgen-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .clampgen-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: clampgen-step;
+  }
+  .clampgen-steps li {
+    counter-increment: clampgen-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .clampgen-steps li::before {
+    content: counter(clampgen-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .clampgen-steps span { min-inline-size: 0; }
+
+  .clampgen-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .clampgen-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .clampgen-examples h3 { margin: 0; }
+  .clampgen-examples p { overflow-wrap: anywhere; }
+  .clampgen-inputs { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+  .clampgen-meta { color: var(--muted, #5a6b7a); }
+  .clampgen-sample {
+    display: inline-block;
+    margin-inline-end: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.1;
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+  }
+  .clampgen-code {
+    margin: 0;
+    padding: 12px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .clampgen-rows { display: grid; margin: 0; }
+  .clampgen-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .clampgen-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .clampgen-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .clampgen-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .clampgen-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .clampgen-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .clampgen-technical summary::-webkit-details-marker { display: none; }
+  .clampgen-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .clampgen-technical[open] :global(svg) { transform: rotate(90deg); }
+  .clampgen-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .clampgen-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .clampgen-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .clampgen-section * { transition: none; }
+  }
+</style>

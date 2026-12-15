@@ -1,0 +1,334 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'simplify-fraction', label: 'Simplify a fraction' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-simplification-works', label: 'How simplification works' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Outputs verified against the processor code with the node probe in
+// .scratch/fraction-calculator-probe/probe.mjs (same arithmetic as
+// src/tools/suite/calc-suite.ts, fraction-calculator branch: truncate both
+// fields, divide both by their gcd, then show the decimal to six places and
+// the percentage to four). The gcd values in the worked steps are the
+// hand-checked maths behind each result; the tool itself shows no divisor.
+const examples = [
+  {
+    title: 'Defaults left unchanged: 36 over 48',
+    calculation:
+      'The greatest common divisor of 36 and 48 is 12. Dividing both by 12 — 36 ÷ 12 = 3 and 48 ÷ 12 = 4 — gives 3/4. The line above the rows reads 36/48 = 3/4 (0.7500).',
+    result: 'Simplified Fraction: 3/4',
+    meta: 'Line: 36/48 = 3/4 (0.7500) · Decimal 0.750000 · Percentage 75.0000%',
+  },
+  {
+    title: 'An improper fraction: 54 over 12',
+    calculation:
+      'The greatest common divisor of 54 and 12 is 6. Dividing both by 6 — 54 ÷ 6 = 9 and 12 ÷ 6 = 2 — gives 9/2. It stays an improper fraction: no mixed number such as 4½ is shown.',
+    result: 'Simplified Fraction: 9/2',
+    meta: 'Line: 54/12 = 9/2 (4.5000) · Decimal 4.500000 · Percentage 450.0000%',
+  },
+  {
+    title: 'A repeating decimal: 1 over 3',
+    calculation:
+      '1 and 3 share only the divisor 1, so the fraction is already in lowest terms and comes back unchanged. The exact decimal goes on forever as 0.333…, but the rows show fixed places only — Decimal 0.333333, with no repeating bar or ellipsis.',
+    result: 'Simplified Fraction: 1/3',
+    meta: 'Line: 1/3 = 1/3 (0.3333) · Decimal 0.333333 · Percentage 33.3333%',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="fc-section" aria-labelledby="simplify-fraction">
+    <h2 id="simplify-fraction" tabindex="-1">Enter a numerator and denominator, then read the simplified fraction</h2>
+    <ol class="fc-steps">
+      <li>
+        <span>
+          <strong>Set Numerator.</strong> It starts at 36. This is the top number of the one
+          fraction this tool works on.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Denominator, then select Simplify Fraction.</strong> It starts at 48. On the
+          landing stage only Numerator shows — select <strong>Simplify Fraction</strong> once to
+          open the workspace, where the Denominator field appears, then set it.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Read the line, then the three rows.</strong> The line reads
+          <strong>36/48 = 3/4 (0.7500)</strong> for the defaults. The rows are
+          <strong>Simplified Fraction</strong>, <strong>Decimal</strong> and
+          <strong>Percentage</strong> — nothing else is shown.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="fc-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <ul class="fc-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p>{example.calculation}</p>
+          <p><strong>{example.result}</strong>.</p>
+          <p class="fc-meta">{example.meta}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      A fraction that is already in lowest terms comes back unchanged, but its decimal and
+      percentage are still worked out: 7/11 reports Decimal 0.636364 and Percentage 63.6364%,
+      because 7 and 11 share no divisor above 1. A whole-number result keeps its denominator
+      of 1 in the fraction row — 999999999 over 333333333 simplifies to 3/1, not to 3.
+    </p>
+  </section>
+
+  <section class="fc-section" aria-labelledby="how-simplification-works">
+    <h2 id="how-simplification-works" tabindex="-1">How the simplification works</h2>
+    <p>
+      Both entries are first cut down to whole numbers, dropping any decimal part toward zero.
+      The greatest common divisor of the two whole numbers is then found and both are divided
+      by it, which is the single step that puts the fraction in lowest terms. The Decimal row
+      is the numerator divided by the denominator, always shown to six decimal places; the
+      Percentage row is that value multiplied by 100, shown to four places with a % sign — 3/4
+      gives 0.750000 and 75.0000%. The line above the rows repeats the simplified fraction with
+      the decimal to four places in brackets, for example <code>1/7 = 1/7 (0.1429)</code>.
+    </p>
+    <p>
+      Signs are not moved around: the divisor is always positive, so a minus sign stays on
+      whichever field it was entered in — 6 over −8 simplifies to 3/−4, not to −3/4. There is
+      one fraction and no second fraction to set, so adding, subtracting, multiplying or
+      dividing two fractions, writing a mixed number, and converting a typed decimal back into
+      a fraction all sit outside a single run.
+    </p>
+  </section>
+
+  <section class="fc-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and decimal entries</h2>
+    <dl class="fc-rows">
+      <div>
+        <dt>Denominator cannot be zero.</dt>
+        <dd>
+          That is the only refusal. It covers a Denominator of 0, an empty Denominator field,
+          and a fractional denominator between −1 and 1 such as 0.5, which is cut to 0 before
+          the check. An empty Numerator is not refused — it reads as 0, so an empty Numerator
+          over 48 reports 0/48 = 0/1 (0.0000).
+        </dd>
+      </div>
+      <div>
+        <dt>Decimal entries are truncated</dt>
+        <dd>
+          Any decimal part is dropped toward zero before simplifying: 36.9 over 48.9 behaves
+          exactly as 36 over 48, and −6.9 becomes −6, not −7. Enter whole numbers if you want
+          the fraction you typed; there are only the Numerator and Denominator number fields,
+          with no field for a typed fraction such as 3/4 or a mixed number such as 1½.
+        </dd>
+      </div>
+      <div>
+        <dt>Outputs</dt>
+        <dd>
+          The line above the rows plus Simplified Fraction, Decimal and Percentage only. The
+          decimal is always six places and the percentage four, repeating decimals are rounded
+          to those places with no repeating bar, and improper fractions stay improper — there
+          is no mixed-number row and no choice of decimal places.
+        </dd>
+      </div>
+    </dl>
+    <details class="fc-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="fc-rows">
+          <div>
+            <dt>How the divisor is found</dt>
+            <dd>
+              The greatest common divisor is worked out from the absolute values of the two
+              truncated entries by repeated remainders: replace the pair with the second number
+              and the remainder of the first divided by the second, until the remainder is 0.
+              For 36 and 48 the pairs run (36, 48) → (48, 36) → (36, 12) → (12, 0), leaving 12.
+              Both entries are then divided by that divisor. The divisor itself is not shown in
+              any output.
+            </dd>
+          </div>
+          <div>
+            <dt>Signs stay where they were entered</dt>
+            <dd>
+              Because the divisor is always positive, −6 over 8 gives −3/4, 6 over −8 gives
+              3/−4 with Decimal −0.750000, and −6 over −8 gives −3/−4 with Decimal 0.750000.
+              The percentage carries the same sign as the decimal. A conventional lowest-terms
+              form would put the sign on the numerator with a positive denominator; this tool
+              does not do that, so read a negative denominator as written.
+            </dd>
+          </div>
+          <div>
+            <dt>Zero numerator</dt>
+            <dd>
+              With a 0 numerator the divisor is the size of the denominator, so 0 over 5
+              simplifies to 0/1 and 0 over −5 to 0/−1, each with Decimal 0.000000 and Percentage
+              0.0000%. The sign of a zero denominator survives in the fraction row even though
+              the decimal reads plain 0.
+            </dd>
+          </div>
+          <div>
+            <dt>Rounding, not exact repeating decimals</dt>
+            <dd>
+              The bracketed decimal on the line is rounded to four places, the Decimal row to
+              six, and the Percentage row to four, trailing zeros kept. Rounding can go up:
+              2 over 3 shows Decimal 0.666667, bracketed 0.6667 and 66.6667%, and 1 over 7 shows
+              0.1429 in the bracket. Read the Decimal row as a rounded display, not as the exact
+              value of a repeating decimal.
+            </dd>
+          </div>
+          <div>
+            <dt>Tiny fractions can display as zero</dt>
+            <dd>
+              A nonzero fraction smaller than the last displayed place rounds away: 1 over
+              3000000 reports Decimal 0.000000 and Percentage 0.0000% while the Simplified
+              Fraction row still reads 1/3000000. Trust the fraction row, not the decimal row,
+              for very small values.
+            </dd>
+          </div>
+          <div>
+            <dt>Defaults, empty fields and very large entries</dt>
+            <dd>
+              The fields start at Numerator 36 and Denominator 48, so selecting Simplify
+              Fraction without changing anything gives 36/48 = 3/4 (0.7500). An empty field is
+              read as 0 rather than restored to its starting value. Entries are held as binary
+              floating-point numbers, so past about 9 quadrillion (2⁵³ = 9007199254740992) the
+              last digits stop being exact: 9007199254740993 reads back as 9007199254740992 in
+              the line above the rows.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .fc-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .fc-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .fc-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .fc-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .fc-section p { margin: 0; max-inline-size: 74ch; }
+  .fc-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .fc-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: fc-step;
+  }
+  .fc-steps li {
+    counter-increment: fc-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .fc-steps li::before {
+    content: counter(fc-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .fc-steps span { min-inline-size: 0; }
+
+  .fc-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .fc-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .fc-examples h3 { margin: 0; }
+  .fc-examples p { overflow-wrap: anywhere; }
+  .fc-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .fc-rows { display: grid; margin: 0; }
+  .fc-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .fc-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .fc-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .fc-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .fc-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .fc-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .fc-technical summary::-webkit-details-marker { display: none; }
+  .fc-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .fc-technical[open] :global(svg) { transform: rotate(90deg); }
+  .fc-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .fc-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .fc-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fc-section * { transition: none; }
+  }
+</style>

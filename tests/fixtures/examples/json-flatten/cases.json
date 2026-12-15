@@ -1,0 +1,139 @@
+{
+  "source": "src/tools/suite/data-suite.ts json-flatten branch (lines 444-458), replicated in .scratch/json-flatten-probe/probe.mjs",
+  "workedInput": "{\n  \"app\": {\n    \"name\": \"Scribbleminds\",\n    \"flags\": { \"offline\": true }\n  },\n  \"catalog\": {\n    \"tools\": 612,\n    \"site\": { \"enabled\": false }\n  },\n  \"note\": null\n}",
+  "workedOutput": "{\n  \"app.name\": \"Scribbleminds\",\n  \"app.flags.offline\": true,\n  \"catalog.tools\": 612,\n  \"catalog.site.enabled\": false,\n  \"note\": null\n}",
+  "cases": [
+    {
+      "name": "nested objects become dot paths, leaves keep their types",
+      "live": true,
+      "input": "{\n  \"app\": {\n    \"name\": \"Scribbleminds\",\n    \"flags\": { \"offline\": true }\n  },\n  \"catalog\": {\n    \"tools\": 612,\n    \"site\": { \"enabled\": false }\n  },\n  \"note\": null\n}",
+      "expected": "{\n  \"app.name\": \"Scribbleminds\",\n  \"app.flags.offline\": true,\n  \"catalog.tools\": 612,\n  \"catalog.site.enabled\": false,\n  \"note\": null\n}"
+    },
+    {
+      "name": "arrays use bracket indexes, including arrays of objects and nested arrays",
+      "live": true,
+      "input": "{\"tags\": [\"admin\", \"beta\"], \"items\": [{\"sku\": \"A-1\", \"qty\": 2}, {\"sku\": \"B-2\", \"qty\": 1, \"price\": 9.5}], \"matrix\": [[1, 2], [3]]}",
+      "expected": "{\n  \"tags[0]\": \"admin\",\n  \"tags[1]\": \"beta\",\n  \"items[0].sku\": \"A-1\",\n  \"items[0].qty\": 2,\n  \"items[1].sku\": \"B-2\",\n  \"items[1].qty\": 1,\n  \"items[1].price\": 9.5,\n  \"matrix[0][0]\": 1,\n  \"matrix[0][1]\": 2,\n  \"matrix[1][0]\": 3\n}"
+    },
+    {
+      "name": "empty objects and arrays nested inside leave no key",
+      "live": true,
+      "input": "{\"keep\":1,\"meta\":{},\"list\":[],\"nested\":{\"inner\":{},\"arr\":[[]]},\"after\":2}",
+      "expected": "{\n  \"keep\": 1,\n  \"after\": 2\n}"
+    },
+    {
+      "name": "top-level empty object flattens to an empty object",
+      "live": true,
+      "input": "{}",
+      "expected": "{}"
+    },
+    {
+      "name": "top-level empty array flattens to an empty object",
+      "live": true,
+      "input": "[]",
+      "expected": "{}"
+    },
+    {
+      "name": "an object whose only value is empty flattens to an empty object",
+      "live": true,
+      "input": "{\"a\":{}}",
+      "expected": "{}"
+    },
+    {
+      "name": "dotted keys are not escaped and collide with nested paths",
+      "live": true,
+      "input": "{\"a.b\":1,\"a\":{\"b\":2},\"c.d.e\":3}",
+      "expected": "{\n  \"a.b\": 2,\n  \"c.d.e\": 3\n}"
+    },
+    {
+      "name": "bracket-looking literal keys are not escaped",
+      "live": true,
+      "input": "{\"x[0]\":2,\"plain\":true}",
+      "expected": "{\n  \"x[0]\": 2,\n  \"plain\": true\n}"
+    },
+    {
+      "name": "a bracket-looking literal key collides with a real array index",
+      "live": true,
+      "input": "{\"tags[0]\":\"literal\",\"tags\":[\"x\"]}",
+      "expected": "{\n  \"tags[0]\": \"x\"\n}"
+    },
+    {
+      "name": "top-level array of objects starts keys with a bracket index",
+      "live": true,
+      "input": "[{\"id\":1},{\"id\":2}]",
+      "expected": "{\n  \"[0].id\": 1,\n  \"[1].id\": 2\n}"
+    },
+    {
+      "name": "top-level array of scalars starts keys with a bracket index",
+      "live": true,
+      "input": "[1,2]",
+      "expected": "{\n  \"[0]\": 1,\n  \"[1]\": 2\n}"
+    },
+    {
+      "name": "top-level number is stored under the empty key",
+      "live": true,
+      "input": "42",
+      "expected": "{\n  \"\": 42\n}"
+    },
+    {
+      "name": "top-level string is stored under the empty key",
+      "live": true,
+      "input": "\"hi\"",
+      "expected": "{\n  \"\": \"hi\"\n}"
+    },
+    {
+      "name": "top-level null is stored under the empty key",
+      "live": true,
+      "input": "null",
+      "expected": "{\n  \"\": null\n}"
+    },
+    {
+      "name": "top-level boolean is stored under the empty key",
+      "live": true,
+      "input": "true",
+      "expected": "{\n  \"\": true\n}"
+    },
+    {
+      "name": "key order is depth-first traversal order, not sorted",
+      "live": true,
+      "input": "{\"z\":{\"y\":1,\"x\":2},\"a\":3}",
+      "expected": "{\n  \"z.y\": 1,\n  \"z.x\": 2,\n  \"a\": 3\n}"
+    },
+    {
+      "name": "integer-like object keys enumerate in numeric order and join with a dot",
+      "live": true,
+      "input": "{\"101\":{\"name\":\"Ada\"},\"2\":\"two\",\"10\":\"ten\"}",
+      "expected": "{\n  \"2\": \"two\",\n  \"10\": \"ten\",\n  \"101.name\": \"Ada\"\n}"
+    },
+    {
+      "name": "leaf values keep JSON types and numbers are re-rendered by JSON.stringify",
+      "live": true,
+      "input": "{\"s\":\"text\",\"exp\":1e2,\"dec\":1.50,\"neg\":-3,\"b\":false,\"z\":null,\"empty\":\"\"}",
+      "expected": "{\n  \"s\": \"text\",\n  \"exp\": 100,\n  \"dec\": 1.5,\n  \"neg\": -3,\n  \"b\": false,\n  \"z\": null,\n  \"empty\": \"\"\n}"
+    },
+    {
+      "name": "duplicate keys in the JSON text keep the last value from JSON.parse",
+      "live": true,
+      "input": "{\"a\":1,\"a\":2}",
+      "expected": "{\n  \"a\": 2\n}"
+    },
+    {
+      "name": "input whitespace and line breaks do not reach the output",
+      "live": true,
+      "input": "  {\n    \"a\" : { \"b\" : 1 }\n  }\n",
+      "expected": "{\n  \"a.b\": 1\n}"
+    }
+  ],
+  "errorCases": [
+    {
+      "name": "empty input is refused by JSON.parse",
+      "input": "",
+      "nodeError": "Unexpected end of JSON input"
+    },
+    {
+      "name": "a trailing comma is refused by JSON.parse",
+      "input": "{\"a\":1,}",
+      "nodeError": "Expected double-quoted property name in JSON at position 7 (line 1 column 8)"
+    }
+  ]
+}
