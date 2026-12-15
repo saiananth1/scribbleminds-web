@@ -1,0 +1,327 @@
+{
+  "cases": [
+    {
+      "name": "GET same-origin JSON response",
+      "kind": "response",
+      "live": true,
+      "input": {
+        "method": "GET",
+        "url": "/http-client-probe/probe.json",
+        "headersText": "",
+        "body": ""
+      },
+      "request": {
+        "method": "GET",
+        "headers": {},
+        "body": null,
+        "hasBody": false,
+        "curl": "curl -X GET \"/http-client-probe/probe.json\""
+      },
+      "response": {
+        "status": 200,
+        "statusText": "OK",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ],
+          [
+            "x-probe-id",
+            "http-client-1"
+          ]
+        ],
+        "text": "{\"ok\":true,\"count\":2}"
+      },
+      "errorMessage": null,
+      "expectedOutput": "200 OK\ncontent-type: application/json\nx-probe-id: http-client-1\n\n{\n  \"ok\": true,\n  \"count\": 2\n}",
+      "expectedMeta": "200 OK · 42 ms · 21 chars",
+      "expectedStatus": "Response received."
+    },
+    {
+      "name": "POST with JSON headers and body",
+      "kind": "response",
+      "live": true,
+      "input": {
+        "method": "POST",
+        "url": "/http-client-probe/items",
+        "headersText": "Content-Type: application/json\nAccept: application/json",
+        "body": "{\"name\":\"Ada\"}"
+      },
+      "request": {
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json"
+        },
+        "body": "{\"name\":\"Ada\"}",
+        "hasBody": true,
+        "curl": "curl -X POST \"/http-client-probe/items\" \\\n  -H \"Content-Type: application/json\" \\\n  -H \"Accept: application/json\" \\\n  -d \"{\\\"name\\\":\\\"Ada\\\"}\""
+      },
+      "response": {
+        "status": 201,
+        "statusText": "Created",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ],
+          [
+            "location",
+            "/http-client-probe/items/7"
+          ]
+        ],
+        "text": "{\"id\":7,\"name\":\"Ada\"}"
+      },
+      "errorMessage": null,
+      "expectedOutput": "201 Created\ncontent-type: application/json\nlocation: /http-client-probe/items/7\n\n{\n  \"id\": 7,\n  \"name\": \"Ada\"\n}",
+      "expectedMeta": "201 Created · 37 ms · 21 chars",
+      "expectedStatus": "Response received."
+    },
+    {
+      "name": "GET with body typed but omitted, plain text kept raw",
+      "kind": "response",
+      "live": true,
+      "input": {
+        "method": "GET",
+        "url": "/http-client-probe/plain",
+        "headersText": "",
+        "body": "{\"ignored\":true}"
+      },
+      "request": {
+        "method": "GET",
+        "headers": {},
+        "body": null,
+        "hasBody": false,
+        "curl": "curl -X GET \"/http-client-probe/plain\""
+      },
+      "response": {
+        "status": 200,
+        "statusText": "OK",
+        "headers": [
+          [
+            "content-type",
+            "text/plain; charset=utf-8"
+          ]
+        ],
+        "text": "probe text"
+      },
+      "errorMessage": null,
+      "expectedOutput": "200 OK\ncontent-type: text/plain; charset=utf-8\n\nprobe text",
+      "expectedMeta": "200 OK · 11 ms · 10 chars",
+      "expectedStatus": "Response received."
+    },
+    {
+      "name": "DELETE with body typed but omitted, empty body",
+      "kind": "response",
+      "live": true,
+      "input": {
+        "method": "DELETE",
+        "url": "/http-client-probe/items/42",
+        "headersText": "",
+        "body": "{\"reason\":\"gone\"}"
+      },
+      "request": {
+        "method": "DELETE",
+        "headers": {},
+        "body": null,
+        "hasBody": false,
+        "curl": "curl -X DELETE \"/http-client-probe/items/42\""
+      },
+      "response": {
+        "status": 204,
+        "statusText": "No Content",
+        "headers": [
+          [
+            "x-probe-id",
+            "http-client-4"
+          ]
+        ],
+        "text": ""
+      },
+      "errorMessage": null,
+      "expectedOutput": "204 No Content\nx-probe-id: http-client-4\n\n",
+      "expectedMeta": "204 No Content · 7 ms · 0 chars",
+      "expectedStatus": "Response received."
+    },
+    {
+      "name": "404 response shown the same way",
+      "kind": "response",
+      "live": true,
+      "input": {
+        "method": "GET",
+        "url": "/http-client-probe/missing",
+        "headersText": "",
+        "body": ""
+      },
+      "request": {
+        "method": "GET",
+        "headers": {},
+        "body": null,
+        "hasBody": false,
+        "curl": "curl -X GET \"/http-client-probe/missing\""
+      },
+      "response": {
+        "status": 404,
+        "statusText": "Not Found",
+        "headers": [
+          [
+            "content-type",
+            "text/html; charset=utf-8"
+          ]
+        ],
+        "text": "Not found: /http-client-probe/missing"
+      },
+      "errorMessage": null,
+      "expectedOutput": "404 Not Found\ncontent-type: text/html; charset=utf-8\n\nNot found: /http-client-probe/missing",
+      "expectedMeta": "404 Not Found · 19 ms · 37 chars",
+      "expectedStatus": "Response received."
+    },
+    {
+      "name": "fetch rejection shows Fetch failed and equivalent cURL",
+      "kind": "error",
+      "live": true,
+      "input": {
+        "method": "GET",
+        "url": "http://127.0.0.1/http-client-probe/blocked",
+        "headersText": "Accept: application/json",
+        "body": ""
+      },
+      "request": {
+        "method": "GET",
+        "headers": {
+          "Accept": "application/json"
+        },
+        "body": null,
+        "hasBody": false,
+        "curl": "curl -X GET \"http://127.0.0.1/http-client-probe/blocked\" \\\n  -H \"Accept: application/json\""
+      },
+      "response": null,
+      "errorMessage": "Failed to fetch",
+      "expectedOutput": "Fetch failed: Failed to fetch\n\nThe server likely blocks cross-origin browser requests (CORS) or requires authentication.\n\nEquivalent cURL:\ncurl -X GET \"http://127.0.0.1/http-client-probe/blocked\" \\\n  -H \"Accept: application/json\"",
+      "expectedMeta": null,
+      "expectedStatus": "Request blocked (usually CORS). The equivalent cURL command is shown below — run it in a terminal instead."
+    },
+    {
+      "name": "empty URL refused",
+      "kind": "refusal",
+      "live": true,
+      "input": {
+        "method": "POST",
+        "url": "",
+        "headersText": "Content-Type: application/json",
+        "body": "{\"a\":1}"
+      },
+      "request": null,
+      "response": null,
+      "errorMessage": null,
+      "expectedOutput": null,
+      "expectedMeta": null,
+      "expectedStatus": "Enter a URL first."
+    },
+    {
+      "name": "whitespace-only URL refused",
+      "kind": "refusal",
+      "live": true,
+      "input": {
+        "method": "GET",
+        "url": "   ",
+        "headersText": "",
+        "body": ""
+      },
+      "request": null,
+      "response": null,
+      "errorMessage": null,
+      "expectedOutput": null,
+      "expectedMeta": null,
+      "expectedStatus": "Enter a URL first."
+    },
+    {
+      "name": "headers parsing edges and cURL quoting",
+      "kind": "parse",
+      "live": false,
+      "input": {
+        "method": "POST",
+        "url": "/http-client-probe/items",
+        "headersText": "Content-Type: application/json\nX-Time: 10:30:00\nno colon line\n: missing name\n X-Probe :  spaced  \nX-Duplicate: first\nX-Duplicate: second",
+        "body": " {\"a\":1} "
+      },
+      "request": {
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "X-Time": "10:30:00",
+          "X-Probe": "spaced",
+          "X-Duplicate": "second"
+        },
+        "body": "{\"a\":1}",
+        "hasBody": true,
+        "curl": "curl -X POST \"/http-client-probe/items\" \\\n  -H \"Content-Type: application/json\" \\\n  -H \"X-Time: 10:30:00\" \\\n  -H \"X-Probe: spaced\" \\\n  -H \"X-Duplicate: second\" \\\n  -d \"{\\\"a\\\":1}\""
+      },
+      "response": null,
+      "errorMessage": null,
+      "expectedOutput": null,
+      "expectedMeta": null,
+      "expectedStatus": null,
+      "expectedParsedHeaders": {
+        "Content-Type": "application/json",
+        "X-Time": "10:30:00",
+        "X-Probe": "spaced",
+        "X-Duplicate": "second"
+      },
+      "expectedCurl": "curl -X POST \"/http-client-probe/items\" \\\n  -H \"Content-Type: application/json\" \\\n  -H \"X-Time: 10:30:00\" \\\n  -H \"X-Probe: spaced\" \\\n  -H \"X-Duplicate: second\" \\\n  -d \"{\\\"a\\\":1}\""
+    },
+    {
+      "name": "response with no headers",
+      "kind": "response",
+      "live": false,
+      "input": {
+        "method": "GET",
+        "url": "/http-client-probe/plain",
+        "headersText": "",
+        "body": ""
+      },
+      "request": {
+        "method": "GET",
+        "headers": {},
+        "body": null,
+        "hasBody": false,
+        "curl": "curl -X GET \"/http-client-probe/plain\""
+      },
+      "response": {
+        "status": 200,
+        "statusText": "OK",
+        "headers": [],
+        "text": "plain"
+      },
+      "errorMessage": null,
+      "expectedOutput": "200 OK\n\n\nplain",
+      "expectedMeta": "200 OK · 3 ms · 5 chars",
+      "expectedStatus": "Response received."
+    },
+    {
+      "name": "PUT with whitespace-only body sends no body",
+      "kind": "parse",
+      "live": false,
+      "input": {
+        "method": "PUT",
+        "url": "/http-client-probe/items/7",
+        "headersText": "",
+        "body": "   "
+      },
+      "request": {
+        "method": "PUT",
+        "headers": {},
+        "body": null,
+        "hasBody": false,
+        "curl": "curl -X PUT \"/http-client-probe/items/7\""
+      },
+      "response": null,
+      "errorMessage": null,
+      "expectedOutput": null,
+      "expectedMeta": null,
+      "expectedStatus": null,
+      "expectedParsedHeaders": {},
+      "expectedCurl": "curl -X PUT \"/http-client-probe/items/7\""
+    }
+  ]
+}

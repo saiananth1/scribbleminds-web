@@ -1,0 +1,483 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'minify-the-html', label: 'Minify the HTML' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-the-minification-works', label: 'How the minification works' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Exact before/after pairs verified against the html-minifier branch in
+// src/tools/suite/dev-suite.ts (lines 705-712, html ternary at line 709)
+// with .scratch/html-minifier-probe/probe.mjs, which ports that branch
+// verbatim and writes tests/fixtures/examples/html-minifier/cases.json.
+// The branch is a hand-rolled chain of three regex replacements, not a
+// minifier library: no attribute-quote removal, no optional-tag removal
+// and no protection for script, style, pre or textarea content happens
+// anywhere in it.
+const workedExamples = [
+  {
+    title: 'A formatted snippet with a comment — 66 → 46 chars',
+    input: '<!-- Header -->\n<div class="hero">\n  <h1>Scribbleminds</h1>\n</div>',
+    output: '<div class="hero"><h1>Scribbleminds</h1></div>',
+  },
+  {
+    title: 'A formatted document with a list — 144 → 119 chars',
+    input: '<!DOCTYPE html>\n<html lang="en">\n<head>\n  <title>Example</title>\n</head>\n<body>\n  <ul>\n    <li>One</li>\n    <li>Two</li>\n  </ul>\n</body>\n</html>',
+    output: '<!DOCTYPE html><html lang="en"><head><title>Example</title></head><body><ul><li>One</li><li>Two</li></ul></body></html>',
+  },
+  {
+    title: 'Attribute and text space runs — 71 → 61 chars',
+    input: '<div  class="card"   id="main">\n  <p>Read  the   docs today.</p>\n</div>',
+    output: '<div class="card" id="main"><p>Read the docs today.</p></div>',
+  },
+] as const;
+
+const brokenOutput = '<div class="card"><p>Missing close';
+const inlineSpaceOutput = '<p><strong>Price:</strong><span>$10</span></p>';
+const preOutput = '<pre> keep this spacing\n</pre>';
+const scriptOutput = '<script> // say hi go();\n</script>';
+const styleOutput = '<style> .card { color: red; }\n</style>';
+const conditionalOutput = '<p>Hi</p>';
+const attributeValueOutput = '<input value="a b" title="x y">';
+
+// The replacement chain exactly as written in dev-suite.ts line 709,
+// one step per line. Kept as strings so the braces and backslashes render
+// literally.
+const chainSteps = [
+  ".replace(/<!--[\\s\\S]*?-->/g, '')",
+  ".replace(/>\\s+</g, '><')",
+  ".replace(/\\s{2,}/g, ' ')",
+  '.trim()',
+] as const;
+
+const metaTemplate = '`Minified ${input.length} → ${min.length} chars.`';
+const returnSnippet = "{ meta: `Minified ${input.length} → ${min.length} chars.`, text: min, format: 'code' }";
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="hm-section" aria-labelledby="minify-the-html">
+    <h2 id="minify-the-html" tabindex="-1">Paste the HTML markup, then minify it</h2>
+    <ol class="hm-steps">
+      <li>
+        <span>
+          <strong>Paste your HTML into HTML markup, then select Minify HTML.</strong> HTML markup is the
+          only field: a plain textarea with no keep-comments checkbox, quote-removal toggle or
+          optional-tag option beside it, so there is nothing to set before the run.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Read the one-line result under a meta line such as “Minified 66 → 46 chars.”</strong>{' '}
+          The first number is the HTML markup length and the second is the minified length for that run,
+          as in the first worked example below. The result is code text with a Copy output button and no
+          file download attached.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Copy the output and check it before you use it.</strong> Every comment is removed, and
+          the whitespace steps run inside <code>{'<script>'}</code>, <code>{'<style>'}</code>,{' '}
+          <code>{'<pre>'}</code> and <code>{'<textarea>'}</code> content and inside attribute values too,
+          where they can change what the markup does (see Limits below) — so scan the copied HTML,
+          especially around inline elements, formatted text blocks and any inline script.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="hm-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>
+      Each pair below is the exact input and output for one run of HTML Markup Minifier, with the
+      character counts that run reports. These examples are plain ASCII, so the probe’s byte counts are
+      the same numbers: 66 → 46, 144 → 119 and 71 → 61.
+    </p>
+    <div class="hm-examples">
+      {workedExamples.map((example) => (
+        <figure class="hm-example">
+          <figcaption>{example.title}</figcaption>
+          <span class="hm-label">Input</span>
+          <pre class="hm-snippet">{example.input}</pre>
+          <span class="hm-label">Minified HTML</span>
+          <pre class="hm-snippet">{example.output}</pre>
+        </figure>
+      ))}
+    </div>
+    <p>
+      Notice what minifying does not do in the second pair: the <code>{'<!DOCTYPE html>'}</code> line is
+      kept, attribute quotes stay on <code>{'<html lang="en">'}</code>, and every closing tag stays —
+      no rewrite removes quotes or drops optional tags such as{' '}
+      <code>{'</li>'}</code>. In the third pair the double and triple spaces between attributes and in
+      the sentence collapse to single spaces.
+    </p>
+  </section>
+
+  <section class="hm-section" aria-labelledby="how-the-minification-works">
+    <h2 id="how-the-minification-works" tabindex="-1">How the minification works</h2>
+    <p>
+      Every run applies the same three replacements to the HTML markup, with no options to change. There
+      is no HTML parser behind it: the steps look for comment markers and for whitespace wherever{' '}
+      <code>{'>'}</code> and <code>{'<'}</code> and space runs occur, in tags, in text and inside
+      element content alike.
+    </p>
+    <dl class="hm-rows">
+      <div>
+        <dt>All comments are removed first, conditional ones included</dt>
+        <dd>
+          The first step deletes every <code>{'<!-- ... -->'}</code> block, from the shortest opening
+          marker to the next closing marker. That includes conditional comments such as{' '}
+          <code>{'<!--[if IE]> ... <![endif]-->'}</code>, which go whole because their first closing
+          marker is the one at their end (see Limits below). Because comments go first, tags written
+          inside a genuine comment vanish with it instead of being treated as markup, as in{' '}
+          <code>{'<!-- <div>old</div> -->'}</code> followed by a paragraph.
+        </dd>
+      </div>
+      <div>
+        <dt>Whitespace between a &gt; and the next &lt; is deleted entirely</dt>
+        <dd>
+          The second step deletes any run of whitespace — spaces, tabs or newlines, even a single one —
+          that sits directly between a closing bracket and an opening one. That is what joins a
+          formatted document onto one line: the doctype, <code>{'<head>'}</code>, the list items and
+          the closing tags all end up flush against their neighbours. The step does not ask whether
+          the elements are block or inline, which matters for inline elements under Limits.
+        </dd>
+      </div>
+      <div>
+        <dt>Runs of two or more whitespace characters collapse to one space</dt>
+        <dd>
+          The third step turns every run of at least two whitespace characters into a single space:
+          double spaces between attributes, triple spaces in a sentence and a newline followed by
+          indentation all become one space. The result is then trimmed, so it starts at the first
+          character of the minified HTML and ends at the last one.
+        </dd>
+      </div>
+      <div>
+        <dt>A single whitespace character is otherwise left exactly as typed</dt>
+        <dd>
+          Because the collapse step needs at least two whitespace characters, one space, one tab or
+          one newline in text survives unchanged —{' '}
+          <code>{'<p>a\nb</p>'}</code> keeps its line break, and a single tab between words stays a tab.
+          A single space between text and a tag survives for the same reason and because it is not
+          flanked by <code>{'>'}</code> and <code>{'<'}</code> on both sides:{' '}
+          <code>{'<p>Hello <b>world</b> again</p>'}</code> comes through unchanged at 31 chars.
+        </dd>
+      </div>
+      <div>
+        <dt>Tags, attributes and quotes are passed through, never rewritten</dt>
+        <dd>
+          No step removes attribute quotes (<code>{'<p class="note" id="lead">'}</code> keeps both),
+          rewrites an unquoted value (<code>{'<p class=note>'}</code> stays unquoted), drops an
+          optional closing tag (<code>{'</p>'}</code> stays), shortens the doctype, or changes the
+          case, order or spelling of tags and attribute names. Apart from the whitespace steps, the
+          markup text is copied as typed — including inside attribute values, where a run of spaces
+          still collapses (see Limits).
+        </dd>
+      </div>
+      <div>
+        <dt>An unterminated comment is left in place</dt>
+        <dd>
+          The comment step needs a closing <code>{'-->'}</code> to match, so markup that opens a
+          comment and never closes it is not removed. It is only whitespace-minified like the rest of
+          the input — <code>{'<p>Hi</p>\n<!-- never ends'}</code> comes out as{' '}
+          <code>{'<p>Hi</p><!-- never ends'}</code>, with the newline between the paragraph and the
+          comment removed by the second step.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="hm-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits and errors</h2>
+    <dl class="hm-rows">
+      <div>
+        <dt>Invalid HTML is minified anyway — nothing is refused</dt>
+        <dd>
+          There is no validation, so broken input produces best-effort output under a “Minified N → M
+          chars.” meta line instead of an error. Missing closing tags stay missing. Minifying{' '}
+          <code>{'<div class="card">\n  <p>Missing close'}</code> produces exactly:
+          <pre class="hm-limit-snippet">{brokenOutput}</pre>
+          Plain text is minified like markup too — <code>just   some    text</code> becomes{' '}
+          <code>just some text</code>. Check the output before using it; a clean-looking run does not
+          mean the HTML was valid.
+        </dd>
+      </div>
+      <div>
+        <dt>The space between two tags is removed even between inline elements</dt>
+        <dd>
+          The second step cannot tell a block element from an inline one, so a single space — or a
+          newline — between two inline elements is deleted even though it rendered as a visible space.
+          Minifying <code>{'<p><strong>Price:</strong> <span>$10</span></p>'}</code> produces exactly:
+          <pre class="hm-limit-snippet">{inlineSpaceOutput}</pre>
+          The price now reads run together as “Price:$10”. Restore the spaces between inline elements
+          in the copied output, or leave such fragments out of the run.
+        </dd>
+      </div>
+      <div>
+        <dt>Formatted content in pre (and textarea) is flattened</dt>
+        <dd>
+          Nothing protects whitespace-sensitive content: indentation runs inside{' '}
+          <code>{'<pre>'}</code> collapse to single spaces and the formatting is lost. Minifying{' '}
+          <code>{'<pre>\n  keep   this\n    spacing\n</pre>'}</code> produces exactly:
+          <pre class="hm-limit-snippet">{preOutput}</pre>
+          A <code>{'<textarea>'}</code> block flattens the same way, coming out as{' '}
+          <code>{'<textarea> hello world\n</textarea>'}</code>. Keep such blocks out of the run, or
+          restore their spacing in the copied output.
+        </dd>
+      </div>
+      <div>
+        <dt>A script line comment swallows the next line of code</dt>
+        <dd>
+          Inside <code>{'<script>'}</code> the newline-plus-indent after a <code>{'//'}</code> comment
+          collapses to a space, so the following line joins the comment and stops running. Minifying{' '}
+          <code>{'<script>\n  // say hi\n  go();\n</script>'}</code> produces exactly:
+          <pre class="hm-limit-snippet">{scriptOutput}</pre>
+          Double spaces inside script strings collapse too: <code>{'const msg = "hi  there";'}</code>{' '}
+          comes out with a single space inside the string. Run inline scripts through a JavaScript
+          minifier separately instead.
+        </dd>
+      </div>
+      <div>
+        <dt>Style content is not CSS-minified, only its space runs collapse</dt>
+        <dd>
+          Inside <code>{'<style>'}</code> there is no CSS step: single spaces around braces, colons
+          and semicolons remain exactly as typed, and only runs of two or more whitespace characters
+          collapse to one space. Minifying{' '}
+          <code>{'<style>\n  .card  {  color: red;  }\n</style>'}</code> produces exactly:
+          <pre class="hm-limit-snippet">{styleOutput}</pre>
+          Run inline styles through a CSS minifier separately if you want them compacted.
+        </dd>
+      </div>
+      <div>
+        <dt>Conditional comments are removed like any other comment</dt>
+        <dd>
+          There is no exception for comments that carry meaning. A conditional block written for old
+          Internet Explorer — or any framework or server marker inside{' '}
+          <code>{'<!-- ... -->'}</code> — is deleted whole. Minifying{' '}
+          <code>{'<!--[if IE]><link rel="stylesheet" href="ie.css"><![endif]-->\n<p>Hi</p>'}</code>{' '}
+          produces exactly:
+          <pre class="hm-limit-snippet">{conditionalOutput}</pre>
+          Keep markup that depends on such comments out of the run.
+        </dd>
+      </div>
+      <div>
+        <dt>Attribute values are not protected from any step</dt>
+        <dd>
+          The steps cannot see quotes, so space runs inside a value collapse, comment markers inside
+          a value are deleted, and a <code>{'>'}</code> and <code>{'<'}</code> inside a value with
+          spaces between them are joined. Minifying{' '}
+          <code>{'<input value="a  b" title="x   y">'}</code> produces exactly:
+          <pre class="hm-limit-snippet">{attributeValueOutput}</pre>
+          A glued comment merges the words around it the same way:{' '}
+          <code>{'<p>one<!-- note -->two</p>'}</code> comes out as{' '}
+          <code>{'<p>onetwo</p>'}</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>One fixed treatment, and empty input gives empty output</dt>
+        <dd>
+          There is no keep-comments setting, attribute-quote option, optional-tag option or
+          protect-script setting to adjust: the treatment is the fixed three-step chain described
+          above. An empty HTML markup field minifies to empty code text, still reporting “Minified
+          0 → 0 chars.”, and whitespace-only input likewise collapses to empty code text with its own
+          counts in the meta line.
+        </dd>
+      </div>
+    </dl>
+    <details class="hm-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="hm-rows">
+          <div>
+            <dt>Where the minification lives</dt>
+            <dd>
+              The registry entry for HTML Markup Minifier (src/tools/suite/registry.ts, lines
+              2939–2950, slug <code>html-minifier</code>) defines a single textarea field with id{' '}
+              <code>input</code> (7 rows), labelled HTML markup. The processor branch in
+              src/tools/suite/dev-suite.ts (lines 705–712) reads that field and returns code text:{' '}
+              <code>{returnSnippet}</code>. No HTML minifier package is imported; package.json lists
+              none.
+            </dd>
+          </div>
+          <div>
+            <dt>The replacement chain, step by step</dt>
+            <dd>
+              Applied in order to the whole HTML markup:
+              <pre class="hm-limit-snippet">{chainSteps.join('\n')}</pre>
+              The meta line is built as <code>{metaTemplate}</code>, so its counts are the JavaScript
+              string lengths of the input and of the minified text, labelled “chars.” The result is
+              trimmed, which is why the output never starts or ends with whitespace.
+            </dd>
+          </div>
+          <div>
+            <dt>Empty input and missing values</dt>
+            <dd>
+              The processor reads the field as <code>String(values.input || '')</code> (dev-suite.ts
+              line 96), so a missing or empty value minifies exactly like an empty HTML markup
+              field: the chain produces an empty string, returned as code text with the meta line{' '}
+              <code>Minified 0 → 0 chars.</code> and no error. Whitespace-only input also collapses
+              to empty code text under the final trim.
+            </dd>
+          </div>
+          <div>
+            <dt>What this minifier does not do</dt>
+            <dd>
+              It does not parse tags or attributes, so it cannot tell block elements from inline
+              ones, keep conditional or other meaningful comments, protect the content of{' '}
+              <code>{'<script>'}</code>, <code>{'<style>'}</code>, <code>{'<pre>'}</code> or{' '}
+              <code>{'<textarea>'}</code>, protect attribute values or quoted text from its steps,
+              remove attribute quotes, drop optional tags, remove default or redundant or boolean
+              attributes, minify inline CSS or JavaScript, shorten the doctype, validate the markup,
+              or add missing closing tags. It also leaves any single whitespace character in text
+              untouched, so a lone newline or tab between words survives the run. Treat the output
+              as a text-level pass over the input and proofread it before use.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .hm-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .hm-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .hm-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .hm-section p { margin: 0; max-inline-size: 74ch; }
+  .hm-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .hm-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: hm-step;
+  }
+  .hm-steps li {
+    counter-increment: hm-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .hm-steps li::before {
+    content: counter(hm-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .hm-steps span { min-inline-size: 0; }
+
+  .hm-examples { display: grid; gap: 20px; min-inline-size: 0; }
+  .hm-example { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
+  .hm-example figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .hm-label {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted, #5b6b7a);
+  }
+  .hm-snippet, .hm-limit-snippet {
+    margin: 0;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+  .hm-rows .hm-limit-snippet { margin-block-start: 8px; }
+
+  .hm-rows { display: grid; margin: 0; }
+  .hm-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .hm-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .hm-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .hm-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .hm-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .hm-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .hm-technical summary::-webkit-details-marker { display: none; }
+  .hm-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .hm-technical[open] :global(svg) { transform: rotate(90deg); }
+  .hm-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .hm-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .hm-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hm-section * { transition: none; }
+  }
+</style>

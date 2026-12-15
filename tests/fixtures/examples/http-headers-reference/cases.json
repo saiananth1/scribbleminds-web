@@ -1,0 +1,657 @@
+{
+  "cases": [
+    {
+      "name": "empty query returns full table",
+      "input": {
+        "query": ""
+      },
+      "expected": {
+        "meta": "16 header(s).",
+        "rows": [
+          [
+            "Header",
+            "Purpose"
+          ],
+          [
+            "Accept",
+            "Media types the client can process (e.g. application/json)."
+          ],
+          [
+            "Accept-Language",
+            "Preferred languages, e.g. en-US,en;q=0.9."
+          ],
+          [
+            "Authorization",
+            "Credentials, usually “Bearer <token>” or Basic base64."
+          ],
+          [
+            "Cache-Control",
+            "Directives such as no-cache, max-age=3600."
+          ],
+          [
+            "Content-Language",
+            "Language of the response body."
+          ],
+          [
+            "Content-Length",
+            "Size of the request/response body in bytes."
+          ],
+          [
+            "Content-Type",
+            "Media type of the body, e.g. application/json; charset=utf-8."
+          ],
+          [
+            "Cookie",
+            "Name/value pairs sent to the server."
+          ],
+          [
+            "ETag",
+            "Opaque version identifier for a resource."
+          ],
+          [
+            "Host",
+            "Target host (required in HTTP/1.1)."
+          ],
+          [
+            "If-Modified-Since",
+            "Send only if modified after this date."
+          ],
+          [
+            "If-None-Match",
+            "Send only if the ETag differs."
+          ],
+          [
+            "Origin",
+            "Origin of the request (CORS)."
+          ],
+          [
+            "Referer",
+            "URL of the page that triggered the request."
+          ],
+          [
+            "User-Agent",
+            "Identifies the client software."
+          ],
+          [
+            "X-Request-Id",
+            "Correlation id for tracing a request end-to-end."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "whitespace-only three spaces returns header only (no trim)",
+      "input": {
+        "query": "   "
+      },
+      "expected": {
+        "meta": "0 header(s).",
+        "rows": [
+          [
+            "Header",
+            "Purpose"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "padded cache with surrounding spaces returns header only (no trim)",
+      "input": {
+        "query": "  cache  "
+      },
+      "expected": {
+        "meta": "0 header(s).",
+        "rows": [
+          [
+            "Header",
+            "Purpose"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "single space matches every row",
+      "input": {
+        "query": " "
+      },
+      "expected": {
+        "meta": "16 header(s).",
+        "rows": [
+          [
+            "Header",
+            "Purpose"
+          ],
+          [
+            "Accept",
+            "Media types the client can process (e.g. application/json)."
+          ],
+          [
+            "Accept-Language",
+            "Preferred languages, e.g. en-US,en;q=0.9."
+          ],
+          [
+            "Authorization",
+            "Credentials, usually “Bearer <token>” or Basic base64."
+          ],
+          [
+            "Cache-Control",
+            "Directives such as no-cache, max-age=3600."
+          ],
+          [
+            "Content-Language",
+            "Language of the response body."
+          ],
+          [
+            "Content-Length",
+            "Size of the request/response body in bytes."
+          ],
+          [
+            "Content-Type",
+            "Media type of the body, e.g. application/json; charset=utf-8."
+          ],
+          [
+            "Cookie",
+            "Name/value pairs sent to the server."
+          ],
+          [
+            "ETag",
+            "Opaque version identifier for a resource."
+          ],
+          [
+            "Host",
+            "Target host (required in HTTP/1.1)."
+          ],
+          [
+            "If-Modified-Since",
+            "Send only if modified after this date."
+          ],
+          [
+            "If-None-Match",
+            "Send only if the ETag differs."
+          ],
+          [
+            "Origin",
+            "Origin of the request (CORS)."
+          ],
+          [
+            "Referer",
+            "URL of the page that triggered the request."
+          ],
+          [
+            "User-Agent",
+            "Identifies the client software."
+          ],
+          [
+            "X-Request-Id",
+            "Correlation id for tracing a request end-to-end."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "cache word finds Cache-Control",
+      "input": {
+        "query": "cache"
+      },
+      "expected": {
+        "meta": "1 header(s).",
+        "rows": [
+          [
+            "Header",
+            "Purpose"
+          ],
+          [
+            "Cache-Control",
+            "Directives such as no-cache, max-age=3600."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "uppercase CACHE normalised",
+      "input": {
+        "query": "CACHE"
+      },
+      "expected": {
+        "meta": "1 header(s).",
+        "rows": [
+          [
+            "Header",
+            "Purpose"
+          ],
+          [
+            "Cache-Control",
+            "Directives such as no-cache, max-age=3600."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "content widens to three Content rows",
+      "input": {
+        "query": "content"
+      },
+      "expected": {
+        "meta": "3 header(s).",
+        "rows": [
+          [
+            "Header",
+            "Purpose"
+          ],
+          [
+            "Content-Language",
+            "Language of the response body."
+          ],
+          [
+            "Content-Length",
+            "Size of the request/response body in bytes."
+          ],
+          [
+            "Content-Type",
+            "Media type of the body, e.g. application/json; charset=utf-8."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "exact Content-Type finds one row",
+      "input": {
+        "query": "Content-Type"
+      },
+      "expected": {
+        "meta": "1 header(s).",
+        "rows": [
+          [
+            "Header",
+            "Purpose"
+          ],
+          [
+            "Content-Type",
+            "Media type of the body, e.g. application/json; charset=utf-8."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "accept finds Accept and Accept-Language",
+      "input": {
+        "query": "Accept"
+      },
+      "expected": {
+        "meta": "2 header(s).",
+        "rows": [
+          [
+            "Header",
+            "Purpose"
+          ],
+          [
+            "Accept",
+            "Media types the client can process (e.g. application/json)."
+          ],
+          [
+            "Accept-Language",
+            "Preferred languages, e.g. en-US,en;q=0.9."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "language finds Accept-Language and Content-Language",
+      "input": {
+        "query": "language"
+      },
+      "expected": {
+        "meta": "2 header(s).",
+        "rows": [
+          [
+            "Header",
+            "Purpose"
+          ],
+          [
+            "Accept-Language",
+            "Preferred languages, e.g. en-US,en;q=0.9."
+          ],
+          [
+            "Content-Language",
+            "Language of the response body."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "etag finds ETag and If-None-Match description",
+      "input": {
+        "query": "etag"
+      },
+      "expected": {
+        "meta": "2 header(s).",
+        "rows": [
+          [
+            "Header",
+            "Purpose"
+          ],
+          [
+            "ETag",
+            "Opaque version identifier for a resource."
+          ],
+          [
+            "If-None-Match",
+            "Send only if the ETag differs."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "Bearer description word finds Authorization",
+      "input": {
+        "query": "Bearer"
+      },
+      "expected": {
+        "meta": "1 header(s).",
+        "rows": [
+          [
+            "Header",
+            "Purpose"
+          ],
+          [
+            "Authorization",
+            "Credentials, usually “Bearer <token>” or Basic base64."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "json finds Accept and Content-Type descriptions",
+      "input": {
+        "query": "json"
+      },
+      "expected": {
+        "meta": "2 header(s).",
+        "rows": [
+          [
+            "Header",
+            "Purpose"
+          ],
+          [
+            "Accept",
+            "Media types the client can process (e.g. application/json)."
+          ],
+          [
+            "Content-Type",
+            "Media type of the body, e.g. application/json; charset=utf-8."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "request widens to body size, origin, referer and tracing rows",
+      "input": {
+        "query": "request"
+      },
+      "expected": {
+        "meta": "4 header(s).",
+        "rows": [
+          [
+            "Header",
+            "Purpose"
+          ],
+          [
+            "Content-Length",
+            "Size of the request/response body in bytes."
+          ],
+          [
+            "Origin",
+            "Origin of the request (CORS)."
+          ],
+          [
+            "Referer",
+            "URL of the page that triggered the request."
+          ],
+          [
+            "X-Request-Id",
+            "Correlation id for tracing a request end-to-end."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "response finds Content-Language and Content-Length descriptions",
+      "input": {
+        "query": "response"
+      },
+      "expected": {
+        "meta": "2 header(s).",
+        "rows": [
+          [
+            "Header",
+            "Purpose"
+          ],
+          [
+            "Content-Language",
+            "Language of the response body."
+          ],
+          [
+            "Content-Length",
+            "Size of the request/response body in bytes."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "date finds If-Modified-Since description only",
+      "input": {
+        "query": "date"
+      },
+      "expected": {
+        "meta": "1 header(s).",
+        "rows": [
+          [
+            "Header",
+            "Purpose"
+          ],
+          [
+            "If-Modified-Since",
+            "Send only if modified after this date."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "cross-boundary Content-Type Media matches",
+      "input": {
+        "query": "Content-Type Media"
+      },
+      "expected": {
+        "meta": "1 header(s).",
+        "rows": [
+          [
+            "Header",
+            "Purpose"
+          ],
+          [
+            "Content-Type",
+            "Media type of the body, e.g. application/json; charset=utf-8."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "cross-boundary Host Target matches",
+      "input": {
+        "query": "Host Target"
+      },
+      "expected": {
+        "meta": "1 header(s).",
+        "rows": [
+          [
+            "Header",
+            "Purpose"
+          ],
+          [
+            "Host",
+            "Target host (required in HTTP/1.1)."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "common but uncoded Location finds nothing",
+      "input": {
+        "query": "location"
+      },
+      "expected": {
+        "meta": "0 header(s).",
+        "rows": [
+          [
+            "Header",
+            "Purpose"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "common but uncoded Set-Cookie finds nothing",
+      "input": {
+        "query": "Set-Cookie"
+      },
+      "expected": {
+        "meta": "0 header(s).",
+        "rows": [
+          [
+            "Header",
+            "Purpose"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "common but uncoded WWW-Authenticate finds nothing",
+      "input": {
+        "query": "WWW-Authenticate"
+      },
+      "expected": {
+        "meta": "0 header(s).",
+        "rows": [
+          [
+            "Header",
+            "Purpose"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "common but uncoded Access-Control-Allow-Origin finds nothing",
+      "input": {
+        "query": "Access-Control-Allow-Origin"
+      },
+      "expected": {
+        "meta": "0 header(s).",
+        "rows": [
+          [
+            "Header",
+            "Purpose"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "common but uncoded Accept-Encoding finds nothing",
+      "input": {
+        "query": "Accept-Encoding"
+      },
+      "expected": {
+        "meta": "0 header(s).",
+        "rows": [
+          [
+            "Header",
+            "Purpose"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "common but uncoded Date header finds If-Modified-Since fragment only",
+      "input": {
+        "query": "Date"
+      },
+      "expected": {
+        "meta": "1 header(s).",
+        "rows": [
+          [
+            "Header",
+            "Purpose"
+          ],
+          [
+            "If-Modified-Since",
+            "Send only if modified after this date."
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "unknown query returns header only",
+      "input": {
+        "query": "zzzz-not-real-header"
+      },
+      "expected": {
+        "meta": "0 header(s).",
+        "rows": [
+          [
+            "Header",
+            "Purpose"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    }
+  ]
+}

@@ -1,0 +1,238 @@
+{
+  "cases": [
+    {
+      "name": "formatted snippet with comment",
+      "input": "<!-- Header -->\n<div class=\"hero\">\n  <h1>Scribbleminds</h1>\n</div>",
+      "expected": "<div class=\"hero\"><h1>Scribbleminds</h1></div>",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 66 → 46 chars.",
+      "live": true
+    },
+    {
+      "name": "formatted document with list",
+      "input": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <title>Example</title>\n</head>\n<body>\n  <ul>\n    <li>One</li>\n    <li>Two</li>\n  </ul>\n</body>\n</html>",
+      "expected": "<!DOCTYPE html><html lang=\"en\"><head><title>Example</title></head><body><ul><li>One</li><li>Two</li></ul></body></html>",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 144 → 119 chars.",
+      "live": true
+    },
+    {
+      "name": "attributes and text space runs",
+      "input": "<div  class=\"card\"   id=\"main\">\n  <p>Read  the   docs today.</p>\n</div>",
+      "expected": "<div class=\"card\" id=\"main\"><p>Read the docs today.</p></div>",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 71 → 61 chars.",
+      "live": true
+    },
+    {
+      "name": "already minified input",
+      "input": "<div class=\"card\"><p>Hi</p></div>",
+      "expected": "<div class=\"card\"><p>Hi</p></div>",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 33 → 33 chars.",
+      "live": true
+    },
+    {
+      "name": "single newline and tab in text kept",
+      "input": "<p>line one\nline two\tcol  spaced</p>",
+      "expected": "<p>line one\nline two\tcol spaced</p>",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 36 → 35 chars.",
+      "live": true
+    },
+    {
+      "name": "space between text and inline tags kept",
+      "input": "<p>Hello <b>world</b> again</p>",
+      "expected": "<p>Hello <b>world</b> again</p>",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 31 → 31 chars.",
+      "live": true
+    },
+    {
+      "name": "conditional comment removed",
+      "input": "<!--[if IE]><link rel=\"stylesheet\" href=\"ie.css\"><![endif]-->\n<p>Hi</p>",
+      "expected": "<p>Hi</p>",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 71 → 9 chars.",
+      "live": true
+    },
+    {
+      "name": "comment containing tags removed whole",
+      "input": "<!-- <div>old</div> -->\n<p>New</p>",
+      "expected": "<p>New</p>",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 34 → 10 chars.",
+      "live": true
+    },
+    {
+      "name": "attribute quotes kept and optional tags kept",
+      "input": "<p class=\"note\" id=\"lead\">One</p><p>Two</p>",
+      "expected": "<p class=\"note\" id=\"lead\">One</p><p>Two</p>",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 43 → 43 chars.",
+      "live": true
+    },
+    {
+      "name": "unquoted attribute kept",
+      "input": "<p class=note>Hi</p>",
+      "expected": "<p class=note>Hi</p>",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 20 → 20 chars.",
+      "live": true
+    },
+    {
+      "name": "comment between words merges them",
+      "input": "<p>one<!-- note -->two</p>",
+      "expected": "<p>onetwo</p>",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 26 → 13 chars.",
+      "live": true
+    },
+    {
+      "name": "comment markers inside attribute value removed",
+      "input": "<p title=\"a <!-- hidden --> b\">x</p>",
+      "expected": "<p title=\"a b\">x</p>",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 36 → 20 chars.",
+      "live": true
+    },
+    {
+      "name": "angle brackets inside attribute value joined",
+      "input": "<p data-note=\"a >  < b\">x</p>",
+      "expected": "<p data-note=\"a >< b\">x</p>",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 29 → 27 chars.",
+      "live": true
+    },
+    {
+      "name": "attribute value space runs collapsed",
+      "input": "<input value=\"a  b\" title=\"x   y\">",
+      "expected": "<input value=\"a b\" title=\"x y\">",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 34 → 31 chars.",
+      "live": true
+    },
+    {
+      "name": "pre content flattened",
+      "input": "<pre>\n  keep   this\n    spacing\n</pre>",
+      "expected": "<pre> keep this spacing\n</pre>",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 38 → 30 chars.",
+      "live": true
+    },
+    {
+      "name": "textarea content flattened",
+      "input": "<textarea>\n  hello   world\n</textarea>",
+      "expected": "<textarea> hello world\n</textarea>",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 38 → 34 chars.",
+      "live": true
+    },
+    {
+      "name": "script line comment swallows next line",
+      "input": "<script>\n  // say hi\n  go();\n</script>",
+      "expected": "<script> // say hi go();\n</script>",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 38 → 34 chars.",
+      "live": true
+    },
+    {
+      "name": "script string space run collapsed",
+      "input": "<script>const msg = \"hi  there\";</script>",
+      "expected": "<script>const msg = \"hi there\";</script>",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 41 → 40 chars.",
+      "live": true
+    },
+    {
+      "name": "style content runs collapsed but css kept",
+      "input": "<style>\n  .card  {  color: red;  }\n</style>",
+      "expected": "<style> .card { color: red; }\n</style>",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 43 → 38 chars.",
+      "live": true
+    },
+    {
+      "name": "space between inline elements removed",
+      "input": "<p><strong>Price:</strong> <span>$10</span></p>",
+      "expected": "<p><strong>Price:</strong><span>$10</span></p>",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 47 → 46 chars.",
+      "live": true
+    },
+    {
+      "name": "newline between inline tags removed",
+      "input": "<b>bold</b>\n<i>italic</i>",
+      "expected": "<b>bold</b><i>italic</i>",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 25 → 24 chars.",
+      "live": true
+    },
+    {
+      "name": "invalid missing closing tags",
+      "input": "<div class=\"card\">\n  <p>Missing close",
+      "expected": "<div class=\"card\"><p>Missing close",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 37 → 34 chars.",
+      "live": true
+    },
+    {
+      "name": "invalid plain text",
+      "input": "just   some    text",
+      "expected": "just some text",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 19 → 14 chars.",
+      "live": true
+    },
+    {
+      "name": "unterminated comment passes through",
+      "input": "<p>Hi</p>\n<!-- never ends",
+      "expected": "<p>Hi</p><!-- never ends",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 25 → 24 chars.",
+      "live": true
+    },
+    {
+      "name": "whitespace-only input",
+      "input": "  \n \n ",
+      "expected": "",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 6 → 0 chars.",
+      "live": true
+    },
+    {
+      "name": "empty input",
+      "input": "",
+      "expected": "",
+      "error": null,
+      "format": "code",
+      "meta": "Minified 0 → 0 chars.",
+      "live": true
+    }
+  ]
+}

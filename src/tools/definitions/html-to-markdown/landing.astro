@@ -1,0 +1,424 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'convert-html', label: 'Convert HTML' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'element-rules', label: 'Element rules' },
+  { id: 'limits-and-edge-cases', label: 'Limits and edge cases' },
+] as const;
+
+// Exact before/after pairs, replicated from the processor in
+// src/tools/suite/text-suite.ts (the hand-rolled htmlToMarkdown regex chain)
+// and verified with .scratch/html-to-markdown-probe/probe.mjs.
+const quarterlyInput = [
+  '<h2>Quarterly Update for Acme</h2>',
+  '<p>Sales grew <strong>18 percent</strong> this quarter and the <em>new onboarding flow</em> shipped.</p>',
+  '<p>Read the <a href="https://example.org/reports/q3">full Q3 report</a> or run <code>npm run build</code> locally.</p>',
+  '<ul><li>Launch in Berlin</li><li>Hire two engineers</li></ul>',
+] as const;
+
+const quarterlyOutput = [
+  '## Quarterly Update for Acme',
+  '',
+  'Sales grew **18 percent** this quarter and the *new onboarding flow* shipped.',
+  '',
+  'Read the [full Q3 report](https://example.org/reports/q3) or run `npm run build` locally.',
+  '',
+  '- Launch in Berlin',
+  '- Hire two engineers',
+] as const;
+
+const codeInput = [
+  '<pre><code>const x = 1;',
+  'console.log(x);</code></pre>',
+] as const;
+
+const codeOutput = [
+  '`const x = 1;',
+  'console.log(x);`',
+] as const;
+
+// Element rules probed node by node (see the probe results). Anything not
+// listed here loses its tag in the generic tag-strip step and keeps only its
+// text.
+const rules = [
+  { html: '<h1> to <h6>', md: '# to ######', note: 'One # per level, then a space. Spaces at the edges of the heading text are trimmed.' },
+  { html: '<p>', md: 'Text, then a blank line', note: 'Each paragraph ends with a paragraph break.' },
+  { html: '<br> and <br/>', md: 'Single line break', note: 'A <br> inside a paragraph splits the line but does not add a blank line.' },
+  { html: '<strong> and <b>', md: '**text**', note: 'Attributes on the tag are ignored.' },
+  { html: '<em> and <i>', md: '*text*', note: 'Nested strong-plus-emphasis becomes ***text***.' },
+  { html: '<code>', md: '`text`', note: 'Single backticks, contents unchanged.' },
+  { html: '<pre><code>', md: '`whole block`', note: 'No fence and no language: a class such as language-js is dropped, and the block keeps its line breaks inside single backticks.' },
+  { html: '<a href="...">', md: '[text](href)', note: 'Single or double quotes work. A title attribute is dropped, an anchor without href keeps only its text, and a relative address is kept as typed.' },
+  { html: '<li> in <ul> or <ol>', md: '- text', note: 'Every item gets "- ". Ordered-list numbers and any start attribute are dropped.' },
+  { html: '<img>', md: 'Nothing', note: 'The tag is removed outright: src and alt text do not appear in the output.' },
+  { html: '<table>, <tr>, <th>, <td>', md: 'Text only, tags removed', note: 'No pipe table or separator row is made. Cells are separated only by whitespace already in the source; compact markup glues them together (see Limits).' },
+  { html: '<blockquote>, <hr>, <del>, <u>, <span>, <div>', md: 'Text only, tags removed', note: 'No > quote marker, no --- rule and no strikethrough markers are added; the words inside stay.' },
+  { html: '<iframe>', md: 'Fallback text only', note: 'The tag is removed; any text between <iframe> and </iframe> stays.' },
+  { html: '<script> and <style>', md: 'Their text stays', note: 'Only the tags are removed, so script and CSS text lands in the output and can glue to neighbouring words. Remove these blocks from the source HTML first if you do not want them.' },
+  { html: '<!-- comment -->', md: 'Nothing', note: 'HTML comments are removed with the other tags.' },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="hm-section" aria-labelledby="convert-html">
+    <h2 id="convert-html" tabindex="-1">Paste the HTML, then select Convert to Markdown</h2>
+    <ol class="hm-steps">
+      <li>
+        <span>
+          <strong>Paste markup into HTML markup.</strong> That textarea is the input this tool reads.
+          An optional <strong>Import .html file</strong> field also accepts a <code>.html</code>,
+          <code>.htm</code> or <code>.txt</code> file and loads its text into the same field. There is
+          no URL or address field — the tool converts the markup text itself, it does not fetch a page.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Convert to Markdown.</strong> There are no conversion options to set first:
+          headings always use <code>#</code> marks, list items always use <code>-</code>, emphasis is
+          always <code>*text*</code> and <code>**text**</code>, and code always uses single backticks.
+          The converter is a fixed set of replacements coded in the tool, not a configurable library.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Read the Markdown, then copy or download it.</strong> Successful runs are labelled
+          “Converted HTML to clean Markdown.” Use <strong>Copy output</strong> for the text, or
+          <strong>Download converted.md</strong> for the same Markdown as a <code>.md</code> file —
+          then check tables, images and script blocks in the result, as those change the most (below).
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="hm-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>
+      A heading, two paragraphs with emphasis, a link, inline code and a two-item list convert like this.
+      The paragraph breaks in the input stay as blank lines in the output.
+    </p>
+    <div class="hm-example">
+      <figure>
+        <figcaption>Before — HTML markup</figcaption>
+        <pre>{quarterlyInput.join('\n')}</pre>
+      </figure>
+      <figure>
+        <figcaption>After — converted Markdown</figcaption>
+        <pre>{quarterlyOutput.join('\n')}</pre>
+      </figure>
+    </div>
+    <p>
+      A code block is not fenced. The whole <code>&lt;pre&gt;&lt;code&gt;</code> block is wrapped in
+      single backticks, line breaks included, so multi-line code arrives as one backtick-quoted passage
+      rather than a <code>```</code> block:
+    </p>
+    <div class="hm-example">
+      <figure>
+        <figcaption>Before — HTML markup</figcaption>
+        <pre>{codeInput.join('\n')}</pre>
+      </figure>
+      <figure>
+        <figcaption>After — converted Markdown</figcaption>
+        <pre>{codeOutput.join('\n')}</pre>
+      </figure>
+    </div>
+  </section>
+
+  <section class="hm-section" aria-labelledby="element-rules">
+    <h2 id="element-rules" tabindex="-1">Element rules, as probed</h2>
+    <p>
+      Tag names match case-insensitively, and attributes are ignored except that a link needs an
+      <code>href</code> in single or double quotes to become a Markdown link. Every other tag —
+      listed or not — is simply removed in a final strip step, keeping the text inside it.
+    </p>
+    <div class="hm-table-wrap">
+      <table class="hm-table">
+        <caption>What each element becomes</caption>
+        <thead>
+          <tr><th scope="col">HTML</th><th scope="col">Markdown</th><th scope="col">Notes</th></tr>
+        </thead>
+        <tbody>
+          {rules.map((rule) => (
+            <tr>
+              <td><code>{rule.html}</code></td>
+              <td><code>{rule.md}</code></td>
+              <td>{rule.note}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="hm-section" aria-labelledby="limits-and-edge-cases">
+    <h2 id="limits-and-edge-cases" tabindex="-1">Limits and edge cases to check</h2>
+    <dl class="hm-rows">
+      <div>
+        <dt>Tables glue together</dt>
+        <dd>
+          Table tags are removed with nothing put in their place. Compact markup such as
+          <code>&lt;td&gt;Ada&lt;/td&gt;&lt;td&gt;9&lt;/td&gt;</code> comes back as the single run
+          <code>NameScoreAda9Bo7</code> for a two-column table — there is no pipe-table conversion to
+          recover the columns from. Source formatting matters: spaces and line breaks already between
+          cells survive, so <code>&lt;td&gt;Ada&lt;/td&gt; &lt;td&gt;9&lt;/td&gt;</code> with a newline
+          after the row gives <code>Ada 9</code> on its own line. Rebuild tables by hand after converting.
+        </dd>
+      </div>
+      <div>
+        <dt>Images disappear, iframes keep their fallback text</dt>
+        <dd>
+          An <code>&lt;img&gt;</code> tag is deleted whole, so neither the address nor its alt text
+          appears. An <code>&lt;iframe&gt;</code> loses its tag but keeps the text between its opening
+          and closing tags. Paste image markup back into the Markdown yourself if the pictures matter.
+        </dd>
+      </div>
+      <div>
+        <dt>Script and style text is kept, not removed</dt>
+        <dd>
+          Only the <code>&lt;script&gt;</code> and <code>&lt;style&gt;</code> tags are stripped; the code
+          and CSS between them is treated as ordinary text and can run straight into the next paragraph.
+          Delete those blocks from the source HTML before converting when you only want the readable text.
+        </dd>
+      </div>
+      <div>
+        <dt>Nested lists flatten incorrectly</dt>
+        <dd>
+          Each list item ends at the first closing item tag the converter meets, so a nested list is
+          flattened and its first item glues onto the outer item’s text. Flatten nested lists in the
+          source first, or re-indent them after converting (exact probed result in the technical details).
+        </dd>
+      </div>
+      <div>
+        <dt>Only four entities are decoded</dt>
+        <dd>
+          <code>&amp;amp;</code>, <code>&amp;lt;</code>, <code>&amp;gt;</code> and
+          <code>&amp;quot;</code> become <code>&amp;</code>, <code>&lt;</code>, <code>&gt;</code> and
+          <code>"</code>. Everything else — <code>&amp;#39;</code>, <code>&amp;apos;</code>,
+          <code>&amp;nbsp;</code>, <code>&amp;copy;</code> and the rest — is left exactly as typed, and
+          decoding runs in that order, so <code>&amp;amp;lt;</code> ends up as <code>&lt;</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>Empty input produces empty output, with no error</dt>
+        <dd>
+          Converting an empty or whitespace-only field returns an empty result labelled
+          “Converted HTML to clean Markdown.” The processor defines no error message for this tool, and
+          plain text without tags passes through unchanged (trimmed at both ends).
+        </dd>
+      </div>
+    </dl>
+    <details class="hm-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="hm-rows">
+          <div>
+            <dt>How the conversion runs, in order</dt>
+            <dd>
+              The HTML string is rewritten by a fixed chain of replacements, with no document parsing:
+              headings <code>&lt;h1&gt;</code>–<code>&lt;h6&gt;</code> first, then
+              <code>&lt;strong&gt;</code>/<code>&lt;b&gt;</code>, <code>&lt;em&gt;</code>/<code>&lt;i&gt;</code>,
+              <code>&lt;code&gt;</code>, links, list items, paragraphs and <code>&lt;br&gt;</code>; then every
+              remaining tag is stripped; then the four entities above are decoded; then any run of three or
+              more line breaks collapses to two; finally the result is trimmed. Because headings are handled
+              first and the inline rules run afterwards, emphasis and links inside a heading still convert.
+            </dd>
+          </div>
+          <div>
+            <dt>Nested list, exact result</dt>
+            <dd>
+              <code>&lt;ul&gt;&lt;li&gt;Outer one&lt;ul&gt;&lt;li&gt;Inner one&lt;/li&gt;&lt;li&gt;Inner two&lt;/li&gt;&lt;/ul&gt;&lt;/li&gt;&lt;li&gt;Outer two&lt;/li&gt;&lt;/ul&gt;</code>
+              converts to <code>- Outer oneInner one</code> on the first line, then
+              <code>- Inner two</code> and <code>- Outer two</code>: the outer item ends at the first
+              inner closing tag, which is also why a paragraph inside a list item leaves a blank line after
+              that item.
+            </dd>
+          </div>
+          <div>
+            <dt>Unclosed and mismatched tags are not repaired</dt>
+            <dd>
+              Each rule needs its closing tag, so <code>&lt;h2&gt;Open heading&lt;p&gt;Open para
+              &lt;strong&gt;bold</code> comes back as the glued text
+              <code>Open headingOpen para bold</code> — the leftover tags are stripped and no heading,
+              paragraph or bold markers are added. A backtick typed inside
+              <code>&lt;code&gt;</code> is likewise not escaped.
+            </dd>
+          </div>
+          <div>
+            <dt>Whitespace already in the source survives</dt>
+            <dd>
+              Newlines between tags are ordinary characters to the converter: a list written one item per
+              line gains a blank line between items, because the item’s own line break and the source line
+              break stack up before the three-or-more collapse. Compact source HTML avoids that spacing.
+            </dd>
+          </div>
+          <div>
+            <dt>Long output preview</dt>
+            <dd>
+              The on-screen output preview is truncated after 600 lines or 120,000 characters, with a note
+              naming the total line count. Copy output and the <code>converted.md</code> download still
+              carry the full converted text, so use those for long pages.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .hm-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .hm-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .hm-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .hm-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .hm-section p { margin: 0; max-inline-size: 74ch; }
+  .hm-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .hm-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: hm-step;
+  }
+  .hm-steps li {
+    counter-increment: hm-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .hm-steps li::before {
+    content: counter(hm-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .hm-steps span { min-inline-size: 0; }
+
+  .hm-example { display: grid; gap: 16px; min-inline-size: 0; }
+  .hm-example figure { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
+  .hm-example figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .hm-example pre {
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-x: auto;
+    min-inline-size: 0;
+  }
+
+  .hm-table-wrap {
+    min-inline-size: 0;
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .hm-table { border-collapse: collapse; min-inline-size: 36rem; inline-size: 100%; font-size: 0.9375rem; line-height: 1.5; }
+  .hm-table caption {
+    padding: 12px 16px;
+    text-align: start;
+    font-weight: 700;
+    color: var(--deep-blue, #051c2c);
+  }
+  .hm-table th, .hm-table td {
+    padding: 10px 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: start;
+    overflow-wrap: anywhere;
+  }
+  .hm-table thead th { background: var(--canvas-soft, #f7f7f7); color: var(--deep-blue, #051c2c); }
+
+  .hm-rows { display: grid; margin: 0; }
+  .hm-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .hm-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .hm-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .hm-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .hm-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .hm-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .hm-technical summary::-webkit-details-marker { display: none; }
+  .hm-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .hm-technical[open] :global(svg) { transform: rotate(90deg); }
+  .hm-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .hm-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .hm-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .hm-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hm-section * { transition: none; }
+  }
+</style>
