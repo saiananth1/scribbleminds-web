@@ -1,0 +1,417 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const sections = [
+  { id: 'crop-steps', label: 'Crop a batch' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'ratio-choice', label: 'How the ratio applies' },
+  { id: 'limits-downloads', label: 'Limits and downloads' },
+  { id: 'if-it-fails', label: 'If a run stops' },
+] as const;
+const cropHref = localizedPath('/image-tools/crop-image/', locale);
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="bcrop-section" aria-labelledby="crop-steps">
+    <h2 id="crop-steps" tabindex="-1">Centre-crop a batch to one ratio</h2>
+    <ol class="bcrop-steps">
+      <li>
+        <h3>Choose images</h3>
+        <p>
+          Select <strong>Choose files</strong> or drop files into the area above. Several files can be chosen
+          at once and mixed as portraits, landscapes and squares in one run. Keep the set to 20 files or
+          fewer — see Limits and downloads for why that number matters.
+        </p>
+      </li>
+      <li>
+        <h3>Set the Ratio once</h3>
+        <p>
+          <strong>Ratio</strong> offers <code>1:1</code> (the starting choice), <code>4:5</code>,
+          <code>16:9</code>, <code>4:3</code>, <code>3:2</code> and <code>9:16</code> for the whole batch.
+          There is no custom ratio, no width and height in pixels, and no position control: the crop
+          rectangle is always centred on each image, trimming equally from opposite sides.
+        </p>
+      </li>
+      <li>
+        <h3>Select Batch Crop</h3>
+        <p>
+          Select <strong>Batch Crop</strong>. Every chosen file is decoded first, then cropped one after
+          another to the chosen ratio. The result line reads “Center-cropped to 1:1.” for one file, or
+          “Center-cropped 3 image(s) to 1:1. Delivered as ZIP.” for a batch like the example below.
+        </p>
+      </li>
+      <li>
+        <h3>Download the PNG, or the ZIP</h3>
+        <p>
+          One file downloads on its own as a PNG named from its source stem, the ratio, and a
+          <code>-crop-</code> tag — for example <code>wide-stripes-crop-1x1.png</code>. Two or more files
+          come back only as <code>cropped-images.zip</code>, with one such PNG per input inside it.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="bcrop-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: a landscape, a portrait and a square at 1:1</h2>
+    <p class="bcrop-lede">
+      Three PNGs go in together at the starting ratio, <code>1:1</code>. The wide and tall files lose
+      opposite sides or opposite ends and become squares; the already-square file keeps its size. The
+      outputs share a ratio, not a pixel size.
+    </p>
+    <div class="bcrop-table-wrap" role="region" aria-label="Worked example centre crops" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">Input</th><th scope="col">Output at 1:1 in the probe</th><th scope="col">Region kept</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row"><code>wide-stripes.png</code> — PNG, 240 × 120 px, 1,151 B. Red, green and blue bands run left to right.</th>
+            <td><code>wide-stripes-crop-1x1.png</code> — PNG, 120 × 120 px, 655 B</td>
+            <td>The centre 120 px across, starting 60 px in from the left: a red strip at the left edge, green in the middle, blue at the right edge.</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>tall-stripes.png</code> — PNG, 120 × 240 px, 1,253 B. Red, green and blue bands run top to bottom.</th>
+            <td><code>tall-stripes-crop-1x1.png</code> — PNG, 120 × 120 px, 683 B</td>
+            <td>The centre 120 px down, starting 60 px in from the top: red at the top edge, green in the middle, blue at the bottom edge.</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>square-alpha.png</code> — PNG with transparency, 160 × 160 px, 609 B. A green square sits in the middle of a clear field.</th>
+            <td><code>square-alpha-crop-1x1.png</code> — PNG, 160 × 160 px, 609 B</td>
+            <td>Everything: the file is already 1:1, so nothing is trimmed and the transparent corners stay transparent.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="bcrop-note">
+      Probe byte counts come from a Node run (sharp) extracting the same centre rectangles and encoding
+      PNG. The encoder here is the canvas encoder, so exact byte counts differ — dimensions and pixels
+      are the invariants to check in the downloaded files.
+    </p>
+  </section>
+
+  <section class="bcrop-section" aria-labelledby="ratio-choice">
+    <h2 id="ratio-choice" tabindex="-1">One ratio, applied from the centre of each image</h2>
+    <dl class="bcrop-rows">
+      <div>
+        <dt>Same ratio, different pixel sizes</dt>
+        <dd>
+          An image wider than the chosen ratio keeps its full height and a width of
+          <code>round(height × ratio)</code>; an image taller than the ratio (or exactly on it) keeps its
+          full width and a height of <code>round(width ÷ ratio)</code>. The 240 × 120 px example above
+          at <code>16:9</code> would become 213 × 120 px; the 120 × 240 px example at
+          <code>9:16</code> would become 120 × 213 px. Mixed sizes in one batch stay mixed — nothing is resized to a common width or
+          height, and if exact pixel dimensions are required, resize the cropped files afterwards.
+        </dd>
+      </div>
+      <div>
+        <dt>Trimmed, never stretched</dt>
+        <dd>
+          Only the unwanted sides or ends are removed. Kept pixels are drawn at their original size, so
+          a portrait and a landscape cropped to <code>1:1</code> in the same run both stay undistorted;
+          they simply end up as different squares if their shorter sides differed.
+        </dd>
+      </div>
+      <div>
+        <dt>No anchor to move</dt>
+        <dd>
+          There is no top, left or subject-position control. If the subject sits near one edge, the
+          centre crop can cut into it — in the wide example above, 60 px of red and 60 px of blue are
+          discarded even though they were part of the picture. Sort off-centre shots out first, or crop
+          those one at a time with <a href={cropHref}>Crop Image</a>, which positions the rectangle by
+          percentages.
+        </dd>
+      </div>
+      <div>
+        <dt>Rounding on the trimmed side</dt>
+        <dd>
+          The reduced side is rounded to the nearest pixel (<code>round(height × ratio)</code> or
+          <code>round(width ÷ ratio)</code>). The rectangle is centred by half the difference between
+          source and cropped size, so when that difference is odd the rectangle starts half a pixel in
+          from the edge rather than on a pixel boundary.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="bcrop-section" aria-labelledby="limits-downloads">
+    <h2 id="limits-downloads" tabindex="-1">Limits, naming and the ZIP</h2>
+    <details class="bcrop-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="bcrop-rows">
+          <div>
+            <dt>Files per run</dt>
+            <dd>
+              Decoding loads at most 20 files, and the cropping loop expects a decoded image for every
+              chosen file — a run of 21 or more files stops with an error and no download instead of
+              trimming the list. Split larger sets into runs of 20 or fewer.
+            </dd>
+          </div>
+          <div>
+            <dt>Per-image cap</dt>
+            <dd>
+              Each cropped result is drawn onto a canvas of at most 40,000,000 pixels (width × height).
+              There is no separate pixels-per-side cap and no per-file byte cap in this processor; the
+              decoder and the 40-megapixel canvas cap are the binding limits.
+            </dd>
+          </div>
+          <div>
+            <dt>Accepted files</dt>
+            <dd>
+              The picker lists <code>.png</code>, <code>.jpg</code>, <code>.jpeg</code>, <code>.webp</code>,
+              <code>.gif</code>, <code>.avif</code>, <code>.bmp</code>, <code>.svg</code>,
+              <code>.tiff</code>, <code>.heic</code>, <code>.ico</code> and <code>.tga</code>, and allows
+              several files at once. Whether a chosen file can be used is decided when it is decoded as
+              an image, not by its name — a listed format the current browser cannot decode (HEIC in
+              Chrome, Edge and Firefox is the common case) fails the run.
+            </dd>
+          </div>
+          <div>
+            <dt>One still per file</dt>
+            <dd>
+              Each input contributes one still image. An animated GIF, WebP or AVIF contributes its first
+              displayed frame; animation timing is not written into the PNG output.
+            </dd>
+          </div>
+          <div>
+            <dt>Output names</dt>
+            <dd>
+              Each output is the source filename minus its final extension, plus <code>-crop-</code>, the
+              ratio with its colon replaced by <code>x</code>: <code>photo.jpg</code> at <code>16:9</code>
+              becomes <code>photo-crop-16x9.png</code>. A filename left empty by that step falls back to
+              the stem <code>image</code>. Output names are not renumbered: <code>photo.png</code> and
+              <code>photo.jpg</code> in one batch both become <code>photo-crop-1x1.png</code>, putting
+              two entries with the same name into the ZIP — rename one source file first when distinct
+              entry names matter.
+            </dd>
+          </div>
+          <div>
+            <dt>The ZIP itself</dt>
+            <dd>
+              With two or more files the only download is <code>cropped-images.zip</code>; there are no
+              per-file download links. Entries are stored uncompressed, so the ZIP is roughly the sum of
+              the cropped PNGs plus small per-entry headers — it bundles the batch, it does not shrink
+              the PNGs further.
+            </dd>
+          </div>
+          <div>
+            <dt>Transparency and metadata</dt>
+            <dd>
+              PNG output keeps an alpha channel where the decoded image has one — see the transparent
+              corners in the worked example. Canvas encoding writes pixels, so camera and location
+              metadata from a source file is not copied into the PNG outputs.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+
+  <section class="bcrop-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If a run stops, it stops for the whole batch</h2>
+    <p class="bcrop-lede">
+      There is no skip-and-continue and no partial ZIP: every file is decoded before cropping starts,
+      and the ZIP is only handed back once the last file is cropped. Remove or replace the offending
+      file, then run the rest again.
+    </p>
+    <details class="bcrop-technical">
+      <summary>Failure messages <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="bcrop-rows bcrop-rows-failures">
+          <div>
+            <dt>A file that cannot be decoded as an image</dt>
+            <dd>
+              The decode error is shown (wording varies by browser) and nothing is downloaded. Usual
+              causes: a damaged file, a file renamed to an image extension whose contents are something
+              else, or a listed format the current browser cannot decode. Re-export the file, check its
+              contents rather than its name, then rerun the batch without it — or with a converted copy
+              in its place.
+            </dd>
+          </div>
+          <div>
+            <dt>“Image exceeds the 40-megapixel browser canvas limit.”</dt>
+            <dd>
+              One cropped result is over 40,000,000 pixels. Shrink that file first — resize a copy, then
+              crop it with the batch. Files finished before it in the run are not returned either.
+            </dd>
+          </div>
+          <div>
+            <dt>21 or more files in one run</dt>
+            <dd>
+              The run stops with an error and no download. Split the set into runs of 20 or fewer files.
+            </dd>
+          </div>
+          <div>
+            <dt>“Choose at least one image first.”</dt>
+            <dd>No files are selected. Choose files, set the Ratio, then select Batch Crop again.</dd>
+          </div>
+          <div>
+            <dt>“Could not encode image.”</dt>
+            <dd>
+              The canvas encoder returned nothing for one file. Retry after checking the file decodes
+              elsewhere, or crop that file on its own to isolate the problem.
+            </dd>
+          </div>
+          <div>
+            <dt>“Canvas 2D context is unavailable.”</dt>
+            <dd>The current tab cannot create a drawing canvas. Reload the page and run the batch again.</dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .bcrop-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .bcrop-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .bcrop-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .bcrop-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .bcrop-section p { margin: 0; max-inline-size: 76ch; }
+  .bcrop-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .bcrop-section a:hover, .bcrop-section a:focus-visible { text-decoration-thickness: 2px; }
+  .bcrop-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .bcrop-lede { max-inline-size: 72ch; }
+  .bcrop-note { max-inline-size: 72ch; font-size: 0.9375rem; color: var(--muted, #555); }
+
+  /* --- steps --- */
+  .bcrop-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: bcrop-step;
+  }
+  .bcrop-steps li {
+    counter-increment: bcrop-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .bcrop-steps li::before {
+    content: counter(bcrop-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .bcrop-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .bcrop-rows { display: grid; margin: 0; }
+  .bcrop-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .bcrop-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .bcrop-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .bcrop-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .bcrop-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  /* --- technical details --- */
+  .bcrop-technical {
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+  }
+  .bcrop-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    list-style: none;
+    cursor: pointer;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .bcrop-technical summary::-webkit-details-marker { display: none; }
+  .bcrop-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .bcrop-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .bcrop-technical[open] :global(svg) { transform: rotate(90deg); }
+  .bcrop-technical > div { padding-block-end: 8px; }
+  .bcrop-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+
+  /* --- worked example table --- */
+  .bcrop-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    max-inline-size: 100%;
+  }
+  .bcrop-section table {
+    inline-size: 100%;
+    min-inline-size: 34rem;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .bcrop-section th, .bcrop-section td {
+    padding: 10px 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+  }
+  .bcrop-section thead th {
+    background: var(--canvas-soft, #f7f7f7);
+    font-weight: 700;
+    color: var(--ink, #333);
+  }
+  .bcrop-section tbody th { inline-size: 34%; font-weight: 550; color: var(--deep-blue, #051c2c); }
+  .bcrop-section td { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .bcrop-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .bcrop-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bcrop-section * { transition: none; }
+  }
+</style>
