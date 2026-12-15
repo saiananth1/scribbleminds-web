@@ -1,0 +1,309 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const svgPngHref = localizedPath('/image-tools/svg-to-png/', locale);
+const sections = [
+  { id: 'convert-steps', label: 'Convert an SVG' },
+  { id: 'raster-size', label: 'Which size wins' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'palette-transparency', label: 'Palette and transparency' },
+  { id: 'limits-and-failures', label: 'Limits and failures' },
+];
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="sg-section" aria-labelledby="convert-steps">
+    <h2 id="convert-steps" tabindex="-1">Convert an SVG to GIF</h2>
+    <ol class="sg-steps">
+      <li>
+        <h3>Choose SVG</h3>
+        <p>Under <strong>Source image</strong>, select <strong>Choose SVG</strong> or drag one <code>.svg</code> file into the area above. The artwork is rasterized first, at the size the file declares — the next section shows exactly how that size is picked.</p>
+      </li>
+      <li>
+        <h3>Leave the size blank, or set one side</h3>
+        <p><strong>Width (px)</strong> and <strong>Height (px)</strong> blank keep the rasterized size. One side set scales the other proportionally; both set fit the picture inside them without changing its shape. There is no quality field for a GIF download — and no density or scale field either, so the declared size is the starting point.</p>
+      </li>
+      <li>
+        <h3>Convert SVG to GIF, then download</h3>
+        <p>Select <strong>Convert SVG to GIF</strong>, then use <strong>Download image</strong> for the <code>.gif</code> file. The name keeps the source base name — <code>logo.svg</code> downloads as <code>logo.gif</code>.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="sg-section" aria-labelledby="raster-size">
+    <h2 id="raster-size" tabindex="-1">Which size wins: width and height, or the viewBox?</h2>
+    <p>
+      Each side is decided separately. A <code>width</code> or <code>height</code> attribute that is a plain number
+      (optionally suffixed with <code>px</code>) wins for that side. A missing side, or a percentage such as
+      <code>100%</code>, falls back to the matching <code>viewBox</code> number. Fractional values are rounded to
+      the nearest pixel. With both size fields in the tool left blank, the GIF downloads at exactly that
+      rasterized size.
+    </p>
+    <dl class="sg-rows">
+      <div>
+        <dt>viewBox only — <code>viewBox="0 0 64 32"</code>, no width or height</dt>
+        <dd>Rasterizes to 64 × 32 px. The viewBox is the only size the file declares, so it becomes the pixel size.</dd>
+      </div>
+      <div>
+        <dt>Declared size wins — <code>width="48" height="24"</code> with <code>viewBox="0 0 96 48"</code></dt>
+        <dd>Rasterizes to 48 × 24 px, not 96 × 48. The attributes set the viewport, and the viewBox artwork is scaled into it.</dd>
+      </div>
+      <div>
+        <dt>Percentage falls back — <code>width="100%" height="100%"</code> with <code>viewBox="0 0 40 20"</code></dt>
+        <dd>Rasterizes to 40 × 20 px. A percentage size is treated as no size, so the viewBox numbers are used.</dd>
+      </div>
+      <div>
+        <dt>One side only — <code>width="32"</code> with <code>viewBox="0 0 64 32"</code></dt>
+        <dd>Rasterizes to a 32 × 32 px canvas: width 32 from the attribute, height 32 from the viewBox. The 2:1 artwork keeps its shape inside that square canvas and leaves transparent bands above and below.</dd>
+      </div>
+    </dl>
+    <p>
+      To change the rasterized size before the tool's own Width and Height fields even apply, edit the
+      <code>width</code> and <code>height</code> attributes (or remove them so the viewBox decides). Units other than
+      <code>px</code> on those attributes — <code>em</code>, <code>mm</code> and the like — make the size unreadable
+      and the file is refused; see the refusal list below.
+    </p>
+  </section>
+
+  <section class="sg-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: a 64 × 32 viewBox-only file</h2>
+    <p>
+      The measured test file is a 202-byte SVG with <code>viewBox="0 0 64 32"</code> and no width or height: the left
+      half is opaque <code>#dc2422</code>, the top-right quarter is empty (nothing drawn there), and the bottom-right
+      quarter is <code>#2078d0</code> at <code>fill-opacity="0.5"</code> — half transparent. It rasterizes to
+      64 × 32 px and downloads as a GIF89a at 64 × 32 px with one frame and a 4-entry global colour table,
+      whose transparent entry is palette index 0.
+    </p>
+    <dl class="sg-rows">
+      <div>
+        <dt>Opaque left half</dt>
+        <dd>Reads back as <code>220, 36, 34, 255</code> — the same colour at the rasterized size.</dd>
+      </div>
+      <div>
+        <dt>Empty top-right quarter</dt>
+        <dd>Stays transparent: <code>0, 0, 0, 0</code>. Nothing is filled in behind the artwork.</dd>
+      </div>
+      <div>
+        <dt>Half-transparent quarter</dt>
+        <dd>Comes out opaque at <code>31, 119, 207, 255</code> in the measured probe. The colour survives (within a unit of the authored <code>#2078d0</code>) and the half alpha does not: a GIF pixel here is either transparent or opaque.</dd>
+      </div>
+      <div>
+        <dt>Width set to 32</dt>
+        <dd>With Height left blank, the same file downloads at 32 × 16 px, the raster scaled proportionally before the palette encode.</dd>
+      </div>
+      <div>
+        <dt>Text in the SVG</dt>
+        <dd>A <code>&lt;text&gt;</code> element is drawn into pixels at the rasterized size — glyphs were present in the probe raster — but it is not kept as editable text in the GIF, which contains only palette indices.</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="sg-section" aria-labelledby="palette-transparency">
+    <h2 id="palette-transparency" tabindex="-1">At most 256 palette colours, and transparency that is on or off</h2>
+    <p>
+      A GIF stores pixels as indices into a palette of up to 256 entries. Smooth gradients, soft shadows and
+      anti-aliased edges in the SVG are reduced to those entries and can band or harden. This tool gives you no
+      palette-size, dither or quality control to trade against it — Width and Height are the only settings — so
+      for gradients, feathered edges or exact half-transparent fills, <a href={svgPngHref}>SVG to PNG</a> keeps the
+      fuller colour and alpha.
+    </p>
+    <p>
+      Transparency is binary. Regions where nothing is drawn stay transparent, and a partly transparent fill is
+      treated as opaque or transparent by the encoder, as the half-transparent quarter above shows. The raster
+      pass before encoding normalizes colour to 8-bit sRGB and strips metadata; the GIF itself carries no
+      profile.
+    </p>
+    <p>
+      Only artwork stored inside the file is converted. Linked images, external fonts and styles, scripts and
+      SMIL animation elements (&lt;animate&gt; and kin) are omitted, and the result is a single still frame — an
+      animated SVG is not turned into an animated GIF here. When the file references such external material
+      you are told that &ldquo;Some linked images, fonts, or styles were omitted. Only artwork stored inside this
+      file was converted.&rdquo;, and text set in a missing font falls back to whatever font the rendering
+      engine substitutes.
+    </p>
+  </section>
+
+  <section class="sg-section" aria-labelledby="limits-and-failures">
+    <h2 id="limits-and-failures" tabindex="-1">Limits and refusal messages</h2>
+    <p>
+      One SVG up to 16 MB whose rasterized size is at most 4,096 px on either side and 12.5 megapixels. Those
+      caps apply to the declared or viewBox size before the tool's size fields, so setting a smaller Width here
+      cannot rescue a file that declares an oversize canvas.
+    </p>
+    <details class="sg-technical">
+      <summary>Limits, output name and every refusal message <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="sg-rows sg-rows-failures">
+          <div>
+            <dt>Input file and caps</dt>
+            <dd>
+              One <code>.svg</code> up to 16 MB. The rasterized size — per side from the <code>width</code>/<code>height</code>
+              attributes when they are plain numbers or <code>px</code> values, otherwise from the
+              <code>viewBox</code> — can be up to 4,096 px per side and 12.5 megapixels. A size given in other
+              units (for example <code>width="3em"</code>) counts as unreadable, not as a fallback to the viewBox.
+              Width and Height in the tool accept whole numbers from 1 to 4,096 px and fit the picture inside
+              the box without changing its shape.
+            </dd>
+          </div>
+          <div>
+            <dt>Output</dt>
+            <dd>
+              A single-frame GIF named after the source (<code>logo.svg</code> → <code>logo.gif</code>), verified as
+              GIF data before download. With both size fields blank it keeps the rasterized width and height;
+              metadata stripped at the raster pass does not carry into the GIF.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Some linked images, fonts, or styles were omitted. Only artwork stored inside this file was converted.&rdquo;</dt>
+            <dd>This one is a notice, not a refusal: the download is produced, using only what is stored inside the SVG. External images, fonts, styles and scripts are left out, so embed artwork and fonts in the file itself if they must appear.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
+            <dd>The bytes are not a readable SVG with a usable size: malformed XML, a non-SVG file renamed to <code>.svg</code>, a document type declaration, or a size that is missing on a side, zero, or given in units other than <code>px</code>. Give the root <code>&lt;svg&gt;</code> element plain-number or <code>px</code> width and height, or a <code>viewBox</code> to fall back on, and check the contents rather than only the extension.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
+            <dd>The rasterized size is over 4,096 px on a side or over 12.5 megapixels — including a viewBox that declares such a size. Reduce the width/height attributes or the viewBox extent in the file and retry; the size fields here are applied after this check.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
+            <dd>A Width or Height value was not a whole number between 1 and 4,096. Clear the field to keep the rasterized side, or type a valid size and convert again.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
+            <dd>The GIF encode failed on this device. Reducing Width or Height is the practical next step; <a href={svgPngHref}>SVG to PNG</a> avoids the palette encode entirely.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
+            <dd>Conversion ran out of time on this device. A smaller rasterized size is the reliable fix; retrying the same large file usually reaches the same stop.</dd>
+          </div>
+          <div>
+            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
+            <dd>The decoding worker itself failed to start on this device. Reload the page and convert again; a file that stops here never reached the file checks above.</dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .sg-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .sg-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .sg-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .sg-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .sg-section p { margin: 0; max-inline-size: 74ch; overflow-wrap: break-word; }
+  .sg-section a {
+    color: var(--primary-pressed, #1c44dc);
+    text-underline-offset: 3px;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+  }
+  .sg-section a:hover, .sg-section a:focus-visible { text-decoration-thickness: 2px; }
+  .sg-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  /* --- steps --- */
+  .sg-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: sg-step;
+  }
+  .sg-steps li {
+    counter-increment: sg-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .sg-steps li::before {
+    content: counter(sg-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-variant-numeric: tabular-nums;
+  }
+  .sg-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .sg-rows { display: grid; margin: 0; }
+  .sg-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .sg-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .sg-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .sg-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .sg-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
+
+  /* --- technical details --- */
+  .sg-technical { border-block: 1px solid var(--line, #e6e6e6); }
+  .sg-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+  .sg-technical summary::-webkit-details-marker { display: none; }
+  .sg-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .sg-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .sg-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .sg-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .sg-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .sg-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sg-section * { transition: none; }
+  }
+</style>

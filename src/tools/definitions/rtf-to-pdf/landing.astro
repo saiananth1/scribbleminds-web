@@ -1,0 +1,368 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const odtHref = localizedPath('/pdf-tools/odt-to-pdf/', locale);
+---
+
+<ToolLandingGuide
+  {marketing}
+  singleColumn
+  sections={[
+    { id: 'convert-steps', label: 'Convert' },
+    { id: 'worked-example', label: 'Worked example' },
+    { id: 'rtf-source', label: 'Inside an RTF file' },
+    { id: 'file-requirements', label: 'File requirements' },
+    { id: 'if-it-fails', label: 'If it fails' },
+  ]}
+>
+  <div class="rt-guide">
+    <section class="rt-section" aria-labelledby="convert-steps">
+      <h2 id="convert-steps" tabindex="-1">Convert an RTF file to PDF</h2>
+      <ol class="rt-steps">
+        <li>
+          <h3>Choose RTF</h3>
+          <p>
+            Under <strong>RTF file</strong>, select <strong>Choose RTF</strong> or drop one
+            <code>.rtf</code> file into the area above. The picker takes one file at a time and
+            shows its limit as &ldquo;.rtf · 1 file · 10 MB per file&rdquo; — there is no batch
+            queue and no layout field to set here.
+          </p>
+        </li>
+        <li>
+          <h3>Convert RTF to PDF — first run loads the engine</h3>
+          <p>
+            Select <strong>Convert RTF to PDF</strong>. On the first run the page first fetches the
+            conversion engine (about 243 MB) and needs about 1.3 GB of free memory; later runs
+            reuse it. The long wait on a first conversion is that engine arriving and starting,
+            before any document work happens.
+          </p>
+        </li>
+        <li>
+          <h3>Download PDF, then open it before sending it</h3>
+          <p>
+            Select <strong>Download PDF</strong> with the new <code>.pdf</code> name. Open the
+            download and check the parts that can shift — fonts, tables and page breaks —
+            before you submit or share it.
+          </p>
+        </li>
+      </ol>
+      <p>
+        Have an OpenDocument text file instead? <a href={odtHref}>ODT to PDF</a> runs the same
+        engine for <code>.odt</code> files; this page&rsquo;s picker only takes <code>.rtf</code>.
+      </p>
+    </section>
+
+    <section class="rt-section" aria-labelledby="worked-example">
+      <h2 id="worked-example" tabindex="-1">Worked example: what is inside memo.rtf</h2>
+      <p class="rt-lede">
+        The test fixture used for this page is a 797-byte <code>memo.rtf</code>. Unlike a ZIP-based
+        document format, it is plain text you can open in any text editor: it opens with
+        <code>{'{\\rtf1\\ansi\\deff0'}</code>, then a font table, a colour table and page-size words,
+        then the memo text itself.
+      </p>
+      <div class="rt-example">
+        <h3>The document content, word by word</h3>
+        <ul>
+          <li>
+            Heading paragraph: <strong>Scribbleminds RTF Memo</strong> — centred
+            (<code>\qc</code>), bold (<code>\b</code> … <code>\b0</code>) and set at
+            <code>\fs32</code>.
+          </li>
+          <li>
+            Two body paragraphs at <code>\fs24</code>: &ldquo;Meeting notes carried over from the
+            rich text original.&rdquo; and &ldquo;Second paragraph with reference numbers 40 and
+            50.&rdquo;
+          </li>
+          <li>
+            One table: three rows (<code>\trowd</code> … <code>\row</code>), three cells per row —
+            a bold header row (<code>Item</code>, <code>Owner</code>, <code>Estimate</code>) and
+            two data rows (<code>Paper</code>, <code>Reyes</code>, <code>40</code>) and
+            (<code>Pens</code>, <code>Amelia</code>, <code>50</code>).
+          </li>
+          <li>
+            A closing line: &ldquo;Final line to close the memo.&rdquo; The fixture carries no
+            pictures, embedded objects or stylesheet group.
+          </li>
+        </ul>
+        <p>
+          Converting this fixture exercises exactly those parts: the centred bold heading, the two
+          paragraphs and the 3-by-3 table are what to look for in the downloaded PDF. Corrections
+          belong in the <code>.rtf</code> source, followed by a fresh conversion — this page has no
+          editing or layout controls of its own.
+        </p>
+      </div>
+    </section>
+
+    <section class="rt-section" aria-labelledby="rtf-source">
+      <h2 id="rtf-source" tabindex="-1">How an RTF file is put together</h2>
+      <p class="rt-lede">
+        An <code>.rtf</code> file is a single stream of plain text marked up with backslash control
+        words. Braces group header tables and formatting scopes; the conversion engine reads those
+        words, lays the document out on pages, and writes the PDF. This page offers no settings to
+        override them.
+      </p>
+      <dl class="rt-rows">
+        <div>
+          <dt>Opening words</dt>
+          <dd>The file must start with <code>{'{\\rtf'}</code> followed by the specification version
+            number — <code>{'{\\rtf1'}</code> in the worked example. <code>\ansi</code> declares the
+            character set, and <code>\deff0</code> names font-table entry 0 as the default font for
+            text that names no font of its own.</dd>
+        </div>
+        <div>
+          <dt>Font table</dt>
+          <dd><code>{'{\\fonttbl…}'}</code> lists the fonts the document may use, by number:
+            <code>\f0</code> Times New Roman and <code>\f1</code> Arial in the worked example. The
+            table lists names only — it does not carry the font files themselves, so a named font
+            the engine does not have is replaced by a similar available one and spacing can shift.</dd>
+        </div>
+        <div>
+          <dt>Colour table and page setup</dt>
+          <dd><code>{'{\\colortbl…}'}</code> defines colours by number. Page words follow:
+            in the worked example <code>\paperw12240\paperh15840</code> with 1440-twip margins on
+            every side (1440 twips make one inch, so the paper is 8.5 by 11 inches with 1-inch
+            margins). Fix paper size or margins in the program that wrote the <code>.rtf</code>,
+            then convert again and judge the result from the download.</dd>
+        </div>
+        <div>
+          <dt>Paragraphs and type size</dt>
+          <dd><code>\pard</code> starts a paragraph and directs such as <code>\qc</code> centre it.
+            Type size is written in half-points: <code>\fs32</code> is 16-point heading text and
+            <code>\fs24</code> is 12-point body text. <code>\par</code> ends a paragraph; bold is
+            switched with <code>\b</code> and off again with <code>\b0</code>.</dd>
+        </div>
+        <div>
+          <dt>Tables</dt>
+          <dd>A row starts with <code>\trowd</code>, and <code>\cellx3000</code>,
+            <code>\cellx6000</code> and <code>\cellx9000</code> mark where its three cells end.
+            Each cell&rsquo;s text sits in a <code>\pard\intbl</code> paragraph closed by
+            <code>\cell</code>, and <code>\row</code> ends the row. Complex tables may render
+            differently than in Word — see the file requirements below.</dd>
+        </div>
+        <div>
+          <dt>Fonts for Chinese, Japanese and Korean text</dt>
+          <dd>Chinese, Japanese, and Korean characters may not convert correctly because the
+            built-in fonts do not cover them. If those characters matter, check the downloaded
+            PDF page by page.</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="rt-section" aria-labelledby="file-requirements">
+      <h2 id="file-requirements" tabindex="-1">RTF to PDF file requirements</h2>
+      <dl class="rt-rows">
+        <div>
+          <dt>Input file</dt>
+          <dd>One <code>.rtf</code> file up to 10 MB (10 × 1,024 × 1,024 bytes). The picker format
+            reads &ldquo;.rtf · 1 file · 10 MB per file&rdquo;. A larger file is stopped when
+            chosen, before conversion.</dd>
+        </div>
+        <div>
+          <dt>Page count</dt>
+          <dd>No separate page cap is set for this tool — the 10 MB file cap above is the stated
+            limit, so a long document is stopped by size, not by a page number.</dd>
+        </div>
+        <div>
+          <dt>Header check</dt>
+          <dd>Before the engine runs, the file must start with the five bytes <code>{'{\\rtf'}</code>
+            and carry at least one byte after them. A file renamed to <code>.rtf</code> whose
+            contents pass that check still has to parse as rich text; anything that does not start
+            with those bytes is refused with the &ldquo;could not be converted&rdquo; message
+            below, before any conversion starts.</dd>
+        </div>
+        <div>
+          <dt>Passwords</dt>
+          <dd>Password-protected documents are rejected. Remove the password in the program that
+            wrote the file first, then convert the unlocked copy.</dd>
+        </div>
+        <div>
+          <dt>Tables, objects and other formats</dt>
+          <dd>Complex tables and embedded objects may render differently than in Word. Apple Pages
+            and HWP files are not supported — this picker takes <code>.rtf</code> only, so a
+            <code>.pages</code> or <code>.hwp</code> file is not routed to conversion here.</dd>
+        </div>
+        <div>
+          <dt>Output</dt>
+          <dd>One PDF named by replacing the last extension with <code>.pdf</code> — <code>memo.rtf</code>
+            downloads as <code>memo.pdf</code> and <code>my.memo.rtf</code> as <code>my.memo.pdf</code>.</dd>
+        </div>
+        <div>
+          <dt>Engine on first run</dt>
+          <dd>About 243 MB of engine files download on the first run and about 1.3 GB of free
+            memory is needed; later runs reuse the engine. On a phone or a low-memory device, that
+            first load is the usual reason a conversion stalls — see the engine message below.</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="rt-section" aria-labelledby="if-it-fails">
+      <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
+      <p class="rt-lede">
+        Each stop below names its own cause. Open the matching entry before changing anything —
+        the fix for one message does not fix another.
+      </p>
+      <details class="rt-technical">
+        <summary>&ldquo;This file could not be converted. Choose a valid, unlocked .rtf file.&rdquo; <Icon name="chevron" size={20} /></summary>
+        <div>
+          <p>The file is not a readable, unlocked RTF document — commonly a damaged download, a
+            file renamed to <code>.rtf</code> whose contents fail the opening-bytes check above, or
+            text the engine cannot parse as rich text. Re-save it from the program that wrote it
+            and check the contents, not just the extension.</p>
+        </div>
+      </details>
+      <details class="rt-technical">
+        <summary>&ldquo;This document is password-protected. Remove the password before converting.&rdquo; <Icon name="chevron" size={20} /></summary>
+        <div>
+          <p>The document needs its password removed first. Open it in its writing program, remove
+            the protection, save that unlocked copy, and convert the copy — this tool does not
+            decrypt files.</p>
+        </div>
+      </details>
+      <details class="rt-technical">
+        <summary>&ldquo;The conversion engine failed to load. Check your connection and try again.&rdquo; <Icon name="chevron" size={20} /></summary>
+        <div>
+          <p>The roughly 243 MB engine did not arrive or did not start on this device. Check the
+            connection and free memory, then try again; this message is about the engine load,
+            not about the condition of your <code>.rtf</code> file.</p>
+        </div>
+      </details>
+      <details class="rt-technical">
+        <summary>&ldquo;Choose an RTF file to continue.&rdquo; <Icon name="chevron" size={20} /></summary>
+        <div>
+          <p>No file is loaded yet. Choose a <code>.rtf</code> file up to 10 MB, then select
+            <strong>Convert RTF to PDF</strong>.</p>
+        </div>
+      </details>
+      <details class="rt-technical">
+        <summary>&ldquo;is not a supported file type&rdquo; / &ldquo;exceeds&rdquo; <Icon name="chevron" size={20} /></summary>
+        <div>
+          <p>These appear when the file is chosen, before conversion: a wrong extension is refused
+            by name, and a file over 10 MB is told to choose a smaller one. Shorten or re-save the
+            document under the cap, then pick it again — nothing was converted from the refused
+            file.</p>
+        </div>
+      </details>
+    </section>
+  </div>
+</ToolLandingGuide>
+
+<style>
+  .rt-guide {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .rt-section { display: grid; gap: 20px; min-inline-size: 0; }
+  .rt-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .rt-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .rt-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .rt-section p { max-inline-size: 72ch; margin: 0; }
+  .rt-lede { max-inline-size: 72ch; margin: 0; }
+  .rt-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .rt-section a:hover, .rt-section a:focus-visible { text-decoration-thickness: 2px; }
+  .rt-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .rt-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: rt-step; }
+  .rt-steps li {
+    counter-increment: rt-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    background: var(--canvas, #fff);
+  }
+  .rt-steps li::before {
+    content: counter(rt-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .rt-steps p { margin: 0; }
+
+  .rt-example {
+    display: grid;
+    gap: 12px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .rt-example ul { margin: 0; padding-inline-start: 20px; max-inline-size: 76ch; }
+  .rt-example li + li { margin-block-start: 8px; }
+  .rt-example p { margin: 0; }
+
+  .rt-rows { display: grid; margin: 0; }
+  .rt-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .rt-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .rt-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .rt-rows dd { margin: 0; max-inline-size: 76ch; }
+
+  .rt-technical { border-block-start: 1px solid var(--line, #e6e6e6); }
+  .rt-technical:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .rt-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    font-weight: 600;
+    color: var(--deep-blue, #051c2c);
+    cursor: pointer;
+    list-style: none;
+  }
+  .rt-technical summary::-webkit-details-marker { display: none; }
+  .rt-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .rt-technical[open] summary :global(svg) { transform: rotate(90deg); }
+  .rt-technical summary:hover, .rt-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
+  .rt-technical > div { display: grid; gap: 12px; padding-block-end: 20px; max-inline-size: 76ch; }
+  .rt-technical ul { margin: 0; padding-inline-start: 20px; }
+  .rt-technical li + li { margin-block-start: 8px; }
+  .rt-technical code { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .rt-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rt-guide * { transition: none; }
+  }
+</style>

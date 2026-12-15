@@ -1,0 +1,413 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+
+const sections = [
+  { id: 'convert-steps', label: 'Convert SVG to PNG' },
+  { id: 'sizing', label: 'How the PNG size is chosen' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'transparency-text-links', label: 'Transparency, text and linked artwork' },
+  { id: 'if-it-fails', label: 'If conversion stops' },
+] as const;
+
+const jpgHref = localizedPath('/image-tools/svg-to-jpg/', locale);
+const resizeHref = localizedPath('/image-tools/resize-image/', locale);
+
+// Worked-example and sizing numbers verified with .scratch/svg-to-png-probe/probe.mjs, which mirrors
+// the size logic in src/tools/image/process-image.ts (per-side attribute-or-viewBox choice, then caps)
+// and the PNG encode stage in src/tools/image/image-codecs.ts, rendering probe rasters with librsvg.
+// The browser renders with its own engine and a canvas instead, so flat-colour pixels match exactly
+// while the half-transparent sample can differ by one step (see the transparency section below).
+// Fixtures: tests/fixtures/examples/svg-to-png/*.svg (test assets, never served here).
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="ap-section" aria-labelledby="convert-steps">
+    <h2 id="convert-steps" tabindex="-1">Convert an SVG to PNG</h2>
+    <ol class="ap-steps">
+      <li>
+        <h3>Choose SVG</h3>
+        <p>
+          Under <strong>Source image</strong>, select <strong>Choose SVG</strong> or drag one{' '}
+          <code>.svg</code> file into the area above. One SVG is converted per run. Artwork stored inside
+          the file converts; artwork it links to is left out (see below).
+        </p>
+      </li>
+      <li>
+        <h3>Leave the size blank, or set one side</h3>
+        <p>
+          Leave <strong>Width (px)</strong> and <strong>Height (px)</strong> empty and the PNG takes the
+          raster size the converter works out from your SVG tag — the per-side rules and verified examples
+          are in the next section. Typing a size instead scales the rendered raster to fit inside it
+          without changing shape; the vector is not re-rendered at the typed size. There is no quality
+          slider for PNG.
+        </p>
+      </li>
+      <li>
+        <h3>Convert SVG to PNG, then download</h3>
+        <p>
+          Select <strong>Convert SVG to PNG</strong> and download the PNG, named from your file with the
+          extension changed — <code>photo.svg</code> becomes <code>photo.png</code>. Check transparent
+          areas over a contrasting background before you rely on them.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="ap-section" aria-labelledby="sizing">
+    <h2 id="sizing" tabindex="-1">The PNG size is chosen from the SVG tag, side by side</h2>
+    <p class="ap-lede">
+      Each side is decided on its own. A width or height written as a bare number or with{' '}
+      <code>px</code> is used as pixels (fractions are rounded). A side that is missing or written as a
+      percentage falls back to that side of the <code>viewBox</code>. Every row below was measured with
+      the probe against hand-written SVGs:
+    </p>
+    <div class="ap-table-wrap" role="region" aria-label="SVG sizing cases and resulting PNG dimensions" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">What the SVG declares</th><th scope="col">PNG size</th><th scope="col">Why</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row"><code>viewBox="0 0 64 32"</code>, no width/height</th>
+            <td>64 × 32 px</td>
+            <td>The viewBox width and height become the pixel size.</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>width="32" height="16"</code> with <code>viewBox="0 0 64 32"</code></th>
+            <td>32 × 16 px</td>
+            <td>Explicit pixel attributes win over the viewBox.</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>width="100%" height="100%"</code> with <code>viewBox="0 0 64 32"</code></th>
+            <td>64 × 32 px</td>
+            <td>Percentages carry no pixel size, so each side uses the viewBox.</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>width="48"</code> only, with <code>viewBox="0 0 64 32"</code></th>
+            <td>48 × 32 px</td>
+            <td>The missing height side alone falls back to the viewBox height. The artwork is fitted
+            inside 48 × 32 and centred, so the top and bottom 4 px rows stay transparent.</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>width="47.6" height="15.4"</code></th>
+            <td>48 × 15 px</td>
+            <td>Fractional pixel values are rounded per side.</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>width="3em"</code> (or pt, in, mm) even with a viewBox</th>
+            <td>Refused</td>
+            <td>Only bare numbers, <code>px</code>, percentages and missing values are read. Other units
+            leave that side unusable and the file is turned away as unreadable.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      There is no density or DPI step: if your SVG declares a small size, the PNG is that many pixels
+      however sharp the vector is. For a larger raster, either raise the declared size in the SVG or type
+      a Width or Height above — keeping in mind the typed size scales the rendered raster rather than
+      rendering the vector directly at that size.
+    </p>
+  </section>
+
+  <section class="ap-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: four bands, alpha included</h2>
+    <p class="ap-lede">
+      The check picture declares only <code>viewBox="0 0 64 32"</code> and draws four 16-unit vertical
+      bands: opaque red, opaque blue, green at 50% opacity, and nothing (transparent). With both size
+      fields blank, the probe raster and the downloaded PNG are 64 × 32 px, and the sampled pixels are:
+    </p>
+    <div class="ap-table-wrap" role="region" aria-label="Worked example SVG to PNG pixels" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">Pixel</th><th scope="col">Downloaded PNG (RGBA, probe)</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Red band, (8, 16)</th><td>220, 36, 34, 255</td></tr>
+          <tr><th scope="row">Blue band, (24, 16)</th><td>34, 84, 220, 255</td></tr>
+          <tr><th scope="row">Half-transparent green, (40, 16)</th><td>35, 179, 89, 128</td></tr>
+          <tr><th scope="row">Transparent band, (56, 16)</th><td>0, 0, 0, 0</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      The green is drawn as rgb(36, 180, 90) at 50% opacity; the probe measures 35, 179, 89 with alpha
+      128, and a browser canvas can round that one pixel by a step either way — the opaque and transparent
+      samples are exact. (The probe PNG for this picture is 133 B; your download is written through a
+      browser render first, so its byte count can differ by a few bytes.) Setting Width to 32 instead
+      scales the raster to 32 × 16 px (203 B in the probe); the band-centre pixels above — at (4, 8),
+      (12, 8), (20, 8) and (28, 8) — keep the same values, alpha included.
+    </p>
+  </section>
+
+  <section class="ap-section" aria-labelledby="transparency-text-links">
+    <h2 id="transparency-text-links" tabindex="-1">Transparency is kept; text and links follow the file</h2>
+    <dl class="ap-rows">
+      <div>
+        <dt>Alpha carries into the PNG</dt>
+        <dd>
+          Empty areas come out with alpha 0 and semi-transparent artwork keeps its alpha level — the worked
+          example's green band holds alpha 128 in the download. Nothing is filled white or black behind the
+          picture, which is the difference from <a href={jpgHref}>SVG to JPG</a>, where JPG has no alpha
+          channel and transparent areas are flattened onto white. The PNG write itself is lossless.
+        </dd>
+      </div>
+      <div>
+        <dt>Text is drawn with a locally available font</dt>
+        <dd>
+          <code>&lt;text&gt;</code> elements render with whatever matching font is available on the device
+          doing the converting, so letter shapes and weight can differ between machines. Linked or web
+          fonts are not loaded. If exact glyphs matter, convert the text to outlines in your editor before
+          converting here.
+        </dd>
+      </div>
+      <div>
+        <dt>Linked images, fonts and styles are omitted, with a notice</dt>
+        <dd>
+          Only artwork stored inside the SVG file itself is rendered. When the file references outside
+          artwork, the result carries the notice &ldquo;Some linked images, fonts, or styles were omitted.
+          Only artwork stored inside this file was converted.&rdquo; Scripts never run in this rendering
+          path. Linked resources are normally unavailable to it, and the notice above appears whenever
+          the file references them — but whether a particular browser paints a linked image anyway
+          depends on that browser and its network, so do not rely on linked artwork appearing or staying
+          absent. To set an exact output size on a copy first, use{' '}
+          <a href={resizeHref}>Resize Image</a> on the rendered PNG.
+        </dd>
+      </div>
+      <div>
+        <dt>Animation is removed, not rolled into the PNG</dt>
+        <dd>
+          SMIL animation elements (<code>&lt;animate&gt;</code>, <code>&lt;animateMotion&gt;</code>,{' '}
+          <code>&lt;animateTransform&gt;</code>, <code>&lt;set&gt;</code>) are stripped before rendering, so
+          the PNG shows the artwork at its base values as a single still. SVG-side metadata such as editor
+          details and comments does not carry into the PNG either — the output is the rendered pixels,
+          normalized to 8-bit sRGB.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="ap-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
+    <p class="ap-lede">
+      A refused run produces no download. The limits and the exact refusal wording are listed below.
+    </p>
+    <details class="ap-technical">
+      <summary>Technical details, limits and failure messages <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="ap-rows ap-rows-failures">
+          <div>
+            <dt>File and dimension limits</dt>
+            <dd>
+              One SVG file up to 16 MB. The raster size worked out from the tag — before any typed Width
+              or Height resizing — may be at most 4,096 px on either side and 12.5 megapixels in total, so
+              typing a smaller size cannot rescue an SVG that declares more than that: reduce the declared
+              width/height or viewBox in the SVG itself first. Typed Width/Height values must be whole
+              numbers from 1 to 4,096 px.
+            </dd>
+          </div>
+          <div>
+            <dt>Output name</dt>
+            <dd>
+              The PNG takes your file name with its extension replaced by <code>.png</code> —{' '}
+              <code>photo.svg</code> becomes <code>photo.png</code>. Path separators and control characters
+              in the name are replaced with underscores, and a name left empty once its extension is removed
+              falls back to <code>image</code>.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
+            <dd>
+              The file is not a usable SVG: malformed XML, a root element that is not an{' '}
+              <code>&lt;svg&gt;</code> in the SVG namespace, a <code>&lt;!DOCTYPE</code> or entity
+              declaration, or no usable pixel size on one side — missing or percentage values with no
+              matching viewBox side, a zero size, or a size in units other than bare numbers or{' '}
+              <code>px</code>. Give the SVG an explicit pixel width and height, or a viewBox, and try again.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
+            <dd>
+              The size worked out from the tag is over 4,096 px on a side or over 12.5 megapixels in total
+              (for example a 4097-wide viewBox). Reduce the declared size in the SVG and convert again.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
+            <dd>
+              A typed Width or Height value was not a whole number from 1 to 4,096 px. Clear the field to
+              keep the rasterizer's size, or type a valid value and convert again.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
+            <dd>
+              The PNG encode failed on this device. Reducing Width or Height is the practical next step.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
+            <dd>
+              The conversion ran out of time on this device. A smaller declared or typed size is the
+              reliable fix; retrying the same large file usually reaches the same stop.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .ap-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .ap-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ap-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ap-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .ap-section p { margin: 0; max-inline-size: 76ch; }
+  .ap-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .ap-section a:hover, .ap-section a:focus-visible { text-decoration-thickness: 2px; }
+  .ap-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .ap-lede { max-inline-size: 72ch; }
+
+  /* --- steps --- */
+  .ap-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: ap-step;
+  }
+  .ap-steps li {
+    counter-increment: ap-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .ap-steps li::before {
+    content: counter(ap-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .ap-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .ap-rows { display: grid; margin: 0; }
+  .ap-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ap-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ap-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ap-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .ap-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  /* --- technical details --- */
+  .ap-technical {
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+  }
+  .ap-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    list-style: none;
+    cursor: pointer;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .ap-technical summary::-webkit-details-marker { display: none; }
+  .ap-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .ap-technical[open] :global(svg) { transform: rotate(90deg); }
+  .ap-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ap-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .ap-technical > div { padding-block-end: 8px; }
+
+  /* --- worked example / sizing tables --- */
+  .ap-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    max-inline-size: 100%;
+  }
+  .ap-section table {
+    inline-size: 100%;
+    min-inline-size: 34rem;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .ap-section th, .ap-section td {
+    padding: 10px 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+  }
+  .ap-section thead th {
+    background: var(--canvas-soft, #f7f7f7);
+    font-weight: 700;
+    color: var(--ink, #333);
+  }
+  .ap-section tbody th { inline-size: 34%; font-weight: 550; color: var(--deep-blue, #051c2c); }
+  .ap-section td { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .ap-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .ap-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ap-section * { transition: none; }
+  }
+</style>

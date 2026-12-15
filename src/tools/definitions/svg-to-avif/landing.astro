@@ -1,0 +1,435 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const svgPngHref = localizedPath('/image-tools/svg-to-png/', locale);
+
+const sections = [
+  { id: 'convert-steps', label: 'Convert SVG to AVIF' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'svg-size-drawing', label: 'Size and drawing rules' },
+  { id: 'if-it-fails', label: 'If conversion stops' },
+] as const;
+
+// Worked-example numbers verified with .scratch/svg-to-avif-probe/probe.mjs, which ports the
+// size logic from rasterizeSvg() in src/tools/image/process-image.ts (root width/height,
+// percentage or missing -> viewBox width/height, rounded; zero -> refusal; >4,096 px/side or
+// >12.5 MP -> dimension refusal), rasterizes the size-rewritten SVG with sharp/librsvg at that
+// computed size (the browser path draws the same rewritten SVG via an Image + canvas), then
+// mirrors the worker PNG path in image-codecs.ts (PNG pinned, frameCount 1, autoOrient,
+// ICC->sRGB branch, strip, depth 8, resizeConversion fit-inside, quality ?? 85, AVIF brand
+// verify) using the repo Magick WASM x86 build. Fixtures: tests/fixtures/examples/svg-to-avif/
+// viewbox.svg, sized.svg, widthonly.svg, text.svg, linked.svg; test assets, never served here.
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="sa-section" aria-labelledby="convert-steps">
+    <h2 id="convert-steps" tabindex="-1">Convert an SVG to AVIF</h2>
+    <ol class="sa-steps">
+      <li>
+        <h3>Choose SVG</h3>
+        <p>
+          Under <strong>Source image</strong>, select <strong>Choose SVG</strong> or drag one{' '}
+          <code>.svg</code> file into the area above. One SVG is converted per run, and the result
+          is a single still AVIF.
+        </p>
+      </li>
+      <li>
+        <h3>Leave the size blank, or set one side</h3>
+        <p>
+          Leave <strong>Width (px)</strong> and <strong>Height (px)</strong> empty to keep the size
+          the code computes from your SVG — see the rules below. Set one side to scale the other
+          proportionally, or set both to fit the picture inside that box without changing its
+          shape. Those fields resize the picture <em>after</em> it has been drawn at the computed
+          SVG size, so they do not re-draw the vector artwork at the new size.{' '}
+          <strong>AVIF quality</strong> takes a whole number from 1 to 100; left blank it uses the
+          coded default of 85. There is no speed field and no lossless toggle for AVIF here.
+        </p>
+      </li>
+      <li>
+        <h3>Convert SVG to AVIF, then download</h3>
+        <p>
+          Select <strong>Convert SVG to AVIF</strong> and download the AVIF, named from your file
+          with the extension changed — <code>logo.svg</code> becomes <code>logo.avif</code>. The
+          AVIF encode is lossy, so check edges, text and flat colour at full size before you rely
+          on the copy.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="sa-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked examples: the size comes from your SVG</h2>
+    <p class="sa-lede">
+      Three hand-written SVG test pictures were converted with the size and quality fields blank.
+      Each one is drawn at the size computed from its own root element — there is no fixed
+      default size substituted when a side is missing:
+    </p>
+    <div class="sa-table-wrap" role="region" aria-label="Worked example SVG raster sizes" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">SVG test picture</th><th scope="col">Declared size in the file</th><th scope="col">Raster / AVIF size (blank fields)</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">viewbox.svg (340 B)</th><td>No width/height; <code>viewBox="0 0 64 32"</code></td><td>64 × 32 px — 550 B AVIF</td></tr>
+          <tr><th scope="row">sized.svg (431 B)</th><td><code>width="48" height="24"</code>; <code>viewBox="0 0 96 48"</code></td><td>48 × 24 px — 503 B AVIF (attributes win over viewBox)</td></tr>
+          <tr><th scope="row">widthonly.svg (419 B)</th><td><code>width="48"</code> only; <code>viewBox="0 0 64 32"</code></td><td>48 × 32 px — 545 B AVIF (height taken from viewBox)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      In widthonly.svg the artwork keeps its 2:1 shape inside the 48 × 32 px viewport, so the top
+      and bottom strips are unpainted: the probe read alpha 0 at (6, 1) and the red band at
+      (6, 16). For viewbox.svg — three 16 px bands plus a yellow top-right quadrant with the
+      bottom-right quadrant left unpainted — the blank-field AVIF at the coded default quality 85
+      measured against the decoded raster was:
+    </p>
+    <div class="sa-table-wrap" role="region" aria-label="Worked example SVG to AVIF pixels" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">Sample</th><th scope="col">Decoded raster pixel (RGBA)</th><th scope="col">AVIF at default quality 85 (RGBA)</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Red band, (8, 16)</th><td>220, 36, 34, 255</td><td>220, 36, 34, 255</td></tr>
+          <tr><th scope="row">Blue band, (24, 16)</th><td>34, 84, 220, 255</td><td>35, 85, 220, 255</td></tr>
+          <tr><th scope="row">Green band, (40, 16)</th><td>36, 180, 90, 255</td><td>36, 181, 90, 255</td></tr>
+          <tr><th scope="row">Yellow quadrant, (56, 8)</th><td>240, 200, 40, 255</td><td>240, 200, 40, 255</td></tr>
+          <tr><th scope="row">Unpainted quadrant, (56, 24)</th><td>0, 0, 0, 0</td><td>0, 0, 0, 0</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Across the opaque pixels the largest channel change was 4 (mean absolute change 0.543 per
+      channel) and the alpha channel was unchanged, so the unpainted quadrant stayed transparent
+      in the AVIF. Setting Width to 32 instead fit the same picture to 32 × 16 px (567 B in the
+      probe). The quality field is the only AVIF setting the code passes through: it assigns{' '}
+      <code>image.quality = quality ?? 85</code>, with no speed setting and no lossless mode.
+      Quality 100 is therefore not a lossless switch here — on viewbox.svg it still differed from
+      the raster by up to 1 per channel (mean 0.286, 512 B). If you need every pixel back exactly,
+      use <a href={svgPngHref}>SVG to PNG</a> instead.
+    </p>
+  </section>
+
+  <section class="sa-section" aria-labelledby="svg-size-drawing">
+    <h2 id="svg-size-drawing" tabindex="-1">How the raster size is chosen, and what drawing leaves out</h2>
+    <dl class="sa-rows">
+      <div>
+        <dt>Each side is read from the root element, independently</dt>
+        <dd>
+          For width and for height separately, the code checks the attribute on the root{' '}
+          <code>&lt;svg&gt;</code> element: a plain number, optionally followed by <code>px</code>,
+          is used as-is (decimals are rounded); a missing value or a percentage such as{' '}
+          <code>100%</code> falls back to that side of the <code>viewBox</code> (its width for
+          width, its height for height); any other unit — <code>em</code>, <code>mm</code>,{' '}
+          <code>pt</code> — yields no size for that side. Only the third and fourth viewBox numbers
+          are used, so the viewBox start point does not affect the output size. If either computed
+          side is zero there is no substitute size: the run is refused as unreadable. That is the
+          whole sizing rule — no density setting is consulted, because the SVG is drawn at the
+          computed size before any image decoding step sees it.
+        </dd>
+      </div>
+      <div>
+        <dt>The computed size is capped before drawing, and again as a PNG</dt>
+        <dd>
+          A computed size over 4,096 px on a side or over 12.5 megapixels is refused with the
+          dimension message before anything is drawn, so typing a smaller Width or Height cannot
+          rescue an oversized declaration — edit the declared width/height or viewBox size down
+          in a copy of the SVG first, then convert that copy. The drawn PNG is then checked
+          against the same caps again in the decoding worker.
+        </dd>
+      </div>
+      <div>
+        <dt>Animation elements are deleted; the output is one still</dt>
+        <dd>
+          Before drawing, the code deletes every <code>animate</code>, <code>animateMotion</code>,{' '}
+          <code>animateTransform</code> and <code>set</code> element from the parsed SVG, then
+          draws the serialized result as a single still picture. Motion declared with those
+          elements does not carry into the AVIF.
+        </dd>
+      </div>
+      <div>
+        <dt>Linked artwork is omitted and flagged; embedded text is drawn</dt>
+        <dd>
+          The code scans the original XML for linked resources (an <code>href</code> or{' '}
+          <code>url()</code> that is not a <code>data:</code> URI or a <code>#</code> reference, an{' '}
+          <code>@import</code>, or an <code>http(s)://</code> string outside comments and namespace
+          declarations). When it finds any, the download still proceeds with only the artwork
+          stored inside the file, accompanied by the notice &ldquo;Some linked images, fonts, or
+          styles were omitted. Only artwork stored inside this file was converted.&rdquo; In the
+          linked.svg probe (290 B; a stored green right half plus an{' '}
+          <code>&lt;image href="linked.png"&gt;</code> element) the converted right half read the
+          stored green 36, 180, 90 — the linked element contributed nothing. Text stored in the
+          file is drawn as part of the picture: in the text.svg probe (316 B, a black{' '}
+          &ldquo;A&rdquo; on white), 54 dark glyph pixels were counted in the letter area in both
+          the decoded raster and the AVIF. Exact letterforms depend on the fonts available when
+          the SVG is drawn, so check text at full size after converting.
+        </dd>
+      </div>
+      <div>
+        <dt>Scripts and document-type declarations</dt>
+        <dd>
+          A file containing <code>&lt;!DOCTYPE</code> or <code>&lt;!ENTITY</code> is refused before
+          any parsing. The serialized SVG is then loaded as an image for drawing rather than
+          inserted into the page, and the code's own comment on that step records that SVG in
+          image context disables scripts. Treat anything executable in the source as not carried
+          into the still AVIF, which holds pixels only.
+        </dd>
+      </div>
+      <div>
+        <dt>Colour, alpha and metadata after drawing</dt>
+        <dd>
+          The drawn canvas PNG — not the SVG — is what the decoding worker reads, pinned to one
+          frame. It calls <code>autoOrient()</code> on that PNG (a canvas PNG carries no EXIF
+          orientation, and both probes stayed at their computed sizes); an ICC profile, if present,
+          is transformed to sRGB, otherwise a non-sRGB colour space is set to sRGB. Page geometry
+          is reset, embedded metadata is stripped and depth is set to 8 bits before the AVIF write.
+          Transparent canvas areas stay transparent: the AVIF step sets only quality and does not
+          flatten alpha onto a background.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="sa-section" aria-labelledby="if-it-fails">
+    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
+    <p class="sa-lede">
+      A refused run produces no download. The limits and the exact refusal wording are listed below.
+    </p>
+    <details class="sa-technical">
+      <summary>Technical details, limits and failure messages <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="sa-rows sa-rows-failures">
+          <div>
+            <dt>File and dimension limits</dt>
+            <dd>
+              One SVG file up to 16 MB. The size computed from the SVG must be at least 1 px on
+              each side, at most 4,096 px on either side and 12.5 megapixels in total; that check
+              runs before drawing and before any Width or Height resizing. Width and Height accept
+              whole numbers from 1 to 4,096 px and fit the drawn picture inside the box without
+              changing its shape; AVIF quality accepts a whole number from 1 to 100, blank for the
+              default of 85.
+            </dd>
+          </div>
+          <div>
+            <dt>Output name</dt>
+            <dd>
+              The AVIF takes your file name with its extension replaced by <code>.avif</code> —{' '}
+              <code>logo.svg</code> becomes <code>logo.avif</code>. Path separators and control
+              characters in the name are replaced with underscores, and a name left empty once its
+              extension is removed falls back to <code>image</code>.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
+            <dd>
+              The bytes are not a readable SVG for this tool: plain text or another image format
+              renamed to <code>.svg</code>; XML whose root is not an <code>svg</code> element in
+              the SVG namespace, or XML the parser reports as erroneous; a file containing{' '}
+              <code>&lt;!DOCTYPE</code> or <code>&lt;!ENTITY</code>; an SVG with no usable size on
+              either side (missing and no viewBox, a percentage with no viewBox, a unit other than
+              plain numbers or <code>px</code>, or a size that rounds to zero); or an SVG the
+              drawing step cannot decode. Check the root element and its width, height and
+              viewBox declarations, not just the extension.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
+            <dd>
+              The size computed from the SVG is over 4,096 px on a side or over 12.5 megapixels in
+              total. Reduce the declared width/height or viewBox size in a copy of the SVG and
+              convert that copy; the size fields here are applied after this check.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
+            <dd>
+              A Width or Height value was not a whole number from 1 to 4,096 px, or the AVIF quality
+              value was not a whole number from 1 to 100. Clear the field to keep the computed SVG
+              size on that side, or type a valid value and convert again.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
+            <dd>
+              The AVIF encode of the drawn picture, or its brand verification, failed. Reducing
+              Width or Height is the practical next step; a different output format avoids the AVIF
+              encode entirely.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
+            <dd>
+              The decoding/encoding step ran out of time. A smaller declared SVG size is the
+              reliable fix; retrying the same large file usually reaches the same stop.
+            </dd>
+          </div>
+          <div>
+            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
+            <dd>
+              The decoding worker itself failed to start. Reload the page and convert again; an SVG
+              that stops here may already have been drawn, but it never reached the encode step.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .sa-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .sa-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .sa-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .sa-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .sa-section p { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
+  .sa-section a {
+    color: var(--primary-pressed, #1c44dc);
+    text-underline-offset: 3px;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+  }
+  .sa-section a:hover, .sa-section a:focus-visible { text-decoration-thickness: 2px; }
+  .sa-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .sa-lede { max-inline-size: 72ch; }
+
+  /* --- steps --- */
+  .sa-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: sa-step;
+  }
+  .sa-steps li {
+    counter-increment: sa-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .sa-steps li::before {
+    content: counter(sa-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .sa-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .sa-rows { display: grid; margin: 0; }
+  .sa-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .sa-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .sa-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .sa-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .sa-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
+
+  /* --- technical details --- */
+  .sa-technical {
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+  }
+  .sa-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    list-style: none;
+    cursor: pointer;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .sa-technical summary::-webkit-details-marker { display: none; }
+  .sa-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .sa-technical[open] :global(svg) { transform: rotate(90deg); }
+  .sa-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .sa-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
+  .sa-technical > div { padding-block-end: 8px; }
+
+  /* --- worked example table --- */
+  .sa-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    max-inline-size: 100%;
+  }
+  .sa-section table {
+    inline-size: 100%;
+    min-inline-size: 34rem;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .sa-section th, .sa-section td {
+    padding: 10px 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+  }
+  .sa-section thead th {
+    background: var(--canvas-soft, #f7f7f7);
+    font-weight: 700;
+    color: var(--ink, #333);
+  }
+  .sa-section tbody th { inline-size: 34%; font-weight: 550; color: var(--deep-blue, #051c2c); }
+  .sa-section td { overflow-wrap: anywhere; }
+
+  @media (min-width: 640px) {
+    .sa-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .sa-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sa-section * { transition: none; }
+  }
+</style>
