@@ -1,0 +1,365 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const sections = [
+  { id: 'extract-steps', label: 'Steps' },
+  { id: 'how-text-is-joined', label: 'Joining' },
+  { id: 'scanned-pages', label: 'Scanned pages' },
+  { id: 'file-requirements', label: 'Requirements' },
+  { id: 'if-it-fails', label: 'Failures' },
+];
+const unlockHref = localizedPath('/pdf-tools/unlock-pdf/', locale);
+const ocrHref = localizedPath('/pdf-tools/pdf-ocr/', locale);
+---
+
+<ToolLandingGuide {marketing} {sections} singleColumn>
+  <div class="pt-guide">
+    <section class="pt-section" aria-labelledby="extract-steps">
+      <h2 id="extract-steps" tabindex="-1">Extract the text layer, page by page</h2>
+      <ol class="pt-steps">
+        <li>
+          <h3>Choose PDF</h3>
+          <p>
+            Under <strong>Choose PDF</strong>, select <strong>Choose file</strong> or drop one
+            PDF into the drop zone. The selected filename and size appear under the picker.
+            Choosing a file only prepares the workspace — it does not extract anything yet.
+          </p>
+        </li>
+        <li>
+          <h3>Extract Text</h3>
+          <p>
+            Select <strong>Extract Text</strong>. Every page is read in order and its text is
+            written as a single line under a <code>--- Page N ---</code> header. The result line
+            reads, for example, &ldquo;Extracted 20 words from 3 page(s).&rdquo;
+          </p>
+        </li>
+        <li>
+          <h3>Copy or download the .txt, then spot-check columns</h3>
+          <p>
+            The extracted text appears as a preview with <strong>Copy output</strong> and a
+            download named from your file — <code>notes.pdf</code> downloads as
+            <code>notes.txt</code>. Before trusting a multi-column document, check the preview
+            order (see below).
+          </p>
+        </li>
+      </ol>
+
+      <div class="pt-example">
+        <h3>Worked example</h3>
+        <p>
+          A generated 3-page PDF (1,422 bytes) whose pages carry two stacked lines, two columns
+          drawn line by line, and no text at all extracts to exactly this, with the result line
+          &ldquo;Extracted 20 words from 3 page(s).&rdquo;:
+        </p>
+        <pre><code>--- Page 1 ---
+Alpha first line Alpha second line Hello frag
+
+--- Page 2 ---
+Left column one Right column one Left column two Right column two
+
+--- Page 3 ---</code></pre>
+        <p>
+          Page 1&rsquo;s two lines became one line — line breaks are not kept. Page 2&rsquo;s left
+          and right lines alternate because that is the order the text items were returned in.
+          Page 3 has no text layer, so only its header remains, and the page still counts in the
+          &ldquo;3 page(s)&rdquo; total.
+        </p>
+      </div>
+    </section>
+
+    <section class="pt-section" aria-labelledby="how-text-is-joined">
+      <h2 id="how-text-is-joined" tabindex="-1">How the text is joined</h2>
+      <p class="pt-lede">
+        Per page, the text items PDF.js returns are joined with a single space, every run of
+        whitespace is collapsed to one space, and the ends are trimmed. There is no spacing,
+        line-break or page-range option to set.
+      </p>
+      <dl class="pt-rows">
+        <div>
+          <dt>One line per page</dt>
+          <dd>
+            Original lines and paragraph breaks do not survive: page 1&rsquo;s two drawn lines
+            read as one continuous line. Read the download as continuous prose, not as a
+            facsimile of the page layout.
+          </dd>
+        </div>
+        <div>
+          <dt>Item order, not reading order</dt>
+          <dd>
+            Items are written in the order PDF.js returns them. This tool does not sort items by
+            position or detect columns, so a two-column page whose items arrive line by line
+            interleaves the columns — &ldquo;Left column one Right column one Left column two
+            Right column two&rdquo; in the example. Check one two-column page in the preview
+            before relying on the rest of the file.
+          </dd>
+        </div>
+        <div>
+          <dt>Page frames</dt>
+          <dd>
+            Each page starts with a <code>--- Page N ---</code> header, numbered from 1 in file
+            order, with a blank line between pages. The headers are part of the download; they
+            are not counted in the word total.
+          </dd>
+        </div>
+        <div>
+          <dt>Word count</dt>
+          <dd>
+            The result line counts whitespace-separated words across all pages and reports the
+            page count, including pages that contributed no words.
+          </dd>
+        </div>
+      </dl>
+      <details class="pt-technical">
+        <summary>Joining details behind the page <Icon name="chevron" size={20} /></summary>
+        <div>
+          <ul>
+            <li>End-of-line flags on items are not used, and items carrying no text contribute nothing — the spaces they would add are collapsed away with the rest of the whitespace.</li>
+            <li>A PDF whose page tree is empty extracts successfully to an empty text string: the result line reads &ldquo;Extracted 0 words from 0 page(s).&rdquo; and the download is an empty .txt.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <section class="pt-section" aria-labelledby="scanned-pages">
+      <h2 id="scanned-pages" tabindex="-1">Scanned pages come back empty</h2>
+      <p class="pt-lede">
+        This tool reads the text layer a PDF already carries. It performs no OCR, so words that
+        exist only as a page picture extract as nothing.
+      </p>
+      <dl class="pt-rows">
+        <div>
+          <dt>Image-only page</dt>
+          <dd>
+            A page with drawing but no text yields an empty page text: its header still appears,
+            extraction still succeeds, and the page still counts in the page total — page 3 of
+            the worked example.
+          </dd>
+        </div>
+        <div>
+          <dt>Every page scanned</dt>
+          <dd>
+            The download then contains only page headers and the result line reports 0 words.
+            That empty-looking file is a successful run, not an error — check the preview before
+            concluding the PDF had no content.
+          </dd>
+        </div>
+        <div>
+          <dt>Scans with a text layer</dt>
+          <dd>
+            A scan that already carries selectable text — for example one previously processed
+            with <a href={ocrHref}>Make PDF Searchable</a> — extracts that layer like any other
+            text. Add a text layer first, then extract here.
+          </dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="pt-section" aria-labelledby="file-requirements">
+      <h2 id="file-requirements" tabindex="-1">Extract Text file requirements</h2>
+      <dl class="pt-rows">
+        <div>
+          <dt>Input file</dt>
+          <dd>
+            One <code>.pdf</code> file — the only field. There is no password, page-range or
+            spacing field. The definition and processor set no byte-size or page-count limit
+            for this tool.
+          </dd>
+        </div>
+        <div>
+          <dt>Output</dt>
+          <dd>
+            Plain text shown as a preview, offered for copying, and downloadable as
+            <code>.txt</code>. The name keeps your filename with only the trailing
+            <code>.pdf</code> replaced — <code>my.notes.PDF</code> downloads as
+            <code>my.notes.txt</code>, and a file named only <code>.pdf</code> downloads as
+            <code>.txt</code>.
+          </dd>
+        </div>
+      </dl>
+      <details class="pt-technical">
+        <summary>Limits behind the page <Icon name="chevron" size={20} /></summary>
+        <div>
+          <ul>
+            <li>For very long extractions the on-page preview is truncated (which the page states), while Copy output and the download always carry the complete text.</li>
+            <li>Extraction is all-or-nothing: if reading stops partway, no partial text or download is produced. Fix or replace the file and run again on the whole document.</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <section class="pt-section" aria-labelledby="if-it-fails">
+      <h2 id="if-it-fails" tabindex="-1">If extraction stops, read the message literally</h2>
+      <dl class="pt-rows pt-rows-failures">
+        <div>
+          <dt>&ldquo;Invalid PDF structure.&rdquo;</dt>
+          <dd>
+            The chosen bytes could not be read as a PDF — for example text renamed
+            <code>.pdf</code>, or a damaged download. Export or download the PDF again, then
+            extract the fresh copy.
+          </dd>
+        </div>
+        <div>
+          <dt>&ldquo;The PDF file is empty, i.e. its size is zero bytes.&rdquo;</dt>
+          <dd>A zero-byte file was chosen. Pick a PDF that contains pages.</dd>
+        </div>
+        <div>
+          <dt>&ldquo;No password given&rdquo;</dt>
+          <dd>
+            The PDF is encrypted and this tool has no password field. Run it through
+            <a href={unlockHref}>Unlock PDF</a> first, then extract the unlocked copy here.
+          </dd>
+        </div>
+        <div>
+          <dt>&ldquo;Choose an unlocked PDF file first.&rdquo;</dt>
+          <dd>
+            <strong>Extract Text</strong> was selected before any file was chosen. Pick a PDF
+            under <strong>Choose PDF</strong> first, then run again.
+          </dd>
+        </div>
+      </dl>
+    </section>
+  </div>
+</ToolLandingGuide>
+
+<style>
+  .pt-guide {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .pt-section { display: grid; gap: 20px; min-inline-size: 0; }
+  .pt-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .pt-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .pt-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .pt-section p { max-inline-size: 72ch; margin: 0; }
+  .pt-lede { max-inline-size: 72ch; margin: 0; }
+  .pt-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .pt-section a:hover, .pt-section a:focus-visible { text-decoration-thickness: 2px; }
+  .pt-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .pt-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: pt-step;
+  }
+  .pt-steps li {
+    counter-increment: pt-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .pt-steps li::before {
+    content: counter(pt-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .pt-steps p { margin: 0; }
+
+  .pt-example {
+    display: grid;
+    gap: 12px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .pt-example pre {
+    margin: 0;
+    padding: 12px;
+    overflow-x: auto;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    white-space: pre;
+  }
+  .pt-example p { margin: 0; }
+
+  .pt-rows { display: grid; margin: 0; }
+  .pt-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .pt-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .pt-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .pt-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .pt-rows dd { margin: 0; max-inline-size: 76ch; }
+
+  .pt-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-block-end: 1px solid var(--line, #e6e6e6); }
+  .pt-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+  .pt-technical summary::-webkit-details-marker { display: none; }
+  .pt-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .pt-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .pt-technical[open] :global(svg) { transform: rotate(90deg); }
+  .pt-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+  .pt-technical ul { display: grid; gap: 10px; margin: 0; padding-inline-start: 1.25rem; max-inline-size: 76ch; }
+  .pt-technical li::marker { color: var(--primary-pressed, #1c44dc); }
+
+  @media (min-width: 640px) {
+    .pt-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .pt-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+  @media (min-width: 768px) {
+    .pt-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pt-guide * { transition: none; }
+  }
+</style>

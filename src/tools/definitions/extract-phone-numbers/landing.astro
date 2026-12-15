@@ -1,0 +1,454 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'collect-phone-numbers', label: 'Collect phone numbers' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-a-phone-match-is-formed', label: 'How a phone match is formed' },
+  { id: 'limits-and-edge-cases', label: 'Limits and edge cases' },
+] as const;
+
+// Counts and lines verified by replicating the extract-phone-numbers branch in
+// src/tools/suite/text-extras.ts in .scratch/extract-phone-numbers-probe/probe.mjs:
+// raw matches come from /\+?\(?\d[\d\s().-]{6,}\d/g, exact duplicate strings are
+// dropped with a Set before trimming, matches with fewer than seven digits are
+// filtered out, and the survivors are kept exactly as written, one match after
+// another. All numbers below use the reserved fictional 555 range.
+const examples = [
+  {
+    text: 'Call (555) 019-0123, 555.019.0124 or +1 555 019 0125 today.',
+    meta: 'Found 3 phone-number-like match(es).',
+    shown: '(555) 019-0123 · 555.019.0124 · +1 555 019 0125',
+  },
+  {
+    text: '555-019-0123, 555-019-0123; 555 019 0123; (555) 019-0123; +1 555 019 0123',
+    meta: 'Found 4 phone-number-like match(es).',
+    shown: '555-019-0123 · 555 019 0123 · (555) 019-0123 · +1 555 019 0123',
+  },
+  {
+    text: 'Call 555-019-0123 x89 on 2026-12-15, ref 12.345.678.',
+    meta: 'Found 3 phone-number-like match(es).',
+    shown: '555-019-0123 · 2026-12-15 · 12.345.678',
+  },
+  {
+    text: '5550199, 555-0199, 555-019, 1------2, 55501999',
+    meta: 'Found 2 phone-number-like match(es).',
+    shown: '555-0199 · 55501999',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="epn-section" aria-labelledby="collect-phone-numbers">
+    <h2 id="collect-phone-numbers" tabindex="-1">Paste text, then select Extract Phone Numbers</h2>
+    <ol class="epn-steps">
+      <li>
+        <span>
+          <strong>Type or paste into Input text.</strong> That textarea is the only input this
+          tool defines — there is no setting for country, area code, separators, extensions or a
+          minimum digit count to choose first.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Extract Phone Numbers.</strong> Read the summary line, for example
+          &ldquo;Found 3 phone-number-like match(es).&rdquo;, then the matches below it, kept
+          exactly as they were written in your text.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Check the list before you copy it.</strong> An exactly repeated match appears
+          once, in first-occurrence order. The same digits written two different ways stay as two
+          separate matches, and the output does not show where a match sat in the text.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="epn-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>
+      Each row is the exact result for the text shown: the summary line and the matches in output
+      order. In the table the matches are separated by <code>·</code>; in the tool itself each
+      match starts on its own line. Every phone-style number here uses the fictional 555 range.
+    </p>
+    <div class="epn-table-wrap">
+      <table class="epn-table">
+        <thead>
+          <tr>
+            <th scope="col">Text entered</th>
+            <th scope="col">Summary line</th>
+            <th scope="col">Matches shown</th>
+          </tr>
+        </thead>
+        <tbody>
+          {examples.map((example) => (
+            <tr>
+              <td class="epn-example-text"><code>{example.text}</code></td>
+              <td>{example.meta}</td>
+              <td>{example.shown}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p>
+      The second row is the place to check most carefully. The repeated
+      <code>555-019-0123</code> appears once because duplicate removal compares the whole matched
+      string exactly. The other three rows below it contain the same digits in different
+      formatting, so they are not duplicates: nothing removes the <code>+1</code>, the
+      parentheses or the separators, and nothing converts a match to digits only.
+    </p>
+    <p>
+      In the third row the extension <code>x89</code> is left behind, while the date
+      <code>2026-12-15</code> and the dotted reference <code>12.345.678</code> are reported as
+      phone-number-like matches. In the fourth row <code>5550199</code> finds no match at all
+      even though it has seven digits, while <code>555-0199</code> does — the next section
+      explains the two separate thresholds behind that.
+    </p>
+  </section>
+
+  <section class="epn-section" aria-labelledby="how-a-phone-match-is-formed">
+    <h2 id="how-a-phone-match-is-formed" tabindex="-1">How a phone match is formed</h2>
+    <dl class="epn-rows">
+      <div>
+        <dt>An optional +, an optional (, then a digit</dt>
+        <dd>
+          A match may start with <code>+</code>, then optionally <code>(</code>, and then a digit:
+          <code>+1 555 019 0125</code>, <code>+(555) 019-0123</code>, <code>(555) 019-0123</code>
+          and plain <code>555-019-0123</code> all start that way. Nothing is checked before that
+          first character — there is no word-boundary check — so a number immediately after
+          letters still matches, as in <code>call555-019-0123now</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>At least six more allowed characters, ending in a digit</dt>
+        <dd>
+          After the first digit, at least six further characters must follow, and the match must
+          end on a digit. Only digits, whitespace (space, tab, newline), full stops, hyphens and
+          parentheses are allowed in that stretch. Counting the first and last digits, a match is
+          therefore at least eight characters long before any leading <code>+</code> or
+          <code>(</code>. A plain seven-digit string such as <code>5550199</code> is too short for
+          the pattern, while <code>555-0199</code> reaches eight characters and passes.
+        </dd>
+      </div>
+      <div>
+        <dt>Then a separate count of at least seven digits</dt>
+        <dd>
+          Passing the pattern is not enough: the code then counts the digits in each match and
+          keeps it only when there are at least seven. That second filter removes long runs made
+          mostly of separators, such as <code>1------2</code>, which fits the pattern but holds
+          only two digits. It is also why <code>555-019</code>, at six digits, is not reported.
+        </dd>
+      </div>
+      <div>
+        <dt>Separators may repeat, in any order</dt>
+        <dd>
+          There is no grouping rule. Double hyphens, doubled full stops, a space after an opening
+          bracket, and parentheses anywhere after the first digit are all kept exactly as
+          written: <code>555--019..0123</code>, <code>555 (019) 0123</code> and an unbalanced
+          <code>(555 019-0123</code> each return as one match. A closing bracket does not have to
+          match an opening one, because every bracket is just an allowed character.
+        </dd>
+      </div>
+      <div>
+        <dt>The match ends at its last digit</dt>
+        <dd>
+          Anything outside the allowed set ends a match: a letter, a comma, a semicolon, a slash
+          or a colon. A sentence full stop after a number is not kept, because a match must end
+          on a digit, so <code>(555) 019-0124.</code> returns <code>(555) 019-0124</code> without
+          the final dot. Letters end a match the same way, which is how extensions are excluded.
+        </dd>
+      </div>
+      <div>
+        <dt>No country or area-code rules, and no maximum length</dt>
+        <dd>
+          The pattern does not check that a country code exists, that an area code has a particular
+          length, or that the first digit is nonzero. <code>+1 …</code>, a bare <code>1 …</code>
+          and a <code>00…</code> prefix are all just leading digits, and a long digit string is
+          returned whole — a twenty-digit reference returns as a single match. The summary wording
+          &ldquo;phone-number-like&rdquo; is the accurate claim: this checks shape, not whether a
+          number is allocated to anyone.
+        </dd>
+      </div>
+      <div>
+        <dt>Exact duplicates only are dropped</dt>
+        <dd>
+          Duplicate removal compares the full matched string exactly, before any trimming. The
+          first occurrence is kept in its original formatting, and later copies of that identical
+          string are dropped. Differently formatted versions of the same digits are different
+          strings, so each one stays in the output.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="epn-section" aria-labelledby="limits-and-edge-cases">
+    <h2 id="limits-and-edge-cases" tabindex="-1">Limits and edge cases to check</h2>
+    <dl class="epn-rows">
+      <div>
+        <dt>Numbers separated only by a space merge into one match</dt>
+        <dd>
+          Because spaces and newlines are allowed inside a match and the middle stretch is greedy,
+          two numbers with nothing but a space between them become a single match:
+          <code>555-019-0123 555-019-0124</code> returns one match,
+          &ldquo;Found 1 phone-number-like match(es).&rdquo; The same happens across a line break,
+          so a plain list of numbers one per line comes back as one match containing the line
+          break. A comma, a semicolon or a word between numbers keeps them separate — that is
+          what the first worked example relies on.
+        </dd>
+      </div>
+      <div>
+        <dt>Extensions are left behind, with two exceptions</dt>
+        <dd>
+          Letters end a match, so <code>555-019-0123 x89</code> and
+          <code>555-019-0124 ext. 89</code> return the main number only. But if the extension
+          follows with no letter at all, <code>555-019-0123 89</code> merges into one match
+          including the <code>89</code>. And extension digits long enough to form a match of their
+          own become a separate line: <code>555-019-0123 x12345678</code> returns the main number
+          and <code>12345678</code> as two matches.
+        </dd>
+      </div>
+      <div>
+        <dt>Dates and other digit sequences can appear</dt>
+        <dd>
+          Anything built from digits, hyphens, dots, spaces and parentheses, at least eight
+          characters long with at least seven digits, is reported — including an ISO-style date
+          such as <code>2026-12-15</code>, a dotted version or reference such as
+          <code>12.345.678</code>, and long reference numbers. Slash-separated dates such as
+          <code>12/31/2026</code>, colon times such as <code>10:30:45</code> and comma-grouped
+          prices do not match, because <code>/</code>, <code>:</code> and <code>,</code> are not
+          allowed characters and the pieces between them are too short. Remove non-phone lines
+          from the output before using it as a list of numbers.
+        </dd>
+      </div>
+      <div>
+        <dt>A slash cannot separate parts of a number</dt>
+        <dd>
+          <code>555/019/0123</code> returns nothing: each slash ends a possible match, and no
+          piece reaches eight characters. The same applies to numbers written with letters, such
+          as spelled-out digits, which contain no digit run to match.
+        </dd>
+      </div>
+    </dl>
+    <details class="epn-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="epn-rows">
+          <div>
+            <dt>Exact pipeline</dt>
+            <dd>
+              The branch in <code>src/tools/suite/text-extras.ts</code> builds the list with
+              <code>{'[...new Set(input.match(/\\+?\\(?\\d[\\d\\s().-]{6,}\\d/g) ?? [])]'}</code>,
+              then applies <code>.map((s) =&gt; s.trim())</code> and
+              <code>{'.filter((s) => (s.match(/\\d/g) ?? []).length >= 7)'}</code>. The result is
+              <code>{'matches.join(\'\\n\') || \'(No phone numbers found)\''}</code> with meta
+              <code>{'`Found ${matches.length} phone-number-like match(es).`'}</code>. Duplicates
+              are removed on the exact raw match, before trimming and before the digit-count
+              filter, and there is no cap on the number of matches or on match length in the
+              branch.
+            </dd>
+          </div>
+          <div>
+            <dt>Greedy stretch joins neighbouring numbers</dt>
+            <dd>
+              The middle <code>{'[\\d\\s().-]{6,}'}</code> is greedy and <code>\s</code> includes
+              space, tab and newline. Probe checks: <code>555-019-0123 555-019-0124</code> (one
+              space) and the same pair split by a newline each return a single match; the pair
+              separated by a comma, a semicolon or the word &ldquo;or&rdquo; returns two matches.
+              A tab between groups is kept inside the match:
+              <code>{'555\\t019-0123'}</code> (with a literal tab) returns itself unchanged.
+            </dd>
+          </div>
+          <div>
+            <dt>Two thresholds, checked in this order</dt>
+            <dd>
+              Probe check: <code>5550199, 555-0199, 555-019, 1------2, 55501999</code> returns
+              &ldquo;Found 2 phone-number-like match(es).&rdquo; with <code>555-0199</code> and
+              <code>55501999</code>. The seven plain digits in <code>5550199</code> never match
+              the pattern (eight characters minimum); <code>1------2</code> matches the pattern
+              but is then removed by the seven-digit filter; <code>555-019</code> fails both.
+              A leading <code>+</code> does not shorten the requirement:
+              <code>+5550199</code> also finds no match.
+            </dd>
+          </div>
+          <div>
+            <dt>Extensions and false positives, probed</dt>
+            <dd>
+              Probe checks: <code>555-019-0123 x89</code> and
+              <code>555-019-0124 ext. 89</code> return the main numbers only;
+              <code>555-019-0123 89</code> returns one merged match;
+              <code>555-019-0123 x12345678</code> and <code>555-019-0123 #12345678</code> each
+              return the main number plus <code>12345678</code>.
+              <code>2026-12-15</code>, <code>2026.12.15</code> and <code>12.345.678</code> each
+              match, while <code>12/31/2026</code>, <code>10:30:45</code> and
+              <code>$1,234.56</code> return nothing.
+            </dd>
+          </div>
+          <div>
+            <dt>Unbalanced brackets and touching letters</dt>
+            <dd>
+              Probe check: <code>(555 019-0123, 555) 019-0124; ++1 555-019-0125,
+              call555-019-0126now</code> returns <code>(555 019-0123</code>,
+              <code>555) 019-0124</code>, <code>+1 555-019-0125</code> and
+              <code>555-019-0126</code>. The second <code>+</code> in <code>++1 …</code> starts
+              the match; the first is skipped. A <code>+</code> in the middle breaks a number:
+              <code>555+0190123</code> returns nothing. <code>((555)) 019-0123</code> returns
+              <code>(555)) 019-0123</code>, starting at the second bracket.
+            </dd>
+          </div>
+          <div>
+            <dt>ASCII digits only</dt>
+            <dd>
+              <code>\d</code> here matches only the digits 0–9. Probe check:
+              <code>555-019-0123, ٥٥٥-٠١٩-٠١٢٣</code> (the same digits in Arabic-Indic numerals)
+              returns only the first match. No Unicode normalisation is applied before matching.
+            </dd>
+          </div>
+          <div>
+            <dt>Empty or number-free text</dt>
+            <dd>
+              With nothing in Input text, or with text containing no match — short numbers such as
+              <code>42</code> and <code>555-019</code> count here — the summary reads
+              &ldquo;Found 0 phone-number-like match(es).&rdquo; and the output text is
+              <code>(No phone numbers found)</code>. The branch defines no error for empty text.
+            </dd>
+          </div>
+          <div>
+            <dt>Long output preview</dt>
+            <dd>
+              The on-screen output preview is truncated after 600 lines or 120,000 characters,
+              with a note naming the total. Copy output still copies the full list, so use it
+              rather than selecting from a truncated preview.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .epn-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .epn-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .epn-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .epn-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .epn-section p { margin: 0; max-inline-size: 74ch; }
+  .epn-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .epn-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: epn-step;
+  }
+  .epn-steps li {
+    counter-increment: epn-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .epn-steps li::before {
+    content: counter(epn-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .epn-steps span { min-inline-size: 0; }
+
+  .epn-table-wrap { min-inline-size: 0; overflow-x: auto; border: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .epn-table { inline-size: 100%; border-collapse: collapse; background: var(--canvas, #fff); }
+  .epn-table th, .epn-table td {
+    padding: 12px 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+  .epn-table thead th { border-block-start: 0; background: var(--canvas-soft, #f7f7f7); color: var(--deep-blue, #051c2c); }
+  .epn-table tbody tr:first-child th, .epn-table tbody tr:first-child td { border-block-start-width: 2px; }
+  .epn-example-text code { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  .epn-rows { display: grid; margin: 0; }
+  .epn-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .epn-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .epn-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .epn-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .epn-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .epn-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .epn-technical summary::-webkit-details-marker { display: none; }
+  .epn-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .epn-technical[open] :global(svg) { transform: rotate(90deg); }
+  .epn-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .epn-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .epn-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .epn-section * { transition: none; }
+  }
+</style>

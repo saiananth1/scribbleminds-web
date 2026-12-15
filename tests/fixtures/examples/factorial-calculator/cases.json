@@ -1,0 +1,131 @@
+{
+  "note": "Cases for the factorial-calculator branch in src/tools/suite/calc-suite.ts (lines 182-188): n = Math.trunc(num('value', 10)); if n < 0 or n > 170 throw 'Enter an integer from 0 to 170.'; res starts at the Number 1 and is multiplied by i = 2..n in ascending order (no BigInt); return meta `${n}!` and text `${n}! = ${res}` (plain JS Number-to-string, no grouping, no fmt). num() falls back to 10 only when Number(value) is not finite; empty number fields arrive from the workbench client as null and Number(null) === 0, so they read as 0. Registry default is value 10 with min 0, max 170, step 1, label 'n (0-170)' (src/tools/suite/registry.ts lines 1103-1114). Expectations were verified by replicating that branch exactly, in the same ascending multiplication order, in .scratch/factorial-calculator-probe/probe.mjs (Node/V8 executes the same IEEE-754 double multiplications as the browser). The probe also compared the float against an exact BigInt factorial: the displayed string equals the exact integer through 21!, the float value itself first differs from exact at 23!, and the display switches to exponent form at 22! (values >= 1e21). Processor-only shapes (non-numeric fallback) are marked live:false because the numeric field does not accept that typed input.",
+  "cases": [
+    {
+      "name": "registry defaults left unchanged: 10 factorial is 3628800 with no grouping",
+      "input": { "value": "10" },
+      "expected": { "meta": "10!", "text": "10! = 3628800" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "zero factorial is 1 because the loop never runs",
+      "input": { "value": "0" },
+      "expected": { "meta": "0!", "text": "0! = 1" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "one factorial is also 1",
+      "input": { "value": "1" },
+      "expected": { "meta": "1!", "text": "1! = 1" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "small product 5 factorial is 120",
+      "input": { "value": "5" },
+      "expected": { "meta": "5!", "text": "5! = 120" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "20 factorial still displays every exact digit",
+      "input": { "value": "20" },
+      "expected": { "meta": "20!", "text": "20! = 2432902008176640000" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "21 factorial is the last n whose displayed digits are all exact",
+      "input": { "value": "21" },
+      "expected": { "meta": "21!", "text": "21! = 51090942171709440000" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "22 factorial switches the display to exponent form",
+      "input": { "value": "22" },
+      "expected": { "meta": "22!", "text": "22! = 1.1240007277776077e+21" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "23 factorial is the first stored float that differs from the exact integer",
+      "input": { "value": "23" },
+      "expected": { "meta": "23!", "text": "23! = 2.585201673888498e+22" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "100 factorial displays as a rounded float in exponent form, not all 158 exact digits",
+      "input": { "value": "100" },
+      "expected": { "meta": "100!", "text": "100! = 9.33262154439441e+157" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "170 factorial is the largest allowed n and stays finite",
+      "input": { "value": "170" },
+      "expected": { "meta": "170!", "text": "170! = 7.257415615307994e+306" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "empty field reads as 0, so the result is 0 factorial",
+      "input": { "value": "" },
+      "expected": { "meta": "0!", "text": "0! = 1" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "fraction 5.9 truncates toward zero to 5 factorial",
+      "input": { "value": "5.9" },
+      "expected": { "meta": "5!", "text": "5! = 120" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "fraction -0.5 truncates toward zero to 0 factorial, not an error",
+      "input": { "value": "-0.5" },
+      "expected": { "meta": "0!", "text": "0! = 1" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "fraction 170.9 truncates to the allowed maximum 170",
+      "input": { "value": "170.9" },
+      "expected": { "meta": "170!", "text": "170! = 7.257415615307994e+306" },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "171 is refused with the range message instead of overflowing to Infinity",
+      "input": { "value": "171" },
+      "expected": null,
+      "error": "Enter an integer from 0 to 170.",
+      "live": true
+    },
+    {
+      "name": "negative -1 is refused with the range message",
+      "input": { "value": "-1" },
+      "expected": null,
+      "error": "Enter an integer from 0 to 170.",
+      "live": true
+    },
+    {
+      "name": "fraction -1.5 truncates to -1 and is refused with the range message",
+      "input": { "value": "-1.5" },
+      "expected": null,
+      "error": "Enter an integer from 0 to 170.",
+      "live": true
+    },
+    {
+      "name": "non-numeric processor values fall back to the 10 start",
+      "input": { "value": "abc" },
+      "expected": { "meta": "10!", "text": "10! = 3628800" },
+      "error": null,
+      "live": false
+    }
+  ]
+}

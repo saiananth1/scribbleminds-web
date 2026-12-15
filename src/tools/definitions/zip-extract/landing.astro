@@ -1,0 +1,395 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'choose-archive', label: 'Choose a ZIP archive to extract' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'names-and-downloads', label: 'Entry names and download names' },
+  { id: 'formats-and-limits', label: 'Formats, checks and limits' },
+] as const;
+
+// Every size, name and content below was verified in
+// .scratch/zip-extract-probe/probe.mjs by replicating the reader in
+// src/tools/suite/files-suite.ts (parseZipDirectory / extractZip) and the
+// writer layout in src/tools/zip.ts, then inflating DEFLATE entries with the
+// same DecompressionStream('deflate-raw') call the browser code makes.
+// Fixtures: tests/fixtures/examples/zip-extract/worked-example.zip (519 B)
+// and paths.zip (616 B).
+const workedRows = [
+  ['docs/readme.txt', 'Store', '58 B', '58 B', 'readme.txt'],
+  ['docs/data.csv', 'Deflate', '31 B', '62 B', 'data.csv'],
+  ['media/bytes.bin', 'Store', '8 B', '8 B', 'bytes.bin'],
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="ze-section" aria-labelledby="choose-archive">
+    <h2 id="choose-archive" tabindex="-1">Choose one ZIP archive, then select Extract ZIP</h2>
+    <ol class="ze-steps">
+      <li>
+        <span>
+          <strong>Choose a .zip archive.</strong> That single-file field is the input; the processor reads
+          the first selected file. The picker suggests <code>.zip</code> files, but the extraction code itself
+          checks no extension and no MIME type — it scans the bytes you supply for a ZIP end record (see the
+          technical details). Choosing a file opens the workspace; it does not extract on its own.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Extract ZIP in the workspace.</strong> The result line reads
+          <code>Extracted N file(s) from &lt;archive name&gt; (size total).</code> Below it, a table lists
+          each file entry in central-directory order.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Download each entry separately.</strong> There is one <code>Download &lt;name&gt;</code> link
+          per file entry, in archive order. There is no single re-packed archive to download, and no folder is
+          created by this code — nested entries become individual downloads (see Names below).
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="ze-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: a 519 B archive, three downloads</h2>
+    <p>
+      <code>worked-example.zip</code> holds four entries in its central directory: a <code>docs/</code>
+      directory entry, then the three files below. The directory entry produces no table row and no download,
+      so the result is <code>Extracted 3 file(s) from worked-example.zip (128 B total).</code>
+    </p>
+    <div class="ze-example">
+      <figure>
+        <figcaption>Rows and downloads produced, in archive order</figcaption>
+        <div class="ze-table-wrap">
+          <table class="ze-table">
+            <thead>
+              <tr>
+                <th scope="col">File (as in archive)</th><th scope="col">Method</th>
+                <th scope="col">Compressed</th><th scope="col">Uncompressed</th>
+                <th scope="col">Download name</th>
+              </tr>
+            </thead>
+            <tbody>
+              {workedRows.map((row) => (
+                <tr>{row.map((cell) => <td>{cell}</td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </figure>
+    </div>
+    <p>
+      <code>docs/readme.txt</code> is stored, so its 58 B appear in the archive byte-for-byte and download
+      again as exactly those bytes: <code>Read me first. Stored entries keep their bytes unchanged.</code>
+      <code>docs/data.csv</code> is deflated — 31 B in the archive inflate to the original 62 B of CSV rows.
+      <code>media/bytes.bin</code> is stored binary: its eight bytes
+      <code>00 01 02 7f 80 fe ff 0a</code> download unchanged. The folder parts <code>docs/</code> and
+      <code>media/</code> appear in the File column but in none of the download names.
+    </p>
+  </section>
+
+  <section class="ze-section" aria-labelledby="names-and-downloads">
+    <h2 id="names-and-downloads" tabindex="-1">The table shows archive names; downloads use the leaf name only</h2>
+    <dl class="ze-rows">
+      <div>
+        <dt>File column: the central-directory name, unchanged</dt>
+        <dd>
+          The first table column is the entry name decoded from the central directory, exactly as written in
+          the archive — nested paths, leading <code>../</code>, and backslashes all appear there. Nothing is
+          rewritten in that column.
+        </dd>
+      </div>
+      <div>
+        <dt>Download name: cut at the last slash or backslash</dt>
+        <dd>
+          Each download link is named from the leaf of the entry name: everything up to the last
+          <code>/</code> or <code>\</code> is cut away, and control characters U+0000–U+001F are removed. In
+          the <code>paths.zip</code> fixture, <code>../evil.txt</code> downloads as <code>evil.txt</code>,
+          <code>a/b/report.txt</code> as <code>report.txt</code>, and <code>win\notes.txt</code> as
+          <code>notes.txt</code> — while the table still shows the full original names. If nothing is left
+          after cutting and stripping, the download is named <code>file.bin</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>Traversal segments are cut by that rule, not rejected</dt>
+        <dd>
+          There is no separate check for <code>..</code> segments and no rejection of absolute-looking names:
+          <code>/abs/path/file.txt</code> downloads as <code>file.txt</code> by the same leaf rule. A name that
+          is exactly <code>..</code>, or ends in <code>/..</code>, has that as its leaf, so the leaf itself is
+          <code>..</code> — the code applies the cut and nothing more. This code also never builds a filesystem
+          path from an entry name: each entry becomes an in-memory blob handed to a download link whose
+          <code>download</code> attribute is the leaf name, and the browser decides where a confirmed download
+          is saved.
+        </dd>
+      </div>
+      <div>
+        <dt>Duplicates are not renumbered</dt>
+        <dd>
+          Two entries whose leaves coincide both download under that leaf, in archive order, with no
+          <code>-2</code> suffix added. In <code>paths.zip</code>, <code>a/b/report.txt</code> and
+          <code>other/report.txt</code> each produce a <code>Download report.txt</code> link; the rows above
+          them in the table distinguish the two entries, and their contents differ
+          (<code>First report.</code> then <code>Second report, deflated.</code>).
+        </dd>
+      </div>
+      <div>
+        <dt>Directory entries: forward slash only</dt>
+        <dd>
+          Entries whose names end in <code>/</code> are skipped entirely — no row, no download, and their sizes
+          do not count toward the totals. A name ending in <code>\</code> is not skipped: its leaf is empty, so
+          it downloads as <code>file.bin</code> under the fallback above. Unicode names are decoded as UTF-8,
+          so an entry named <code>résumé.txt</code> downloads under that same name.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="ze-section" aria-labelledby="formats-and-limits">
+    <h2 id="formats-and-limits" tabindex="-1">Stored and DEFLATE entries; no password, no checksum check</h2>
+    <dl class="ze-rows">
+      <div>
+        <dt>Method 0 Store, method 8 Deflate</dt>
+        <dd>
+          Stored entries are copied out byte-for-byte — compressed and uncompressed sizes are the same number.
+          Deflate entries are inflated as a raw DEFLATE stream, so an archive may mix the two methods entry by
+          entry, as the worked example does. Any other compression method stops the whole run: no downloads are
+          returned for that archive, and the error names the method and entry (see the technical details).
+        </dd>
+      </div>
+      <div>
+        <dt>Encrypted entries stop the run</dt>
+        <dd>
+          If the encryption flag (bit 0) is set on any central-directory entry — a directory entry included —
+          extraction stops with <code>Encrypted ZIP archives are not supported.</code> There is no password
+          field and no decryption path in this code.
+        </dd>
+      </div>
+      <div>
+        <dt>CRC-32 values are never read</dt>
+        <dd>
+          The reader takes method, sizes and local-header offset from the central directory, then uses the
+          local header only for its signature and its name/extra lengths to find where the data starts. The
+          CRC-32 fields in both headers are not read, so there is no checksum comparison: in probing, an entry
+          with a deliberately wrong CRC still extracted its stored bytes. Corrupt DEFLATE data instead fails
+          while inflating, with the browser stream's own error.
+        </dd>
+      </div>
+      <div>
+        <dt>Empty files and empty archives</dt>
+        <dd>
+          A zero-byte entry downloads as a zero-byte file (<code>empty.txt</code> in <code>paths.zip</code>).
+          An archive with no entries at all — the 22-byte <code>empty.zip</code> fixture is only an end record
+          — succeeds and reports <code>Extracted 0 file(s) from empty.zip (0 B total).</code> with a header-only
+          table and no download links. An archive of only directory entries behaves the same way.
+        </dd>
+      </div>
+    </dl>
+    <details class="ze-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="ze-rows">
+          <div>
+            <dt>No archive selected</dt>
+            <dd>
+              Running with nothing selected stops with <code>Choose a .zip archive to extract.</code> On the
+              landing page the run button is hidden until an archive is chosen and the workspace opens; from
+              the app workspace, where the button is visible from the start, the same message appears.
+            </dd>
+          </div>
+          <div>
+            <dt>100 MB archive, 100 MB of declared contents</dt>
+            <dd>
+              An archive file larger than 100 MB — 104,857,600 bytes — stops with
+              <code>Choose a ZIP archive up to 100 MB.</code> Separately, the uncompressed sizes declared in the
+              central directory are summed entry by entry before each entry is read; once that running sum
+              exceeds 104,857,600 bytes the run stops with
+              <code>Extracted archive contents exceed the 100 MB browser limit.</code> The verdict uses the
+              declared sizes, checked before decompression. There is no separate per-entry cap and no cap on
+              entry count in the code beyond the table itself.
+            </dd>
+          </div>
+          <div>
+            <dt>Verbatim refusals</dt>
+            <dd>
+              Bytes with no ZIP end record in the last 65,557 bytes fail with
+              <code>Not a valid ZIP archive (missing End of Central Directory).</code> A central-directory
+              offset at or past the end of the file gives <code>Corrupted ZIP central directory.</code>; a
+              central entry with a wrong signature or truncated header gives
+              <code>Invalid ZIP central directory entry.</code>; a bad local header signature gives
+              <code>Invalid local header for &lt;entry name&gt;.</code>; an unsupported method gives
+              <code>Unsupported ZIP compression method (&lt;number&gt;) for &lt;entry name&gt;.</code>; and a
+              browser without a DEFLATE stream gives
+              <code>This browser does not support native DEFLATE decompression.</code>
+            </dd>
+          </div>
+          <div>
+            <dt>What the reader reads, and what it ignores</dt>
+            <dd>
+              Reading starts at the end record: the 16-bit entry count and the 32-bit central-directory offset
+              there decide where the directory is. Per entry it reads the flags, method, both sizes, name,
+              extra and comment lengths, and the local-header offset from the central record. Disk numbers are
+              never read. ZIP64 records and the ZIP64 extra field are not parsed — sizes, offsets and count are
+              the standard fields read as written, so an archive using the ZIP64 sentinel offset
+              <code>0xFFFFFFFF</code> fails with <code>Corrupted ZIP central directory.</code> Archive and entry
+              comments are skipped over by length, never displayed.
+            </dd>
+          </div>
+          <div>
+            <dt>Result line and table formats</dt>
+            <dd>
+              The meta line total is the sum of the declared uncompressed sizes. In the table, Compressed is
+              the central-directory compressed size and Uncompressed is the length of the bytes actually
+              produced for that entry; sizes print as B below 1,024 bytes, KB with one decimal below
+              1,048,576 bytes, and MB with two decimals at or above that. Every download blob is created as
+              <code>application/octet-stream</code>, whatever the entry's own type.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .ze-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .ze-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ze-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ze-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .ze-section p { margin: 0; max-inline-size: 74ch; }
+  .ze-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .ze-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: ze-step;
+  }
+  .ze-steps li {
+    counter-increment: ze-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .ze-steps li::before {
+    content: counter(ze-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .ze-steps span { min-inline-size: 0; }
+
+  .ze-example { display: grid; gap: 16px; min-inline-size: 0; }
+  .ze-example figure { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
+  .ze-example figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ze-table-wrap {
+    overflow-x: auto;
+    min-inline-size: 0;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .ze-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .ze-table th, .ze-table td {
+    padding: 8px 12px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+  .ze-table tbody tr:last-child :is(th, td) { border-block-end: 0; }
+  .ze-table th { font-weight: 700; color: var(--ink, #333); background: var(--canvas-soft, #f7f7f7); }
+
+  .ze-rows { display: grid; margin: 0; }
+  .ze-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ze-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ze-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ze-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .ze-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .ze-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .ze-technical summary::-webkit-details-marker { display: none; }
+  .ze-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .ze-technical[open] :global(svg) { transform: rotate(90deg); }
+  .ze-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .ze-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .ze-rows > div { grid-template-columns: 14rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ze-section * { transition: none; }
+  }
+</style>
