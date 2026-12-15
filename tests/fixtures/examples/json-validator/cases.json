@@ -1,0 +1,185 @@
+{
+  "source": "src/tools/suite/data-extras.ts json-validator branch (lines 153-171, input coercion line 98), replicated in .scratch/json-validator-probe/probe.mjs",
+  "nodeVersion": "v26.15.0",
+  "workedInput": "{\n  \"name\": \"Ada\",\n  \"age\": 30,\n}",
+  "workedNodeError": "Expected double-quoted property name in JSON at position 32 (line 4 column 1)",
+  "workedNodeText": "Expected double-quoted property name in JSON at position 32 (line 4 column 1)\nError at line 4, column 1 (offset 32): …\"Ada\",   \"age\": 30, }…",
+  "validCases": [
+    {
+      "name": "valid object is echoed re-formatted with two-space indent",
+      "live": true,
+      "input": "{\"name\":\"Ada\",\"age\":30,\"active\":true}",
+      "expected": "{\n  \"name\": \"Ada\",\n  \"age\": 30,\n  \"active\": true\n}",
+      "meta": "Valid JSON (object)."
+    },
+    {
+      "name": "valid top-level array",
+      "live": true,
+      "input": "[1,\"two\",true,null]",
+      "expected": "[\n  1,\n  \"two\",\n  true,\n  null\n]",
+      "meta": "Valid JSON (array)."
+    },
+    {
+      "name": "valid top-level number scalar with surrounding whitespace",
+      "live": true,
+      "input": " 42\n",
+      "expected": "42",
+      "meta": "Valid JSON (number)."
+    },
+    {
+      "name": "valid top-level string scalar",
+      "live": true,
+      "input": "\"hi there\"",
+      "expected": "\"hi there\"",
+      "meta": "Valid JSON (string)."
+    },
+    {
+      "name": "valid top-level boolean scalar",
+      "live": true,
+      "input": "true",
+      "expected": "true",
+      "meta": "Valid JSON (boolean)."
+    },
+    {
+      "name": "valid top-level null",
+      "live": true,
+      "input": "null",
+      "expected": "null",
+      "meta": "Valid JSON (null)."
+    },
+    {
+      "name": "deep nesting is valid and re-indented",
+      "live": true,
+      "input": "{\"a\":{\"b\":{\"c\":[1,{\"d\":true}]}}}",
+      "expected": "{\n  \"a\": {\n    \"b\": {\n      \"c\": [\n        1,\n        {\n          \"d\": true\n        }\n      ]\n    }\n  }\n}",
+      "meta": "Valid JSON (object)."
+    },
+    {
+      "name": "duplicate keys are valid syntax; the echo keeps the last value",
+      "live": true,
+      "input": "{\"a\":1,\"b\":9,\"a\":2}",
+      "expected": "{\n  \"a\": 2,\n  \"b\": 9\n}",
+      "meta": "Valid JSON (object)."
+    },
+    {
+      "name": "string escapes are normalized in the echo",
+      "live": true,
+      "input": "{\"a\":\"\\u0041\",\"b\":\"x\\/y\"}",
+      "expected": "{\n  \"a\": \"A\",\n  \"b\": \"x/y\"\n}",
+      "meta": "Valid JSON (object)."
+    },
+    {
+      "name": "numbers are re-rendered in the echo, not copied verbatim",
+      "live": true,
+      "input": "{\"exp\":1e2,\"dec\":1.50}",
+      "expected": "{\n  \"exp\": 100,\n  \"dec\": 1.5\n}",
+      "meta": "Valid JSON (object)."
+    }
+  ],
+  "invalidCases": [
+    {
+      "name": "worked example: trailing comma, error reported at the } on line 4",
+      "live": true,
+      "input": "{\n  \"name\": \"Ada\",\n  \"age\": 30,\n}",
+      "nodeError": "Expected double-quoted property name in JSON at position 32 (line 4 column 1)",
+      "nodeText": "Expected double-quoted property name in JSON at position 32 (line 4 column 1)\nError at line 4, column 1 (offset 32): …\"Ada\",   \"age\": 30, }…",
+      "meta": "Invalid JSON."
+    },
+    {
+      "name": "trailing comma after line 2 property, error at } on line 3 column 1",
+      "live": true,
+      "input": "{\n  \"a\": 1,\n}",
+      "nodeError": "Expected double-quoted property name in JSON at position 12 (line 3 column 1)",
+      "nodeText": "Expected double-quoted property name in JSON at position 12 (line 3 column 1)\nError at line 3, column 1 (offset 12): …{   \"a\": 1, }…",
+      "meta": "Invalid JSON."
+    },
+    {
+      "name": "unclosed brace, error at end of input on line 1 column 8",
+      "live": true,
+      "input": "{\"a\": 1",
+      "nodeError": "Expected ',' or '}' after property value in JSON at position 7 (line 1 column 8)",
+      "nodeText": "Expected ',' or '}' after property value in JSON at position 7 (line 1 column 8)\nError at line 1, column 8 (offset 7): …{\"a\": 1…",
+      "meta": "Invalid JSON."
+    },
+    {
+      "name": "bad token mid-line (tru): V8 message has no position, so no line/column line",
+      "live": true,
+      "input": "{\"a\": tru}",
+      "nodeError": "Unexpected token '}', \"{\"a\": tru}\" is not valid JSON",
+      "nodeText": "Unexpected token '}', \"{\"a\": tru}\" is not valid JSON",
+      "meta": "Invalid JSON."
+    },
+    {
+      "name": "single-quoted key on line 1 column 2",
+      "live": true,
+      "input": "{'a': 1}",
+      "nodeError": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+      "nodeText": "Expected property name or '}' in JSON at position 1 (line 1 column 2)\nError at line 1, column 2 (offset 1): …{'a': 1}…",
+      "meta": "Invalid JSON."
+    },
+    {
+      "name": "missing comma between properties, error at next key line 3 column 3",
+      "live": true,
+      "input": "{\n  \"a\": 1\n  \"b\": 2\n}",
+      "nodeError": "Expected ',' or '}' after property value in JSON at position 13 (line 3 column 3)",
+      "nodeText": "Expected ',' or '}' after property value in JSON at position 13 (line 3 column 3)\nError at line 3, column 3 (offset 13): …{   \"a\": 1   \"b\": 2 }…",
+      "meta": "Invalid JSON."
+    },
+    {
+      "name": "trailing content after a complete value, line 1 column 4",
+      "live": true,
+      "input": "{} {}",
+      "nodeError": "Unexpected non-whitespace character after JSON at position 3 (line 1 column 4)",
+      "nodeText": "Unexpected non-whitespace character after JSON at position 3 (line 1 column 4)\nError at line 1, column 4 (offset 3): …{} {}…",
+      "meta": "Invalid JSON."
+    },
+    {
+      "name": "empty input: invalid, V8 message has no position",
+      "live": true,
+      "input": "",
+      "nodeError": "Unexpected end of JSON input",
+      "nodeText": "Unexpected end of JSON input",
+      "meta": "Invalid JSON."
+    },
+    {
+      "name": "whitespace-only input: invalid like empty, V8 message has no position",
+      "live": true,
+      "input": "  \n\t ",
+      "nodeError": "Unexpected end of JSON input",
+      "nodeText": "Unexpected end of JSON input",
+      "meta": "Invalid JSON."
+    },
+    {
+      "name": "NaN token: invalid, V8 quoted-token message has no position",
+      "live": true,
+      "input": "{\"a\": NaN}",
+      "nodeError": "Unexpected token 'N', \"{\"a\": NaN}\" is not valid JSON",
+      "nodeText": "Unexpected token 'N', \"{\"a\": NaN}\" is not valid JSON",
+      "meta": "Invalid JSON."
+    },
+    {
+      "name": "Infinity token: invalid, V8 quoted-token message has no position",
+      "live": true,
+      "input": "{\"a\": Infinity}",
+      "nodeError": "Unexpected token 'I', \"{\"a\": Infinity}\" is not valid JSON",
+      "nodeText": "Unexpected token 'I', \"{\"a\": Infinity}\" is not valid JSON",
+      "meta": "Invalid JSON."
+    },
+    {
+      "name": "comment inside an object: invalid, position on line 1 column 9",
+      "live": true,
+      "input": "{\"a\": 1 /* hi */}",
+      "nodeError": "Expected ',' or '}' after property value in JSON at position 8 (line 1 column 9)",
+      "nodeText": "Expected ',' or '}' after property value in JSON at position 8 (line 1 column 9)\nError at line 1, column 9 (offset 8): …{\"a\": 1 /* hi */}…",
+      "meta": "Invalid JSON."
+    },
+    {
+      "name": "BOM-prefixed JSON: invalid, nothing strips U+FEFF before JSON.parse",
+      "live": false,
+      "input": "﻿{\"a\":1}",
+      "nodeError": "Unexpected token '﻿', \"﻿{\"a\":1}\" is not valid JSON",
+      "nodeText": "Unexpected token '﻿', \"﻿{\"a\":1}\" is not valid JSON",
+      "meta": "Invalid JSON."
+    }
+  ]
+}

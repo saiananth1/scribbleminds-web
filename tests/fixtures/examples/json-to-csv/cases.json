@@ -1,0 +1,367 @@
+{
+  "source": "src/tools/suite/data-suite.ts toCsv (lines 65-78) + json-to-csv branch (lines 267-299), replicated verbatim in .scratch/json-to-csv-probe/probe.mjs. Rows are joined with LF only (no '\\r\\n', no trailing newline); no formula-prefix neutralisation exists in the code.",
+  "cases": [
+    {
+      "name": "worked example later row extra key joins the header",
+      "live": true,
+      "input": "[\n  {\"id\": 1, \"name\": \"Alice\", \"city\": \"London\"},\n  {\"id\": 2, \"name\": \"Bob\", \"city\": \"Leeds\", \"note\": \"team lead\"}\n]",
+      "expected": "id,name,city,note\n1,Alice,London,\n2,Bob,Leeds,team lead",
+      "meta": "Exported 3 CSV row(s).",
+      "filename": "data.csv",
+      "previewRows": [
+        [
+          "id",
+          "name",
+          "city",
+          "note"
+        ],
+        [
+          "1",
+          "Alice",
+          "London",
+          ""
+        ],
+        [
+          "2",
+          "Bob",
+          "Leeds",
+          "team lead"
+        ]
+      ]
+    },
+    {
+      "name": "nested object and array cells become compact JSON text",
+      "live": true,
+      "input": "[\n  {\"id\": 1, \"meta\": {\"by\": \"Ada\"}, \"tags\": [\"ops\", \"lead\"]},\n  {\"id\": 2, \"meta\": null, \"tags\": []}\n]",
+      "expected": "id,meta,tags\n1,\"{\"\"by\"\":\"\"Ada\"\"}\",\"[\"\"ops\"\",\"\"lead\"\"]\"\n2,,[]",
+      "meta": "Exported 3 CSV row(s).",
+      "filename": "data.csv",
+      "previewRows": [
+        [
+          "id",
+          "meta",
+          "tags"
+        ],
+        [
+          "1",
+          "{\"by\":\"Ada\"}",
+          "[\"ops\",\"lead\"]"
+        ],
+        [
+          "2",
+          "",
+          "[]"
+        ]
+      ]
+    },
+    {
+      "name": "uniform objects numbers booleans null zero and false",
+      "live": true,
+      "input": "[{\"id\":1,\"price\":9.5,\"active\":true},{\"id\":0,\"price\":0,\"active\":false},{\"id\":3,\"price\":null,\"active\":true}]",
+      "expected": "id,price,active\n1,9.5,true\n0,0,false\n3,,true",
+      "meta": "Exported 4 CSV row(s).",
+      "filename": "data.csv",
+      "previewRows": [
+        [
+          "id",
+          "price",
+          "active"
+        ],
+        [
+          "1",
+          "9.5",
+          "true"
+        ],
+        [
+          "0",
+          "0",
+          "false"
+        ],
+        [
+          "3",
+          "",
+          "true"
+        ]
+      ]
+    },
+    {
+      "name": "later row new key appended in first-seen order",
+      "live": true,
+      "input": "[{\"a\":1,\"c\":3},{\"b\":2,\"a\":9}]",
+      "expected": "a,c,b\n1,3,\n9,,2",
+      "meta": "Exported 3 CSV row(s).",
+      "filename": "data.csv",
+      "previewRows": [
+        [
+          "a",
+          "c",
+          "b"
+        ],
+        [
+          "1",
+          "3",
+          ""
+        ],
+        [
+          "9",
+          "",
+          "2"
+        ]
+      ]
+    },
+    {
+      "name": "commas quotes newline quoted padded spaces not quoted",
+      "live": true,
+      "input": "[{\"id\":1,\"note\":\"said \\\"ship it\\\", twice\"},{\"id\":2,\"note\":\"line1\\nline2\"},{\"id\":3,\"note\":\"  padded  \"}]",
+      "expected": "id,note\n1,\"said \"\"ship it\"\", twice\"\n2,\"line1\nline2\"\n3,  padded  ",
+      "meta": "Exported 4 CSV row(s).",
+      "filename": "data.csv",
+      "previewRows": [
+        [
+          "id",
+          "note"
+        ],
+        [
+          "1",
+          "said \"ship it\", twice"
+        ],
+        [
+          "2",
+          "line1\nline2"
+        ],
+        [
+          "3",
+          "  padded  "
+        ]
+      ]
+    },
+    {
+      "name": "leading formula characters are written without any prefix",
+      "live": true,
+      "input": "[{\"id\":1,\"note\":\"=1+1\"},{\"id\":2,\"note\":\"+1+1\"},{\"id\":3,\"note\":\"@SUM(A1:A2)\"},{\"id\":4,\"note\":\"-5\"}]",
+      "expected": "id,note\n1,=1+1\n2,+1+1\n3,@SUM(A1:A2)\n4,-5",
+      "meta": "Exported 5 CSV row(s).",
+      "filename": "data.csv",
+      "previewRows": [
+        [
+          "id",
+          "note"
+        ],
+        [
+          "1",
+          "=1+1"
+        ],
+        [
+          "2",
+          "+1+1"
+        ],
+        [
+          "3",
+          "@SUM(A1:A2)"
+        ],
+        [
+          "4",
+          "-5"
+        ]
+      ]
+    },
+    {
+      "name": "negative number cell written bare",
+      "live": true,
+      "input": "[{\"id\":1,\"balance\":-5}]",
+      "expected": "id,balance\n1,-5",
+      "meta": "Exported 2 CSV row(s).",
+      "filename": "data.csv",
+      "previewRows": [
+        [
+          "id",
+          "balance"
+        ],
+        [
+          "1",
+          "-5"
+        ]
+      ]
+    },
+    {
+      "name": "carriage return alone unquoted CRLF pair quoted",
+      "live": true,
+      "input": "[{\"id\":1,\"note\":\"a\\rb\"},{\"id\":2,\"note\":\"a\\r\\nb\"}]",
+      "expected": "id,note\n1,a\rb\n2,\"a\r\nb\"",
+      "meta": "Exported 3 CSV row(s).",
+      "filename": "data.csv",
+      "previewRows": [
+        [
+          "id",
+          "note"
+        ],
+        [
+          "1",
+          "a\rb"
+        ],
+        [
+          "2",
+          "a\r\nb"
+        ]
+      ]
+    },
+    {
+      "name": "header names quoted like cells",
+      "live": true,
+      "input": "[{\"a,b\":1,\"say \\\"hi\\\"\":2}]",
+      "expected": "\"a,b\",\"say \"\"hi\"\"\"\n1,2",
+      "meta": "Exported 2 CSV row(s).",
+      "filename": "data.csv",
+      "previewRows": [
+        [
+          "a,b",
+          "say \"hi\""
+        ],
+        [
+          "1",
+          "2"
+        ]
+      ]
+    },
+    {
+      "name": "array of arrays has no header row",
+      "live": true,
+      "input": "[[1,2],[3,4]]",
+      "expected": "1,2\n3,4",
+      "meta": "Exported 2 CSV row(s).",
+      "filename": "data.csv",
+      "previewRows": [
+        [
+          "1",
+          "2"
+        ],
+        [
+          "3",
+          "4"
+        ]
+      ]
+    },
+    {
+      "name": "object cell inside an inner array String-coerced",
+      "live": true,
+      "input": "[[1,{\"a\":1}],[true,null]]",
+      "expected": "1,[object Object]\ntrue,",
+      "meta": "Exported 2 CSV row(s).",
+      "filename": "data.csv",
+      "previewRows": [
+        [
+          "1",
+          "[object Object]"
+        ],
+        [
+          "true",
+          ""
+        ]
+      ]
+    },
+    {
+      "name": "array of scalars yields empty rows and LF separators only",
+      "live": true,
+      "input": "[1,2,3]",
+      "expected": "\n\n\n",
+      "meta": "Exported 4 CSV row(s).",
+      "filename": "data.csv",
+      "previewRows": [
+        [],
+        [],
+        [],
+        []
+      ]
+    },
+    {
+      "name": "array holding one empty object yields two empty rows",
+      "live": true,
+      "input": "[{}]",
+      "expected": "\n",
+      "meta": "Exported 2 CSV row(s).",
+      "filename": "data.csv",
+      "previewRows": [
+        [],
+        []
+      ]
+    },
+    {
+      "name": "scalar row among objects contributes no keys and empty cells",
+      "live": true,
+      "input": "[{\"a\":1},5,{\"a\":3,\"b\":4}]",
+      "expected": "a,b\n1,\n,\n3,4",
+      "meta": "Exported 4 CSV row(s).",
+      "filename": "data.csv",
+      "previewRows": [
+        [
+          "a",
+          "b"
+        ],
+        [
+          "1",
+          ""
+        ],
+        [
+          "",
+          ""
+        ],
+        [
+          "3",
+          "4"
+        ]
+      ]
+    },
+    {
+      "name": "unicode kept and empty string cell empty",
+      "live": true,
+      "input": "[{\"id\":1,\"city\":\"Zürich\"},{\"id\":2,\"city\":\"\"}]",
+      "expected": "id,city\n1,Zürich\n2,",
+      "meta": "Exported 3 CSV row(s).",
+      "filename": "data.csv",
+      "previewRows": [
+        [
+          "id",
+          "city"
+        ],
+        [
+          "1",
+          "Zürich"
+        ],
+        [
+          "2",
+          ""
+        ]
+      ]
+    },
+    {
+      "name": "empty array is refused",
+      "live": true,
+      "input": "[]",
+      "error": "Provide a non-empty JSON array of objects or arrays."
+    },
+    {
+      "name": "top-level object is refused",
+      "live": true,
+      "input": "{\"a\":1}",
+      "error": "Provide a non-empty JSON array of objects or arrays."
+    },
+    {
+      "name": "top-level scalar is refused",
+      "live": true,
+      "input": "42",
+      "error": "Provide a non-empty JSON array of objects or arrays."
+    },
+    {
+      "name": "empty input fails JSON parsing",
+      "live": true,
+      "input": "",
+      "error": "Invalid JSON: Unexpected end of JSON input"
+    },
+    {
+      "name": "trailing comma fails JSON parsing",
+      "live": true,
+      "input": "[{\"id\":1},]",
+      "error": "Invalid JSON: Unexpected token ']', \"[{\"id\":1},]\" is not valid JSON"
+    }
+  ]
+}

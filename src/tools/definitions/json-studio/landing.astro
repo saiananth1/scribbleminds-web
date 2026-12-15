@@ -1,0 +1,396 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'one-box-three-modes', label: 'Three modes' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-each-mode-works', label: 'How each mode works' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Exact before/after text, replicated from the json-studio branch in
+// src/tools/suite/data-extras.ts (lines 198-219: JSON.parse, then
+// JSON.stringify with a two-space indent for format, no indent for minify,
+// and a simple dot/bracket walk for path) and verified with
+// .scratch/json-studio-probe/probe.mjs.
+const workedInput = '{"site":"Scribbleminds","tools":612,"offline":true,"tags":["data","json"],"owner":{"name":"Ada","role":"editor"}}';
+
+const workedFormatted = [
+  '{',
+  '  "site": "Scribbleminds",',
+  '  "tools": 612,',
+  '  "offline": true,',
+  '  "tags": [',
+  '    "data",',
+  '    "json"',
+  '  ],',
+  '  "owner": {',
+  '    "name": "Ada",',
+  '    "role": "editor"',
+  '  }',
+  '}',
+].join('\n');
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <div class="jstudio-guide">
+    <section class="jstudio-section" aria-labelledby="one-box-three-modes">
+      <h2 id="one-box-three-modes" tabindex="-1">One input box, three modes</h2>
+      <ol class="jstudio-steps">
+        <li>
+          <span>
+            <strong>Paste into Input text.</strong> That textarea is the field shown first, and there is
+            no file-import field. Paste one JSON value: an object, an array, or a single scalar such as
+            <code>"hi"</code>, <code>42</code>, <code>true</code> or <code>null</code>.
+          </span>
+        </li>
+        <li>
+          <span>
+            <strong>Choose Mode.</strong> On the landing page only Input text is shown; <strong>Mode</strong>
+            and <strong>JSONPath</strong> appear once the workspace opens. Mode starts at <code>format</code>
+            and offers <code>minify</code> and <code>path</code> as well. The JSONPath field starts at
+            <code>$</code> and is read only in path mode.
+          </span>
+        </li>
+        <li>
+          <span>
+            <strong>Select JSON Studio, then Copy output.</strong> The meta line names what happened:
+            <code>Formatted JSON (2-space indent).</code>, <code>Minified JSON.</code>, or
+            <code>Value at &lt;path&gt;</code> in path mode. This tool offers no download link — Copy
+            output copies the shown text.
+          </span>
+        </li>
+      </ol>
+    </section>
+
+    <section class="jstudio-section" aria-labelledby="worked-examples">
+      <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+      <p>
+        Format mode takes the compact worked document and reprints it with two-space indent. The meta
+        line reads <code>Formatted JSON (2-space indent).</code>
+      </p>
+      <div class="jstudio-example">
+        <figure>
+          <figcaption>Before — compact JSON in Input text</figcaption>
+          <pre class="jstudio-input">{workedInput}</pre>
+        </figure>
+        <figure>
+          <figcaption>After — format mode output</figcaption>
+          <pre class="jstudio-output">{workedFormatted}</pre>
+        </figure>
+      </div>
+      <p>
+        Minify mode runs the same document the other way: the formatted text above becomes the single
+        compact line pasted first, and the meta line reads <code>Minified JSON.</code> Nothing but the
+        spacing between tokens changes in either direction, apart from the number respelling covered
+        under Limits.
+      </p>
+      <p>
+        Path mode reads the JSONPath field instead of reprinting the document:
+        <code>$.owner.name</code> gives <code>"Ada"</code>, <code>$.tags[1]</code> gives
+        <code>"json"</code>, and <code>$</code> alone gives the whole document formatted exactly as in
+        the format example. A path that matches nothing, such as <code>$.missing</code>, prints the
+        literal word <code>undefined</code> with the meta line <code>Value at $.missing</code>.
+      </p>
+    </section>
+
+    <section class="jstudio-section" aria-labelledby="how-each-mode-works">
+      <h2 id="how-each-mode-works" tabindex="-1">How each mode works</h2>
+      <dl class="jstudio-rows">
+        <div>
+          <dt>format — parse, then print with two spaces</dt>
+          <dd>
+            The text is parsed first, then printed with a fixed two-space indent and expanded arrays —
+            <code>[1,2]</code> takes three lines. There is no indent choice, no key sorting and no
+            repair step. The JSONPath field is ignored in this mode. The result line reads
+            “Formatted JSON (2-space indent).”
+          </dd>
+        </div>
+        <div>
+          <dt>minify — parse, then print with no indent</dt>
+          <dd>
+            The parsed value is printed as one line with no spaces or line breaks between tokens. The
+            JSONPath field is ignored here too, so a path typed while in format mode has no effect
+            until Mode is changed to <code>path</code>.
+          </dd>
+        </div>
+        <div>
+          <dt>path — walk dot segments from the root</dt>
+          <dd>
+            A leading <code>$</code> and one following dot are stripped, the rest is split on dots, and
+            each segment names a key, optionally followed by one bracket index such as
+            <code>tags[1]</code>. The <code>$</code> is optional: <code>owner.name</code> reaches the
+            same value as <code>$.owner.name</code>. Empty segments are skipped, so a doubled dot
+            changes nothing, and the field is trimmed before use. The value found is printed with the
+            same two-space indent as format mode, so a string result keeps its quotes.
+          </dd>
+        </div>
+        <div>
+          <dt>path — what a miss looks like</dt>
+          <dd>
+            A key that is not there, a deeper segment under a missing key, and an array index past the
+            end all end at the same place: the output text is the literal word <code>undefined</code>, with no
+            error shown. That word is a miss signal, not JSON — copy it knowing it will not parse
+            elsewhere.
+          </dd>
+        </div>
+        <div>
+          <dt>Any top-level value works in every mode</dt>
+          <dd>
+            The input does not have to be an object. A top-level array formats or minifies as an array,
+            and a scalar such as <code>42</code> or <code>null</code> comes back unchanged in both
+            modes. In path mode, <code>$</code> on a scalar returns that scalar.
+          </dd>
+        </div>
+      </dl>
+      <details class="jstudio-technical">
+        <summary>Path and parsing details to check <Icon name="chevron" size={20} /></summary>
+        <div>
+          <dl class="jstudio-rows">
+            <div>
+              <dt>Only one bracket index per segment</dt>
+              <dd>
+                A segment is a key plus at most one <code>[index]</code>. A bare bracket at the root
+                (<code>$[0]</code>) or a second bracket (<code>$.tags[0][1]</code>) matches neither
+                shape and stops the run — see Limits for the exact message. There are no wildcards,
+                filters, quoted keys or recursive-descent steps: this is a simple key walk, not a
+                full JSONPath engine.
+              </dd>
+            </div>
+            <div>
+              <dt>Walking through a scalar stops where it is</dt>
+              <dd>
+                Once the walk reaches a string, number, boolean or <code>null</code>, later segments
+                do not descend or fail — the scalar itself is returned. So <code>$.site.length</code>
+                on the worked document returns <code>"Scribbleminds"</code>, not a length. A numeric
+                segment after a dot does index an array: <code>$.tags.1</code> returns
+                <code>"json"</code>.
+              </dd>
+            </div>
+            <div>
+              <dt>Keys containing dots cannot be addressed</dt>
+              <dd>
+                Splitting on dots is unconditional, so a key such as <code>a.b</code> in the source is
+                read as nested keys <code>a</code> then <code>b</code>. Keys with spaces or brackets
+                are likewise unreachable in path mode even though format and minify handle them fine.
+              </dd>
+            </div>
+            <div>
+              <dt>Parsing respells numbers and drops earlier duplicates</dt>
+              <dd>
+                Because output is printed from the parsed value, written spellings are lost:
+                <code>1.50</code> prints as <code>1.5</code>, <code>1e3</code> as <code>1000</code> and
+                <code>2.0</code> as <code>2</code>. A repeated key keeps only its last value, and
+                integer-like keys enumerate in numeric order before string keys:
+                <code>{'{"10":"ten","2":"two","a":1}'}</code> formats with <code>"2"</code> first, then
+                <code>"10"</code>, then <code>"a"</code>, even though the source lists them in the
+                opposite order.
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </details>
+    </section>
+
+    <section class="jstudio-section" aria-labelledby="limits-and-errors">
+      <h2 id="limits-and-errors" tabindex="-1">Limits: invalid JSON, unsupported paths and output size</h2>
+      <dl class="jstudio-rows">
+        <div>
+          <dt>Invalid JSON in any mode: meta “JSON error.”, parser message as output</dt>
+          <dd>
+            Text that does not parse — an empty box, whitespace only, a trailing comma such as
+            <code>{'{"a":1,}'}</code>, or plain words — stops before any mode runs. All three modes
+            answer the same way: the meta line reads exactly <code>JSON error.</code> and the output
+            text is the parser's own message for that input, with no wording added by this tool and no
+            line or column of its own. Fix the JSON in Input text and select JSON Studio again; there
+            is no repair attempt.
+          </dd>
+        </div>
+        <div>
+          <dt>Unsupported path segment keeps the same envelope</dt>
+          <dd>
+            A path segment that is neither a key nor a key with one bracket index — <code>$[0]</code>
+            at the root, or <code>$</code>.tags<code>[0][1]</code> with two brackets — reports
+            <code>JSON error.</code> as the meta line and <code>Unsupported path segment: [0]</code>
+            (naming the segment as written after any leading <code>$</code> is stripped) as the output
+            text. Rewrite the path with dot segments and at most one index per segment.
+          </dd>
+        </div>
+        <div>
+          <dt>Fixed layout, no extras</dt>
+          <dd>
+            Format always uses two spaces; there is no 4-space, tab or sort-keys option, and minify
+            has no keep-newlines variant. No mode adds or removes keys — apart from the parse effects
+            above, a repeated key keeps its last value and every other entry is carried through. The
+            result is text with a Copy output button and no download link.
+          </dd>
+        </div>
+      </dl>
+      <details class="jstudio-technical">
+        <summary>Technical details <Icon name="chevron" size={20} /></summary>
+        <div>
+          <dl class="jstudio-rows">
+            <div>
+              <dt>Mode fall-through</dt>
+              <dd>
+                Only the exact values <code>minify</code> and <code>path</code> branch away from the
+                default: an empty mode value, and any other value the processor is handed, takes the
+                format path with the two-space print and its meta line. The Mode select itself only
+                offers the three named values.
+              </dd>
+            </div>
+            <div>
+              <dt>Long output preview</dt>
+              <dd>
+                The on-screen preview is truncated after 600 lines or 120,000 characters, with a note
+                naming the total line count. <strong>Copy output</strong> always contains the full
+                result rather than selecting from a truncated preview.
+              </dd>
+            </div>
+            <div>
+              <dt>Empty JSONPath field means the root</dt>
+              <dd>
+                Clearing the JSONPath field does not produce <code>Value at </code> with nothing after
+                it: an empty field is treated as <code>$</code>, so path mode returns the whole
+                document formatted and the meta line reads <code>Value at $</code>.
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </details>
+    </section>
+  </div>
+</ToolLandingGuide>
+
+<style>
+  .jstudio-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .jstudio-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .jstudio-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .jstudio-section p { margin: 0; max-inline-size: 74ch; }
+  .jstudio-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .jstudio-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: jstudio-step;
+  }
+  .jstudio-steps li {
+    counter-increment: jstudio-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .jstudio-steps li::before {
+    content: counter(jstudio-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .jstudio-steps span { min-inline-size: 0; }
+
+  .jstudio-example { display: grid; gap: 16px; min-inline-size: 0; }
+  .jstudio-example figure { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
+  .jstudio-example figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .jstudio-example pre {
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-x: auto;
+    min-inline-size: 0;
+  }
+
+  .jstudio-rows { display: grid; margin: 0; }
+  .jstudio-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .jstudio-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .jstudio-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .jstudio-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .jstudio-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .jstudio-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .jstudio-technical summary::-webkit-details-marker { display: none; }
+  .jstudio-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .jstudio-technical[open] :global(svg) { transform: rotate(90deg); }
+  .jstudio-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .jstudio-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .jstudio-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .jstudio-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .jstudio-section * { transition: none; }
+  }
+</style>

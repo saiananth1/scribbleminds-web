@@ -1,0 +1,323 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'validate-json', label: 'Validate the JSON' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Exact text replicated from the json-validator branch in
+// src/tools/suite/data-extras.ts (lines 153-171) and verified with
+// .scratch/json-validator-probe/probe.mjs (Node v26.15.0, V8). The invalid
+// output below is the V8 wording: the first line is that engine's
+// JSON.parse message verbatim, and the second line exists only because
+// that message carries "at position 32". Other engines word the first
+// line differently and may give no second line at all (see Limits).
+const workedInput = ['{', '  "name": "Ada",', '  "age": 30,', '}'].join('\n');
+
+const workedOutput =
+  'Expected double-quoted property name in JSON at position 32 (line 4 column 1)\nError at line 4, column 1 (offset 32): …"Ada",   "age": 30, }…';
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <div class="jv-guide">
+    <section class="jv-section" aria-labelledby="validate-json">
+      <h2 id="validate-json" tabindex="-1">Paste the JSON, then select JSON Validator</h2>
+      <ol class="jv-steps">
+        <li>
+          <span>
+            <strong>Paste into Input text.</strong> That textarea is the only field — no file-import
+            field and no options to choose first. Paste one JSON value: an object, an array, or a
+            top-level string, number, boolean or <code>null</code> all parse the same way.
+          </span>
+        </li>
+        <li>
+          <span>
+            <strong>Select JSON Validator, then read the meta line.</strong> Text that parses reports{' '}
+            <code>Valid JSON (object).</code>, <code>Valid JSON (array).</code>,{' '}
+            <code>Valid JSON (string).</code>, <code>Valid JSON (number).</code>,{' '}
+            <code>Valid JSON (boolean).</code> or <code>Valid JSON (null).</code>, and the output is
+            the parsed value printed again with a two-space indent — a re-formatted echo, not a
+            verbatim copy of what you pasted. Text that does not parse reports{' '}
+            <code>Invalid JSON.</code>
+          </span>
+        </li>
+        <li>
+          <span>
+            <strong>On <code>Invalid JSON.</code>, go to the reported line and column.</strong> The
+            first output line is the browser’s own <code>JSON.parse</code> message. When that
+            message carries a character offset, a second line follows in the form{' '}
+            <code>Error at line 4, column 1 (offset 32): …</code> followed by a flattened snippet of
+            the text around the offset. The parser reports where it noticed the problem, which is
+            often the character after the real mistake, so check just before that spot too. Fix
+            one error, run again, and repeat — one run reports one error. Copy output once the
+            meta line reads Valid.
+          </span>
+        </li>
+      </ol>
+    </section>
+
+    <section class="jv-section" aria-labelledby="worked-example">
+      <h2 id="worked-example" tabindex="-1">Worked example: a trailing comma</h2>
+      <p>
+        The <code>age</code> line ends with a comma and no property follows it. The parser accepts
+        the comma, then stops at the closing brace on line 4 expecting another property name — so
+        the error spot is line 4, column 1, while the character to delete is the comma at the end
+        of line 3.
+      </p>
+      <div class="jv-example">
+        <figure>
+          <figcaption>Before — pasted JSON</figcaption>
+          <pre class="jv-input">{workedInput}</pre>
+        </figure>
+        <figure>
+          <figcaption>After — invalid output, V8 wording</figcaption>
+          <pre class="jv-output">{workedOutput}</pre>
+        </figure>
+      </div>
+      <p>
+        Offset 32 is the zero-based character index of that closing brace; the line and column are
+        counted from the text before it. Shown here with the wording V8 (Chrome and Node) produces.
+        Other browsers phrase the first line in their own words, and when their message carries no
+        character offset there is no second line — see Limits below. Removing the trailing comma
+        makes the same text valid.
+      </p>
+    </section>
+
+    <section class="jv-section" aria-labelledby="limits-and-errors">
+      <h2 id="limits-and-errors" tabindex="-1">Limits: syntax only, and a conditional line/column</h2>
+      <dl class="jv-rows">
+        <div>
+          <dt>Syntax only — no schema, no meaning checks</dt>
+          <dd>
+            The only question answered is whether the text parses as JSON. A value with the wrong
+            type, a missing expected key, or a string where a number belongs still reports Valid,
+            because nothing beyond <code>JSON.parse</code> is checked. Use a schema check
+            separately where the shape of the data matters.
+          </dd>
+        </div>
+        <div>
+          <dt>Line and column appear only when the browser message gives an offset</dt>
+          <dd>
+            The second output line is built only when the browser’s <code>JSON.parse</code> message
+            contains a position number. Many current V8 messages do not: a trailing comma in an
+            array, a <code>NaN</code> or <code>Infinity</code> token, and a bad keyword such as{' '}
+            <code>{'{"a": tru}'}</code> produce a quoted-token message with no offset, so the output
+            is that message alone. Browsers that phrase errors with a line and column but without
+            the word “position” get the same single-line result. The registry description’s promise
+            of exact line and column therefore holds only in engines whose messages carry an
+            offset.
+          </dd>
+        </div>
+        <div>
+          <dt>Empty, whitespace-only and BOM-prefixed text are invalid</dt>
+          <dd>
+            An empty field and a field holding only spaces and line breaks report{' '}
+            <code>Invalid JSON.</code> with no line/column line. A byte-order mark at the start is
+            not stripped before parsing, so BOM-prefixed JSON is refused the same way — remove the
+            mark and run again.
+          </dd>
+        </div>
+        <div>
+          <dt>Duplicate keys pass; the echo keeps the last value</dt>
+          <dd>
+            A repeated key is valid JSON syntax, but the valid output is a fresh print of the
+            parsed value: <code>{'{"a":1,"b":9,"a":2}'}</code> echoes with only{' '}
+            <code>{'"a": 2'}</code>, at the position where <code>a</code> first appeared. Number
+            spellings are re-rendered too — <code>1e2</code> echoes as <code>100</code> and{' '}
+            <code>1.50</code> as <code>1.5</code> — so compare the echo with your pasted text before
+            relying on it.
+          </dd>
+        </div>
+        <div>
+          <dt>One error per run, and strict JSON only</dt>
+          <dd>
+            Parsing stops at the first fault, so a document with two mistakes shows only the
+            first; fix it and run again to surface the next. Trailing content after a complete
+            value (<code>{'{} {}'}</code>), single-quoted strings, comments, and{' '}
+            <code>NaN</code> / <code>Infinity</code> tokens are all invalid, because{' '}
+            <code>JSON.parse</code> rejects each of them.
+          </dd>
+        </div>
+      </dl>
+      <details class="jv-technical">
+        <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+        <div>
+          <dl class="jv-rows">
+            <div>
+              <dt>Where the line and column come from</dt>
+              <dd>
+                The registry entry (src/tools/suite/registry.ts line 3913, slug{' '}
+                <code>json-validator</code>) defines the single textarea field{' '}
+                <code>input</code> (9 rows, labelled Input text) with the action JSON Validator.
+                The processor branch in src/tools/suite/data-extras.ts (lines 153–171, input
+                coerced at line 98 with no trim) parses with <code>JSON.parse</code>. On failure it
+                searches the engine message for a position number with the pattern{' '}
+                <code>/position\s+(\d+)/i</code> (line 160); when that matches, the line is the
+                count of line feeds before the offset plus one (line 165) and the column is the
+                offset minus the index of the last line feed before it (line 166), so columns count
+                characters from 1 and a tab counts as one character. The snippet is the 40
+                characters around the offset with line feeds replaced by spaces, ellipses at both
+                ends always — there is no caret. With no offset in the message, the output is the
+                bare engine message under an <code>Invalid JSON.</code> meta line (line 169).
+              </dd>
+            </div>
+            <div>
+              <dt>What a valid run returns</dt>
+              <dd>
+                A successful parse returns the meta line <code>Valid JSON (kind).</code> — kind is{' '}
+                <code>array</code> or <code>null</code> where those apply, otherwise the JavaScript
+                type name — plus the value re-printed with a two-space indent (line 157), and no
+                download. Because the output is re-printed from the parsed value, duplicate keys
+                collapse to their last value, number spellings are re-rendered, and escape
+                spellings are normalized; none of that is checked or warned about.
+              </dd>
+            </div>
+            <div>
+              <dt>What validation does not do</dt>
+              <dd>
+                It does not check a schema, required keys, value types or ranges, repair invalid
+                JSON, strip a leading byte-order mark, report more than the first error, or locate
+                an error in engines whose parse messages carry no character offset.
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </details>
+    </section>
+  </div>
+</ToolLandingGuide>
+
+<style>
+  .jv-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .jv-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .jv-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .jv-section p { margin: 0; max-inline-size: 74ch; }
+  .jv-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .jv-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: jv-step;
+  }
+  .jv-steps li {
+    counter-increment: jv-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .jv-steps li::before {
+    content: counter(jv-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .jv-steps span { min-inline-size: 0; }
+
+  .jv-example { display: grid; gap: 16px; min-inline-size: 0; }
+  .jv-example figure { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
+  .jv-example figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .jv-example pre {
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-x: auto;
+    min-inline-size: 0;
+  }
+
+  .jv-rows { display: grid; margin: 0; }
+  .jv-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .jv-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .jv-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .jv-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .jv-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .jv-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .jv-technical summary::-webkit-details-marker { display: none; }
+  .jv-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .jv-technical[open] :global(svg) { transform: rotate(90deg); }
+  .jv-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .jv-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .jv-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .jv-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .jv-section * { transition: none; }
+  }
+</style>

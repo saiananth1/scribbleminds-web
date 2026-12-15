@@ -1,0 +1,195 @@
+{
+  "source": "src/tools/suite/data-suite.ts sqlLiteral (lines 228-233) + json-to-sql branch (lines 370-394), replicated in .scratch/json-to-sql-probe/probe.mjs",
+  "cases": [
+    {
+      "name": "worked example users apostrophe booleans float and null",
+      "live": true,
+      "tableName": "users",
+      "input": "[\n  {\"id\": 1, \"name\": \"O'Brien\", \"active\": true, \"score\": 9.5, \"note\": null},\n  {\"id\": 2, \"name\": \"Bob\", \"active\": false, \"score\": 7, \"note\": \"new\"}\n]",
+      "expected": "INSERT INTO users (id, name, active, score, note) VALUES (1, 'O''Brien', TRUE, 9.5, NULL);\nINSERT INTO users (id, name, active, score, note) VALUES (2, 'Bob', FALSE, 7, 'new');",
+      "meta": "Generated 2 SQL INSERT statement(s) for \"users\".",
+      "filename": "users.sql"
+    },
+    {
+      "name": "single quote doubled other characters untouched unicode kept",
+      "live": true,
+      "tableName": "records",
+      "input": "[{\"id\":1,\"note\":\"O'Brien said \\\"hi\\\" \\\\ path\",\"multi\":\"line1\\nline2\",\"city\":\"Zürich\"}]",
+      "expected": "INSERT INTO records (id, note, multi, city) VALUES (1, 'O''Brien said \"hi\" \\ path', 'line1\nline2', 'Zürich');",
+      "meta": "Generated 1 SQL INSERT statement(s) for \"records\".",
+      "filename": "records.sql"
+    },
+    {
+      "name": "single row produces one insert",
+      "live": true,
+      "tableName": "records",
+      "input": "[{\"id\":1,\"name\":\"Ada\"}]",
+      "expected": "INSERT INTO records (id, name) VALUES (1, 'Ada');",
+      "meta": "Generated 1 SQL INSERT statement(s) for \"records\".",
+      "filename": "records.sql"
+    },
+    {
+      "name": "numbers are bare and re-rendered after parsing",
+      "live": true,
+      "tableName": "records",
+      "input": "[{\"id\":42,\"price\":3.14,\"qty\":-7,\"total\":1e3,\"ratio\":9.50,\"zero\":0}]",
+      "expected": "INSERT INTO records (id, price, qty, total, ratio, zero) VALUES (42, 3.14, -7, 1000, 9.5, 0);",
+      "meta": "Generated 1 SQL INSERT statement(s) for \"records\".",
+      "filename": "records.sql"
+    },
+    {
+      "name": "booleans null empty string word NULL and date-like string",
+      "live": true,
+      "tableName": "records",
+      "input": "[{\"id\":1,\"active\":true,\"note\":null,\"empty\":\"\",\"word\":\"NULL\",\"created\":\"2024-01-15\"},{\"id\":2,\"active\":false,\"note\":\"x\",\"empty\":\"y\",\"word\":\"null\",\"created\":\"2024-01-16\"}]",
+      "expected": "INSERT INTO records (id, active, note, empty, word, created) VALUES (1, TRUE, NULL, NULL, 'NULL', '2024-01-15');\nINSERT INTO records (id, active, note, empty, word, created) VALUES (2, FALSE, 'x', 'y', 'null', '2024-01-16');",
+      "meta": "Generated 2 SQL INSERT statement(s) for \"records\".",
+      "filename": "records.sql"
+    },
+    {
+      "name": "unicode strings kept inside the quotes",
+      "live": true,
+      "tableName": "records",
+      "input": "[{\"id\":1,\"city\":\"Zürich\",\"team\":\"café ☃\",\"mark\":\"🚀\"}]",
+      "expected": "INSERT INTO records (id, city, team, mark) VALUES (1, 'Zürich', 'café ☃', '🚀');",
+      "meta": "Generated 1 SQL INSERT statement(s) for \"records\".",
+      "filename": "records.sql"
+    },
+    {
+      "name": "missing key in row 2 becomes NULL in the union column list",
+      "live": true,
+      "tableName": "records",
+      "input": "[{\"id\":1,\"name\":\"Ada\",\"plan\":\"pro\"},{\"id\":2,\"name\":\"Bob\"}]",
+      "expected": "INSERT INTO records (id, name, plan) VALUES (1, 'Ada', 'pro');\nINSERT INTO records (id, name, plan) VALUES (2, 'Bob', NULL);",
+      "meta": "Generated 2 SQL INSERT statement(s) for \"records\".",
+      "filename": "records.sql"
+    },
+    {
+      "name": "extra key in row 2 joins the column list for every row",
+      "live": true,
+      "tableName": "records",
+      "input": "[{\"id\":1,\"name\":\"Ada\"},{\"id\":2,\"name\":\"Bob\",\"plan\":\"pro\"}]",
+      "expected": "INSERT INTO records (id, name, plan) VALUES (1, 'Ada', NULL);\nINSERT INTO records (id, name, plan) VALUES (2, 'Bob', 'pro');",
+      "meta": "Generated 2 SQL INSERT statement(s) for \"records\".",
+      "filename": "records.sql"
+    },
+    {
+      "name": "nested object cell becomes the string [object Object] not JSON",
+      "live": true,
+      "tableName": "records",
+      "input": "[{\"id\":1,\"address\":{\"city\":\"Paris\",\"zip\":\"75001\"}}]",
+      "expected": "INSERT INTO records (id, address) VALUES (1, '[object Object]');",
+      "meta": "Generated 1 SQL INSERT statement(s) for \"records\".",
+      "filename": "records.sql"
+    },
+    {
+      "name": "nested array cells become comma-joined strings not JSON",
+      "live": true,
+      "tableName": "records",
+      "input": "[{\"id\":1,\"tags\":[\"red\",\"blue\"],\"scores\":[1,2,3]}]",
+      "expected": "INSERT INTO records (id, tags, scores) VALUES (1, 'red,blue', '1,2,3');",
+      "meta": "Generated 1 SQL INSERT statement(s) for \"records\".",
+      "filename": "records.sql"
+    },
+    {
+      "name": "column names are written bare and unsanitised",
+      "live": true,
+      "tableName": "records",
+      "input": "[{\"id\":1,\"first name\":\"Ada\",\"last-name\":\"Smith\",\"class\":\"x\"}]",
+      "expected": "INSERT INTO records (id, first name, last-name, class) VALUES (1, 'Ada', 'Smith', 'x');",
+      "meta": "Generated 1 SQL INSERT statement(s) for \"records\".",
+      "filename": "records.sql"
+    },
+    {
+      "name": "array of numbers yields an empty column list",
+      "live": true,
+      "tableName": "records",
+      "input": "[1,2]",
+      "expected": "INSERT INTO records () VALUES ();\nINSERT INTO records () VALUES ();",
+      "meta": "Generated 2 SQL INSERT statement(s) for \"records\".",
+      "filename": "records.sql"
+    },
+    {
+      "name": "custom table name with spaces and punctuation becomes underscores",
+      "live": true,
+      "tableName": "my table!",
+      "input": "[{\"id\":1,\"name\":\"Ada\"}]",
+      "expected": "INSERT INTO my_table_ (id, name) VALUES (1, 'Ada');",
+      "meta": "Generated 1 SQL INSERT statement(s) for \"my_table_\".",
+      "filename": "my_table_.sql"
+    },
+    {
+      "name": "custom table name with dot and unicode letter becomes underscores",
+      "live": true,
+      "tableName": "café.menu",
+      "input": "[{\"id\":1,\"name\":\"Ada\"}]",
+      "expected": "INSERT INTO caf__menu (id, name) VALUES (1, 'Ada');",
+      "meta": "Generated 1 SQL INSERT statement(s) for \"caf__menu\".",
+      "filename": "caf__menu.sql"
+    },
+    {
+      "name": "schema-qualified table name loses its dot to sanitisation",
+      "live": true,
+      "tableName": "dbo.people",
+      "input": "[{\"id\":1}]",
+      "expected": "INSERT INTO dbo_people (id) VALUES (1);",
+      "meta": "Generated 1 SQL INSERT statement(s) for \"dbo_people\".",
+      "filename": "dbo_people.sql"
+    },
+    {
+      "name": "cleared table name falls back to records",
+      "live": true,
+      "tableName": "",
+      "input": "[{\"id\":1,\"name\":\"Ada\"}]",
+      "expected": "INSERT INTO records (id, name) VALUES (1, 'Ada');",
+      "meta": "Generated 1 SQL INSERT statement(s) for \"records\".",
+      "filename": "records.sql"
+    },
+    {
+      "name": "all-punctuation table name becomes underscores not the fallback",
+      "live": true,
+      "tableName": "###",
+      "input": "[{\"id\":1}]",
+      "expected": "INSERT INTO ___ (id) VALUES (1);",
+      "meta": "Generated 1 SQL INSERT statement(s) for \"___\".",
+      "filename": "___.sql"
+    },
+    {
+      "name": "empty array is refused",
+      "live": true,
+      "tableName": "records",
+      "input": "[]",
+      "error": "Provide a non-empty JSON array of objects."
+    },
+    {
+      "name": "single object top level is refused",
+      "live": true,
+      "tableName": "records",
+      "input": "{\"id\":1,\"name\":\"Ada\"}",
+      "error": "Provide a non-empty JSON array of objects."
+    },
+    {
+      "name": "number top level is refused",
+      "live": true,
+      "tableName": "records",
+      "input": "42",
+      "error": "Provide a non-empty JSON array of objects."
+    },
+    {
+      "name": "invalid JSON surfaces the raw parser message with no prefix",
+      "live": true,
+      "tableName": "records",
+      "input": "[{\"id\":1},]",
+      "errorKind": "json-parse",
+      "nodeError": "Unexpected token ']', \"[{\"id\":1},]\" is not valid JSON"
+    },
+    {
+      "name": "empty input surfaces the raw parser message with no prefix",
+      "live": true,
+      "tableName": "records",
+      "input": "",
+      "errorKind": "json-parse",
+      "nodeError": "Unexpected end of JSON input"
+    }
+  ]
+}

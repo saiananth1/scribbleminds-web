@@ -1,0 +1,441 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'generate-types', label: 'Generate types' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'inference-rules', label: 'Inference rules' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Exact before/after text, replicated from jsonToTs and the
+// json-to-typescript branch in src/tools/suite/data-suite.ts (lines 92-122
+// and 353-368) and verified with
+// .scratch/json-to-typescript-probe/probe.mjs.
+const workedInput = [
+  '{',
+  '  "id": 7,',
+  '  "name": "Ada",',
+  '  "active": true,',
+  '  "note": null,',
+  '  "address": {',
+  '    "city": "Paris",',
+  '    "zip": "75001"',
+  '  },',
+  '  "tags": ["admin", "beta"]',
+  '}',
+].join('\n');
+
+const workedOutput = [
+  'export interface Root {',
+  '  id: number;',
+  '  name: string;',
+  '  active: boolean;',
+  '  note: null;',
+  '  address: Address;',
+  '  tags: string[];',
+  '}',
+  '',
+  'export interface Address {',
+  '  city: string;',
+  '  zip: string;',
+  '}',
+].join('\n');
+
+const secondInput =
+  '{"id":7,"lines":[{"sku":"MUG-01","qty":2},{"sku":"TEE-L","qty":1,"giftWrap":true}]}';
+
+const secondOutput = [
+  'export interface Root {',
+  '  id: number;',
+  '  lines: LinesItem[];',
+  '}',
+  '',
+  'export interface LinesItem {',
+  '  sku: string;',
+  '  qty: number;',
+  '}',
+].join('\n');
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <div class="jt-guide">
+    <section class="jt-section" aria-labelledby="generate-types">
+      <h2 id="generate-types" tabindex="-1">Paste a JSON sample and choose the root name</h2>
+      <ol class="jt-steps">
+        <li>
+          <span>
+            <strong>Paste into JSON payload.</strong> That textarea is the input field — there is no
+            file-import field to choose first. Paste one JSON value: an object, an array, or a single
+            scalar such as a string, number, boolean or <code>null</code>.
+          </span>
+        </li>
+        <li>
+          <span>
+            <strong>Set Root interface name.</strong> The field starts as <code>Root</code>. A blank or
+            spaces-only value falls back to <code>Root</code> after trimming, so name the value for the
+            concept it represents — for example <code>UserProfile</code> — and then check the name that
+            actually appears in the output, because not every path through the generator sanitises it
+            the same way (see Limits below).
+          </span>
+        </li>
+        <li>
+          <span>
+            <strong>Select Generate Types, then copy or download.</strong> The status line reads
+            <code>Generated TypeScript definitions for Root.</code> with your trimmed name in place of
+            <code>Root</code>. <strong>Copy output</strong> copies the generated text, and the download
+            saves the same text as a <code>.d.ts</code> file named from that name lowercased — for
+            example <code>userprofile.d.ts</code> for <code>UserProfile</code>.
+          </span>
+        </li>
+      </ol>
+    </section>
+
+    <section class="jt-section" aria-labelledby="worked-examples">
+      <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+      <p>
+        The nested <code>address</code> object becomes its own named <code>Address</code> interface
+        rather than an inline anonymous type. <code>note</code> is <code>null</code> in the sample, so
+        it becomes a required <code>note: null</code> property — it is not marked optional.
+      </p>
+      <div class="jt-example">
+        <figure>
+          <figcaption>Before — sample JSON</figcaption>
+          <pre class="jt-input">{workedInput}</pre>
+        </figure>
+        <figure>
+          <figcaption>After — generated TypeScript</figcaption>
+          <pre class="jt-output">{workedOutput}</pre>
+        </figure>
+      </div>
+      <p>
+        Arrays of objects keep only the first element&rsquo;s shape. The second line&rsquo;s
+        <code>giftWrap</code> key never appears, no property gets a <code>?</code>, and the element
+        interface is called <code>LinesItem</code> — the word <code>Item</code> is appended to the
+        derived name, with no attempt to singularise <code>lines</code> to <code>Line</code>.
+      </p>
+      <div class="jt-example">
+        <figure>
+          <figcaption>Before — sample JSON</figcaption>
+          <pre class="jt-input">{secondInput}</pre>
+        </figure>
+        <figure>
+          <figcaption>After — generated TypeScript</figcaption>
+          <pre class="jt-output">{secondOutput}</pre>
+        </figure>
+      </div>
+    </section>
+
+    <section class="jt-section" aria-labelledby="inference-rules">
+      <h2 id="inference-rules" tabindex="-1">What each JSON value becomes</h2>
+      <dl class="jt-rows">
+        <div>
+          <dt>String, number and boolean</dt>
+          <dd>
+            A string becomes <code>string</code>, whatever its content — dates, email addresses and
+            URLs stay plain strings. Every number becomes <code>number</code>: whole numbers such as
+            <code>42</code> and fractions such as <code>4.5</code> are treated alike, with no integer
+            distinction. <code>true</code> and <code>false</code> both become <code>boolean</code>. No
+            literal or enum union is inferred from repeated values.
+          </dd>
+        </div>
+        <div>
+          <dt>Null stays null</dt>
+          <dd>
+            A <code>null</code> value becomes the type <code>null</code> and the property stays
+            required. Beside another kind inside an array it joins the union instead, so
+            <code>[1, null]</code> becomes <code>(number | null)[]</code>. Missing and
+            <code>null</code> are never merged into an optional property.
+          </dd>
+        </div>
+        <div>
+          <dt>Nested object → named interface</dt>
+          <dd>
+            Each nested object gets its own exported named interface, declared after the root.
+            The name comes from the key with only its first character uppercased and the rest left
+            unchanged: <code>address</code> becomes <code>Address</code> and
+            <code>billing_address</code> becomes <code>Billing_address</code>, underscore and lowercase
+            second word included. Characters that are not letters, digits or underscores are then
+            removed, without capitalising the letter after them: <code>first-name</code> becomes
+            <code>Firstname</code> and <code>my key</code> becomes <code>Mykey</code>.
+          </dd>
+        </div>
+        <div>
+          <dt>Arrays → element type, or a union of element types</dt>
+          <dd>
+            Element types are collected from every item, de-duplicated in first-seen order. One kind
+            gives <code>number[]</code> or <code>string[]</code>; several kinds give a parenthesised
+            union such as <code>(number | string | boolean | null)[]</code>. Nested arrays repeat the
+            rule at each level, so <code>[[1, 2]]</code> becomes <code>number[][]</code>.
+          </dd>
+        </div>
+        <div>
+          <dt>Array of objects → Item-named interface from the first element</dt>
+          <dd>
+            The word <code>Item</code> is appended to the derived name: <code>lines</code> gives
+            <code>LinesItem</code>, and a top-level array gives <code>RootItem</code>. Only the first
+            element&rsquo;s keys and value kinds are emitted. Later elements are still walked, but
+            their interface name is already taken, so their extra keys and differing types are
+            invisible (see Limits).
+          </dd>
+        </div>
+        <div>
+          <dt>Empty containers</dt>
+          <dd>
+            An empty array becomes <code>unknown[]</code> wherever it appears, because there is no
+            element to learn from. An empty object becomes a named interface with a blank line
+            between its braces. The generator never emits <code>any</code>.
+          </dd>
+        </div>
+        <div>
+          <dt>Top-level values</dt>
+          <dd>
+            A top-level object becomes the root interface plus its nested interfaces. A top-level
+            array of objects emits only the <code>RootItem</code> interface — no
+            <code>Root</code> alias such as <code>export type Root = RootItem[];</code> is produced.
+            A top-level array with no objects, and any top-level scalar or <code>null</code>, becomes
+            a single type alias instead: <code>export type Root = number[];</code> or
+            <code>export type Root = string;</code>, using your chosen root name.
+          </dd>
+        </div>
+        <div>
+          <dt>Key quoting</dt>
+          <dd>
+            A key that is a valid identifier is written bare. Any other key — <code>first-name</code>,
+            <code>123abc</code>, <code>my key</code> — is written double-quoted, as
+            <code>"first-name": string;</code>. Keys starting with <code>$</code> or <code>_</code>
+            count as valid identifiers and stay bare.
+          </dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="jt-section" aria-labelledby="limits-and-errors">
+      <h2 id="limits-and-errors" tabindex="-1">Limits: optionality, naming and invalid JSON</h2>
+      <dl class="jt-rows">
+        <div>
+          <dt>No optional properties are inferred</dt>
+          <dd>
+            Every emitted property is required — the generator never writes <code>?</code>. A key
+            present in only the first array element stays required even when later elements omit it,
+            and a key that appears only in later elements is dropped entirely, as the
+            <code>giftWrap</code> example shows. Add <code>?</code> by hand where your data contract
+            allows a key to be missing, and keep <code>null</code> separate: a nullable key is typed
+            with <code>| null</code> in an array union, not made optional.
+          </dd>
+        </div>
+        <div>
+          <dt>The first shape wins when interface names collide</dt>
+          <dd>
+            Names are derived from the key alone, not from the full path, and each name is emitted
+            once. Two keys that capitalise to the same name — <code>address</code> and
+            <code>Address</code>, or an <code>address</code> under two different parents — share the
+            first shape found, and the second object&rsquo;s keys are lost with no warning. The same
+            first-wins rule is why later array elements contribute nothing new.
+          </dd>
+        </div>
+        <div>
+          <dt>The root name is trimmed, not fully sanitised</dt>
+          <dd>
+            Surrounding spaces are trimmed and a blank name falls back to <code>Root</code>. For an
+            object root, characters other than letters, digits and underscores are removed and the
+            case is kept as typed, so <code>my root</code> becomes <code>myroot</code> and
+            <code>user</code> stays lowercase. But a scalar or object-free array uses the name
+            verbatim in its type alias, so <code>my root</code> there produces the invalid line
+            <code>export type my root = string;</code>. Nested names have the same blind spot at the
+            other end: a digit-start key holding an object, such as <code>123abc</code>, produces an
+            interface literally named <code>123abc</code>. Choose a valid PascalCase root name and
+            fix any invalid generated names by hand before pasting the output into a project.
+          </dd>
+        </div>
+        <div>
+          <dt>The types describe the sample, nothing more</dt>
+          <dd>
+            Only the value kinds in your sample are inferred. Status strings stay <code>string</code>
+            rather than a literal union, date strings stay <code>string</code> rather than
+            <code>Date</code>, and identifiers stay <code>number</code> rather than a branded type.
+            These declarations also disappear at compile time, so they do not check the shape of
+            anything <code>JSON.parse</code> returns at runtime — compare the output with your API
+            documentation and tighten it where the sample was not representative.
+          </dd>
+        </div>
+        <div>
+          <dt>Invalid JSON stops the run</dt>
+          <dd>
+            Text that does not parse — including an empty field and a trailing comma such as
+            <code>{'{"a":1,}'}</code> — produces no types. The error box shows
+            <code>Invalid JSON:</code> followed by the JSON parser&rsquo;s own message, whose exact
+            wording depends on the browser. Fix the JSON and select Generate Types again.
+          </dd>
+        </div>
+      </dl>
+      <details class="jt-technical">
+        <summary>Technical details <Icon name="chevron" size={20} /></summary>
+        <div>
+          <dl class="jt-rows">
+            <div>
+              <dt>How the walk and the output order work</dt>
+              <dd>
+                Values are classified as <code>null</code> first, then arrays, then objects, then by
+                their JavaScript type name — which is why every number is <code>number</code>.
+                Interfaces are collected as they are discovered and then reversed, so the root
+                interface comes first and nested interfaces follow in reverse discovery order,
+                joined by a blank line. Properties keep sample order, except that integer-like keys
+                enumerate in numeric order before string keys, as JavaScript objects do.
+              </dd>
+            </div>
+            <div>
+              <dt>Duplicate keys in the JSON text</dt>
+              <dd>
+                Parsing happens before the walk, so a repeated key keeps only its last value:
+                <code>{'{"a":1,"a":"two"}'}</code> gives a <code>string</code> property <code>a</code>.
+              </dd>
+            </div>
+            <div>
+              <dt>Long output preview</dt>
+              <dd>
+                The on-screen preview is truncated after 600 lines or 120,000 characters, with a note
+                naming the total line count. <strong>Copy output</strong> and the
+                <code>.d.ts</code> download always contain the full generated text rather than
+                selecting from a truncated preview.
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </details>
+    </section>
+  </div>
+</ToolLandingGuide>
+
+<style>
+  .jt-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .jt-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .jt-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .jt-section p { margin: 0; max-inline-size: 74ch; }
+  .jt-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .jt-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: jt-step;
+  }
+  .jt-steps li {
+    counter-increment: jt-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .jt-steps li::before {
+    content: counter(jt-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .jt-steps span { min-inline-size: 0; }
+
+  .jt-example { display: grid; gap: 16px; min-inline-size: 0; }
+  .jt-example figure { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
+  .jt-example figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .jt-example pre {
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-x: auto;
+    min-inline-size: 0;
+  }
+
+  .jt-rows { display: grid; margin: 0; }
+  .jt-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .jt-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .jt-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .jt-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .jt-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .jt-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .jt-technical summary::-webkit-details-marker { display: none; }
+  .jt-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .jt-technical[open] :global(svg) { transform: rotate(90deg); }
+  .jt-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .jt-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .jt-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .jt-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .jt-section * { transition: none; }
+  }
+</style>

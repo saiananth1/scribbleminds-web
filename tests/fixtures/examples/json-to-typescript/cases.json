@@ -1,0 +1,231 @@
+{
+  "source": "src/tools/suite/data-suite.ts json-to-typescript branch (lines 353-368) and jsonToTs (lines 92-122), replicated in .scratch/json-to-typescript-probe/probe.mjs",
+  "errorPrefix": "Invalid JSON: ",
+  "workedInput": "{\n  \"id\": 7,\n  \"name\": \"Ada\",\n  \"active\": true,\n  \"note\": null,\n  \"address\": {\n    \"city\": \"Paris\",\n    \"zip\": \"75001\"\n  },\n  \"tags\": [\"admin\", \"beta\"]\n}",
+  "workedOutput": "export interface Root {\n  id: number;\n  name: string;\n  active: boolean;\n  note: null;\n  address: Address;\n  tags: string[];\n}\n\nexport interface Address {\n  city: string;\n  zip: string;\n}",
+  "secondInput": "{\"id\":7,\"lines\":[{\"sku\":\"MUG-01\",\"qty\":2},{\"sku\":\"TEE-L\",\"qty\":1,\"giftWrap\":true}]}",
+  "secondOutput": "export interface Root {\n  id: number;\n  lines: LinesItem[];\n}\n\nexport interface LinesItem {\n  sku: string;\n  qty: number;\n}",
+  "cases": [
+    {
+      "name": "flat and nested object becomes named interfaces, root first",
+      "live": true,
+      "input": "{\n  \"id\": 7,\n  \"name\": \"Ada\",\n  \"active\": true,\n  \"note\": null,\n  \"address\": {\n    \"city\": \"Paris\",\n    \"zip\": \"75001\"\n  },\n  \"tags\": [\"admin\", \"beta\"]\n}",
+      "rootName": "Root",
+      "expected": "export interface Root {\n  id: number;\n  name: string;\n  active: boolean;\n  note: null;\n  address: Address;\n  tags: string[];\n}\n\nexport interface Address {\n  city: string;\n  zip: string;\n}",
+      "meta": "Generated TypeScript definitions for Root.",
+      "downloadFilename": "root.d.ts"
+    },
+    {
+      "name": "nested naming uppercases only the first character and keeps underscores, output is reversed discovery order",
+      "live": true,
+      "input": "{\"id\":7,\"billing_address\":{\"city\":\"Paris\"},\"owner\":{\"name\":\"Ada\",\"address\":{\"city\":\"Lyon\"}}}",
+      "rootName": "Root",
+      "expected": "export interface Root {\n  id: number;\n  billing_address: Billing_address;\n  owner: Owner;\n}\n\nexport interface Owner {\n  name: string;\n  address: Address;\n}\n\nexport interface Address {\n  city: string;\n}\n\nexport interface Billing_address {\n  city: string;\n}",
+      "meta": "Generated TypeScript definitions for Root.",
+      "downloadFilename": "root.d.ts"
+    },
+    {
+      "name": "array of objects with differing keys keeps only the first element shape, no optional markers",
+      "live": true,
+      "input": "{\"id\":7,\"lines\":[{\"sku\":\"MUG-01\",\"qty\":2},{\"sku\":\"TEE-L\",\"qty\":1,\"giftWrap\":true}]}",
+      "rootName": "Root",
+      "expected": "export interface Root {\n  id: number;\n  lines: LinesItem[];\n}\n\nexport interface LinesItem {\n  sku: string;\n  qty: number;\n}",
+      "meta": "Generated TypeScript definitions for Root.",
+      "downloadFilename": "root.d.ts"
+    },
+    {
+      "name": "whole and fractional numbers both become number with no integer distinction",
+      "live": true,
+      "input": "{\"whole\":42,\"fraction\":4.5,\"exp\":100}",
+      "rootName": "Root",
+      "expected": "export interface Root {\n  whole: number;\n  fraction: number;\n  exp: number;\n}",
+      "meta": "Generated TypeScript definitions for Root.",
+      "downloadFilename": "root.d.ts"
+    },
+    {
+      "name": "primitive arrays use the element type and mixed arrays use a parenthesised union",
+      "live": true,
+      "input": "{\"scores\":[1,2,3],\"values\":[1,\"two\",true,null],\"tags\":[\"admin\",\"beta\"]}",
+      "rootName": "Root",
+      "expected": "export interface Root {\n  scores: number[];\n  values: (number | string | boolean | null)[];\n  tags: string[];\n}",
+      "meta": "Generated TypeScript definitions for Root.",
+      "downloadFilename": "root.d.ts"
+    },
+    {
+      "name": "standalone null stays null while null beside a value joins the union",
+      "live": true,
+      "input": "{\"a\":null,\"b\":[1,null]}",
+      "rootName": "Root",
+      "expected": "export interface Root {\n  a: null;\n  b: (number | null)[];\n}",
+      "meta": "Generated TypeScript definitions for Root.",
+      "downloadFilename": "root.d.ts"
+    },
+    {
+      "name": "empty object nested inside a value becomes an empty interface and empty array becomes unknown array",
+      "live": true,
+      "input": "{\"meta\":{},\"list\":[]}",
+      "rootName": "Root",
+      "expected": "export interface Root {\n  meta: Meta;\n  list: unknown[];\n}\n\nexport interface Meta {\n\n}",
+      "meta": "Generated TypeScript definitions for Root.",
+      "downloadFilename": "root.d.ts"
+    },
+    {
+      "name": "top-level empty object becomes an empty interface with a blank line",
+      "live": true,
+      "input": "{}",
+      "rootName": "Root",
+      "expected": "export interface Root {\n\n}",
+      "meta": "Generated TypeScript definitions for Root.",
+      "downloadFilename": "root.d.ts"
+    },
+    {
+      "name": "top-level empty array becomes a type alias to unknown array",
+      "live": true,
+      "input": "[]",
+      "rootName": "Root",
+      "expected": "export type Root = unknown[];",
+      "meta": "Generated TypeScript definitions for Root.",
+      "downloadFilename": "root.d.ts"
+    },
+    {
+      "name": "top-level array of objects emits only the RootItem interface from the first element and no Root alias",
+      "live": true,
+      "input": "[{\"id\":1,\"name\":\"Ada\"},{\"id\":2,\"extra\":true}]",
+      "rootName": "Root",
+      "expected": "export interface RootItem {\n  id: number;\n  name: string;\n}",
+      "meta": "Generated TypeScript definitions for Root.",
+      "downloadFilename": "root.d.ts"
+    },
+    {
+      "name": "top-level primitive array becomes a type alias",
+      "live": true,
+      "input": "[1,2,3]",
+      "rootName": "Root",
+      "expected": "export type Root = number[];",
+      "meta": "Generated TypeScript definitions for Root.",
+      "downloadFilename": "root.d.ts"
+    },
+    {
+      "name": "nested arrays repeat the array rule at each level",
+      "live": true,
+      "input": "{\"matrix\":[[1,2],[3]],\"pairs\":[[1,\"two\"]]}",
+      "rootName": "Root",
+      "expected": "export interface Root {\n  matrix: number[][];\n  pairs: (number | string)[][];\n}",
+      "meta": "Generated TypeScript definitions for Root.",
+      "downloadFilename": "root.d.ts"
+    },
+    {
+      "name": "top-level string scalar becomes a type alias",
+      "live": true,
+      "input": "\"hello\"",
+      "rootName": "Root",
+      "expected": "export type Root = string;",
+      "meta": "Generated TypeScript definitions for Root.",
+      "downloadFilename": "root.d.ts"
+    },
+    {
+      "name": "top-level number scalar becomes a type alias",
+      "live": true,
+      "input": "42",
+      "rootName": "Root",
+      "expected": "export type Root = number;",
+      "meta": "Generated TypeScript definitions for Root.",
+      "downloadFilename": "root.d.ts"
+    },
+    {
+      "name": "top-level boolean scalar becomes a type alias",
+      "live": true,
+      "input": "true",
+      "rootName": "Root",
+      "expected": "export type Root = boolean;",
+      "meta": "Generated TypeScript definitions for Root.",
+      "downloadFilename": "root.d.ts"
+    },
+    {
+      "name": "top-level null becomes a type alias to null",
+      "live": true,
+      "input": "null",
+      "rootName": "Root",
+      "expected": "export type Root = null;",
+      "meta": "Generated TypeScript definitions for Root.",
+      "downloadFilename": "root.d.ts"
+    },
+    {
+      "name": "weird keys are quoted when not valid identifiers and left bare when they are",
+      "live": true,
+      "input": "{\"first-name\":\"Ada\",\"123abc\":1,\"my key\":true,\"$ok\":2,\"_under\":3}",
+      "rootName": "Root",
+      "expected": "export interface Root {\n  \"first-name\": string;\n  \"123abc\": number;\n  \"my key\": boolean;\n  $ok: number;\n  _under: number;\n}",
+      "meta": "Generated TypeScript definitions for Root.",
+      "downloadFilename": "root.d.ts"
+    },
+    {
+      "name": "weird keys holding objects strip punctuation from the interface name without capitalising the next word",
+      "live": true,
+      "input": "{\"first-name\":{\"v\":\"Ada\"},\"my key\":{\"v\":1}}",
+      "rootName": "Root",
+      "expected": "export interface Root {\n  \"first-name\": Firstname;\n  \"my key\": Mykey;\n}\n\nexport interface Mykey {\n  v: number;\n}\n\nexport interface Firstname {\n  v: string;\n}",
+      "meta": "Generated TypeScript definitions for Root.",
+      "downloadFilename": "root.d.ts"
+    },
+    {
+      "name": "digit-start key holding an object produces a digit-start interface name verbatim",
+      "live": true,
+      "input": "{\"123abc\":{\"v\":1}}",
+      "rootName": "Root",
+      "expected": "export interface Root {\n  \"123abc\": 123abc;\n}\n\nexport interface 123abc {\n  v: number;\n}",
+      "meta": "Generated TypeScript definitions for Root.",
+      "downloadFilename": "root.d.ts"
+    },
+    {
+      "name": "two keys that capitalise to the same interface name keep only the first shape",
+      "live": true,
+      "input": "{\"address\":{\"city\":\"Paris\"},\"Address\":{\"zip\":\"75001\"}}",
+      "rootName": "Root",
+      "expected": "export interface Root {\n  address: Address;\n  Address: Address;\n}\n\nexport interface Address {\n  city: string;\n}",
+      "meta": "Generated TypeScript definitions for Root.",
+      "downloadFilename": "root.d.ts"
+    },
+    {
+      "name": "custom root name names the root interface",
+      "live": true,
+      "input": "{\"id\":7,\"name\":\"Ada\"}",
+      "rootName": "UserProfile",
+      "expected": "export interface UserProfile {\n  id: number;\n  name: string;\n}",
+      "meta": "Generated TypeScript definitions for UserProfile.",
+      "downloadFilename": "userprofile.d.ts"
+    },
+    {
+      "name": "root name with a space is stripped for an object interface but keeps its lowercase",
+      "live": true,
+      "input": "{\"id\":7}",
+      "rootName": "my root",
+      "expected": "export interface myroot {\n  id: number;\n}",
+      "meta": "Generated TypeScript definitions for my root.",
+      "downloadFilename": "my root.d.ts"
+    },
+    {
+      "name": "root name with a space is kept verbatim in a scalar type alias",
+      "live": true,
+      "input": "\"hello\"",
+      "rootName": "my root",
+      "expected": "export type my root = string;",
+      "meta": "Generated TypeScript definitions for my root.",
+      "downloadFilename": "my root.d.ts"
+    }
+  ],
+  "errorCases": [
+    {
+      "name": "a trailing comma is refused with the Invalid JSON prefix and the parser message",
+      "input": "{\"a\":1,}"
+    },
+    {
+      "name": "empty input is refused with the Invalid JSON prefix and the parser message",
+      "input": ""
+    },
+    {
+      "name": "plain text is refused with the Invalid JSON prefix and the parser message",
+      "input": "not json"
+    }
+  ]
+}

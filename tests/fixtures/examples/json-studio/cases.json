@@ -1,0 +1,385 @@
+{
+  "source": "src/tools/suite/data-extras.ts json-studio branch (lines 198-219), replicated in .scratch/json-studio-probe/probe.mjs",
+  "metas": {
+    "format": "Formatted JSON (2-space indent).",
+    "minify": "Minified JSON.",
+    "error": "JSON error."
+  },
+  "worked": {
+    "input": "{\"site\":\"Scribbleminds\",\"tools\":612,\"offline\":true,\"tags\":[\"data\",\"json\"],\"owner\":{\"name\":\"Ada\",\"role\":\"editor\"}}",
+    "formatText": "{\n  \"site\": \"Scribbleminds\",\n  \"tools\": 612,\n  \"offline\": true,\n  \"tags\": [\n    \"data\",\n    \"json\"\n  ],\n  \"owner\": {\n    \"name\": \"Ada\",\n    \"role\": \"editor\"\n  }\n}",
+    "minifyText": "{\"site\":\"Scribbleminds\",\"tools\":612,\"offline\":true,\"tags\":[\"data\",\"json\"],\"owner\":{\"name\":\"Ada\",\"role\":\"editor\"}}"
+  },
+  "cases": [
+    {
+      "name": "format pretty-prints a compact object with two-space indent",
+      "live": true,
+      "input": "{\"site\":\"Scribbleminds\",\"tools\":612,\"offline\":true,\"tags\":[\"data\",\"json\"],\"owner\":{\"name\":\"Ada\",\"role\":\"editor\"}}",
+      "mode": "format",
+      "path": "$",
+      "meta": "Formatted JSON (2-space indent).",
+      "text": "{\n  \"site\": \"Scribbleminds\",\n  \"tools\": 612,\n  \"offline\": true,\n  \"tags\": [\n    \"data\",\n    \"json\"\n  ],\n  \"owner\": {\n    \"name\": \"Ada\",\n    \"role\": \"editor\"\n  }\n}"
+    },
+    {
+      "name": "format normalizes an already-formatted four-space document to two spaces",
+      "live": true,
+      "input": "{\n    \"a\": 1,\n    \"b\": [\n        1,\n        2\n    ]\n}",
+      "mode": "format",
+      "path": "$",
+      "meta": "Formatted JSON (2-space indent).",
+      "text": "{\n  \"a\": 1,\n  \"b\": [\n    1,\n    2\n  ]\n}"
+    },
+    {
+      "name": "format rewrites messy spacing around tokens",
+      "live": true,
+      "input": "{\"a\" : 1 , \"b\" : [ 1 , 2 ]}",
+      "mode": "format",
+      "path": "$",
+      "meta": "Formatted JSON (2-space indent).",
+      "text": "{\n  \"a\": 1,\n  \"b\": [\n    1,\n    2\n  ]\n}"
+    },
+    {
+      "name": "format already two-space formatted text is unchanged",
+      "live": true,
+      "input": "{\n  \"site\": \"Scribbleminds\",\n  \"tools\": 612,\n  \"offline\": true,\n  \"tags\": [\n    \"data\",\n    \"json\"\n  ],\n  \"owner\": {\n    \"name\": \"Ada\",\n    \"role\": \"editor\"\n  }\n}",
+      "mode": "format",
+      "path": "$",
+      "meta": "Formatted JSON (2-space indent).",
+      "text": "{\n  \"site\": \"Scribbleminds\",\n  \"tools\": 612,\n  \"offline\": true,\n  \"tags\": [\n    \"data\",\n    \"json\"\n  ],\n  \"owner\": {\n    \"name\": \"Ada\",\n    \"role\": \"editor\"\n  }\n}"
+    },
+    {
+      "name": "format ignores the JSONPath field",
+      "live": true,
+      "input": "{\"site\":\"Scribbleminds\",\"tools\":612,\"offline\":true,\"tags\":[\"data\",\"json\"],\"owner\":{\"name\":\"Ada\",\"role\":\"editor\"}}",
+      "mode": "format",
+      "path": "$.owner.name",
+      "meta": "Formatted JSON (2-space indent).",
+      "text": "{\n  \"site\": \"Scribbleminds\",\n  \"tools\": 612,\n  \"offline\": true,\n  \"tags\": [\n    \"data\",\n    \"json\"\n  ],\n  \"owner\": {\n    \"name\": \"Ada\",\n    \"role\": \"editor\"\n  }\n}"
+    },
+    {
+      "name": "format top-level string scalar",
+      "live": true,
+      "input": "\"hi\"",
+      "mode": "format",
+      "path": "$",
+      "meta": "Formatted JSON (2-space indent).",
+      "text": "\"hi\""
+    },
+    {
+      "name": "format top-level number scalar keeps 42",
+      "live": true,
+      "input": "42",
+      "mode": "format",
+      "path": "$",
+      "meta": "Formatted JSON (2-space indent).",
+      "text": "42"
+    },
+    {
+      "name": "format top-level null and boolean scalars",
+      "live": true,
+      "input": "true",
+      "mode": "format",
+      "path": "$",
+      "meta": "Formatted JSON (2-space indent).",
+      "text": "true"
+    },
+    {
+      "name": "format top-level null",
+      "live": true,
+      "input": "null",
+      "mode": "format",
+      "path": "$",
+      "meta": "Formatted JSON (2-space indent).",
+      "text": "null"
+    },
+    {
+      "name": "format numbers are reprinted 1.50 to 1.5, 1e3 to 1000, 2.0 to 2",
+      "live": true,
+      "input": "{\"price\":1.50,\"kilo\":1e3,\"whole\":2.0}",
+      "mode": "format",
+      "path": "$",
+      "meta": "Formatted JSON (2-space indent).",
+      "text": "{\n  \"price\": 1.5,\n  \"kilo\": 1000,\n  \"whole\": 2\n}"
+    },
+    {
+      "name": "format top-level array expands each element onto its own line",
+      "live": true,
+      "input": "[1,2]",
+      "mode": "format",
+      "path": "$",
+      "meta": "Formatted JSON (2-space indent).",
+      "text": "[\n  1,\n  2\n]"
+    },
+    {
+      "name": "format empty object and empty array stay on one line within an object",
+      "live": true,
+      "input": "{\"o\":{},\"a\":[]}",
+      "mode": "format",
+      "path": "$",
+      "meta": "Formatted JSON (2-space indent).",
+      "text": "{\n  \"o\": {},\n  \"a\": []\n}"
+    },
+    {
+      "name": "format duplicate keys keep only the last value from JSON.parse",
+      "live": true,
+      "input": "{\"a\":1,\"a\":\"two\"}",
+      "mode": "format",
+      "path": "$",
+      "meta": "Formatted JSON (2-space indent).",
+      "text": "{\n  \"a\": \"two\"\n}"
+    },
+    {
+      "name": "format integer-like keys enumerate in numeric order before string keys",
+      "live": true,
+      "input": "{\"10\":\"ten\",\"2\":\"two\",\"a\":1}",
+      "mode": "format",
+      "path": "$",
+      "meta": "Formatted JSON (2-space indent).",
+      "text": "{\n  \"2\": \"two\",\n  \"10\": \"ten\",\n  \"a\": 1\n}"
+    },
+    {
+      "name": "minify compacts the formatted worked document to one line",
+      "live": true,
+      "input": "{\n  \"site\": \"Scribbleminds\",\n  \"tools\": 612,\n  \"offline\": true,\n  \"tags\": [\n    \"data\",\n    \"json\"\n  ],\n  \"owner\": {\n    \"name\": \"Ada\",\n    \"role\": \"editor\"\n  }\n}",
+      "mode": "minify",
+      "path": "$",
+      "meta": "Minified JSON.",
+      "text": "{\"site\":\"Scribbleminds\",\"tools\":612,\"offline\":true,\"tags\":[\"data\",\"json\"],\"owner\":{\"name\":\"Ada\",\"role\":\"editor\"}}"
+    },
+    {
+      "name": "minify ignores the JSONPath field",
+      "live": true,
+      "input": "{\n  \"site\": \"Scribbleminds\",\n  \"tools\": 612,\n  \"offline\": true,\n  \"tags\": [\n    \"data\",\n    \"json\"\n  ],\n  \"owner\": {\n    \"name\": \"Ada\",\n    \"role\": \"editor\"\n  }\n}",
+      "mode": "minify",
+      "path": "$.owner",
+      "meta": "Minified JSON.",
+      "text": "{\"site\":\"Scribbleminds\",\"tools\":612,\"offline\":true,\"tags\":[\"data\",\"json\"],\"owner\":{\"name\":\"Ada\",\"role\":\"editor\"}}"
+    },
+    {
+      "name": "minify top-level array and scalar",
+      "live": true,
+      "input": "[\n  1,\n  2\n]",
+      "mode": "minify",
+      "path": "$",
+      "meta": "Minified JSON.",
+      "text": "[1,2]"
+    },
+    {
+      "name": "minify top-level string scalar",
+      "live": true,
+      "input": "\"hi\"",
+      "mode": "minify",
+      "path": "$",
+      "meta": "Minified JSON.",
+      "text": "\"hi\""
+    },
+    {
+      "name": "path looks up a nested string value",
+      "live": true,
+      "input": "{\"site\":\"Scribbleminds\",\"tools\":612,\"offline\":true,\"tags\":[\"data\",\"json\"],\"owner\":{\"name\":\"Ada\",\"role\":\"editor\"}}",
+      "mode": "path",
+      "path": "$.owner.name",
+      "meta": "Value at $.owner.name",
+      "text": "\"Ada\""
+    },
+    {
+      "name": "path looks up a nested object and prints it pretty",
+      "live": true,
+      "input": "{\"site\":\"Scribbleminds\",\"tools\":612,\"offline\":true,\"tags\":[\"data\",\"json\"],\"owner\":{\"name\":\"Ada\",\"role\":\"editor\"}}",
+      "mode": "path",
+      "path": "$.owner",
+      "meta": "Value at $.owner",
+      "text": "{\n  \"name\": \"Ada\",\n  \"role\": \"editor\"\n}"
+    },
+    {
+      "name": "path looks up an array element with one bracket index",
+      "live": true,
+      "input": "{\"site\":\"Scribbleminds\",\"tools\":612,\"offline\":true,\"tags\":[\"data\",\"json\"],\"owner\":{\"name\":\"Ada\",\"role\":\"editor\"}}",
+      "mode": "path",
+      "path": "$.tags[1]",
+      "meta": "Value at $.tags[1]",
+      "text": "\"json\""
+    },
+    {
+      "name": "path root dollar returns the whole document formatted",
+      "live": true,
+      "input": "{\"site\":\"Scribbleminds\",\"tools\":612,\"offline\":true,\"tags\":[\"data\",\"json\"],\"owner\":{\"name\":\"Ada\",\"role\":\"editor\"}}",
+      "mode": "path",
+      "path": "$",
+      "meta": "Value at $",
+      "text": "{\n  \"site\": \"Scribbleminds\",\n  \"tools\": 612,\n  \"offline\": true,\n  \"tags\": [\n    \"data\",\n    \"json\"\n  ],\n  \"owner\": {\n    \"name\": \"Ada\",\n    \"role\": \"editor\"\n  }\n}"
+    },
+    {
+      "name": "path without a leading dollar also works",
+      "live": true,
+      "input": "{\"site\":\"Scribbleminds\",\"tools\":612,\"offline\":true,\"tags\":[\"data\",\"json\"],\"owner\":{\"name\":\"Ada\",\"role\":\"editor\"}}",
+      "mode": "path",
+      "path": "owner.name",
+      "meta": "Value at owner.name",
+      "text": "\"Ada\""
+    },
+    {
+      "name": "path empty segments between dots are skipped",
+      "live": true,
+      "input": "{\"site\":\"Scribbleminds\",\"tools\":612,\"offline\":true,\"tags\":[\"data\",\"json\"],\"owner\":{\"name\":\"Ada\",\"role\":\"editor\"}}",
+      "mode": "path",
+      "path": "$.owner..name",
+      "meta": "Value at $.owner..name",
+      "text": "\"Ada\""
+    },
+    {
+      "name": "path is trimmed before use and the meta names the trimmed path",
+      "live": true,
+      "input": "{\"site\":\"Scribbleminds\",\"tools\":612,\"offline\":true,\"tags\":[\"data\",\"json\"],\"owner\":{\"name\":\"Ada\",\"role\":\"editor\"}}",
+      "mode": "path",
+      "path": "  $.owner.name  ",
+      "meta": "Value at $.owner.name",
+      "text": "\"Ada\""
+    },
+    {
+      "name": "path miss prints the literal word undefined",
+      "live": true,
+      "input": "{\"site\":\"Scribbleminds\",\"tools\":612,\"offline\":true,\"tags\":[\"data\",\"json\"],\"owner\":{\"name\":\"Ada\",\"role\":\"editor\"}}",
+      "mode": "path",
+      "path": "$.missing",
+      "meta": "Value at $.missing",
+      "text": "undefined"
+    },
+    {
+      "name": "path miss deep under a missing key still prints undefined",
+      "live": true,
+      "input": "{\"site\":\"Scribbleminds\",\"tools\":612,\"offline\":true,\"tags\":[\"data\",\"json\"],\"owner\":{\"name\":\"Ada\",\"role\":\"editor\"}}",
+      "mode": "path",
+      "path": "$.owner.missing.deep",
+      "meta": "Value at $.owner.missing.deep",
+      "text": "undefined"
+    },
+    {
+      "name": "path array index out of range prints undefined",
+      "live": true,
+      "input": "{\"site\":\"Scribbleminds\",\"tools\":612,\"offline\":true,\"tags\":[\"data\",\"json\"],\"owner\":{\"name\":\"Ada\",\"role\":\"editor\"}}",
+      "mode": "path",
+      "path": "$.tags[9]",
+      "meta": "Value at $.tags[9]",
+      "text": "undefined"
+    },
+    {
+      "name": "path through a scalar leaves the scalar unchanged",
+      "live": true,
+      "input": "{\"site\":\"Scribbleminds\",\"tools\":612,\"offline\":true,\"tags\":[\"data\",\"json\"],\"owner\":{\"name\":\"Ada\",\"role\":\"editor\"}}",
+      "mode": "path",
+      "path": "$.site.length",
+      "meta": "Value at $.site.length",
+      "text": "\"Scribbleminds\""
+    },
+    {
+      "name": "path numeric segment after a dot indexes an array",
+      "live": true,
+      "input": "{\"site\":\"Scribbleminds\",\"tools\":612,\"offline\":true,\"tags\":[\"data\",\"json\"],\"owner\":{\"name\":\"Ada\",\"role\":\"editor\"}}",
+      "mode": "path",
+      "path": "$.tags.1",
+      "meta": "Value at $.tags.1",
+      "text": "\"json\""
+    },
+    {
+      "name": "path empty JSONPath field falls back to the root",
+      "live": true,
+      "input": "{\"site\":\"Scribbleminds\",\"tools\":612,\"offline\":true,\"tags\":[\"data\",\"json\"],\"owner\":{\"name\":\"Ada\",\"role\":\"editor\"}}",
+      "mode": "path",
+      "path": "",
+      "meta": "Value at $",
+      "text": "{\n  \"site\": \"Scribbleminds\",\n  \"tools\": 612,\n  \"offline\": true,\n  \"tags\": [\n    \"data\",\n    \"json\"\n  ],\n  \"owner\": {\n    \"name\": \"Ada\",\n    \"role\": \"editor\"\n  }\n}"
+    },
+    {
+      "name": "path unsupported bare bracket segment is a JSON error envelope",
+      "live": true,
+      "input": "{\"site\":\"Scribbleminds\",\"tools\":612,\"offline\":true,\"tags\":[\"data\",\"json\"],\"owner\":{\"name\":\"Ada\",\"role\":\"editor\"}}",
+      "mode": "path",
+      "path": "$[0]",
+      "meta": "JSON error.",
+      "text": "Unsupported path segment: [0]"
+    },
+    {
+      "name": "path unsupported double bracket segment is a JSON error envelope",
+      "live": true,
+      "input": "{\"site\":\"Scribbleminds\",\"tools\":612,\"offline\":true,\"tags\":[\"data\",\"json\"],\"owner\":{\"name\":\"Ada\",\"role\":\"editor\"}}",
+      "mode": "path",
+      "path": "$.tags[0][1]",
+      "meta": "JSON error.",
+      "text": "Unsupported path segment: tags[0][1]"
+    },
+    {
+      "name": "unknown mode falls through to format",
+      "live": false,
+      "input": "{\"site\":\"Scribbleminds\",\"tools\":612,\"offline\":true,\"tags\":[\"data\",\"json\"],\"owner\":{\"name\":\"Ada\",\"role\":\"editor\"}}",
+      "mode": "bogus",
+      "path": "$",
+      "meta": "Formatted JSON (2-space indent).",
+      "text": "{\n  \"site\": \"Scribbleminds\",\n  \"tools\": 612,\n  \"offline\": true,\n  \"tags\": [\n    \"data\",\n    \"json\"\n  ],\n  \"owner\": {\n    \"name\": \"Ada\",\n    \"role\": \"editor\"\n  }\n}"
+    },
+    {
+      "name": "empty mode value defaults to format",
+      "live": false,
+      "input": "{\"site\":\"Scribbleminds\",\"tools\":612,\"offline\":true,\"tags\":[\"data\",\"json\"],\"owner\":{\"name\":\"Ada\",\"role\":\"editor\"}}",
+      "mode": "",
+      "path": "$",
+      "meta": "Formatted JSON (2-space indent).",
+      "text": "{\n  \"site\": \"Scribbleminds\",\n  \"tools\": 612,\n  \"offline\": true,\n  \"tags\": [\n    \"data\",\n    \"json\"\n  ],\n  \"owner\": {\n    \"name\": \"Ada\",\n    \"role\": \"editor\"\n  }\n}"
+    },
+    {
+      "name": "path dollar followed directly by a key strips the dollar",
+      "live": false,
+      "input": "{\"site\":\"Scribbleminds\",\"tools\":612,\"offline\":true,\"tags\":[\"data\",\"json\"],\"owner\":{\"name\":\"Ada\",\"role\":\"editor\"}}",
+      "mode": "path",
+      "path": "$owner",
+      "meta": "Value at $owner",
+      "text": "{\n  \"name\": \"Ada\",\n  \"role\": \"editor\"\n}"
+    }
+  ],
+  "errorCases": [
+    {
+      "name": "empty input",
+      "input": "",
+      "meta": "JSON error.",
+      "nodeText": "Unexpected end of JSON input",
+      "modes": [
+        "format",
+        "minify",
+        "path"
+      ]
+    },
+    {
+      "name": "whitespace only input",
+      "input": "   \n  ",
+      "meta": "JSON error.",
+      "nodeText": "Unexpected end of JSON input",
+      "modes": [
+        "format",
+        "minify",
+        "path"
+      ]
+    },
+    {
+      "name": "trailing comma object",
+      "input": "{\"a\":1,}",
+      "meta": "JSON error.",
+      "nodeText": "Expected double-quoted property name in JSON at position 7 (line 1 column 8)",
+      "modes": [
+        "format",
+        "minify",
+        "path"
+      ]
+    },
+    {
+      "name": "plain text",
+      "input": "not json",
+      "meta": "JSON error.",
+      "nodeText": "Unexpected token 'o', \"not json\" is not valid JSON",
+      "modes": [
+        "format",
+        "minify",
+        "path"
+      ]
+    }
+  ]
+}
