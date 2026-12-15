@@ -1,0 +1,390 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+
+const sections = [
+  { id: 'open-encrypted-file', label: 'Open an encrypted file' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'file-format', label: 'File format' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+const encryptHref = localizedPath('/files-tools/encrypt-file/', locale);
+
+// Sizes and hashes verified with a Node probe (.scratch/decrypt-file-probe/)
+// that mirrors the encrypt-file and decrypt-file branches of
+// src/tools/suite/files-extras.ts byte for byte in layout and parameters.
+const plainSize = 108;
+const plainSha256 = 'a7b4c0a446390d80f46e1129c435bdca2cc1cdf7f142d9891d3ec0f5ab07ef75';
+const encSize = 159;
+const encSha256 = '21879077b909c136da4f437fc36130e22a5d7299e5c2bfffaa35062a740d8bac';
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="df-section" aria-labelledby="open-encrypted-file">
+    <h2 id="open-encrypted-file" tabindex="-1">Choose the encrypted file, then enter its passphrase</h2>
+    <ol class="df-steps">
+      <li>
+        <span>
+          <strong>Choose file.</strong> Select one <code>.enc</code> file produced by
+          <a href={encryptHref}>Encrypt File</a>. The file picker also accepts other file types, but the
+          contents are checked against the <code>SMENC1</code> header described under File format below —
+          choosing files opens the workspace.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Enter the passphrase in Passphrase.</strong> Type the same passphrase that was entered
+          when the file was encrypted. The field has no confirmation box and no second password field.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Decrypt File, then download.</strong> The result line reads
+          <code>Decrypted to &lt;name&gt; (size).</code> and the download link is named
+          <code>Download &lt;name&gt;</code>, using the recovered name explained under File format.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="df-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: 159 B encrypted file, 108 B recovered</h2>
+    <p>
+      The fixture encrypted file <code>notes.txt.enc</code> is {encSize} bytes, SHA-256
+      <code>{encSha256}</code>. Decrypting it with the passphrase it was encrypted with returns
+      <code>notes.txt</code> at {plainSize} bytes, SHA-256 <code>{plainSha256}</code> — the result line is
+      <code>Decrypted to notes.txt (108 B).</code> The recovered bytes matched the original byte for byte in
+      the probe, including a binary tail of <code>00 01 02 7f 80 fe ff 0a</code> between the text lines: the
+      file is treated as bytes throughout, not decoded as text.
+    </p>
+    <p>
+      The encrypted file is 51 bytes longer than the file it decrypts to: 7 bytes of header, a 16-byte salt,
+      a 12-byte IV, and 16 bytes added to the encrypted segment. The passphrase used for this fixture is a
+      throwaway test value and is not printed here.
+    </p>
+    <dl class="df-rows">
+      <div>
+        <dt>Input</dt>
+        <dd><code>notes.txt.enc</code> — {encSize} B, plus the matching passphrase in the Passphrase field.</dd>
+      </div>
+      <div>
+        <dt>Result line</dt>
+        <dd><code>Decrypted to notes.txt (108 B).</code></dd>
+      </div>
+      <div>
+        <dt>Download</dt>
+        <dd><code>notes.txt</code> — {plainSize} B, SHA-256 <code>{plainSha256}</code>, byte-equal to the original.</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="df-section" aria-labelledby="file-format">
+    <h2 id="file-format" tabindex="-1">The file layout this tool reads</h2>
+    <p>
+      Decrypt File reads one fixed layout, written by its companion <a href={encryptHref}>Encrypt File</a>:
+    </p>
+    <div class="df-table-wrap">
+      <table class="df-table">
+        <thead>
+          <tr><th scope="col">Bytes</th><th scope="col">Contents</th><th scope="col">Length</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>0–6</td>
+            <td>Header <code>SMENC1\n</code> — the six ASCII characters <code>S M E N C 1</code> followed by a newline byte (<code>0x0a</code>)</td>
+            <td>7 bytes</td>
+          </tr>
+          <tr>
+            <td>7–22</td>
+            <td>PBKDF2 salt, read from the file and passed to key derivation</td>
+            <td>16 bytes</td>
+          </tr>
+          <tr>
+            <td>23–34</td>
+            <td>AES-GCM IV, read from the file and passed to decryption</td>
+            <td>12 bytes</td>
+          </tr>
+          <tr>
+            <td>35–end</td>
+            <td>Encrypted segment produced by AES-GCM; in the probe it measured 16 bytes longer than the plaintext it decrypts to</td>
+            <td>Plaintext size + 16 bytes</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <dl class="df-rows">
+      <div>
+        <dt>Key derivation</dt>
+        <dd>
+          The passphrase is encoded with <code>TextEncoder</code> (UTF-8) and imported as raw PBKDF2 material.
+          The key is then derived with PBKDF2 using SHA-256 and a fixed count of 120,000 iterations, using the
+          stored 16-byte salt, as a 256-bit AES-GCM key. That iteration count is fixed in code — it is not
+          stored in the file and is not read from it.
+        </dd>
+      </div>
+      <div>
+        <dt>Decryption call</dt>
+        <dd>
+          Decryption calls <code>crypto.subtle.decrypt</code> with algorithm name <code>AES-GCM</code> and the
+          stored 12-byte IV. The code passes no additional authenticated data and no tag length, and the derived
+          key is created non-extractable. The remainder of the file, from byte 35, is passed as the ciphertext.
+        </dd>
+      </div>
+      <div>
+        <dt>Only the passphrase comes from you</dt>
+        <dd>
+          Salt and IV are read from the encrypted file itself, so the same passphrase decrypts files written
+          with different salts and IVs — the probe decrypted a second fixture written with a different salt
+          and IV to the same plaintext. The passphrase is the only other input; there is no key-file field.
+        </dd>
+      </div>
+      <div>
+        <dt>Where the output name comes from</dt>
+        <dd>
+          The original filename is not stored inside the encrypted file — the layout above has no name field.
+          The download name is derived from the selected file&rsquo;s name: one trailing <code>.enc</code> is
+          removed (in any letter case), then a leading <code>encrypted-</code> is removed if present. So
+          <code>notes.txt.enc</code> and <code>encrypted-notes.txt.enc</code> both download as
+          <code>notes.txt</code>. If nothing is left after those two removals, the download is named
+          <code>decrypted-file</code>. Renaming the encrypted file before decrypting changes the download name
+          the same way, while the recovered bytes are unchanged.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="df-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Wrong passphrase, wrong file, and other limits</h2>
+    <dl class="df-rows">
+      <div>
+        <dt>“Decryption failed — wrong passphrase or corrupted file.”</dt>
+        <dd>
+          One message covers several different causes. In the probe it appeared for a wrong passphrase, for a
+          flipped byte in the ciphertext segment, for a flipped byte in the salt, for a flipped byte in the IV,
+          and for a file truncated by one byte — the tool reports the same sentence in each case and does not
+          say which cause it was. No download is offered in these cases: decryption either returns the full
+          plaintext or throws, and the download is only created from a returned plaintext.
+        </dd>
+      </div>
+      <div>
+        <dt>“This file does not start with the Scribbleminds SMENC1 header. Choose a file produced by Encrypt File.”</dt>
+        <dd>
+          The first 7 bytes are not <code>SMENC1\n</code>. This includes a plain unencrypted file and a file
+          shorter than 7 bytes. The check runs before any key derivation, and the extension is not what is
+          tested — a renamed file with the right first 7 bytes passes this check, and a <code>.enc</code> file
+          without them does not.
+        </dd>
+      </div>
+      <div>
+        <dt>“Enter the passphrase used to encrypt the file.”</dt>
+        <dd>
+          The Passphrase field was empty. This check runs before the header check, so an empty passphrase
+          stops the run even if the selected file is also the wrong kind of file.
+        </dd>
+      </div>
+      <div>
+        <dt>Forgotten passphrase</dt>
+        <dd>
+          The key is derived only from the entered passphrase and the stored salt, and this page has no other
+          field for supplying a key. Without the passphrase used at encryption time there is no input here
+          that completes the derivation, so keep that passphrase with the encrypted file.
+        </dd>
+      </div>
+    </dl>
+    <details class="df-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="df-rows">
+          <div>
+            <dt>Error precedence</dt>
+            <dd>
+              Running with no file selected stops first with <code>Choose at least one file first.</code>
+              With a file selected, an empty passphrase stops next, then the header check, then key derivation
+              and decryption. On the landing page the run button is hidden until a file is chosen; from the
+              app workspace, where the button is visible from the start, the no-file message is reachable.
+            </dd>
+          </div>
+          <div>
+            <dt>Passphrase handling</dt>
+            <dd>
+              The branch reads the field value as-is — no trimming and no Unicode normalization are applied —
+              then encodes it as UTF-8. Only an empty value triggers the empty-passphrase message above; a
+              value with spaces is passed to key derivation as typed.
+            </dd>
+          </div>
+          <div>
+            <dt>Fixed parameters, and the 16-byte difference</dt>
+            <dd>
+              Both the encrypt and decrypt branches call the same derivation helper: PBKDF2, SHA-256,
+              120,000 iterations, 256-bit AES-GCM key, non-extractable, usable for encrypt and decrypt. The
+              encrypt branch draws a fresh 16-byte salt and 12-byte IV with
+              <code>crypto.getRandomValues</code> for each file. Neither branch sets a GCM tag length or
+              additional authenticated data; the probe measured the encrypted segment at plaintext size plus
+              16 bytes, consistent with the tag Web Crypto appends by default.
+            </dd>
+          </div>
+          <div>
+            <dt>Sizes: no cap and no minimum in the branch</dt>
+            <dd>
+              The decrypt branch sets no file-size limit and no minimum plaintext size. It reads the selected
+              file as one <code>ArrayBuffer</code> and decrypts the whole segment in one call — there is no
+              streaming or chunking in this code. An empty plaintext encrypts to a 51-byte file (header, salt,
+              IV and the 16-byte segment difference) and decrypts back to 0 bytes in the probe, with the
+              result line <code>Decrypted to empty.txt (0 B).</code> A file containing only the 35 header,
+              salt and IV bytes, and no encrypted segment, stops with the decryption-failed message above.
+            </dd>
+          </div>
+          <div>
+            <dt>One file, first selection</dt>
+            <dd>
+              The branch reads the first selected file. The picker on this page accepts one file.
+            </dd>
+          </div>
+          <div>
+            <dt>Result line size format</dt>
+            <dd>
+              The size in <code>Decrypted to &lt;name&gt; (size).</code> is the recovered byte length shown as
+              bytes below 1,024, as KB with one decimal below 1,048,576 bytes, and as MB with two decimals at
+              or above that. The download itself is the recovered bytes with no added type string.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .df-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .df-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .df-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .df-section p { margin: 0; max-inline-size: 74ch; }
+  .df-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .df-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .df-section a:hover, .df-section a:focus-visible { text-decoration-thickness: 2px; }
+
+  .df-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: df-step;
+  }
+  .df-steps li {
+    counter-increment: df-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .df-steps li::before {
+    content: counter(df-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .df-steps span { min-inline-size: 0; }
+
+  .df-table-wrap {
+    overflow-x: auto;
+    min-inline-size: 0;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .df-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .df-table th, .df-table td {
+    padding: 8px 12px;
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+  .df-table tbody tr:last-child :is(th, td) { border-block-end: 0; }
+  .df-table th { font-weight: 700; color: var(--ink, #333); background: var(--canvas-soft, #f7f7f7); }
+
+  .df-rows { display: grid; margin: 0; }
+  .df-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .df-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .df-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .df-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .df-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .df-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .df-technical summary::-webkit-details-marker { display: none; }
+  .df-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .df-technical[open] :global(svg) { transform: rotate(90deg); }
+  .df-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .df-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .df-rows > div { grid-template-columns: 14rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .df-section * { transition: none; }
+  }
+</style>

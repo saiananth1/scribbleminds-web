@@ -1,0 +1,386 @@
+{
+  "cases": [
+    {
+      "name": "even count sample",
+      "input": "12, 18, 25, 31, 42, 48, 55, 63",
+      "expected": {
+        "meta": "Analyzed 8 numeric value(s).",
+        "rows": [
+          ["Statistic", "Value"],
+          ["Count", "8"],
+          ["Sum", "294"],
+          ["Mean (Average)", "36.75"],
+          ["Median", "36.5"],
+          ["Min / Max", "12 / 63"],
+          ["Std. Deviation (pop)", "16.9982"],
+          ["95th Percentile (P95)", "63"]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "odd count unsorted with duplicate",
+      "input": "3, 1, 4, 1, 5",
+      "expected": {
+        "meta": "Analyzed 5 numeric value(s).",
+        "rows": [
+          ["Statistic", "Value"],
+          ["Count", "5"],
+          ["Sum", "14"],
+          ["Mean (Average)", "2.8"],
+          ["Median", "3"],
+          ["Min / Max", "1 / 5"],
+          ["Std. Deviation (pop)", "1.6"],
+          ["95th Percentile (P95)", "5"]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "repeated values population deviation exactly two",
+      "input": "2, 4, 4, 4, 5, 5, 7, 9",
+      "expected": {
+        "meta": "Analyzed 8 numeric value(s).",
+        "rows": [
+          ["Statistic", "Value"],
+          ["Count", "8"],
+          ["Sum", "40"],
+          ["Mean (Average)", "5"],
+          ["Median", "4.5"],
+          ["Min / Max", "2 / 9"],
+          ["Std. Deviation (pop)", "2"],
+          ["95th Percentile (P95)", "9"]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "single value",
+      "input": "42",
+      "expected": {
+        "meta": "Analyzed 1 numeric value(s).",
+        "rows": [
+          ["Statistic", "Value"],
+          ["Count", "1"],
+          ["Sum", "42"],
+          ["Mean (Average)", "42"],
+          ["Median", "42"],
+          ["Min / Max", "42 / 42"],
+          ["Std. Deviation (pop)", "0"],
+          ["95th Percentile (P95)", "42"]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "two values",
+      "input": "10, 20",
+      "expected": {
+        "meta": "Analyzed 2 numeric value(s).",
+        "rows": [
+          ["Statistic", "Value"],
+          ["Count", "2"],
+          ["Sum", "30"],
+          ["Mean (Average)", "15"],
+          ["Median", "15"],
+          ["Min / Max", "10 / 20"],
+          ["Std. Deviation (pop)", "5"],
+          ["95th Percentile (P95)", "20"]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "negatives and zero",
+      "input": "-5, 0, 5, 10",
+      "expected": {
+        "meta": "Analyzed 4 numeric value(s).",
+        "rows": [
+          ["Statistic", "Value"],
+          ["Count", "4"],
+          ["Sum", "10"],
+          ["Mean (Average)", "2.5"],
+          ["Median", "2.5"],
+          ["Min / Max", "-5 / 10"],
+          ["Std. Deviation (pop)", "5.5902"],
+          ["95th Percentile (P95)", "10"]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "negative decimals",
+      "input": "-2.5, 3.5, -1",
+      "expected": {
+        "meta": "Analyzed 3 numeric value(s).",
+        "rows": [
+          ["Statistic", "Value"],
+          ["Count", "3"],
+          ["Sum", "0"],
+          ["Mean (Average)", "0"],
+          ["Median", "-1"],
+          ["Min / Max", "-2.5 / 3.5"],
+          ["Std. Deviation (pop)", "2.5495"],
+          ["95th Percentile (P95)", "3.5"]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "decimal trailing zeros",
+      "input": "2.50, 3.25",
+      "expected": {
+        "meta": "Analyzed 2 numeric value(s).",
+        "rows": [
+          ["Statistic", "Value"],
+          ["Count", "2"],
+          ["Sum", "5.75"],
+          ["Mean (Average)", "2.875"],
+          ["Median", "2.875"],
+          ["Min / Max", "2.5 / 3.25"],
+          ["Std. Deviation (pop)", "0.375"],
+          ["95th Percentile (P95)", "3.25"]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "skipped tokens in mixed text",
+      "input": "scores: 12, abc, 18; 25 xyz\n31",
+      "expected": {
+        "meta": "Analyzed 4 numeric value(s).",
+        "rows": [
+          ["Statistic", "Value"],
+          ["Count", "4"],
+          ["Sum", "86"],
+          ["Mean (Average)", "21.5"],
+          ["Median", "21.5"],
+          ["Min / Max", "12 / 31"],
+          ["Std. Deviation (pop)", "7.1589"],
+          ["95th Percentile (P95)", "31"]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "thousands comma trap",
+      "input": "1,000",
+      "expected": {
+        "meta": "Analyzed 2 numeric value(s).",
+        "rows": [
+          ["Statistic", "Value"],
+          ["Count", "2"],
+          ["Sum", "1"],
+          ["Mean (Average)", "0.5"],
+          ["Median", "0.5"],
+          ["Min / Max", "0 / 1"],
+          ["Std. Deviation (pop)", "0.5"],
+          ["95th Percentile (P95)", "1"]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "leading dot and exponent traps",
+      "input": ".5, 1e3",
+      "expected": {
+        "meta": "Analyzed 3 numeric value(s).",
+        "rows": [
+          ["Statistic", "Value"],
+          ["Count", "3"],
+          ["Sum", "9"],
+          ["Mean (Average)", "3"],
+          ["Median", "3"],
+          ["Min / Max", "1 / 5"],
+          ["Std. Deviation (pop)", "1.633"],
+          ["95th Percentile (P95)", "5"]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "identical values",
+      "input": "7, 7, 7",
+      "expected": {
+        "meta": "Analyzed 3 numeric value(s).",
+        "rows": [
+          ["Statistic", "Value"],
+          ["Count", "3"],
+          ["Sum", "21"],
+          ["Mean (Average)", "7"],
+          ["Median", "7"],
+          ["Min / Max", "7 / 7"],
+          ["Std. Deviation (pop)", "0"],
+          ["95th Percentile (P95)", "7"]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "repeating mean rounding",
+      "input": "1, 2, 2",
+      "expected": {
+        "meta": "Analyzed 3 numeric value(s).",
+        "rows": [
+          ["Statistic", "Value"],
+          ["Count", "3"],
+          ["Sum", "5"],
+          ["Mean (Average)", "1.6667"],
+          ["Median", "2"],
+          ["Min / Max", "1 / 2"],
+          ["Std. Deviation (pop)", "0.4714"],
+          ["95th Percentile (P95)", "2"]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "tiny decimals round to zero display",
+      "input": "0.00001, 0.00002",
+      "expected": {
+        "meta": "Analyzed 2 numeric value(s).",
+        "rows": [
+          ["Statistic", "Value"],
+          ["Count", "2"],
+          ["Sum", "0"],
+          ["Mean (Average)", "0"],
+          ["Median", "0"],
+          ["Min / Max", "0.00001 / 0.00002"],
+          ["Std. Deviation (pop)", "0"],
+          ["95th Percentile (P95)", "0.00002"]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "twenty values nearest-rank p95",
+      "input": "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20",
+      "expected": {
+        "meta": "Analyzed 20 numeric value(s).",
+        "rows": [
+          ["Statistic", "Value"],
+          ["Count", "20"],
+          ["Sum", "210"],
+          ["Mean (Average)", "10.5"],
+          ["Median", "10.5"],
+          ["Min / Max", "1 / 20"],
+          ["Std. Deviation (pop)", "5.7663"],
+          ["95th Percentile (P95)", "19"]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "nineteen values p95 equals max",
+      "input": "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19",
+      "expected": {
+        "meta": "Analyzed 19 numeric value(s).",
+        "rows": [
+          ["Statistic", "Value"],
+          ["Count", "19"],
+          ["Sum", "190"],
+          ["Mean (Average)", "10"],
+          ["Median", "10"],
+          ["Min / Max", "1 / 19"],
+          ["Std. Deviation (pop)", "5.4772"],
+          ["95th Percentile (P95)", "19"]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "newline separated",
+      "input": "10\n20\n30\n40",
+      "expected": {
+        "meta": "Analyzed 4 numeric value(s).",
+        "rows": [
+          ["Statistic", "Value"],
+          ["Count", "4"],
+          ["Sum", "100"],
+          ["Mean (Average)", "25"],
+          ["Median", "25"],
+          ["Min / Max", "10 / 40"],
+          ["Std. Deviation (pop)", "11.1803"],
+          ["95th Percentile (P95)", "40"]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "hyphen between numbers",
+      "input": "5-3",
+      "expected": {
+        "meta": "Analyzed 2 numeric value(s).",
+        "rows": [
+          ["Statistic", "Value"],
+          ["Count", "2"],
+          ["Sum", "2"],
+          ["Mean (Average)", "1"],
+          ["Median", "1"],
+          ["Min / Max", "-3 / 5"],
+          ["Std. Deviation (pop)", "4"],
+          ["95th Percentile (P95)", "5"]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "plus signs ignored",
+      "input": "+5, +10",
+      "expected": {
+        "meta": "Analyzed 2 numeric value(s).",
+        "rows": [
+          ["Statistic", "Value"],
+          ["Count", "2"],
+          ["Sum", "15"],
+          ["Mean (Average)", "7.5"],
+          ["Median", "7.5"],
+          ["Min / Max", "5 / 10"],
+          ["Std. Deviation (pop)", "2.5"],
+          ["95th Percentile (P95)", "10"]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "empty input refused",
+      "input": "",
+      "expected": null,
+      "error": "Enter numbers separated by commas, spaces, or newlines.",
+      "live": true
+    },
+    {
+      "name": "letters only refused",
+      "input": "abc def",
+      "expected": null,
+      "error": "Enter numbers separated by commas, spaces, or newlines.",
+      "live": true
+    },
+    {
+      "name": "whitespace only refused",
+      "input": "  \n  ",
+      "expected": null,
+      "error": "Enter numbers separated by commas, spaces, or newlines.",
+      "live": true
+    }
+  ]
+}

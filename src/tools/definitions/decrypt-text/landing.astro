@@ -1,0 +1,300 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'decrypt-steps', label: 'Decrypt the text' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'ciphertext-format', label: 'The sm1: format' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Fixture verified with the mirrored encrypt/decrypt code in
+// .scratch/decrypt-text-probe/probe.mjs (cases in
+// tests/fixtures/examples/decrypt-text/cases.json). The passphrase this
+// fixture was encrypted with is a throwaway test value and is not quoted here.
+const ciphertext =
+  'sm1:AQIDBAUGBwgJCgsMDQ4PEKChoqOkpaanqKmqq9Es2dLaw5AlbOUH3A4dFSVOuke0wB-plVS_VBFE5jxtk9RclZRfozTgf2QUYVMTsik9jUCkvrpJWUsr_TOXHMpZ52QSVgNE';
+const recoveredPlaintext = 'Meet at the north gate at 09:30. Bring the blue folder.';
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <div class="dt-guide">
+    <section class="dt-section" aria-labelledby="decrypt-steps">
+      <h2 id="decrypt-steps" tabindex="-1">Paste the sm1: string, add the passphrase, decrypt</h2>
+      <ol class="dt-steps">
+        <li>
+          <span>
+            <strong>Paste the whole string into Ciphertext (sm1:...).</strong> That is the output
+            produced by Encrypt Text: an <code>sm1:</code> prefix followed by one base64url payload.
+          </span>
+        </li>
+        <li>
+          <span>
+            <strong>Type the matching passphrase into Decryption passphrase.</strong> It must be the
+            passphrase Encrypt Text was given for this ciphertext. There is no field for a salt, IV,
+            iteration count or key — those are read from the string or fixed in the code (below).
+          </span>
+        </li>
+        <li>
+          <span>
+            <strong>Select Decrypt Text and read the output.</strong> On success the output is the
+            recovered plaintext and nothing else. On failure no plaintext is shown; the errors are
+            listed under Limits and errors.
+          </span>
+        </li>
+      </ol>
+    </section>
+
+    <section class="dt-section" aria-labelledby="worked-example">
+      <h2 id="worked-example" tabindex="-1">Worked example</h2>
+      <p>
+        Paste this ciphertext into <strong>Ciphertext (sm1:...)</strong> and enter the throwaway
+        passphrase the fixture was encrypted with:
+      </p>
+      <p><code class="dt-code">{ciphertext}</code></p>
+      <p>
+        <strong>Decryption passphrase:</strong> the matching passphrase for this fixture (described
+        generically here; it is not printed on this page).
+      </p>
+      <p>Selecting <strong>Decrypt Text</strong> returns exactly:</p>
+      <p><code class="dt-code">{recoveredPlaintext}</code></p>
+      <p>
+        The same payload also decrypts with the <code>sm1:</code> prefix removed, because the
+        decrypt code strips that prefix only when it is present. Dropping characters from the end,
+        changing a character, or using a different passphrase does not return altered text — it
+        fails with “Decryption failed. Verify your passphrase and ciphertext.”
+      </p>
+    </section>
+
+    <section class="dt-section" aria-labelledby="ciphertext-format">
+      <h2 id="ciphertext-format" tabindex="-1">How the sm1: string is laid out</h2>
+      <p>
+        Encrypt Text packs three byte ranges together and encodes the result as base64url (the
+        <code>-</code> and <code>_</code> alphabet, with <code>=</code> padding removed), then adds
+        the <code>sm1:</code> prefix. Decrypt Text reverses that packing before doing any
+        cryptography:
+      </p>
+      <dl class="dt-rows">
+        <div>
+          <dt>Bytes 0–15: salt (16 bytes)</dt>
+          <dd>
+            Fed to PBKDF2 with the passphrase. The derivation uses 120,000 iterations of HMAC-SHA-256
+            and produces the AES key. The iteration count is fixed in the code and is not stored in
+            the string.
+          </dd>
+        </div>
+        <div>
+          <dt>Bytes 16–27: IV (12 bytes)</dt>
+          <dd>Passed as the AES-GCM <code>iv</code> to <code>crypto.subtle.decrypt</code>.</dd>
+        </div>
+        <div>
+          <dt>Bytes 28 to the end: ciphertext + tag</dt>
+          <dd>
+            The encrypted bytes with the 16-byte (128-bit) GCM authentication tag appended by
+            Encrypt Text. No separate tag length is set on decrypt, so the default 128-bit tag is
+            verified, and no additional authenticated data is used.
+          </dd>
+        </div>
+      </dl>
+      <p>
+        Size check for the worked example: the plaintext is 55 UTF-8 bytes, so the packed form is
+        55 + 16 + 12 + 16 = 99 bytes, encoded as 132 base64url characters after the <code>sm1:</code>
+        prefix. Before decoding, the decrypt code maps <code>-</code> back to <code>+</code> and
+        <code>_</code> back to <code>/</code> and restores any missing <code>=</code> padding. The
+        decrypted bytes are then decoded as UTF-8 text for the output.
+      </p>
+    </section>
+
+    <section class="dt-section" aria-labelledby="limits-and-errors">
+      <h2 id="limits-and-errors" tabindex="-1">Limits and errors</h2>
+      <dl class="dt-rows">
+        <div>
+          <dt>Only this format</dt>
+          <dd>
+            The two fields are the ciphertext textarea and the passphrase. There is no hex input, no
+            raw-key field and no separate salt or IV field, so ciphertext in any other layout is not
+            accepted as-is.
+          </dd>
+        </div>
+        <div>
+          <dt>Wrong passphrase, changed or truncated text</dt>
+          <dd>
+            All three end at the same message, because the GCM tag check fails the same way:
+            “Decryption failed. Verify your passphrase and ciphertext.” The message does not say
+            which of the three happened.
+          </dd>
+        </div>
+        <div>
+          <dt>Empty fields</dt>
+          <dd>
+            Empty ciphertext gives “Paste encrypted ciphertext to decrypt.” An empty passphrase
+            gives “Enter the decryption passphrase.”
+          </dd>
+        </div>
+      </dl>
+      <details class="dt-technical">
+        <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+        <div>
+          <dl class="dt-rows">
+            <div>
+              <dt>Error messages, verbatim</dt>
+              <dd>
+                Empty ciphertext: “Paste encrypted ciphertext to decrypt.” Empty passphrase: “Enter
+                the decryption passphrase.” Payload that is not decodable base64: “Invalid ciphertext
+                format.” Decoded payload shorter than 29 bytes: “Ciphertext is too short or
+                corrupted.” Any failure inside key derivation or <code>subtle.decrypt</code> — wrong
+                passphrase, altered bytes, or a truncated tag — “Decryption failed. Verify your
+                passphrase and ciphertext.”
+              </dd>
+            </div>
+            <div>
+              <dt>29-byte minimum</dt>
+              <dd>
+                The length check runs on the decoded bytes before any cryptography: fewer than 29
+                bytes (16 salt + 12 IV + at least 1 further byte) is refused with the “too short”
+                message above. A payload at or over 29 bytes goes on to decryption and fails there
+                if the tag does not verify.
+              </dd>
+            </div>
+            <div>
+              <dt>Passphrase length is not rechecked</dt>
+              <dd>
+                Decrypt Text only checks that the passphrase is non-empty. The 4-character minimum
+                is applied by Encrypt Text when the ciphertext is created, not again here.
+              </dd>
+            </div>
+            <div>
+              <dt>Nothing else is stored in the string</dt>
+              <dd>
+                Beyond the prefix, the string carries only the packed bytes above. There is no
+                stored iteration count, algorithm choice or version field beyond <code>sm1:</code>,
+                so decrypting always means PBKDF2-HMAC-SHA-256 with 120,000 iterations deriving an
+                AES-256 key, then AES-GCM with the packed 12-byte IV and the default 128-bit tag.
+              </dd>
+            </div>
+            <div>
+              <dt>Output</dt>
+              <dd>
+                The decrypted bytes decoded as UTF-8 text, shown as-is. The tool does not save,
+                re-encrypt or otherwise transform the recovered text.
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </details>
+    </section>
+  </div>
+</ToolLandingGuide>
+
+<style>
+  .dt-guide { display: grid; gap: 40px; min-inline-size: 0; }
+  .dt-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .dt-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .dt-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .dt-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .dt-section p { margin: 0; max-inline-size: 74ch; }
+  .dt-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .dt-code { overflow-wrap: anywhere; word-break: break-all; }
+
+  .dt-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: dt-step;
+  }
+  .dt-steps li {
+    counter-increment: dt-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .dt-steps li::before {
+    content: counter(dt-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .dt-steps span { min-inline-size: 0; }
+
+  .dt-rows { display: grid; margin: 0; }
+  .dt-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .dt-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .dt-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .dt-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .dt-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .dt-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .dt-technical summary::-webkit-details-marker { display: none; }
+  .dt-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .dt-technical[open] :global(svg) { transform: rotate(90deg); }
+  .dt-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .dt-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .dt-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dt-section * { transition: none; }
+  }
+</style>

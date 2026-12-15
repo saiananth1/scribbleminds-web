@@ -1,0 +1,395 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'make-cursive-text', label: 'Make cursive text' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'how-cursive-works', label: 'How script characters are formed' },
+  { id: 'limits-and-edge-cases', label: 'Limits and edge cases' },
+] as const;
+
+// Exact before/after lines, replicated from fancyStyles.cursive in
+// src/tools/suite/text-extras.ts (A-Z from U+1D49C, a-z from U+1D4B6,
+// no digit branch, every other character passed through) and verified
+// with .scratch/cursive-text-generator-probe/probe.mjs. The converted
+// words here avoid the reserved-slot letters described below.
+const beforeLines = [
+  'Script Party 2026!',
+  'café au lait: @party #party',
+] as const;
+
+const afterLines = [
+  '𝒮𝒸𝓇𝒾𝓅𝓉 𝒫𝒶𝓇𝓉𝓎 2026!',
+  '𝒸𝒶𝒻é 𝒶𝓊 𝓁𝒶𝒾𝓉: @𝓅𝒶𝓇𝓉𝓎 #𝓅𝒶𝓇𝓉𝓎',
+] as const;
+
+// Boundary, reserved-slot and unchanged-character code points from the
+// same probe run. The B row uses an escape: it is the code point the
+// offset arithmetic lands on, whether or not a font has a glyph for it.
+const codePointRows = [
+  ['A', '𝒜', 'U+1D49C'],
+  ['z', '𝓏', 'U+1D4CF'],
+  ['B', '\uD835\uDC9D', 'U+1D49D (reserved/unassigned)'],
+  ['9', '9', 'U+0039 (same character)'],
+  ['!', '!', 'U+0021 (same character)'],
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="ct-section" aria-labelledby="make-cursive-text">
+    <h2 id="make-cursive-text" tabindex="-1">Type or paste text, then select Cursive Text Generator</h2>
+    <ol class="ct-steps">
+      <li>
+        <span>
+          <strong>Paste or type into Input text.</strong> That textarea is the only field this tool defines —
+          there is no file-import field to use here. Line breaks, spaces and tabs stay where you put them.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Cursive Text Generator.</strong> This page makes light script letters only. There is no
+          style picker on it for the heavier bold script alphabet or for other looks.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Check the result, then use Copy output.</strong> Plain ASCII letters come back as script
+          characters, but digits stay as the plain digits you typed, and eleven letters land on reserved code
+          points (see Limits below). Read the output letter by letter before copying, especially any word
+          containing B, E, F, H, I, L, M, R, e, g or o.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="ct-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: script letters, plain digits</h2>
+    <p>
+      In the first line, every letter is swapped for its script counterpart, while the spaces and the
+      exclamation mark stay as they are — and the year stays in ordinary digits, because this tool has no
+      digit conversion: <code>2026</code> comes back as <code>2026</code>. In the second line the same swap
+      happens, but the accented <code>é</code> in <code>café</code> does not change, and the <code>:</code>,
+      <code>@</code> and <code>#</code> symbols pass through before their script letters.
+    </p>
+    <div class="ct-example">
+      <figure>
+        <figcaption>Before — Input text</figcaption>
+        <pre>{beforeLines.join('\n')}</pre>
+      </figure>
+      <figure>
+        <figcaption>After — script Unicode output</figcaption>
+        <pre>{afterLines.join('\n')}</pre>
+      </figure>
+    </div>
+    <p>
+      Letters map one-to-one onto the script alphabet — <code>S</code> becomes <code>𝒮</code> and
+      <code>s</code> becomes <code>𝓈</code> — but digits have no script form here, so a number next to a
+      script word keeps its plain shape. A few individual characters from the probe run:
+    </p>
+    <dl class="ct-codes">
+      {codePointRows.map(([from, to, code]) => (
+        <div>
+          <dt><code>{from}</code> becomes <code>{to}</code></dt>
+          <dd><code>{code}</code></dd>
+        </div>
+      ))}
+    </dl>
+  </section>
+
+  <section class="ct-section" aria-labelledby="how-cursive-works">
+    <h2 id="how-cursive-works" tabindex="-1">How the script characters are formed</h2>
+    <dl class="ct-rows">
+      <div>
+        <dt>Two letter ranges only</dt>
+        <dd>
+          Capital letters <code>A–Z</code> map to the script capitals starting at <code>U+1D49C</code> and
+          small letters <code>a–z</code> map to the script small letters starting at <code>U+1D4B6</code>.
+          The last characters of those ranges are <code>𝒵</code> at <code>U+1D4B5</code> and <code>𝓏</code>
+          at <code>U+1D4CF</code>. There is no third range for digits: <code>0–9</code> are returned as the
+          same plain characters.
+        </dd>
+      </div>
+      <div>
+        <dt>Eleven letters land on reserved slots</dt>
+        <dd>
+          Adding the offset straight across the alphabet puts <code>B</code>, <code>E</code>, <code>F</code>,
+          <code>H</code>, <code>I</code>, <code>L</code>, <code>M</code> and <code>R</code> on
+          <code>U+1D49D</code>, <code>U+1D4A0</code>, <code>U+1D4A1</code>, <code>U+1D4A3</code>,
+          <code>U+1D4A4</code>, <code>U+1D4A7</code>, <code>U+1D4A8</code> and <code>U+1D4AD</code>, and the
+          small letters <code>e</code>, <code>g</code> and <code>o</code> on <code>U+1D4BA</code>,
+          <code>U+1D4BC</code> and <code>U+1D4C4</code>. Unicode leaves those eleven positions in the
+          Mathematical Script block reserved and unassigned — the assigned script forms of those letters were
+          encoded earlier in Letterlike Symbols, such as <code>ℬ</code> at U+212C for B — and this processor
+          applies the plain offset with no exception table for them. An unassigned code point has no glyph
+          assigned to it, so a font may show a blank or a box where that letter should be. Check any word
+          containing those letters in the output, and again where you paste it.
+        </dd>
+      </div>
+      <div>
+        <dt>Different characters, not a handwriting font</dt>
+        <dd>
+          The output does not join your letters up or apply a typeface. Each converted letter is replaced by
+          a separate character from Unicode&rsquo;s Mathematical Alphanumeric Symbols, so <code>𝒮</code>
+          (U+1D4AE) is a different character from plain <code>S</code> (U+0053), and whether strokes appear
+          to connect depends on the font that draws the glyphs. That is why the script look can be pasted
+          into plain-text fields, and also why searching for the plain word may not find the script version
+          (see Limits).
+        </dd>
+      </div>
+      <div>
+        <dt>Everything else passes through</dt>
+        <dd>
+          Digits, punctuation, spaces, tabs and line breaks keep their characters and positions. So do
+          accented and non-Latin letters, emoji, and characters that are already script — pasting
+          <code>𝒜</code> into this tool gives <code>𝒜</code> back, because it is outside the two converted
+          ASCII ranges.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="ct-section" aria-labelledby="limits-and-edge-cases">
+    <h2 id="limits-and-edge-cases" tabindex="-1">Limits and edge cases to check</h2>
+    <dl class="ct-rows">
+      <div>
+        <dt>Words with B, E, F, H, I, L, M, R, e, g or o</dt>
+        <dd>
+          Those eleven letters convert to reserved, unassigned code points, so common words are affected:
+          <code>Hello</code> puts its H, e and o on reserved slots, and its l letters convert normally.
+          Where a missing glyph shows as a blank or a box, the word looks broken even though the copied
+          characters are exactly what the tool produced. Read those words in the output before copying, and
+          keep any word that must read perfectly — a name, a heading, contact details — in plain letters, or
+          convert a separate paste that avoids the affected letters.
+        </dd>
+      </div>
+      <div>
+        <dt>Digits and accented letters stay plain</dt>
+        <dd>
+          Only plain ASCII letters convert. Digits keep their ordinary shapes next to script letters, the
+          <code>é</code> in <code>café</code> stays as it is, and Greek, Cyrillic, CJK and other scripts pass
+          through without a script form from this tool. Check mixed text after converting, because part of a
+          word or number may look scripted while the rest does not.
+        </dd>
+      </div>
+      <div>
+        <dt>Search, hashtags and mentions</dt>
+        <dd>
+          Because script letters are different characters, a search for <code>party</code> is not the same
+          character sequence as <code>𝓅𝒶𝓇𝓉𝓎</code>. The letters after an <code>@</code> or <code>#</code>
+          are converted like any others, so <code>#𝓅𝒶𝓇𝓉𝓎</code> is not the same sequence as
+          <code>#party</code>. Keep words you need people to search for, mention or follow as plain
+          characters, and script the display words around them.
+        </dd>
+      </div>
+      <div>
+        <dt>Screen readers and small text</dt>
+        <dd>
+          Assistive technology may read these script characters by their long Unicode names — for example,
+          announcing &ldquo;mathematical script capital s&rdquo; for each converted letter — rather than
+          reading the word plainly, may skip some of them, and behaviour varies by screen reader and
+          settings. The thin script strokes are also harder to read at small sizes. A short script heading
+          or a few emphasised words is one thing; a whole message in script characters can be slow and hard
+          to follow. Where the place you are writing offers real formatting, that keeps the letters
+          themselves plain.
+        </dd>
+      </div>
+      <div>
+        <dt>Light script only on this page</dt>
+        <dd>
+          There is no control here to switch to the heavier bold script alphabet, and no control to convert
+          only capitals, only small letters, or only part of the text. To script part of a line, convert a
+          separate paste containing just that part — which is also the way to keep digits or affected letters
+          plain when they need to read exactly as typed.
+        </dd>
+      </div>
+    </dl>
+    <details class="ct-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="ct-rows">
+          <div>
+            <dt>Offset arithmetic</dt>
+            <dd>
+              The processor iterates over the input&rsquo;s characters and reads each one&rsquo;s first
+              code unit. Codes 65–90 (<code>A–Z</code>) become <code>0x1D49C + code − 65</code> and codes
+              97–122 (<code>a–z</code>) become <code>0x1D4B6 + code − 97</code>. There is no digit branch and
+              no exception table for the eleven reserved slots, so digits and every other character are
+              returned as-is. An astral character such as an emoji, whose first code unit is a surrogate
+              outside those ranges, passes through whole.
+            </dd>
+          </div>
+          <div>
+            <dt>Combining marks</dt>
+            <dd>
+              A combining mark after a converted letter stays where it was: <code>a</code> followed by
+              combining acute (U+0301) comes back as the script <code>𝒶</code> followed by the same
+              combining mark, verified in the probe run. The mark itself is not converted.
+            </dd>
+          </div>
+          <div>
+            <dt>Empty text</dt>
+            <dd>
+              With nothing in Input text, the result is empty text. The processor defines no error
+              message for this tool.
+            </dd>
+          </div>
+          <div>
+            <dt>Long output preview</dt>
+            <dd>
+              The on-screen output preview is truncated after 600 lines or 120,000 characters, with a note
+              naming the total. Copy output still copies the full converted text, so use it rather than
+              selecting from a truncated preview.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .ct-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .ct-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .ct-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .ct-section p { margin: 0; max-inline-size: 74ch; }
+  .ct-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .ct-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: ct-step;
+  }
+  .ct-steps li {
+    counter-increment: ct-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .ct-steps li::before {
+    content: counter(ct-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .ct-steps span { min-inline-size: 0; }
+
+  .ct-example { display: grid; gap: 16px; min-inline-size: 0; }
+  .ct-example figure { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
+  .ct-example figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ct-example pre {
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-x: auto;
+    min-inline-size: 0;
+  }
+
+  .ct-codes { display: grid; margin: 0; }
+  .ct-codes > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    align-items: baseline;
+    padding-block: 10px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ct-codes > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ct-codes dt { font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .ct-codes dd { margin: 0; overflow-wrap: anywhere; }
+
+  .ct-rows { display: grid; margin: 0; }
+  .ct-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .ct-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .ct-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .ct-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .ct-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .ct-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .ct-technical summary::-webkit-details-marker { display: none; }
+  .ct-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .ct-technical[open] :global(svg) { transform: rotate(90deg); }
+  .ct-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .ct-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .ct-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+    .ct-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ct-section * { transition: none; }
+  }
+</style>

@@ -1,0 +1,445 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'paste-the-command', label: 'Paste the command' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-the-command-is-converted', label: 'How the command is converted' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Exact code verified against the curl-converter branch in
+// src/tools/suite/dev-extras.ts (lines 562-593) with
+// .scratch/curl-converter-probe/probe.mjs, which replicates that branch
+// token for token and checks every string below character for character.
+const workedExamples = [
+  {
+    title: 'Simple GET to fetch',
+    inputs: 'Input text “curl https://api.example.com/v1/documents” · Target fetch',
+    output: [
+      'fetch("https://api.example.com/v1/documents", {',
+      '  method: "GET",',
+      '  headers: {}',
+      '});',
+    ].join('\n'),
+  },
+  {
+    title: 'POST with a JSON body, entered over three continued lines, to fetch',
+    inputs: 'Input text “curl -X POST https://api.example.com/v1/items \\ -H "Content-Type: application/json" \\ -d \'{"name":"sample"}\'” (backslash at the end of the first two lines) · Target fetch',
+    output: [
+      'fetch("https://api.example.com/v1/items", {',
+      '  method: "POST",',
+      '  headers: {',
+      '    "Content-Type": "application/json"',
+      '  },',
+      '  body: "{\\"name\\":\\"sample\\"}"',
+      '});',
+    ].join('\n'),
+  },
+  {
+    title: 'The same POST to Python',
+    inputs: 'Input text “curl -X POST https://api.example.com/v1/items -H "Content-Type: application/json" -d \'{"name":"sample"}\'” · Target python',
+    output: [
+      'import requests',
+      '',
+      'resp = requests.request("POST", "https://api.example.com/v1/items", headers={"Content-Type": "application/json", data="{\\"name\\":\\"sample\\"}"})',
+      'print(resp.status_code)',
+    ].join('\n'),
+  },
+  {
+    title: 'Method inferred from -d, to fetch',
+    inputs: 'Input text “curl https://api.example.com/v1/items -d \'name=sample\'” · Target fetch',
+    output: [
+      'fetch("https://api.example.com/v1/items", {',
+      '  method: "POST",',
+      '  headers: {},',
+      '  body: "name=sample"',
+      '});',
+    ].join('\n'),
+  },
+];
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="cc-section" aria-labelledby="paste-the-command">
+    <h2 id="paste-the-command" tabindex="-1">Paste the whole command, then pick a target</h2>
+    <ol class="cc-steps">
+      <li>
+        <span>
+          <strong>Paste one complete curl command in Input text, then select cURL Converter.</strong> Input text
+          is the multi-line field shown first, and it takes the whole command as written — flags, quotes and all.
+          That first <strong>cURL Converter</strong> opens the workspace and converts with the starting Target,{' '}
+          <code>fetch</code>, so the target is there to set next.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Target in the workspace.</strong> Target starts on <code>fetch</code> and offers{' '}
+          <code>fetch</code>, <code>axios</code>, <code>python</code>, <code>go</code> and <code>curl</code>. In the
+          workspace, changing Target or editing the command rebuilds the code by itself, and the{' '}
+          <strong>cURL Converter</strong> button converts on demand too. There are no separate fields for method,
+          headers or body — those all come out of the pasted command.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Read the meta line and the code together, then copy with Copy output.</strong> Above the code, a
+          meta line names what was found, in the form <code>Converted cURL to fetch (POST https://…)</code>. The
+          result itself is code text only. Reach for the meta line first when the printed code looks off: it tells
+          you which method and URL the converter actually picked up.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="cc-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <p>Each block of code below is the exact output for the stated Input text and Target.</p>
+    <div class="cc-examples">
+      {workedExamples.map((example) => (
+        <figure class="cc-example">
+          <figcaption>{example.title}</figcaption>
+          <p class="cc-inputs">{example.inputs}</p>
+          <pre class="cc-snippet">{example.output}</pre>
+        </figure>
+      ))}
+    </div>
+    <p>
+      Notice the last example has no <code>-X</code> at all, yet prints <code>POST</code>: the <code>-d</code>{' '}
+      alone decided the method. Notice also the Python output — the <code>data=</code> part sits inside the same
+      braces as the headers, exactly as printed above.
+    </p>
+  </section>
+
+  <section class="cc-section" aria-labelledby="how-the-command-is-converted">
+    <h2 id="how-the-command-is-converted" tabindex="-1">How the command is converted</h2>
+    <p>
+      The pasted text is split into tokens, scanned once from left to right for a method, a URL, headers and data,
+      and the five Target values each print that result in their own fixed shape. Nothing is executed: the output
+      is text assembled from whatever the scan found.
+    </p>
+    <dl class="cc-rows">
+      <div>
+        <dt>Tokenising — quoted strings, then plain words</dt>
+        <dd>
+          The command is matched as double-quoted strings, single-quoted strings, or runs of non-space characters,
+          in that order, and one leading and one trailing quote character are removed from each token. Spaces
+          inside a quoted string stay inside one token; spaces outside quotes split tokens apart. The matcher does
+          not process backslash escapes — a <code>\"</code> inside a double-quoted string ends that string at the{' '}
+          <code>"</code> like any other quote does. A lone <code>\</code> at the end of a line becomes its own token
+          and is then ignored, which is why a command pasted over several continued lines converts the same as the
+          one-line form.
+        </dd>
+      </div>
+      <div>
+        <dt>Method — GET by default, -X sets it, -d can flip it</dt>
+        <dd>
+          With no method flag the method is <code>GET</code>. <code>-X</code> and <code>--request</code> take the
+          next token and upper-case it, so <code>-X post</code> prints <code>POST</code>. A data flag —{' '}
+          <code>-d</code>, <code>--data</code>, <code>--data-raw</code> or <code>--data-binary</code> — changes the
+          method to <code>POST</code> at the moment it is seen, but only while the method is still{' '}
+          <code>GET</code>. Order therefore matters: <code>-d</code> followed later by <code>-X GET</code> ends as a{' '}
+          <code>GET</code> carrying a body, while <code>-X GET</code> with no later method flag and a{' '}
+          <code>-d</code> after it ends as <code>POST</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>URL — the last http token, scheme required</dt>
+        <dd>
+          A token that starts with <code>http://</code> or <code>https://</code> (and does not start with{' '}
+          <code>-</code>), or any other token starting with <code>http</code>, becomes the URL; if several tokens
+          qualify, the last one wins. A bare host such as <code>example.com/v1/items</code> has no scheme and is{' '}
+          not picked up at all. Wherever the URL token sits in the command — before, between or after flags — it is
+          found the same way.
+        </dd>
+      </div>
+      <div>
+        <dt>Headers — split at the first colon, kept in order</dt>
+        <dd>
+          <code>-H</code> and <code>--header</code> take the next token and split it at its first{' '}
+          <code>:</code>; the name and value on either side are trimmed and stored, in the order the{' '}
+          <code>-H</code> flags appear. A header token with no colon, or with a colon as its very first character,
+          is dropped without a message. Each stored pair is later printed with both sides in double quotes.
+        </dd>
+      </div>
+      <div>
+        <dt>Data — one value, from the last data flag</dt>
+        <dd>
+          <code>-d</code>, <code>--data</code>, <code>--data-raw</code> and <code>--data-binary</code> each take the
+          next token as the data. If a command repeats a data flag, the last value replaces the earlier ones —
+          they are not joined. An empty data value, such as <code>-d ''</code>, counts as no data, and targets then
+          print no body part at all.
+        </dd>
+      </div>
+      <div>
+        <dt>The five printed shapes</dt>
+        <dd>
+          <code>fetch</code> prints <code>fetch(url, {'{'} method, headers {'}'}…)</code> with a{' '}
+          <code>body:</code> line only when data was found. <code>axios</code> prints an{' '}
+          <code>await axios({'{'}…{'}'});</code> call with the method in lower case and the data inserted exactly as
+          typed — JSON text lands as-is, and plain text lands unquoted, as in <code>data: hello world</code>.{' '}
+          <code>python</code> prints an <code>import requests</code> line, one{' '}
+          <code>requests.request(method, url, headers={'{'}…{'}'})</code> call with the headers (and the{' '}
+          <code>data=</code> part, when present) inside those braces, then a status print. <code>go</code> prints an{' '}
+          <code>http.NewRequest</code> line — with a <code>strings.NewReader</code> body when data was found,{' '}
+          <code>nil</code> when it was not — followed by one <code>Header.Set</code> line per header and a{' '}
+          <code>Do</code> line; with no headers, that middle section is an empty line. <code>curl</code> prints a
+          normalised command: <code>curl -X METHOD "url"</code> plus one <code>-H</code> line per header and a{' '}
+          <code>-d</code> line when data was found, joined with a space, a backslash and a newline.
+        </dd>
+      </div>
+      <div>
+        <dt>Meta line — always printed, naming the find</dt>
+        <dd>
+          Every conversion returns the meta line <code>{'Converted cURL to ${target} (${method} ${url}).'}</code>,
+          with <code>(no URL found)</code> in the URL place when no token qualified as a URL. It is the quickest
+          check that the converter saw the request you meant to paste.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="cc-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits and errors</h2>
+    <dl class="cc-rows">
+      <div>
+        <dt>Nothing is ever refused</dt>
+        <dd>
+          An empty Input text, a command with no URL token, and a command whose only address has no scheme all
+          still produce code — with an empty URL in it — and a meta line ending{' '}
+          <code>(no URL found).</code>. There is no error message to wait for. If the meta line says{' '}
+          <code>(no URL found)</code>, the printed code is built around <code>""</code> as the address, whatever
+          else it contains.
+        </dd>
+      </div>
+      <div>
+        <dt>Unrecognised flags are dropped without a warning</dt>
+        <dd>
+          Only <code>-X</code>/<code>--request</code>, <code>-H</code>/<code>--header</code>, the four data flags
+          named above, and http-looking tokens affect the output. Every other token is passed over silently —
+          including its value, which is then scanned as a token in its own right. So <code>-u user:pass</code>{' '}
+          adds no authentication, <code>-F "title=Vacation photo"</code> adds no form fields and no body, and{' '}
+          <code>-sSL</code>, <code>-k</code> and similar switches leave no trace in any target. Anything a dropped
+          flag carried has to be added to the printed code yourself.
+        </dd>
+      </div>
+      <div>
+        <dt>Glued and equals forms are not recognised</dt>
+        <dd>
+          A flag and its value must be separate tokens. <code>-dname=sample</code> is one token that matches no
+          data flag, so no data is found and the method stays <code>GET</code>; <code>--request=POST</code> likewise
+          sets no method. Write the value as its own token, quoted if it contains spaces.
+        </dd>
+      </div>
+      <div>
+        <dt>Read the axios and python shapes before copying them</dt>
+        <dd>
+          The axios target prints the data text exactly where it falls: a JSON body appears as the literal{' '}
+          <code>{'{"name":"sample"}'}</code> text, and a plain-text body appears bare, such as{' '}
+          <code>data: hello world</code> — neither is quoted or escaped for you. The python target prints its{' '}
+          <code>data=</code> part inside the <code>headers={'{'}…{'}'}</code> braces, after the last header. Both
+          shapes are printed exactly as this page shows them in the worked examples; check the lines against your
+          own request before relying on them.
+        </dd>
+      </div>
+      <div>
+        <dt>Fixed shapes — no other targets, no extra parts</dt>
+        <dd>
+          Target offers five values: <code>fetch</code>, <code>axios</code>, <code>python</code>, <code>go</code>{' '}
+          and <code>curl</code>. There is no PHP target and no option to add parts the scan did not find — no auth,
+          no cookies, no form encoding, no query-string moves. The go output is its three-part snippet only, with
+          no imports printed around it, and a blank line where the header lines would be when there are none.
+        </dd>
+      </div>
+    </dl>
+    <details class="cc-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="cc-rows">
+          <div>
+            <dt>Assembly, target by target</dt>
+            <dd>
+              fetch: <code>{'fetch(${url}, {\n  method: ${method},\n  headers: ${headers}'}</code> plus a body line
+              when data is non-empty, closed with <code>{'\n});'}</code>. axios: the object form with{' '}
+              <code>{'url: ${url}, method: ${method.toLowerCase()}'}</code> and the data inserted raw after{' '}
+              <code>data: </code>. python:{' '}
+              <code>{'resp = requests.request(${method}, ${url}, headers={${headers}${data}})'}</code> between an{' '}
+              <code>import requests</code> line and <code>print(resp.status_code)</code>. go:{' '}
+              <code>{'req, _ := http.NewRequest(${method}, ${url}, ${bodyOrNil})'}</code>, one{' '}
+              <code>req.Header.Set</code> line per header, then{' '}
+              <code>resp, err := http.DefaultClient.Do(req)</code>. curl: <code>{'curl -X ${method} ${url}'}</code>{' '}
+              with <code>{' \\\n  -H ${header}'}</code> per header and the same join before <code>-d</code>. Strings
+              are printed with JSON-style double quotes in every target except the axios data, which is printed with
+              no quoting at all. The result is returned as code text with the meta line described above and a Copy
+              output button; the branch returns no file.
+            </dd>
+          </div>
+          <div>
+            <dt>Tokenizer and defaults, exactly as coded</dt>
+            <dd>
+              Tokens come from <code>{'/"([^"]*)"|\'([^\']*)\'|\\S+/g'}</code>, each then passed through{' '}
+              <code>{"/^['\"]|['\"]$/g"}</code> removal, so at most one quote character is stripped from each end of
+              a token. Target defaults to <code>fetch</code> when its value is empty, the method defaults to{' '}
+              <code>GET</code>, and a recognised flag at the very end of the command with no following token keeps
+              the current method, drops the header, or sets empty data. A header is kept only when its first colon
+              is not at index 0, and the name and value are trimmed.
+            </dd>
+          </div>
+          <div>
+            <dt>Values the select cannot produce</dt>
+            <dd>
+              The Target select always supplies one of its five values. If a value outside those five ever reached
+              the processor, it would fall through to the curl printing branch while the meta line still named the
+              given target; an empty target falls back to <code>fetch</code>. Both behaviours are documented in the
+              probe fixtures and are not reachable from the controls on screen.
+            </dd>
+          </div>
+          <div>
+            <dt>Length limits live nowhere in this converter</dt>
+            <dd>
+              The Input text field sets no character limit and the processor adds no length check, no URL parsing
+              beyond the token test above, and no JSON detection: the data text is carried through as a string.
+              Whether the printed code matches the API you are calling is decided by that API when you run it, not
+              by this converter.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .cc-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .cc-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .cc-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .cc-section p { margin: 0; max-inline-size: 74ch; }
+  .cc-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .cc-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: cc-step;
+  }
+  .cc-steps li {
+    counter-increment: cc-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .cc-steps li::before {
+    content: counter(cc-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .cc-steps span { min-inline-size: 0; }
+
+  .cc-examples { display: grid; gap: 16px; min-inline-size: 0; }
+  .cc-example { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
+  .cc-example figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cc-inputs { color: var(--muted, #5b6b7a); overflow-wrap: anywhere; }
+  .cc-snippet {
+    margin: 0;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-x: auto;
+    white-space: pre;
+  }
+
+  .cc-rows { display: grid; margin: 0; }
+  .cc-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .cc-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .cc-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .cc-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .cc-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .cc-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .cc-technical summary::-webkit-details-marker { display: none; }
+  .cc-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .cc-technical[open] :global(svg) { transform: rotate(90deg); }
+  .cc-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .cc-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .cc-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cc-section * { transition: none; }
+  }
+</style>
