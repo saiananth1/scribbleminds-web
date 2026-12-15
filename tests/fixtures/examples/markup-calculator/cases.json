@@ -1,0 +1,723 @@
+{
+  "cases": [
+    {
+      "name": "defaults unchanged cost 60 price 100",
+      "input": {
+        "cost": "60",
+        "price": "100"
+      },
+      "expected": {
+        "meta": "Margin 40% · Markup 66.67%",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Sale Price",
+            "100.00"
+          ],
+          [
+            "Cost",
+            "60.00"
+          ],
+          [
+            "Gross Profit",
+            "40.00"
+          ],
+          [
+            "Gross Margin",
+            "40%"
+          ],
+          [
+            "Markup",
+            "66.67%"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "missing keys (processor fallbacks cost 60 price 100)",
+      "input": {},
+      "expected": {
+        "meta": "Margin 40% · Markup 66.67%",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Sale Price",
+            "100.00"
+          ],
+          [
+            "Cost",
+            "60.00"
+          ],
+          [
+            "Gross Profit",
+            "40.00"
+          ],
+          [
+            "Gross Margin",
+            "40%"
+          ],
+          [
+            "Markup",
+            "66.67%"
+          ]
+        ]
+      },
+      "error": null,
+      "live": false
+    },
+    {
+      "name": "cost equals price 50 50",
+      "input": {
+        "cost": "50",
+        "price": "50"
+      },
+      "expected": {
+        "meta": "Margin 0% · Markup 0%",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Sale Price",
+            "50.00"
+          ],
+          [
+            "Cost",
+            "50.00"
+          ],
+          [
+            "Gross Profit",
+            "0.00"
+          ],
+          [
+            "Gross Margin",
+            "0%"
+          ],
+          [
+            "Markup",
+            "0%"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "price below cost 80 60",
+      "input": {
+        "cost": "80",
+        "price": "60"
+      },
+      "expected": {
+        "meta": "Margin -33.33% · Markup -25%",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Sale Price",
+            "60.00"
+          ],
+          [
+            "Cost",
+            "80.00"
+          ],
+          [
+            "Gross Profit",
+            "-20.00"
+          ],
+          [
+            "Gross Margin",
+            "-33.33%"
+          ],
+          [
+            "Markup",
+            "-25%"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "zero cost 0 100",
+      "input": {
+        "cost": "0",
+        "price": "100"
+      },
+      "expected": {
+        "meta": "Margin 100% · Markup 0%",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Sale Price",
+            "100.00"
+          ],
+          [
+            "Cost",
+            "0.00"
+          ],
+          [
+            "Gross Profit",
+            "100.00"
+          ],
+          [
+            "Gross Margin",
+            "100%"
+          ],
+          [
+            "Markup",
+            "0%"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "zero price 60 0 floors to 0.01",
+      "input": {
+        "cost": "60",
+        "price": "0"
+      },
+      "expected": {
+        "meta": "Margin -599,900% · Markup -99.98%",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Sale Price",
+            "0.01"
+          ],
+          [
+            "Cost",
+            "60.00"
+          ],
+          [
+            "Gross Profit",
+            "-59.99"
+          ],
+          [
+            "Gross Margin",
+            "-599,900%"
+          ],
+          [
+            "Markup",
+            "-99.98%"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "empty cost only 100 price",
+      "input": {
+        "cost": "",
+        "price": "100"
+      },
+      "expected": {
+        "meta": "Margin 100% · Markup 0%",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Sale Price",
+            "100.00"
+          ],
+          [
+            "Cost",
+            "0.00"
+          ],
+          [
+            "Gross Profit",
+            "100.00"
+          ],
+          [
+            "Gross Margin",
+            "100%"
+          ],
+          [
+            "Markup",
+            "0%"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "fractional cents 33.33 50",
+      "input": {
+        "cost": "33.33",
+        "price": "50"
+      },
+      "expected": {
+        "meta": "Margin 33.34% · Markup 50.02%",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Sale Price",
+            "50.00"
+          ],
+          [
+            "Cost",
+            "33.33"
+          ],
+          [
+            "Gross Profit",
+            "16.67"
+          ],
+          [
+            "Gross Margin",
+            "33.34%"
+          ],
+          [
+            "Markup",
+            "50.02%"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "empty price only 60 cost",
+      "input": {
+        "cost": "60",
+        "price": ""
+      },
+      "expected": {
+        "meta": "Margin -599,900% · Markup -99.98%",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Sale Price",
+            "0.01"
+          ],
+          [
+            "Cost",
+            "60.00"
+          ],
+          [
+            "Gross Profit",
+            "-59.99"
+          ],
+          [
+            "Gross Margin",
+            "-599,900%"
+          ],
+          [
+            "Markup",
+            "-99.98%"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "doubling cost 25 price 50 keystone",
+      "input": {
+        "cost": "25",
+        "price": "50"
+      },
+      "expected": {
+        "meta": "Margin 50% · Markup 100%",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Sale Price",
+            "50.00"
+          ],
+          [
+            "Cost",
+            "25.00"
+          ],
+          [
+            "Gross Profit",
+            "25.00"
+          ],
+          [
+            "Gross Margin",
+            "50%"
+          ],
+          [
+            "Markup",
+            "100%"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "large values 12000 20000",
+      "input": {
+        "cost": "12000",
+        "price": "20000"
+      },
+      "expected": {
+        "meta": "Margin 40% · Markup 66.67%",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Sale Price",
+            "20,000.00"
+          ],
+          [
+            "Cost",
+            "12,000.00"
+          ],
+          [
+            "Gross Profit",
+            "8,000.00"
+          ],
+          [
+            "Gross Margin",
+            "40%"
+          ],
+          [
+            "Markup",
+            "66.67%"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "large markup 10 1000",
+      "input": {
+        "cost": "10",
+        "price": "1000"
+      },
+      "expected": {
+        "meta": "Margin 99% · Markup 9,900%",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Sale Price",
+            "1,000.00"
+          ],
+          [
+            "Cost",
+            "10.00"
+          ],
+          [
+            "Gross Profit",
+            "990.00"
+          ],
+          [
+            "Gross Margin",
+            "99%"
+          ],
+          [
+            "Markup",
+            "9,900%"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "small price 60 0.01",
+      "input": {
+        "cost": "60",
+        "price": "0.01"
+      },
+      "expected": {
+        "meta": "Margin -599,900% · Markup -99.98%",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Sale Price",
+            "0.01"
+          ],
+          [
+            "Cost",
+            "60.00"
+          ],
+          [
+            "Gross Profit",
+            "-59.99"
+          ],
+          [
+            "Gross Margin",
+            "-599,900%"
+          ],
+          [
+            "Markup",
+            "-99.98%"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "negative cost -10 100 clamps to 0",
+      "input": {
+        "cost": "-10",
+        "price": "100"
+      },
+      "expected": {
+        "meta": "Margin 100% · Markup 0%",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Sale Price",
+            "100.00"
+          ],
+          [
+            "Cost",
+            "0.00"
+          ],
+          [
+            "Gross Profit",
+            "100.00"
+          ],
+          [
+            "Gross Margin",
+            "100%"
+          ],
+          [
+            "Markup",
+            "0%"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "zero cost and zero price 0 0",
+      "input": {
+        "cost": "0",
+        "price": "0"
+      },
+      "expected": {
+        "meta": "Margin 100% · Markup 0%",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Sale Price",
+            "0.01"
+          ],
+          [
+            "Cost",
+            "0.00"
+          ],
+          [
+            "Gross Profit",
+            "0.01"
+          ],
+          [
+            "Gross Margin",
+            "100%"
+          ],
+          [
+            "Markup",
+            "0%"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "negative price 60 -5 floors to 0.01",
+      "input": {
+        "cost": "60",
+        "price": "-5"
+      },
+      "expected": {
+        "meta": "Margin -599,900% · Markup -99.98%",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Sale Price",
+            "0.01"
+          ],
+          [
+            "Cost",
+            "60.00"
+          ],
+          [
+            "Gross Profit",
+            "-59.99"
+          ],
+          [
+            "Gross Margin",
+            "-599,900%"
+          ],
+          [
+            "Markup",
+            "-99.98%"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "all fields empty read as zero then floors",
+      "input": {
+        "cost": "",
+        "price": ""
+      },
+      "expected": {
+        "meta": "Margin 100% · Markup 0%",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Sale Price",
+            "0.01"
+          ],
+          [
+            "Cost",
+            "0.00"
+          ],
+          [
+            "Gross Profit",
+            "0.01"
+          ],
+          [
+            "Gross Margin",
+            "100%"
+          ],
+          [
+            "Markup",
+            "0%"
+          ]
+        ]
+      },
+      "error": null,
+      "live": true
+    },
+    {
+      "name": "non-numeric cost falls back to 60",
+      "input": {
+        "cost": "abc",
+        "price": "100"
+      },
+      "expected": {
+        "meta": "Margin 40% · Markup 66.67%",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Sale Price",
+            "100.00"
+          ],
+          [
+            "Cost",
+            "60.00"
+          ],
+          [
+            "Gross Profit",
+            "40.00"
+          ],
+          [
+            "Gross Margin",
+            "40%"
+          ],
+          [
+            "Markup",
+            "66.67%"
+          ]
+        ]
+      },
+      "error": null,
+      "live": false
+    },
+    {
+      "name": "non-numeric price falls back to 100",
+      "input": {
+        "cost": "60",
+        "price": "abc"
+      },
+      "expected": {
+        "meta": "Margin 40% · Markup 66.67%",
+        "rows": [
+          [
+            "Metric",
+            "Value"
+          ],
+          [
+            "Sale Price",
+            "100.00"
+          ],
+          [
+            "Cost",
+            "60.00"
+          ],
+          [
+            "Gross Profit",
+            "40.00"
+          ],
+          [
+            "Gross Margin",
+            "40%"
+          ],
+          [
+            "Markup",
+            "66.67%"
+          ]
+        ]
+      },
+      "error": null,
+      "live": false
+    }
+  ]
+}

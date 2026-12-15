@@ -1,0 +1,148 @@
+{
+  "source": "src/tools/suite/text-suite.ts markdown-toc branch (lines 410-419), replicated verbatim in .scratch/markdown-toc-probe/probe.mjs",
+  "workedInput": "# Project Guide\nWelcome paragraph.\n## Getting Started\nInstall steps.\n### Install on Linux\nRun the installer.\n## Getting Started\nSecond walkthrough.\n## What's New in v2.0?\nRelease notes.",
+  "workedOutput": "- [Project Guide](#project-guide)\n  - [Getting Started](#getting-started)\n    - [Install on Linux](#install-on-linux)\n  - [Getting Started](#getting-started)\n  - [What's New in v2.0?](#whats-new-in-v20)",
+  "workedMeta": "5 heading(s)",
+  "cases": [
+    {
+      "name": "worked example: mixed levels 1-3, duplicate heading repeats its anchor, apostrophe and dots stripped",
+      "live": true,
+      "input": "# Project Guide\nWelcome paragraph.\n## Getting Started\nInstall steps.\n### Install on Linux\nRun the installer.\n## Getting Started\nSecond walkthrough.\n## What's New in v2.0?\nRelease notes.",
+      "expectedText": "- [Project Guide](#project-guide)\n  - [Getting Started](#getting-started)\n    - [Install on Linux](#install-on-linux)\n  - [Getting Started](#getting-started)\n  - [What's New in v2.0?](#whats-new-in-v20)",
+      "expectedMeta": "5 heading(s)"
+    },
+    {
+      "name": "mixed levels 1-3 nesting returns to flush-left at H1",
+      "live": true,
+      "input": "# Top\n## Middle\n### Deep\n## Middle Two\n# Top Two",
+      "expectedText": "- [Top](#top)\n  - [Middle](#middle)\n    - [Deep](#deep)\n  - [Middle Two](#middle-two)\n- [Top Two](#top-two)",
+      "expectedMeta": "5 heading(s)"
+    },
+    {
+      "name": "all six levels: indent is 2 spaces times (level - 1), absolute",
+      "live": true,
+      "input": "# One\n## Two\n### Three\n#### Four\n##### Five\n###### Six",
+      "expectedText": "- [One](#one)\n  - [Two](#two)\n    - [Three](#three)\n      - [Four](#four)\n        - [Five](#five)\n          - [Six](#six)",
+      "expectedMeta": "6 heading(s)"
+    },
+    {
+      "name": "first heading is ##: list still starts indented by 2 spaces",
+      "live": true,
+      "input": "## First Section\n### Child Section\n## Second Section",
+      "expectedText": "  - [First Section](#first-section)\n    - [Child Section](#child-section)\n  - [Second Section](#second-section)",
+      "expectedMeta": "3 heading(s)"
+    },
+    {
+      "name": "duplicate headings: identical anchors repeated, no -1 suffix, punctuation variant collides",
+      "live": true,
+      "input": "## Install\n## Install\n## Install!",
+      "expectedText": "  - [Install](#install)\n  - [Install](#install)\n  - [Install!](#install)",
+      "expectedMeta": "3 heading(s)"
+    },
+    {
+      "name": "punctuation: apostrophes, dots, colon and ampersand deleted, spaces hyphenated",
+      "live": true,
+      "input": "## What's New in v2.0?\n## Don't Panic: FAQ & Help",
+      "expectedText": "  - [What's New in v2.0?](#whats-new-in-v20)\n  - [Don't Panic: FAQ & Help](#dont-panic-faq-help)",
+      "expectedMeta": "2 heading(s)"
+    },
+    {
+      "name": "emoji and unicode: rocket deleted with no leading hyphen, accented letters deleted, Cyrillic-only heading gets an empty anchor",
+      "live": true,
+      "input": "## 🚀 Launch Day!\n## Café Über Guide\n## Привет мир",
+      "expectedText": "  - [🚀 Launch Day!](#launch-day)\n  - [Café Über Guide](#caf-ber-guide)\n  - [Привет мир](#)",
+      "expectedMeta": "3 heading(s)"
+    },
+    {
+      "name": "GitHub docs example heading: apostrophe, underscores and Greek Theta deleted from the anchor",
+      "live": true,
+      "input": "## This'll be a _Helpful_ Section About the Greek Letter Θ!",
+      "expectedText": "  - [This'll be a _Helpful_ Section About the Greek Letter Θ!](#thisll-be-a-helpful-section-about-the-greek-letter)",
+      "expectedMeta": "1 heading(s)"
+    },
+    {
+      "name": "inline code, emphasis and link syntax stay verbatim in the label; anchor strips them",
+      "live": true,
+      "input": "## Use `npm install` and **bold** steps\n## A _Helpful_ [linked](https://example.com) heading",
+      "expectedText": "  - [Use `npm install` and **bold** steps](#use-npm-install-and-bold-steps)\n  - [A _Helpful_ [linked](https://example.com) heading](#a-helpful-linkedhttpsexamplecom-heading)",
+      "expectedMeta": "2 heading(s)"
+    },
+    {
+      "name": "underscore deleted, punctuation deleted, whitespace runs collapse to a single hyphen",
+      "live": true,
+      "input": "## pre-commit_hook guide\n## C++ & Rust:  double  spaces\n## heading-with-a - dash",
+      "expectedText": "  - [pre-commit_hook guide](#pre-commithook-guide)\n  - [C++ & Rust:  double  spaces](#c-rust-double-spaces)\n  - [heading-with-a - dash](#heading-with-a---dash)",
+      "expectedMeta": "3 heading(s)"
+    },
+    {
+      "name": "setext headings underlined with === and --- are not listed",
+      "live": true,
+      "input": "Setext Title\n============\n\n## ATX Section\n\nAnother Title\n-------------",
+      "expectedText": "  - [ATX Section](#atx-section)",
+      "expectedMeta": "1 heading(s)"
+    },
+    {
+      "name": "fenced-code fake headings are included: there is no fence awareness",
+      "live": true,
+      "input": "# Real Title\n```sh\n# install the tools\n## also fake\n```\n## Real Section",
+      "expectedText": "- [Real Title](#real-title)\n- [install the tools](#install-the-tools)\n  - [also fake](#also-fake)\n  - [Real Section](#real-section)",
+      "expectedMeta": "4 heading(s)"
+    },
+    {
+      "name": "no-space, indented and seven-hash lines do not match; two empty lines fuse into one phantom entry",
+      "live": true,
+      "input": "#NoSpace Heading\n ## Indented Heading\n####### Seven Hashes\n##\n## \n### Real Heading",
+      "expectedText": "  - [##](#)\n    - [Real Heading](#real-heading)",
+      "expectedMeta": "2 heading(s)"
+    },
+    {
+      "name": "empty ## line: the whitespace run eats the line break and captures the next line as its text",
+      "live": true,
+      "input": "##\n## Next Section\n### Real Heading",
+      "expectedText": "  - [## Next Section](#next-section)\n    - [Real Heading](#real-heading)",
+      "expectedMeta": "2 heading(s)"
+    },
+    {
+      "name": "trailing hashes stay in the label but are deleted from the anchor",
+      "live": true,
+      "input": "## Title ##\n## Title##\n### Closed ###   ",
+      "expectedText": "  - [Title ##](#title)\n  - [Title##](#title)\n    - [Closed ###](#closed)",
+      "expectedMeta": "3 heading(s)"
+    },
+    {
+      "name": "empty document: fallback text and 0 heading(s)",
+      "live": true,
+      "input": "",
+      "expectedText": "(No Markdown headings found)",
+      "expectedMeta": "0 heading(s)"
+    },
+    {
+      "name": "no headings: fallback text and 0 heading(s)",
+      "live": true,
+      "input": "Just a paragraph.\nAnother line without hashes.",
+      "expectedText": "(No Markdown headings found)",
+      "expectedMeta": "0 heading(s)"
+    },
+    {
+      "name": "punctuation-only heading: label kept, anchor empty",
+      "live": true,
+      "input": "## !!!\n## Real Section",
+      "expectedText": "  - [!!!](#)\n  - [Real Section](#real-section)",
+      "expectedMeta": "2 heading(s)"
+    },
+    {
+      "name": "extra spaces and a tab after the hashes still match; label trimmed at the ends only",
+      "live": true,
+      "input": "##   Spaced   Out   \n##\tTabbed Heading",
+      "expectedText": "  - [Spaced   Out](#spaced-out)\n  - [Tabbed Heading](#tabbed-heading)",
+      "expectedMeta": "2 heading(s)"
+    },
+    {
+      "name": "CRLF headings give the same TOC as LF (function level only)",
+      "live": false,
+      "input": "# Title\r\n## Section\r\n",
+      "expectedText": "- [Title](#title)\n  - [Section](#section)",
+      "expectedMeta": "2 heading(s)"
+    }
+  ]
+}

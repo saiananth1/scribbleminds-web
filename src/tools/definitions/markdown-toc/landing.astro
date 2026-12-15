@@ -1,0 +1,450 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'build-steps', label: 'Build the TOC' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'how-headings-and-anchors', label: 'How headings and anchors are made' },
+  { id: 'limits-and-edge-cases', label: 'Limits and edge cases' },
+] as const;
+
+// Worked example and every quoted output below are replicated from the
+// markdown-toc branch in src/tools/suite/text-suite.ts (lines 410-419)
+// and verified with .scratch/markdown-toc-probe/probe.mjs.
+const workedInput = '# Project Guide\nWelcome paragraph.\n## Getting Started\nInstall steps.\n### Install on Linux\nRun the installer.\n## Getting Started\nSecond walkthrough.\n## What\'s New in v2.0?\nRelease notes.';
+const workedOutput = '- [Project Guide](#project-guide)\n  - [Getting Started](#getting-started)\n    - [Install on Linux](#install-on-linux)\n  - [Getting Started](#getting-started)\n  - [What\'s New in v2.0?](#whats-new-in-v20)';
+const headingPattern = '/^(#{1,6})\\s+(.+)$/';
+const anchorStripPattern = '/[^a-z0-9\\s-]/g';
+const whitespacePattern = '/\\s+/g';
+
+// Anchor column: exact output of the coded pipeline, from the probe run.
+// GitHub column: what GitHub's documented anchor rules (lowercase, spaces
+// to hyphens, other punctuation removed, markup stripped, duplicates
+// numbered -1, -2) produce for the same heading text.
+const slugRows = [
+  { heading: '## Getting Started', anchor: '#getting-started', github: '#getting-started', note: 'Same result both ways' },
+  { heading: "## What's New in v2.0?", anchor: '#whats-new-in-v20', github: '#whats-new-in-v20', note: 'Apostrophe and dots deleted both ways' },
+  { heading: '## pre-commit_hook guide', anchor: '#pre-commithook-guide', github: '#pre-commit_hook-guide', note: 'Underscore deleted here, kept by GitHub' },
+  { heading: '## C++ & Rust:  double  spaces', anchor: '#c-rust-double-spaces', github: '#c--rust--double--spaces', note: 'Whitespace runs collapse to one hyphen here; GitHub hyphens every space' },
+  { heading: '## Café Über Guide', anchor: '#caf-ber-guide', github: '#café-über-guide', note: 'Accented letters deleted here, kept by GitHub' },
+  { heading: '## 🚀 Launch Day!', anchor: '#launch-day', github: '#-launch-day', note: 'Emoji deleted here and the leading space trimmed, so no leading hyphen' },
+  { heading: "## This'll be a _Helpful_ Section About the Greek Letter Θ!", anchor: '#thisll-be-a-helpful-section-about-the-greek-letter', github: '#thisll-be-a-helpful-section-about-the-greek-letter-θ', note: 'GitHub keeps Θ as θ; here it is deleted' },
+  { heading: '## Install (second time)', anchor: '#install (repeated)', github: '#install-1', note: 'No duplicate counter here: the second heading keeps #install' },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <div class="mt-guide">
+  <section class="mt-section" aria-labelledby="build-steps">
+    <h2 id="build-steps" tabindex="-1">Paste Markdown, then select Build TOC</h2>
+    <ol class="mt-steps">
+      <li>
+        <span>
+          <strong>Paste the document into Markdown document.</strong> That textarea is the only field.
+          Headings must be hash lines starting at the first column of a line, as in
+          <code># Title</code> and <code>## Section</code> — the counting rules are in
+          <em>How headings and anchors are made</em> below.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Build TOC.</strong> Read the count line first — for example
+          &ldquo;5 heading(s)&rdquo; — then the linked list under it. Use Copy output for the whole
+          list; this tool creates no download.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Paste the list at the top of your document, then trim it to fit.</strong> The
+          document title (<code>#</code> heading) is included as the first line, so delete that line
+          if you only want sections. Remove any fake entries that came from code fences (see
+          Limits), and click the first link after publishing to confirm the anchors match where
+          the list will live.
+        </span>
+      </li>
+    </ol>
+    <dl class="mt-rows">
+      <div>
+        <dt>Read the page description against this run</dt>
+        <dd>
+          The short description promises &ldquo;GitHub-style anchor links&rdquo;. The broad recipe
+          does match GitHub — lowercased, punctuation deleted, spaces turned into hyphens — but
+          as coded the anchors are ASCII-only, whitespace runs collapse to a single hyphen,
+          underscores and non-ASCII letters are deleted, and repeated headings never get a
+          <code>-1</code> suffix. The table in <em>How headings and anchors are made</em> compares
+          the two side by side, heading by heading.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="mt-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: a repeated heading repeats its anchor</h2>
+    <p>
+      The document below mixes levels 1 to 3. Paragraphs between headings are ignored, the count
+      line reads <strong>5 heading(s)</strong>, and the output is one bulleted link per heading:
+    </p>
+    <div class="mt-example">
+      <figure>
+        <figcaption>Before — Markdown document</figcaption>
+        <pre>{workedInput}</pre>
+      </figure>
+      <figure>
+        <figcaption>After — Build TOC output</figcaption>
+        <pre>{workedOutput}</pre>
+      </figure>
+    </div>
+    <p>
+      Indent follows level: the <code>#</code> title sits flush left, <code>##</code> lines are
+      indented two spaces and the <code>###</code> line four. Two details to notice before copying:
+      the second <code>## Getting Started</code> prints <code>#getting-started</code> again — there
+      is no counter — and <code>What's New in v2.0?</code> anchors to
+      <code>#whats-new-in-v20</code>, with the apostrophe and both dots deleted.
+    </p>
+  </section>
+
+  <section class="mt-section" aria-labelledby="how-headings-and-anchors">
+    <h2 id="how-headings-and-anchors" tabindex="-1">How headings and anchors are made</h2>
+    <dl class="mt-rows">
+      <div>
+        <dt>Only hash headings at the first column count</dt>
+        <dd>
+          A line must match <code>{headingPattern}</code>: one to six <code>#</code> characters at
+          the very start of the line, whitespace after them, then at least one character of text.
+          A heading indented by even one space, a <code>#Title</code> with no space after the
+          hashes, and seven or more hashes do not count. Headings underlined with
+          <code>===</code> or <code>---</code> (setext style) never count either — only the hash
+          lines above are listed, wherever they appear in the text.
+        </dd>
+      </div>
+      <div>
+        <dt>Indent is absolute: two spaces per level below H1</dt>
+        <dd>
+          Each entry is a bullet link, <code>- [text](#anchor)</code>, indented by two spaces
+          times (level − 1): level 1 flush left, level 2 by two spaces, level 3 by four, up to
+          level 6 by ten. The indent is never rebased to the first heading in the document, so a
+          document that starts at <code>##</code> produces a list that starts indented by two
+          spaces. There is no numbering option and no contents heading — entries are joined by
+          line breaks, one per heading.
+        </dd>
+      </div>
+      <div>
+        <dt>The label is the heading text, trimmed only</dt>
+        <dd>
+          The link label is the captured heading text with leading and trailing whitespace
+          removed — nothing else. Inline markup stays exactly as typed: <code>**bold**</code>,
+          backtick code, <code>[link](url)</code> syntax, and even closing hashes such as
+          <code>## Title ##</code> are reprinted in the label. The anchor pipeline below strips
+          those characters, so the target is usually still right while the label shows the raw
+          markup.
+        </dd>
+      </div>
+      <div>
+        <dt>The anchor is lowercased ASCII with single hyphens</dt>
+        <dd>
+          Four steps, in order: lowercase the label; delete every character that does not match
+          <code>{anchorStripPattern}</code> (ASCII letters, digits, whitespace and hyphens are
+          kept — underscores, punctuation, emoji and non-ASCII letters are deleted); trim the
+          result; then replace each whitespace run matching <code>{whitespacePattern}</code>
+          with a single hyphen. Hyphens already in the heading are kept. The table below is the
+          probe-verified result for representative headings.
+        </dd>
+      </div>
+    </dl>
+    <div class="mt-table-wrap">
+      <table class="mt-table">
+        <thead>
+          <tr>
+            <th scope="col">Heading</th>
+            <th scope="col">Anchor as coded</th>
+            <th scope="col">GitHub anchor</th>
+            <th scope="col">Difference</th>
+          </tr>
+        </thead>
+        <tbody>
+          {slugRows.map((row) => (
+            <tr>
+              <td><code>{row.heading}</code></td>
+              <td><code>{row.anchor}</code></td>
+              <td><code>{row.github}</code></td>
+              <td>{row.note}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <dl class="mt-rows">
+      <div>
+        <dt>When nothing matches, a fixed fallback prints</dt>
+        <dd>
+          If no line counts as a heading — including empty text — the text result is exactly
+          &ldquo;(No Markdown headings found)&rdquo; and the count line reads
+          &ldquo;0 heading(s)&rdquo;. Otherwise the count line is the number of listed headings
+          followed by &ldquo; heading(s)&rdquo;.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="mt-section" aria-labelledby="limits-and-edge-cases">
+    <h2 id="limits-and-edge-cases" tabindex="-1">Limits and edge cases to check</h2>
+    <dl class="mt-rows">
+      <div>
+        <dt>Repeated headings repeat the same anchor</dt>
+        <dd>
+          There is no duplicate counter. Two <code>Install</code> headings both link to
+          <code>#install</code>, and <code>Install!</code> collides with them too, because the
+          exclamation mark is deleted before anchoring. On GitHub the later duplicates would be
+          <code>#install-1</code>, <code>#install-2</code> and so on, so a copied list pasted
+          there sends every duplicate link to the first matching heading. Rename repeated
+          headings where you can; where the wording must stay, append the number yourself in the
+          copied list.
+        </dd>
+      </div>
+      <div>
+        <dt>Non-English headings lose letters in the anchor</dt>
+        <dd>
+          Only ASCII letters survive, so <code>Café</code> anchors as <code>caf</code>, Greek,
+          Cyrillic and CJK characters vanish entirely, and a heading made only of such characters
+          — or only of punctuation, such as <code>## !!!</code> — produces an empty anchor,
+          <code>(#)</code>. GitHub keeps those letters, so the copied links will not match there.
+          Click through every non-ASCII heading after publishing and correct its anchor by hand
+          where needed.
+        </dd>
+      </div>
+      <div>
+        <dt>Hash lines inside code fences are listed as headings</dt>
+        <dd>
+          The scan reads the raw text with no awareness of fenced code blocks. A shell comment
+          such as <code># install the tools</code> inside a fence becomes a level-1 entry, and a
+          <code>##</code> comment inside one becomes a level-2 entry. Delete those fake lines
+          from the copied list; real headings around the fence are unaffected.
+        </dd>
+      </div>
+      <div>
+        <dt>Setext headings are missed completely</dt>
+        <dd>
+          Titles underlined with <code>===</code> or <code>---</code> produce no entry at all.
+          If your document uses that style, rewrite those titles with leading hashes before
+          running the tool, or add the missing entries to the copied list yourself at the right
+          indent.
+        </dd>
+      </div>
+      <div>
+        <dt>Markup and closing hashes stay in the label</dt>
+        <dd>
+          A heading such as <code>## Use `npm install` ##</code> reprints its backticks and
+          trailing hashes inside the link label, and a link inside a heading reprints its whole
+          <code>[text](url)</code> syntax there. The anchor deletes those characters, so the
+          jump target is usually unaffected — but clean the labels in the copied list if you
+          want plain section names.
+        </dd>
+      </div>
+      <div>
+        <dt>An empty heading line captures the next line</dt>
+        <dd>
+          The whitespace required after the hashes can be the line break itself. A bare
+          <code>##</code> line therefore takes the following line as its heading text: pasting
+          <code>##</code> directly above <code>## Next Section</code> yields one entry labelled
+          <code>## Next Section</code> instead of two clean lines. Remove empty heading lines
+          from the pasted text before running the tool.
+        </dd>
+      </div>
+      <div>
+        <dt>Title line included, and other renderers slug differently</dt>
+        <dd>
+          The <code>#</code> document title is always the first entry; delete that line after
+          copying if the list should start at the sections. Anchor rules also differ between
+          hosts and static site generators — underscores, unicode letters, double spaces and
+          duplicates are exactly the cases where they diverge — so click the first few links
+          wherever you publish the list, not only on GitHub.
+        </dd>
+      </div>
+    </dl>
+    <details class="mt-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="mt-rows">
+          <div>
+            <dt>Exact pipeline</dt>
+            <dd>
+              The document is scanned with <code>{headingPattern}</code> in multiline global
+              mode. For each match, depth is the hash count minus one, the label is the captured
+              text trimmed, and the anchor is the label lowercased, stripped of every character
+              outside <code>{anchorStripPattern}</code>, trimmed again, and hyphenated by
+              replacing each <code>{whitespacePattern}</code> run with one hyphen. Lines are
+              joined with line breaks, falling back to &ldquo;(No Markdown headings found)&rdquo;
+              when the join is empty, and the count line is the heading count followed by
+              &ldquo; heading(s)&rdquo;. The branch returns meta and text only — no download is
+              created.
+            </dd>
+          </div>
+          <div>
+            <dt>Tabs and CRLF (function level)</dt>
+            <dd>
+              A tab after the hashes satisfies the whitespace requirement, and carriage returns
+              at line ends are trimmed from the label, so CRLF and LF spellings of the same
+              document give the same list in the probe fixture. The textareas normalise line
+              endings before the tool sees them, so the CRLF case is verified in the fixture
+              rather than replayed through the page.
+            </dd>
+          </div>
+          <div>
+            <dt>Separate from the link extractor and section diff</dt>
+            <dd>
+              This branch is dispatched by its own slug and shares no code with the Markdown
+              link extractor, which pulls <code>[label](url)</code> pairs out of a document, or
+              with the Markdown section comparison, which groups lines under heading text.
+              Nothing here renders Markdown or resolves where the copied links will point.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+  </div>
+</ToolLandingGuide>
+
+<style>
+  .mt-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .mt-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .mt-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .mt-section p { margin: 0; max-inline-size: 74ch; }
+  .mt-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .mt-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: mt-step;
+  }
+  .mt-steps li {
+    counter-increment: mt-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .mt-steps li::before {
+    content: counter(mt-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .mt-steps span { min-inline-size: 0; }
+
+  .mt-example { display: grid; gap: 16px; min-inline-size: 0; }
+  .mt-example figure { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
+  .mt-example figcaption {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .mt-example pre {
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-x: auto;
+    min-inline-size: 0;
+  }
+
+  .mt-table-wrap { min-inline-size: 0; overflow-x: auto; border: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .mt-table { inline-size: 100%; border-collapse: collapse; background: var(--canvas, #fff); }
+  .mt-table th, .mt-table td {
+    padding: 12px 16px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+  .mt-table thead th { border-block-start: 0; background: var(--canvas-soft, #f7f7f7); color: var(--deep-blue, #051c2c); }
+
+  .mt-rows { display: grid; margin: 0; }
+  .mt-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .mt-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .mt-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .mt-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .mt-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .mt-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .mt-technical summary::-webkit-details-marker { display: none; }
+  .mt-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .mt-technical[open] :global(svg) { transform: rotate(90deg); }
+  .mt-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .mt-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .mt-rows > div { grid-template-columns: 14rem minmax(0, 1fr); gap: 8px 24px; }
+    .mt-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mt-section * { transition: none; }
+  }
+</style>
