@@ -1,0 +1,320 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import { localizedPath, type Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, locale } = Astro.props;
+const sections = [
+  { id: 'mockup-steps', label: 'Frame a screenshot' },
+  { id: 'worked-example', label: 'Worked example' },
+  { id: 'chrome-elements', label: 'Drawn chrome, and absent chrome' },
+  { id: 'limits-and-failures', label: 'Limits and refusals' },
+] as const;
+const phoneHref = localizedPath('/image-tools/phone-mockup/', locale);
+
+// Worked-example pixels verified with .scratch/browser-mockup-probe/probe.mjs, which mirrors
+// the processor in src/tools/suite/images-workbench-suite.ts: pad 48, top bar 42, outer
+// frame #051c2c, top bar #1b2b3a, traffic lights r=6 at x 68/86/104, y=69, screenshot drawn
+// unscaled at (48, 90). Sharp/SVG rendering stands in for Canvas2D fills; flat interior
+// pixels matched the processor values exactly. The probe fixture is
+// tests/fixtures/examples/browser-mockup/screenshot.png (240 x 120 px), a test fixture only.
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+
+  <section class="bm-section" aria-labelledby="mockup-steps">
+    <h2 id="mockup-steps" tabindex="-1">Frame a screenshot in a browser window</h2>
+    <ol class="bm-steps">
+      <li>
+        <h3>Choose the screenshot</h3>
+        <p>Under <strong>Screenshot image</strong>, select <strong>Choose file</strong> or drag one image file into the area above. One screenshot is framed per run, at its natural size.</p>
+      </li>
+      <li>
+        <h3>Pick a Backdrop color</h3>
+        <p>
+          The colour picker starts at <code>#f1f3fd</code>. That one solid colour fills the whole canvas behind
+          the window — it is the only styling control. There is no padding, shadow, gradient or transparency choice.
+        </p>
+      </li>
+      <li>
+        <h3>Render Mockup, then download</h3>
+        <p>
+          Select <strong>Render Mockup</strong> and download <code>name-browser-mockup.png</code>. The result line
+          reads “Framed screenshot inside browser mockup.”
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="bm-section" aria-labelledby="worked-example">
+    <h2 id="worked-example" tabindex="-1">Worked example: 240 × 120 px becomes 336 × 258 px</h2>
+    <p class="bm-lede">
+      The canvas grows by <strong>96 px in width</strong> (48 px of padding on each side) and by
+      <strong>138 px in height</strong> (the same 96 px of vertical padding, plus a fixed 42 px top bar).
+      In formula terms the output is <code>(width + 96) × (height + 138)</code>.
+    </p>
+    <dl class="bm-rows">
+      <div>
+        <dt>Dimensions</dt>
+        <dd>
+          A <strong>240 × 120 px</strong> screenshot downloads at <strong>336 × 258 px</strong>:
+          (240 + 96) × (120 + 138). A 1440 × 900 px screenshot downloads at 1536 × 1038 px.
+        </dd>
+      </div>
+      <div>
+        <dt>The screenshot is placed, not resized or cropped</dt>
+        <dd>
+          The screenshot is drawn at its natural size with its top-left pixel at <strong>(48, 90)</strong> —
+          48 px in from the left and 48 + 42 px down from the top. In the worked example the source pixel
+          (239, 119), the bottom-right corner, lands at (287, 209). No edge is trimmed and no pixel is scaled.
+        </dd>
+      </div>
+      <div>
+        <dt>Hitting an exact final size</dt>
+        <dd>
+          Work backwards: prepare the screenshot at <code>final width − 96</code> by <code>final height − 138</code>.
+          For a 336 × 258 px result, start from 240 × 120 px. Size or crop the capture first, then frame it.
+        </dd>
+      </div>
+      <div>
+        <dt>The shape shifts toward square</dt>
+        <dd>
+          Height gains 42 px more than width, so 240 × 120 px (2:1) becomes 336 × 258 px (about 1.30:1), and
+          1440 × 900 px (1.6:1) becomes 1536 × 1038 px (about 1.48:1). The rectangle always moves closer to square.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="bm-section" aria-labelledby="chrome-elements">
+    <h2 id="chrome-elements" tabindex="-1">Three traffic-light dots on a dark bar — and no address bar</h2>
+    <p class="bm-lede">
+      The window chrome is fixed drawing, not a choice between browsers. Knowing exactly what is drawn stops you
+      hunting for a URL field that this tool does not have.
+    </p>
+    <dl class="bm-rows">
+      <div>
+        <dt>Drawn: dark frame, top bar, three dots</dt>
+        <dd>
+          A <code>#051c2c</code> frame sits 6 px outside the window on every side — a dark edge above the bar,
+          beside the screenshot and below it. The top bar itself is 42 px of <code>#1b2b3a</code>. On it sit three
+          dots of radius 6 px, centres at (68, 69), (86, 69) and (104, 69): <code>#ff5f56</code>,
+          <code>#ffbd2e</code> and <code>#27c93f</code>.
+        </dd>
+      </div>
+      <div>
+        <dt>Not drawn: address bar, tabs, navigation</dt>
+        <dd>
+          There is no URL or address bar, no typed address, no tab strip or tab title, and no back, forward,
+          reload, lock or favicon shapes. If the mockup needs to show a domain, that text has to be part of the
+          screenshot you supply.
+        </dd>
+      </div>
+      <div>
+        <dt>No browser or theme choice</dt>
+        <dd>
+          There is no Chrome, Safari, Firefox or Windows style to pick and no light/dark switch: the bar is always
+          the same dark <code>#1b2b3a</code> with the same three coloured dots, whatever the screenshot contains.
+          For a phone bezel instead of a browser window, use the{' '}
+          <a class="bm-link" href={phoneHref}>Phone Screen Mockup Frame</a>.
+        </dd>
+      </div>
+      <div>
+        <dt>Capture without your own toolbar</dt>
+        <dd>
+          The drawn bar is added above whatever you supply. A capture that already shows your real browser toolbar
+          ends up with two bars — yours inside the picture and the drawn one on top. Crop or capture the page area
+          alone first.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="bm-section" aria-labelledby="limits-and-failures">
+    <h2 id="limits-and-failures" tabindex="-1">Limits and refusals</h2>
+    <p class="bm-lede">
+      The enlarged canvas is capped at 40 megapixels, and the padding counts toward that total. A screenshot that
+      fits under the cap on its own can cross it once the frame is added.
+    </p>
+    <details class="bm-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="bm-rows">
+          <div>
+            <dt>Output</dt>
+            <dd>
+              Always a PNG named from your file plus <code>-browser-mockup.png</code>, whatever the input format
+              was. Geometry is fixed: 48 px padding, a 42 px top bar, 6 px dark frame edge, radius-6 dots — none of
+              it scales with the screenshot width or offers a size, padding, corner, shadow, tilt or export-scale
+              control. There is also no transparent-backdrop option: the canvas is always filled with your
+              Backdrop color.
+            </dd>
+          </div>
+          <div>
+            <dt>40-megapixel output cap</dt>
+            <dd>
+              If the enlarged canvas exceeds 40,000,000 pixels the run stops with “Image dimensions exceed the
+              40-megapixel browser canvas limit.” A 6,300 × 6,300 px screenshot is 39,690,000 px on its own, but the
+              framed result would be 6,396 × 6,438 px (41,177,448 px), so it is refused. Shrink a copy first, then
+              frame the smaller copy.
+            </dd>
+          </div>
+          <div>
+            <dt>Fixed chrome on small screenshots</dt>
+            <dd>
+              The 42 px bar and the dots at x = 68, 86 and 104 are fixed pixel positions. On a narrow screenshot
+              they occupy a large share of the window; prepare the capture at the size you want to present rather
+              than expecting the chrome to shrink to match.
+            </dd>
+          </div>
+          <div>
+            <dt>Transparency in the screenshot</dt>
+            <dd>
+              The dark frame is painted behind the screenshot area before the image is drawn over it, so fully
+              transparent pixels inside a PNG screenshot show the frame colour <code>#051c2c</code> instead of the
+              backdrop colour.
+            </dd>
+          </div>
+          <div>
+            <dt>“Choose an image file first.”</dt>
+            <dd>No screenshot has been selected yet. Choose one, pick a backdrop colour, then select Render Mockup again.</dd>
+          </div>
+          <div>
+            <dt>A file that cannot be read</dt>
+            <dd>
+              A damaged download, or a file renamed to an image extension whose contents are something else, is
+              rejected by the decoder and produces no download. Re-export it as an image and check the contents, not
+              just the name.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+
+</ToolLandingGuide>
+
+<style>
+  .bm-section {
+    display: grid;
+    gap: 20px;
+    min-inline-size: 0;
+    color: var(--text, #333);
+    line-height: 1.6;
+  }
+  .bm-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .bm-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .bm-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .bm-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
+  .bm-section a:hover, .bm-section a:focus-visible { text-decoration-thickness: 2px; }
+  .bm-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+  .bm-lede { max-inline-size: 72ch; margin: 0; }
+  .bm-section p { margin: 0; max-inline-size: 74ch; }
+  .bm-link {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+    padding-inline: 4px;
+  }
+
+  /* --- steps --- */
+  .bm-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: bm-step;
+  }
+  .bm-steps li {
+    counter-increment: bm-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .bm-steps li::before {
+    content: counter(bm-step);
+    display: grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .bm-steps p { margin: 0; }
+
+  /* --- labelled rows --- */
+  .bm-rows { display: grid; margin: 0; }
+  .bm-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .bm-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .bm-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .bm-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  /* --- technical details --- */
+  .bm-technical {
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    border-block-end: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+  }
+  .bm-technical summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-block-size: 44px;
+    padding-block: 12px;
+    list-style: none;
+    cursor: pointer;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .bm-technical summary::-webkit-details-marker { display: none; }
+  .bm-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .bm-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .bm-technical[open] :global(svg) { transform: rotate(90deg); }
+  .bm-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
+  .bm-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .bm-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bm-section * { transition: none; }
+  }
+</style>

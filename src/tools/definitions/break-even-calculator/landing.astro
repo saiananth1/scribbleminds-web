@@ -1,0 +1,302 @@
+---
+import Icon from '../../../components/Icon.astro';
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import type { Locale } from '../../../i18n';
+import type { ToolMarketingContent } from '../../types';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing } = Astro.props;
+
+const sections = [
+  { id: 'calculate-break-even', label: 'Calculate break-even' },
+  { id: 'worked-examples', label: 'Worked examples' },
+  { id: 'how-break-even-is-counted', label: 'How break-even is counted' },
+  { id: 'limits-and-errors', label: 'Limits and errors' },
+] as const;
+
+// Outputs verified against the processor code with the node probe in
+// .scratch/break-even-calculator-probe/probe.mjs (same arithmetic as
+// src/tools/suite/calc-suite.ts, break-even-calculator branch).
+// Amounts carry no currency symbol or code in the outputs: the processor
+// formats them as bare two-decimal numbers.
+const examples = [
+  {
+    title: 'Defaults left unchanged: 10,000 fixed costs, a 50 price, a 20 variable cost',
+    calculation:
+      '50 − 20 = 30.00 contribution per unit. 10,000 ÷ 30 = 333.33…, rounded up to 334 units. Revenue is 334 × 50.',
+    result: 'Break-even: 334 units',
+    meta: 'Contribution Margin / Unit 30.00 · Break-even Units 334 · Break-even Revenue 16,700.00',
+  },
+  {
+    title: '6,000 fixed costs, a 40 price, a 10 variable cost — exact division',
+    calculation:
+      '40 − 10 = 30.00 contribution per unit. 6,000 ÷ 30 = 200 exactly, so rounding up changes nothing. Revenue is 200 × 40.',
+    result: 'Break-even: 200 units',
+    meta: 'Contribution Margin / Unit 30.00 · Break-even Units 200 · Break-even Revenue 8,000.00',
+  },
+  {
+    title: '5,000 fixed costs, a 24.99 price, a 9.99 variable cost',
+    calculation:
+      '24.99 − 9.99 = 15.00 contribution per unit as shown. 5,000 ÷ 15 = 333.33…, rounded up to 334 units. Revenue is 334 × 24.99.',
+    result: 'Break-even: 334 units',
+    meta: 'Contribution Margin / Unit 15.00 · Break-even Units 334 · Break-even Revenue 8,346.66',
+  },
+] as const;
+---
+
+<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
+  <section class="be-section" aria-labelledby="calculate-break-even">
+    <h2 id="calculate-break-even" tabindex="-1">Enter fixed costs, price and variable cost, then read the break-even units</h2>
+    <ol class="be-steps">
+      <li>
+        <span>
+          <strong>Set Total fixed costs.</strong> It starts at 10000. Enter the total fixed
+          costs for the period you are counting, in the same money unit as the price and
+          variable cost below.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Set Unit selling price and Variable cost per unit.</strong> They start at 50
+          and 20. On the landing stage only Total fixed costs shows — select
+          <strong>Calculate Break-Even</strong> once to open the workspace, where the price and
+          variable cost fields appear, then set them.
+        </span>
+      </li>
+      <li>
+        <span>
+          <strong>Select Calculate Break-Even, then read the three rows.</strong> The line above
+          the table gives the break-even units. The rows are
+          <strong>Contribution Margin / Unit</strong>, <strong>Break-even Units</strong> and
+          <strong>Break-even Revenue</strong>.
+        </span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="be-section" aria-labelledby="worked-examples">
+    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
+    <ul class="be-examples">
+      {examples.map((example) => (
+        <li>
+          <h3>{example.title}</h3>
+          <p>{example.calculation}</p>
+          <p><strong>{example.result}</strong>.</p>
+          <p class="be-meta">{example.meta}</p>
+        </li>
+      ))}
+    </ul>
+    <p>
+      Units are rounded up before revenue is worked out, so revenue is always the rounded-up
+      unit count multiplied by the price: with the defaults that is 334 × 50 = 16,700.00,
+      not a fractional-unit amount. When the division comes out exact, as in the second
+      example, rounding up leaves the count unchanged.
+    </p>
+  </section>
+
+  <section class="be-section" aria-labelledby="how-break-even-is-counted">
+    <h2 id="how-break-even-is-counted" tabindex="-1">How the break-even figures are counted</h2>
+    <p>
+      Each unit first pays its variable cost. What is left from the price —
+      <code>Unit selling price − Variable cost per unit</code> — is the contribution margin per
+      unit, the amount each sale contributes towards the fixed costs. Divide the total fixed
+      costs by that contribution margin and round the result up to a whole unit:
+      <code>Total fixed costs ÷ (price − variable cost)</code>. Break-even revenue is then that
+      rounded-up unit count multiplied by the unit selling price. One price and one variable
+      cost per unit describe the unit in this calculator, and there is no period or currency
+      field, so keep the fixed costs for the period whose sales you are counting.
+    </p>
+  </section>
+
+  <section class="be-section" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and a price that does not clear the variable cost</h2>
+    <dl class="be-rows">
+      <div>
+        <dt>Price must exceed variable cost</dt>
+        <dd>
+          If the Unit selling price is equal to or below the Variable cost per unit (a negative
+          variable cost counts as 0 — see the technical details), the contribution margin is zero
+          or negative and the calculator stops with “Unit selling
+          price must exceed variable unit cost.” No units or revenue are shown. Equal is not
+          enough: a 20 price with a 20 variable cost fails the same way as a 15 price with a 20
+          variable cost.
+        </dd>
+      </div>
+      <div>
+        <dt>Outputs</dt>
+        <dd>
+          Contribution Margin / Unit, Break-even Units and Break-even Revenue only. There is no
+          contribution margin ratio, profit at another sales volume, target-profit volume, or
+          margin of safety to set or read.
+        </dd>
+      </div>
+    </dl>
+    <details class="be-technical">
+      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+      <div>
+        <dl class="be-rows">
+          <div>
+            <dt>Rounding and display</dt>
+            <dd>
+              Break-even units are rounded up with a ceiling, never to the nearest unit:
+              10,001 fixed costs at a 50 price and 20 variable cost still gives 334 units,
+              because 10,001 ÷ 30 = 333.366… also rounds up to 334. Contribution and revenue are
+              shown to two decimal places, with a thousands separator once a value reaches four
+              figures and no currency symbol or code, while the calculation itself uses the
+              unrounded price, variable cost and contribution margin, and the rounded-up unit
+              count for revenue.
+            </dd>
+          </div>
+          <div>
+            <dt>Defaults</dt>
+            <dd>
+              The three fields start at 10000 fixed costs, a 50 price and a 20 variable cost, so
+              selecting Calculate Break-Even without changing anything gives a contribution
+              margin of 30.00, 334 units and 16,700.00 revenue.
+            </dd>
+          </div>
+          <div>
+            <dt>Empty and negative entries</dt>
+            <dd>
+              An empty field is read as 0 rather than replaced by its starting value. An empty
+              or negative Total fixed costs is treated as 0, giving 0 units and 0.00 revenue when
+              the margin is positive. A negative Variable cost per unit is likewise treated as
+              0: 10000 fixed costs, a 50 price and a −5 variable cost gives a 50.00 contribution,
+              200 units and 10,000.00 revenue. Unit selling price has no zero floor of its own,
+              but an empty price reads as 0 and lands on the same error above, because the
+              contribution margin is then zero or negative.
+            </dd>
+          </div>
+          <div>
+            <dt>One product, one price</dt>
+            <dd>
+              A single price and a single variable cost per unit are assumed at every volume.
+              There are no second-product, stepped-cost, tax, or target-profit inputs, so costs
+              that change as volume grows, and products sold at different prices, sit outside
+              this calculation.
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </section>
+</ToolLandingGuide>
+
+<style>
+  .be-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
+  .be-section h2 {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    line-height: 1.24;
+    color: var(--deep-blue, #051c2c);
+    text-wrap: balance;
+  }
+  .be-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
+  .be-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
+  .be-section p { margin: 0; max-inline-size: 74ch; }
+  .be-section code { font-size: 0.92em; overflow-wrap: anywhere; }
+
+  .be-steps {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: be-step;
+  }
+  .be-steps li {
+    counter-increment: be-step;
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-block-start: 3px solid var(--deep-blue, #051c2c);
+    border-radius: 0;
+    background: var(--canvas, #fff);
+  }
+  .be-steps li::before {
+    content: counter(be-step);
+    display: grid;
+    place-items: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    border-radius: 0;
+    background: var(--deep-blue, #051c2c);
+    color: var(--on-dark, #fff);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .be-steps span { min-inline-size: 0; }
+
+  .be-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .be-examples li {
+    display: grid;
+    gap: 4px;
+    min-inline-size: 0;
+    padding: 16px;
+    border: 1px solid var(--line, #e6e6e6);
+    border-radius: 0;
+    background: var(--canvas-soft, #f7f7f7);
+  }
+  .be-examples h3 { margin: 0; }
+  .be-examples p { overflow-wrap: anywhere; }
+  .be-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
+
+  .be-rows { display: grid; margin: 0; }
+  .be-rows > div {
+    display: grid;
+    gap: 4px;
+    padding-block: 14px;
+    border-block-start: 1px solid var(--line, #e6e6e6);
+    min-inline-size: 0;
+  }
+  .be-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
+  .be-rows dt {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--deep-blue, #051c2c);
+  }
+  .be-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
+
+  .be-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
+  .be-technical summary {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: space-between;
+    min-block-size: 44px;
+    padding-block: 16px;
+    border-radius: 0;
+    color: var(--deep-blue, #051c2c);
+    font-weight: 600;
+    line-height: 1.45;
+    list-style: none;
+    cursor: pointer;
+  }
+  .be-technical summary::-webkit-details-marker { display: none; }
+  .be-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
+  .be-technical[open] :global(svg) { transform: rotate(90deg); }
+  .be-technical summary:is(:hover, :focus-visible) {
+    color: var(--primary-pressed, #1c44dc);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .be-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
+
+  @media (min-width: 640px) {
+    .be-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .be-section * { transition: none; }
+  }
+</style>
