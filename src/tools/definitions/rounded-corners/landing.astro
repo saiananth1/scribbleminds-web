@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const cornerChoices = [
+  {
+    situation: 'Square screenshots that look harsh inside slides or cards',
+    advice: 'Keep the curve gentle so the edges blend into the layout without drawing attention to the frame itself.',
+  },
+  {
+    situation: 'Profile photos or badges that should feel soft and friendly',
+    advice: 'Push the curve deeper toward a pill-like roundness. The full picture stays intact, only the corners turn see-through.',
+    next: { label: 'Cut a fully round avatar instead', href: '/image-tools/circle-crop/' },
+  },
+  {
+    situation: 'Rounded art that still needs a visible edge',
+    advice: 'Round the corners first, then frame the result so the border follows the finished shape.',
+    next: { label: 'Add a solid frame border', href: '/image-tools/image-border/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="rounded-corners-example">
+    <h2 id="rounded-corners-example" tabindex="-1">Example: softening a sharp screenshot for slides</h2>
+    <p>A dashboard screenshot with square corners can look harsh pasted onto a slide. Open it under Choose image and set Corner radius (px) to a gentle curve.</p>
+    <p>Select Round Corners and the same picture downloads with smooth see-through corners. The middle of the image is untouched, and the slide background shows through where the sharp tips used to be.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="rounded-corners-decisions"
+    title="How round should the corners be?"
+    intro="Match the curve to where the picture will live."
+    options={cornerChoices}
+  />
+</ToolLandingGuide>

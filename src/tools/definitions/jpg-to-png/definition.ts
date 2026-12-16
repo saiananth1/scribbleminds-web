@@ -42,7 +42,7 @@ export default {
           {
             icon: 'shield',
             title: 'Opaque pixels and stripped metadata',
-            body: 'A JPG carries no transparency, so the PNG is fully opaque — converting never invents an alpha channel or removes a background. Camera and location metadata are not copied into the 8-bit sRGB export. Processing runs on your device, and only Share privately uploads the finished PNG.',
+            body: 'A JPG carries no transparency, so the PNG is fully opaque — converting never invents an alpha channel or removes a background. Camera and location metadata are not copied into the 8-bit sRGB export. Processing runs on your device. Nothing is uploaded.',
             links: [{ label: 'Remove Image Background', href: '/image-tools/remove-image-background/' }],
           },
         ],
@@ -78,7 +78,7 @@ export default {
           },
           {
             question: 'Is my JPG uploaded during conversion?',
-            answer: 'No. Decoding, optional resizing, and PNG encoding run in your browser tab. Nothing is sent anywhere unless you choose Share privately on the finished PNG, which uploads that result — not your original JPG — for the verified recipient you name.',
+            answer: 'No. Decoding, optional resizing, and PNG encoding run in your browser tab. Nothing is sent anywhere.',
           },
         ],
         relatedSlugs: baseMarketing.relatedSlugs,

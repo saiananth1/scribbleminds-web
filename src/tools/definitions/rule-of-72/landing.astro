@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const doublingChoices = [
+  {
+    situation: 'Comparing two fund returns before choosing one',
+    advice: 'Run each rate separately and note both rows. The shortcut ranks the options while the exact row confirms the gap.',
+    next: { label: 'Project growth with contributions', href: '/utilities-tools/compound-interest/' },
+  },
+  {
+    situation: 'Turning a doubling target into a required rate',
+    advice: 'Divide 72 by your target years to find the needed rate, then enter it to check the exact figure.',
+    next: { label: 'Plan monthly savings toward a goal', href: '/utilities-tools/savings-goal/' },
+  },
+  {
+    situation: 'Sanity-checking a claim that money doubles quickly',
+    advice: 'Enter the quoted rate and read the exact row. Bold pitches shrink once compounding math has its say.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="rule-of-72-example">
+    <h2 id="rule-of-72-example" tabindex="-1">Example: doubling savings at an 8% return</h2>
+    <p>Imagine a savings plan earning a steady 8% each year. Enter 8 in Annual return rate (%) and select Calculate Doubling Time.</p>
+    <p>The headline reads <strong>Doubling time ≈ 9.00 years at 8%</strong>. The table shows 9.00 under the Rule of 72 row and about 9.01 under the exact row, so the shortcut is off by days, not years.</p>
+    <p>Try 6 next. Doubling stretches past eleven years, which shows why even a small rate gap compounds into a large waiting gap.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="rule-of-72-decisions"
+    title="Getting more from the doubling estimate"
+    intro="Use the two rows for different jobs before you act on a rate."
+    options={doublingChoices}
+  />
+</ToolLandingGuide>

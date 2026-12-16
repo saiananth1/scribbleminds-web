@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -102,166 +102,8 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('tga-to-avif landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/tga-to-avif/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/tga-to-avif\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert TGA to AVIF', level: 1 })).toBeVisible();
-
-  // Section shell: focusable headings, back-to-tool link, technical detail closed.
-  for (const id of ['convert-steps', 'worked-example', 'tga-input-alpha', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  expect(await page.locator('.ba-technical').evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // No downloadable examples, and none of the banned trust phrases in the visible guide copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // The private 24-bit fixture really is the hand-built 6,162-byte type 2 TGA, header and pixels.
-  const bands = await readFile(bandsTga);
-  expect(bands.length).toBe(6_162);
-  expect(bands[0]).toBe(0); // idLength
-  expect(bands[1]).toBe(0); // colour-map type: none
-  expect(bands[2]).toBe(2); // image type: uncompressed true-colour
-  expect(bands.readUInt16LE(12)).toBe(64);
-  expect(bands.readUInt16LE(14)).toBe(32);
-  expect(bands[16]).toBe(24);
-  expect(bands[17]).toBe(0x20); // descriptor: top-left origin
-  expect(bands[17] & 0x0f).toBe(0); // no alpha bits declared at 24-bit
-  expect(tgaPixel(bands, 8, 16)).toEqual([215, 45, 40, 255]);
-  expect(tgaPixel(bands, 24, 16)).toEqual([30, 90, 215, 255]);
-  expect(tgaPixel(bands, 40, 16)).toEqual([40, 175, 85, 255]);
-  expect(tgaPixel(bands, 56, 8)).toEqual([245, 195, 35, 255]); // top of right band
-  expect(tgaPixel(bands, 56, 24)).toEqual([25, 35, 40, 255]); // bottom of right band
-  // Exact-size identifier arithmetic: 18 + idLength + 64*32*3.
-  expect(bands.length).toBe(18 + bands[0] + 64 * 32 * 3);
-
-  // The bottom-origin fixture holds the same logical picture stored in the opposite row order.
-  const bottom = await readFile(bottomTga);
-  expect(bottom.length).toBe(6_162);
-  expect(bottom[2]).toBe(2);
-  expect(bottom[16]).toBe(24);
-  expect(bottom[17]).toBe(0x00); // descriptor: bottom-left origin
-  expect(tgaPixel(bottom, 56, 8)).toEqual([245, 195, 35, 255]);
-  expect(tgaPixel(bottom, 56, 24)).toEqual([25, 35, 40, 255]);
-  expect(bottom.subarray(18, 21).toString('hex')).toBe(Buffer.from([40, 45, 215]).toString('hex')); // first stored pixel = display bottom-left band colour (BGR)
-
-  // The private 32-bit fixture carries alpha in its fourth byte, descriptor 0x28.
-  const alpha = await readFile(alphaTga);
-  expect(alpha.length).toBe(8_210);
-  expect(alpha[2]).toBe(2);
-  expect(alpha[16]).toBe(32);
-  expect(alpha[17]).toBe(0x28); // top-left origin + 8 alpha bits
-  expect(tgaPixel(alpha, 8, 16)).toEqual([215, 45, 40, 255]);
-  expect(tgaPixel(alpha, 24, 16)).toEqual([12, 24, 36, 0]);
-  expect(tgaPixel(alpha, 40, 16)).toEqual([40, 175, 85, 128]);
-  expect(tgaPixel(alpha, 56, 16)).toEqual([245, 195, 35, 255]);
-
-  // RLE pair: identical packets, footer is the only difference the identifier cares about.
-  const rle = await readFile(rleTga);
-  expect(rle.length).toBe(530);
-  expect(rle[1]).toBe(0);
-  expect(rle[2]).toBe(10); // run-length true-colour
-  expect(rle[16]).toBe(24);
-  expect(rle[17]).toBe(0x20);
-  const rleFooter = await readFile(rleFooterTga);
-  expect(rleFooter.length).toBe(556);
-  expect(rleFooter.subarray(0, 530).equals(rle)).toBe(true);
-  expect(rleFooter.subarray(rleFooter.length - 18, rleFooter.length - 1).toString('ascii')).toBe('TRUEVISION-XFILE.');
-
-  // Colour-mapped footer fixture: type 1, five 24-bit entries, 8-bit indexes, footer signature.
-  const cmap = await readFile(cmapFooterTga);
-  expect(cmap.length).toBe(2_107);
-  expect(cmap[1]).toBe(1); // colour map present
-  expect(cmap[2]).toBe(1); // uncompressed colour-mapped
-  expect(cmap.readUInt16LE(5)).toBe(5); // colour-map length
-  expect(cmap[7]).toBe(24); // colour-map entry size
-  expect(cmap[16]).toBe(8); // pixel depth = index size
-  expect(cmap.subarray(cmap.length - 18, cmap.length - 1).toString('ascii')).toBe('TRUEVISION-XFILE.');
-
-  // Steps quote the real controls, including the AVIF quality default and the missing toggles.
-  const steps = page.locator('.ba-steps');
-  await expect(steps).toContainText('Source image');
-  await expect(steps).toContainText('Choose TGA');
-  await expect(steps).toContainText('.tpic');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('Height (px)');
-  await expect(steps).toContainText('AVIF quality');
-  await expect(steps).toContainText('default of 85');
-  await expect(steps).toContainText('no speed field');
-  await expect(steps).toContainText('no lossless toggle');
-  await expect(steps).toContainText('Convert TGA to AVIF');
-  await expect(steps).toContainText('photo.avif');
-
-  // Worked example carries the probe-verified dimensions, bytes, deviation and quality truth.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('64 × 32');
-  await expect(worked).toContainText('6,162 B');
-  await expect(worked).toContainText('367 B AVIF');
-  await expect(worked).toContainText('215, 45, 40');
-  await expect(worked).toContainText('214, 45, 40');
-  await expect(worked).toContainText('245, 195, 36');
-  await expect(worked).toContainText('26, 36, 38');
-  await expect(worked).toContainText('largest channel change was 4');
-  await expect(worked).toContainText('32 × 16');
-  await expect(worked).toContainText('348 B');
-  await expect(worked).toContainText('not a lossless switch');
-  await expect(worked).toContainText('328 B at 50');
-  await expect(page.locator('a[href="/image-tools/tga-to-png/"]').first()).toBeVisible();
-
-  // TGA input section: identifier paths, descriptor origin, footer reach, sRGB/strip, 32-bit alpha.
-  const input = page.locator('section[aria-labelledby="tga-input-alpha"]');
-  await expect(input).toContainText('TRUEVISION-XFILE.');
-  await expect(input).toContainText('at least 30 bytes');
-  await expect(input).toContainText('0x20');
-  await expect(input).toContainText('0x00');
-  await expect(input).toContainText('autoOrient()');
-  await expect(input).toContainText('556 B');
-  await expect(input).toContainText('2,107 B');
-  await expect(input).toContainText('8-bit sRGB');
-  await expect(input).toContainText('alpha 128');
-  await expect(input).toContainText('529 B AVIF');
-
-  // Limits and refusals live in closed detail until opened, then quote the real messages.
-  const details = page.locator('.ba-technical');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('default of 85');
-  await expect(details).toContainText('This file could not be read as a supported image. Choose a valid file in one of the listed formats.');
-  await expect(details).toContainText('This TGA file uses compression or a pixel depth this tool cannot read. Re-save it as an uncompressed 24-bit or 32-bit TGA and try again.');
-  await expect(details).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
-  await expect(details).toContainText('Check the image settings and try again.');
-  await expect(details).toContainText('The requested image could not be encoded. Try a smaller image or another output format.');
-  await expect(details).toContainText('Processing took too long on this device. Try a smaller image or fewer frames.');
-  await expect(details).toContainText('The image processor could not start. Reload the page or try a current browser.');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('tga-to-avif landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/tga-to-avif/');
 });
 
 test('tga-to-avif test fixture runs through the real controls: AVIF brand, dimensions, pixels within probe tolerance, width fit, quality 100', async ({ page }) => {
@@ -411,7 +253,7 @@ test('tga-to-avif landing reflows at tablet and desktop widths without horizonta
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/tga-to-avif/');
     await expectPublicGuide(page);
-    await expect(page.locator('.ba-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

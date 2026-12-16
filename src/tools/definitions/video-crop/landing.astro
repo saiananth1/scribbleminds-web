@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const cropChoices = [
+  {
+    situation: 'Edge clutter stealing attention from the subject',
+    advice: 'Use a modest inset so movement at the borders falls away while the main action stays framed.',
+  },
+  {
+    situation: 'A long recording where only one moment needs cropping',
+    advice: 'Cut the moment out first so capture handles a short span instead of the whole recording.',
+    next: { label: 'Cut the moment with Trim Video', href: '/media-tools/video-trim/' },
+  },
+  {
+    situation: 'A cropped copy that still feels heavy to share',
+    advice: 'Finish the crop first, then shrink the saved copy so it sends faster.',
+    next: { label: 'Compress the cropped copy', href: '/media-tools/video-compress/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="video-crop-example">
+    <h2 id="video-crop-example" tabindex="-1">Example: a backyard interview with edge clutter</h2>
+    <p>A parent films a child answering questions in the yard, with a neighbor crossing the edge of the shot and a bin catching the eye near the border.</p>
+    <p>Raising the inset trims every side by the same band until both distractions fall outside the frame. The child stays in the middle of the shot from start to finish.</p>
+    <p>The saved copy plays the same moment with speech intact, showing only the tighter framing.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="video-crop-decisions"
+    title="Choose an inset that fits the shot"
+    intro="Match the trim to what is wrong with the frame."
+    options={cropChoices}
+  />
+</ToolLandingGuide>

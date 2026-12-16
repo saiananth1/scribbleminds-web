@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const recorderChoices = [
+  {
+    situation: 'Practising a talk or leaving a voice memo',
+    advice: 'Sit close to the microphone in a quiet room and speak one full take. Listen in the inline player before downloading the keeper.',
+  },
+  {
+    situation: 'Narrating clicks inside a web app',
+    advice: 'A voice take cannot hear screen sound, so capture the screen with its own audio option instead.',
+    next: { label: 'Record the screen instead', href: '/media-tools/screen-recorder/' },
+  },
+  {
+    situation: 'Trimming silence from the start or end',
+    advice: 'Download the finished take first, then open it in the trimmer to cut the extra seconds.',
+    next: { label: 'Trim the audio clip', href: '/media-tools/audio-trim/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="voice-recorder-example">
+    <h2 id="voice-recorder-example" tabindex="-1">Example: record a short voice memo</h2>
+    <p>Select Start Recording and approve the microphone request. Read your memo aloud in one pass, then select Stop.</p>
+    <p>The take appears in an inline audio player with a Download recording link, and the status reports the finished length. The exact audio format depends on your browser, and a dismissed prompt leaves a status message instead of a file.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="voice-recorder-decisions"
+    title="Choose the right recorder and follow-up"
+    intro="Match the job to the recorder before you press record."
+    options={recorderChoices}
+  />
+</ToolLandingGuide>

@@ -1,0 +1,20 @@
+HEIC->PNG Node probe log (2026-12-14)
+Fixture: tests/fixtures/image-tools/still.heic (514 bytes), phone-size.heic (1,033,000 bytes)
+
+still.heic:
+- ftyp major brand: heic
+- sharp metadata: format heif, 48x24, channels 3, depth uchar, hasProfile false, hasAlpha false, compression hevc, pages 1
+- ispe box parse: 48x24
+- Magick (x64 wasm bytes via initializeImageMagickx64): ping 1 frame 48x24 depth 8; autoOrient 48x24 -> 48x24 (orientation 1); colorSpace already sRGB; strip+depth8 -> PNG 126 bytes
+- Magick (x86 wasm bytes via initializeImageMagick, the browser variant): PNG 126 bytes, byte-identical to x64 output (Buffer.compare == 0)
+- sharp PNG: format png, 48x24, channels 3, hasAlpha false, hasProfile false, size 126
+- pixels (ensureAlpha raw): (8,12)=[219,35,35,255], (40,12)=[255,255,255,255], (0,0)=[219,35,35,255]
+- Published: public/examples/heic-to-png/still.png (126 bytes, x64/x86 identical), still.heic (514 bytes copy of fixture)
+
+phone-size.heic (repo-exact replicate incl. ICC->sRGB profile transform from src/tools/image/srgb-profile.ts):
+- sharp: 4032x3024, hasAlpha false, hasProfile true, EXIF+ICC present
+- Magick x86 ping: 1 frame 4032x3024, profiles [exif,icc,xmp], orientation 1
+- PNG: 6,905,398 bytes, 4032x3024, hasAlpha false, hasProfile false
+- NOTE: earlier probe-phone.mjs without ICC transform gave 6,454,197 bytes; that variant does NOT match repo code and was discarded.
+- Browser byte-equality for phone PNG not yet run (no dev server in this task); Node x86/x64 still.png identity is the evidence.
+- Failed attempts recorded: file-URL init failed ("Only http/https protocol is supported"); x64 wasm bytes via non-x64 initializeImageMagick failed (LinkError Import #123 "a" "pb"). Working inits: initializeImageMagickx64 + x64 bytes, and initializeImageMagick + x86 bytes (browser variant).

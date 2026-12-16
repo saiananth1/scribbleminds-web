@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -102,89 +102,8 @@ async function historyTexts(page: Page): Promise<string[]> {
   return historyItems(page).evaluateAll((items) => items.map((item) => item.textContent ?? ''));
 }
 
-test('keyboard-tester landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    const url = new URL(request.url());
-    if (!['http:', 'https:'].includes(url.protocol)) return;
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const book = await loadBook();
-  const cases = byName(book.cases);
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/developer-tools\/keyboard-tester\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['focus-and-press-a-key', 'worked-examples', 'key-code-and-modifiers', 'limits-and-history']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Steps quote the real controls and the exact initial/reset texts.
-  const steps = page.locator('section[aria-labelledby="focus-and-press-a-key"]');
-  await expect(steps).toContainText('Keyboard test area');
-  await expect(steps).toContainText(book.source.statusInitial);
-  for (const label of [book.source.labels.key, book.source.labels.code, book.source.labels.keycode, book.source.labels.modifiers]) {
-    await expect(steps).toContainText(label);
-  }
-  await expect(steps).toContainText('1 key event');
-  await expect(steps).toContainText('2 key events');
-  await expect(steps).toContainText('Clear History');
-  await expect(steps).toContainText(book.source.readoutInitial);
-  await expect(steps).toContainText('0 key events');
-  await expect(steps).toContainText('History cleared. Focus the test area to try another key.');
-
-  // Worked examples are the probe cases verbatim, history line included.
-  const worked = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(worked).toContainText('Press a');
-  await expect(worked).toContainText('Shift+A');
-  await expect(worked).toContainText('Control+A');
-  const snippets = await worked.locator('.kt-snippet code').evaluateAll((els) => els.map((el) => el.textContent ?? ''));
-  expect(snippets).toEqual([
-    cases.get('press a')!.expected.history[0],
-    cases.get('press A with Shift')!.expected.history[0],
-    cases.get('press Control+A')!.expected.history[0],
-  ]);
-  await expect(worked).toContainText('three lines, newest');
-  await expect(worked).toContainText('Nothing merges duplicates.');
-
-  const how = page.locator('section[aria-labelledby="key-code-and-modifiers"]');
-  await expect(how).toContainText('KeyA');
-  await expect(how).toContainText('Ctrl + Shift');
-  await expect(how).toContainText('only the keydown event is listened for');
-  await expect(how).toContainText('Tab moves focus out of the test area');
-
-  const limits = page.locator('section[aria-labelledby="limits-and-history"]');
-  await expect(limits).toContainText('newest 25');
-  await expect(limits).toContainText('30 key events');
-  await expect(limits).toContainText('another identical line');
-  await expect(limits).toContainText('click the test area again');
-
-  // Technical detail stays in a closed disclosure (checked via textContent,
-  // since a closed details element hides its text from text assertions).
-  const details = page.locator('.kt-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  const detailsText = await details.evaluate((el) => el.textContent ?? '');
-  expect(detailsText).toContain('more than 25');
-  expect(detailsText).toContain('Last: a (KeyA)');
-  expect(detailsText).toContain('Space');
-  expect(detailsText).toContain('repeat');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('keyboard-tester landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/developer-tools/keyboard-tester/');
 });
 
 test('keyboard-tester replay: a, Shift+A, a again, then Clear History', async ({ page }) => {

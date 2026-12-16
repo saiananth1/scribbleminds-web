@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const blockChoices = [
+  {
+    situation: 'Small avatar or icon that must read at a glance',
+    advice: 'Raise Block size for bold retro shapes. Fine detail vanishes first, so start from a photo with a plain background.',
+    next: { label: 'Try comic dots instead', href: '/image-tools/halftone-generator/' },
+  },
+  {
+    situation: 'Photo art where people should stay recognizable',
+    advice: 'Keep Block size low so eyes, smiles, and edges survive. Rerun with small steps until likeness and style balance.',
+    next: { label: 'Sketch the photo instead', href: '/image-tools/photo-to-sketch/' },
+  },
+  {
+    situation: 'Playful poster or banner art',
+    advice: 'Run once in the middle, then once bolder, and compare. The bolder version suits headlines while the finer one suits portraits.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="pixel-art-maker-example">
+    <h2 id="pixel-art-maker-example" tabindex="-1">Example: a pet portrait turned game avatar</h2>
+    <p>Take a close-up photo of a dog against a plain background. Run it with the default Block size.</p>
+    <p>The download keeps the full scene but rebuilds it from flat color blocks. Fur and background flatten into chunky shapes while the overall pose stays clear.</p>
+    <p>Raise Block size and rerun when the look should read as retro from across the room. Lower it when the eyes and nose need to stay recognizable.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="pixel-art-maker-decisions"
+    title="How chunky should the blocks be?"
+    intro="Match the setting to where the picture will be seen."
+    options={blockChoices}
+  />
+</ToolLandingGuide>

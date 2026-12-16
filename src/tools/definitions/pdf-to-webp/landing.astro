@@ -1,0 +1,45 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const webpChoices = [
+  {
+    situation: 'A few opening pages for the web',
+    advice: 'Keep Max pages at 10 or lower and Scale at 1.5. One page downloads as report-page-01.webp; several arrive bundled in report-webp.zip with the meta “Rendered N page(s) to WebP. Delivered as ZIP.”',
+  },
+  {
+    situation: 'Small text that must stay readable',
+    advice: 'Raise Scale toward 3 for sharper glyphs, staying inside the 2,600 px side and 16-megapixel caps. Larger values grow each file, so check the finished size before uploading.',
+  },
+  {
+    situation: 'Later pages, or a browser that fails WebP',
+    advice: 'This tool always starts at page 1 and takes no ranges. For pages deep in a document — or when the run reports that WebP failed — render a range instead.',
+    next: { label: 'Render a page range as PNG', href: '/pdf-tools/pdf-to-png/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="webp-example">
+    <h2 id="webp-example" tabindex="-1">Example: three opening pages become a ZIP</h2>
+    <p>Choose a PDF, leave <strong>Max pages</strong> at 10 with <strong>Scale</strong> 1.5, and select <strong>PDF To WebP</strong>. For a three-page file the summary reads “Rendered 3 page(s) to WebP. Delivered as ZIP.” and the download holds three numbered WebP files at quality 0.9.</p>
+    <p>Only the first N pages export — there is no page-range field. A single-page run downloads its WebP directly, and a browser that cannot encode WebP fails with a message pointing at PDF to PNG.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="webp-render-choice"
+    title="WebP, PNG, or JPG — which render?"
+    intro="Match the format to file weight, sharpness, and where the images will live."
+    options={webpChoices}
+  />
+</ToolLandingGuide>

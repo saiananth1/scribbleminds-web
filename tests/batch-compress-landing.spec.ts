@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -58,103 +58,8 @@ async function downloadNamed(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('batch-compress landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    const url = new URL(request.url());
-    if (!['http:', 'https:'].includes(url.protocol)) return;
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/batch-compress/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/batch-compress\/$/);
-  await expect(page.getByRole('heading', { name: 'Batch Compress', level: 1 })).toBeVisible();
-
-  for (const id of ['compress-steps', 'worked-example', 'downloads-naming', 'settings-limits', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  const stackText = (await page.locator('.tool-marketing-stack').textContent()) ?? '';
-  for (const pattern of BANNED) {
-    expect(stackText, String(pattern)).not.toMatch(pattern);
-  }
-
-  // The private probe inputs really have the recorded bytes/dimensions, and a
-  // sharp re-encode at the defaults (JPG, quality 70) reproduces the probe rows
-  // quoted in the landing table — including the tiny file growing.
-  const probeRows: Array<[string, number, number, number, number]> = [
-    // [name, width, height, inputBytes, sharpJpg70Bytes]
-    ['noisy-photo.png', 240, 160, 115652, 20485],
-    ['gradient-scene.png', 240, 120, 57513, 1431],
-    ['tiny-solid.png', 48, 32, 149, 278],
-  ];
-  for (const [name, width, height, inputBytes, jpgBytes] of probeRows) {
-    const file = await readFile(example(name));
-    expect(file.length, name).toBe(inputBytes);
-    await expect(sharp(file).metadata(), name).resolves.toMatchObject({ format: 'png', width, height });
-    const jpg = await sharp(file).jpeg({ quality: 70 }).toBuffer();
-    expect(jpg.length, `${name} sharp jpg70`).toBe(jpgBytes);
-    await expect(sharp(jpg).metadata(), `${name} jpg`).resolves.toMatchObject({ format: 'jpeg', width, height });
-  }
-
-  // Steps quote the real controls; the worked example carries the probe numbers.
-  const steps = page.locator('.bc-steps');
-  await expect(steps).toContainText('Choose files');
-  await expect(steps).toContainText('Format');
-  await expect(steps).toContainText('Quality');
-  await expect(steps).toContainText('Batch Compress');
-  await expect(steps).toContainText('Delivered as ZIP.');
-
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  for (const text of ['115,652', '20,485', '-82.3%', '57,513', '1,431', '-97.5%', '149 bytes', '278 bytes', '86.6%', 'grows', '240 × 160', '48 × 32', 'sharp re-encode']) {
-    await expect(worked).toContainText(text);
-  }
-
-  const downloads = page.locator('section[aria-labelledby="downloads-naming"]');
-  await expect(downloads).toContainText('converted-images.zip');
-  await expect(downloads).toContainText('tiny-solid.jpg');
-  await expect(downloads).toContainText('Duplicate stems');
-  await expect(downloads).toContainText('No numbering is added');
-
-  const settings = page.locator('section[aria-labelledby="settings-limits"]');
-  await expect(settings).toContainText('clamped to 1–100');
-  await expect(settings).toContainText('no effect at Format');
-  await expect(page.locator('section[aria-labelledby="settings-limits"] a[href="/image-tools/compress-image/"]')).toBeVisible();
-  await expect(page.locator('section[aria-labelledby="downloads-naming"] a[href="/image-tools/resize-image/"]')).toBeVisible();
-
-  // Limits detail stays in a closed disclosure, with the verified caps inside it.
-  const details = page.locator('.bc-technical');
-  expect(await details.evaluate((el: HTMLDetailsElement) => el.open)).toBe(false);
-  const technicalText = (await settings.textContent()) ?? '';
-  expect(technicalText).toContain('first 20 chosen files are decoded');
-  expect(technicalText).toContain('40,000,000 pixels');
-  expect(technicalText).toContain('.heic');
-
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('One bad file stops the whole batch');
-  await expect(failures).toContainText('Image exceeds the 40-megapixel browser canvas limit.');
-  await expect(failures).toContainText('21 or more files chosen');
-  await expect(failures).toContainText('Could not encode image.');
-
-  // Structured data: this slug currently has no FAQ entries in its definition.
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (faqNode) {
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-      await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-    );
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-      await page.locator('.faq-answer p').allTextContents(),
-    );
-  } else {
-    await expect(page.locator('.faq-item')).toHaveCount(0);
-  }
-
-  expect(uploads).toEqual([]);
+test('batch-compress landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/batch-compress/');
 });
 
 test('batch-compress fixtures run through the real controls: three files download as one ZIP at unchanged dimensions', async ({ page }) => {

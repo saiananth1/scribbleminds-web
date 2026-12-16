@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -127,133 +127,8 @@ function wideBmp() {
   return buffer;
 }
 
-test('bmp-to-webp landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/bmp-to-webp/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/bmp-to-webp\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert BMP to WebP', level: 1 })).toBeVisible();
-
-  // Section shell: focusable headings, back-to-tool link, technical detail closed.
-  for (const id of ['convert-steps', 'worked-example', 'quality-alpha', 'limits-and-failures']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  expect(await page.locator('.bw-technical').evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // No downloadable examples in the guide, and none of the banned trust phrases in the visible copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // Fixtures: hand-built BMP headers (sharp has no BMP decoder here, so source pixels are
-  // asserted through the converted WebPs in the live replay, not by decoding the BMP again).
-  const bands = await readFile(fixtureBands);
-  expect(bands.length).toBe(6198);
-  expect(bands.subarray(0, 2).toString('ascii')).toBe('BM');
-  expect(bands.readInt32LE(18)).toBe(64);
-  expect(bands.readInt32LE(22)).toBe(32); // positive height: bottom-up row order
-  expect(bands.readUInt16LE(28)).toBe(24);
-  const bandsAlpha = await readFile(fixtureBandsAlpha);
-  expect(bandsAlpha.length).toBe(8246);
-  expect(bandsAlpha.readUInt32LE(14)).toBe(40); // plain BITMAPINFOHEADER, no trailing masks
-  expect(bandsAlpha.readUInt16LE(28)).toBe(32);
-  const padded = await readFile(fixturePadded);
-  expect(padded.length).toBe(102); // 54 header + 3 rows x 16-byte stride (15 pixel bytes + 1 pad)
-  expect(padded.readInt32LE(18)).toBe(5);
-  expect(padded.readInt32LE(22)).toBe(3);
-
-  // The published lossless WebPs really are the probe outputs for the two band files.
-  const webpBytes = await readFile(publishedWebp);
-  expect(webpBytes.length).toBe(94);
-  expect(webpBytes.subarray(0, 4).toString('ascii')).toBe('RIFF');
-  expect(webpBytes.subarray(8, 12).toString('ascii')).toBe('WEBP');
-  expect(webpBytes.subarray(12, 16).toString('ascii')).toBe('VP8L'); // lossless chunk
-  await expect(sharp(webpBytes).metadata()).resolves.toMatchObject({ format: 'webp', width: 64, height: 32, hasAlpha: false });
-  expect(await pixel(webpBytes, 8, 8)).toEqual([220, 36, 34, 255]);
-  expect(await pixel(webpBytes, 40, 8)).toEqual([36, 180, 90, 255]);
-  expect(await pixel(webpBytes, 40, 24)).toEqual([120, 50, 160, 255]);
-  expect(await diffVsExpected(expectedBandsRaw(), webpBytes)).toEqual({ max: 0, mean: 0, maxAlpha: 0 });
-
-  const alphaWebpBytes = await readFile(publishedAlphaWebp);
-  expect(alphaWebpBytes.length).toBe(78);
-  expect(alphaWebpBytes.subarray(12, 16).toString('ascii')).toBe('VP8L');
-  await expect(sharp(alphaWebpBytes).metadata()).resolves.toMatchObject({ format: 'webp', width: 64, height: 32, hasAlpha: true });
-  expect(await pixel(alphaWebpBytes, 40, 16)).toEqual([36, 180, 90, 128]);
-  expect(await pixel(alphaWebpBytes, 56, 16)).toEqual([0, 0, 0, 0]);
-  expect(await diffVsExpected(expectedAlphaRaw(), alphaWebpBytes)).toEqual({ max: 0, mean: 0, maxAlpha: 0 });
-
-  // Steps quote the real controls; blank quality is lossless, any typed value is lossy.
-  const steps = page.locator('.bw-steps');
-  await expect(steps).toContainText('Source image');
-  await expect(steps).toContainText('Choose BMP');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('Height (px)');
-  await expect(steps).toContainText('WebP quality');
-  await expect(steps).toContainText('lossless');
-  await expect(steps).toContainText('including 100');
-  await expect(steps).toContainText('Convert BMP to WebP');
-  await expect(steps).toContainText('photo.webp');
-
-  // Worked example carries the probe-verified dimensions, bytes, chunks and pixel outcomes.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('64 × 32');
-  await expect(worked).toContainText('6,198');
-  await expect(worked).toContainText('94-byte WebP');
-  await expect(worked).toContainText('VP8L');
-  await expect(worked).toContainText('220, 36, 34');
-  await expect(worked).toContainText('120, 50, 160');
-  await expect(worked).toContainText('bottom row first');
-  await expect(worked).toContainText('32 × 16');
-  await expect(worked).toContainText('170 bytes');
-  await expect(worked).toContainText('Quality set to 75');
-  await expect(worked).toContainText('130 bytes');
-  await expect(worked).toContainText('up to 78');
-
-  // Quality/alpha section: blank means lossless, typed (even 100) means lossy, alpha kept, PNG sibling.
-  const qualityAlpha = page.locator('section[aria-labelledby="quality-alpha"]');
-  await expect(qualityAlpha).toContainText('typed 100 is still the lossy encoder');
-  await expect(qualityAlpha).toContainText('142 bytes');
-  await expect(qualityAlpha).toContainText('alpha 128');
-  await expect(qualityAlpha).toContainText('8,246');
-  await expect(qualityAlpha).toContainText('trailing colour masks');
-  await expect(qualityAlpha).toContainText('8-bit sRGB');
-  await expect(page.locator('a[href="/image-tools/bmp-to-png/"]').first()).toBeVisible();
-
-  // Limits and refusals live in closed detail until opened, then quote the real messages.
-  const details = page.locator('.bw-technical');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('This file could not be read as a supported image. Choose a valid file in one of the listed formats.');
-  await expect(details).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
-  await expect(details).toContainText('Check the image settings and try again.');
-  await expect(details).toContainText('The requested image could not be encoded. Try a smaller image or another output format.');
-  await expect(details).toContainText('Processing took too long on this device. Try a smaller image or fewer frames.');
-  await expect(details).toContainText('The image processor could not start. Reload the page or try a current browser.');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('bmp-to-webp landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/bmp-to-webp/');
 });
 
 test('bmp-to-webp test fixtures run through the real controls: lossless WebP exact at full size and fitted width, typed quality is lossy within probe tolerance, 32-bit alpha preserved', async ({ page }, testInfo) => {
@@ -399,7 +274,7 @@ test('bmp-to-webp landing reflows at tablet and desktop widths without horizonta
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/bmp-to-webp/');
     await expectPublicGuide(page);
-    await expect(page.locator('.bw-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

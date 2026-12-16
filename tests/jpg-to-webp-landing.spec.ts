@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -34,83 +34,8 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('jpg-to-webp landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/jpg-to-webp/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/jpg-to-webp\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert JPG to WebP', level: 1 })).toBeVisible();
-
-  // Section shell: focusable headings, back-to-tool return.
-  for (const id of ['convert-steps', 'file-requirements', 'webp-or-jpg', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The published files really are the probe pair: sizes, formats, no alpha,
-  // no metadata carried over, and identical decoded pixels at the default.
-  const jpgBytes = await readFile(publishedJpg);
-  const webpBytes = await readFile(publishedWebp);
-  const webp80Bytes = await readFile(publishedWebp80);
-  expect(jpgBytes.length).toBe(64_758);
-  expect(webpBytes.length).toBe(202_948);
-  expect(webp80Bytes.length).toBe(33_472);
-  expect(webpBytes.subarray(0, 4).toString('ascii')).toBe('RIFF');
-  expect(webpBytes.subarray(8, 12).toString('ascii')).toBe('WEBP');
-  await expect(sharp(jpgBytes).metadata()).resolves.toMatchObject({ format: 'jpeg', width: 640, height: 400, hasAlpha: false });
-  const webpMeta = await sharp(webpBytes).metadata();
-  expect(webpMeta).toMatchObject({ format: 'webp', width: 640, height: 400, hasAlpha: false });
-  expect(webpMeta.exif).toBeFalsy();
-  expect(webpMeta.icc).toBeFalsy();
-  await expect(sharp(webp80Bytes).metadata()).resolves.toMatchObject({ format: 'webp', width: 640, height: 400, hasAlpha: false });
-  const jpgRaw = await sharp(jpgBytes).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  const webpRaw = await sharp(webpBytes).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  expect(webpRaw.data.equals(jpgRaw.data)).toBe(true);
-
-  // Steps quote the real controls; requirements carry the verified caps and rules.
-  const steps = page.locator('.jw-steps');
-  await expect(steps).toContainText('Choose JPG');
-  await expect(steps).toContainText('WebP quality');
-  await expect(steps).toContainText('Choose JPG');
-  await expect(steps).toContainText('Convert JPG to WebP');
-  const requirements = page.locator('.jw-rows').first();
-  await expect(requirements).toContainText('16 MB');
-  await expect(requirements).toContainText('4,096 px');
-  await expect(requirements).toContainText('12.5 megapixels');
-  await expect(requirements).toContainText('No transparency added');
-  await expect(requirements).toContainText('JPEG data');
-
-  // WebP-vs-JPG decision carries the measured photo numbers and the sibling links.
-  const decision = page.locator('section[aria-labelledby="webp-or-jpg"]');
-  await expect(decision).toContainText('Compare the downloaded');
-  await expect(page.locator('a[href="/image-tools/jpg-to-png/"]').first()).toBeVisible();
-  await expect(page.locator('a[href="/image-tools/webp-to-jpg/"]').first()).toBeVisible();
-
-  // Failure guidance quotes the real refusal wording for this tool.
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('This file could not be read as a supported image. Choose a valid file in one of the listed formats.');
-  await expect(failures).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
-  await expect(failures).toContainText('Check the image settings and try again.');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('jpg-to-webp landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/jpg-to-webp/');
 });
 
 test('jpg-to-webp worked examples replay through the real controls: fixture dims/format, typed quality differs, width fits proportionally', async ({ page }) => {

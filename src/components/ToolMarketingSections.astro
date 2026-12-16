@@ -1,7 +1,6 @@
 ---
-import HowToIllustration from './HowToIllustration.astro';
-import Icon from './Icon.astro';
 import ToolLandingGuide from './ToolLandingGuide.astro';
+import { controlGuide } from '../tools/landing-pattern';
 import type { ToolMarketingContent } from '../tools/types';
 
 interface Props {
@@ -10,27 +9,36 @@ interface Props {
 }
 
 const { marketing, slug } = Astro.props;
-const sections = [
-  { id: 'instructions-title', label: 'How to use', show: marketing.howToSteps.length },
-  { id: 'tool-comparison-title', label: 'Comparison', show: marketing.comparison },
-  { id: 'tool-limitations-title', label: 'Limits', show: marketing.limitations?.length },
-].filter(({ show }) => show);
+const converter = marketing.artworkVariant === 'image-convert';
+const controls = controlGuide(slug);
+// These tools have no field list or comparison table to explain.
+const tips: Record<string, [string, string]> = {
+  'screenshot-studio': ['Choose the capture area', 'Select a single tab to exclude other windows and desktop notifications. Check the edges of the captured image before you copy or save it.'],
+  'webcam-photo': ['Frame the photo', 'Leave room around the subject in the preview. A short countdown gives you time to look at the lens after pressing the button.'],
+  'webcam-recorder': ['Check the picture and sound', 'Make a short test recording and play it back. A live picture confirms the camera is working, but playback also lets you check the microphone volume.'],
+  'screen-recorder': ['Choose the recording source', 'A window keeps other apps out of the recording. Choose the entire screen if you need to switch between apps, and close private windows first.'],
+  'voice-recorder': ['Check the microphone', 'Record a few seconds of speech at your normal volume. Listen for room noise and distortion before recording the full take.'],
+  'pomodoro-timer': ['Plan a focus session', 'Try 25 minutes of focused work followed by a five-minute break. Include both periods when deciding how many sessions fit into your schedule.'],
+  stopwatch: ['Read lap times', 'Each lap records the total time since the start. If the first lap reads 35 seconds and the next reads 80 seconds, the second segment took 45 seconds.'],
+  'world-clock': ['Compare local dates', 'The table shows the same instant in 14 time zones. Check the weekday and date alongside the hour, especially when arranging a meeting across midnight.'],
+};
+const tip = tips[slug];
 ---
-<ToolLandingGuide {marketing} {sections}>
-  {marketing.howToSteps.length > 0 && <section class:list={['howto-card', { 'without-artwork': !marketing.artworkVariant }]} aria-labelledby="instructions-title">
-    <div class="howto-copy">
-      <h2 id="instructions-title" tabindex="-1">{marketing.howToHeading}</h2>
-      <ol class="howto-steps">
-        {marketing.howToSteps.map((step, index) => (
-          <li>
-            <span class="step-num" aria-hidden="true">{index + 1}</span>
-            <span>{step}</span>
-          </li>
-        ))}
-      </ol>
-    </div>
-    {marketing.artworkVariant && <HowToIllustration {slug} variant={marketing.artworkVariant} />}
-  </section>}
+<ToolLandingGuide {marketing} {slug}>
+  {tip && (
+    <section aria-labelledby="tool-tip">
+      <h2 id="tool-tip">{tip[0]}</h2>
+      <p>{tip[1]}</p>
+    </section>
+  )}
+  {controls.length > 0 && (
+    <section aria-labelledby="tool-controls">
+      <h2 id="tool-controls">Using the controls</h2>
+      <dl class="landing-controls">
+        {controls.map(({label, detail}) => <div><dt>{label}</dt><dd>{detail}</dd></div>)}
+      </dl>
+    </section>
+  )}
   {marketing.comparison && (
     <section class="tool-comparison" aria-labelledby="tool-comparison-title">
       <h2 id="tool-comparison-title" tabindex="-1">{marketing.comparison.title}</h2>
@@ -46,30 +54,19 @@ const sections = [
       </div>
     </section>
   )}
-  {marketing.limitations?.length ? (
+  {converter && (
+    <section class="guide-tip" aria-labelledby="image-export">
+      <h2 id="image-export">Before you export</h2>
+      <p>{marketing.limitations?.flatMap(note => typeof note !== 'string' && ['Input', 'Output', 'Quality', 'Animation'].includes(note.label) ? [note.value] : []).join(' ')}</p>
+      <p>To keep the proportions, enter just one dimension. For example, setting a 1200 × 800 image to 600 pixels wide gives you a 600 × 400 image.</p>
+    </section>
+  )}
+  {!converter && marketing.limitations?.length ? (
     <section class="tool-limitations" aria-labelledby="tool-limitations-title">
       <h2 id="tool-limitations-title" tabindex="-1">{marketing.limitationsHeading ?? 'Limits and requirements'}</h2>
-      <ul class="limit-list">
-        {marketing.limitations.map((limit) => (
-          typeof limit === 'string' ? <li>{limit}</li> : (
-            <li class="limit-row"><strong>{limit.label}</strong><span>{limit.value}</span></li>
-          )
-        ))}
-      </ul>
+      <div class="limit-prose">
+        {marketing.limitations.map(limit => <p>{typeof limit === 'string' ? limit : <><strong>{limit.label}</strong> {limit.value}</>}</p>)}
+      </div>
     </section>
   ) : null}
-  {marketing.features.length > 0 && <section class="features-section" aria-label="Key features">
-    <h2 class="visually-hidden">Key features</h2>
-    <ul class="features-grid">
-      {marketing.features.map((feature) => (
-        <li class="feature-item">
-          <span class="feature-icon" aria-hidden="true"><Icon name={feature.icon} size={24} /></span>
-          <div>
-            <h3>{feature.title}</h3>
-            <p>{feature.body}</p>
-          </div>
-        </li>
-      ))}
-    </ul>
-  </section>}
 </ToolLandingGuide>

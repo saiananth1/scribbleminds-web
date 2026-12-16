@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -42,102 +42,8 @@ async function chooseFrames(page: Page, files: string[]) {
   await page.getByLabel(/Frame delay/).fill('300');
 }
 
-test('gif-maker landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/gif-maker/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/gif-maker\/$/);
-  await expect(page.getByRole('heading', { name: 'Animated GIF Maker', level: 1 })).toBeVisible();
-
-  for (const id of ['choose-frames', 'worked-example', 'delay-floor', 'file-requirements', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  const stackText = (await page.locator('.tool-marketing-stack').textContent()) ?? '';
-  for (const pattern of BANNED) {
-    expect(stackText, String(pattern)).not.toMatch(pattern);
-  }
-
-  // The private probe frames really are 200 x 100 with the recorded byte counts.
-  const published: Array<[string, number]> = [
-    ['frame-1.png', 771],
-    ['frame-2.png', 775],
-    ['frame-3.png', 775],
-  ];
-  for (const [name, bytes] of published) {
-    const file = await readFile(example(name));
-    expect(file.length, name).toBe(bytes);
-    await expect(sharp(file).metadata(), name).resolves.toMatchObject({ format: 'png', width: 200, height: 100 });
-  }
-  expect(await pagePixel(await readFile(frame1), 0, 2, 2)).toEqual([51, 153, 51, 255]);
-  expect(await pagePixel(await readFile(frame1), 0, 100, 30)).toEqual([255, 51, 204, 255]);
-
-  // Steps quote the real controls; the worked example carries the measured numbers.
-  const steps = page.locator('.am-steps');
-  await expect(steps).toContainText('Frame images (select 2+)');
-  await expect(steps).toContainText('Output width (px)');
-  await expect(steps).toContainText('Frame delay (ms)');
-  await expect(steps).toContainText('Create GIF');
-  await expect(steps).toContainText('animated.gif');
-
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('200 × 100');
-  await expect(worked).toContainText('300 ms');
-  await expect(worked).toContainText('0.9 seconds per loop');
-  await expect(worked).toContainText('loop forever');
-  await expect(worked).toContainText('1,894');
-
-  // The 50 ms floor is this tool's distinguishing bound (GIF Maker Media allows 20 ms).
-  const floor = page.locator('section[aria-labelledby="delay-floor"]');
-  await expect(floor).toContainText('fastest frame this tool writes is 50 ms');
-  await expect(floor).toContainText('125 ms is stored as 13');
-  await expect(floor).toContainText('first frame sets the shape');
-  await expect(page.locator('a[href="/media-tools/gif-maker-media/"]')).toHaveCount(1);
-
-  // The number fields carry the same bounds the processor clamps to.
-  await expect(page.getByLabel(/Output width/)).toHaveAttribute('min', '64');
-  await expect(page.getByLabel(/Output width/)).toHaveAttribute('max', '640');
-  await expect(page.getByLabel(/Frame delay/)).toHaveAttribute('min', '50');
-  await expect(page.getByLabel(/Frame delay/)).toHaveAttribute('max', '3000');
-
-  // Requirements detail stays in a closed disclosure, with the verified caps inside it.
-  const details = page.locator('.am-technical');
-  expect(await details.evaluate((el: HTMLDetailsElement) => el.open)).toBe(false);
-  const requirementsText = await page.locator('section[aria-labelledby="file-requirements"]').textContent();
-  expect(requirementsText).toContain('first 24');
-  expect(requirementsText).toContain('64–640');
-  expect(requirementsText).toContain('32–640');
-  expect(requirementsText).toContain('50–3,000');
-  expect(requirementsText).toContain('NETSCAPE2.0');
-  expect(requirementsText).toContain('image/*');
-
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('Choose 2 or more images to animate into a GIF.');
-  await expect(failures).toContainText('single image still encodes, as a one-frame GIF');
-  await expect(failures).toContainText('Canvas 2D context is unavailable.');
-
-  // Visible FAQs and structured data align (this slug currently has no FAQ entries).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (faqNode) {
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-      await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-    );
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-      await page.locator('.faq-answer p').allTextContents(),
-    );
-  } else {
-    await expect(page.locator('.faq-item')).toHaveCount(0);
-  }
-
-  expect(uploads).toEqual([]);
+test('gif-maker landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/gif-maker/');
 });
 
 test('gif-maker fixtures run through the real controls: 100x50, 3 pages, 300ms delays, infinite loop', async ({ page }) => {

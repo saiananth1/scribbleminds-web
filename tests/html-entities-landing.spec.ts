@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -69,77 +69,8 @@ async function expectExactOutput(page: Page, expected: string) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('html-entities landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/developer-tools\/html-entities\/$/);
-  await expect(page.getByRole('heading', { name: 'HTML Entity Encoder / Decoder', level: 1 })).toBeVisible();
-
-  for (const id of ['convert-entities', 'worked-examples', 'how-conversion-works', 'limits-and-edge-cases']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; there is no example download in the guide.
-  const steps = page.locator('.he-steps');
-  await expect(steps).toContainText('HTML or plain text');
-  await expect(steps).toContainText('Operation');
-  await expect(steps).toContainText('Encode HTML entities');
-  await expect(steps).toContainText('Decode HTML entities');
-  await expect(steps).toContainText('Convert Entities');
-  await expect(steps).toContainText('Copy output');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // The worked examples carry the probe-verified before/after pairs exactly:
-  // the markup sample, the untouched non-ASCII encode, the five-character
-  // decode, and the three spellings of the copyright sign.
-  const pairText = await page.locator('.he-case .he-pair pre').evaluateAll((pres) =>
-    pres.map((pre) => pre.textContent ?? ''),
-  );
-  expect(pairText).toEqual([
-    '<div class="card">Scribbleminds & "Local Tools"</div>',
-    '&lt;div class=&quot;card&quot;&gt;Scribbleminds &amp; &quot;Local Tools&quot;&lt;/div&gt;',
-    "Tom & Jerry's café € 😀",
-    'Tom &amp; Jerry&#39;s café € 😀',
-    '&amp;&lt;&gt;&quot;&#39;',
-    '&<>"\'',
-    '&copy; &#169; &#xA9;',
-    '© © ©',
-  ]);
-
-  // The stated limits are the probe-verified edge behaviours, verbatim.
-  const limits = page.locator('section[aria-labelledby="limits-and-edge-cases"]');
-  await expect(limits).toContainText('&bogus;');
-  await expect(limits).toContainText('¬it;');
-  await expect(limits).toContainText('&#128;');
-  await expect(page.locator('section[aria-labelledby="how-conversion-works"]')).toContainText('&#39;');
-  await expect(page.locator('section[aria-labelledby="how-conversion-works"]')).toContainText('&#X41;');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.he-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain("createElement('textarea')");
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('innerHTML = input');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('&apos;');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('120,000 characters');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'HTML Entity Encoder / Decoder', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('html-entities landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/developer-tools/html-entities/');
 });
 
 test('html-entities replay: encode escapes exactly five characters and leaves everything else untouched', async ({ page }) => {

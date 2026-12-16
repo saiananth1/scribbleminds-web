@@ -1,196 +1,44 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 
-interface Props {
-  marketing: ToolMarketingContent;
-  slug: string;
-  locale: Locale;
-}
+interface Props { slug: string; marketing: ToolMarketingContent }
 
-const { marketing } = Astro.props;
+const { slug, marketing } = Astro.props;
+const howToSteps = [
+  "Choose one image up to 16 MiB and inspect the upright Original image preview.",
+  "Set Area width (%) and Area height (%), then click the preview or edit Left edge (%) and Top edge (%) to center the first box.",
+  "Tick Include second area or Include third area for extra faces, set Blur strength (%), then select Blur faces and download the PNG.",
+];
+const privacyChoices = [
+  {
+    situation: 'One face in a group photo',
+    advice: 'Size the first box to cover the whole face plus a small margin, then click directly on the face so the outline recenters. Strength 75 hides most features; raise it toward 100 for close-ups.',
+  },
+  {
+    situation: 'Several faces or plates in one shot',
+    advice: 'Tick Include second area and Include third area to blur up to three regions in a single run. Each box keeps its own position and size, and unticked boxes stay sharp.',
+    next: { label: 'Crop the photo tighter first', href: '/image-tools/crop-image/' },
+  },
+  {
+    situation: 'Sharing the blurred PNG online',
+    advice: 'Open the download at full size and scan edges, reflections, name tags, and backgrounds. Blur softens pixels instead of removing them, so re-cover anything still readable.',
+    next: { label: 'Compress the blurred PNG', href: '/image-tools/compress-image/' },
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-  <section class="bf-section" aria-labelledby="manual-boxes">
-    <h2 id="manual-boxes" tabindex="-1">There is no face detector here — every box is placed by hand</h2>
-    <p class="bf-lede">
-      Nothing in this tool looks for faces. No detection model runs, no box appears on its own, and a face you forget
-      to box stays exactly as sharp as the rest of the photo. What the code actually does is simpler: it takes up to
-      three rectangles you specify as percentages, crops each rectangle out of the picture, Gaussian-blurs that patch,
-      and pastes the blurred patch back over the same rectangle. The blur is baked into the exported PNG pixels —
-      there is no editable layer and no “remove the blur” setting in the file.
-    </p>
-
-    <div class="bf-cards">
-      <div class="bf-card">
-        <h3>The first box can be centred with a click</h3>
-        <p>
-          Once an image is chosen, the preview shows the first rectangle as a blue outline. Clicking or tapping the
-          preview centres that first box on the point you touched and rewrites <strong>Left edge (%)</strong> and
-          <strong> Top edge (%)</strong> to match, clamped so the box stays inside the image. Set
-          <strong> Area width (%)</strong> and <strong>Area height (%)</strong> first, then click the face — the box
-          keeps that size and moves to your click.
-        </p>
-      </div>
-      <div class="bf-card">
-        <h3>The second and third boxes move only by their fields</h3>
-        <p>
-          Tick <strong>Include second area</strong> or <strong>Include third area</strong> and a second outline
-          appears when the numbers fit, but clicking the preview does <em>not</em> move it: use its own Left, Top,
-          Width and Height fields. Unticked extra areas are skipped entirely, so a photo with four faces to hide
-          needs more than one run — blur up to three, download, then blur the next faces in the downloaded PNG.
-        </p>
-      </div>
-      <div class="bf-card">
-        <h3>A rectangle is blurred, not a face shape</h3>
-        <p>
-          There is no pixelate, solid-black or face-shaped mask option, and no feathered edge. Everything inside the
-          rectangle — hair, background, clothing, a badge behind the head — is blurred together, and the blur does not
-          bleed one pixel outside the box. Pad each box a little past the forehead, chin and sides of the face so no
-          feature is left sitting on the hard rectangle edge.
-        </p>
-      </div>
-    </div>
-
-    <p>
-      That manual trade-off cuts both ways. A detector-first tool can place starter boxes on obvious front-facing
-      faces and miss profiles, small background heads or faces turned away; here there is no starter draft to trust,
-      but also nothing to override. Either way the final check is the same job: open the downloaded PNG at full size
-      and scan the whole frame — corners, reflections, screens and background figures included — before sharing it.
-    </p>
-    <a class="back-to-tool" href="#tool-start">Back to tool</a>
+<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
+  <section class="guide-tip" aria-labelledby="blur-box-25">
+    <h2 id="blur-box-25" tabindex="-1">Example: two boxes at strength 25 on a 240 × 120 picture</h2>
+    <p>Place the first box at <strong>Left edge (%)</strong> 12 and <strong>Top edge (%)</strong> 14 with <strong>Area width (%)</strong> 31 and <strong>Area height (%)</strong> 66, tick <strong>Include second area</strong> with <strong>Second area left edge (%)</strong> 57, and set <strong>Blur strength (%)</strong> to 25. On a 240 × 120 picture each box covers 76 × 80 px with a 17.1 px blur radius.</p>
+    <p>Both regions blur in one download while every pixel outside stays byte-identical. If a box refuses to move, left plus width or top plus height exceeds 100 — shrink the box or lower the offset.</p>
   </section>
-
-  <section aria-labelledby="blur-steps">
-    <h2 id="blur-steps" tabindex="-1">Check every face after blurring</h2>
-    <p>Place the first box over the whole face, including its edges. Turn on the second area only if you need it. Adjust the strength and inspect the downloaded image at full size. If a person is still recognizable, enlarge the box or raise the strength. Background details, clothing and reflections can still identify people.</p>
-  </section>
-
-  <section class="bf-section" aria-labelledby="file-requirements">
-    <h2 id="file-requirements" tabindex="-1">Blur Faces file requirements</h2>
-    <dl class="bf-rows">
-      <div>
-        <dt>Input file</dt>
-        <dd>One image up to 16 MiB: JPG, PNG, WebP, AVIF, GIF, TIFF, HEIC, BMP or TGA. Choose still PNG, AVIF or HEIC files and 8-bit RGB TIFFs.</dd>
-      </div>
-      <div>
-        <dt>Dimensions</dt>
-        <dd>At most 4,096 px on either side and 12.5 megapixels in total. Animated GIF and WebP files can have up to 48 frames and 12 million pixels summed over all full-size frames; only the first displayed frame is blurred, and a multi-page TIFF contributes its first page.</dd>
-      </div>
-      <div>
-        <dt>Boxes and strength</dt>
-        <dd>Up to three rectangles per run. Left and Top edge (%) run 0–99 and start at 0; Area width and height (%) run 1–100 and start at 50. Blur strength (%) runs 1–100 and starts at 75. Extras default to Left 50 / Top 50 (second) and Left 25 / Top 25 (third), Area 50% × 50%, and stay off until ticked.</dd>
-      </div>
-      <div>
-        <dt>Output</dt>
-        <dd>Always an 8-bit sRGB PNG named <code>your-file-blur.png</code> at the source picture&rsquo;s width and height — blurring never crops or resizes, and pixels outside every ticked box are written unchanged. Embedded metadata such as location and camera details is removed.</dd>
-      </div>
-      <div>
-        <dt>On your device</dt>
-        <dd>The preview and the blur run in a worker inside your browser tab; your image is not uploaded to be blurred. The file only leaves your device if you explicitly choose to share the finished result privately afterwards.</dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="bf-section" aria-labelledby="if-it-fails">
-    <h2 id="if-it-fails" tabindex="-1">If blurring stops, read the message literally</h2>
-    <dl class="bf-rows bf-rows-failures">
-      <div>
-        <dt>“The selected area must fit within the image. Update its position and size.”</dt>
-        <dd>Keep each box inside the picture. Left plus Width and Top plus Height must each be at most 100%. Check the second area too if you turned it on.</dd>
-      </div>
-      <div>
-        <dt>“This file could not be read as a supported image. Choose a valid file in one of the listed formats.”</dt>
-        <dd>The bytes are not a readable supported image — commonly a damaged download, or a file renamed to an image extension whose contents are something else. Re-export it in one of the listed formats and check the contents, not just the extension.</dd>
-      </div>
-      <div>
-        <dt>“This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.”</dt>
-        <dd>Your picture is over 4,096 px on a side, over 12.5 megapixels in total, or the animation passes the frame limits above. Shrink or trim a copy first, then blur that copy.</dd>
-      </div>
-      <div>
-        <dt>“Processing took too long on this device. Try a smaller image or fewer frames.”</dt>
-        <dd>The blur ran out of time on this device. A smaller image is the reliable fix; retrying the same large file usually reaches the same stop.</dd>
-      </div>
-      <div>
-        <dt>There is no “no face found” message</dt>
-        <dd>Because nothing detects faces, there is no such error — and no warning if a face sits outside every box. If the finished preview shows a sharp face, add or move a box over it (tick the second or third area) and run again; faces beyond the third box need a second run on the downloaded PNG.</dd>
-      </div>
-    </dl>
-  </section>
+  <ToolGuideOptions
+    id="blur-privacy-checks"
+    title="How much blur does sharing need?"
+    intro="Manual boxes give full control; these checks decide how many areas to cover and how strong to go."
+    options={privacyChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .bf-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .bf-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .bf-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .bf-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .bf-lede { max-inline-size: 72ch; margin: 0; }
-  .bf-section p { max-inline-size: 74ch; overflow-wrap: break-word; }
-  .bf-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .bf-section a:hover, .bf-section a:focus-visible { text-decoration-thickness: 2px; }
-  .bf-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- before / after --- */
-
-  /* --- steps --- */
-
-  /* --- tables --- */
-
-  /* --- labelled rows --- */
-  .bf-rows { display: grid; margin: 0; }
-  .bf-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .bf-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .bf-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .bf-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .bf-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
-
-  /* --- cards --- */
-  .bf-cards { display: grid; gap: 16px; min-inline-size: 0; }
-  .bf-card {
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .bf-card p { margin: 0; }
-  @media (min-width: 640px) {
-    .bf-rows > div { grid-template-columns: 13rem minmax(0, 1fr); gap: 8px 24px; }
-    .bf-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (min-width: 768px) {
-    .bf-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .bf-section * { transition: none; }
-  }
-</style>

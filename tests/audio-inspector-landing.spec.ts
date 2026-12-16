@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -75,95 +75,8 @@ async function inspect(page: Page, fixture: string) {
   return Object.fromEntries(rows.slice(1).map(([label, value]) => [label, value]));
 }
 
-test('audio-inspector landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/media-tools/audio-inspector/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/media-tools\/audio-inspector\/$/);
-  await expect(page.getByRole('heading', { name: 'Audio Inspector', level: 1 })).toBeVisible();
-
-  for (const id of ['inspect-steps', 'worked-example', 'reading-rows', 'file-requirements', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The probe files really are the recorded PCM fixtures.
-  const m = await readFile(mono);
-  const s = await readFile(stereo);
-  const z = await readFile(silent);
-  expect(m.length).toBe(44144);
-  expect(s.length).toBe(264644);
-  expect(z.length).toBe(48044);
-  expect(parseWav(m)).toMatchObject({ channels: 1, sampleRate: 22050, bits: 16, frames: 22050, duration: 1 });
-  expect(parseWav(s)).toMatchObject({ channels: 2, sampleRate: 44100, bits: 16, frames: 66150, duration: 1.5 });
-  expect(parseWav(z)).toMatchObject({ channels: 1, sampleRate: 48000, bits: 16, frames: 24000, duration: 0.5 });
-
-  // Steps quote the real controls and picker extensions.
-  const steps = page.locator('.ai-steps');
-  await expect(steps).toContainText('Choose file');
-  await expect(steps).toContainText('Audio Inspector');
-  await expect(steps).toContainText('.mp3');
-  await expect(steps).toContainText('.mkv');
-
-  // The worked example carries the probe arithmetic, honestly including
-  // that the Sample rate row repeats the decoded buffer's rate.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('22,050 ÷ 22,050 = 1.000 seconds');
-  await expect(worked).toContainText('66,150 ÷ 44,100 = 1.500 seconds');
-  await expect(worked).toContainText('0.3535');
-  await expect(worked).toContainText('0.2795');
-  await expect(worked).toContainText('-11.1 dB');
-  await expect(worked).toContainText('— (silent)');
-  await expect(worked).toContainText('258.4 KB');
-  await expect(worked).toContainText('context rate');
-
-  // What is not reported is stated plainly, with neighbouring tools linked.
-  const reading = page.locator('section[aria-labelledby="reading-rows"]');
-  await expect(reading).toContainText('bit depth');
-  await expect(reading).toContainText('bitrate');
-  await expect(reading).toContainText('per-channel');
-  await expect(reading).toContainText('LUFS');
-  await expect(reading.locator('a[href="/media-tools/audio-waveform/"]')).toBeVisible();
-  await expect(reading.locator('a[href="/media-tools/video-inspector/"]')).toBeVisible();
-
-  // Requirement detail stays in a closed disclosure, with the verified caps inside it.
-  const details = page.locator('.ai-technical');
-  expect(await details.evaluate((el: HTMLDetailsElement) => el.open)).toBe(false);
-  const requirementsText = await page.locator('section[aria-labelledby="file-requirements"]').textContent();
-  expect(requirementsText).toContain('50 MB');
-  expect(requirementsText).toContain('decodeAudioData');
-  expect(requirementsText).toContain('Video fallback');
-
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('Choose an audio or video file first.');
-  await expect(failures).toContainText('Could not decode this media file in the current browser.');
-  await expect(failures).toContainText('Choose an audio/media file up to 50 MB.');
-
-  // The guide itself makes none of the banned trust claims.
-  const guideText = (await page.locator('.tool-marketing-stack').textContent()) ?? '';
-  expect(guideText).not.toMatch(/runs in your browser|no sign-?up required|original stays intact|no uploads required|zero uploads/i);
-
-  // Visible FAQs and structured data align (this slug currently has no FAQ entries).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (faqNode) {
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-      await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-    );
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-      await page.locator('.faq-answer p').allTextContents(),
-    );
-  } else {
-    await expect(page.locator('.faq-item')).toHaveCount(0);
-  }
-
-  expect(uploads).toEqual([]);
+test('audio-inspector landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/media-tools/audio-inspector/');
 });
 
 test('audio-inspector fixtures run through the real controls: duration, rate and channel rows from the decoded samples', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -77,141 +77,8 @@ async function applyHueShift(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('hue-shift landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/hue-shift/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/hue-shift\/$/);
-  await expect(page.getByRole('heading', { name: 'Hue Shift', level: 1 })).toBeVisible();
-
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  for (const id of ['hue-steps', 'worked-example', 'how-hue-works', 'limits-and-output']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Fixture matches the worked example: 540 x 60 px, blocks at the quoted centres.
-  const fixture = await readFile(fixturePng);
-  expect(fixture.length).toBe(853);
-  await expect(sharp(fixture).metadata()).resolves.toMatchObject({ format: 'png', width: 540, height: 60 });
-  for (const { x, y, input } of CENTRES) {
-    expect(await pixel(fixture, x, y)).toEqual(input);
-  }
-
-  // Steps quote the real controls: the file field and its extensions, the Degrees number at its
-  // registry start with no registered min/max, the run action, the download name and result line.
-  const steps = page.locator('.hs-steps');
-  await expect(steps).toContainText('Choose file(s)');
-  await expect(steps).toContainText('.tiff');
-  await expect(steps).toContainText('.heic');
-  await expect(steps).toContainText('Degrees');
-  await expect(steps).toContainText('starting at 90');
-  await expect(steps).toContainText('No minimum or maximum is registered');
-  await expect(steps).toContainText('90.6');
-  await expect(steps).toContainText('Hue Shift');
-  await expect(steps).toContainText('swatches-hue90.png');
-  await expect(steps).toContainText('swatches-hue90.png (540 × 60).');
-
-  // Worked example: exact +90 output values, the red angle sweep, and the HSL contrasts.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  for (const value of [
-    'rgb(0, 91, 0)',
-    'rgb(0, 218, 255)',
-    'rgb(255, 0, 37)',
-    'rgb(60, 161, 65)',
-    'rgb(0, 200, 37)',
-    'rgb(109, 18, 255)',
-    'rgb(0, 113, 0)',
-    'rgb(0, 109, 109)',
-    'rgb(243, 7, 0)',
-    'rgb(128, 255, 0)',
-    'rgb(0, 255, 255)',
-    'rgb(65, 145, 205)',
-  ]) {
-    await expect(worked).toContainText(value);
-  }
-  await expect(worked).toContainText('370');
-
-  // Equivalence: our code sets only the filter string; Chromium follows the documented CSS
-  // matrix exactly, while the Playwright WebKit build is expected unfiltered.
-  await expect(worked).toContainText('Equivalence, stated plainly');
-  await expect(worked).toContainText('contains no matrix at');
-  await expect(worked).toContainText('Playwright WebKit build');
-  await expect(worked).toContainText('expected to come out unfiltered');
-
-  // Mechanism: the rounding line, the single ctx.filter assignment, no pixel loop, matrix
-  // clipping, wrap behaviour and the gray fixed points.
-  const how = page.locator('section[aria-labelledby="how-hue-works"]');
-  await expect(how).toContainText("Math.round(num('degrees', 90))");
-  await expect(how).toContainText('ctx.filter = `hue-rotate(${deg}deg)`');
-  await expect(how).toContainText('no per-pixel loop');
-  await expect(how).toContainText('not as a conversion to HSL');
-  await expect(how).toContainText('370');
-  await expect(how).toContainText('-hue-90.png');
-  await expect(how).toContainText('sums to exactly 1');
-
-  // Hand arithmetic at +90 and the alpha caveat stay in closed details until opened.
-  const technical = page.locator('details.hs-technical').first();
-  await expect(technical).not.toHaveAttribute('open', '');
-  await expect(technical.locator('> div')).toBeHidden();
-  await technical.locator('summary').click();
-  await expect(technical.locator('> div')).toBeVisible();
-  await expect(technical).toContainText('90.78');
-  await expect(technical).toContainText('161.14');
-  await expect(technical).toContainText('alpha still 128');
-  await expect(technical).toContainText('opaque pixels');
-
-  // Limits live in closed detail until opened, with the 40-megapixel cap and verbatim messages.
-  const limits = page.locator('section[aria-labelledby="limits-and-output"]');
-  const limitDetails = limits.locator('details.hs-technical');
-  await expect(limitDetails).not.toHaveAttribute('open', '');
-  await expect(limitDetails.locator('> div')).toBeHidden();
-  await limitDetails.locator('summary').click();
-  await expect(limitDetails.locator('> div')).toBeVisible();
-  await expect(limitDetails).toContainText('40,000,000');
-  await expect(limitDetails).toContainText('39,992,976');
-  await expect(limitDetails).toContainText('40,005,625');
-  await expect(limitDetails).toContainText('Image exceeds the 40-megapixel browser canvas limit.');
-  await expect(limitDetails).toContainText('swatches-hue90.png');
-  await expect(limitDetails).toContainText('swatches-hue180.png');
-  await expect(limitDetails).toContainText('swatches-hue-90.png');
-  await expect(limitDetails).toContainText('swatches-hue370.png');
-  await expect(limitDetails).toContainText('Choose an image first.');
-  await expect(limitDetails).toContainText('Canvas 2D context is unavailable.');
-  await expect(limitDetails).toContainText('Could not encode image.');
-  await expect(limitDetails).toContainText('no options object to the bitmap decoder');
-
-  // Visible FAQs and structured data align 1:1 when the tool ships FAQs; otherwise neither is present.
-  const faqCount = await page.locator('.faq-item').count();
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    const faqNode = graph.find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-    if (faqCount > 0) {
-      expect(faqNode).toBeTruthy();
-      expect(faqNode.mainEntity).toHaveLength(faqCount);
-      expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-        await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-      );
-      expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-        await page.locator('.faq-answer p').allTextContents(),
-      );
-    } else {
-      expect(faqNode).toBeUndefined();
-    }
-  }
-
-  expect(uploads).toEqual([]);
+test('hue-shift landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/hue-shift/');
 });
 
 // Live replay through the real controls. Per the probe, centre pixels are asserted exactly per
@@ -295,7 +162,7 @@ test('hue-shift landing reflows at tablet and desktop widths without horizontal 
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/hue-shift/');
     await expectPublicGuide(page);
-    await expect(page.locator('.hs-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

@@ -1,0 +1,48 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const pacingChoices = [
+  {
+    situation: 'Turning a steady treadmill session into a race target',
+    advice: 'Take the kilometre pace from an even treadmill run and read the 5K estimate as your goal pace for race day.',
+    next: { label: 'Add up leg times in Time Calculator', href: '/utilities-tools/time-calculator/' },
+  },
+  {
+    situation: 'Training with miles while the tool reads kilometres',
+    advice: 'Convert the route to kilometres before entering it, so the pace and projections match the distance you actually ran.',
+    next: { label: 'Convert miles to kilometres in Unit Converter', href: '/utilities-tools/unit-converter/' },
+  },
+  {
+    situation: 'Comparing your pace with someone who thinks in speed',
+    advice: 'Read the km/h figure beside the pace when a cycling partner talks speed rather than minutes per kilometre.',
+    next: { label: 'Convert the speed in Speed Converter', href: '/utilities-tools/speed-converter/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="pace-calculator-example">
+    <h2 id="pace-calculator-example" tabindex="-1">Example: a relaxed 10-kilometre run in 50 minutes</h2>
+    <p>Enter 10 in Distance (km) and 50 in Total time (minutes), then select Calculate Pace.</p>
+    <p>The result reads 5:00 per kilometre beside 12.00 km/h. Below it, the 5K estimate shows 25.0 minutes and the half-marathon projection shows 105.5 minutes.</p>
+    <p>Those projections hold your current pace steady for the whole race. Treat them as an even-effort target for training.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="pace-calculator-decisions"
+    title="Using your pace for training decisions"
+    intro="Turn one measured run into targets and conversions for the sessions ahead."
+    options={pacingChoices}
+  />
+</ToolLandingGuide>

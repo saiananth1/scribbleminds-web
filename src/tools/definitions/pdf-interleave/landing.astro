@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const interleaveChoices = [
+  {
+    situation: 'Second pass came out last-page-first',
+    advice: 'Backs scanned in reverse stack against the wrong fronts. Reverse that pass first so each back lands behind its front when woven.',
+    next: { label: 'Reverse the backs first', href: '/pdf-tools/pdf-reverse/' },
+  },
+  {
+    situation: 'Two complete documents that should follow each other',
+    advice: 'Interleaving would shuffle pages that already read correctly. Join the files end to end instead of alternating them.',
+    next: { label: 'Join PDFs end to end', href: '/pdf-tools/merge-pdf/' },
+  },
+  {
+    situation: 'You only need the odd or even pages',
+    advice: 'When the goal is splitting rather than rebuilding, filter the file down to odd or even pages and skip the second pass entirely.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="pdf-interleave-example">
+    <h2 id="pdf-interleave-example" tabindex="-1">Example: a four-page letter from two feeder passes</h2>
+    <p>A four-page letter goes through a single-sided feeder twice. The first pass holds pages one and three, while the second pass holds pages two and four.</p>
+    <p>Add both passes under Choose file(s), keep Starts with on first, and select PDF Interleave. The download reads one, two, three, four from start to finish.</p>
+    <p>The result names the page count each pass contributed. A short count there means a sheet missed the feeder and should be scanned again.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="pdf-interleave-decisions"
+    title="Matching the tool to your scan pile"
+    intro="Two files can mean different jobs. Pick the one that matches your stack."
+    options={interleaveChoices}
+  />
+</ToolLandingGuide>

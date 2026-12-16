@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'Guests cannot see the network in their list',
+    advice: 'Tick Hidden network so the payload sets H:true. Phone camera apps still prompt to join a hidden name carried in the code.',
+  },
+  {
+    situation: 'The network has no password',
+    advice: 'Choose nopass under Security type so no P segment is written. Leaving WPA selected with an empty password encodes the wrong secret.',
+    next: { label: 'Encode plain text with QR Generator', href: '/utilities-tools/qr-generator/' },
+  },
+  {
+    situation: 'Phones join but a laptop rejects the code',
+    advice: 'Compare wifi-qr.txt against the router label character by character: Password is never trimmed, so one trailing space breaks the login.',
+    next: { label: 'Verify scans with QR Scanner', href: '/utilities-tools/qr-scanner/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="wifi-qr-cafe-example">
+    <h2 id="wifi-qr-cafe-example" tabindex="-1">Example: a café network encodes to a 33×33 code</h2>
+    <p>Entering SSID <code>Costa Café</code> with password <code>harbor-7821</code>, Security type <code>WPA</code>, and Hidden network off builds <code>WIFI:T:WPA;S:Costa Café;P:harbor-7821;H:false;;</code> — 50 UTF-8 bytes, reported as a 33×33 symbol at version 4. The result line names the size and version, and <code>wifi-qr.txt</code> stores the payload for your records.</p>
+    <p>Semicolons, commas, colons, quotes, backticks, and backslashes in names and passwords are backslash-escaped before encoding. Password keeps every leading and trailing space exactly as typed, so copy it from the router label; only an empty network name is refused.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="wifi-qr-choices"
+    title="Getting the Wi-Fi payload right"
+    intro="Match the payload to how the network actually broadcasts."
+    options={settingChoices}
+  />
+</ToolLandingGuide>

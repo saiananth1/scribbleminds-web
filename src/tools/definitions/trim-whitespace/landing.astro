@@ -1,0 +1,48 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'Pasted list with ragged ends',
+    advice: 'Keep Mode on lines. Each line is trimmed on its own, so indentation mistakes disappear while inner spacing and line breaks stay exactly where they were.',
+  },
+  {
+    situation: 'Single value for a form or search box',
+    advice: 'Switch Mode to both. It trims the whole passage and collapses every run of spaces or tabs into one space, turning pasted padding into a clean value.',
+  },
+  {
+    situation: 'Pasted table or CSV data',
+    advice: 'Keep lines when inner spacing carries meaning, since both also collapses spacing inside quoted values. Check the column layout before importing.',
+    next: { label: 'Check row widths with CSV Validator', href: '/data-tools/csv-validator/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="trim-modes-compared">
+    <h2 id="trim-modes-compared" tabindex="-1">Lines mode vs Both mode on the same paste</h2>
+    <p>Lines mode trims the start and end of every line and leaves inner gaps alone, while both mode additionally collapses each inner run of spaces or tabs to one space:</p>
+    <pre><code>Input:    "  statistic   overview  "
+Lines:    "statistic   overview"
+Both:     "statistic overview"</code></pre>
+    <p>Blank lines are preserved in place rather than removed, and tabs between words survive in lines mode. The status line reads Trimmed surrounding whitespace once the cleaned text is ready to copy.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="choose-trim-mode"
+    title="Which Mode fits this cleanup?"
+    intro="Pick by whether inner spacing carries meaning."
+    options={settingChoices}
+  />
+</ToolLandingGuide>

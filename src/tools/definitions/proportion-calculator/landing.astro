@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const proportionChoices = [
+  {
+    situation: 'Scaling a recipe or mix up to a bigger batch',
+    advice: 'Keep the original amounts in A and B and put the new batch size in C. The answer tells you how much of the second ingredient to add.',
+    next: { label: 'Simplify the starting pair in Ratio Calculator', href: '/utilities-tools/ratio-calculator/' },
+  },
+  {
+    situation: 'Finding a share that keeps the same rate',
+    advice: 'Enter the rate as the known pair and the new total in C. The missing value preserves the original rate for the new size.',
+    next: { label: 'Work out a straight share in Percentage Calculator', href: '/utilities-tools/percentage-calculator/' },
+  },
+  {
+    situation: 'An answer that looks far too large or small',
+    advice: 'Check that the lone number sits in C and not in A or B. A zero in A gives no answer, so fill every field first.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="proportion-calculator-example">
+    <h2 id="proportion-calculator-example" tabindex="-1">Example: seed packets for a landscaping order</h2>
+    <p>A supplier mixes 9 packets of wildflower seed for every 16 packets of grass seed. A landscaper ordering 1920 packets of grass seed enters A as 16, B as 9, and C as 1920.</p>
+    <p>Selecting Solve Proportion returns 1080, so the order needs 1080 packets of wildflower seed. Both diagonal totals agree, which confirms the pairing.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="proportion-calculator-decisions"
+    title="Placing each number in the right box"
+    intro="Match your situation to the right entries before you run the solver."
+    options={proportionChoices}
+  />
+</ToolLandingGuide>

@@ -1,7 +1,8 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -9,173 +10,37 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing, locale } = Astro.props;
-const avifPngHref = localizedPath('/image-tools/avif-to-png/', locale);
-const resizeHref = localizedPath('/image-tools/resize-image/', locale);
+const { marketing, slug } = Astro.props;
+
+const formatChoices = [
+  {
+    situation: 'Listing form or portal that accepts only JPG',
+    advice: 'Convert at full size with blank quality and check the download. See-through areas arrive on white, so confirm the background suits the page.',
+  },
+  {
+    situation: 'Photo that must keep a clear background',
+    advice: 'Stop and export to PNG instead. JPG cannot store transparency, and white-filled cutouts look wrong over colored page backgrounds.',
+    next: { label: 'Convert AVIF to PNG', href: '/image-tools/avif-to-png/' },
+  },
+  {
+    situation: 'Export is larger than the portal allows',
+    advice: 'Type a lower JPG quality first, then fit smaller bounds only if the file still will not fit.',
+    next: { label: 'Compress the JPG further', href: '/image-tools/compress-image/' },
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-
-  <section class="aj-section" aria-labelledby="still-avif-only">
-    <h2 id="still-avif-only" tabindex="-1">One still AVIF exports; an AVIS sequence is refused</h2>
-    <p class="aj-lede">
-      This converter reads a single still AVIF image. Animated AVIF is stored as an image sequence (the
-      <code>avis</code> container brand), and sequences are turned away rather than quietly reduced to their first
-      frame — see If it fails for the exact message.
-    </p>
-    <dl class="aj-limitlist">
-      <div>
-        <dt>Still AVIF image</dt>
-        <dd>
-          A <code>.avif</code> file holding one still image converts to a JPG of that image, with recorded EXIF
-          orientation applied to the pixels during decoding. The file must really be AVIF data — the identifier
-          reads the container brand inside the file, so a JPG or PNG renamed to <code>.avif</code> is refused as
-          unreadable rather than converted under its new name.
-        </dd>
-      </div>
-      <div>
-        <dt>Image sequence (avis)</dt>
-        <dd>
-          Files whose container brands mark a sequence — including <code>avis</code> — are rejected before any
-          decoding. Export one still frame as a still AVIF from the program that made the sequence, then convert
-          that frame here.
-        </dd>
-      </div>
-      <div>
-        <dt>Older software is the usual reason to convert</dt>
-        <dd>
-          Current browsers can display still AVIF, but many upload forms, email clients, print services and older
-          desktop editors still ask for JPG or cannot open AVIF at all. Renaming <code>photo.avif</code> to
-          <code>photo.jpg</code> does not help: the bytes inside are still AVIF, and a form that checks contents
-          will refuse it. Converting here produces a genuine JPEG to submit instead. Decoding runs in this browser
-          tab, so the file is not uploaded to make the JPG.
-        </dd>
-      </div>
-      <div>
-        <dt>Metadata does not carry over</dt>
-        <dd>
-          Embedded metadata — location, camera details and colour profiles among it — is stripped before the JPG
-          is written. The downloaded JPG does not remember where the AVIF came from.
-        </dd>
-      </div>
-    </dl>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="avif-to-jpg-example">
+    <h2 id="avif-to-jpg-example" tabindex="-1">Example: a gallery photo a form will not accept</h2>
+    <p>A product photo saved from a phone gallery arrives as AVIF, and the listing form only accepts JPG. Convert it here and the download opens as a JPG with the same framing and tones suited to everyday screens.</p>
+    <p>Leave the size fields blank to keep the current framing. See-through areas flatten onto white, so check the background before uploading.</p>
   </section>
 
-  <section aria-labelledby="hdr-wide-gamut">
-    <h2 id="hdr-wide-gamut" tabindex="-1">What happens to wide color and transparency?</h2>
-    <p>The JPG uses 8-bit sRGB color. Highlights and saturated colors can look different from a wide-gamut or HDR original. Transparent areas become white. Keep the AVIF as your master if you need its original color range or alpha channel.</p>
-  </section>
-
-  <section aria-labelledby="size-quality">
-    <h2 id="size-quality" tabindex="-1">Choose dimensions and quality</h2>
-    <p>Leave width and height empty to keep the displayed dimensions. Enter one side to preserve proportions or both to fit inside a box. JPG quality defaults to 92. A higher number can reduce visible artifacts but cannot restore detail already lost in the source.</p>
-    <p>Start with a file up to 16 MB, 4,096 pixels per side and 12.5 megapixels. For a specific byte limit, use <a href={localizedPath('/image-tools/compress-image/', locale)}>Compress Image</a>. For exact dimensions, use <a href={resizeHref}>Resize Image</a>.</p>
-  </section>
-
-  <section class="aj-section" aria-labelledby="if-it-fails">
-    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
-    <dl class="aj-limitlist aj-limitlist-failures">
-      <div>
-        <dt>&ldquo;Choose a still PNG, AVIF or HEIC image. Image sequences in these formats are unsupported.&rdquo;</dt>
-        <dd>
-          The container brands mark a sequence — <code>avis</code> for animated AVIF, or another sequence brand.
-          Export a single still frame as a still AVIF and convert that instead; this tool will not pick a frame
-          for you.
-        </dd>
-      </div>
-      <div>
-        <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
-        <dd>
-          The bytes are not a readable AVIF — commonly a damaged download, or a JPG, PNG or WebP renamed to
-          <code>.avif</code>. Re-export the image as a genuine AVIF and check the contents, not just the extension.
-        </dd>
-      </div>
-      <div>
-        <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
-        <dd>
-          The image is over 4,096&nbsp;px on a side or over 12.5 megapixels in total. Make a smaller copy with
-          <a href={resizeHref}>Resize Image</a> and retry; setting Width, Height or quality here cannot rescue an
-          input that is already over the caps, because they are checked first.
-        </dd>
-      </div>
-      <div>
-        <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
-        <dd>
-          A Width, Height or JPG quality value was not a whole number in range (1–4,096&nbsp;px, or 1–100 for
-          quality). Clear the field to keep the original side — clearing quality returns you to the default of 92 —
-          or type a valid value and convert again.
-        </dd>
-      </div>
-      <div>
-        <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
-        <dd>
-          The JPEG encode itself failed on this device. Reducing Width or Height is the practical next step; if
-          transparency must survive instead, <a href={avifPngHref}>AVIF to PNG</a> avoids the failing step entirely.
-        </dd>
-      </div>
-    </dl>
-  </section>
+  <ToolGuideOptions
+    id="avif-to-jpg-decisions"
+    title="Which JPG export fits your upload?"
+    intro="Match the choice to the form requirements before you download."
+    options={formatChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .aj-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .aj-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .aj-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .aj-lede, .aj-section p { max-inline-size: 74ch; }
-  .aj-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .aj-section a:hover, .aj-section a:focus-visible { text-decoration-thickness: 2px; }
-  .aj-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- stored AVIF facts vs downloaded JPG pair --- */
-
-  /* --- alpha checklist --- */
-
-  /* --- labelled rows & cases --- */
-  .aj-limitlist { display: grid; margin: 0; }
-  .aj-limitlist > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line-strong, #d0d0d0);
-    min-inline-size: 0;
-  }
-  .aj-limitlist > div:last-child { border-block-end: 1px solid var(--line-strong, #d0d0d0); }
-  .aj-limitlist dt { font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .aj-limitlist dd { margin: 0; max-inline-size: 76ch; }
-  .aj-limitlist-failures dt { font-size: 1rem; }
-
-  .aj-section table { inline-size: 100%; min-inline-size: 34rem; border-collapse: collapse; }
-  .aj-section :is(td, th) {
-    text-align: start;
-    vertical-align: top;
-    padding: 16px;
-    border-block-end: 1px solid var(--line, #e6e6e6);
-    line-height: 1.55;
-    font-weight: 400;
-  }
-  .aj-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
-  .aj-section thead { background: var(--hover-gray, #f1f3fd); }
-  .aj-section tbody th { inline-size: 24%; }
-  .aj-section tbody td:nth-child(2) { font-variant-numeric: tabular-nums; white-space: nowrap; }
-
-  @media (min-width: 640px) {
-    .aj-limitlist > div { grid-template-columns: 11rem minmax(0, 1fr); gap: 8px 24px; }
-    .aj-limitlist-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .aj-section * { transition: none; }
-  }
-</style>

@@ -1,6 +1,6 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 import type { Locale } from '../../../i18n';
 
@@ -10,365 +10,72 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
+
+const typeChoices = [
+  {
+    situation: 'A column mixes numbers with one stray label',
+    advice: 'A column counts as number only when more than 80 percent of filled cells parse as numeric. Move the label out or blank it to flip four numbers beside one label from text to number.',
+  },
+  {
+    situation: 'Placeholders like N/A where data is unknown',
+    advice: 'Sentinels count as filled text, not gaps, so they inflate Filled and Distinct. Replace them with blanks before analyzing when they mean unknown.',
+    next: { label: 'Count gaps per column in CSV Missing', href: '/data-tools/csv-missing/' },
+  },
+  {
+    situation: 'Numbers look right but the import still fails',
+    advice: 'Profiling never checks row widths or repeated headers. Confirm every row matches the header count before importing.',
+    next: { label: 'Check row widths in CSV Validator', href: '/data-tools/csv-validator/' },
+  },
+];
 ---
 
-<ToolLandingGuide
-  marketing={marketing}
-  sections={[
-    { id: 'analyze-steps', label: 'Analyze' },
-    { id: 'how-columns-are-typed', label: 'Column types' },
-    { id: 'how-csv-is-read', label: 'Reading the CSV' },
-    { id: 'input-and-output', label: 'Input and output' },
-    { id: 'if-it-fails', label: 'If it fails' },
-  ]}
-  singleColumn
->
-  <div class="ca-guide">
-    <section class="ca-section" aria-labelledby="analyze-steps">
-      <h2 id="analyze-steps" tabindex="-1">Analyze CSV columns, types and counts</h2>
-      <ol class="ca-steps">
-        <li>
-          <h3>Paste, or import a file into the text box</h3>
-          <p>
-            Paste rows into <strong>Input text</strong>, or choose <strong>Import file (optional)</strong>
-            for a <code>.csv</code>, <code>.tsv</code> or <code>.txt</code> file. Importing reads the file
-            as text into that same box and runs the analysis straight away. There is no delimiter field
-            and no header on/off choice on this page — the first remaining row is always the header, and
-            the delimiter is chosen from the first line only (see &ldquo;How the CSV is read&rdquo;).
-          </p>
-        </li>
-        <li>
-          <h3>Select CSV Analyzer</h3>
-          <p>
-            Select <strong>CSV Analyzer</strong>. Editing the text afterwards does not re-run it — select
-            the button again to recompute the table from the current box contents.
-          </p>
-        </li>
-        <li>
-          <h3>Read the meta line, then the table</h3>
-          <p>
-            The line above the output reads <code>&lt;N&gt; column(s) · &lt;M&gt; data row(s).</code>, followed by
-            one row per column: <code>Column</code>, <code>Type</code>, <code>Filled</code>, <code>Missing</code>,
-            <code>Distinct</code>, <code>Min</code>, <code>Max</code>, <code>Mean</code>, <code>Median</code>.
-            The table itself is the result — this tool produces no copy button and no download for it.
-          </p>
-        </li>
-      </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="analyzer-guide guide-tip" aria-labelledby="analyzer-example">
+    <h2 id="analyzer-example" tabindex="-1">Example: two scores and one gap</h2>
+    <p>Each column gets a type plus fill statistics. A column is typed number only when more than four-fifths of its filled cells parse as numeric; otherwise it stays text and its summaries show dashes.</p>
+    <div class="analyzer-example">
+      <p class="analyzer-example-label">Pasted input</p>
+      <pre><code>name,city,score
+Alice,Lisbon,98
+Bob,Tokyo,
+"Reyes, Amelia",Oslo,85</code></pre>
+      <p class="analyzer-example-label">Score column summary</p>
+      <pre><code>Column: score · Type: number
+Filled: 2 · Missing: 1 · Distinct: 3
+Min: 85 · Max: 98
+Mean: 91.50 · Median: 91.50</code></pre>
+    </div>
+    <p>The quoted comma in “Reyes, Amelia” stays in one cell and does not disturb the name or city columns. The blank score counts as Missing while N/A, had it appeared, would count as filled text. The status line reads 3 column(s) · 3 data row(s), and the result is a read-only table with no copy or download control.</p>
+  </section>
 
-      <div class="ca-example">
-        <h3>Worked example</h3>
-        <pre><code>name,team,score,joined
-"Reyes, Amelia",Lisbon,98,2024-01-15
-Jonas,Oslo,85,2024-02-20
-Priya,Porto,,2024-03-10
-Jonas,Oslo,90,</code></pre>
-        <p>
-          The meta line reads <code>4 column(s) · 4 data row(s).</code> and the table is exactly:
-        </p>
-        <div class="ca-stats-wrap" role="region" aria-labelledby="analyze-steps" tabindex="0">
-          <table class="ca-stats">
-            <thead>
-              <tr><th scope="col">Column</th><th scope="col">Type</th><th scope="col">Filled</th><th scope="col">Missing</th><th scope="col">Distinct</th><th scope="col">Min</th><th scope="col">Max</th><th scope="col">Mean</th><th scope="col">Median</th></tr>
-            </thead>
-            <tbody>
-              <tr><th scope="row">name</th><td>text</td><td>4</td><td>0</td><td>3</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
-              <tr><th scope="row">team</th><td>text</td><td>4</td><td>0</td><td>3</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
-              <tr><th scope="row">score</th><td>number</td><td>3</td><td>1</td><td>4</td><td>85</td><td>98</td><td>91.00</td><td>90.00</td></tr>
-              <tr><th scope="row">joined</th><td>text</td><td>3</td><td>1</td><td>4</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p>
-          <code>Reyes, Amelia</code> is one value because its comma sits inside quotes, and Jonas appears
-          twice, so <code>name</code> has 3 distinct values over 4 filled cells. Priya has no score and the
-          second Jonas row has no <code>joined</code> date, so both columns show a missing count of 1.
-          <code>score</code> shows 4 distinct values for only 3 scores, because the trimmed empty cell itself
-          counts as one distinct value. The dates in <code>joined</code> stay <code>text</code>, so its
-          Min, Max, Mean and Median are all <code>—</code>.
-        </p>
-      </div>
-    </section>
-
-    <section class="ca-section" aria-labelledby="how-columns-are-typed">
-      <h2 id="how-columns-are-typed" tabindex="-1">How each column is typed and counted</h2>
-      <p class="ca-lede">
-        There are only two type labels, <code>number</code> and <code>text</code>. There is no date, boolean,
-        distribution or outlier detection — a column that is not typed <code>number</code> by the rule below
-        is <code>text</code>, and shows <code>—</code> for Min, Max, Mean and Median.
-      </p>
-      <dl class="ca-rows">
-        <div>
-          <dt>Type rule</dt>
-          <dd>Values are trimmed first. A filled value counts as numeric when <code>Number(value)</code> is finite. The column is <code>number</code> only when that numeric count is strictly greater than 80% of the filled count — and greater than zero. Exactly 80% is not enough: 4 numeric values in 5 filled cells reads <code>text</code>, while 5 numeric values in 6 filled cells reads <code>number</code>. Empty cells are excluded from both counts.</dd>
-        </div>
-        <div>
-          <dt>Filled and Missing</dt>
-          <dd>After trimming, an empty cell is Missing and any other cell is Filled, so a whitespace-only cell is missing. Placeholder words are not special: <code>N/A</code>, <code>null</code> and <code>-</code> are filled text values, and a column containing them reads <code>text</code>.</dd>
-        </div>
-        <div>
-          <dt>Distinct</dt>
-          <dd>The count of distinct trimmed values in the column, with identical values counted once. The trimmed empty string is one of those values whenever any cell is missing — which is why a column with 3 filled scores and 1 missing cell shows Distinct 4. A header-only column, with no data rows at all, shows Distinct 0.</dd>
-        </div>
-        <div>
-          <dt>Number statistics</dt>
-          <dd>Min and Max are the smallest and largest numbers in the column&rsquo;s number list, written with <code>String(...)</code> and no rounding — <code>85</code>, not <code>85.00</code>. Mean and Median are written to two decimal places. The median is the 50th percentile by linear interpolation over the sorted numbers, so 10, 20, 30 and 100 give a median of 25.00 rather than a single middle value.</dd>
-        </div>
-        <div>
-          <dt>Trimming</dt>
-          <dd>Header names and every counted value are trimmed of surrounding spaces before use, so <code> Ana </code> counts as <code>Ana</code> and <code> 10 </code> counts as the number 10. Spaces inside a value are kept.</dd>
-        </div>
-      </dl>
-      <details class="ca-technical">
-        <summary>Which values reach Min, Max, Mean and Median <Icon name="chevron" size={20} /></summary>
-        <div>
-          <ul>
-            <li>The number list behind those four statistics is not simply every numeric-looking cell. Each trimmed value is converted with <code>Number(...)</code>, and the result is kept only when <code>String(result)</code> is found somewhere in the column&rsquo;s values. Plain decimals such as <code>98</code> and <code>-2.5</code> always pass that check; other spellings of a number may not.</li>
-            <li>A column of <code>1e3</code> and <code>2e3</code> is typed <code>number</code>, but neither value&rsquo;s string form (<code>1000</code>, <code>2000</code>) appears in the column, so the number list is empty and the row reads Min <code>Infinity</code>, Max <code>-Infinity</code>, Mean <code>0.00</code>, Median <code>0.00</code>. The same happens to a column of leading-zero codes such as <code>010</code> and <code>020</code> on their own.</li>
-            <li><code>.5</code> beside <code>1</code> and <code>2</code> is left out of the number list, so the statistics describe 1 and 2 only (Mean 1.50, Median 1.50). <code>0x10</code> beside <code>20</code> is likewise left out, leaving Min, Max, Mean and Median all at 20, even though both values counted toward the <code>number</code> type. Mixed with a plain <code>10</code>, an <code>010</code> is counted, because <code>10</code> is present.</li>
-            <li>The same lookup can count a blank once extra: with values <code>0</code>, an empty cell and <code>10</code>, the blank&rsquo;s <code>Number</code> result is 0 and <code>"0"</code> is found in the column, so the number list is 0, 0 and 10 — Mean 3.33, Median 0.00, while Filled still reads 2 and Missing 1.</li>
-            <li>Rewrite scientific notation, hex-looking values and leading-zero codes as plain decimal strings (<code>1000</code>, <code>16</code>, <code>10</code>) before analyzing if you need Min, Max, Mean and Median to cover every numeric cell.</li>
-          </ul>
-        </div>
-      </details>
-    </section>
-
-    <section class="ca-section" aria-labelledby="how-csv-is-read">
-      <h2 id="how-csv-is-read" tabindex="-1">How the CSV is read</h2>
-      <p class="ca-lede">
-        The parser chooses one delimiter from the first line, always treats the first remaining row as the
-        header, and takes the column count from that header row. There is no field on this page to override
-        any of those choices.
-      </p>
-      <dl class="ca-rows">
-        <div>
-          <dt>Delimiter, from line one only</dt>
-          <dd>Only the first line is examined. Commas, tabs, semicolons and pipes are counted there, the most frequent becomes the delimiter, and ties go to the earliest candidate in that order — comma, then tab, then semicolon, then pipe. If the first line contains none of them, comma is used. Later lines never change the choice, so data rows written with a different separator stay inside single cells.</dd>
-        </div>
-        <div>
-          <dt>Quoted fields</dt>
-          <dd>A double quote anywhere in a field switches quoted reading on or off; the quote characters themselves are not kept. Inside a quoted field the delimiter and line breaks are ordinary characters, and two double quotes (<code>""</code>) read as one <code>"</code>. Text after a closing quote continues in the same cell.</dd>
-        </div>
-        <div>
-          <dt>Line endings and blank rows</dt>
-          <dd>CRLF, LF and CR line endings all end a row. Rows whose cells are all empty after trimming — blank lines anywhere, and lines of commas only such as <code>,,</code> — are dropped before the header row is chosen and before data rows are counted.</dd>
-        </div>
-        <div>
-          <dt>Ragged rows</dt>
-          <dd>The column count is set by the header row, not by the widest row. A short data row counts the missing trailing cells as Missing; cells beyond the last header in a long row are ignored by every count, although the row itself still counts as a data row.</dd>
-        </div>
-        <div>
-          <dt>Header names</dt>
-          <dd>Header cells are trimmed. An empty or whitespace-only header cell is named <code>column1</code>, <code>column2</code> and so on from its position — except that two identical empty header cells both take the first such position, so two blank headers both read <code>column1</code> as separate columns. Duplicate non-empty names are kept as they are, one column each.</dd>
-        </div>
-      </dl>
-      <details class="ca-technical">
-        <summary>Parser quirks to check in your source <Icon name="chevron" size={20} /></summary>
-        <div>
-          <ul>
-            <li>Delimiter counting stops at quoting nowhere: characters inside quotes on the first line are counted too. <code>"a,b";c</code> counts one comma and one semicolon, the tie goes to comma, and the file analyzes as a single column headed <code>a,b;c</code>. Keep quoted commas out of the first line, or put the intended separator in the header line more often than any rival.</li>
-            <li>A stray quote in the middle of a value toggles quoted reading just like an opening quote. In <code>say "hi, there</code> the comma and the following line are swallowed into that cell until the next quote, merging two rows into one. Remove stray quotes from the source and analyze again.</li>
-            <li>A quote that is never closed keeps quoted reading to the end of the input: the rest of the text, delimiters and line breaks included, becomes one cell.</li>
-            <li>Space is not a candidate delimiter, so space-separated rows such as <code>Ana Porto 10</code> analyze as one column. The parser has no separate byte-order-mark step; a pasted BOM at the very start is removed by the later trimming of the first header cell, which then reads simply <code>name</code>.</li>
-          </ul>
-        </div>
-      </details>
-    </section>
-
-    <section class="ca-section" aria-labelledby="input-and-output">
-      <h2 id="input-and-output" tabindex="-1">Input and output requirements</h2>
-      <dl class="ca-rows">
-        <div>
-          <dt>Input controls</dt>
-          <dd>An <strong>Input text</strong> box (9 rows) holding the delimited text, plus an optional file import accepting <code>.csv</code>, <code>.tsv</code> or <code>.txt</code>. Choosing a file — or dropping one onto the input panel — reads it as text into the box and runs the analysis. There are no other fields to set for this tool.</dd>
-        </div>
-        <div>
-          <dt>Limits</dt>
-          <dd>The analyzer sets no row, column or byte cap of its own: every row left after all-empty rows are dropped is counted, the first as the header and the rest as data. A single-column file analyzes as one column, and a header-only file analyzes with 0 data rows, every column <code>text</code> with Filled 0, Missing 0 and Distinct 0.</dd>
-        </div>
-        <div>
-          <dt>Output</dt>
-          <dd>The meta line <code>&lt;N&gt; column(s) · &lt;M&gt; data row(s).</code> and a table with the nine headings listed under step 3 — Column, Type, Filled, Missing, Distinct, Min, Max, Mean, Median — one row per header cell. The analysis branch returns that table only: no text output, copy button or download is produced for it.</dd>
-        </div>
-      </dl>
-      <details class="ca-technical">
-        <summary>Limits behind the page <Icon name="chevron" size={20} /></summary>
-        <div>
-          <ul>
-            <li>Every analyzed row is rendered as a table row; the workbench table area scrolls at a maximum height of 420px rather than truncating rows, unlike its text previews.</li>
-            <li>Because values are trimmed before counting, a cell containing only spaces and a genuinely empty cell are indistinguishable in Filled, Missing and Distinct.</li>
-          </ul>
-        </div>
-      </details>
-    </section>
-
-    <section class="ca-section" aria-labelledby="if-it-fails">
-      <h2 id="if-it-fails" tabindex="-1">If analysis stops, or the table looks wrong</h2>
-      <dl class="ca-rows ca-rows-failures">
-        <div>
-          <dt>&ldquo;Enter CSV text (or import a .csv file) first.&rdquo;</dt>
-          <dd>No rows remain after all-empty rows are dropped: the box is empty, holds only whitespace, or holds only blank and comma-only lines. Add a non-empty header row of column names — a header-only file is enough to produce the table, with 0 data rows — then select CSV Analyzer again.</dd>
-        </div>
-        <div>
-          <dt>Everything lands in one column</dt>
-          <dd>The delimiter is chosen from the first line alone, ties included, and quotes are not respected while counting. Check that the intended separator is the most frequent candidate on the first line, that quoted commas there are not outvoting it, and that the first line is the header row you mean. There is no delimiter setting on this page to fall back on, so fix the first line in the source text and analyze again.</dd>
-        </div>
-        <div>
-          <dt>A mostly numeric column reads text</dt>
-          <dd>The type rule needs strictly more than 80% of filled cells to be numeric. Dates, <code>true</code> and <code>false</code>, and placeholders such as <code>N/A</code> are filled but not numeric, so a single one of them in five filled cells already drops the column to <code>text</code> (4 of 5 is not more than 80%). Remove or convert the stray values, or accept the text typing and its <code>—</code> statistics.</dd>
-        </div>
-        <div>
-          <dt>Min reads Infinity and Max reads -Infinity</dt>
-          <dd>The column was typed <code>number</code>, but its number list is empty because none of its values survives the lookup described under &ldquo;Which values reach Min, Max, Mean and Median&rdquo; — typically scientific notation such as <code>1e3</code>, or leading-zero codes such as <code>010</code> with no plain <code>10</code> beside them. Rewrite those values as plain decimal strings and analyze again.</dd>
-        </div>
-      </dl>
-    </section>
-  </div>
+  <ToolGuideOptions
+    id="analyzer-type-choice"
+    title="Why is a column typed text instead of number?"
+    intro="Type detection weighs filled cells only; blanks never vote, but labels do."
+    options={typeChoices}
+  />
 </ToolLandingGuide>
 
 <style>
-  .ca-guide {
+  .analyzer-example {
     display: grid;
-    gap: 20px;
+    gap: 8px 20px;
+    margin-block: 20px;
     min-inline-size: 0;
-    color: var(--text, #333);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .analyzer-example-label { font-weight: 600; }
+  .analyzer-example pre {
+    margin: 0;
+    padding: 16px;
+    background: var(--canvas-softer);
+    overflow: auto;
+    font-size: .875rem;
     line-height: 1.6;
   }
-  .ca-section { display: grid; gap: 20px; min-inline-size: 0; }
-  .ca-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .ca-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .ca-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .ca-section p { max-inline-size: 72ch; margin: 0; }
-  .ca-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .ca-section a:hover, .ca-section a:focus-visible { text-decoration-thickness: 2px; }
-  .ca-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .ca-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: ca-step; }
-  .ca-steps li {
-    counter-increment: ca-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .ca-steps li::before {
-    content: counter(ca-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .ca-steps p { margin: 0; }
-
-  .ca-example {
-    display: grid;
-    gap: 12px;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .ca-example pre {
-    margin: 0;
-    padding: 12px;
-    overflow-x: auto;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-    font-size: 0.8125rem;
-    line-height: 1.5;
-    white-space: pre;
-  }
-  .ca-stats-wrap {
-    overflow-x: auto;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-    min-inline-size: 0;
-  }
-  .ca-stats-wrap:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
-  .ca-stats {
-    border-collapse: collapse;
-    font-size: 0.875rem;
-    font-variant-numeric: tabular-nums;
-  }
-  .ca-stats th, .ca-stats td {
-    padding: 8px 12px;
-    border-block-end: 1px solid var(--line, #e6e6e6);
-    text-align: start;
-    white-space: nowrap;
-  }
-  .ca-stats thead th {
-    background: var(--canvas-soft, #f7f7f7);
-    font-weight: 700;
-    color: var(--deep-blue, #051c2c);
-  }
-  .ca-stats tbody th { font-weight: 600; }
-
-  .ca-rows { display: grid; margin: 0; }
-  .ca-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .ca-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .ca-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .ca-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .ca-rows dd { margin: 0; max-inline-size: 76ch; }
-
-  .ca-technical { border-block: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .ca-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    font-weight: 600;
-    color: var(--deep-blue, #051c2c);
-    cursor: pointer;
-    list-style: none;
-  }
-  .ca-technical summary::-webkit-details-marker { display: none; }
-  .ca-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .ca-technical[open] summary :global(svg) { transform: rotate(90deg); }
-  .ca-technical summary:hover, .ca-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
-  .ca-technical > div { display: grid; gap: 12px; padding-block-end: 20px; max-inline-size: 76ch; }
-  .ca-technical ul { margin: 0; padding-inline-start: 20px; }
-  .ca-technical li + li { margin-block-start: 8px; }
-  .ca-technical code { overflow-wrap: anywhere; }
-
   @media (min-width: 640px) {
-    .ca-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .ca-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .ca-guide * { transition: none; }
+    .analyzer-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .analyzer-example-label { grid-row: 1; }
   }
 </style>

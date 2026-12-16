@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const dispatchChoices = [
+  {
+    situation: 'You need to order stock from a supplier',
+    advice: 'Record buyer, supplier, and currency lines so priced totals print for ordering rather than quantities alone.',
+    next: { label: 'Build a Purchase Order', href: '/business-tools/purchase-order/' },
+  },
+  {
+    situation: 'You need a priced record of business spending',
+    advice: 'Tally categorized costs into a printable report with currency totals instead of a quantity-only dispatch slip.',
+    next: { label: 'Build an Expense Report', href: '/business-tools/expense-report/' },
+  },
+  {
+    situation: 'You quoted prices before dispatching goods',
+    advice: 'Prepare a pre-shipment proforma with seller and buyer lines when the customer must approve money totals first.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="packing-slip-example">
+    <h2 id="packing-slip-example" tabindex="-1">Example: a bookshop packs two titles</h2>
+    <p>A neighbourhood bookshop ships an order with its shop name as Shipper and the buyer as Recipient. In Packed items it types <code>Paperback novel | 2 | 14</code> and <code>Bookmark set | 1 | 5</code>.</p>
+    <p>Selecting Build Packing Slip produces a dated PACKING SLIP document listing both rows with quantities. The slip closes with a Total Units line of 3.</p>
+    <p>The reference prices never print, so the receiver sees titles and quantities only. A blank row typed between the two lines is skipped before the document builds.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="packing-slip-decisions"
+    title="Packing slip, purchase order, or expense report"
+    intro="Use the slip to confirm dispatched quantities, and switch when priced totals must print."
+    options={dispatchChoices}
+  />
+</ToolLandingGuide>

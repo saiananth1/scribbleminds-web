@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -57,125 +57,8 @@ async function convertAndDownload(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('csv-to-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/csv-to-pdf/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/csv-to-pdf\/$/);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Convert CSV to PDF');
-
-  for (const id of ['convert-steps', 'how-csv-is-read', 'table-layout', 'file-requirements', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The guide section itself carries no trust phrases and no sample downloads.
-  // (Scoped to .cv-guide: the workspace chrome and definition FAQs outside this
-  // section are not part of this landing copy.)
-  const guideText = (await page.locator('.cv-guide').textContent())!.toLowerCase();
-  for (const banned of [
-    'runs in your browser',
-    'no sign-up required',
-    'no sign up required',
-    'original stays intact',
-    'no uploads required',
-    'zero uploads',
-    'never leaves your browser',
-    'not uploaded',
-  ]) {
-    expect(guideText).not.toContain(banned);
-  }
-  await expect(page.locator('.cv-guide a[href^="/examples/"], .cv-guide [href$=".csv"], .cv-guide [href$=".pdf"]')).toHaveCount(0);
-  // Detail stays in closed <details>.
-  await expect(page.locator('.cv-technical:not([open])')).toHaveCount(2);
-
-  // Published input really is the probe input: quoted comma, escaped quotes,
-  // empty last cell, 76-character note.
-  const publishedCsv = await readFile(exampleCsv);
-  expect(publishedCsv.length).toBe(INPUT_BYTES);
-  const csv = publishedCsv.toString('utf-8');
-  expect(csv).toBe(
-    'name,team,note\n'
-    + '"Reyes, Amelia",Lisbon,"Said ""ready"" on Friday"\n'
-    + 'Jonas,Oslo,\n'
-    + 'Priya,Porto,A very long project reference that keeps going beyond forty eight characters\n',
-  );
-  expect(csv.split('\n')[3].split(',').at(-1)).toHaveLength(76);
-
-  // Published output really is the probe download: one Letter page, equal
-  // 180 pt columns (text at x = 40 / 220 / 400), clipped long cell.
-  const publishedPdf = await readFile(examplePdf);
-  expect(publishedPdf.length).toBe(OUTPUT_BYTES);
-  expect(publishedPdf.subarray(0, 4).toString('ascii')).toBe('%PDF');
-  const publishedDoc = await PDFDocument.load(publishedPdf);
-  expect(publishedDoc.getPageCount()).toBe(1);
-  expect(publishedDoc.getPage(0).getSize()).toMatchObject({ width: 612, height: 792 });
-  const publishedRead = await pdfjsRead(publishedPdf);
-  expect(publishedRead.numPages).toBe(1);
-  expect(publishedRead.pages[0].items.map((item) => item.str)).toEqual([
-    'name', 'team', 'note',
-    'Reyes, Amelia', 'Lisbon', 'Said "ready" on Friday',
-    'Jonas', 'Oslo',
-    'Priya', 'Porto', CLIPPED,
-  ]);
-  expect(publishedRead.pages[0].items[0].x).toBeCloseTo(40, 2);
-  expect(publishedRead.pages[0].items[1].x).toBeCloseTo(220, 2);
-  expect(publishedRead.pages[0].items[2].x).toBeCloseTo(400, 2);
-  expect(publishedRead.pages[0].items[0].y).toBeCloseTo(744, 2);
-
-  // Steps quote the real controls; requirements carry the verified caps.
-  const steps = page.locator('.cv-steps');
-  await expect(steps).toContainText('Choose CSV');
-  await expect(steps).toContainText('Convert CSV to PDF');
-  await expect(steps).toContainText('Download PDF');
-  await expect(steps).toContainText('team.pdf');
-  const requirements = page.locator('section[aria-labelledby="file-requirements"]');
-  await expect(requirements).toContainText('256 KiB');
-  await expect(requirements).toContainText('262,144 bytes');
-  await expect(requirements).toContainText('200 non-empty rows');
-  await expect(requirements).toContainText('12 columns');
-  await expect(requirements).toContainText('my.notes.pdf');
-
-  const reading = page.locator('section[aria-labelledby="how-csv-is-read"]');
-  await expect(reading).toContainText('Comma only');
-  await expect(reading).toContainText('name;city');
-  await expect(reading).toContainText('widest row');
-
-  const layout = page.locator('section[aria-labelledby="table-layout"]');
-  await expect(layout).toContainText('612 × 792');
-  await expect(layout).toContainText('540 pt');
-  await expect(layout).toContainText('180 pt each');
-  await expect(layout).toContainText('first 47 characters');
-  await expect(layout).toContainText('45 rows fit on a page');
-  await expect(layout).toContainText('not repeated');
-
-  // Failures quote the processor messages (browser-definition.ts) verbatim,
-  // plus the pick-time size and empty stops (browser-workflow.ts).
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('Choose a nonempty, valid UTF-8 document.');
-  await expect(failures).toContainText('The document contains characters outside the supported Western European font.');
-  await expect(failures).toContainText('This document would exceed 50 PDF pages. Split it into smaller files.');
-  await expect(failures).toContainText('exceeds 256 KB. Choose a smaller file.');
-  await expect(failures).toContainText('is empty. Choose a file that contains data.');
-  await expect(page.locator('section[aria-labelledby="if-it-fails"] a[href="/pdf-tools/excel-to-pdf/"]')).toBeVisible();
-  await expect(page.locator('section[aria-labelledby="if-it-fails"] a[href="/pdf-tools/merge-pdf/"]')).toBeVisible();
-
-  // Visible FAQs and structured data align 1:1.
-  const visibleQuestions = (await page.locator('.faq-item summary').allTextContents()).map((v) => v.trim());
-  const visibleAnswers = await page.locator('.faq-answer p').allTextContents();
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(visibleAnswers);
-
-  expect(uploads).toEqual([]);
+test('csv-to-pdf landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/csv-to-pdf/');
 });
 
 test('csv-to-pdf test fixture runs through the real controls: quoted commas, clipped cell, fixed comma delimiter, refusals', async ({ page }) => {

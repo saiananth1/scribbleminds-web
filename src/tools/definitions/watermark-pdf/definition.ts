@@ -59,9 +59,8 @@ export default {
           },
           {
             icon: 'share',
-            title: 'Download Directly or Share With Verified Access',
-            body: 'Save the stamped copy to your device immediately, or share PDFs up to 10 MB privately through an expiring link locked to one verified recipient email.',
-            links: [{ label: 'Shared files', href: '/shared-files/' }],
+            title: 'Download Directly',
+            body: 'Save the stamped copy to your device immediately.',
           },
         ],
         howToHeading: 'How to Add a Text Watermark to a PDF for Free',
@@ -69,7 +68,7 @@ export default {
           'Select or drop an unlocked PDF (up to 20 MB and 100 pages) into the upload box.',
           'Type your single-line watermark label (such as DRAFT or CONFIDENTIAL, up to 80 characters).',
           'Adjust the opacity in the preview, then click Add watermark to stamp every page.',
-          'Download your watermarked PDF or share results up to 10 MB via a private link.',
+          'Download your watermarked PDF.',
         ],
         artworkVariant: 'pdf-pages',
         faqsHeading: 'Watermark PDF FAQs',
@@ -88,7 +87,7 @@ export default {
           },
           {
             question: 'Are my confidential documents uploaded when I apply a watermark?',
-            answer: 'No. Watermarking runs completely locally in browser memory, and nothing leaves your device unless you choose Share privately afterward.',
+            answer: 'No. Watermarking runs completely locally in browser memory, and nothing leaves your device.',
           },
           {
             question: 'What are the file size and page limits?',

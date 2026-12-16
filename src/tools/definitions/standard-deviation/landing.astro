@@ -1,0 +1,50 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const spreadChoices = [
+  {
+    situation: 'Weekly totals where every value is in hand',
+    advice:
+      'Read the population row. It describes exactly the numbers you pasted, with nothing estimated.',
+  },
+  {
+    situation: 'Survey answers standing in for a larger group',
+    advice:
+      'Read the sample row. It adjusts for estimating from a slice rather than measuring everyone.',
+    next: { label: 'Locate medians and quartiles in Percentile Calculator', href: '/data-tools/percentile-calculator/' },
+  },
+  {
+    situation: 'A column of figures inside a larger spreadsheet',
+    advice:
+      'Profile the column first when figures sit inside a larger sheet. Empty cells and mixed types shift the count.',
+    next: { label: 'Profile the column in CSV Analyzer', href: '/data-tools/csv-analyzer/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="standard-deviation-example">
+    <h2 id="standard-deviation-example" tabindex="-1">Example: six delivery times spread across the week</h2>
+    <p>Paste 22, 31, 27, 29, 35, 24 into Input text as one week of delivery times in minutes.</p>
+    <p>The table reports Count 6, Mean 28.0000, a population deviation of 4.3205, and a sample deviation of 4.7329.</p>
+    <p>A stray note such as late beside a time changes nothing, since only recognized numbers enter the count.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="standard-deviation-decisions"
+    title="Choosing the right figure"
+    intro="Pick the row that matches what your numbers represent."
+    options={spreadChoices}
+  />
+</ToolLandingGuide>

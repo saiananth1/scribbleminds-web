@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import type { Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,317 +10,38 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
 
-const sections = [
-  { id: 'project-growth', label: 'Project growth' },
-  { id: 'worked-examples', label: 'Worked examples' },
-  { id: 'how-compound-interest-is-counted', label: 'How compound interest is counted' },
-  { id: 'limits-and-errors', label: 'Limits and errors' },
-] as const;
-
-// Outputs verified against the processor code with the node probe in
-// .scratch/compound-interest-probe/probe.mjs (same arithmetic as
-// src/tools/suite/calc-suite.ts, compound-interest branch). Amounts are
-// formatted en-US to two decimals with grouping and no currency symbol or
-// code. Note the frequency ordering in the second example: with a monthly
-// contribution included, this calculator's month-by-month order of
-// operations puts Annually above Monthly — the opposite of the lump-sum
-// ordering shown in the paragraph after the examples.
-const examples = [
+const compoundChoices = [
   {
-    title: 'Defaults left unchanged: 10,000 principal, 7%, 10 years, 500 a month, Monthly',
-    calculation:
-      'Each of the 120 months adds the 500 contribution first, then multiplies the balance by 1 + 0.07 ÷ 12. Contributions total 10,000 + 500 × 120 = 70,000.00, and the interest row is the future balance minus that 70,000.00.',
-    result: 'Future value: 107,143.85',
-    meta: 'Future Balance 107,143.85 · Total Contributions 70,000.00 · Total Interest Earned 37,143.85',
+    situation: 'Investing monthly without an upfront lump sum',
+    advice: 'If you start from zero upfront and want start-of-month annuity-due projections formatted in USD, switch to the monthly SIP planner.',
+    next: { label: 'Project monthly deposits in Monthly SIP Investment Calculator', href: '/utilities-tools/sip-calculator/' },
   },
   {
-    title: 'Same defaults, Quarterly or Annually instead of Monthly',
-    calculation:
-      'Contributions stay at 70,000.00 either way. Quarterly applies 0.07 ÷ 4 in months 3, 6, 9 and so on; Annually applies the full 0.07 in months 12, 24 and so on — in each compounding month the balance already includes that month’s contribution, because the contribution is added before the compounding step. Here Quarterly gives 107,369.57 and Annually gives 108,373.11, above the Monthly figure in the first example.',
-    result: 'Future value (Annually): 108,373.11',
-    meta: 'Future Balance 108,373.11 · Total Contributions 70,000.00 · Total Interest Earned 38,373.11',
+    situation: 'Checking purchasing power after inflation',
+    advice: 'Nominal compounding balances do not show rising living costs. Check what your projected figure buys in today’s money.',
+    next: { label: 'Adjust for inflation in Inflation Calculator', href: '/utilities-tools/inflation-calculator/' },
   },
   {
-    title: 'A zero rate: 10,000 principal, 0%, 10 years, 500 a month, Monthly',
-    calculation:
-      'At a 0% rate every compounding step multiplies by 1 + 0 ÷ 12, which is 1, so nothing is added. The future balance is principal plus contributions only: 10,000 + 500 × 120.',
-    result: 'Future value: 70,000.00',
-    meta: 'Future Balance 70,000.00 · Total Contributions 70,000.00 · Total Interest Earned 0.00',
+    situation: 'Working backward to reach a savings target',
+    advice: 'When you already have a goal balance and monthly budget, calculate how many months it takes to hit that milestone.',
+    next: { label: 'Estimate time to target in Savings Goal Calculator', href: '/utilities-tools/savings-goal/' },
   },
-] as const;
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-  <section class="ci-section" aria-labelledby="project-growth">
-    <h2 id="project-growth" tabindex="-1">Enter the principal, rate, years and monthly contribution, then project the balance</h2>
-    <ol class="ci-steps">
-      <li>
-        <span>
-          <strong>Set Initial principal.</strong> It starts at 10000. Enter the starting amount,
-          in the same money unit as the monthly contribution below — there is no currency field,
-          and the results carry no currency symbol.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Set Annual interest rate (%), Years, Monthly contribution and Compounding.</strong>
-          They start at 7, 10, 500 and Monthly. Compounding offers Monthly, Quarterly and
-          Annually. On the landing stage only Initial principal shows — select
-          <strong>Project Growth</strong> once to open the workspace, where the other fields
-          appear, then set them.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Select Project Growth, then read the three rows.</strong> The line above the
-          table gives the future value. The rows are <strong>Future Balance</strong>,
-          <strong>Total Contributions</strong> and <strong>Total Interest Earned</strong>.
-        </span>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="compound-growth-example">
+    <h2 id="compound-growth-example" tabindex="-1">Example: 10,000 initial plus 500 monthly at 7%</h2>
+    <p>Starting with Initial principal 10,000, Monthly contribution 500, Annual interest rate (%) 7, Years 10, and Monthly compounding yields a Future Balance of 107,143.85. Total Contributions make up 70,000.00 (10,000 upfront plus 60,000 in deposits), while Total Interest Earned adds 37,143.85.</p>
+    <p>Set Monthly contribution to 0 to isolate pure lump-sum compounding: 10,000 at 5% for 10 years reaches 16,470.09 Monthly versus 16,288.95 Annually. Fractional Years such as 2.5 run for 30 months, and projections exclude taxes, fees, and inflation.</p>
   </section>
 
-  <section class="ci-section" aria-labelledby="worked-examples">
-    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
-    <ul class="ci-examples">
-      {examples.map((example) => (
-        <li>
-          <h3>{example.title}</h3>
-          <p>{example.calculation}</p>
-          <p><strong>{example.result}</strong>.</p>
-          <p class="ci-meta">{example.meta}</p>
-        </li>
-      ))}
-    </ul>
-    <p>
-      With no monthly contribution, the familiar ordering appears: 10,000 at 5% for 10 years with
-      a 0 monthly contribution gives 16,470.09 compounded Monthly, 16,436.19 Quarterly and
-      16,288.95 Annually — more frequent compounding slightly ahead. Once a monthly contribution
-      is included, that ordering need not survive, as the second example shows: the contribution
-      is added before each compounding step, so a deposit landing in a compounding month is part
-      of the balance that step then multiplies. Treat the difference as timing arithmetic in
-      this calculator. A fractional span that lands on whole months works the same way month by
-      month: the defaults over 2.5 years give a future balance of 28,342.36, from 25,000.00 of
-      contributions and 3,342.36 of interest.
-    </p>
-  </section>
-
-  <section class="ci-section" aria-labelledby="how-compound-interest-is-counted">
-    <h2 id="how-compound-interest-is-counted" tabindex="-1">How the projection is counted</h2>
-    <p>
-      Months are counted one at a time: Years × 12 monthly steps. In each month the Monthly
-      contribution is added to the balance first. Then, only in a compounding month, the whole
-      balance is multiplied by 1 plus the annual rate as a decimal divided by the number of
-      compounding periods per year —
-      <code>(balance + monthly contribution) × (1 + (rate ÷ 100) ÷ compounding)</code> — every
-      month for Monthly, every third month for Quarterly, and every twelfth month for Annually.
-      Total Contributions is the principal plus the monthly contribution times the number of
-      months, and Total Interest Earned is the future balance minus Total Contributions. The
-      Annual interest rate (%) you enter is held constant for the whole span, and the monthly
-      amount is added every month regardless of the compounding choice. The result is arithmetic
-      from the values entered: it assumes that rate, those deposits and that timing occur exactly
-      as entered. It is not a prediction of what any account or investment will do, and it is not
-      advice to save, invest or borrow at any particular rate.
-    </p>
-  </section>
-
-  <section class="ci-section" aria-labelledby="limits-and-errors">
-    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and a projection built on the rate you enter</h2>
-    <dl class="ci-rows">
-      <div>
-        <dt>No refusal message</dt>
-        <dd>
-          There is no error text for empty, zero or negative entries. The principal, rate and
-          monthly contribution are floored at 0, and Years is clamped between 1 and 100. An empty
-          field is read as 0 before those limits apply: every field blank gives 0.00 on all three
-          rows, and 0 years with the defaults is counted as 1 year, giving 16,955.34. A negative
-          entry is floored the same way — a −5000 principal, a −3 rate and a −100 monthly
-          contribution over 5 years also give 0.00 throughout. Treat a row built on a floored or
-          clamped entry as invalid and re-enter positive values instead.
-        </dd>
-      </div>
-      <div>
-        <dt>Outputs</dt>
-        <dd>
-          Future Balance, Total Contributions and Total Interest Earned only. There is no
-          year-by-year or month-by-month schedule, no effective annual rate row, and no separate
-          figure for growth of the principal alone — set the Monthly contribution to 0 if you
-          want a projection of the starting amount on its own.
-        </dd>
-      </div>
-    </dl>
-    <details class="ci-technical">
-      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="ci-rows">
-          <div>
-            <dt>Rounding and display</dt>
-            <dd>
-              All three amounts show two decimal places with a thousands separator once a value
-              reaches four figures, and no currency symbol or code; the line above the table
-              repeats the future balance in the same format. The monthly steps use the unrounded
-              balance throughout — only the displayed rows are rounded, and the interest row is
-              the unrounded balance minus contributions, rounded for display, rather than a
-              separately compounded amount.
-            </dd>
-          </div>
-          <div>
-            <dt>Defaults</dt>
-            <dd>
-              The fields start at a 10000 principal, a 7% annual rate, 10 years, a 500 monthly
-              contribution and Monthly compounding, so selecting Project Growth without changing
-              anything gives a future balance of 107,143.85 from 70,000.00 of contributions,
-              with 37,143.85 of interest.
-            </dd>
-          </div>
-          <div>
-            <dt>Empty and negative entries</dt>
-            <dd>
-              An empty field is read as 0 rather than replaced by its starting value. Zero years
-              clamps to 1 (the 16,955.34 above instead of no span at all), and a span above 100
-              years clamps to 100. A negative monthly contribution is floored to 0, so it cannot
-              be used to model withdrawals; a negative rate likewise becomes 0%, which leaves
-              the balance at the contributions total, as in the third example.
-            </dd>
-          </div>
-          <div>
-            <dt>Spans that are not whole months</dt>
-            <dd>
-              The loop runs whole monthly steps only, while Total Contributions is worked out as
-              principal + monthly contribution × (Years × 12). A span such as 2.9 years therefore
-              runs 34 monthly steps but counts 34.8 monthly contributions in the contributions
-              row, and the interest row is the balance minus that figure. Whole years — or
-              fractions such as 2.5 that land on whole months — avoid the mismatch.
-            </dd>
-          </div>
-          <div>
-            <dt>One fixed rate, no other events</dt>
-            <dd>
-              A single annual rate held constant, one fixed monthly amount, and interest applied
-              only at the compounding steps describe the whole projection. There are no start or
-              end dates, mid-period rate changes, missed or irregular deposits, fees, taxes, or
-              inflation adjustments, and no withdrawal field. What the entered rate would be in
-              real life, and whether it stays in force, are outside this arithmetic.
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
+  <ToolGuideOptions
+    id="compound-planning-choices"
+    title="Choosing the right savings projection"
+    intro="Pair these compounding controls with a companion tool when your cash flows or goals differ."
+    options={compoundChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .ci-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  .ci-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .ci-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .ci-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .ci-section p { margin: 0; max-inline-size: 74ch; }
-  .ci-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .ci-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: ci-step;
-  }
-  .ci-steps li {
-    counter-increment: ci-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .ci-steps li::before {
-    content: counter(ci-step);
-    display: grid;
-    place-items: center;
-    min-inline-size: 2rem;
-    min-block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .ci-steps span { min-inline-size: 0; }
-
-  .ci-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
-  .ci-examples li {
-    display: grid;
-    gap: 4px;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .ci-examples h3 { margin: 0; }
-  .ci-examples p { overflow-wrap: anywhere; }
-  .ci-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
-
-  .ci-rows { display: grid; margin: 0; }
-  .ci-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .ci-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .ci-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .ci-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  .ci-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .ci-technical summary {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    justify-content: space-between;
-    min-block-size: 44px;
-    padding-block: 16px;
-    border-radius: 0;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-    list-style: none;
-    cursor: pointer;
-  }
-  .ci-technical summary::-webkit-details-marker { display: none; }
-  .ci-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .ci-technical[open] :global(svg) { transform: rotate(90deg); }
-  .ci-technical summary:is(:hover, :focus-visible) {
-    color: var(--primary-pressed, #1c44dc);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-  .ci-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .ci-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .ci-section * { transition: none; }
-  }
-</style>

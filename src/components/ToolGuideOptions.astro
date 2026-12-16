@@ -1,0 +1,63 @@
+---
+interface Props {
+  id: string;
+  title: string;
+  intro?: string;
+  options: readonly {
+    situation: string;
+    advice: string;
+    next?: { label: string; href: string };
+  }[];
+}
+
+const { id, title, intro, options } = Astro.props;
+---
+
+<section class="guide-options" aria-labelledby={id}>
+  <h2 id={id}>{title}</h2>
+  {intro && <p>{intro}</p>}
+  <dl>
+    {options.map(({ situation, advice, next }) => (
+      <div>
+        <dt>{situation}</dt>
+        <dd>
+          <p>{advice}</p>
+          {next && <a href={next.href}>{next.label}</a>}
+        </dd>
+      </div>
+    ))}
+  </dl>
+</section>
+
+<style>
+  dl {
+    margin: 20px 0 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: 12px;
+  }
+
+  dl > div {
+    padding: 18px;
+    background: var(--canvas-softer);
+    border: 1px solid var(--line);
+  }
+
+  dt {
+    font-weight: 650;
+    line-height: 1.35;
+    color: var(--deep-blue);
+  }
+
+  dd { margin: 8px 0 0; }
+  dd p { margin: 0; }
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+    margin-block-start: 6px;
+    color: var(--primary-pressed);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+</style>

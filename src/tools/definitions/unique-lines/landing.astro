@@ -1,0 +1,53 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const dedupeChoices = [
+  {
+    situation: 'Mailing lists or ballots where every row should appear once',
+    advice: 'Leave Case-insensitive comparison off so only identical rows collapse. The first spelling stays and later copies drop.',
+  },
+  {
+    situation: 'Log files mixing ERROR and error after case changes',
+    advice: 'Tick Case-insensitive comparison so lines differing only in capitals collapse into whichever row appeared first.',
+    next: { label: 'Sort the cleaned list A to Z', href: '/text-tools/sort-lines/' },
+  },
+  {
+    situation: 'Blank rows or indented rows surviving the pass',
+    advice: 'Empty lines dedupe but one blank remains, and trailing spaces keep rows distinct. Strip blanks before deduping lists.',
+    next: { label: 'Delete blank lines first', href: '/text-tools/remove-empty-lines/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="unique-lines-example">
+    <h2 id="unique-lines-example" tabindex="-1">Example: Lisbon, Porto, and a blank row</h2>
+    <p>Paste this five-line list with the checkbox off:</p>
+    <pre><code>Lisbon
+Porto
+Lisbon
+lisbon
+
+Porto</code></pre>
+    <p>The tool reports <strong>Kept 4 unique lines (removed 2 duplicate(s))</strong> and returns <code>Lisbon</code>, <code>Porto</code>, <code>lisbon</code>, and the single blank row. Tick <strong>Case-insensitive comparison</strong> and the same paste keeps only 3 lines, because <code>lisbon</code> now matches <code>Lisbon</code> while the survivor keeps its original capitals.</p>
+    <p>Two details catch people out: a repeated blank line still counts as a duplicate, and <code>Porto</code> with a trailing space is a different row from <code>Porto</code>. Matching is exact unless the checkbox is on.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="unique-lines-decisions"
+    title="Choosing strict or lenient matching"
+    intro="Decide whether near-identical rows should collapse before you copy the result."
+    options={dedupeChoices}
+  />
+</ToolLandingGuide>

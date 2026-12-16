@@ -1,0 +1,48 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'Cleaning spacing and indentation',
+    advice: 'Stay in Format mode. It strips trailing spaces, normalizes key spacing, and collapses blank runs while flagging structural oddities in the meta line.',
+  },
+  {
+    situation: 'Handing YAML to a JSON-only consumer',
+    advice: 'Switch Mode to To JSON. Mappings, dash lists, and plain scalars convert while comments are skipped, giving JSON you can paste into a JSON tool.',
+    next: { label: 'Convert full documents with YAML to JSON', href: '/data-tools/yaml-json/' },
+  },
+  {
+    situation: 'A warning names tabs or an indent jump',
+    advice: 'Replace tab characters with spaces yourself and re-align the flagged nesting to two-space steps, then format again to clear the warning.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="yaml-spacing-tidy">
+    <h2 id="yaml-spacing-tidy" tabindex="-1">Example: missing spaces and stray blanks tidied</h2>
+    <p>Pasting a mapping with a missing space after a colon and trailing blanks, then pressing YAML in Format mode, normalizes each key to one space after the colon and strips the trailing whitespace:</p>
+    <pre><code>server:
+  host: example.com
+  port: 8443</code></pre>
+    <p>Tab characters become two spaces with a warning, since tabs are not allowed for YAML indentation. In To JSON mode the same mapping converts to nested JSON with numbers and strings typed.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="yaml-which-mode"
+    title="Format mode or To JSON mode"
+    intro="One control decides the job. Pick the mode that matches what you need next."
+    options={settingChoices}
+  />
+</ToolLandingGuide>

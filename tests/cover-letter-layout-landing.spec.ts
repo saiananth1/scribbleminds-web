@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -120,68 +120,8 @@ async function expectExactOutput(page: Page, expected: string) {
     .toBe(expected);
 }
 
-test('cover-letter-layout landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/career-tools\/cover-letter-layout\/$/);
-  await expect(page.getByRole('heading', { name: 'Cover Letter Formatter', level: 1 })).toBeVisible();
-
-  for (const id of ['format-letter', 'worked-example', 'how-letter-is-assembled', 'limits-and-blank-fields']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and outputs; there is no example download.
-  const steps = page.locator('.cl-steps');
-  await expect(steps).toContainText('Letter body');
-  await expect(steps).toContainText('Your name');
-  await expect(steps).toContainText('Recipient or company');
-  await expect(steps).toContainText('Format Cover Letter');
-  await expect(steps).toContainText('Download cover-letter.txt');
-  await expect(steps).toContainText('Print / Save as PDF');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|no uploads? required|zero uploads|100% local|never leaves your browser/i,
-  );
-
-  // The worked example carries the probe-verified output exactly, blank
-  // lines included, and the published fixture is that same 273-byte text.
-  const published = await readFile(exampleTxt);
-  expect(published.length).toBe(OUTPUT_BYTES);
-  expect(published.toString('utf-8')).toBe(workedOutput);
-  expect(await page.locator('.cl-example pre').textContent()).toBe(workedOutput);
-
-  const assembled = page.locator('section[aria-labelledby="how-letter-is-assembled"]');
-  await expect(assembled).toContainText('YYYY-MM-DD');
-  await expect(assembled).toContainText('Dear Hiring Manager,');
-  await expect(assembled).toContainText('I am excited to apply for the Product Engineer role...');
-
-  const limits = page.locator('section[aria-labelledby="limits-and-blank-fields"]');
-  await expect(limits).toContainText('cover-letter.txt');
-  await expect(limits).toContainText('no spellcheck');
-  await expect(limits).toContainText('102 bytes');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.cl-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('two commas');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Cover Letter Formatter', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('cover-letter-layout landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/career-tools/cover-letter-layout/');
 });
 
 test('cover-letter-layout worked example replays through the real controls: exact preview, meta and cover-letter.txt download', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { inflateRawSync } from 'node:zlib';
@@ -69,121 +69,8 @@ async function readPdfPages(bytes: Buffer) {
   }
 }
 
-test('odt-to-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/odt-to-pdf/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/odt-to-pdf\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert ODT to PDF', level: 1 })).toBeVisible();
-
-  for (const id of ['convert-steps', 'worked-example', 'odt-package', 'file-requirements', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The guide section itself carries no trust phrases and no sample downloads.
-  // (Scoped to .od-guide: the workspace chrome and definition copy outside this
-  // section are not part of this landing copy.) Detail stays in closed <details>.
-  const guideText = (await page.locator('.od-guide').textContent())!.toLowerCase();
-  for (const banned of [
-    'runs in your browser',
-    'no sign-up required',
-    'no sign up required',
-    'original stays intact',
-    'no uploads required',
-    'zero uploads',
-    'never leaves your browser',
-    'never uploaded',
-    'not uploaded',
-  ]) {
-    expect(guideText).not.toContain(banned);
-  }
-  await expect(page.locator('.od-guide a[href^="/examples/"], .od-guide [href$=".odt"], .od-guide [href$=".pdf"]')).toHaveCount(0);
-  await expect(page.locator('.od-technical:not([open])')).toHaveCount(5);
-  await expect(page.locator('.od-technical[open]')).toHaveCount(0);
-
-  // The published fixture really is the office-suite fixture, with the package
-  // structure the worked example describes.
-  const publishedOdt = await readFile(exampleOdt);
-  expect(publishedOdt.equals(await readFile(officeOdt))).toBe(true);
-  expect(publishedOdt.length).toBe(1599);
-  expect(publishedOdt.subarray(0, 4).toString('hex')).toBe('504b0304'); // ZIP package magic
-  const entries = readZipEntries(publishedOdt);
-  expect([...entries.keys()]).toEqual(['mimetype', 'styles.xml', 'content.xml', 'meta.xml', 'META-INF/manifest.xml']);
-  expect([...entries.values()].reduce((sum, value) => sum + Buffer.byteLength(value), 0)).toBe(3346);
-  expect(entries.get('mimetype')).toBe('application/vnd.oasis.opendocument.text');
-  const content = entries.get('content.xml')!;
-  expect(content).toContain('office:version="1.2"');
-  expect(content.match(/<text:h[\s>]/g)).toHaveLength(1);
-  expect(content).toContain('Scribbleminds ODT Notes');
-  expect(content).toContain('Café summary line for the odt conversion check.');
-  expect(content).toContain('table:name="Cities"');
-  expect(content.match(/<table:table-row>/g)).toHaveLength(2);
-  expect(content.match(/<table:table-cell>/g)).toHaveLength(4);
-  expect(content).toContain('Reyes, Amelia');
-  expect(content).toContain('Lisbon');
-  // This fixture's styles carry no page layout, so the guide claims no page size from it.
-  expect(/page-layout|fo:page-width|style:page/.test(entries.get('styles.xml')! + content)).toBe(false);
-
-  // Steps quote the real controls and the first-run engine cost.
-  const steps = page.locator('.od-steps');
-  await expect(steps).toContainText('Choose ODT');
-  await expect(steps).toContainText('Convert ODT to PDF');
-  await expect(steps).toContainText('243 MB');
-  await expect(steps).toContainText('1.3 GB');
-  await expect(steps).toContainText('Download PDF');
-  await expect(page.locator('section[aria-labelledby="convert-steps"] a[href="/pdf-tools/word-to-pdf/"]')).toBeVisible();
-
-  // Worked example names the fixture's proven parts.
-  const example = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(example).toContainText('1,599-byte');
-  await expect(example).toContainText('Scribbleminds ODT Notes');
-  await expect(example).toContainText('Café summary line for the odt conversion check.');
-  await expect(example).toContainText('Cities');
-  await expect(example).toContainText('Reyes, Amelia');
-  await expect(example).toContainText('Lisbon');
-
-  // Requirements carry the verified caps: .odt only, 1 file, 10 MB, ZIP package
-  // check, password rejection, same-stem output name, and the CJK font limit.
-  const requirements = page.locator('section[aria-labelledby="file-requirements"]');
-  await expect(requirements).toContainText('One .odt file up to 10 MB');
-  await expect(requirements).toContainText('10 MB (10 × 1,024 × 1,024 bytes)');
-  await expect(requirements).toContainText('No separate page cap');
-  await expect(requirements).toContainText('ZIP package');
-  await expect(requirements).toContainText('Password-protected documents are rejected');
-  await expect(requirements).toContainText('my.notes.pdf');
-  await expect(page.locator('section[aria-labelledby="odt-package"]')).toContainText(
-    'Chinese, Japanese, and Korean characters may not convert correctly because the built-in fonts do not cover them.',
-  );
-
-  // Failure messages are quoted verbatim from the tool definition, inside the
-  // closed <details> entries (read via textContent: closed details are not rendered).
-  const failuresText = (await page.locator('section[aria-labelledby="if-it-fails"]').textContent())!;
-  for (const message of [
-    'This file could not be converted. Choose a valid, unlocked .odt file.',
-    'This document is password-protected. Remove the password before converting.',
-    'The conversion engine failed to load. Check your connection and try again.',
-    'Choose an ODT file to continue.',
-  ]) {
-    expect(failuresText).toContain(message);
-  }
-
-  // Visible FAQs and structured data align 1:1.
-  const visibleQuestions = (await page.locator('.faq-item summary').allTextContents()).map((v) => v.trim());
-  const visibleAnswers = await page.locator('.faq-answer p').allTextContents();
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(visibleAnswers);
-
-  expect(uploads).toEqual([]);
+test('odt-to-pdf landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/odt-to-pdf/');
 });
 
 test('odt-to-pdf test fixture runs through the real controls: notes.odt to notes.pdf, page count and text verified', async ({ page }) => {

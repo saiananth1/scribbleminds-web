@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -95,139 +95,8 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('ico-to-avif landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/ico-to-avif/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/ico-to-avif\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert ICO to AVIF', level: 1 })).toBeVisible();
-
-  // Section shell: focusable headings, back-to-tool link, technical detail closed.
-  for (const id of ['convert-steps', 'worked-example', 'entry-selection', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  expect(await page.locator('.ia-technical').evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // No downloadable examples, and none of the banned trust phrases in the visible guide copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // The private multi-entry fixture really is the hand-built 517-byte ICONDIR container.
-  const multi = await readFile(multiIco);
-  expect(multi.length).toBe(517);
-  expect(multi.readUInt16LE(0)).toBe(0); // idReserved
-  expect(multi.readUInt16LE(2)).toBe(1); // idType = ICO
-  expect(multi.readUInt16LE(4)).toBe(3); // idCount
-  const entries = icoEntries(multi);
-  expect(entries).toEqual([
-    { width: 16, height: 16, bytesInRes: 107, offset: 54 },
-    { width: 48, height: 48, bytesInRes: 209, offset: 161 },
-    { width: 32, height: 32, bytesInRes: 147, offset: 370 },
-  ]);
-  // Each entry points at a complete PNG (signature + IHDR dimensions matching the directory).
-  for (const entry of entries) {
-    const png = multi.subarray(entry.offset, entry.offset + entry.bytesInRes);
-    expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
-    expect(png.readUInt32BE(16)).toBe(entry.width); // IHDR width
-    expect(png.readUInt32BE(20)).toBe(entry.height); // IHDR height
-  }
-  // The middle (48×48) entry is the green-quadrant picture the worked example describes.
-  const greenPng = multi.subarray(161, 161 + 209);
-  await expect(pixel(greenPng, 12, 12)).resolves.toEqual([36, 180, 90, 255]);
-  await expect(pixel(greenPng, 36, 12)).resolves.toEqual([36, 180, 90, 128]);
-  await expect(pixel(greenPng, 12, 36)).resolves.toEqual([36, 180, 90, 0]);
-  await expect(pixel(greenPng, 36, 36)).resolves.toEqual([240, 200, 40, 255]);
-  const redPng = multi.subarray(54, 54 + 107);
-  await expect(pixel(redPng, 8, 8)).resolves.toEqual([220, 36, 34, 255]);
-  const bluePng = multi.subarray(370, 370 + 147);
-  await expect(pixel(bluePng, 16, 16)).resolves.toEqual([34, 84, 220, 255]);
-
-  // The private single-entry fixture is one 24×24 RGBA PNG entry.
-  const single = await readFile(singleIco);
-  expect(single.length).toBe(152);
-  expect(single.readUInt16LE(2)).toBe(1);
-  expect(single.readUInt16LE(4)).toBe(1);
-  expect(icoEntries(single)).toEqual([{ width: 24, height: 24, bytesInRes: 130, offset: 22 }]);
-  const singlePng = single.subarray(22, 22 + 130);
-  await expect(pixel(singlePng, 6, 12)).resolves.toEqual([140, 60, 200, 255]);
-  await expect(pixel(singlePng, 18, 12)).resolves.toEqual([20, 120, 200, 255]);
-
-  // Steps quote the real controls, including the AVIF quality default and the missing toggles.
-  const steps = page.locator('.ia-steps');
-  await expect(steps).toContainText('Source image');
-  await expect(steps).toContainText('Choose ICO');
-  await expect(steps).toContainText('no entry picker');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('Height (px)');
-  await expect(steps).toContainText('AVIF quality');
-  await expect(steps).toContainText('default of 85');
-  await expect(steps).toContainText('no speed field');
-  await expect(steps).toContainText('no lossless toggle');
-  await expect(steps).toContainText('Convert ICO to AVIF');
-  await expect(steps).toContainText('photo.avif');
-
-  // Worked example carries the probe-verified entry table, dimensions, bytes, deviation and quality truth.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('517 B ICO');
-  await expect(worked).toContainText('48 × 48 px');
-  await expect(worked).toContainText('488 B AVIF');
-  await expect(worked).toContainText('220, 36, 34');
-  await expect(worked).toContainText('36, 181, 90, 255');
-  await expect(worked).toContainText('36, 180, 90, 0');
-  await expect(worked).toContainText('240, 200, 40, 255');
-  await expect(worked).toContainText('largest channel change was 1');
-  await expect(worked).toContainText('24 × 24 px');
-  await expect(worked).toContainText('569 B');
-  await expect(worked).toContainText('not a lossless switch');
-
-  // Entry-selection section: ICONDIR gate, CUR refusal, directory tie-break, sRGB/strip, alpha probe.
-  const input = page.locator('section[aria-labelledby="entry-selection"]');
-  await expect(input).toContainText('type 1');
-  await expect(input).toContainText('type 2');
-  await expect(input).toContainText('pinned frame settings');
-  await expect(input).toContainText('first entry wins a tie');
-  await expect(input).toContainText('autoOrient()');
-  await expect(input).toContainText('8-bit sRGB');
-  await expect(input).toContainText('alpha 255, 128 and 0');
-  await expect(input).toContainText('0, 0, 0, 0');
-
-  // Limits and refusals live in closed detail until opened, then quote the real messages.
-  const details = page.locator('.ia-technical');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('default of 85');
-  await expect(details).toContainText('This file could not be read as a supported image. Choose a valid file in one of the listed formats.');
-  await expect(details).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
-  await expect(details).toContainText('Check the image settings and try again.');
-  await expect(details).toContainText('The requested image could not be encoded. Try a smaller image or another output format.');
-  await expect(details).toContainText('Processing took too long on this device. Try a smaller image or fewer frames.');
-  await expect(details).toContainText('The image processor could not start. Reload the page or try a current browser.');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('ico-to-avif landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/ico-to-avif/');
 });
 
 test('ico-to-avif multi-entry fixture runs through the real controls: chosen entry dims, AVIF brand, pixels within probe tolerance, width fit, quality 100', async ({ page }) => {
@@ -332,7 +201,7 @@ test('ico-to-avif landing reflows at tablet and desktop widths without horizonta
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/ico-to-avif/');
     await expectPublicGuide(page);
-    await expect(page.locator('.ia-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

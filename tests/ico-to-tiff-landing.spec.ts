@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -126,155 +126,8 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('ico-to-tiff landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/ico-to-tiff/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/ico-to-tiff\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert ICO to TIFF', level: 1 })).toBeVisible();
-
-  // Section shell: focusable headings, back-to-tool link, technical detail closed.
-  for (const id of ['convert-steps', 'worked-example', 'largest-entry', 'zip-and-alpha', 'decode-before-write', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  expect(await page.locator('.itf-technical').evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // No downloadable examples, and none of the banned trust phrases in the visible guide copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // The fixture really is the 515-byte ICONDIR with the three distinct PNG entries, and
-  // the directory-area rule applied to it selects the middle (48x48) entry.
-  const fixture = await readFile(fixtureIco);
-  expect(fixture.length).toBe(515);
-  const ico = parseIco(fixture);
-  expect(ico.reserved).toBe(0);
-  expect(ico.type).toBe(1);
-  expect(ico.count).toBe(3);
-  expect(ico.entries.map(({ widthByte, heightByte, planes, bitCount, size, offset }) => (
-    { widthByte, heightByte, planes, bitCount, size, offset }
-  ))).toEqual([
-    { widthByte: 16, heightByte: 16, planes: 1, bitCount: 32, size: 108, offset: 54 },
-    { widthByte: 48, heightByte: 48, planes: 1, bitCount: 32, size: 206, offset: 162 },
-    { widthByte: 32, heightByte: 32, planes: 1, bitCount: 32, size: 147, offset: 368 },
-  ]);
-  expect(ico.largest).toBe(1); // 48x48 area beats the entries before and after it
-  for (const entry of ico.entries) {
-    expect([...entry.png.subarray(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]); // PNG signature
-  }
-  await expect(sharp(ico.entries[0].png).metadata()).resolves.toMatchObject({
-    format: 'png', width: 16, height: 16, hasAlpha: true,
-  });
-  expect(await pixel(ico.entries[0].png, 8, 8)).toEqual([232, 0, 196, 255]);
-  await expect(sharp(ico.entries[1].png).metadata()).resolves.toMatchObject({
-    format: 'png', width: 48, height: 48, hasAlpha: true,
-  });
-  expect(await pixel(ico.entries[1].png, 6, 24)).toEqual([198, 32, 28, 255]);
-  expect(await pixel(ico.entries[1].png, 18, 24)).toEqual([28, 74, 208, 255]);
-  expect(await pixel(ico.entries[1].png, 30, 24)).toEqual([32, 176, 84, 128]);
-  expect(await pixel(ico.entries[1].png, 42, 24)).toEqual([0, 0, 0, 0]);
-  await expect(sharp(ico.entries[2].png).metadata()).resolves.toMatchObject({
-    format: 'png', width: 32, height: 32, hasAlpha: true,
-  });
-  expect(await pixel(ico.entries[2].png, 16, 16)).toEqual([244, 198, 8, 255]);
-
-  // Steps quote the real controls; there is no quality slider or entry picker for TIFF.
-  const steps = page.locator('.itf-steps');
-  await expect(steps).toContainText('Source image');
-  await expect(steps).toContainText('Choose ICO');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('Height (px)');
-  await expect(steps).toContainText('no quality slider');
-  await expect(steps).toContainText('no choice of icon entry');
-  await expect(steps).toContainText('Convert ICO to TIFF');
-  await expect(steps).toContainText('icon.tiff');
-
-  // Worked example carries the probe-verified entry order, dimensions, bytes, pixels and tags.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('515 B');
-  await expect(worked).toContainText('16 × 16');
-  await expect(worked).toContainText('48 × 48');
-  await expect(worked).toContainText('32 × 32');
-  await expect(worked).toContainText('478 B');
-  await expect(worked).toContainText('198, 32, 28, 255');
-  await expect(worked).toContainText('28, 74, 208, 255');
-  await expect(worked).toContainText('32, 176, 84, 128');
-  await expect(worked).toContainText('0, 0, 0, 0');
-  await expect(worked).toContainText('Width to 24');
-  await expect(worked).toContainText('24 × 24');
-  await expect(worked).toContainText('480 B');
-  await expect(worked).toContainText('Compression 8');
-  await expect(worked).toContainText('Predictor 2');
-  await expect(worked).toContainText('ExtraSamples 2');
-  await expect(worked).toContainText('95 bytes');
-
-  // Largest-entry section: directory area decides, order does not, earliest wins a tie,
-  // a 0 byte counts as 256, and resizing is not entry selection.
-  const largest = page.locator('section[aria-labelledby="largest-entry"]');
-  await expect(largest).toContainText('width × height');
-  await expect(largest).toContainText('file order does not decide it');
-  await expect(largest).toContainText('reversed');
-  await expect(largest).toContainText('earliest listed one');
-  await expect(largest).toContainText('byte of 0 counts as 256');
-  await expect(largest).toContainText('No entry picker');
-  await expect(largest).toContainText('does not decode a smaller entry');
-
-  // ZIP/alpha section: Zip compression with no quality choice, alpha kept as a fourth
-  // sample, one page, and a web-format alternative from the same decoded entry.
-  const zipAlpha = page.locator('section[aria-labelledby="zip-and-alpha"]');
-  await expect(zipAlpha).toContainText('ZIP');
-  await expect(zipAlpha).toContainText('no quality');
-  await expect(zipAlpha).toContainText('four samples per pixel');
-  await expect(zipAlpha).toContainText('alpha 128');
-  await expect(zipAlpha).toContainText('no ExtraSamples tag');
-  await expect(zipAlpha).toContainText('single page');
-  await expect(zipAlpha.locator('a[href="/image-tools/ico-to-png/"]')).toBeVisible();
-
-  // Decode section: 8-bit sRGB normalization, and Lanczos resizing of the largest entry
-  // (edge sample shifted in the probe) rather than decoding a smaller entry.
-  const decode = page.locator('section[aria-labelledby="decode-before-write"]');
-  await expect(decode).toContainText('8-bit sRGB');
-  await expect(decode).toContainText('orientation');
-  await expect(decode).toContainText('Lanczos');
-  await expect(decode).toContainText('197, 32, 29');
-
-  // Limits and refusals live in closed detail until opened, then quote the real messages.
-  const details = page.locator('.itf-technical');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('icon.tiff');
-  await expect(details).toContainText('This file could not be read as a supported image. Choose a valid file in one of the listed formats.');
-  await expect(details).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
-  await expect(details).toContainText('Check the image settings and try again.');
-  await expect(details).toContainText('The requested image could not be encoded. Try a smaller image or another output format.');
-  await expect(details).toContainText('Processing took too long on this device. Try a smaller image or fewer frames.');
-  await expect(details).toContainText('The image processor could not start. Reload the page or try a current browser.');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('ico-to-tiff landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/ico-to-tiff/');
 });
 
 test('ico-to-tiff test fixture runs through the real controls: largest entry decoded, TIFF header/tags, dimensions, exact alpha pixels, width fit', async ({ page }, testInfo) => {
@@ -387,7 +240,7 @@ test('ico-to-tiff landing reflows at tablet and desktop widths without horizonta
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/ico-to-tiff/');
     await expectPublicGuide(page);
-    await expect(page.locator('.itf-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -33,51 +33,8 @@ async function convert(page: Page) {
   return readFile((await download.path())!);
 }
 
-test('jpg-to-png landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/jpg-to-png/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page).toHaveTitle(/JPG to PNG — Keep Every Pixel, Expect a Bigger File/);
-  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
-    'content',
-    /Convert JPG photos to lossless PNG in your browser at the same display dimensions\. PNG stops further quality loss on re-saving — and usually makes photo files larger, not smaller\./,
-  );
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/jpg-to-png\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert JPG to PNG', level: 1 })).toBeVisible();
-
-  // Landing shell: guide nav sections, decision checks, and back-to-tool links.
-  for (const id of ['what-changes', 'should-you-convert', 'limits-and-output']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  await expect(page.locator('section[aria-labelledby="what-changes"] a[href="/image-tools/remove-image-background/"]')).toBeVisible();
-  await expect(page.locator('a[href="/image-tools/jpg-to-webp/"]')).toBeVisible();
-
-  // The private fixture pair really is the measured conversion, pixel for pixel.
-  const pairJpg = await readFile(publishedJpg);
-  const pairPng = await readFile(publishedPng);
-  expect(pairJpg.length).toBe(398_234);
-  expect(pairPng.length).toBe(1_425_625);
-  await expect(sharp(pairJpg).metadata()).resolves.toMatchObject({ format: 'jpeg', width: 800, height: 600, orientation: 6, hasAlpha: false });
-  await expect(sharp(pairPng).metadata()).resolves.toMatchObject({ format: 'png', width: 600, height: 800, hasAlpha: false });
-  expect((await sharp(pairPng).metadata()).exif).toBeFalsy();
-  const decoded = await sharp(pairJpg).rotate().raw().toBuffer();
-  const rendered = await sharp(pairPng).raw().toBuffer();
-  expect(rendered.equals(decoded)).toBe(true);
-
-  // Visible FAQs and structured data align 1:1 (FAQ parity after the landing swap).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
+test('jpg-to-png landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/jpg-to-png/');
   const app = await page.goto('/app/jpg-to-png/');
   expect(app?.status()).toBe(200);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /\bnoindex\b/);

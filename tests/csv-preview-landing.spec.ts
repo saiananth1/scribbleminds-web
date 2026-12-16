@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -108,117 +108,8 @@ async function expectRefusal(page: Page, entry: PreviewCase) {
   await expect(page.locator('[data-wb-meta]')).toBeHidden();
 }
 
-test('csv-preview landing presents the guide without sample downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const cases = byName(await loadCases());
-  const worked = cases.get('worked example preview.csv')!;
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/data-tools\/csv-preview\/$/);
-  await expect(page.getByRole('heading', { name: 'CSV Table Viewer', level: 1 })).toBeVisible();
-
-  for (const id of ['preview-steps', 'how-table-is-built', 'how-csv-is-read', 'input-and-output', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The guide section itself carries no trust phrases and no sample downloads.
-  // (Scoped to .cp-guide: chrome and definition copy outside this section are
-  // not part of this landing copy.)
-  const guideText = (await page.locator('.cp-guide').textContent())!.toLowerCase();
-  for (const banned of BANNED_PHRASES) {
-    expect(guideText).not.toContain(banned);
-  }
-  await expect(page.locator('.cp-guide a[href^="/examples/"], .cp-guide [href$=".csv"], .cp-guide [href$=".tsv"], .cp-guide [href$=".txt"]')).toHaveCount(0);
-  // Detail stays in closed <details>: parser quirks and page limits.
-  const details = page.locator('.cp-technical');
-  await expect(details).toHaveCount(2);
-  for (const detail of await details.all()) {
-    expect(await detail.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  }
-
-  // Published input really is the probe input: 103 bytes, quoted comma,
-  // doubled quotes, markup-looking note shown as literal text.
-  const publishedCsv = await readFile(exampleCsv);
-  expect(publishedCsv.length).toBe(INPUT_BYTES);
-  expect(publishedCsv.toString('utf-8')).toBe(worked.input);
-  expect(worked.meta).toBe('4 row(s) × 3 column(s).');
-  expect(worked.rows).toEqual([
-    ['name', 'city', 'note'],
-    ['Reyes, Amelia', 'Lisbon', 'Said "ready"'],
-    ['Jonas', 'Oslo', '<b>Oslo</b> & fjord'],
-    ['Priya', 'Porto', 'plain'],
-  ]);
-
-  // The guide's worked table is that probe output verbatim.
-  const guideRows = await page.locator('.cp-table').evaluate((table) =>
-    [...(table as HTMLTableElement).rows].map((row) => [...row.cells].map((cell) => cell.textContent ?? '')),
-  );
-  expect(guideRows).toEqual(worked.rows);
-
-  // Steps quote the real controls: CSV / TSV content textarea, optional file
-  // import (.csv/.tsv/.txt), Delimiter select, and the Preview CSV button.
-  const steps = page.locator('.cp-steps');
-  await expect(steps).toContainText('CSV / TSV content');
-  await expect(steps).toContainText('Import .csv / .tsv file (optional)');
-  await expect(steps).toContainText('.csv');
-  await expect(steps).toContainText('.tsv');
-  await expect(steps).toContainText('.txt');
-  await expect(steps).toContainText('Delimiter');
-  await expect(steps).toContainText('Auto-detect');
-  await expect(steps).toContainText('Preview CSV');
-  await expect(steps).toContainText('row(s)');
-
-  // Table construction as coded: row 0 as header cells, no trimming, ragged
-  // rows rendered cell-for-cell, markup-looking values kept literal.
-  const built = page.locator('section[aria-labelledby="how-table-is-built"]');
-  await expect(built).toContainText('first row left after blank rows are dropped');
-  await expect(built).toContainText('header cells');
-  await expect(built).toContainText('no header toggle');
-  await expect(built).toContainText('not trimmed');
-  await expect(built).toContainText('<script>alert(1)</script>');
-  await expect(page.locator('.cp-example')).toContainText('<b>Oslo</b> & fjord');
-  await expect(built).toContainText('byte-order-mark');
-
-  const quirkText = (await details.first().textContent()) ?? '';
-  expect(quirkText).toContain('say "hi, there');
-  expect(quirkText).toContain('CR-only');
-
-  // Parser truths: first-line-only auto detection, tie order, quoted counts.
-  const reading = page.locator('section[aria-labelledby="how-csv-is-read"]');
-  await expect(reading).toContainText('first line');
-  await expect(reading).toContainText('comma, then tab, then semicolon, then pipe');
-  await expect(reading).toContainText('inside quotes on that first line are counted too');
-  await expect(reading).toContainText('all empty after trimming');
-
-  // Requirements: 200 returned rows vs full meta count, internal table scroll.
-  const requirements = page.locator('section[aria-labelledby="input-and-output"]');
-  await expect(requirements).toContainText('first 200');
-  await expect(requirements).toContainText('205 row(s) × 2 column(s).');
-  await expect(requirements).toContainText('200th parsed row');
-  await expect(requirements).toContainText('no text output, copy button or download');
-  await expect(requirements).toContainText('420px');
-
-  // Both refusals quote the processor messages (data-suite.ts) verbatim.
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('Paste CSV/TSV data to preview.');
-  await expect(failures).toContainText('No CSV rows found.');
-  await expect(failures).toContainText('first 200');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'CSV Table Viewer', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('csv-preview landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/data-tools/csv-preview/');
 });
 
 test('csv-preview replay: file import, live edits and explicit runs reproduce the probe meta and rows exactly', async ({ page }) => {

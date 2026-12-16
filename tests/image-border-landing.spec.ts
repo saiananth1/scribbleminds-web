@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -31,83 +31,8 @@ async function addBorder(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('image-border landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/image-border/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/image-border\/$/);
-  await expect(page.getByRole('heading', { name: 'Add Solid Frame Border to Image', level: 1 })).toBeVisible();
-
-  // No downloadable examples in the guide, and none of the banned trust phrases in the visible copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|stays intact|no uploads? required|zero uploads/i,
-  );
-
-  // Section shell: section headings focusable, back-to-tool link.
-  for (const id of ['border-steps', 'outside-not-inside', 'border-limits']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The test fixture itself: 240 × 120 px, four identifiable quadrants.
-  const photo = await readFile(examplePhoto);
-  expect(photo.length).toBe(1147);
-  await expect(sharp(photo).metadata()).resolves.toMatchObject({ format: 'png', width: 240, height: 120 });
-  expect(await pixel(photo, 0, 0)).toEqual(RED);
-  expect(await pixel(photo, 239, 0)).toEqual(BLUE);
-  expect(await pixel(photo, 0, 119)).toEqual(AMBER);
-  expect(await pixel(photo, 239, 119)).toEqual(GREEN);
-
-  // Steps quote the real controls and defaults.
-  const steps = page.locator('.ib-steps');
-  await expect(steps).toContainText('Choose image');
-  await expect(steps).toContainText('Border width (px)');
-  await expect(steps).toContainText('Frame color');
-  await expect(steps).toContainText('24 px');
-  await expect(steps).toContainText('2 to 200 px');
-  await expect(steps).toContainText('Add Border');
-  await expect(steps).toContainText('name-bordered.png');
-
-  // Outside-not-inside truth with the measured worked example.
-  const outside = page.locator('section[aria-labelledby="outside-not-inside"]');
-  await expect(outside).toContainText('240 × 120 px');
-  await expect(outside).toContainText('288 × 168 px');
-  await expect(outside).toContainText('each grow by');
-  await expect(outside).toContainText('48 px');
-  await expect(outside).toContainText('1.71:1');
-  await expect(outside).toContainText('not covered or rescaled');
-  await expect(outside.locator('a[href="/image-tools/resize-image/"]')).toBeVisible();
-
-  // Limits live in closed detail until opened.
-  const details = page.locator('.ib-technical');
-  await expect(details).not.toHaveAttribute('open', '');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('40,000,000');
-  await expect(details).toContainText('Image dimensions exceed the 40-megapixel browser canvas limit.');
-  await expect(details).toContainText('6,348 × 6,348');
-  await expect(details).toContainText('500 is treated as 200');
-  await expect(details).toContainText('Choose an image file first.');
-  await expect(details).toContainText('show the frame colour instead of staying transparent');
-
-  // This suite tool ships no marketing FAQs: no visible items and no FAQPage structured data.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    expect(graph.find((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBeUndefined();
-  }
-
-  expect(uploads).toEqual([]);
+test('image-border landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/image-border/');
 });
 
 test('image-border test fixture runs through the real controls: border outside at natural size, colour and width clamping', async ({ page }) => {
@@ -174,7 +99,7 @@ test('image-border landing reflows at tablet and desktop widths without horizont
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/image-border/');
     await expectPublicGuide(page);
-    await expect(page.locator('.ib-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

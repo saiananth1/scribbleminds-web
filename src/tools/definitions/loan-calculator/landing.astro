@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import type { Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,319 +10,37 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
 
-const sections = [
-  { id: 'calculate-loan', label: 'Calculate loan payment' },
-  { id: 'worked-examples', label: 'Worked examples' },
-  { id: 'how-payment-is-counted', label: 'How the payment is counted' },
-  { id: 'limits-and-errors', label: 'Limits and errors' },
-] as const;
-
-// Outputs verified against the processor code with the node probe in
-// .scratch/loan-calculator-probe/probe.mjs (same arithmetic as
-// src/tools/suite/calc-suite.ts, loan-calculator branch, lines 318-335).
-// Amounts carry no currency symbol or code in the outputs: the processor
-// formats them as bare numbers with two decimal places.
-const examples = [
+const loanChoices = [
   {
-    title: 'Defaults left unchanged: 50,000 at 6% over 10 years',
-    calculation:
-      'Monthly rate 6 ÷ 1200 = 0.005. Months 10 × 12 = 120. The payment formula in the next section gives 555.1025… a month before display rounding.',
-    result: 'Monthly Payment 555.10',
-    meta: 'Monthly payment: 555.10 · Total Repayment 66,612.30 · Total Interest 16,612.30',
+    situation: 'Checking a 0% APR installment plan',
+    advice: 'Enter 0 in Annual interest rate (%). The tool skips interest compounding and splits Loan amount evenly across Term (years) × 12 months.',
   },
   {
-    title: '1,000 at 12% over 1 year — small enough to check by hand',
-    calculation:
-      'Monthly rate 12 ÷ 1200 = 0.01 and months 1 × 12 = 12, so (1.01)^12 is about 1.126825. Payment = 1,000 × 0.01 × 1.126825 ÷ 0.126825 = 88.8488…, shown as 88.85.',
-    result: 'Monthly Payment 88.85',
-    meta: 'Monthly payment: 88.85 · Total Repayment 1,066.19 · Total Interest 66.19',
+    situation: 'Modeling a loan shorter than 12 months',
+    advice: 'Because this tool floors Term (years) at 1 year, use the monthly EMI view with fractional years (such as 0.5 for 6 months) for sub-year plans.',
+    next: { label: 'Model sub-year terms in EMI Calculator', href: '/utilities-tools/emi-calculator/' },
   },
   {
-    title: '12,000 at 0% over 1 year — the separate zero-rate branch',
-    calculation:
-      'At a 0% annual rate there is no interest to spread over the term, so the calculator simply divides the loan amount by the months: 12,000 ÷ 12 = 1,000. Total interest is 0.00 and total repayment equals the amount borrowed.',
-    result: 'Monthly Payment 1,000.00',
-    meta: 'Monthly payment: 1,000.00 · Total Repayment 12,000.00 · Total Interest 0.00',
+    situation: 'Comparing against a home mortgage',
+    advice: 'For multi-decade property loans starting at larger balances, use the mortgage layout with a 30-year default horizon.',
+    next: { label: 'Estimate property loans in Mortgage Payment Calculator', href: '/utilities-tools/mortgage-calculator/' },
   },
-] as const;
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-  <section class="lc-section" aria-labelledby="calculate-loan">
-    <h2 id="calculate-loan" tabindex="-1">Enter the loan amount, annual rate and term, then read the monthly payment and lifetime interest</h2>
-    <ol class="lc-steps">
-      <li>
-        <span>
-          <strong>Set Loan amount.</strong> It starts at 50000. Enter the amount borrowed as a
-          plain number in one money unit — there is no currency field, and the amounts come back
-          as plain numbers with no currency symbol.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Set Annual interest rate (%) and Term (years).</strong> They start at 6 and 10.
-          Enter the rate in percentage points (6 for 6%, not 0.06) and the term in years. On the
-          landing stage only Loan amount shows — select <strong>Calculate Loan</strong> once to
-          open the workspace, where the rate and term fields appear, then set them.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Select Calculate Loan, then read the three rows.</strong> The line above the
-          table reads “Monthly payment: …”. The rows are <strong>Monthly Payment</strong>,
-          <strong>Total Repayment</strong> (every payment added together) and
-          <strong>Total Interest</strong> (the borrowing cost inside that total). Compare the
-          three against the rate and term you entered: a longer term lowers the monthly figure
-          and raises the total interest.
-        </span>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="loan-payment-example">
+    <h2 id="loan-payment-example" tabindex="-1">Example: 25,000 loan at 4.75% vs. 50,000 at 6%</h2>
+    <p>At the default inputs—Loan amount 50,000, Annual interest rate (%) 6, and Term (years) 10—Monthly Payment is 555.10, Total Repayment is 66,612.30, and Total Interest is 16,612.30. For a 5-year 25,000 loan at 4.75%, Monthly Payment drops to 468.92, Total Repayment is 28,135.37, and Total Interest is 3,135.37.</p>
+    <p>These numbers reflect fixed-rate principal and interest only. Origination fees, insurance add-ons, and early-payoff penalties must be checked separately against your lender agreement.</p>
   </section>
 
-  <section class="lc-section" aria-labelledby="worked-examples">
-    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
-    <ul class="lc-examples">
-      {examples.map((example) => (
-        <li>
-          <h3>{example.title}</h3>
-          <p>{example.calculation}</p>
-          <p><strong>{example.result}</strong>.</p>
-          <p class="lc-meta">{example.meta}</p>
-        </li>
-      ))}
-    </ul>
-    <p>
-      Totals are multiplied out from the unrounded monthly payment before anything is shown, so
-      the displayed figures need not multiply back exactly: in the first example, 555.10 × 120
-      is 66,612.00, while Total Repayment shows 66,612.30. That gap is display rounding, not a
-      different loan.
-    </p>
-  </section>
-
-  <section class="lc-section" aria-labelledby="how-payment-is-counted">
-    <h2 id="how-payment-is-counted" tabindex="-1">How the monthly payment is counted</h2>
-    <p>
-      The annual percentage is first turned into a monthly rate,
-      <code>r = Annual interest rate (%) ÷ 1200</code>, and the term in years into a number of
-      months, <code>n = Term (years) × 12</code>. When <code>r</code> is above zero, the equal
-      monthly payment is <code>Loan amount × r × (1 + r)^n ÷ ((1 + r)^n − 1)</code> — the fixed
-      payment that repays the loan over <code>n</code> months when each month’s interest is
-      charged on the balance still owed, so the interest share of later payments is smaller as
-      the balance falls. When <code>r</code> is zero the formula is replaced by a plain split,
-      <code>Loan amount ÷ n</code>. Total Repayment is the unrounded payment multiplied by
-      <code>n</code>, and Total Interest is Total Repayment minus the loan amount. Only the
-      three entered values are used — one amount, one fixed annual rate and one term — so fees,
-      taxes, insurance, a deposit, extra payments and rate changes are not part of these
-      figures.
-    </p>
-  </section>
-
-  <section class="lc-section" aria-labelledby="limits-and-errors">
-    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and claim boundaries</h2>
-    <dl class="lc-rows">
-      <div>
-        <dt>One fixed rate, equal monthly payments</dt>
-        <dd>
-          A single annual rate is held constant for the whole term and every payment is the same
-          amount. There are no inputs for a changing or floating rate, an irregular first
-          payment, extra or missed payments, or a start date. If your loan’s rate changes, rerun
-          the calculation with the new rate rather than reading the old rows as still current.
-        </dd>
-      </div>
-      <div>
-        <dt>No fees, taxes or other borrowing costs</dt>
-        <dd>
-          Only Monthly Payment, Total Repayment and Total Interest are shown. Arrangement fees,
-          taxes, insurance, a down payment and any charge your lender adds are outside these
-          figures, so a lender’s own quote for the same amount, rate and term can legitimately
-          differ. Treat the rows as arithmetic on the values you entered and check them against
-          your loan paperwork.
-        </dd>
-      </div>
-      <div>
-        <dt>No refusal message — small values are floored instead</dt>
-        <dd>
-          There is no error text for empty, zero or negative entries. A loan amount of 0 or below
-          is treated as 1, a negative or blank rate as 0% (the plain-split branch), and a term of
-          0 years or below as 1 year. Clearing every field therefore gives a Monthly Payment of
-          0.08, Total Repayment 1.00 and Total Interest 0.00 — the floored loan of 1 at 0% over
-          12 months, not an error to fix.
-        </dd>
-      </div>
-      <div>
-        <dt>Outputs</dt>
-        <dd>
-          Monthly Payment, Total Repayment and Total Interest only. There is no month-by-month
-          schedule, no split of each payment into interest and principal, and no remaining-balance
-          or payoff-date figure to set or read.
-        </dd>
-      </div>
-    </dl>
-    <details class="lc-technical">
-      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="lc-rows">
-          <div>
-            <dt>Rounding and display</dt>
-            <dd>
-              The three amounts are shown to two decimal places with a thousands separator once a
-              value reaches four figures, and no currency symbol or code. All totals are worked
-              out from the unrounded monthly payment, so the displayed payment times the months
-              can differ from displayed Total Repayment by a few cents, as in the 555.10 example
-              above.
-            </dd>
-          </div>
-          <div>
-            <dt>Defaults</dt>
-            <dd>
-              The three fields start at a Loan amount of 50000, an Annual interest rate (%) of 6
-              and a Term (years) of 10, so selecting Calculate Loan without changing anything
-              gives the line “Monthly payment: 555.10” with Total Repayment 66,612.30 and Total
-              Interest 16,612.30. (If a value were missing entirely rather than blank, the coded
-              fallbacks are 50000, a rate of 5 and 10 years, giving 530.33 — that path is not
-              reached from the filled fields above.)
-            </dd>
-          </div>
-          <div>
-            <dt>Empty, zero and negative entries</dt>
-            <dd>
-              An empty field is read as 0 rather than replaced by its starting value: a blank loan
-              amount is floored up to 1, a blank rate becomes 0% and takes the plain-split branch,
-              and a blank term is floored up to 1 year. A negative loan amount is floored to 1 the
-              same way (1 at 6% over 10 years shows Monthly Payment 0.01 and Total Interest 0.33),
-              a negative rate becomes 0% (12,000 at −3% over 1 year gives the same 1,000.00 monthly
-              figure as an explicit 0%), and a term of 0 or below becomes 1 year (1,000 at 12% for
-              0 years gives the same 88.85 as 1 year).
-            </dd>
-          </div>
-          <div>
-            <dt>Fractional years are not rounded</dt>
-            <dd>
-              The term in years is multiplied by 12 and used as-is, with no rounding to whole
-              months: 1.5 years is exactly 18 months (50,000 at 12% gives a Monthly Payment of
-              3,049.10 and Total Interest 4,883.84), while 2.54 years puts 30.48 into the formula
-              (80,000 at 9% gives 2,945.88). Enter whole or half years when the month count
-              matters to you.
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
+  <ToolGuideOptions
+    id="loan-option-guide"
+    title="Matching the loan mode to your quote"
+    intro="Pick the calculator behavior that fits your loan length and rate type."
+    options={loanChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .lc-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  .lc-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .lc-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .lc-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .lc-section p { margin: 0; max-inline-size: 74ch; }
-  .lc-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .lc-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: lc-step;
-  }
-  .lc-steps li {
-    counter-increment: lc-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .lc-steps li::before {
-    content: counter(lc-step);
-    display: grid;
-    place-items: center;
-    min-inline-size: 2rem;
-    min-block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .lc-steps span { min-inline-size: 0; }
-
-  .lc-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
-  .lc-examples li {
-    display: grid;
-    gap: 4px;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .lc-examples h3 { margin: 0; }
-  .lc-examples p { overflow-wrap: anywhere; }
-  .lc-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
-
-  .lc-rows { display: grid; margin: 0; }
-  .lc-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .lc-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .lc-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .lc-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  .lc-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .lc-technical summary {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    justify-content: space-between;
-    min-block-size: 44px;
-    padding-block: 16px;
-    border-radius: 0;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-    list-style: none;
-    cursor: pointer;
-  }
-  .lc-technical summary::-webkit-details-marker { display: none; }
-  .lc-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .lc-technical[open] :global(svg) { transform: rotate(90deg); }
-  .lc-technical summary:is(:hover, :focus-visible) {
-    color: var(--primary-pressed, #1c44dc);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-  .lc-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .lc-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .lc-section * { transition: none; }
-  }
-</style>

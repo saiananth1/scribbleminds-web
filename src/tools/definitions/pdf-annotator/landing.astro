@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,330 +10,37 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing, locale } = Astro.props;
-const sections = [
-  { id: 'choose-mark', label: 'Choose a mark' },
-  { id: 'annotate-steps', label: 'Annotate a PDF' },
-  { id: 'drawn-onto-page', label: 'Drawn onto the page' },
-  { id: 'technical-details', label: 'Technical details and limits' },
-] as const;
-const flattenHref = localizedPath('/pdf-tools/flatten-pdf/', locale);
-const tools = [
+const { marketing, slug } = Astro.props;
+
+const markChoices = [
   {
-    name: 'Highlight',
-    controls: 'Annotation to place → Highlight, then select the preview where the passage sits.',
-    drawn: 'A translucent rectangle (45% opacity) at the chosen colour — a placed band, not a snap to selectable words. Default size covers 40% of the page width; drag to move it, or resize it with the handle.',
+    situation: 'You need to change the wording itself, not comment on it',
+    advice: 'Highlights and notes sit on top of the page without altering the underlying text. Place real replacement wording over the page when the file must read differently.',
+    next: { label: 'Place new wording with Edit PDF', href: '/pdf-tools/edit-pdf/' },
   },
   {
-    name: 'Draw',
-    controls: 'Annotation to place → Draw, then drag across the preview with pointer, finger or stylus.',
-    drawn: 'Joined line segments in the chosen colour, with round caps at both ends of each stroke. One tap alone places nothing: a stroke needs at least two points.',
+    situation: 'The detail is private and must not reach the recipient',
+    advice: 'Notes and shapes never delete anything: the original words stay in the file underneath. Burn sensitive text out of the page pictures instead.',
+    next: { label: 'Burn text out with Redact PDF', href: '/pdf-tools/redact-pdf/' },
   },
   {
-    name: 'Note',
-    controls: 'Annotation to place → Note. Type into Note text first, then select the preview to place the box.',
-    drawn: 'A pale box with a coloured border and your wording set as real page text inside it (11 pt Helvetica, word-wrapped to the box). Readable and searchable in the download.',
+    situation: 'The review is done and entries must become permanent',
+    advice: 'Tick Flatten form fields on export before Save PDF so standard form entries bake into the page alongside your marks in the annotated copy.',
   },
-  {
-    name: 'Rectangle, ellipse, arrow',
-    controls: 'Annotation to place → Rectangle, Ellipse or Arrow; tick Filled shape for a solid rectangle or ellipse.',
-    drawn: 'Rectangle and ellipse are outlined at 2.5 pt, or filled when the checkbox is on. An arrow is a 3 pt line with a head, drawn horizontally or vertically to match its box; Filled shape does not apply to arrows.',
-  },
-] as const;
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-
-  <section class="pa-section" aria-labelledby="choose-mark">
-    <h2 id="choose-mark" tabindex="-1">Choose the mark, then place it on the page</h2>
-    <div class="pa-choices">
-      <article class="pa-choice">
-        <span class="pa-art" aria-hidden="true"><span class="pa-swatch pa-highlight"></span></span>
-        <h3>Highlight</h3>
-        <p>Mark a passage with a translucent band in yellow, black, blue or red.</p>
-      </article>
-      <article class="pa-choice">
-        <span class="pa-art" aria-hidden="true">
-          <svg viewBox="0 0 96 40" width="96" height="40" fill="none"><path d="M6 30C26 6 34 34 48 18C60 5 70 26 90 12" stroke="#d51f31" stroke-width="3" stroke-linecap="round"/></svg>
-        </span>
-        <h3>Draw</h3>
-        <p>Sketch freehand directly on the preview. Colours match the highlight set; width runs Thin to Extra thick.</p>
-      </article>
-      <article class="pa-choice">
-        <span class="pa-art" aria-hidden="true"><span class="pa-swatch pa-note">Check this figure</span></span>
-        <h3>Note</h3>
-        <p>Type the wording first, then place a pale box carrying that text on the page.</p>
-      </article>
-      <article class="pa-choice">
-        <span class="pa-art" aria-hidden="true">
-          <svg viewBox="0 0 96 40" width="96" height="40" fill="none"><rect x="6" y="7" width="26" height="26" stroke="#2251ff" stroke-width="3"/><circle cx="56" cy="20" r="12" stroke="#d51f31" stroke-width="3"/><path d="M74 30H90M84 24L91 30L84 36" stroke="currentColor" stroke-width="3"/></svg>
-        </span>
-        <h3>Shapes</h3>
-        <p>Rectangle, ellipse or arrow — outlined, or filled for rectangle and ellipse.</p>
-      </article>
-    </div>
-    <figure class="pa-example">
-      <figcaption class="pa-example-title">Worked example: one highlight, one stroke, one note, one rectangle</figcaption>
-      <p>
-        On a two-page <code>report.pdf</code>, place a highlight over the first line, draw a red stroke, add a
-        note reading “Check this figure”, and outline a rectangle, then select <strong>Save PDF</strong>. The
-        download is <code>report-annotated.pdf</code>: still two pages, the original lines unchanged, and the
-        note wording present as page text. Try the same four marks on your own file above.
-      </p>
-    </figure>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="annotate-live-run">
+    <h2 id="annotate-live-run" tabindex="-1">One marked-up report, start to finish</h2>
+    <p>Open a two-page 595 × 842 pt report. Pick <strong>Highlight</strong> and drag across “Original report line one”, switch to <strong>Draw</strong> for an underline stroke, choose <strong>Note</strong>, type “Check this figure” in <strong>Note text</strong>, and click beside the chart. Add a <strong>Rectangle</strong> around the appendix heading, then select <strong>Save PDF</strong> to export <code>report-annotated.pdf</code> with all four marks in the <strong>Placed annotations</strong> list.</p>
+    <p>The marks become part of the saved page: readers see them without a comments panel but cannot reply to them. Keep an unmarked copy for later revisions — saving with nothing placed reports that at least one mark is required.</p>
   </section>
 
-  <section class="pa-section" aria-labelledby="annotate-steps">
-    <h2 id="annotate-steps" tabindex="-1">{marketing.howToHeading}</h2>
-    <ol class="pa-steps">
-      <li>
-        <h3>Choose PDF</h3>
-        <p>Select <strong>Choose PDF</strong> or drop one unlocked PDF into the area above. The preview opens at 100% (zoom range 50%–500%, plus <strong>Fit width</strong>); move between pages with the arrows or the page-number box.</p>
-      </li>
-      <li>
-        <h3>Pick a mark and place it</h3>
-        <p>Under <strong>Annotation to place</strong>, choose Highlight, Draw, Note, Rectangle, Ellipse or Arrow, set <strong>Colour</strong> (Yellow, Black, Blue, Red), then select the preview to place it — or drag to draw. Drag a placed mark to move it; focus it and use the arrow keys to move, <code>+</code>/<code>−</code> to resize, and Delete to remove one. Every mark is listed under <strong>Placed annotations</strong> with Select and Delete.</p>
-      </li>
-      <li>
-        <h3>Save PDF, then download and check</h3>
-        <p>Select <strong>Save PDF</strong> and download the result as <code>&lt;your-file-stem&gt;-annotated.pdf</code>. Open the download before sending: notes set as page text can be searched, highlights and strokes cannot.</p>
-      </li>
-    </ol>
-  </section>
-
-  <section class="pa-section" aria-labelledby="drawn-onto-page">
-    <h2 id="drawn-onto-page" tabindex="-1">Marks are drawn onto the page — not stored as comments</h2>
-    <p>
-      Many PDF tools keep comments, highlights and drawings as separate annotation objects above the page, and a
-      reader shows or hides them from its comments panel. This tool takes the other route: on <strong>Save PDF</strong>,
-      each highlight, stroke, note box and shape is drawn into the page content itself. Nothing is kept as a
-      comment object, so there is no comments list in the download to reply to, toggle or delete marks from — and
-      no reader setting that can hide them. The trade-off is permanence: to change a mark after downloading, go
-      back to your source PDF and annotate it again, so keep that file with the annotated copy.
-    </p>
-    <p>
-      The <strong>Flatten form fields on export</strong> checkbox belongs to a different job. Tick it and the save
-      also makes standard form-field entries permanent, reusing the
-      <a href={flattenHref}>Flatten PDF</a> behaviour. Your annotations are page content either way, with the box
-      ticked or unticked. Signature, hidden or appearance-less fields are left interactive rather than blocking the
-      export — the result note then reads “no form fields to flatten”.
-    </p>
-  </section>
-
-  <section class="pa-section" aria-labelledby="technical-details">
-    <h2 id="technical-details" tabindex="-1">Technical details and limits</h2>
-    <details class="pa-technical">
-      <summary>Tool-by-tool detail, limits and stop messages <Icon name="chevron" size={20} /></summary>
-      <div class="pa-technical-body">
-        <dl class="pa-rows">
-          {tools.map(({ name, controls, drawn }) => (
-            <div>
-              <dt>{name}</dt>
-              <dd><strong>Controls:</strong> {controls} <strong>Saved as:</strong> {drawn}</dd>
-            </div>
-          ))}
-          <div>
-            <dt>Colour and width</dt>
-            <dd>Four colours for every tool: Yellow, Black, Blue, Red. Draw stroke widths are Thin (1), Medium (2, the default), Thick (4) and Extra thick (8). A note keeps a black border when Yellow is chosen, so the pale box stays visible; the note text itself is always black.</dd>
-          </div>
-          <div>
-            <dt>Input and output</dt>
-            <dd>One unlocked PDF up to 10 MB and 100 pages. Output is a new file named <code>&lt;your-file-stem&gt;-annotated.pdf</code> with the same page count. Annotations are vector page content (rectangles, lines, circles, ellipses and text), not a full-page picture, so original selectable text stays selectable.</dd>
-          </div>
-          <div>
-            <dt>Limits</dt>
-            <dd>Up to 200 annotations per export across all pages. Notes are capped at 500 characters. A single stroke holds at most 2,000 sampled points. Keyboard placement (Enter on the preview) drops the mark at the page centre area; <code>+</code>/<code>−</code> and the resize handle do not resize freehand strokes — delete and redraw those.</dd>
-          </div>
-          <div>
-            <dt>Note text</dt>
-            <dd>Notes use Helvetica at up to 11 pt. Long words wrap inside the box, and the text shrinks if needed to fit the page. Characters outside Latin text and common punctuation are refused at save rather than replaced silently.</dd>
-          </div>
-          <div>
-            <dt>Flatten checkbox</dt>
-            <dd>Uses standard form-field flattening: completed entries become page content and the fields stop being fillable in that copy. If the form contains a signature field or a widget flagged invisible, hidden or no-view, the whole flatten pass is skipped and those fields stay interactive; annotations are saved regardless.</dd>
-          </div>
-        </dl>
-        <h3 class="pa-failures-title">If saving stops, read the message literally</h3>
-        <dl class="pa-rows pa-rows-failures">
-          <div>
-            <dt>“Add at least one highlight, drawing, note, or shape before saving.”</dt>
-            <dd>Save was selected with nothing placed. Place at least one mark, then save again.</dd>
-          </div>
-          <div>
-            <dt>“Type the note text you want to add first.”</dt>
-            <dd>Note was selected with an empty Note text box, so nothing was placed. Type the wording, then select the preview.</dd>
-          </div>
-          <div>
-            <dt>“Annotation 1 has no text. Type the note wording first.”</dt>
-            <dd>A placed note was later cleared in Note text. Retype the wording for the selected note before saving.</dd>
-          </div>
-          <div>
-            <dt>“Annotation 1 uses characters outside the Latin font. Use Latin text and common punctuation.”</dt>
-            <dd>The note wording holds a character the built-in font cannot set. Replace it with Latin text or common punctuation.</dd>
-          </div>
-          <div>
-            <dt>“Keep annotations to 200 items or fewer. Delete some and try again.”</dt>
-            <dd>The export list is over the 200-annotation cap. Delete marks from Placed annotations, then save again.</dd>
-          </div>
-          <div>
-            <dt>“Choose a PDF no larger than 10 MB.” / “Use a PDF or selection with no more than 100 pages.”</dt>
-            <dd>The file is over this tool’s size or page cap. Annotate a smaller copy or a split part of the document.</dd>
-          </div>
-          <div>
-            <dt>“This PDF is encrypted. Choose an unlocked copy and try again.”</dt>
-            <dd>The PDF is password-protected. Save an unlocked copy first, then annotate that copy.</dd>
-          </div>
-          <div>
-            <dt>“Draw a longer stroke to place it.”</dt>
-            <dd>A Draw drag ended with fewer than two points, so no stroke was placed. Drag across the preview instead of tapping.</dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
-
+  <ToolGuideOptions
+    id="annotate-mark-choice"
+    title="Which mark fits your review"
+    intro="Every mark is drawn into the page. Pick the tool that matches what the recipient must do with your feedback."
+    options={markChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .pa-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .pa-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .pa-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .pa-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .pa-section p { max-inline-size: 72ch; margin: 0; }
-  .pa-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .pa-section a:hover, .pa-section a:focus-visible { text-decoration-thickness: 2px; }
-  .pa-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .pa-choices { display: grid; gap: 16px; min-inline-size: 0; }
-  .pa-choice {
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .pa-choice p { margin: 0; }
-  .pa-art { display: grid; place-items: center; min-block-size: 44px; color: var(--deep-blue, #051c2c); }
-  .pa-swatch { display: block; inline-size: 96px; block-size: 40px; }
-  .pa-highlight { background: rgb(255 230 89 / 45%); border: 1px solid rgb(230 194 0 / 60%); }
-  .pa-note {
-    display: grid;
-    align-items: center;
-    padding-inline: 8px;
-    background: #fffacc;
-    border: 2px solid #000;
-    color: #000;
-    font-size: 0.8125rem;
-    line-height: 1.3;
-  }
-  .pa-example {
-    display: grid;
-    gap: 8px;
-    margin: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--primary, #2251ff);
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .pa-example-title { font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .pa-example p { margin: 0; }
-
-  .pa-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: pa-step;
-  }
-  .pa-steps li {
-    counter-increment: pa-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .pa-steps li::before {
-    content: counter(pa-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .pa-steps p { margin: 0; }
-
-  .pa-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-block-end: 1px solid var(--line, #e6e6e6); }
-  .pa-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-    cursor: pointer;
-  }
-  .pa-technical summary::-webkit-details-marker { display: none; }
-  .pa-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .pa-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .pa-technical[open] :global(svg) { transform: rotate(90deg); }
-  .pa-technical-body { display: grid; gap: 20px; padding-block-end: 20px; }
-  .pa-failures-title { margin: 0; }
-
-  .pa-rows { display: grid; margin: 0; }
-  .pa-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .pa-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .pa-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .pa-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .pa-rows dd { margin: 0; max-inline-size: 76ch; }
-
-  @media (min-width: 641px) {
-    .pa-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .pa-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (min-width: 768px) {
-    .pa-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .pa-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .pa-section * { transition: none; }
-  }
-</style>

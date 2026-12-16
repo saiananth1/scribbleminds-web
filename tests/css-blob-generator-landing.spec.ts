@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -93,77 +93,8 @@ async function outputText(page: Page) {
   return page.evaluate(() => document.querySelector('[data-wb-output] pre')?.textContent ?? '');
 }
 
-test('css-blob-generator landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/design-tools\/css-blob-generator\/$/);
-  await expect(page.getByRole('heading', { name: 'CSS Blob Generator', level: 1 })).toBeVisible();
-
-  for (const id of ['generate-blob', 'worked-examples', 'how-eight-values-work', 'limits-and-output']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and outputs; there is no example download.
-  const steps = page.locator('.cbgen-steps');
-  await expect(steps).toContainText('Color');
-  await expect(steps).toContainText('Size');
-  await expect(steps).toContainText('Seed');
-  await expect(steps).toContainText('#2251ff');
-  await expect(steps).toContainText('CSS Blob Generator');
-  await expect(steps).toContainText('Organic blob (seed 7), 220px.');
-  await expect(steps).toContainText('.blob {');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of [BANNED_PHRASES]) expect(guideText).not.toMatch(phrase);
-  await expect(page.locator('.tool-marketing-stack')).toContainText('no background declaration');
-
-  // Worked examples carry the probe-verified CSS for defaults, a changed
-  // seed/size, the 50px floor and the wide seed-999 spread.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('Organic blob (seed 7), 220px.');
-  await expect(examples).toContainText('46% 55% 49% 53% / 39% 70% 66% 62%');
-  await expect(examples).toContainText('Organic blob (seed 12), 300px.');
-  await expect(examples).toContainText('50% 36% 39% 55% / 62% 46% 65% 43%');
-  await expect(examples).toContainText('#ff6a00');
-  await expect(examples).toContainText('Organic blob (seed 7), 50px.');
-  await expect(examples).toContainText('width: 50px;');
-  await expect(examples).toContainText('Organic blob (seed 999), 50px.');
-  await expect(examples).toContainText('32% 66% 34% 65% / 63% 57% 40% 47%');
-
-  // The eight-value order/range semantics and the no-pairing-to-100 note
-  // are stated as implemented; technical detail stays closed.
-  const how = page.locator('section[aria-labelledby="how-eight-values-work"]');
-  await expect(how).toContainText('top-left, top-right, bottom-right, bottom-left');
-  await expect(how).toContainText('between 30 and 70');
-  await expect(how).toContainText('46% + 55% = 101%');
-  await expect(how).toContainText('70% + 66% = 136%');
-  const limits = page.locator('section[aria-labelledby="limits-and-output"]');
-  await expect(limits).toContainText('Size 10 draws a 50px box');
-  await expect(limits).toContainText('Size 5000 stays 5000px');
-  await expect(limits).toContainText('Organic blob (seed -1), 220px.');
-  const details = page.locator('.cbgen-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('2654435761');
-  await expect(details).toContainText('1664525');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'CSS Blob Generator', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('css-blob-generator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/design-tools/css-blob-generator/');
 });
 
 test('css-blob-generator replay with starting values: seed 7 at 220px gives the default blob', async ({ page }) => {

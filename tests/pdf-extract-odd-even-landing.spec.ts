@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
@@ -166,95 +166,8 @@ async function runAndDownload(page: Page, parity: 'odd' | 'even', expectedMeta: 
   return download(page, link);
 }
 
-test('pdf-extract-odd-even landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/pdf-extract-odd-even/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/pdf-extract-odd-even\/$/);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Extract Odd or Even PDF Pages');
-
-  // Section shell: section headings focusable, back-to-tool links.
-  for (const id of ['parity-order', 'parity-steps', 'kept-page-copying', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // No trust phrases and no downloadable examples in the guide; the one
-  // details block stays closed.
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|no uploads? required|zero uploads/i,
-  );
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.oe-technical:not([open])')).toHaveCount(1);
-
-  // Worked example: 5 pages in, odd 3 / even 2 out, sizes, rotation, byte sizes.
-  const order = page.locator('section[aria-labelledby="parity-order"]');
-  await expect(order).toContainText('Alpha, Charlie, Echo');
-  await expect(order).toContainText('Bravo, Delta');
-  await expect(order).toContainText('612 × 792');
-  await expect(order).toContainText('420 × 595');
-  await expect(order).toContainText('842 × 595');
-  await expect(order).toContainText('595 × 842');
-  await expect(order).toContainText('612 × 612');
-  await expect(order).toContainText('2,883 bytes');
-  await expect(order).toContainText('2,273-byte');
-  await expect(order).toContainText('1,176-byte');
-  await expect(order).toContainText('notes-input-extract-odd-even.pdf');
-  await expect(order).toContainText('Exported 3 page(s).');
-  await expect(order).toContainText('Exported 2 page(s).');
-  await expect(order).toContainText('my.notes-extract-odd-even.pdf');
-  await expect(order).toContainText('document-extract-odd-even.pdf');
-  await expect(order).toContainText('first page in the file');
-
-  // Steps quote the real controls, the parity choices verbatim and the
-  // fixed (non-live) run behaviour.
-  const steps = page.locator('.oe-steps');
-  await expect(steps).toContainText('Choose PDF');
-  await expect(steps).toContainText('Choose file');
-  await expect(steps).toContainText('Pages to keep');
-  await expect(steps).toContainText('Odd pages (1, 3, 5');
-  await expect(steps).toContainText('Even pages (2, 4, 6');
-  await expect(steps).toContainText('Extract Pages');
-  await expect(steps).toContainText('does not run the tool on its');
-  await expect(steps).toContainText('-extract-odd-even.pdf');
-
-  // Copying semantics: annotations/link/form/metadata behaviour from the probe.
-  const semantics = page.locator('section[aria-labelledby="kept-page-copying"]');
-  await expect(semantics).toContainText('stayed turned');
-  await expect(semantics).toContainText('not one of the three odd-output pages');
-  await expect(semantics).toContainText('registers no form fields');
-  await expect(semantics).toContainText('title, author, subject and keywords were blank');
-  await expect(semantics).toContainText('external link kept its web address');
-
-  // Failures quote the processor messages verbatim, including the
-  // single-page + Even zero-match.
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('Could not read "notes.pdf" as an unlocked PDF.');
-  await expect(failures).toContainText('Choose an unlocked PDF file first.');
-  await expect(failures).toContainText('No pages matched that selection.');
-  await expect(failures).toContainText('one-page PDF');
-  await expect(failures.locator('a[href="/pdf-tools/unlock-pdf/"]')).toBeVisible();
-
-  // Visible FAQs and structured data align 1:1 (both empty for this slug).
-  const visibleQuestions = (await page.locator('.faq-item summary').allTextContents()).map((v) => v.trim());
-  const visibleAnswers = await page.locator('.faq-answer p').allTextContents();
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (visibleQuestions.length > 0) {
-    expect(faqNode).toBeTruthy();
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(visibleAnswers);
-  } else {
-    expect(faqNode).toBeUndefined();
-  }
-
-  expect(uploads).toEqual([]);
+test('pdf-extract-odd-even landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/pdf-extract-odd-even/');
 });
 
 test('pdf-extract-odd-even test fixtures match the probe: 5 pages in, 3 odd out and 2 even out', async () => {
@@ -344,7 +257,7 @@ test('pdf-extract-odd-even landing reflows at tablet and desktop widths without 
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/pdf-extract-odd-even/');
     await expectPublicGuide(page);
-    await expect(page.locator('#parity-order')).toBeVisible();
+    await expect(page.locator('.guide-tip')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

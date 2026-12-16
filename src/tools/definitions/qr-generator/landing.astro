@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'You want guests on Wi-Fi without dictating a password',
+    advice: 'Build a WIFI: payload with network name, security type, and hidden flag instead of encoding the password as plain text.',
+    next: { label: 'Share logins with Wi-Fi QR Code', href: '/utilities-tools/wifi-qr/' },
+  },
+  {
+    situation: 'You want a scannable contact card',
+    advice: 'Assemble a vCard 3.0 payload with FN, ORG, TEL, and EMAIL lines, where blank fields drop out automatically.',
+    next: { label: 'Build contact codes with Contact QR Code', href: '/utilities-tools/vcard-qr/' },
+  },
+  {
+    situation: 'You need to check what a printed code contains',
+    advice: 'Scan the printed SVG first to confirm the payload before reprinting; the .txt download preserves the exact encoded string for comparison.',
+    next: { label: 'Decode printed codes with QR Scanner', href: '/utilities-tools/qr-scanner/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="qr-generator-menu-example">
+    <h2 id="qr-generator-menu-example" tabindex="-1">Example: a café menu link becomes a 29×29 code</h2>
+    <p>Pasting <code>https://www.costa-cafe.pt/menu</code> (30 UTF-8 bytes) reports <code>Generated QR (29×29, version 3)</code> with a payload preview of the first 120 characters. Download <code>qr-code.svg</code> for the window sticker and keep <code>qr-code.txt</code> so you can reprint the identical link later.</p>
+    <p>Every payload shares one ceiling: 180 UTF-8 bytes at ECC medium across versions 1 to 9. Accented letters and emoji consume several bytes each, longer text steps the symbol up a version, and empty input is refused with a message asking for text or a URL.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="qr-generator-choices"
+    title="Which QR tool fits the job?"
+    intro="Use QR Generator for plain text and links; switch when the payload is a network login or a contact card."
+    options={settingChoices}
+  />
+</ToolLandingGuide>

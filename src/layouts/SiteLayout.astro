@@ -13,7 +13,6 @@ interface Props {
   locale?: Locale;
   noindex?: boolean;
   alternates?: readonly { locale: Locale; path: string }[];
-  accountLinks?: readonly { label: string; href: string }[];
   appShell?: boolean;
   appEmpty?: boolean;
   appTitle?: string;
@@ -26,7 +25,6 @@ const {
   locale = defaultLocale,
   noindex = false,
   alternates = [],
-  accountLinks,
   appShell = false,
   appEmpty = false,
   appTitle,
@@ -34,8 +32,6 @@ const {
 const text = messages(locale);
 const home = localizedPath('/', locale);
 const appHome = localizedPath('/app/', locale);
-const appDocuments = localizedPath('/app/documents/', locale);
-const appSignIn = localizedPath('/app/sign-in/', locale);
 const canonical = Astro.site ? new URL(path, Astro.site).href : path;
 const pageTitle = `${title} | ${text.brand}`;
 const categoryLinks = toolCategories.map((category) => ({
@@ -61,22 +57,10 @@ const megaGroups = [
 const guideLink = { label: text.guides, href: localizedPath('/guides/', locale) };
 const quickNav = [...categoryLinks.filter(({ category }) => category === 'pdf' || category === 'image'), guideLink];
 
-const rightLinks = accountLinks ?? (appShell
-  ? [
-      { label: text.sharedFiles, href: appDocuments },
-      { label: 'Sign in', href: appSignIn },
-    ]
-  : [
-      { label: text.sharedFiles, href: '/shared-files/' },
-      { label: 'Sign in', href: '/sign-in/' },
-    ]);
-
-const mobileLinks = [guideLink, { label: 'Open app workspace', href: appHome }, ...rightLinks];
+const mobileLinks = [guideLink, { label: 'Open app workspace', href: appHome }];
 const mobileShortcuts = pickLinks(['pdf-converter', 'compress-pdf', 'merge-pdf']);
 const workspaceLinks = [
   { label: 'All tools', href: appHome, icon: 'grid' },
-  { label: 'Documents', href: appDocuments, icon: 'files' },
-  { label: 'Account', href: appSignIn, icon: 'user' },
   { label: text.brand, href: home, icon: 'mark' },
 ] as const;
 
@@ -163,17 +147,9 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
           </nav>
         </div>
         <div class="header-right">
-          {rightLinks.map(({ href, label }, idx) => (
-            <a href={href} class:list={['header-action', idx === rightLinks.length - 1 ? 'button' : 'account-link']} aria-current={current(href)}>
-              {label === text.sharedFiles && <Icon name="files" size={18} />}
-              {label}
-            </a>
-          ))}
-          {!appShell && !accountLinks && (
-            <a href={appSignIn} class="header-action button app-signin-link" aria-current={current(appSignIn)}>
-              Sign in
-            </a>
-          )}
+          <a href={appHome} class="header-action button" aria-current={current(appHome)}>
+            Open app
+          </a>
         </div>
         <details class="app-nav">
           <summary aria-label="Workspace menu"><Icon name="menu" size={20} /></summary>
@@ -247,9 +223,7 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
           <div>
             <h2>Workspace</h2>
             <ul>
-              <li><a href="/shared-files/">Shared files</a></li>
-              <li><a href="/sign-in/">Sign in</a></li>
-              <li><a href="/guides/protect-and-share-sensitive-pdfs-privately/">Private Sharing Guide</a></li>
+              <li><a href="/app/">Open app workspace</a></li>
             </ul>
           </div>
         </div>
@@ -308,9 +282,9 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
     letter-spacing: -0.045em;
   }
   .brand-mark { border-radius: 9px; display: grid; place-items: center; inline-size: 32px; block-size: 32px; background: var(--primary); color: var(--canvas); }
-  .app-mobile-brand, .app-reset-btn, .app-header-title, .app-signin-link,
+  .app-mobile-brand, .app-reset-btn, .app-header-title,
   .tools-menu, .desktop-nav, .header-right, .app-nav { display: none; }
-  .site-header summary, .desktop-nav a, .account-link, .mega-panel a, .mobile-nav a, .footer-workspace {
+  .site-header summary, .desktop-nav a, .mega-panel a, .mobile-nav a, .footer-workspace {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -324,8 +298,8 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
   .site-header summary { list-style: none; }
   .site-header summary::-webkit-details-marker { display: none; }
   .site-header summary:hover, .site-header details[open] summary,
-  .desktop-nav a:hover, .account-link:hover { color: var(--primary); }
-  .desktop-nav a[aria-current], .account-link[aria-current], .mega-panel a[aria-current], .mobile-nav a[aria-current] {
+  .desktop-nav a:hover { color: var(--primary); }
+  .desktop-nav a[aria-current], .mega-panel a[aria-current], .mobile-nav a[aria-current] {
     color: var(--primary);
     text-decoration: underline;
     text-underline-offset: 0.45em;
@@ -475,12 +449,6 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
   body:is(.tool-workspace-active, .app-shell) .header-right {
     display: flex;
     flex-shrink: 0;
-  }
-  body.tool-workspace-active:not(.app-shell) .header-right .header-action:not(.app-signin-link) {
-    display: none !important;
-  }
-  body.tool-workspace-active .header-right .app-signin-link {
-    display: inline-flex;
   }
   body:is(.tool-workspace-active, .app-shell) .header-right .header-action {
     background: var(--canvas);

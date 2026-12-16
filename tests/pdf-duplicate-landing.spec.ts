@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
@@ -127,83 +127,8 @@ async function runAndDownload(page: Page) {
   return download(page, link);
 }
 
-test('pdf-duplicate landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/pdf-duplicate/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/pdf-duplicate\/$/);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Duplicate Every PDF Page (2×)');
-
-  // Section shell: section headings focusable, back-to-tool links.
-  for (const id of ['duplicate-order', 'duplicate-steps', 'copying-semantics', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // No trust phrases and no downloadable examples in the guide; the one
-  // details block stays closed.
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|no uploads? required|zero uploads/i,
-  );
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.pd-technical:not([open])')).toHaveCount(1);
-
-  // Worked example: fixed 2x interleaved order, sizes, rotation, byte sizes.
-  const order = page.locator('section[aria-labelledby="duplicate-order"]');
-  await expect(order).toContainText('Alpha, Alpha, Bravo,');
-  await expect(order).toContainText('612 × 792');
-  await expect(order).toContainText('420 × 595');
-  await expect(order).toContainText('842 × 595');
-  await expect(order).toContainText('2,443 bytes');
-  await expect(order).toContainText('2,102-byte');
-  await expect(order).toContainText('notes-input-duplicate.pdf');
-  await expect(order).toContainText('Exported 6 page(s).');
-  await expect(order).toContainText('my.notes-duplicate.pdf');
-  await expect(order).toContainText('document-duplicate.pdf');
-  await expect(order.locator('a[href="/pdf-tools/pdf-reverse/"]')).toBeVisible();
-
-  // Steps quote the real controls and the fixed (non-live) run behaviour.
-  const steps = page.locator('.pd-steps');
-  await expect(steps).toContainText('Choose PDF');
-  await expect(steps).toContainText('Choose file');
-  await expect(steps).toContainText('Duplicate Pages');
-  await expect(steps).toContainText('does not run the tool on its');
-  await expect(steps).toContainText('-duplicate.pdf');
-
-  // Copying semantics: annotations/link/form/metadata behaviour from the probe.
-  const semantics = page.locator('section[aria-labelledby="copying-semantics"]');
-  await expect(semantics).toContainText('not one of the six output pages');
-  await expect(semantics).toContainText('registers no form fields');
-  await expect(semantics).toContainText('title, author, subject and keywords were blank');
-  await expect(semantics).toContainText('same copied content stream');
-
-  // Failures quote the processor messages verbatim.
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('Could not read "notes.pdf" as an unlocked PDF.');
-  await expect(failures).toContainText('Choose an unlocked PDF file first.');
-  await expect(failures).toContainText('No pages matched that selection.');
-  await expect(failures.locator('a[href="/pdf-tools/unlock-pdf/"]')).toBeVisible();
-
-  // Visible FAQs and structured data align 1:1 (both empty for this slug).
-  const visibleQuestions = (await page.locator('.faq-item summary').allTextContents()).map((v) => v.trim());
-  const visibleAnswers = await page.locator('.faq-answer p').allTextContents();
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (visibleQuestions.length > 0) {
-    expect(faqNode).toBeTruthy();
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(visibleAnswers);
-  } else {
-    expect(faqNode).toBeUndefined();
-  }
-
-  expect(uploads).toEqual([]);
+test('pdf-duplicate landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/pdf-duplicate/');
 });
 
 test('pdf-duplicate test fixtures match the probe: 3 pages in, 6 pages out in interleaved pairs', async () => {
@@ -265,7 +190,7 @@ test('pdf-duplicate landing reflows at tablet and desktop widths without horizon
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/pdf-duplicate/');
     await expectPublicGuide(page);
-    await expect(page.locator('#duplicate-order')).toBeVisible();
+    await expect(page.locator('.guide-tip')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

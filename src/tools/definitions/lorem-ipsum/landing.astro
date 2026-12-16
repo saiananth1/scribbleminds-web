@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import type { Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,393 +10,38 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
 
-const sections = [
-  { id: 'generate-placeholder-text', label: 'Generate placeholder text' },
-  { id: 'worked-example', label: 'Worked example' },
-  { id: 'how-the-text-is-built', label: 'How the text is built' },
-  { id: 'limits-and-edge-cases', label: 'Limits and edge cases' },
-] as const;
-
-// Exact output for Unit: Sentences, Count: 2, from the processor in
-// src/tools/suite/text-suite.ts (lines 320-337) as verified by
-// .scratch/lorem-ipsum-probe/probe.mjs. The branch rotates through five
-// fixed sentences by index; it does not draw random words.
-const sampleSentences2 =
-  'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.';
-
-const workedRows = [
-  { settings: 'Paragraphs, Count 2', paragraphs: '2 paragraphs', sentences: '4 per paragraph — 8 in total', joining: 'Single spaces inside a paragraph; a blank line between paragraphs' },
-  { settings: 'Paragraphs, Count 3 (the starting values)', paragraphs: '3 paragraphs', sentences: '4 per paragraph — 12 in total', joining: 'Single spaces inside a paragraph; a blank line between paragraphs' },
-  { settings: 'Sentences, Count 3', paragraphs: '1 block, no line break', sentences: '3 in total', joining: 'Single spaces between sentences' },
-  { settings: 'Sentences, Count 7', paragraphs: '1 block, no line break', sentences: '7 in total — the sixth repeats the first sentence', joining: 'Single spaces between sentences' },
-] as const;
+const settingChoices = [
+  {
+    situation: 'Wireframe with realistic text blocks',
+    advice: 'Pick Paragraphs and set Count to the number of blocks in the mockup. Each block arrives as four sentences separated from the next by a blank line.',
+  },
+  {
+    situation: 'Headline or button filler',
+    advice: 'Pick Sentences with Count 1 for a single line of filler. Draft the real wording separately, then check its length.',
+    next: { label: 'Size the real draft with Word Counter', href: '/text-tools/word-count/' },
+  },
+  {
+    situation: 'Needing more than 30 blocks',
+    advice: 'Count caps at 30 per run. Generate twice with the same settings and join the results, keeping one blank line between paragraphs.',
+  },
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-  <section class="lx-section" aria-labelledby="generate-placeholder-text">
-    <h2 id="generate-placeholder-text" tabindex="-1">Set a count, then select Generate Lorem</h2>
-    <ol class="lx-steps">
-      <li>
-        <span>
-          <strong>Set Count.</strong> Count starts at 3 and accepts 1 to 30. It is the field shown
-          first on this page. The amount is exact at the level you choose: 3 paragraphs means 3
-          blocks, and 3 sentences means 3 sentences — useful when a card, column or article slot
-          has a fixed amount of room for its final copy.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Select Generate Lorem once to open the workspace.</strong> That first run uses
-          the starting values (Paragraphs, Count 3) and makes the Unit list appear beside Count.
-          Unit is a secondary field, so it is not shown until that first run.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Choose Paragraphs or Sentences, set Count, then check the output before using
-          Copy output.</strong> Paragraphs gives separate blocks for body copy, articles and page
-          sections. Sentences gives one unbroken block for a shorter blurb or caption. There is
-          no summary line under the result — the text itself is the whole output.
-        </span>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="lorem-shapes">
+    <h2 id="lorem-shapes" tabindex="-1">What 2 sentences and 2 paragraphs produce</h2>
+    <p>Asking for 2 sentences returns one block with the first two fixed sentences joined by a single space:</p>
+    <pre><code>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</code></pre>
+    <p>Asking for 2 paragraphs returns eight sentences grouped as two blocks of four with a blank line between them. Count accepts 1 to 30: an empty or zero value falls back to 3, values above 30 clamp to 30, and negatives clamp to 1.</p>
+    <p>Re-running identical settings repeats the identical text, which keeps mockups stable. The tool returns text only with no meta line, so select Copy output to reuse it.</p>
   </section>
 
-  <section class="lx-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">Worked example: counts you can check in the output</h2>
-    <p>
-      The sample below is the exact output for Sentences with Count 2: two sentences on one
-      line, joined by a single space. Paragraphs mode uses the same sentences, grouped four
-      to a paragraph.
-    </p>
-    <figure class="lx-sample">
-      <figcaption>Sample — Unit: Sentences, Count: 2</figcaption>
-      <pre>{sampleSentences2}</pre>
-    </figure>
-    <div class="lx-table-wrap">
-      <table class="lx-table">
-        <caption>What each setting produces</caption>
-        <thead>
-          <tr>
-            <th scope="col">Settings</th>
-            <th scope="col">Paragraphs in the output</th>
-            <th scope="col">Sentences in the output</th>
-            <th scope="col">How the pieces are joined</th>
-          </tr>
-        </thead>
-        <tbody>
-          {workedRows.map((row) => (
-            <tr>
-              <th scope="row">{row.settings}</th>
-              <td>{row.paragraphs}</td>
-              <td>{row.sentences}</td>
-              <td>{row.joining}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-    <p>
-      Count the paragraphs by the blank lines between blocks, and the sentences by their full
-      stops: every sentence in this tool ends with a full stop, and no other full stops appear.
-    </p>
-  </section>
-
-  <section class="lx-section" aria-labelledby="how-the-text-is-built">
-    <h2 id="how-the-text-is-built" tabindex="-1">How the text is built</h2>
-    <dl class="lx-rows">
-      <div>
-        <dt>Five fixed sentences, taken in order</dt>
-        <dd>
-          The generator holds five prewritten pseudo-Latin sentences and picks them by position,
-          not at random and not word by word. The sentences are 8, 11, 10, 11 and 11 words long,
-          each starts with a capital letter and ends with a full stop, and three of the five
-          contain a comma. Because the wording is fixed, the same settings always give the same
-          text.
-        </dd>
-      </div>
-      <div>
-        <dt>Sentences mode: count sentences in one block</dt>
-        <dd>
-          Sentences mode takes the first <code>count</code> sentences from the rotation — the
-          first, the second, and so on — and joins them with single spaces. There is no line
-          break anywhere in the result. After the fifth sentence the rotation starts again, so
-          sentence 6 is the first sentence repeated, sentence 7 is the second, and so on.
-        </dd>
-      </div>
-      <div>
-        <dt>Paragraphs mode: four sentences per paragraph</dt>
-        <dd>
-          Every paragraph has exactly four sentences, joined with single spaces. Paragraphs are
-          separated by a blank line. The first paragraph starts with the first sentence in the
-          rotation; the second paragraph starts with the second sentence, the third with the
-          third, and the starting point moves on by one for each paragraph. After five
-          paragraphs the starting point wraps back to the first sentence, so paragraph 6 is
-          identical to paragraph 1.
-        </dd>
-      </div>
-      <div>
-        <dt>The familiar opening is the first sentence, not a setting</dt>
-        <dd>
-          There is no option to switch the traditional opening on or off. Sentences mode always
-          starts with it, and so does the first paragraph in Paragraphs mode. Later paragraphs
-          start later in the rotation, so only the first block opens that way.
-        </dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="lx-section" aria-labelledby="limits-and-edge-cases">
-    <h2 id="limits-and-edge-cases" tabindex="-1">Limits and edge cases to check</h2>
-    <dl class="lx-rows">
-      <div>
-        <dt>Re-running the same settings repeats the same text</dt>
-        <dd>
-          Selecting Generate Lorem again with the same Unit and Count produces exactly the same
-          output — there is no fresh random version. To change the result, change the amount or
-          the unit: more sentences extend the rotation, and Paragraphs regroups it. If you need
-          text that only looks different, generate a longer run and take the part you need.
-        </dd>
-      </div>
-      <div>
-        <dt>Long output repeats itself every five steps</dt>
-        <dd>
-          Sentences repeat every five, so at Count 30 each of the five sentences appears six
-          times. Paragraph blocks cycle every five paragraphs, so a 30-paragraph result is five
-          distinct paragraphs repeated six times, each starting one sentence later than the
-          one before. Decide whether that repetition matters for the layout you are testing —
-          it is enough for checking spacing, height and wrapping, but it will not pass as
-          varied body copy.
-        </dd>
-      </div>
-      <div>
-        <dt>Count is limited to 1–30, with a fallback to 3</dt>
-        <dd>
-          Count accepts 1 to 30. A value above 30 comes out as 30. Blank, or 0, does not come
-          out as 1 or as nothing: it falls back to the starting value of 3. The field and the
-          processor apply the same 1–30 range, so the amount in the output matches the range
-          on the field.
-        </dd>
-      </div>
-      <div>
-        <dt>Only two units, and no other settings</dt>
-        <dd>
-          Unit offers Paragraphs and Sentences only. There is no words mode, no character count,
-          no list mode, no markup wrapping, no themed vocabulary and no seed or repeat control.
-          If you need an exact word or character total, or paragraphs wrapped for a template,
-          this tool does not do that part — copy the plain text and adjust it where you use it.
-        </dd>
-      </div>
-      <div>
-        <dt>No summary line, and the text is placeholder only</dt>
-        <dd>
-          The output is text with no count, total or label attached to it, so check the amount
-          in the text itself: blank lines for paragraphs, full stops for sentences. The wording
-          is fixed filler for judging a layout before real copy exists — replace it with the
-          real text before anything is published.
-        </dd>
-      </div>
-    </dl>
-    <details class="lx-technical">
-      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="lx-rows">
-          <div>
-            <dt>Exact processor rules</dt>
-            <dd>
-              The branch sits in <code>src/tools/suite/text-suite.ts</code> at lines 320–337,
-              behind the registry entry at <code>src/tools/suite/registry.ts</code> lines
-              2980–2994. The unit is read with a fallback to <code>paragraphs</code>, and only
-              the exact value <code>sentences</code> selects sentences mode; any other value
-              uses paragraphs. The count is clamped with
-              <code>Math.max(1, Math.min(30, Number(values.count) || 3))</code>, so 0, blank
-              and non-numeric values become 3 before clamping, values above 30 become 30, and
-              a negative value becomes 1.
-            </dd>
-          </div>
-          <div>
-            <dt>Rotation and joins</dt>
-            <dd>
-              Sentences mode builds its block by index — sentence <code>i</code> is rotation
-              entry <code>i</code> modulo 5 — and joins with a single space. Paragraphs mode
-              builds each paragraph from four consecutive rotation entries starting at the
-              paragraph index, joins sentences inside a paragraph with a single space, and
-              joins paragraphs with a blank line. There is no <code>Math.random</code> call
-              and no word-level assembly in this branch.
-            </dd>
-          </div>
-          <div>
-            <dt>No meta, rows or download from this branch</dt>
-            <dd>
-              The branch returns only the generated text. It sets no meta line, no table rows
-              and no download, so the summary position above the output stays empty and the
-              only action offered for the result is Copy output.
-            </dd>
-          </div>
-          <div>
-            <dt>Fractional and negative counts</dt>
-            <dd>
-              The Count field steps by whole numbers. In the processor alone, a fractional
-              count such as 2.5 is kept as 2.5 by the clamp and then truncated by the array
-              builder to 2 items, and a negative count clamps to 1. Neither is reachable by
-              stepping the field, and neither raises an error.
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
+  <ToolGuideOptions
+    id="choose-lorem-unit"
+    title="Paragraphs or sentences for this mockup?"
+    intro="Match the unit to the shape you are mocking."
+    options={settingChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .lx-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  .lx-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .lx-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .lx-section p { margin: 0; max-inline-size: 74ch; }
-  .lx-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .lx-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: lx-step;
-  }
-  .lx-steps li {
-    counter-increment: lx-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .lx-steps li::before {
-    content: counter(lx-step);
-    display: grid;
-    place-items: center;
-    min-inline-size: 2rem;
-    min-block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .lx-steps span { min-inline-size: 0; }
-
-  .lx-sample { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
-  .lx-sample figcaption {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .lx-sample pre {
-    margin: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas-soft, #f7f7f7);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 0.875rem;
-    line-height: 1.6;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    min-inline-size: 0;
-  }
-
-  .lx-table-wrap {
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-    overflow-x: auto;
-    min-inline-size: 0;
-  }
-  .lx-table { inline-size: 100%; border-collapse: collapse; font-size: 0.9375rem; line-height: 1.5; }
-  .lx-table caption {
-    padding: 12px 16px 0;
-    text-align: start;
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .lx-table th, .lx-table td { padding: 12px 16px; border-block-end: 1px solid var(--line, #e6e6e6); text-align: start; vertical-align: top; }
-  .lx-table thead th {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-    border-block-end: 3px solid var(--deep-blue, #051c2c);
-  }
-  .lx-table tbody th { font-weight: 700; color: var(--deep-blue, #051c2c); inline-size: 10rem; }
-  .lx-table tbody tr:last-child th, .lx-table tbody tr:last-child td { border-block-end: 0; }
-  .lx-table td { min-inline-size: 0; overflow-wrap: anywhere; }
-
-  .lx-rows { display: grid; margin: 0; }
-  .lx-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .lx-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .lx-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .lx-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  .lx-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .lx-technical summary {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    justify-content: space-between;
-    min-block-size: 44px;
-    padding-block: 16px;
-    border-radius: 0;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-    list-style: none;
-    cursor: pointer;
-  }
-  .lx-technical summary::-webkit-details-marker { display: none; }
-  .lx-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .lx-technical[open] :global(svg) { transform: rotate(90deg); }
-  .lx-technical summary:is(:hover, :focus-visible) {
-    color: var(--primary-pressed, #1c44dc);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-  .lx-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .lx-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .lx-section * { transition: none; }
-  }
-</style>

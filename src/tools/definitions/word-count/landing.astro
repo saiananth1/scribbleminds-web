@@ -1,6 +1,6 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 import CountArt from './CountArt.astro';
 
@@ -16,9 +16,23 @@ const counts = [
   { id: 'characters', name: 'Characters', advice: 'For a character limit. Choose the row with spaces, or without spaces, your limit specifies.' },
   { id: 'reading', name: 'Reading time', advice: 'For a timed slot. Word count ÷ 220, rounded up to whole minutes.' },
 ] as const;
+const submissionChecks = [
+  {
+    situation: 'A form sets a character limit',
+    advice: 'Count just the text that goes into the field. If the instructions say spaces count, read Characters (with spaces). Leave a little room for a final edit, then paste into the form and check its counter.',
+  },
+  {
+    situation: 'A brief sets a word limit',
+    advice: 'Check whether the title, captions or references are included. If only the main text counts, paste that section into the counter on its own. Recheck the final draft after any edits.',
+  },
+  {
+    situation: 'You need to fit a script into a timed slot',
+    advice: 'Use the reading time as a first estimate. For example, 440 words displays as about two minutes at 220 words per minute. Read your script aloud to account for pauses and your speaking pace.',
+  },
+];
 ---
 
-<ToolLandingGuide {marketing} singleColumn>
+<ToolLandingGuide slug={Astro.props.slug} {marketing} singleColumn>
   <section slot="overview" class="counts" aria-labelledby="reading-counts-title">
     <h2 id="reading-counts-title" tabindex="-1">Which count to use for which limit</h2>
     {subtitle && <p class="sub-lead">{subtitle}</p>}
@@ -32,122 +46,16 @@ const counts = [
     </div>
   </section>
 
-  <section aria-labelledby="check-length">
-    <h2 id="check-length" tabindex="-1">{marketing.howToHeading}</h2>
-    <ol class="howto-steps">
-      <li>
-        <span class="step-num" aria-hidden="true">1</span>
-        <span>
-          Type or paste into <strong>Text to analyze</strong>, or use <strong>Import text file (optional)</strong> to
-          open a plain-text draft such as a <code>.txt</code> or <code>.md</code> file.
-        </span>
-      </li>
-      <li>
-        <span class="step-num" aria-hidden="true">2</span>
-        <span>
-          Read the live counts, or select <strong>Count Text</strong> to calculate again. The results table lists
-          Words, both character counts, Lines, Sentences, Paragraphs and Estimated reading time.
-        </span>
-      </li>
-      <li>
-        <span class="step-num" aria-hidden="true">3</span>
-        <span>Compare the row your limit is written against — not just the word total — and edit until that row fits.</span>
-      </li>
-    </ol>
+  <section class="guide-tip" aria-labelledby="word-count-limits-title">
+    <h2 id="word-count-limits-title">How a small edit changes the count</h2>
+    <p>“Send the follow-up.” counts as <strong>3 words and 19 characters</strong> with spaces. Change it to “Send the follow up.” and the character total stays at 19, while the word total rises to 4. The word counter splits text at whitespace.</p>
+    <p>A line that wraps on screen still counts as one line. A line break entered into the text increases the line count. If you’re checking a script or a list, use line breaks between entries to see the count you expect.</p>
   </section>
-
-  <section aria-labelledby="word-count-limits-title">
-    <h2 id="word-count-limits-title" tabindex="-1">Plain-text behaviour, and what to check elsewhere</h2>
-    <p>
-      There is no single “length” of a draft — a limit can be written against any of the counts above, and each is
-      split a different way.
-    </p>
-    <details class="technical">
-      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="wc-rows">
-          <div>
-            <dt>Words</dt>
-            <dd>
-              Whitespace-separated tokens in the trimmed text. A spaced dash (<code>closed — reopen</code>) is three
-              tokens, while the same words hyphen-joined with no spaces (<code>closed—reopen</code>) are one.
-            </dd>
-          </div>
-          <div>
-            <dt>Characters, with and without spaces</dt>
-            <dd>
-              Characters (with spaces) counts every space, tab and line break, including any at the start or end of
-              what you pasted — use it for a limit written as “280 characters including spaces”. Characters (no
-              spaces) removes all whitespace first, then counts the remainder, so the gap between the two rows is
-              all the whitespace in your draft.
-            </dd>
-          </div>
-          <div>
-            <dt>Lines and paragraphs</dt>
-            <dd>
-              Lines counts parts separated by line breaks, blank lines included. Paragraphs counts blocks separated
-              by a blank line, so one line break starts a new line but not a new paragraph. A long paragraph that
-              wraps on screen is one line, and a file that ends with a line break leaves an empty final part, which
-              the line count includes. Words and Paragraphs are calculated from the trimmed text, so trailing
-              breaks do not change those two.
-            </dd>
-          </div>
-          <div>
-            <dt>Sentences</dt>
-            <dd>
-              Pieces of trimmed text separated by runs of <code>.</code>, <code>!</code> or <code>?</code>. Because
-              the split is mechanical, full stops inside abbreviations and decimals also split, and can inflate the
-              total.
-            </dd>
-          </div>
-          <div>
-            <dt>Reading time</dt>
-            <dd>
-              Word count ÷ 220, rounded up to whole minutes. Use it to judge whether a draft roughly fits a timed
-              slot, and allow extra time for headings, pauses, numbers read aloud and a slower reader. This tool has
-              no field to set a different reading speed.
-            </dd>
-          </div>
-          <div>
-            <dt>Plain text in, raw text counted</dt>
-            <dd>
-              This tool reads text, not documents. Paste the text you want counted out of a PDF or Word file, or
-              import a plain-text file (<code>.txt</code>, <code>.md</code> or another text type). What is counted
-              is the text as it appears in <strong>Text to analyze</strong> — including Markdown symbols such as
-              <code>#</code> and <code>*</code> if you import a Markdown file — because the counter does not render
-              the markup first.
-            </dd>
-          </div>
-          <div>
-            <dt>Writing without word spaces counts as blocks</dt>
-            <dd>
-              Words are whitespace-separated tokens, so text written without spaces between words — as in Chinese or
-              Japanese prose — is counted as blocks of text between spaces, not as individual words. A passage with
-              no spaces at all counts as 1 word however long it is. The character rows are the useful counts for
-              such text.
-            </dd>
-          </div>
-          <div>
-            <dt>No guarantees about other counters</dt>
-            <dd>
-              Word processors, social platforms and submission forms each define words and characters their own way
-              — hyphens, dashes, emoji and accents are exactly where definitions part company. This page describes
-              only what this counter does. Before submitting against a strict limit, paste your final text into the
-              destination and check the count shown there.
-            </dd>
-          </div>
-          <div>
-            <dt>Empty field</dt>
-            <dd>
-              With nothing in <strong>Text to analyze</strong>, every count is 0 and the reading time shows 0 min. A
-              field containing only spaces and line breaks still shows those characters in Characters (with spaces)
-              and Lines, while Words stays at 0.
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
+  <ToolGuideOptions
+    id="count-for-a-submission"
+    title="Which count should you use before submitting?"
+    options={submissionChecks}
+  />
 </ToolLandingGuide>
 
 <style>
@@ -167,43 +75,6 @@ const counts = [
   .count-card h3 { font-size: 1.375rem; margin-block-end: 8px; }
   .count-card p { max-inline-size: 32ch; margin-inline: auto; text-wrap: pretty; }
   section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  code { font-size: 0.92em; overflow-wrap: anywhere; }
-  .howto-steps, .technical { margin-block-start: 24px; }
-
-  .technical {
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    border-block-end: 1px solid var(--line, #e6e6e6);
-  }
-  .technical summary {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    justify-content: space-between;
-    min-block-size: 44px;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-    padding-block: 16px;
-    list-style: none;
-  }
-  .technical summary::-webkit-details-marker { display: none; }
-  .technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .technical[open] :global(svg) { transform: rotate(90deg); }
-  .technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
-  .technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  .wc-rows { display: grid; margin: 0; }
-  .wc-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .wc-rows > div:first-child { border-block-start: 0; padding-block-start: 0; }
-  .wc-rows dt { font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .wc-rows dd { margin: 0; overflow-wrap: anywhere; }
-
   @media (max-width: 47.99rem) {
     .counts { text-align: start; }
     .counts > .sub-lead { margin-inline: 0; text-wrap: pretty; }
@@ -212,11 +83,5 @@ const counts = [
     .count-card h3 { font-size: 1.1875rem; margin-block-end: 4px; }
     .count-card p { max-inline-size: 46ch; margin: 0; }
     .art { flex: none; inline-size: clamp(72px, 22vw, 128px); margin: 0; }
-  }
-  @media (min-width: 640px) {
-    .wc-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .technical :global(svg) { transition: none; }
   }
 </style>

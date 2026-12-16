@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -31,73 +31,8 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('heic-to-png landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/heic-to-png/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/heic-to-png\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert HEIC to PNG', level: 1 })).toBeVisible();
-
-  // Section shell: focusable headings, back-to-tool return.
-  for (const id of ['convert-steps', 'file-requirements', 'png-or-jpg', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The published PNG really is still.png from the fixture: size, format, pixels, no alpha.
-  const heicBytes = await readFile(publishedHeic);
-  const pngBytes = await readFile(publishedPng);
-  expect(heicBytes.equals(await readFile(stillHeic))).toBe(true);
-  expect(heicBytes.length).toBe(514);
-  expect(pngBytes.length).toBe(126);
-  expect([...pngBytes.slice(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]); // PNG signature
-  await expect(sharp(pngBytes).metadata()).resolves.toMatchObject({ format: 'png', width: 48, height: 24, hasAlpha: false });
-  expect(await pixel(pngBytes, 8, 12)).toEqual([219, 35, 35, 255]);
-  expect(await pixel(pngBytes, 40, 12)).toEqual([255, 255, 255, 255]);
-
-  // Steps quote the real controls; requirements carry the verified caps and primary-only rule.
-  const steps = page.locator('.hp-steps');
-  await expect(steps).toContainText('Choose HEIC');
-  await expect(steps).toContainText('still photo');
-  await expect(steps).toContainText('Convert HEIC to PNG');
-  const requirements = page.locator('.hp-rows').first();
-  await expect(requirements).toContainText('16 MB');
-  await expect(requirements).toContainText('4,096 px');
-  await expect(requirements).toContainText('12.5 megapixels');
-  await expect(requirements).toContainText('Primary image only');
-  await expect(requirements).toContainText('HDR gain maps');
-
-  // PNG-vs-JPG decision carries the measured full-size numbers and the sibling link.
-  const decision = page.locator('section[aria-labelledby="png-or-jpg"]');
-  await expect(decision).toContainText('lossy quality');
-  await expect(decision).toContainText('92 by default');
-  await expect(page.locator('a[href="/image-tools/heic-to-jpg/"]').first()).toBeVisible();
-
-  // Failure guidance quotes the real refusal wording, including sequence brands and caps.
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('Choose a still PNG, AVIF or HEIC image. Image sequences in these formats are unsupported.');
-  await expect(failures).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
-  await expect(failures).toContainText('avis');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('heic-to-png landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/heic-to-png/');
 });
 
 test('heic-to-png test fixture runs through the real controls: still.png byte-for-byte, proportional width fit, full-size PNG', async ({ page }) => {

@@ -1,0 +1,23 @@
+ok nested objects become dot paths, leaves keep their types -> "{\n  \"app.name\": \"Scribbleminds\",\n  \"app.flags.offline\": true,\n  \"catalog.tools\": 612,\n  \"catalog.site.enabled\": false,\n  \"note\": null\n}"
+ok arrays use bracket indexes, including arrays of objects and nested arrays -> "{\n  \"tags[0]\": \"admin\",\n  \"tags[1]\": \"beta\",\n  \"items[0].sku\": \"A-1\",\n  \"items[0].qty\": 2,\n  \"items[1].sku\": \"B-2\",\n  \"items[1].qty\": 1,\n  \"items[1].price\": 9.5,\n  \"matrix[0][0]\": 1,\n  \"matrix[0][1]\": 2,\n  \"matrix[1][0]\": 3\n}"
+ok empty objects and arrays nested inside leave no key -> "{\n  \"keep\": 1,\n  \"after\": 2\n}"
+ok top-level empty object flattens to an empty object -> "{}"
+ok top-level empty array flattens to an empty object -> "{}"
+ok an object whose only value is empty flattens to an empty object -> "{}"
+ok dotted keys are not escaped and collide with nested paths -> "{\n  \"a.b\": 2,\n  \"c.d.e\": 3\n}"
+ok bracket-looking literal keys are not escaped -> "{\n  \"x[0]\": 2,\n  \"plain\": true\n}"
+ok a bracket-looking literal key collides with a real array index -> "{\n  \"tags[0]\": \"x\"\n}"
+ok top-level array of objects starts keys with a bracket index -> "{\n  \"[0].id\": 1,\n  \"[1].id\": 2\n}"
+ok top-level array of scalars starts keys with a bracket index -> "{\n  \"[0]\": 1,\n  \"[1]\": 2\n}"
+ok top-level number is stored under the empty key -> "{\n  \"\": 42\n}"
+ok top-level string is stored under the empty key -> "{\n  \"\": \"hi\"\n}"
+ok top-level null is stored under the empty key -> "{\n  \"\": null\n}"
+ok top-level boolean is stored under the empty key -> "{\n  \"\": true\n}"
+ok key order is depth-first traversal order, not sorted -> "{\n  \"z.y\": 1,\n  \"z.x\": 2,\n  \"a\": 3\n}"
+ok integer-like object keys enumerate in numeric order and join with a dot -> "{\n  \"2\": \"two\",\n  \"10\": \"ten\",\n  \"101.name\": \"Ada\"\n}"
+ok leaf values keep JSON types and numbers are re-rendered by JSON.stringify -> "{\n  \"s\": \"text\",\n  \"exp\": 100,\n  \"dec\": 1.5,\n  \"neg\": -3,\n  \"b\": false,\n  \"z\": null,\n  \"empty\": \"\"\n}"
+ok duplicate keys in the JSON text keep the last value from JSON.parse -> "{\n  \"a\": 2\n}"
+ok input whitespace and line breaks do not reach the output -> "{\n  \"a.b\": 1\n}"
+ok empty input is refused by JSON.parse -> throws "Unexpected end of JSON input" (Node; browser recomputes in-page)
+ok a trailing comma is refused by JSON.parse -> throws "Expected double-quoted property name in JSON at position 7 (line 1 column 8)" (Node; browser recomputes in-page)
+wrote /Users/sai/Documents/Scribbleminds/tests/fixtures/examples/json-flatten/cases.json

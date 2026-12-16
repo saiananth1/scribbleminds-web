@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const densityChoices = [
+  {
+    situation: 'Comparing two screens offered side by side',
+    advice: 'Enter each frame with its own diagonal and compare the PPI figures. The higher density reads sharper at a normal viewing distance.',
+  },
+  {
+    situation: 'Checking whether a frame suits fullscreen video',
+    advice: 'Read the Class row first, then the shape. A 16:9 frame matches the shape most video players expect, so playback usually fills the screen.',
+    next: { label: 'Simplify the shape in Aspect Ratio Calculator', href: '/utilities-tools/aspect-ratio/' },
+  },
+  {
+    situation: 'Sizing an export before editing the actual file',
+    advice: 'Use Megapixels to judge total detail, then finish the file in an image tool. This calculator reports figures only and never alters files.',
+    next: { label: 'Scale photos in Resize Image', href: '/image-tools/resize-image/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="resolution-calculator-example">
+    <h2 id="resolution-calculator-example" tabindex="-1">Example: a widescreen monitor and a small camera frame</h2>
+    <p>At the defaults of Width 1920, Height 1080, and Diagonal (inches) 24, the rows read Megapixels 2.07 MP, Aspect ratio 16:9, PPI 91.8, and Class Full HD (1080p). The density figure comes from your diagonal, so the same frame on a smaller screen reads sharper.</p>
+    <p>Enter 640 and 480 with a 3.5 diagonal for an older compact frame and the rows read 0.31 MP, a 4:3 shape, PPI 228.6, and an SD class label. The class row reflects element count alone, so color depth and refresh smoothness stay out of scope.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="resolution-calculator-decisions"
+    title="Reading the result rows"
+    intro="Match each row to the question you brought before editing anything."
+    options={densityChoices}
+  />
+</ToolLandingGuide>

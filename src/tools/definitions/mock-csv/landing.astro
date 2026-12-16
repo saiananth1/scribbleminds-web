@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import type { Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,343 +10,63 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
 
-// Exact output for Count 3, Seed 42, verified with
-// .scratch/mock-csv-probe/probe.mjs (a verbatim port of seededRandom,
-// mockRows and toCsv in src/tools/suite/data-extras.ts) and recorded in
-// tests/fixtures/examples/mock-csv/cases.json. LF-joined, no trailing
-// line feed, download name mock-data.csv.
-const workedOutput = [
-  'id,name,email,city,amount,active,created_at',
-  '1,Frank Johnson,frank.johnson@mail.org,New York,581.51,true,2026-02-07',
-  '2,Rosa Moreau,rosa.moreau@corp.net,Seoul,854.67,true,2026-02-14',
-  '3,Carol Moreau,carol.moreau@corp.net,Tokyo,925.31,true,2026-04-25',
-].join('\n');
-
-const workedMeta = 'Generated 3 mock row(s) (seed 42).';
-
-const sections = [
-  { id: 'generate-rows', label: 'Generate' },
-  { id: 'fixed-columns', label: 'Fixed columns' },
-  { id: 'worked-example', label: 'Worked example' },
-  { id: 'limits-and-details', label: 'Limits' },
-] as const;
+const formatChoices = [
+  {
+    situation: 'Same layout needed in JSON, SQL, or TypeScript',
+    advice: 'This generator always writes the fixed seven-column CSV. Keep the Count and Seed, then rebuild the identical rows in another format.',
+    next: { label: 'Render the same seed as JSON or SQL', href: '/data-tools/mock-data-generator/' },
+  },
+  {
+    situation: 'Seed 0 replays Seed 42 unexpectedly',
+    advice: 'A zero seed counts as missing and falls back to 42. Enter any nonzero seed, such as 7, when you want a different table with the same shape.',
+  },
+  {
+    situation: 'Imported columns look uneven or codes lose zeros',
+    advice: 'The CSV text keeps ragged rows and values like 00123 intact, but a spreadsheet may reinterpret them. Check widths and text formatting before relying on the import.',
+    next: { label: 'Check row widths with CSV Validator', href: '/data-tools/csv-validator/' },
+  },
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-  <div class="mc-guide">
-    <section class="mc-section" aria-labelledby="generate-rows">
-      <h2 id="generate-rows" tabindex="-1">Same seed, same dataset</h2>
-      <ol class="mc-steps">
-        <li>
-          <span>
-            <strong>Set Count and Seed.</strong> <strong>Count</strong> starts at 10 and <strong>Seed</strong>
-            starts at 42. On the landing stage only Count shows at first; Seed is a secondary field that
-            appears after the first <strong>Mock CSV Generator</strong> click opens the workspace. There is no
-            schema, column or delimiter field: the seven columns below are the whole dataset shape.
-          </span>
-        </li>
-        <li>
-          <span>
-            <strong>Select Mock CSV Generator.</strong> Rows are drawn from one seeded stream in a fixed
-            order, eight draws per row, so the same Count and Seed give exactly the same CSV every time.
-            The status line reads <code>{workedMeta}</code> for the worked example below.
-          </span>
-        </li>
-        <li>
-          <span>
-            <strong>Copy output or download mock-data.csv.</strong> Both carry the same text: a header
-            row, then one line per row, comma-separated and joined with line feeds, with no trailing
-            line feed after the last row. Raising Count with the same Seed leaves the earlier rows
-            unchanged, because each row consumes the next eight draws in turn.
-          </span>
-        </li>
-      </ol>
-      <p>
-        Every name, email address, city, amount and date in the output is a generated sample drawn from
-        built-in lists. Treat the names and addresses as fixture text, not as people or contact details.
-      </p>
-    </section>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="mock-csv-example">
+    <h2 id="mock-csv-example" tabindex="-1">Example: Count 3 with Seed 42</h2>
+    <p>Count 3 and Seed 42 always produce the same three person rows with the meta <code>Generated 3 mock row(s) (seed 42).</code>:</p>
+    <div class="mcsv-example">
+      <p class="mcsv-label">CSV output (mock-data.csv)</p>
+      <pre><code>id,name,email,city,amount,active,created_at
+1,Frank Johnson,frank.johnson@mail.org,New York,581.51,true,2026-02-07
+2,Rosa Moreau,rosa.moreau@corp.net,Seoul,854.67,true,2026-02-14
+3,Carol Moreau,carol.moreau@corp.net,Tokyo,925.31,true,2026-04-25</code></pre>
+    </div>
+    <p>Active arrives as the strings <code>true</code> and <code>false</code>, and the <code>created_at</code> dates are fixed 2026 values from the seeded generator rather than today. Re-running the pair returns byte-identical text, and <strong>Download mock-data.csv</strong> carries the same bytes. Counts above 500 clamp to 500 rows, and output joins lines with LF and no trailing newline.</p>
+  </section>
 
-    <section class="mc-section" aria-labelledby="fixed-columns">
-      <h2 id="fixed-columns" tabindex="-1">The fixed seven columns</h2>
-      <p>
-        Columns always appear in this order, under these exact header names. Nothing on the page can
-        rename, reorder, add or remove a column.
-      </p>
-      <div class="mc-table-scroll" role="region" aria-labelledby="fixed-columns" tabindex="0">
-        <table class="mc-schema">
-          <caption class="visually-hidden">Fixed Mock CSV columns and how each value is generated</caption>
-          <thead>
-            <tr><th scope="col">Column</th><th scope="col">Generated value</th></tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th scope="row"><code>id</code></th>
-              <td>Sequence within the file, starting at 1 for the first data row.</td>
-            </tr>
-            <tr>
-              <th scope="row"><code>name</code></th>
-              <td>A first name from a built-in list of 20, a space, then a last name from a built-in list of 16.</td>
-            </tr>
-            <tr>
-              <th scope="row"><code>email</code></th>
-              <td>The same row&rsquo;s first and last names, lowercased and joined with a dot, then <code>@</code> and one of four built-in domains: example.com, mail.org, corp.net or team.io.</td>
-            </tr>
-            <tr>
-              <th scope="row"><code>city</code></th>
-              <td>One of ten built-in cities: New York, Tokyo, Berlin, Toronto, Sydney, Lisbon, Oslo, Nairobi, Seoul or Austin.</td>
-            </tr>
-            <tr>
-              <th scope="row"><code>amount</code></th>
-              <td>A number from 10 up to just under 1000 before rounding, rounded to cents. It is written as plain number text, so the CSV does not force a trailing zero.</td>
-            </tr>
-            <tr>
-              <th scope="row"><code>active</code></th>
-              <td>The text <code>true</code> or <code>false</code> &mdash; not a boolean value. A draw above 0.35 gives <code>true</code>, so roughly 65% of rows are <code>true</code>.</td>
-            </tr>
-            <tr>
-              <th scope="row"><code>created_at</code></th>
-              <td>A 2026 date as <code>YYYY-MM-DD</code>, with month 01 to 12 and day 01 to 28. The year is always 2026 and no day past the 28th is ever generated.</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p>
-        Values are drawn independently for each row, with repeats allowed: the same name, city or email
-        sample can appear more than once in a larger file.
-      </p>
-    </section>
-
-    <section class="mc-section" aria-labelledby="worked-example">
-      <h2 id="worked-example" tabindex="-1">Worked example: Count 3, Seed 42</h2>
-      <p>
-        Set <strong>Count</strong> to 3 and <strong>Seed</strong> to 42, then select
-        <strong>Mock CSV Generator</strong>. The output is exactly this text &mdash; these are generated
-        sample rows, not real people or accounts &mdash; and the status line reads
-        <code>{workedMeta}</code>. Downloading saves the same text as <code>mock-data.csv</code>.
-      </p>
-      <div class="mc-example">
-        <figure>
-          <figcaption>Output &mdash; Count 3, Seed 42</figcaption>
-          <pre class="mc-output">{workedOutput}</pre>
-        </figure>
-      </div>
-      <p>
-        The first row shows the draw order. Draw 1 picks the first name, draw 2 the last name, draw 3
-        the amount, draw 4 the day of the month, draw 5 the email domain, draw 6 the city, draw 7 the
-        <code>active</code> text and draw 8 the month. Because that order never changes, another run
-        with Seed 42 replays the same rows in the same order.
-      </p>
-    </section>
-
-    <section class="mc-section" aria-labelledby="limits-and-details">
-      <h2 id="limits-and-details" tabindex="-1">Limits: count, seed and the fixed lists</h2>
-      <dl class="mc-rows">
-        <div>
-          <dt>Count is rounded and clamped to 1 to 500</dt>
-          <dd>
-            A fractional Count is rounded first, so 2.6 gives 3 rows and 2.4 gives 2. Counts above 500
-            stop at 500 and negative counts stop at 1. Count 0, or an empty Count, does not give an
-            empty file: it falls back to 10 rows.
-          </dd>
-        </div>
-        <div>
-          <dt>Seed 0 replays Seed 42</dt>
-          <dd>
-            An empty Seed also falls back to 42, and a fractional Seed is rounded before generating, so
-            7.6 behaves as Seed 8. A negative Seed is kept as typed and is named in the status line, for
-            example <code>Generated 2 mock row(s) (seed -7).</code>
-          </dd>
-        </div>
-        <div>
-          <dt>No custom columns, lists or ranges</dt>
-          <dd>
-            The page offers only Count and Seed. You cannot choose columns, name banks, cities, domains,
-            amount ranges, date years or the <code>active</code> threshold, and there is no delimiter or
-            format choice: the output is always this comma-separated CSV with a header row.
-          </dd>
-        </div>
-        <div>
-          <dt>Reproducible, not secret</dt>
-          <dd>
-            The seeded stream is a small predictable generator chosen so fixtures repeat exactly. Keep a
-            Seed when a test, demo or bug report must reproduce the same rows, and change the Seed for a
-            different sample set. Do not use the output as passwords, tokens or real identities.
-          </dd>
-        </div>
-      </dl>
-      <details class="mc-technical">
-        <summary>Technical details <Icon name="chevron" size={20} /></summary>
-        <div>
-          <dl class="mc-rows">
-            <div>
-              <dt>Seeded stream</dt>
-              <dd>
-                The generator starts from <code>seed &gt;&gt;&gt; 0</code>, using 1 if that is 0, and then
-                steps a linear congruential generator: each draw sets
-                <code>state = (state * 1664525 + 1013904223) &gt;&gt;&gt; 0</code> and returns
-                <code>state / 4294967296</code>. Through the page, Seed 0 never reaches that fallback,
-                because the processor replaces 0 with 42 first; a Seed of -7 reaches it as the unsigned
-                value 4294967289.
-              </dd>
-            </div>
-            <div>
-              <dt>Count and Seed handling</dt>
-              <dd>
-                Count is <code>Math.max(1, Math.min(500, Math.round(Number(count) || 10)))</code> and
-                Seed is <code>Math.round(Number(seed) || 42)</code>, so the status line always names the
-                clamped count and the rounded seed actually used.
-              </dd>
-            </div>
-            <div>
-              <dt>CSV rendering</dt>
-              <dd>
-                Fields are joined with commas and rows with a line feed, header first and no trailing
-                line feed. The renderer quotes a field that contains a comma, a double quote or a line
-                feed and doubles any double quote inside it, although no built-in bank value contains
-                those characters, so generated rows need no quoting. The download is
-                <code>mock-data.csv</code> with content type <code>text/csv</code> and carries the same
-                text as the output panel.
-              </dd>
-            </div>
-            <div>
-              <dt>Draw order per row</dt>
-              <dd>
-                First name, last name, amount, day, email domain, city, <code>active</code>, then month.
-                The email reuses the row&rsquo;s two names, and the date combines the drawn month with
-                the day drawn earlier in the same row. The <code>id</code> is simply the row&rsquo;s
-                position in the file and consumes no draw.
-              </dd>
-            </div>
-          </dl>
-        </div>
-      </details>
-    </section>
-  </div>
+  <ToolGuideOptions
+    id="mock-csv-format-choice"
+    title="When the fixed CSV shape fits your test"
+    intro="Use the same Count and Seed discipline to repeat a table, switch formats, or verify an import."
+    options={formatChoices}
+  />
 </ToolLandingGuide>
 
 <style>
-  .mc-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  .mc-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .mc-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .mc-section p { max-inline-size: 74ch; margin: 0; }
-  .mc-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .mc-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: mc-step; }
-  .mc-steps li {
-    counter-increment: mc-step;
+  .mcsv-example {
     display: grid;
-    gap: 8px;
-    align-content: start;
+    gap: 8px 20px;
+    margin-block: 20px;
     min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
+    grid-template-columns: minmax(0, 1fr);
   }
-  .mc-steps li::before {
-    content: counter(mc-step);
-    display: grid;
-    place-items: center;
-    min-inline-size: 2rem;
-    min-block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .mc-steps span { min-inline-size: 0; }
-
-  .mc-table-scroll { overflow-x: auto; min-inline-size: 0; }
-  .mc-schema { inline-size: 100%; border-collapse: collapse; font-size: 0.9375rem; }
-  .mc-schema th, .mc-schema td {
-    padding-block: 10px;
-    padding-inline-end: 16px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    text-align: start;
-    vertical-align: top;
-  }
-  .mc-schema thead th { border-block-start: 0; color: var(--deep-blue, #051c2c); }
-  .mc-schema tbody th { white-space: nowrap; font-weight: 600; }
-
-  .mc-example { display: grid; gap: 16px; min-inline-size: 0; }
-  .mc-example figure { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
-  .mc-example figcaption {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .mc-example pre {
+  .mcsv-label { font-weight: 600; }
+  .mcsv-example pre {
     margin: 0;
     padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    background: var(--canvas-soft, #f7f7f7);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 0.875rem;
+    background: var(--canvas-softer);
+    overflow: auto;
+    font-size: .875rem;
     line-height: 1.6;
-    overflow-x: auto;
-    min-inline-size: 0;
-  }
-
-  .mc-rows { display: grid; margin: 0; }
-  .mc-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .mc-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .mc-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .mc-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  .mc-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .mc-technical summary {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    justify-content: space-between;
-    min-block-size: 44px;
-    padding-block: 16px;
-    border-radius: 0;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-    list-style: none;
-    cursor: pointer;
-  }
-  .mc-technical summary::-webkit-details-marker { display: none; }
-  .mc-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .mc-technical[open] :global(svg) { transform: rotate(90deg); }
-  .mc-technical summary:is(:hover, :focus-visible) {
-    color: var(--primary-pressed, #1c44dc);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-  .mc-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .mc-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .mc-section * { transition: none; }
   }
 </style>

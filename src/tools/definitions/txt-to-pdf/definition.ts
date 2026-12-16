@@ -50,9 +50,8 @@ export default defineTool({
           },
           {
             icon: 'share',
-            title: 'Download Instantly or Share With One Recipient',
-            body: 'Save the finished PDF straight to your device as soon as conversion completes, or click Share privately afterward to generate an expiring link locked to a single verified email address.',
-            links: [{ label: 'Shared files', href: '/shared-files/' }],
+            title: 'Download Instantly',
+            body: 'Save the finished PDF straight to your device as soon as conversion completes.',
           },
         ],
         howToHeading: 'How to Convert a TXT File to PDF for Free',
@@ -60,7 +59,7 @@ export default defineTool({
           'Drag and drop a UTF-8 .txt file (up to 256 KiB) into the blue dropzone, or click Choose TXT to pick one from your device.',
           'Confirm that your text fits within 50 pages and uses standard ASCII or Western European characters.',
           'Select Convert TXT to PDF to wrap lines, format tabs, and build the PDF locally in your browser.',
-          'Click Download PDF to save your searchable document, or use Share privately to send a recipient-locked link.',
+          'Click Download PDF to save your searchable document.',
         ],
         artworkVariant: 'convert-pdf',
         faqsHeading: 'TXT to PDF FAQs',
@@ -88,12 +87,12 @@ export default defineTool({
           {
             question: 'Are my TXT files uploaded anywhere during conversion?',
             answer:
-              'No. Your text file is decoded and assembled into a PDF inside your own browser tab with zero network uploads. A file only leaves your device if you deliberately choose Share privately after converting.',
+              'No. Your text file is decoded and assembled into a PDF inside your own browser tab with zero network uploads. Nothing leaves your device.',
           },
           {
             question: 'Is this TXT to PDF converter free to use without signing up?',
             answer:
-              'Yes. Converting TXT files to PDF on Scribbleminds is completely free for guests with no watermarks, daily limits, or account registration. Sign-in is only required if you create a private recipient-only share link.',
+              'Yes. Converting TXT files to PDF on Scribbleminds is completely free for guests with no watermarks, daily limits, or account registration. No sign-in needed.',
           },
         ],
         relatedSlugs: ['pdf-converter', 'csv-to-pdf', 'html-to-pdf', 'merge-pdf', 'compress-pdf'],

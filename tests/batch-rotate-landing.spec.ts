@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -68,83 +68,8 @@ async function downloadNamed(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('batch-rotate landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/batch-rotate/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/batch-rotate\/$/);
-  await expect(page.getByRole('heading', { name: 'Batch Rotate', level: 1 })).toBeVisible();
-
-  for (const id of ['rotate-steps', 'worked-example', 'angle-flip', 'stored-orientation', 'limits-downloads', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  // This suite tool carries no marketing FAQs, so no FAQ list is rendered.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-
-  // No trust phrases and no downloadable files anywhere in the guide sections.
-  const guideText = (await page.locator('.rt-section').allTextContents()).join('\n').toLowerCase();
-  for (const phrase of [
-    'runs in your browser', 'run in your browser', 'no sign-up', 'no signup', 'stays intact',
-    'no uploads', 'zero uploads', 'nothing is uploaded', 'never leaves', '100% local',
-    'processed locally', 'on this device', 'locally in', 'your device',
-  ]) {
-    expect(guideText, `guide must not contain banned phrase: ${phrase}`).not.toContain(phrase);
-  }
-  await expect(page.locator('.tool-guide-content a[href$=".zip"], .tool-guide-content a[download]')).toHaveCount(0);
-
-  // Fixture inputs match the byte counts and dimensions in the worked example.
-  expect((await readFile(cornersPng)).length).toBe(721);
-  expect((await readFile(uprightPng)).length).toBe(912);
-  expect((await readFile(orientedJpg)).length).toBe(1284);
-  await expect(sharp(await readFile(cornersPng)).metadata()).resolves.toMatchObject({ format: 'png', width: 240, height: 120, hasAlpha: true });
-  await expect(sharp(await readFile(uprightPng)).metadata()).resolves.toMatchObject({ format: 'png', width: 120, height: 240, hasAlpha: true });
-  const orientedMeta = await sharp(await readFile(orientedJpg)).metadata();
-  expect(orientedMeta).toMatchObject({ format: 'jpeg', width: 240, height: 120, orientation: 6 });
-
-  // Steps quote the real controls and the ZIP-only multi-file download.
-  const steps = page.locator('.rt-steps');
-  await expect(steps).toContainText('Choose files');
-  await expect(steps).toContainText('degrees');
-  await expect(steps).toContainText('Batch Rotate');
-  await expect(steps).toContainText('Download transformed-images.zip');
-  await expect(page.locator('table')).toContainText('corners-transformed.png');
-  await expect(page.locator('table')).toContainText('Blue / red / white / green');
-  await expect(page.locator('table')).toContainText('120 × 240');
-
-  const angleFlip = page.locator('section[aria-labelledby="angle-flip"]');
-  await expect(angleFlip).toContainText('no custom angle');
-  await expect(angleFlip).toContainText('becomes 0');
-  await expect(angleFlip.locator('a[href="/image-tools/flip-image/"]')).toBeVisible();
-
-  const orientation = page.locator('section[aria-labelledby="stored-orientation"]');
-  await expect(orientation).toContainText('createImageBitmap');
-  await expect(orientation).toContainText('from-image');
-
-  // Limits and failure detail stay in closed details until opened.
-  const limits = page.locator('details.rt-technical').first();
-  await expect(limits).not.toHaveAttribute('open', '');
-  await limits.locator('summary').click();
-  await expect(limits).toContainText('40,000,000 pixels');
-  await expect(limits).toContainText('at most 20 files');
-  await expect(limits).toContainText('not renumbered');
-  await expect(limits).toContainText('stored uncompressed');
-
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('no partial ZIP');
-  const failureDetails = failures.locator('details.rt-technical');
-  await failureDetails.locator('summary').click();
-  await expect(failureDetails).toContainText('Image exceeds the 40-megapixel browser canvas limit.');
-  await expect(failureDetails).toContainText('Choose at least one image first.');
-  await expect(failureDetails).toContainText('Could not encode image.');
-
-  expect(uploads).toEqual([]);
+test('batch-rotate landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/batch-rotate/');
 });
 
 test('batch-rotate fixtures run through the real controls: batch ZIP at 90, then single turns at 270, 180, flip-plus-90 and a snapped 45', async ({ page }) => {

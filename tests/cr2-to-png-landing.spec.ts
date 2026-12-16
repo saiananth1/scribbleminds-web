@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -54,103 +54,8 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('cr2-to-png landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/cr2-to-png/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/cr2-to-png\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert CR2 to PNG', level: 1 })).toBeVisible();
-
-  // No downloadable examples in the guide, and none of the banned trust phrases in the visible copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|stays intact|no uploads? required|zero uploads/i,
-  );
-
-  // Section shell: section headings focusable, back-to-tool link.
-  for (const id of ['convert-steps', 'worked-example', 'developed-color', 'caps-and-variants', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The test fixture itself: real CR2 bytes, TIFF header + CR\x02\x00 at offset 8, known hash.
-  const fixture = await readFile(fixtureCr2);
-  expect(fixture.length).toBe(7489116);
-  expect(createHash('sha256').update(fixture).digest('hex')).toBe(
-    'db78660d48589130d99e0bc621424851eb0f84df052634fb5bc89c7a02fe7033',
-  );
-  expect([...fixture.subarray(0, 4)]).toEqual([73, 73, 42, 0]); // "II*\0" little-endian TIFF
-  expect([...fixture.subarray(8, 12)]).toEqual([67, 82, 2, 0]); // "CR\x02\x00"
-
-  // Steps quote the real controls; the worked example carries the probe-verified numbers.
-  const steps = page.locator('.cr-steps');
-  await expect(steps).toContainText('Choose CR2');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('Convert CR2 to PNG');
-  await expect(steps).toContainText('photo.png');
-  const example = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(example).toContainText('7,489,116 B');
-  await expect(example).toContainText('3,522 × 2,348');
-  await expect(example).toContainText('13,312,843 B');
-  await expect(example).toContainText('84, 95, 76, 255');
-  await expect(example).toContainText('224, 172, 138, 255');
-  await expect(example).toContainText('1,472,744 B');
-  await expect(example).toContainText('76, 92, 83, 255');
-  await expect(example).toContainText('1,536 × 1,024');
-  await expect(example).toContainText('47, 62, 55, 255');
-
-  // Development truths: 8-bit sRGB, opaque, orientation applied, JPG sibling linked.
-  const developed = page.locator('section[aria-labelledby="developed-color"]');
-  await expect(developed).toContainText('8-bit sRGB');
-  await expect(developed).toContainText('opaque');
-  await expect(developed).toContainText('orientation');
-  await expect(developed.locator('a[href="/image-tools/cr2-to-jpg/"]')).toBeVisible();
-
-  // Caps honesty: oversize developments refuse before resizing, and there is no preview fallback.
-  const caps = page.locator('section[aria-labelledby="caps-and-variants"]');
-  await expect(caps).toContainText('4,096 px');
-  await expect(caps).toContainText('12.5 megapixels');
-  await expect(caps).toContainText('before any Width or Height resizing');
-  await expect(caps).toContainText('no preview fallback');
-
-  // Limits, coded read settings and failure wording live in closed detail until opened.
-  const details = page.locator('.cr-technical');
-  await expect(details).not.toHaveAttribute('open', '');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('use-camera-wb');
-  await expect(details).toContainText('byte-identical');
-  await expect(details).toContainText(
-    'This file could not be read as a supported image. Choose a valid file in one of the listed formats.',
-  );
-  await expect(details).toContainText(
-    'This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.',
-  );
-  await expect(details).toContainText('Check the image settings and try again.');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('cr2-to-png landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/cr2-to-png/');
 });
 
 test('cr2-to-png test fixture runs through the real controls: full-size development, fitted width, published refusal', async ({ page }) => {

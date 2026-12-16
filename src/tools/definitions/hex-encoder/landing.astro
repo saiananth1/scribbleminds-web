@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const formatChoices = [
+  {
+    situation: 'Hex output needs to become readable text again',
+    advice: 'Nothing on this page decodes. Copy the spaced sequence across and decode it there.',
+    next: { label: 'Decode bytes with Hex to Text Decoder', href: '/developer-tools/hex-decoder/' },
+  },
+  {
+    situation: 'Same text needed as binary or decimal codes instead',
+    advice: 'Use the binary converter for 8-bit groups or the ASCII converter for decimal codes. Both read plain text the same way.',
+    next: { label: 'Convert text with Binary Text Encoder', href: '/developer-tools/binary-converter/' },
+  },
+  {
+    situation: 'Accented letters produce longer output than expected',
+    advice: 'Those characters need multiple UTF-8 bytes, so each byte adds its own pair. Shorten the input to basic letters if the destination expects one pair per character.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="hex-encoder-example">
+    <h2 id="hex-encoder-example" tabindex="-1">Example: what Hi becomes in hex</h2>
+    <p>Paste Hi into Plain text and select Encode Hex. The output reads 48 69: one pair per letter, separated by a single space.</p>
+    <p>Add an exclamation mark and the output grows to 48 69 21. Every character counts, so spaces and line breaks each add their own pair too.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="hex-encoder-decisions"
+    title="Reading the output and choosing a format"
+    intro="Match your next step to what the hex pairs are for."
+    options={formatChoices}
+  />
+</ToolLandingGuide>

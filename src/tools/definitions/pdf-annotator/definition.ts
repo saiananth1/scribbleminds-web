@@ -53,10 +53,9 @@ export default defineTool({
           body: 'Every annotation floats over the live page preview and appears in a labelled list with select and delete controls. Empty notes, oversized files, and page-range problems are flagged before export so nothing fails silently.',
         },
         {
-          icon: 'share',
-          title: 'Download or Share the Annotated PDF Privately',
-          body: 'Save the annotated PDF straight to your device, or click Share privately to create an expiring link restricted to one verified recipient email address.',
-          links: [{ label: 'Shared files', href: '/shared-files/' }],
+          icon: 'download',
+          title: 'Save the result',
+          body: 'Save the annotated PDF straight to your device.',
         },
       ],
       howToHeading: 'How to Annotate a PDF Online for Free',
@@ -64,7 +63,7 @@ export default defineTool({
         'Choose or drag an unlocked PDF (up to 10 MB and 100 pages) into the drop zone.',
         'Pick highlight, draw, note, rectangle, ellipse, or arrow, then work on the page preview.',
         'Drag annotations to move them, pull the resize handle or use the arrow and plus/minus keys, and type your note wording.',
-        'Select Save PDF, then download your annotated copy or send it through a recipient-only private link.',
+        'Select Save PDF, then download your annotated copy.',
       ],
       artworkVariant: 'pdf-pages',
       faqsHeading: 'Annotate PDF FAQs',
@@ -83,7 +82,7 @@ export default defineTool({
         },
         {
           question: 'Are my files uploaded to Scribbleminds?',
-          answer: 'No. Annotation happens completely inside your browser tab, so file contents never travel over the network unless you later opt to use Share privately.',
+          answer: 'No. Annotation happens completely inside your browser tab, so file contents never travel over the network.',
         },
         {
           question: 'Is annotating a PDF free without signing up?',

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -80,84 +80,8 @@ async function expectExactScale(page: Page, entry: TypeScaleCase) {
   await expect(workbench(page).locator('[data-wb-error]')).toBeHidden();
 }
 
-test('type-scale landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const cases = byName(await loadCases());
-  expect(cases.get('defaults-16-1.25')!.meta).toBe('Base 16px · Ratio 1.25');
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/design-tools\/type-scale\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['generate-scale', 'worked-examples', 'how-the-steps-work', 'limits-and-output']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and output structure; there is no example download.
-  const steps = page.locator('section[aria-labelledby="generate-scale"]');
-  await expect(steps.locator('.tscale-steps')).toContainText('Base font size (px)');
-  await expect(steps.locator('.tscale-steps')).toContainText('Scale ratio');
-  await expect(steps.locator('.tscale-steps')).toContainText('1.250 (Major Third)');
-  await expect(steps.locator('.tscale-steps')).toContainText('Generate Scale');
-  await expect(steps.locator('.tscale-steps')).toContainText('Base 16px · Ratio 1.25');
-  await expect(steps.locator('.tscale-steps')).toContainText('Step/px/rem');
-  await expect(steps).toContainText('no CSS variable declarations');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verified outputs across defaults, Golden Ratio, and larger base.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('Base 16px · Ratio 1.25');
-  await expect(examples).toContainText('25.00px');
-  await expect(examples).toContainText('1.563rem');
-  await expect(examples).toContainText('48.83px');
-  await expect(examples).toContainText('3.052rem');
-  await expect(examples).toContainText('Base 16px · Ratio 1.618');
-  await expect(examples).toContainText('177.42px');
-  await expect(examples).toContainText('11.089rem');
-  await expect(examples).toContainText('Base 20px · Ratio 1.25');
-  await expect(examples).toContainText('20.00px');
-  await expect(examples).toContainText('1.250rem');
-
-  // How section explains the formula, fixed 16px rem divisor, and all 7 ratio choices.
-  const how = page.locator('section[aria-labelledby="how-the-steps-work"]');
-  await expect(how).toContainText('base × ratio');
-  await expect(how).toContainText('px ÷ 16');
-  await expect(how).toContainText('1.125 (Major Second)');
-  await expect(how).toContainText('1.618 (Golden Ratio)');
-
-  // Limits quote the 10px floor, unrounded fractional base, and nine-row table only.
-  const limits = page.locator('section[aria-labelledby="limits-and-output"]');
-  await expect(limits).toContainText('Base 10px · Ratio 1.25');
-  await expect(limits).toContainText('0.625rem');
-  await expect(limits).toContainText('Base 16.5px · Ratio 1.25');
-  await expect(limits).toContainText('1.031rem');
-  await expect(limits).toContainText('no CSS text block');
-
-  // Technical detail stays in a closed disclosure until opened.
-  const details = page.locator('section[aria-labelledby="limits-and-output"] .tscale-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText("Math.max(10, num('base', 16))");
-  await expect(details).toContainText('Number(null) is 0');
-  await expect(details).toContainText('512.00px');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('type-scale landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/design-tools/type-scale/');
 });
 
 test('type-scale replay: every live fixture case produces the exact meta line and table rows', async ({ page }) => {

@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const restrictChoices = [
+  {
+    situation: 'You want the file to open freely but limit reuse',
+    advice: 'Leave Password blank and untick the actions to block. The file opens with no prompt, yet mainstream readers grey out the blocked actions.',
+  },
+  {
+    situation: 'Only certain people should open the file at all',
+    advice: 'Type a password in Password as well as setting the checkboxes. Opening then needs that entry, and the permission flags still apply after.',
+    next: { label: 'Change a known password with PDF Change Password', href: '/pdf-tools/pdf-change-password/' },
+  },
+  {
+    situation: 'The file already asks for a password',
+    advice: 'Restriction cannot stack onto encryption, so this tool refuses locked files. Clear the existing password first, then restrict the open copy.',
+    next: { label: 'Remove the password with Unlock PDF', href: '/pdf-tools/unlock-pdf/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="pdf-restrict-example">
+    <h2 id="pdf-restrict-example" tabindex="-1">Example: a price list for resellers</h2>
+    <p>A shop owner sends a price list to resellers. She wants them to print it for the counter, but not to lift the text into a rival flyer.</p>
+    <p>She chooses the file and leaves Password blank, since everyone may open it. She ticks Allow printing and leaves Allow editing and Allow copying text unticked. She selects PDF Restrict and downloads the copy ending in -restricted.pdf.</p>
+    <p>Opened in a mainstream reader, the file prints normally while copying is greyed out. One detail catches people out: boxes start unticked, so printing stays blocked unless it is ticked deliberately.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="pdf-restrict-decisions"
+    title="Choosing the right restriction"
+    intro="Match your goal to the right starting point before you run the tool."
+    options={restrictChoices}
+  />
+</ToolLandingGuide>

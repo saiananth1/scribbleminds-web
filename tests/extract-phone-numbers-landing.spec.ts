@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -55,69 +55,8 @@ async function expectPhones(page: Page, expected: PhoneCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('extract-phone-numbers landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/text-tools\/extract-phone-numbers\/$/);
-  await expect(page.getByRole('heading', { name: 'Extract Phone Numbers', level: 1 })).toBeVisible();
-
-  for (const id of ['collect-phone-numbers', 'worked-examples', 'how-a-phone-match-is-formed', 'limits-and-edge-cases']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and summary wording; there is no example download.
-  const steps = page.locator('.epn-steps');
-  await expect(steps).toContainText('Input text');
-  await expect(steps).toContainText('Extract Phone Numbers');
-  await expect(steps).toContainText('Found 3 phone-number-like match(es).');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  // The worked table carries the probe-verified results exactly, including the
-  // exact-duplicate row, the extension/date row and the two-threshold row.
-  const guideRows = await page.locator('.epn-table tbody tr').evaluateAll((trs) =>
-    trs.map((tr) => [...tr.querySelectorAll('td')].map((cell) => cell.textContent?.trim() ?? '')),
-  );
-  expect(guideRows).toEqual([
-    ['Call (555) 019-0123, 555.019.0124 or +1 555 019 0125 today.', 'Found 3 phone-number-like match(es).', '(555) 019-0123 · 555.019.0124 · +1 555 019 0125'],
-    ['555-019-0123, 555-019-0123; 555 019 0123; (555) 019-0123; +1 555 019 0123', 'Found 4 phone-number-like match(es).', '555-019-0123 · 555 019 0123 · (555) 019-0123 · +1 555 019 0123'],
-    ['Call 555-019-0123 x89 on 2026-12-15, ref 12.345.678.', 'Found 3 phone-number-like match(es).', '555-019-0123 · 2026-12-15 · 12.345.678'],
-    ['5550199, 555-0199, 555-019, 1------2, 55501999', 'Found 2 phone-number-like match(es).', '555-0199 · 55501999'],
-  ]);
-  await expect(page.locator('section[aria-labelledby="how-a-phone-match-is-formed"]')).toContainText('no word-boundary check');
-  await expect(page.locator('section[aria-labelledby="how-a-phone-match-is-formed"]')).toContainText('At least six more allowed characters');
-  await expect(page.locator('section[aria-labelledby="how-a-phone-match-is-formed"]')).toContainText('Exact duplicates only are dropped');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('Numbers separated only by a space merge into one match');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('Extensions are left behind');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('Dates and other digit sequences can appear');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.epn-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('input.match(/\\+?\\(?\\d[\\d\\s().-]{6,}\\d/g)');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('length >= 7');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('600 lines');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('120,000 characters');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Extract Phone Numbers', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('extract-phone-numbers landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/text-tools/extract-phone-numbers/');
 });
 
 test('extract-phone-numbers worked examples replay through the real controls with exact meta and text', async ({ page }) => {

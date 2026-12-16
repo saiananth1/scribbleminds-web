@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -75,99 +75,8 @@ async function cornerMean(buffer: Buffer, edge: number): Promise<number> {
   return sum / n;
 }
 
-test('noise-texture-generator landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const book = await loadCases();
-  const defaults = book.cases.find((entry) => entry.name === 'defaults')!;
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/noise-texture-generator\/$/);
-  await expect(page.getByRole('heading', { name: 'Noise Texture PNG Generator', level: 1 })).toBeVisible();
-
-  for (const id of ['noise-steps', 'worked-example', 'how-grain-works', 'limits-and-output']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // No example files or landing downloads: the guide carries no download links.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // Steps quote the real controls at their registry starting values.
-  const steps = page.locator('section[aria-labelledby="noise-steps"]');
-  await expect(steps).toContainText('Tile size (px)');
-  await expect(steps).toContainText('Grain intensity');
-  await expect(steps).toContainText('Base tint');
-  await expect(steps).toContainText('400');
-  await expect(steps).toContainText('32');
-  await expect(steps).toContainText('#f7f7f7');
-  await expect(steps).toContainText('Generate Noise');
-  await expect(steps).toContainText(defaults.meta);
-  await expect(steps).toContainText(defaults.filename);
-
-  // Worked example reports probe statistics, never exact pixels, and states
-  // the tiling limit plainly.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('242.5');
-  await expect(worked).toContainText('13.3');
-  await expect(worked).toContainText('215');
-  await expect(worked).toContainText('255');
-  await expect(worked).toContainText('41');
-  await expect(worked).toContainText('R = G = B');
-  await expect(worked).toContainText('overstates the code');
-
-  // Mechanism names the single shared draw and the verbatim clamps.
-  const how = page.locator('section[aria-labelledby="how-grain-works"]');
-  await expect(how).toContainText('Math.random()');
-  await expect(how).toContainText('Math.max(64, Math.min(2048');
-  await expect(how).toContainText('Math.max(4, Math.min(128');
-  await expect(how).toContainText('no seed');
-  await expect(how).toContainText('34, 81, 255');
-
-  // Limits live in closed detail until opened, with verbatim stop messages.
-  const limits = page.locator('section[aria-labelledby="limits-and-output"]');
-  const details = limits.locator('details.nz-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('runs at 64');
-  await expect(details).toContainText('runs at 2048');
-  await expect(details).toContainText('noise-64px.png');
-  await expect(details).toContainText('noise-2048px.png');
-  await expect(details).toContainText('40,000,000');
-  await expect(details).toContainText('Image dimensions exceed the 40-megapixel browser canvas limit.');
-  await expect(details).toContainText('Canvas 2D context is unavailable.');
-  await expect(details).toContainText('Could not encode image.');
-
-  // Visible FAQs and structured data align 1:1 when the tool ships FAQs; otherwise neither is present.
-  const faqCount = await page.locator('.faq-item').count();
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    const faqNode = graph.find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-    if (faqCount > 0) {
-      expect(faqNode).toBeTruthy();
-      expect(faqNode.mainEntity).toHaveLength(faqCount);
-      expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-        await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-      );
-      expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-        await page.locator('.faq-answer p').allTextContents(),
-      );
-    } else {
-      expect(faqNode).toBeUndefined();
-    }
-  }
-
-  expect(uploads).toEqual([]);
+test('noise-texture-generator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/noise-texture-generator/');
 });
 
 test('noise-texture-generator replay at 64px: square PNG dims, corner mean near base, regenerate differs', async ({ page }) => {

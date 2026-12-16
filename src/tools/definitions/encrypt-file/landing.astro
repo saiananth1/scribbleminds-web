@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,372 +10,37 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing, locale } = Astro.props;
+const { marketing, slug } = Astro.props;
 
-const sections = [
-  { id: 'encrypt-a-file', label: 'Encrypt a file' },
-  { id: 'worked-example', label: 'Worked example' },
-  { id: 'file-format', label: 'Container layout' },
-  { id: 'passphrase-and-limits', label: 'Passphrase and limits' },
-] as const;
-
-const decryptHref = localizedPath('/files-tools/decrypt-file/', locale);
-
-// Plaintext size and SHA-256 verified with a Node probe
-// (.scratch/encrypt-file-probe/probe.mjs) that mirrors the encrypt-file branch
-// of src/tools/suite/files-extras.ts with Node WebCrypto: fresh random
-// salt/IV per run, structure assertions only, mirrored decrypt round-trip.
-// The encrypted size is deterministic (plaintext + 51); encrypted bytes are
-// not, so no ciphertext hash is published.
-const plainSize = 117;
-const plainSha256 = 'c73bf7154600c81e9e522c9a8f8a0416d26bb64245e845711a42bf976ae86cb9';
-const encSize = 168;
+const settingChoices = [
+  {
+    situation: 'Picking a passphrase',
+    advice: 'Use at least 8 characters and prefer a long phrase you can store; short values are refused with the 8-character message.',
+  },
+  {
+    situation: 'Sending the file to someone',
+    advice: 'Share the .enc download through any channel, then pass the passphrase separately so one interception is not enough.',
+    next: { label: 'Recover it with Decrypt File', href: '/files-tools/decrypt-file/' },
+  },
+  {
+    situation: 'Encrypting text instead of a file',
+    advice: 'For short secrets rather than documents, lock the string directly and share the compact output.',
+    next: { label: 'Encrypt a text string instead', href: '/security-tools/encrypt-text/' },
+  },
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-  <section class="ef-section" aria-labelledby="encrypt-a-file">
-    <h2 id="encrypt-a-file" tabindex="-1">Choose the file, set a passphrase, then download the .enc result</h2>
-    <ol class="ef-steps">
-      <li>
-        <span>
-          <strong>Choose file.</strong> Select the one file to encrypt. The picker accepts any file type;
-          choosing files opens the workspace. The branch encrypts the first selected file only.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Enter at least 8 characters in Passphrase.</strong> There is a single password field and no
-          confirmation field. A value shorter than 8 characters is refused with the message under
-          Passphrase and limits below, before any encryption runs.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Select Encrypt File, then download.</strong> The result line reads
-          <code>Encrypted &lt;name&gt; with AES-256-GCM (PBKDF2, 120k iterations).</code> and the download
-          link is named <code>Download &lt;name&gt;.enc</code> — the original filename with a trailing
-          <code>.enc</code> appended.
-        </span>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="encrypt-container-size">
+    <h2 id="encrypt-container-size" tabindex="-1">How the .enc container changes size</h2>
+    <p>A 117-byte memo downloads as a 168-byte file: the original bytes plus a 7-byte SMENC1 marker, 16-byte salt, 12-byte IV, and 16-byte tag. The result line confirms AES-256-GCM with PBKDF2 at 120k iterations.</p>
+    <p>Encrypting the same file twice gives different bytes because salt and IV are fresh each run. Only the matching passphrase entered in Decrypt File reopens the container.</p>
   </section>
 
-  <section class="ef-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">Worked example: a {plainSize} B file becomes a {encSize} B container</h2>
-    <p>
-      The fixture plaintext <code>memo.txt</code> is {plainSize} bytes, SHA-256 <code>{plainSha256}</code>.
-      Encrypting it downloads <code>memo.txt.enc</code> at {encSize} bytes, and the result line is
-      <code>Encrypted memo.txt with AES-256-GCM (PBKDF2, 120k iterations).</code> The fixture includes a
-      binary tail of <code>00 01 02 7f 80 fe ff 0a</code> between text lines, and a mirrored decrypt in the
-      probe recovered all {plainSize} bytes unchanged: the selected file is handled as bytes throughout,
-      never decoded as text.
-    </p>
-    <p>
-      Only the size carries over from run to run. Each encryption draws a fresh 16-byte salt and 12-byte IV,
-      so two encryptions of the same file with the same passphrase produce different bytes at the same
-      {encSize}-byte length — the probe confirmed both runs decrypt back to the identical plaintext. The
-      container is 51 bytes longer than its input: 7 bytes of header, 16 bytes of salt, 12 bytes of IV, and
-      16 bytes added to the encrypted segment. The throwaway passphrase used for this fixture is not printed
-      here.
-    </p>
-    <dl class="ef-rows">
-      <div>
-        <dt>Input</dt>
-        <dd><code>memo.txt</code> — {plainSize} B, plus a passphrase of at least 8 characters in the Passphrase field.</dd>
-      </div>
-      <div>
-        <dt>Result line</dt>
-        <dd><code>Encrypted memo.txt with AES-256-GCM (PBKDF2, 120k iterations).</code></dd>
-      </div>
-      <div>
-        <dt>Download</dt>
-        <dd><code>memo.txt.enc</code> — {encSize} B. Its first 7 bytes are the header <code>SMENC1\n</code>; the segment from byte 35 is 133 bytes.</dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="ef-section" aria-labelledby="file-format">
-    <h2 id="file-format" tabindex="-1">The container layout this tool writes</h2>
-    <p>
-      Every encryption writes the same fixed layout, read back by the companion
-      <a href={decryptHref}>Decrypt File</a> tool:
-    </p>
-    <div class="ef-table-wrap">
-      <table class="ef-table">
-        <thead>
-          <tr><th scope="col">Bytes</th><th scope="col">Contents</th><th scope="col">Length</th></tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>0–6</td>
-            <td>Header <code>SMENC1\n</code> — the six ASCII characters <code>S M E N C 1</code> followed by a newline byte (<code>0x0a</code>)</td>
-            <td>7 bytes</td>
-          </tr>
-          <tr>
-            <td>7–22</td>
-            <td>Fresh PBKDF2 salt drawn for this encryption with <code>crypto.getRandomValues</code></td>
-            <td>16 bytes</td>
-          </tr>
-          <tr>
-            <td>23–34</td>
-            <td>Fresh AES-GCM IV drawn for this encryption with <code>crypto.getRandomValues</code></td>
-            <td>12 bytes</td>
-          </tr>
-          <tr>
-            <td>35–end</td>
-            <td>Encrypted segment from <code>crypto.subtle.encrypt</code>; the probe measured it at plaintext size plus 16 bytes ({plainSize} + 16 = 133 bytes in the worked example)</td>
-            <td>Plaintext size + 16 bytes</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <dl class="ef-rows">
-      <div>
-        <dt>Key derivation</dt>
-        <dd>
-          The passphrase value is encoded with <code>TextEncoder</code> (UTF-8) and imported as raw PBKDF2
-          material, then a key is derived with PBKDF2 using SHA-256 and a fixed count of 120,000 iterations
-          over the fresh 16-byte salt, as a 256-bit AES-GCM key. The derived key is created non-extractable.
-          That iteration count is fixed in code — it is not written into the container and is not read from it.
-        </dd>
-      </div>
-      <div>
-        <dt>Encryption call</dt>
-        <dd>
-          Encryption calls <code>crypto.subtle.encrypt</code> with algorithm name <code>AES-GCM</code> and the
-          freshly drawn 12-byte IV, over the whole selected file read as one <code>ArrayBuffer</code>. The code
-          passes no additional authenticated data and no tag length; the probe&rsquo;s encrypted segment measured
-          plaintext size plus 16 bytes, consistent with the tag Web Crypto appends by default.
-        </dd>
-      </div>
-      <div>
-        <dt>What the container does not carry</dt>
-        <dd>
-          There is no filename field, no stored iteration count, and no copy of the passphrase or key in the
-          layout above. The download gets its name from the selected file&rsquo;s name plus <code>.enc</code>
-          appended by this tool, and the companion <a href={decryptHref}>Decrypt File</a> tool recovers a name by
-          removing a trailing <code>.enc</code> (and a leading <code>encrypted-</code> if present) from the
-          encrypted file&rsquo;s name — renaming the <code>.enc</code> file beforehand changes that recovered
-          name, not the recovered bytes.
-        </dd>
-      </div>
-      <div>
-        <dt>Output naming on this page</dt>
-        <dd>
-          The download filename is the selected name with <code>.enc</code> appended, unconditionally: encrypting
-          <code>memo.txt</code> downloads <code>memo.txt.enc</code>, and encrypting a file already named
-          <code>memo.txt.enc</code> downloads <code>memo.txt.enc.enc</code>. The blob is created with type
-          <code>application/octet-stream</code>.
-        </dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="ef-section" aria-labelledby="passphrase-and-limits">
-    <h2 id="passphrase-and-limits" tabindex="-1">Passphrase rules, forgotten passphrases, and limits</h2>
-    <dl class="ef-rows">
-      <div>
-        <dt>“Enter a passphrase of at least 8 characters.”</dt>
-        <dd>
-          The Passphrase field held fewer than 8 characters — this covers an empty field and a 7-character
-          value, which the probe confirmed stop with the same sentence. Exactly 8 characters passes this check.
-          No download is offered in these cases: the check runs before key derivation and encryption, so nothing
-          is written.
-        </dd>
-      </div>
-      <div>
-        <dt>Forgotten passphrase</dt>
-        <dd>
-          The key is derived only from the entered passphrase and the salt stored in the container, and this
-          page has no other field for supplying a key — no recovery code, key file, or reset input exists in
-          this code. A passphrase entered differently (even by one character, including a leading space) derives
-          a different key, and the companion decrypt tool then reports its single failure message. Keep the
-          passphrase recorded alongside the <code>.enc</code> file; there is no way back in from this page without it.
-        </dd>
-      </div>
-      <div>
-        <dt>One passphrase field, no confirmation</dt>
-        <dd>
-          The registry defines exactly one password field, named <code>passphrase</code>. Nothing retypes or
-          compares the value, so nothing on this page catches a typing mistake at encryption time — the mistake
-          surfaces later, at decryption, as a failed decrypt.
-        </dd>
-      </div>
-    </dl>
-    <details class="ef-technical">
-      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="ef-rows">
-          <div>
-            <dt>Error precedence</dt>
-            <dd>
-              Running with no file selected stops first with <code>Choose at least one file first.</code>
-              With a file selected, a passphrase under 8 characters stops next, then a fresh salt and IV are
-              drawn and encryption runs. On the landing page the run button is hidden until a file is chosen;
-              from the app workspace, where the button is visible from the start, the no-file message is reachable.
-            </dd>
-          </div>
-          <div>
-            <dt>Passphrase handling</dt>
-            <dd>
-              The branch reads the field value as-is — no trimming and no Unicode normalization are applied —
-              then encodes it as UTF-8 for key derivation. The 8-character minimum is the value&rsquo;s length as
-              read; a leading space counts toward both the length and the derived key, and the probe verified
-              that the trimmed variant does not decrypt a space-prefixed passphrase.
-            </dd>
-          </div>
-          <div>
-            <dt>Fixed parameters, and the 16-byte difference</dt>
-            <dd>
-              The encrypt branch calls the shared derivation helper: PBKDF2, SHA-256, 120,000 iterations, 256-bit
-              AES-GCM key, non-extractable, usable for encrypt and decrypt. It then draws a fresh 16-byte salt
-              and 12-byte IV with <code>crypto.getRandomValues</code> for each file. Neither the encrypt nor the
-              decrypt branch sets a GCM tag length or additional authenticated data; the probe measured the
-              encrypted segment at plaintext size plus 16 bytes in every case.
-            </dd>
-          </div>
-          <div>
-            <dt>Sizes: no cap and no minimum in the branch</dt>
-            <dd>
-              The encrypt branch sets no file-size limit and no minimum file size. It reads the selected file as
-              one <code>ArrayBuffer</code> and encrypts the whole content in one call — there is no streaming or
-              chunking in this code. An empty file encrypts to a 51-byte container (header, salt, IV and the
-              16-byte segment difference) in the probe.
-            </dd>
-          </div>
-          <div>
-            <dt>One file, first selection</dt>
-            <dd>
-              The branch reads the first selected file, and the picker on this page accepts one file. Encrypting
-              several files means separate runs, each drawing its own salt and IV.
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
+  <ToolGuideOptions
+    id="encrypt-passphrase-choice"
+    title="Choosing and keeping the passphrase"
+    intro="The passphrase is the only key — plan for it first."
+    options={settingChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .ef-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  .ef-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .ef-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .ef-section p { margin: 0; max-inline-size: 74ch; }
-  .ef-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-  .ef-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .ef-section a:hover, .ef-section a:focus-visible { text-decoration-thickness: 2px; }
-
-  .ef-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: ef-step;
-  }
-  .ef-steps li {
-    counter-increment: ef-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .ef-steps li::before {
-    content: counter(ef-step);
-    display: grid;
-    place-items: center;
-    min-inline-size: 2rem;
-    min-block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .ef-steps span { min-inline-size: 0; }
-
-  .ef-table-wrap {
-    overflow-x: auto;
-    min-inline-size: 0;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .ef-table {
-    inline-size: 100%;
-    border-collapse: collapse;
-    font-size: 0.875rem;
-    font-variant-numeric: tabular-nums;
-  }
-  .ef-table th, .ef-table td {
-    padding: 8px 12px;
-    border-block-end: 1px solid var(--line, #e6e6e6);
-    text-align: start;
-    vertical-align: top;
-    overflow-wrap: anywhere;
-  }
-  .ef-table tbody tr:last-child :is(th, td) { border-block-end: 0; }
-  .ef-table th { font-weight: 700; color: var(--ink, #333); background: var(--canvas-soft, #f7f7f7); }
-
-  .ef-rows { display: grid; margin: 0; }
-  .ef-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .ef-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .ef-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .ef-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  .ef-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .ef-technical summary {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    justify-content: space-between;
-    min-block-size: 44px;
-    padding-block: 16px;
-    border-radius: 0;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-    list-style: none;
-    cursor: pointer;
-  }
-  .ef-technical summary::-webkit-details-marker { display: none; }
-  .ef-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .ef-technical[open] :global(svg) { transform: rotate(90deg); }
-  .ef-technical summary:is(:hover, :focus-visible) {
-    color: var(--primary-pressed, #1c44dc);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-  .ef-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .ef-rows > div { grid-template-columns: 14rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .ef-section * { transition: none; }
-  }
-</style>

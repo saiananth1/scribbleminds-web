@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const frameChoices = [
+  {
+    situation: 'A quick overview for picking a cover or thumbnail',
+    advice: 'Ask for just a few stills and skim them in order. Middle grabs usually hold the action while edge grabs show the setup.',
+    next: { label: 'Check the clip details first', href: '/media-tools/video-inspector/' },
+  },
+  {
+    situation: 'A storyboard for a recap post or slideshow',
+    advice: 'Ask for a fuller set so each scene gets its own still. Keep the downloads in order and drop any blurry mid-motion grabs.',
+    next: { label: 'Turn the highlight into a GIF', href: '/media-tools/video-to-gif/' },
+  },
+  {
+    situation: 'Stills that skip over a moment you wanted',
+    advice: 'Raise Count and run again so the spacing tightens and the missing moment lands its own grab.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="video-frames-example">
+    <h2 id="video-frames-example" tabindex="-1">Example: storyboard a weekend hike clip</h2>
+    <p>Open a clip of a weekend hike and set Count to cover the moments you want to compare.</p>
+    <p>The result lists a PNG download for every still requested, spread from near the opening to near the ending.</p>
+    <p>Skim the downloads in order to spot the trailhead, the viewpoint, and the descent without replaying the footage.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="video-frames-decisions"
+    title="Choosing how many stills to pull"
+    intro="Match the count to what the stills are for before you download them."
+    options={frameChoices}
+  />
+</ToolLandingGuide>

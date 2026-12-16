@@ -1,0 +1,49 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const cleanerChoices = [
+  {
+    situation: 'Sharing a link copied from an ad or social post',
+    advice: 'Run it through the cleaner first, then share the short version. Readers land on the same page without the tracking tail.',
+  },
+  {
+    situation: 'Adding campaign tags of your own',
+    advice: 'Clean the address first, then attach fresh tags. Old tags would otherwise mix with the new ones and muddy your reports.',
+    next: { label: 'Build fresh campaign links', href: '/developer-tools/utm-builder/' },
+  },
+  {
+    situation: 'Checking what is left in the address',
+    advice: 'Read the remaining query keys after cleaning. Anything unfamiliar can be inspected key by key before you publish the link.',
+    next: { label: 'Decode every parameter in a URL', href: '/developer-tools/query-string-parser/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="url-cleaner-example">
+    <h2 id="url-cleaner-example" tabindex="-1">Example: a newsletter link with three trackers</h2>
+    <p>Paste this address copied from a sale announcement into <strong>Input text</strong>:</p>
+    <pre><code>https://shop.example.com/sale?page=2&utm_source=newsletter&utm_medium=email&fbclid=abc123</code></pre>
+    <p>Select <strong>URL Cleaner</strong>. The summary reports 3 removed tracking parameters, and the output keeps only the useful one:</p>
+    <pre><code>https://shop.example.com/sale?page=2</code></pre>
+    <p>The page still opens the same sale listing. Only the tracking tail is gone, so the link is safe to forward or bookmark.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="url-cleaner-decisions"
+    title="Cleaning before sharing or tagging"
+    intro="Decide what the link needs next before you pass it on."
+    options={cleanerChoices}
+  />
+</ToolLandingGuide>

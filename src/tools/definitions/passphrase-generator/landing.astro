@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const separatorChoices = [
+  {
+    situation: 'A sign-up form rejects spaces inside passwords',
+    advice: 'Switch Word separator to Hyphen (-) so the phrase stays one token. Hyphens pass almost every strength checker.',
+    next: { label: 'Need symbols a strict site demands instead', href: '/security-tools/password-generator/' },
+  },
+  {
+    situation: 'A lock screen you unlock many times a day',
+    advice: 'Keep the default word count so the phrase stays quick to type. Save longer phrases for vaults you open rarely.',
+  },
+  {
+    situation: 'An API key or token nobody will memorise',
+    advice: 'Skip words entirely and mint a dense random key. Random keys pack more strength into every character.',
+    next: { label: 'Generate hex or Base64 keys', href: '/security-tools/random-keys/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="passphrase-generator-example">
+    <h2 id="passphrase-generator-example" tabindex="-1">Example: a vault master password you can type blind</h2>
+    <p>Leave <strong>Words per passphrase</strong> at its default and keep <strong>Word separator</strong> on hyphens. Ask for a few options and select <strong>Generate Passphrases</strong>.</p>
+    <p>The tool reports <strong>Generated 5 Diceware-style passphrase(s) (6 words each)</strong> and returns five lines of plain words joined by hyphens. Every line is ready to copy straight into a vault or account form.</p>
+    <p>Copy the line you keep before running again, because each run replaces the list. Keep one phrase per account instead of reusing a favourite.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="passphrase-generator-decisions"
+    title="Choosing words and separators"
+    intro="Match the settings to where the phrase will live before you copy it."
+    options={separatorChoices}
+  />
+</ToolLandingGuide>

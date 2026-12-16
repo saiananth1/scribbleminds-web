@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const separatorChoices = [
+  {
+    situation: 'Publishing blog posts or documentation pages',
+    advice: 'Pick Hyphen (-) under Separator: search tools and readers expect hyphen-joined permalinks such as cafe-au-lait-a-morning-guide.',
+    next: { label: 'Polish the heading with Sentence Case', href: '/developer-tools/sentence-case/' },
+  },
+  {
+    situation: 'Matching an existing snake-style path scheme',
+    advice: 'Pick Underscore (_) so every symbol run becomes _, giving cafe_au_lait_a_morning_guide. Existing hyphens convert too, keeping the whole slug consistent.',
+  },
+  {
+    situation: 'The output came back empty',
+    advice: 'A heading of only punctuation or symbols collapses to nothing because edge separators trim away. Add at least one letter or digit, then generate again before attaching tracking.',
+    next: { label: 'Attach tracking after the slug is final', href: '/developer-tools/utm-builder/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="slug-generator-example">
+    <h2 id="slug-generator-example" tabindex="-1">Example: from accented heading to permalink</h2>
+    <p>Type <code>Café au Lait: A Morning Guide!</code> into <strong>Title or text</strong> with <strong>Separator</strong> on Hyphen (-) and select <strong>Generate Slug</strong>. Accents strip, capitals lower, and each run of spaces or punctuation becomes one hyphen:</p>
+    <pre><code>cafe-au-lait-a-morning-guide</code></pre>
+    <p>Switch <strong>Separator</strong> to Underscore (_) and the same heading yields <code>cafe_au_lait_a_morning_guide</code>. Leading and trailing separators trim away automatically, and a heading of pure symbols returns an empty slug.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="slug-generator-decisions"
+    title="Choosing hyphens or underscores"
+    intro="Match the separator to where the link will live before publishing it."
+    options={separatorChoices}
+  />
+</ToolLandingGuide>

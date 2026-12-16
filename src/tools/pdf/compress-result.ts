@@ -1,6 +1,5 @@
 import { toolIconPath } from '../tool-icon';
 import { fileSize, type Locale } from '../../i18n';
-import { canShareResult, openShareResult } from '../../sharing/share-client';
 import { ToolError, type ToolResult } from '../types';
 import { deltaPercent, fileStem } from '../result-summary';
 import { createZipArchive, zipFilename } from '../zip';
@@ -11,7 +10,7 @@ import { pdfLimits } from './limits';
  * Ticket 02 result screen for compress-pdf: a Done card with measured
  * before/after sizes and a proportional bar, a split Download button, an
  * Export As menu limited to conversions our engines can truly produce
- * (page-image JPG/PNG, ZIP for multi-page), and a share/print/delete icon
+ * (page-image JPG/PNG, ZIP for multi-page), and a print/delete icon
  * row. Word, Excel, PowerPoint and PDF/A entries are absent until those
  * converters ship. Original Scribbleminds copy throughout.
  */
@@ -20,7 +19,6 @@ export interface CompressResultDeps {
   form: HTMLFormElement;
   locale: Locale;
   downloadLabel: string;
-  shareLabel: string;
   isApp: boolean;
   status: HTMLElement;
   urls: Set<string>;
@@ -195,7 +193,7 @@ function renderCompressContinue(host: HTMLElement, isApp: boolean): void {
 /**
  * Standard single-file result screen for all BrowserWorkflow tools.
  * Mirrors the Compress PDF layout (Done card, split Download, Export As,
- * Share/Print/Delete, Or-continue-in) without compress-specific estimate,
+ * Print/Delete, Or-continue-in) without compress-specific estimate,
  * savings bar, or retry copy. Keeps accessible download names stable so
  * existing `Download PDF <filename>` assertions keep passing.
  */
@@ -287,9 +285,6 @@ export function renderStandardResult(
   const isPdf = blob.type === 'application/pdf' || filename.toLowerCase().endsWith('.pdf');
   downloadMenu.append(
     menuItem(deps.downloadLabel, () => primary.click(), () => downloadClose.close()),
-    ...(canShareResult(output)
-      ? [menuItem(`${deps.shareLabel}…`, () => openShareResult(output), () => downloadClose.close())]
-      : []),
     ...(isPdf ? [menuItem(`Print (up to ${pdfLimits.printPages} pages)`, () => void printOutput(), () => downloadClose.close())] : []),
   );
   split.append(primary, chevron, downloadMenu);
@@ -322,15 +317,6 @@ export function renderStandardResult(
   const icons = document.createElement('div');
   icons.className = 'compress-icons';
   icons.setAttribute('data-compress-icons', '');
-  if (canShareResult(output)) {
-    const share = document.createElement('button');
-    share.type = 'button';
-    share.className = 'button secondary';
-    share.textContent = 'Share';
-    share.setAttribute('aria-label', `Share result ${filename}`);
-    share.addEventListener('click', () => openShareResult(output));
-    icons.append(share);
-  }
   if (isPdf) {
     const print = document.createElement('button');
     print.type = 'button';
@@ -560,9 +546,6 @@ export function renderCompressResult(
   const downloadClose = wireMenu(chevron, downloadMenu);
   downloadMenu.append(
     menuItem(deps.downloadLabel, () => primary.click(), () => downloadClose.close()),
-    ...(canShareResult(output)
-      ? [menuItem(`${deps.shareLabel}…`, () => openShareResult(output), () => downloadClose.close())]
-      : []),
     menuItem(`Print (up to ${pdfLimits.printPages} pages)`, () => void printOutput(), () => downloadClose.close()),
   );
   split.append(primary, chevron, downloadMenu);
@@ -595,15 +578,6 @@ export function renderCompressResult(
   const icons = document.createElement('div');
   icons.className = 'compress-icons';
   icons.setAttribute('data-compress-icons', '');
-  if (canShareResult(output)) {
-    const share = document.createElement('button');
-    share.type = 'button';
-    share.className = 'button secondary';
-    share.textContent = 'Share';
-    share.setAttribute('aria-label', `Share result ${filename}`);
-    share.addEventListener('click', () => openShareResult(output));
-    icons.append(share);
-  }
   const print = document.createElement('button');
   print.type = 'button';
   print.className = 'button secondary';

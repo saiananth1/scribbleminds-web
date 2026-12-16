@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -63,67 +63,8 @@ async function expectExactCase(page: Page, expected: MarkdownCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('markdown-formatter landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/text-tools\/markdown-formatter\/$/);
-  await expect(page.getByRole('heading', { name: 'Markdown Formatter', level: 1 })).toBeVisible();
-
-  for (const id of ['format-a-draft', 'worked-example', 'what-gets-normalised', 'limits-and-edge-cases']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and summary line; there is no example download.
-  const steps = page.locator('.mf-steps');
-  await expect(steps).toContainText('Input text');
-  await expect(steps).toContainText('Markdown Formatter');
-  await expect(steps).toContainText(META);
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  // The worked example carries the probe-verified before/after lines exactly,
-  // including the two blank lines inserted before the section heading and the
-  // absence of any blank line after either heading.
-  const cases = await loadCases();
-  const worked = cases.find((c) => c.name === 'worked-example');
-  expect(worked).toBeDefined();
-  const figures = page.locator('.mf-example-box pre');
-  expect(await figures.nth(0).textContent()).toBe(worked!.input);
-  expect(await figures.nth(1).textContent()).toBe(worked!.text);
-  await expect(page.locator('section[aria-labelledby="worked-example"]')).toContainText('two blank lines before it');
-  await expect(page.locator('section[aria-labelledby="what-gets-normalised"]')).toContainText('exactly two spaces');
-  await expect(page.locator('section[aria-labelledby="what-gets-normalised"]')).toContainText('two blank lines, not one');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('Fenced code blocks are not protected');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('No blank line is added after a heading');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('snake_case_name');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.mf-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('src/tools/suite/text-extras.ts');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('(\\s*)[-*+]\\s+');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain(META);
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('never after one');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Markdown Formatter', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('markdown-formatter landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/text-tools/markdown-formatter/');
 });
 
 test('markdown-formatter fixture cases replay through the real controls with exact meta and output', async ({ page }) => {

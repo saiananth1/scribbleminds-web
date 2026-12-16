@@ -1,0 +1,242 @@
+
+== worked example ==
+inputBytes=119 input=" name , city , score \n  Ana   Ruiz ,  Lisbon ,  88  \nAna   Ruiz,Lisbon,88\nana   Ruiz,Lisbon,88\n\n,,\n\"Ruiz, Ana\",Porto,91"
+delimiter="," parsed=[[" name "," city "," score "],["  Ana   Ruiz ","  Lisbon ","  88  "],["Ana   Ruiz","Lisbon","88"],["ana   Ruiz","Lisbon","88"],["Ruiz, Ana","Porto","91"]]
+meta: Studio clean: 4 → 3 data row(s), trimmed + de-duplicated.
+textBytes=78 filename=cleaned.csv text="name,city,score\nAna   Ruiz,Lisbon,88\nana   Ruiz,Lisbon,88\n\"Ruiz, Ana\",Porto,91"
+rowsPreview=[["name","city","score"],["Ana   Ruiz","Lisbon","88"],["ana   Ruiz","Lisbon","88"],["Ruiz, Ana","Porto","91"]]
+
+== inner spaces preserved, spacing-only variant not duplicate ==
+inputBytes=61 input="name,city\nAna   Ruiz,Lisbon\nAna Ruiz,Lisbon\nAna  Ruiz ,Lisbon"
+delimiter="," parsed=[["name","city"],["Ana   Ruiz","Lisbon"],["Ana Ruiz","Lisbon"],["Ana  Ruiz ","Lisbon"]]
+meta: Studio clean: 3 → 3 data row(s), trimmed + de-duplicated.
+textBytes=60 filename=cleaned.csv text="name,city\nAna   Ruiz,Lisbon\nAna Ruiz,Lisbon\nAna  Ruiz,Lisbon"
+rowsPreview=[["name","city"],["Ana   Ruiz","Lisbon"],["Ana Ruiz","Lisbon"],["Ana  Ruiz","Lisbon"]]
+
+== surrounding-only duplicate removed ==
+inputBytes=48 input="name,city\n  Ana , Lisbon \nAna,Lisbon\nAna ,Lisbon"
+delimiter="," parsed=[["name","city"],["  Ana "," Lisbon "],["Ana","Lisbon"],["Ana ","Lisbon"]]
+meta: Studio clean: 3 → 1 data row(s), trimmed + de-duplicated.
+textBytes=20 filename=cleaned.csv text="name,city\nAna,Lisbon"
+rowsPreview=[["name","city"],["Ana","Lisbon"]]
+
+== case variants kept ==
+inputBytes=42 input="name,city\nAna,Lisbon\nana,Lisbon\nANA,Lisbon"
+delimiter="," parsed=[["name","city"],["Ana","Lisbon"],["ana","Lisbon"],["ANA","Lisbon"]]
+meta: Studio clean: 3 → 3 data row(s), trimmed + de-duplicated.
+textBytes=42 filename=cleaned.csv text="name,city\nAna,Lisbon\nana,Lisbon\nANA,Lisbon"
+rowsPreview=[["name","city"],["Ana","Lisbon"],["ana","Lisbon"],["ANA","Lisbon"]]
+
+== semicolon first line to comma output ==
+inputBytes=47 input="name;city;score\nAna;Porto;10\n Ana ; Porto ; 10 "
+delimiter=";" parsed=[["name","city","score"],["Ana","Porto","10"],[" Ana "," Porto "," 10 "]]
+meta: Studio clean: 2 → 1 data row(s), trimmed + de-duplicated.
+textBytes=28 filename=cleaned.csv text="name,city,score\nAna,Porto,10"
+rowsPreview=[["name","city","score"],["Ana","Porto","10"]]
+
+== tab first line ==
+inputBytes=29 input="name\tcity\nAna\tPorto\nAna\tPorto"
+delimiter="\t" parsed=[["name","city"],["Ana","Porto"],["Ana","Porto"]]
+meta: Studio clean: 2 → 1 data row(s), trimmed + de-duplicated.
+textBytes=19 filename=cleaned.csv text="name,city\nAna,Porto"
+rowsPreview=[["name","city"],["Ana","Porto"]]
+
+== pipe first line ==
+inputBytes=19 input="name|city\nAna|Porto"
+delimiter="|" parsed=[["name","city"],["Ana","Porto"]]
+meta: Studio clean: 1 → 1 data row(s), trimmed + de-duplicated.
+textBytes=19 filename=cleaned.csv text="name,city\nAna,Porto"
+rowsPreview=[["name","city"],["Ana","Porto"]]
+
+== tie comma vs semicolon first line ==
+inputBytes=11 input="a,b;c\n1,2;3"
+delimiter="," parsed=[["a","b;c"],["1","2;3"]]
+meta: Studio clean: 1 → 1 data row(s), trimmed + de-duplicated.
+textBytes=11 filename=cleaned.csv text="a,b;c\n1,2;3"
+rowsPreview=[["a","b;c"],["1","2;3"]]
+
+== blank first line falls back comma ==
+inputBytes=20 input="\nname;city\nAna;Porto"
+delimiter="," parsed=[["name;city"],["Ana;Porto"]]
+meta: Studio clean: 1 → 1 data row(s), trimmed + de-duplicated.
+textBytes=19 filename=cleaned.csv text="name;city\nAna;Porto"
+rowsPreview=[["name;city"],["Ana;Porto"]]
+
+== quoted comma and doubled quotes ==
+inputBytes=52 input="name,note\n\"Reyes, Amelia\",\"Said \"\"ready\"\" on Friday\""
+delimiter="," parsed=[["name","note"],["Reyes, Amelia","Said \"ready\" on Friday"]]
+meta: Studio clean: 1 → 1 data row(s), trimmed + de-duplicated.
+textBytes=52 filename=cleaned.csv text="name,note\n\"Reyes, Amelia\",\"Said \"\"ready\"\" on Friday\""
+rowsPreview=[["name","note"],["Reyes, Amelia","Said \"ready\" on Friday"]]
+
+== quoted line break preserved inside quoted cell ==
+inputBytes=34 input="name,note\nAna,\"line1\nline2\"\nBob,ok"
+delimiter="," parsed=[["name","note"],["Ana","line1\nline2"],["Bob","ok"]]
+meta: Studio clean: 2 → 2 data row(s), trimmed + de-duplicated.
+textBytes=34 filename=cleaned.csv text="name,note\nAna,\"line1\nline2\"\nBob,ok"
+rowsPreview=[["name","note"],["Ana","line1\nline2"],["Bob","ok"]]
+
+== ragged rows and trailing empty distinction ==
+inputBytes=26 input="a,b,c\nx,y\nx,y,\nx,y,z,w\nx,y"
+delimiter="," parsed=[["a","b","c"],["x","y"],["x","y",""],["x","y","z","w"],["x","y"]]
+meta: Studio clean: 4 → 3 data row(s), trimmed + de-duplicated.
+textBytes=22 filename=cleaned.csv text="a,b,c\nx,y\nx,y,\nx,y,z,w"
+rowsPreview=[["a","b","c"],["x","y"],["x","y",""],["x","y","z","w"]]
+
+== duplicate header line later removed ==
+inputBytes=38 input="name,city\nAna,Porto\nname,city\nBob,Oslo"
+delimiter="," parsed=[["name","city"],["Ana","Porto"],["name","city"],["Bob","Oslo"]]
+meta: Studio clean: 3 → 2 data row(s), trimmed + de-duplicated.
+textBytes=28 filename=cleaned.csv text="name,city\nAna,Porto\nBob,Oslo"
+rowsPreview=[["name","city"],["Ana","Porto"],["Bob","Oslo"]]
+
+== data row equal to header removed ==
+inputBytes=29 input="name,city\nname,city\nAna,Porto"
+delimiter="," parsed=[["name","city"],["name","city"],["Ana","Porto"]]
+meta: Studio clean: 2 → 1 data row(s), trimmed + de-duplicated.
+textBytes=19 filename=cleaned.csv text="name,city\nAna,Porto"
+rowsPreview=[["name","city"],["Ana","Porto"]]
+
+== empty header cell stays empty ==
+inputBytes=15 input=",city\nAna,Porto"
+delimiter="," parsed=[["","city"],["Ana","Porto"]]
+meta: Studio clean: 1 → 1 data row(s), trimmed + de-duplicated.
+textBytes=15 filename=cleaned.csv text=",city\nAna,Porto"
+rowsPreview=[["","city"],["Ana","Porto"]]
+
+== two empty header cells stay empty ==
+inputBytes=16 input=",score,\nAna,10,x"
+delimiter="," parsed=[["","score",""],["Ana","10","x"]]
+meta: Studio clean: 1 → 1 data row(s), trimmed + de-duplicated.
+textBytes=16 filename=cleaned.csv text=",score,\nAna,10,x"
+rowsPreview=[["","score",""],["Ana","10","x"]]
+
+== header only ==
+inputBytes=10 input="name,score"
+delimiter="," parsed=[["name","score"]]
+meta: Studio clean: 0 → 0 data row(s), trimmed + de-duplicated.
+textBytes=10 filename=cleaned.csv text="name,score"
+rowsPreview=[["name","score"]]
+
+== header only with spaces trimmed ==
+inputBytes=14 input=" name , score "
+delimiter="," parsed=[[" name "," score "]]
+meta: Studio clean: 0 → 0 data row(s), trimmed + de-duplicated.
+textBytes=10 filename=cleaned.csv text="name,score"
+rowsPreview=[["name","score"]]
+
+== single column ==
+inputBytes=16 input="score\n 10 \n10\n20"
+delimiter="," parsed=[["score"],[" 10 "],["10"],["20"]]
+meta: Studio clean: 3 → 2 data row(s), trimmed + de-duplicated.
+textBytes=11 filename=cleaned.csv text="score\n10\n20"
+rowsPreview=[["score"],["10"],["20"]]
+
+== no delimiter first line single column ==
+inputBytes=23 input="word\napple\napple\nbanana"
+delimiter="," parsed=[["word"],["apple"],["apple"],["banana"]]
+meta: Studio clean: 3 → 2 data row(s), trimmed + de-duplicated.
+textBytes=17 filename=cleaned.csv text="word\napple\nbanana"
+rowsPreview=[["word"],["apple"],["banana"]]
+
+== order unchanged no sort ==
+inputBytes=31 input="name,score\nZoe,9\nAna,100\nBob,20"
+delimiter="," parsed=[["name","score"],["Zoe","9"],["Ana","100"],["Bob","20"]]
+meta: Studio clean: 3 → 3 data row(s), trimmed + de-duplicated.
+textBytes=31 filename=cleaned.csv text="name,score\nZoe,9\nAna,100\nBob,20"
+rowsPreview=[["name","score"],["Zoe","9"],["Ana","100"],["Bob","20"]]
+
+== values stay text 007 and 1.0 ==
+inputBytes=31 input="code,amount\n007,1.0\n 007 , 1.0 "
+delimiter="," parsed=[["code","amount"],["007","1.0"],[" 007 "," 1.0 "]]
+meta: Studio clean: 2 → 1 data row(s), trimmed + de-duplicated.
+textBytes=19 filename=cleaned.csv text="code,amount\n007,1.0"
+rowsPreview=[["code","amount"],["007","1.0"]]
+
+== CRLF input LF output ==
+inputBytes=28 input="name,score\r\nAna,10\r\nAna,10\r\n"
+delimiter="," parsed=[["name","score"],["Ana","10"],["Ana","10"]]
+meta: Studio clean: 2 → 1 data row(s), trimmed + de-duplicated.
+textBytes=17 filename=cleaned.csv text="name,score\nAna,10"
+rowsPreview=[["name","score"],["Ana","10"]]
+
+== CR only endings ==
+inputBytes=24 input="name,score\rAna,10\rBob,20"
+delimiter="," parsed=[["name","score"],["Ana","10"],["Bob","20"]]
+meta: Studio clean: 2 → 2 data row(s), trimmed + de-duplicated.
+textBytes=24 filename=cleaned.csv text="name,score\nAna,10\nBob,20"
+rowsPreview=[["name","score"],["Ana","10"],["Bob","20"]]
+
+== BOM at start trimmed from first cell ==
+inputBytes=20 input="﻿name,score\nAna,10"
+delimiter="," parsed=[["﻿name","score"],["Ana","10"]]
+meta: Studio clean: 1 → 1 data row(s), trimmed + de-duplicated.
+textBytes=17 filename=cleaned.csv text="name,score\nAna,10"
+rowsPreview=[["name","score"],["Ana","10"]]
+
+== quoted comma in first line counted for delimiter ==
+inputBytes=15 input="\"a,b\";c\n\"x,y\";3"
+delimiter="," parsed=[["a,b;c"],["x,y;3"]]
+meta: Studio clean: 1 → 1 data row(s), trimmed + de-duplicated.
+textBytes=15 filename=cleaned.csv text="\"a,b;c\"\n\"x,y;3\""
+rowsPreview=[["a,b;c"],["x,y;3"]]
+
+== delimiter counting raw first line semicolons in quotes ==
+inputBytes=13 input="\"a;b;c\",x\n1,2"
+delimiter=";" parsed=[["a;b;c,x"],["1,2"]]
+meta: Studio clean: 1 → 1 data row(s), trimmed + de-duplicated.
+textBytes=15 filename=cleaned.csv text="\"a;b;c,x\"\n\"1,2\""
+rowsPreview=[["a;b;c,x"],["1,2"]]
+
+== stray quote mid-field ==
+inputBytes=9 input="a\"b,c\nd,e"
+delimiter="," parsed=[["ab,c\nd,e"]]
+meta: Studio clean: 0 → 0 data row(s), trimmed + de-duplicated.
+textBytes=10 filename=cleaned.csv text="\"ab,c\nd,e\""
+rowsPreview=[["ab,c\nd,e"]]
+
+== unclosed quote to end ==
+inputBytes=16 input="\"abc,def\nxyz,123"
+delimiter="," parsed=[["abc,def\nxyz,123"]]
+meta: Studio clean: 0 → 0 data row(s), trimmed + de-duplicated.
+textBytes=17 filename=cleaned.csv text="\"abc,def\nxyz,123\""
+rowsPreview=[["abc,def\nxyz,123"]]
+
+== u0001 join-key collision ==
+inputBytes=17 input="h1,h2\na\u0001b,c\na,b\u0001c"
+delimiter="," parsed=[["h1","h2"],["a\u0001b","c"],["a","b\u0001c"]]
+meta: Studio clean: 2 → 1 data row(s), trimmed + de-duplicated.
+textBytes=11 filename=cleaned.csv text="h1,h2\na\u0001b,c"
+rowsPreview=[["h1","h2"],["a\u0001b","c"]]
+
+== empty input ==
+inputBytes=0 input=""
+delimiter="," parsed=[]
+error: Enter CSV text (or import a .csv file) first.
+
+== whitespace only ==
+inputBytes=6 input="  \n  \n"
+delimiter="," parsed=[]
+error: Enter CSV text (or import a .csv file) first.
+
+== only blank and comma-only rows ==
+inputBytes=7 input="\n,,\n,,\n"
+delimiter="," parsed=[]
+error: Enter CSV text (or import a .csv file) first.
+
+== leading blank lines dropped before first row ==
+inputBytes=26 input="\n\nname,score\nAna,10\nAna,10"
+delimiter="," parsed=[["name","score"],["Ana","10"],["Ana","10"]]
+meta: Studio clean: 2 → 1 data row(s), trimmed + de-duplicated.
+textBytes=17 filename=cleaned.csv text="name,score\nAna,10"
+rowsPreview=[["name","score"],["Ana","10"]]
+
+== first line comma later semicolons stay text ==
+inputBytes=28 input="name,city\nAna;Porto\nBob;Oslo"
+delimiter="," parsed=[["name","city"],["Ana;Porto"],["Bob;Oslo"]]
+meta: Studio clean: 2 → 2 data row(s), trimmed + de-duplicated.
+textBytes=28 filename=cleaned.csv text="name,city\nAna;Porto\nBob;Oslo"
+rowsPreview=[["name","city"],["Ana;Porto"],["Bob;Oslo"]]
+
+wrote /Users/sai/Documents/Scribbleminds/.scratch/csv-studio-probe/cases.json
+worked input bytes 119 worked output bytes 78

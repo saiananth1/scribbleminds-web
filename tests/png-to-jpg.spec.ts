@@ -92,8 +92,6 @@ test('a desktop guest can reach the picker and download with the keyboard', asyn
   await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused();
   await page.keyboard.press('Enter');
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('main').getByRole('link', { name: 'Image tools', exact: true })).toBeFocused();
-  await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Choose PNG' })).toBeFocused();
 
   const picker = page.waitForEvent('filechooser');
@@ -122,7 +120,7 @@ test('a desktop guest can reach the picker and download with the keyboard', asyn
 test('PNG to JPG rejects animation and fits an image inside both dimensions', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/image-tools/png-to-jpg/');
-  await expect(page.locator('#dimensions-and-quality + p')).toContainText('both to fit inside a box');
+  await expect(page.locator('.howto-steps')).toContainText('largest width and height that fit');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 
   const input = page.locator('input[type=file]');
@@ -166,16 +164,9 @@ test('transparency fixtures stay available to tests and off the public page', as
   await page.goto('/image-tools/png-to-jpg/');
   await expect(page).toHaveTitle('PNG to JPG Converter — Resize and Set Quality | Scribbleminds');
   await expect(page.getByRole('heading', { level: 1, name: 'Convert PNG to JPG' })).toBeVisible();
-  for (const [id, label] of [
-    ['choose-the-format', 'Keep PNG, JPG or WebP?'],
-    ['dimensions-and-quality', 'Dimensions & quality'],
-    ['still-png-inputs', 'APNG & input limits'],
-  ] as const) {
-    const heading = page.locator(`#${id}`);
-    await expect(heading).toBeVisible();
-    await expect(heading).toHaveAttribute('tabindex', '-1');
-    void label;
-  }
+  await expect(page.locator('.guide-tip')).toContainText('transparent areas with white');
+  await expect(page.locator('.guide-tip')).toContainText('quality blank to start at 92');
+  await expect(page.locator('.howto-steps')).toContainText('still PNG');
   await expect(page.locator('.tool-section-links')).toHaveCount(0);
   await expect(page.locator('.tool-example, [href^="/examples/"], [src^="/examples/"]')).toHaveCount(0);
 });

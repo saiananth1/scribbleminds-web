@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,419 +10,38 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing, locale } = Astro.props;
-const webpPngHref = localizedPath('/image-tools/webp-to-png/', locale);
-const gifWebpHref = localizedPath('/image-tools/gif-to-webp/', locale);
-const sections = [
-  { id: 'convert-steps', label: 'Convert WebP to GIF' },
-  { id: 'animation-truth', label: 'Animation: frames, delays and loop' },
-  { id: 'worked-example', label: 'Worked example' },
-  { id: 'palette-alpha', label: 'Palette and transparency' },
-  { id: 'limits-and-failures', label: 'Limits and failures' },
-];
+const { marketing, slug } = Astro.props;
 
-// Worked-example numbers verified with .scratch/webp-to-gif-probe/probe.mjs, which mirrors
-// src/tools/image/image-codecs.ts (identify RIFF/WEBP, readImages with MagickFormat.WebP and
-// frameCount unset, coalesce() for multi-frame input, convert() animated branch for multi-frame
-// GIF output applying resize + prepareOutput per frame then a collection write — prepareOutput
-// has no GIF branch, so Magick GIF defaults apply — GIF89a verify) using the repo Magick WASM
-// x86 build. Source fixtures: tests/fixtures/examples/webp-to-gif/static.webp (70 bytes, still
-// VP8L) and animated.webp (182 bytes, VP8X/ANIM loop 3, ANMF durations 120/240 ms), built with
-// sharp; the probe outputs beside them are static.gif (170 bytes) and animated.gif (261 bytes).
-// Probe-only variants measured in .scratch only: loop 0 at 100/100 ms, odd delays 33/105 ms
-// with loop 1, delays 15/25 ms, an ANMF-patched 4/0 ms pair, an alpha ramp/edge still, and a
-// 2,048-colour gradient still. sharp/libwebp would not encode 4/0 ms ANMF durations, hence
-// the patch; see the probe header for equivalence limits.
+const loopChoices = [
+  {
+    situation: 'A looping sticker or demo that must keep playing',
+    advice: 'Convert with both size fields blank so frame order, timing, and looping carry into the GIF. The result plays in older apps and strict upload forms that reject WebP.',
+  },
+  {
+    situation: 'Soft shadows or smooth shading in the artwork',
+    advice: 'Expect hard transparency edges and slight banding in the GIF. When smooth edges matter more than GIF support, pick a target that keeps full transparency.',
+    next: { label: 'Convert WebP to PNG instead', href: '/image-tools/webp-to-png/' },
+  },
+  {
+    situation: 'A GIF that needs to become small and modern again',
+    advice: 'GIF files stay bulky for smooth art and wide sharing. Convert the result back when the destination plays modern formats.',
+    next: { label: 'Convert GIF to WebP', href: '/image-tools/gif-to-webp/' },
+  },
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-
-  <section class="wg-section" aria-labelledby="convert-steps">
-    <h2 id="convert-steps" tabindex="-1">Convert a WebP to GIF</h2>
-    <ol class="wg-steps">
-      <li>
-        <h3>Choose WebP</h3>
-        <p>
-          Under <strong>Source image</strong>, select <strong>Choose WebP</strong> or drag one{' '}
-          <code>.webp</code> file into the area above. One WebP is converted per run. If the WebP
-          moves, it stays animated — the next section sets out exactly what happens to its frames,
-          delays and loop count.
-        </p>
-      </li>
-      <li>
-        <h3>Leave the size blank, or set one side</h3>
-        <p>
-          Leave <strong>Width (px)</strong> and <strong>Height (px)</strong> empty to keep the displayed
-          size. Set one side to scale the other proportionally, or set both to fit the picture inside
-          that box without changing its shape. This tool has no quality field: GIF output here is
-          governed by the palette and transparency limits below, not by a quality number.
-        </p>
-      </li>
-      <li>
-        <h3>Convert WebP to GIF, then download</h3>
-        <p>
-          Select <strong>Convert WebP to GIF</strong> and download the GIF, named from your file with
-          the extension changed — <code>photo.webp</code> becomes <code>photo.gif</code>. Check the
-          result at full size: colours beyond a 256-entry palette and any half-transparent edges
-          are the two places a WebP-to-GIF copy can visibly change.
-        </p>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="webp-to-gif-example">
+    <h2 id="webp-to-gif-example" tabindex="-1">Example: a looping sticker headed for a GIF-only chat app</h2>
+    <p>A market seller makes a looping price sticker and saves it as WebP. The staff chat app loops GIF files only, so the sticker must change format without losing motion.</p>
+    <p>She chooses the WebP, leaves Width (px) and Height (px) blank, and selects Convert WebP to GIF. The download ends in .gif and keeps looping with its original frame order.</p>
+    <p>Flat colors stay crisp and fully clear areas stay clear. The soft shadow under the lettering turns hard-edged, so she checks the edges before posting.</p>
   </section>
 
-  <section class="wg-section" aria-labelledby="animation-truth">
-    <h2 id="animation-truth" tabindex="-1">Animation: every frame is kept, delays are rounded to centiseconds, and total plays carry over</h2>
-    <p class="wg-lede">
-      A WebP with more than one frame comes out as an animated GIF, not a still. The reader loads
-      the whole sequence (frame count unset for WebP), composites it with <code>coalesce()</code> so
-      each frame is a full-canvas picture, then resizes every frame in turn and writes the collection
-      as one <code>GIF89a</code> file: a <code>NETSCAPE2.0</code> loop block when the loop count needs
-      one, and a Graphic Control Extension before each frame carrying its delay, disposal and
-      transparent index. A single-frame WebP takes the still path: one GIF frame, delay 0, no loop
-      block.
-    </p>
-    <dl class="wg-rows">
-      <div>
-        <dt>Measured: 2-frame WebP, 261-byte animated GIF</dt>
-        <dd>
-          The probe animated WebP is 182 bytes, 64 × 32 px: a <code>VP8X</code> canvas with an{' '}
-          <code>ANIM</code> loop count of 3 and two full-canvas <code>ANMF</code> frames at 120 ms and
-          240 ms — frame one has a red left half, a transparent top-right quarter and a blue
-          bottom-right quarter; frame two is solid opaque <code>36, 180, 90</code> green. With both
-          size fields blank, its download is a 261-byte <code>GIF89a</code> holding two full-canvas
-          64 × 32 px frames at 0,0, with Graphic Control delays of 12 and 24 centiseconds (120 ms and
-          240 ms), disposal 1 (leave in place) on both frames, and a NETSCAPE loop field of 2. A GIF
-          loop field counts repeats after the first play, so 2 means three plays in total — the same
-          three plays the WebP <code>ANIM</code> count of 3 specifies — and a reader reports the GIF
-          as loop 3 with delays [120, 240]. No frame is dropped and the two unequal delays stay unequal.
-        </dd>
-      </div>
-      <div>
-        <dt>Loop counts: infinite stays infinite, one play writes no loop block</dt>
-        <dd>
-          Probe-only variants with the same pixels mapped as follows: WebP loop 0 (infinite) wrote a
-          NETSCAPE field of 0 — infinite in GIF as well; WebP loop 2 wrote a field of 1, again one
-          fewer than its two total plays; and WebP loop 1 (play once) wrote no NETSCAPE block
-          at all, which GIF readers play once. In short, the number of times the animation plays is
-          preserved; only the stored field changes, because the two formats count repeats differently.
-          Frame one of the measured animation carried a transparent index, while the solid-green
-          second frame carried no transparent index and its own 2-entry local colour table.
-        </dd>
-      </div>
-      <div>
-        <dt>Delays round to the nearest centisecond — and under 5 ms rounds to zero</dt>
-        <dd>
-          GIF stores each delay in hundredths of a second, so WebP millisecond durations are rounded
-          when they are read: 33 ms became 3 centiseconds (30 ms), 105 ms became 11 centiseconds
-          (110 ms), and 15 ms / 25 ms became 2 / 3 centiseconds in probe-only files. Delays under
-          5 ms round to 0 centiseconds: a patched probe WebP at 4 ms and 0 ms produced GIF delays of
-          0 and 0 — the file carries no wait at all for those frames, whatever a given reader then
-          does with a zero delay. Fast WebP animations therefore play back at the centisecond-rounded
-          timing shown here, not at their original millisecond timing.
-        </dd>
-      </div>
-      <div>
-        <dt>Resizing applies to every frame</dt>
-        <dd>
-          Setting Width to 32 (Height blank) on the animated WebP gave a 32 × 16 px canvas with both
-          frames resized to 32 × 16 px, delays still 12 and 24 centiseconds and the same loop field
-          (223 bytes in the probe). For a single still frame with every alpha level kept, use{' '}
-          <a href={webpPngHref}>WebP to PNG</a> instead — that export writes one frame only and keeps
-          every alpha level.
-        </dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="wg-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">Worked example: 64 × 32 px static WebP</h2>
-    <p class="wg-lede">
-      The check picture is a 64 × 32 px still WebP of 70 bytes (a single <code>VP8L</code> chunk, no
-      animation chunks): the left half is opaque <code>220, 36, 34</code>, the top-right quarter is
-      fully transparent, and the bottom-right quarter is opaque <code>32, 120, 208</code>. With both
-      size fields blank, the probe download is a 170-byte still <code>GIF89a</code> — a 4-entry global
-      colour table and one Graphic Control Extension (delay 0, disposal 0, transparent index 0) — at
-      the same 64 × 32 px, and every decoded pixel matches the decoded WebP exactly:
-    </p>
-    <dl class="wg-rows">
-      <div>
-        <dt>Opaque left half, (8, 16)</dt>
-        <dd>Reads back as <code>220, 36, 34, 255</code> — unchanged, because three colours sit well inside a 256-entry palette.</dd>
-      </div>
-      <div>
-        <dt>Blue quarter, (48, 24)</dt>
-        <dd>
-          Reads back as <code>32, 120, 208, 255</code>. Across the whole picture the GIF differed from
-          the decoded WebP by 0 in every channel on this few-colour image — exact here, but only within
-          what a GIF palette can hold; see the next section for what happens past 256 colours.
-        </dd>
-      </div>
-      <div>
-        <dt>Transparent quarter, (40, 8)</dt>
-        <dd>
-          Stays transparent: alpha 0, and the stored colour under it decoded as <code>0, 0, 0, 0</code>.
-          Viewers show nothing there, so do not rely on any RGB value under fully transparent pixels.
-        </dd>
-      </div>
-      <div>
-        <dt>Width set to 32</dt>
-        <dd>
-          The same picture fits to 32 × 16 px as a 157-byte GIF, sampled at (4, 8) red{' '}
-          <code>220, 36, 34, 255</code>, (20, 4) transparent <code>0, 0, 0, 0</code> and (24, 12) blue{' '}
-          <code>32, 120, 208, 255</code> — the resized edges blend (9 distinct colours in the probe
-          frame), while the zone interiors keep their colours.
-        </dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="wg-section" aria-labelledby="palette-alpha">
-    <h2 id="palette-alpha" tabindex="-1">Colour is reduced to a 256-entry palette per frame; alpha snaps to clear or solid at 128</h2>
-    <dl class="wg-rows">
-      <div>
-        <dt>Past 256 colours, the GIF approximates — measured max change 19 of 255</dt>
-        <dd>
-          Each GIF frame indexes a palette of at most 256 colours (one entry reserved when a frame
-          uses transparency). A probe-only still WebP holding 2,048 distinct colours (72 bytes) came
-          out as a 2,284-byte GIF with a 256-entry global colour table and only 225 distinct colours
-          after decoding; the largest opaque channel change was 19 and the mean change 4.52 per
-          channel. Gradients and photos therefore band or shift slightly, and lowering the size can
-          change which colours the palette keeps. There is no quality field to trade against this —
-          the palette reduction above is the GIF encode as this tool writes it.
-        </dd>
-      </div>
-      <div>
-        <dt>Partial alpha: 127 and below goes clear, 128 and above goes solid</dt>
-        <dd>
-          A GIF pixel is either the transparent index or a palette colour — there is no in-between
-          alpha. A probe-only ramp of one colour (<code>200, 40, 80</code>) at alpha 0 to 252 snapped
-          exactly at the midpoint: alpha 127 in the source decoded as <code>0, 0, 0, 0</code> in the
-          GIF, while alpha 128 decoded as <code>200, 40, 80, 255</code>, colour included. Soft
-          shadows and anti-aliased edges in a WebP become hard clear-or-solid edges in the GIF, and
-          two probes at full transparency read the stored colour under clear pixels as{' '}
-          <code>0, 0, 0, 0</code>; viewers show nothing there, so do not rely on it. In the animated
-          probe the same rule held per frame: frame one's transparent quarter stayed transparent and
-          the opaque green frame stayed opaque.
-        </dd>
-      </div>
-      <div>
-        <dt>Colour is mapped to 8-bit sRGB and metadata stripped</dt>
-        <dd>
-          If a decoded frame carries an ICC profile it is transformed to sRGB; otherwise a non-sRGB
-          colour space is set to sRGB. Page geometry is reset, embedded metadata is stripped, and
-          depth is set to 8 bits, frame by frame, before the GIF write. The probe WebPs carried no
-          ICC profile and were already treated as sRGB. To move a GIF animation back to WebP timing
-          and colour, <a href={gifWebpHref}>GIF to WebP</a> is the reverse path.
-        </dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="wg-section" aria-labelledby="limits-and-failures">
-    <h2 id="limits-and-failures" tabindex="-1">Limits and refusal messages</h2>
-    <p class="wg-lede">
-      One WebP up to 16 MB, 4,096 px on either side and 12.5 megapixels per frame, up to 48 frames
-      and 12 million pixels across the whole animation. A refused run produces no download; the
-      exact wording is listed below.
-    </p>
-    <details class="wg-technical">
-      <summary>Limits, output name and every refusal message <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="wg-rows wg-rows-failures">
-          <div>
-            <dt>File, dimension and frame caps</dt>
-            <dd>
-              One <code>.webp</code> file up to 16 MB. Each frame can be up to 4,096 px per side and
-              12.5 megapixels, the composited canvas the same, with at most 48 frames and 12
-              million pixels across the full-size animation (canvas size × frame count). The caps
-              are checked on the header ping and again after reading, before any Width or Height
-              resizing, so typing a smaller size here cannot rescue an input that is already over
-              them. Width and Height accept whole numbers from 1 to 4,096 px and fit the picture
-              inside the box without changing its shape. There is no quality setting on this tool.
-            </dd>
-          </div>
-          <div>
-            <dt>Output</dt>
-            <dd>
-              A GIF named after the source (<code>photo.webp</code> → <code>photo.gif</code>),
-              verified as GIF data (<code>GIF89a</code> header) before download, at the displayed
-              size when both size fields are blank. A single-frame input gives a one-frame GIF with
-              delay 0 and no loop block; a multi-frame input gives an animated GIF with one frame
-              per WebP frame, centisecond-rounded delays, disposal 1 and a loop field of total plays
-              minus one (0 for infinite, absent for one play). Path separators and control characters
-              in the name are replaced with underscores, and a name left empty once its extension is
-              removed falls back to <code>image</code>. Metadata stripped at decode time does not
-              carry into the GIF.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
-            <dd>
-              The bytes do not start with a <code>RIFF</code>/<code>WEBP</code> signature — for
-              example a JPG, PNG, GIF or plain text renamed to <code>.webp</code> — or the WebP
-              decoder cannot read the header or pixels. Re-export a genuine WebP and check the
-              contents, not just the extension.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
-            <dd>
-              A frame or the composited canvas is over 4,096 px on a side or 12.5 megapixels, there
-              are more than 48 frames, or the animation exceeds 12 million pixels in total. Make a
-              smaller or shorter WebP copy and convert that copy; the size fields here are applied
-              after this check.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
-            <dd>
-              A Width or Height value was not a whole number from 1 to 4,096 px. Clear the field to
-              keep the original side, or type a valid value and convert again.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
-            <dd>
-              The GIF encode or its header verification failed. Reducing Width or Height is the
-              practical next step; a different output format avoids the GIF encode entirely.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
-            <dd>
-              The conversion ran out of time. A smaller or shorter WebP is the reliable fix; retrying
-              the same large file usually reaches the same stop.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
-            <dd>
-              The decoding worker itself failed to start. Reload the page and convert again; a WebP
-              that stops here never reached the file checks above.
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
+  <ToolGuideOptions
+    id="webp-to-gif-decisions"
+    title="Keeping motion or trading it for compatibility"
+    intro="One conversion covers stills and loops; pick the path that matches your artwork and destination."
+    options={loopChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .wg-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .wg-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .wg-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .wg-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .wg-section p { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
-  .wg-section a {
-    color: var(--primary-pressed, #1c44dc);
-    text-underline-offset: 3px;
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-  }
-  .wg-section a:hover, .wg-section a:focus-visible { text-decoration-thickness: 2px; }
-  .wg-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-  .wg-lede { max-inline-size: 72ch; }
-
-  /* --- steps --- */
-  .wg-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: wg-step;
-  }
-  .wg-steps li {
-    counter-increment: wg-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .wg-steps li::before {
-    content: counter(wg-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .wg-steps p { margin: 0; }
-
-  /* --- labelled rows --- */
-  .wg-rows { display: grid; margin: 0; }
-  .wg-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .wg-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .wg-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .wg-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .wg-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
-
-  /* --- technical details --- */
-  .wg-technical {
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    border-block-end: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-  }
-  .wg-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    list-style: none;
-    cursor: pointer;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-  }
-  .wg-technical summary::-webkit-details-marker { display: none; }
-  .wg-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .wg-technical[open] :global(svg) { transform: rotate(90deg); }
-  .wg-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .wg-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
-  .wg-technical > div { padding-block-end: 8px; }
-
-  @media (min-width: 640px) {
-    .wg-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .wg-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .wg-section * { transition: none; }
-  }
-</style>

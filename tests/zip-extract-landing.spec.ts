@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -47,74 +47,8 @@ async function outputRows(page: Page): Promise<string[][]> {
   );
 }
 
-test('zip-extract landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/files-tools\/zip-extract\/$/);
-  await expect(page.getByRole('heading', { name: 'Extract ZIP Archive', level: 1 })).toBeVisible();
-
-  for (const id of ['choose-archive', 'worked-example', 'names-and-downloads', 'formats-and-limits']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; there is no example download in the guide.
-  const steps = page.locator('.ze-steps');
-  await expect(steps).toContainText('Choose a .zip archive');
-  await expect(steps).toContainText('Extract ZIP');
-  await expect(steps).toContainText('Download each entry separately');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|stays intact|no uploads? required|zero uploads|100% local|never uploaded|not uploaded|leaves your device|stays on (your|this) device/i,
-  );
-
-  // The worked example carries the probe-verified rows exactly.
-  const guideRows = await page.locator('.ze-example table tbody tr').evaluateAll((trs) =>
-    trs.map((tr) => [...tr.querySelectorAll('th, td')].map((cell) => cell.textContent ?? '')),
-  );
-  expect(guideRows).toEqual([
-    ['docs/readme.txt', 'Store', '58 B', '58 B', 'readme.txt'],
-    ['docs/data.csv', 'Deflate', '31 B', '62 B', 'data.csv'],
-    ['media/bytes.bin', 'Store', '8 B', '8 B', 'bytes.bin'],
-  ]);
-  await expect(page.locator('section[aria-labelledby="worked-example"]')).toContainText(
-    'Extracted 3 file(s) from worked-example.zip (128 B total).',
-  );
-  await expect(page.locator('section[aria-labelledby="names-and-downloads"]')).toContainText('../evil.txt');
-  await expect(page.locator('section[aria-labelledby="names-and-downloads"]')).toContainText('Download report.txt');
-  await expect(page.locator('section[aria-labelledby="formats-and-limits"]')).toContainText('Method 0 Store, method 8 Deflate');
-  await expect(page.locator('section[aria-labelledby="formats-and-limits"]')).toContainText('CRC-32 values are never read');
-
-  // Technical detail stays in a closed disclosure, errors quoted verbatim.
-  const details = page.locator('.ze-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  const detailsText = (await details.evaluate((el) => el.textContent ?? '')) ?? '';
-  expect(detailsText).toContain('Choose a .zip archive to extract.');
-  expect(detailsText).toContain('Choose a ZIP archive up to 100 MB.');
-  expect(detailsText).toContain('Extracted archive contents exceed the 100 MB browser limit.');
-  expect(detailsText).toContain('104,857,600 bytes');
-  expect(detailsText).toContain('Not a valid ZIP archive (missing End of Central Directory).');
-  expect(detailsText).toContain('Unsupported ZIP compression method');
-  expect(detailsText).toContain('This browser does not support native DEFLATE decompression.');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    expect(graph.some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-  }
-
-  expect(uploads).toEqual([]);
+test('zip-extract landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/files-tools/zip-extract/');
 });
 
 test('zip-extract worked example replays through the real controls: nested names in the table, leaf downloads byte-equal, directory entry skipped', async ({ page }) => {

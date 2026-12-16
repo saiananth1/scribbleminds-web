@@ -55,9 +55,8 @@ export default {
           },
           {
             icon: 'share',
-            title: 'Instant Save or One-Recipient Private Sharing',
-            body: 'Download your scanned packet straightaway, or click Share privately for PDFs up to 10 MB to create a time-limited link restricted to one verified email.',
-            links: [{ label: 'Shared files', href: '/shared-files/' }],
+            title: 'Instant Save',
+            body: 'Download your scanned packet straightaway.',
           },
         ],
         howToHeading: 'How to Scan Documents to PDF for Free',
@@ -88,7 +87,7 @@ export default {
           },
           {
             question: 'Are photos of my documents uploaded to a server?',
-            answer: 'No. All image resizing, rotation, and PDF assembly run locally inside your browser tab. Uploading occurs only if you explicitly choose Share privately for a finished PDF up to 10 MB.',
+            answer: 'No. All image resizing, rotation, and PDF assembly run locally inside your browser tab. Nothing is uploaded.',
           },
           {
             question: 'Can I rearrange or remove a blurry photo before saving?',

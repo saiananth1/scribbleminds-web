@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'Weighing ingredients in ounces or grams',
+    advice: 'Enter oz and read g directly for the recipe card. A 4 oz portion of flour reads 113.398093 g on the same table.',
+    next: { label: 'Convert cup measures in Volume Converter', href: '/utilities-tools/volume-converter/' },
+  },
+  {
+    situation: 'Checking luggage against an airline limit',
+    advice: 'Enter kg and read lb to compare with the allowance sign. A 23 kg bag reads 50.706319 lb, just over a 50 lb limit.',
+    next: { label: 'Check your category in BMI Calculator', href: '/utilities-tools/bmi-calculator/' },
+  },
+  {
+    situation: 'Quoting freight in metric tons',
+    advice: 'Enter t for pallet loads and read kg for the paperwork. One metric ton reads 1,000 kg beside 2,204.622622 lb.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="weight-kilo-example">
+    <h2 id="weight-kilo-example" tabindex="-1">Example: 1 kg in every weight unit</h2>
+    <p>At the defaults — Weight 1, From kg, To lb — the result line reads 1 kg = 2.204623 lb. The table beside it shows the same weight as 1,000,000 mg, 1,000 g, 1 kg, 0.001 t, 35.273962 oz, and 2.204623 lb.</p>
+    <p>Only mg, g, kg, t, oz, and lb can be picked: metric tons only, with no stones or short tons. Clearing Weight counts as 0, and negatives convert as negatives.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="weight-pick-units"
+    title="Which weight units fit each job"
+    intro="Pick the unit on your scale or label; every other unit reads off the same table."
+    options={settingChoices}
+  />
+</ToolLandingGuide>

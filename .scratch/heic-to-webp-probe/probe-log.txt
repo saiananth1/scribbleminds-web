@@ -1,0 +1,34 @@
+HEIC->WebP Node probe log (2026-12-14)
+Fixtures: tests/fixtures/image-tools/still.heic (48x24, 514 bytes), phone-size.heic (4032x3024, 1,033,000 bytes)
+Repo logic replicated from src/tools/image/image-codecs.ts (readImages: frameCount 1 for HEIC,
+autoOrient, ICC->sRGB via srgb-profile.ts or set sRGB, resetPage, strip, depth 8; prepareOutput
+'webp': quality = field ?? 100, setDefine WebP lossless = (quality field === undefined), method 3).
+WASM: x64 via initializeImageMagickx64+x64 bytes, x86 (browser variant) via initializeImageMagick+x86 bytes.
+
+still.heic:
+- sharp on HEIC: format heif, 48x24, channels 3, hasAlpha false, hasProfile false, major brand heic
+- Magick decoded: 1 frame 48x24, depth 8, hasAlpha false, channels [0,1,2], profiles []
+- DEFAULT (quality blank => lossless=true, quality=100, method=3): WebP 84 bytes, RIFF/WEBP,
+  sharp format webp 48x24 hasAlpha false hasProfile false; pixels (8,12)=[219,35,35,255] (40,12)=white
+- x86 vs x64 default output: Buffer.compare == 0 (byte-identical, 84 bytes both)
+- Published: public/examples/heic-to-webp/still.webp (84 bytes, x86 output; sha256 d15076cf...),
+  still.heic (514 bytes, byte-identical copy of fixture)
+- Explicit quality 92 (lossless=false): 108 bytes, pixel (8,12)=[219,34,35,255] (lossy, green 35->34)
+- Explicit quality 80 (lossless=false): 100 bytes, pixel (8,12)=[219,34,35,255]
+- Explicit quality 100 (lossless=false per code, NOT the blank default): 106 bytes, (8,12)=[219,34,35,255]
+- Width 24 resize fit at default: 24x12 px, 110 bytes (repo resizeConversion proportional fit)
+
+phone-size.heic (x86, repo-exact incl. ICC->sRGB transform; profiles exif/icc/xmp, orientation 1):
+- sharp on HEIC: 4032x3024, hasAlpha false, hasProfile true, channels 3
+- DEFAULT blank (lossless): WebP 4,173,880 bytes (~4.04x the 1,033,000-byte HEIC), 4032x3024, hasAlpha false, no profile/exif/icc in output
+- Quality 92 (lossy): WebP 734,708 bytes (52.6% smaller than sibling JPG q92 1,548,491 on same fixture; 28.9% smaller than HEIC)
+- Quality 80 (lossy): WebP 180,050 bytes
+- Sibling comparisons are published numbers: JPG q92 1,548,491 (heic-to-jpg guide), PNG 6,905,398 (heic-to-png guide); lossless WebP is ~39.6% smaller than that PNG.
+- Phone WebP files were measured for byte counts only (not published as assets); x64 phone-size WebP was not run, so phone numbers rest on the x86 browser-variant probe plus still-fixture x86/x64 identity.
+
+Code facts relied on (src/tools/image/image-codecs.ts, image-tool.ts, formats.ts):
+- Sequence brands avis/hevc/hevx/msf1 in ftyp -> 'sequence' error -> "Choose a still PNG, AVIF or HEIC image. Image sequences in these formats are unsupported."
+- 'heic' input note: primary photo exported; auxiliary images, HDR gain maps, metadata discarded.
+- prepareOutput webp does NOT flatten/remove alpha (unlike jpg AlphaAction.Remove on white); WebP encodes with quality ?? 100 and lossless define only when quality field is blank/undefined.
+- Quality field hint (image-tool.ts): "WebP quality from 1 to 100. Leave blank for lossless output." Invalid width/height/quality -> 'settings' -> "Check the image settings and try again."
+- Limits: 16 MiB input (maxInputBytes), 4096 px per side, 12.5 MP (maxDimension/maxPixels), checked before resize.

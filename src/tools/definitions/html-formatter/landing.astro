@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import type { Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,413 +10,45 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
 
-const sections = [
-  { id: 'format-the-html', label: 'Format the HTML' },
-  { id: 'worked-examples', label: 'Worked examples' },
-  { id: 'how-the-formatting-works', label: 'How the formatting works' },
-  { id: 'limits-and-errors', label: 'Limits and errors' },
-] as const;
-
-// Exact before/after pairs verified against formatMarkup in
-// src/tools/suite/dev-extras.ts (lines 832-854), called by the
-// html-formatter branch at lines 754-756, with
-// .scratch/html-formatter-probe/probe.mjs, which ports that function
-// verbatim and writes tests/fixtures/examples/html-formatter/cases.json.
-// The formatter is a hand-rolled tokenizer, not a beautifier library and
-// not a DOM serializer.
-const workedExamples = [
+const settingChoices = [
   {
-    title: 'Minified nested blocks',
-    input: '<div><p>Hello</p><p>World</p></div>',
-    output: '<div>\n  <p>\n    Hello\n  </p>\n  <p>\n    World\n  </p>\n</div>',
+    situation: 'A paragraph broke into fragments',
+    advice: 'That is expected: inline tags split out of their sentences. The words are unchanged, so read the indented lines as one flowing paragraph.',
   },
   {
-    title: 'A full page with doctype, minified',
-    input: '<!DOCTYPE html><html lang="en"><head><title>Page</title><meta charset="utf-8"></head><body><h1>Title</h1></body></html>',
-    output: '<!DOCTYPE html>\n<html lang="en">\n  <head>\n    <title>\n      Page\n    </title>\n    <meta charset="utf-8">\n  </head>\n  <body>\n    <h1>\n      Title\n    </h1>\n  </body>\n</html>',
+    situation: 'Attributes or scripts look mangled',
+    advice: 'Quotes are not parsed, so a greater-than inside an attribute ends its tag early and a less-than inside a script starts a false token. Review those spots before reuse.',
+    next: { label: 'Encode risky characters instead', href: '/developer-tools/html-entities/' },
   },
   {
-    title: 'Already-formatted HTML, re-run',
-    input: '<div>\n    <p>\n        Hello\n    </p>\n\n    <p>World</p>\n</div>\n',
-    output: '<div>\n  <p>\n    Hello\n  </p>\n  <p>\n    World\n  </p>\n</div>',
+    situation: 'You need the compact form back',
+    advice: 'Formatting only expands. Collapse the markup for transport with the minifier once the structure is confirmed.',
+    next: { label: 'Collapse markup with HTML Minifier', href: '/developer-tools/html-minifier/' },
   },
-] as const;
-
-const unclosedOutput = '<div>\n  <p>\n    Unclosed text';
-const attrGtOutput = '<div title="a >\n  b">\n  <p>\n    Text\n  </p>\n</div>';
-const scriptLtOutput = '<script>\n  if (a\n  < b) { go(); }</script>';
-
-// The tokenizer and branch dispatch exactly as written in dev-extras.ts
-// (lines 832-854 and 754-756), condensed to the load-bearing lines. Kept
-// as strings so the angle brackets and backslashes render literally.
-const algorithmSteps = [
-  "const voidTags = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);",
-  "const tokens = src.replace(/>\\s+</g, '><').match(/<[^>]+>|[^<]+/g) ?? [];",
-  "if (t.startsWith('</')) { depth = Math.max(0, depth - 1); out.push('  '.repeat(depth) + t); }",
-  "else if (/^<[\\w]/.test(t)) { /* push at depth; depth += 1 unless void or '/>' at end */ }",
-  "else if (t.startsWith('<!--') || t.startsWith('<!') || t.startsWith('<?')) { /* push at depth, no change */ }",
-  "else { out.push('  '.repeat(depth) + t); } // text runs",
-  "return out.join('\\n');",
-] as const;
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-  <section class="hf-section" aria-labelledby="format-the-html">
-    <h2 id="format-the-html" tabindex="-1">Paste the HTML, then format it</h2>
-    <ol class="hf-steps">
-      <li>
-        <span>
-          <strong>Paste your HTML into Input text, then select HTML Formatter.</strong> Input text is the only
-          field: a plain textarea with no indent-size select, line-wrap choice or inline-layout toggle beside it,
-          so there is nothing else to set before the run.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Read the formatted HTML under the meta line “Formatted HTML (2-space indent).”</strong>{' '}
-          Every tag and every text run lands on its own line, indented two spaces per nesting level, as the
-          worked examples below show. The result is code text with a Copy output button and no file download
-          attached.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Copy the output and check it before you use it.</strong> The formatter splits every token onto
-          its own line — including inline elements inside sentences — and it tokenises blindly, so a{' '}
-          <code>&gt;</code> inside an attribute value or a <code>&lt;</code> inside a script can split or swallow
-          markup (see Limits below). Scan the copied HTML, especially attributes and script/style bodies, before
-          pasting it anywhere.
-        </span>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="html-nested-blocks">
+    <h2 id="html-nested-blocks" tabindex="-1">Example: nested blocks expand line by line</h2>
+    <p>Pasting <code>&lt;div&gt;&lt;p&gt;Hello&lt;/p&gt;&lt;p&gt;World&lt;/p&gt;&lt;/div&gt;</code> and pressing HTML Formatter expands every tag and text run to its own line at two spaces per level:</p>
+    <pre><code>&lt;div&gt;
+  &lt;p&gt;
+    Hello
+  &lt;/p&gt;
+  &lt;p&gt;
+    World
+  &lt;/p&gt;
+&lt;/div&gt;</code></pre>
+    <p>Void tags such as br and img never deepen the indent, and invalid markup is reformatted best-effort with no error. Empty input returns empty text under the same meta line.</p>
   </section>
 
-  <section class="hf-section" aria-labelledby="worked-examples">
-    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
-    <p>Each pair below is the exact input and output for one run of HTML Formatter.</p>
-    <div class="hf-examples">
-      {workedExamples.map((example) => (
-        <figure class="hf-example">
-          <figcaption>{example.title}</figcaption>
-          <span class="hf-label">Input</span>
-          <pre class="hf-snippet">{example.input}</pre>
-          <span class="hf-label">Formatted HTML</span>
-          <pre class="hf-snippet">{example.output}</pre>
-        </figure>
-      ))}
-    </div>
-    <p>
-      Notice two things in the second pair: the doctype stays on the first line at the left margin and does not
-      push anything deeper, and the void <code>&lt;meta charset="utf-8"&gt;</code> sits inside <code>&lt;head&gt;</code>{' '}
-      without deepening the lines after it. In the third pair, re-running already-formatted HTML re-indents
-      everything by nesting depth — the original four-space indents and the blank line are dropped rather than
-      kept.
-    </p>
-  </section>
-
-  <section class="hf-section" aria-labelledby="how-the-formatting-works">
-    <h2 id="how-the-formatting-works" tabindex="-1">How the formatting works</h2>
-    <p>
-      Every run applies the same fixed tokenizer to the Input text, with no options to change. There is no HTML
-      parser behind it: the steps split the input into tag-shaped and text-shaped tokens, trim each token, and
-      write one token per line.
-    </p>
-    <dl class="hf-rows">
-      <div>
-        <dt>One token per line, two spaces per nesting level</dt>
-        <dd>
-          An opening tag is written at the current depth, then the depth increases by one, so everything inside
-          it — child tags and text runs alike — is indented two more spaces. A closing tag dedents first, then
-          is written, so it aligns with its opening tag. Text does not stay on the line of the tag around it:
-          the text of a heading or paragraph gets its own deeper line.
-        </dd>
-      </div>
-      <div>
-        <dt>Inline elements are not kept inline</dt>
-        <dd>
-          Formatting <code>&lt;p&gt;Hello &lt;strong&gt;world&lt;/strong&gt; and &lt;a href="/x"&gt;link&lt;/a&gt;!&lt;/p&gt;</code>{' '}
-          puts the <code>&lt;strong&gt;</code> and <code>&lt;a&gt;</code> tags, their text, and each surrounding
-          word fragment — <code>Hello</code>, <code>and</code>, <code>!</code> — on separate lines. There is no
-          inline-element list and no sentence-aware layout: every tag opens a new line. If the one-line sentence
-          layout matters to you, rejoin those lines in your editor after copying.
-        </dd>
-      </div>
-      <div>
-        <dt>Void tags and tags ending in “/&gt;” do not deepen following lines</dt>
-        <dd>
-          A fixed set of thirteen void names — <code>area</code>, <code>base</code>, <code>br</code>,{' '}
-          <code>col</code>, <code>embed</code>, <code>hr</code>, <code>img</code>, <code>input</code>,{' '}
-          <code>link</code>, <code>meta</code>, <code>source</code>, <code>track</code> and <code>wbr</code> —
-          never increase the depth, so <code>&lt;meta charset="utf-8"&gt;</code>, <code>&lt;img src="chart.png"
-          alt="Revenue chart"&gt;</code> and <code>&lt;br&gt;</code> each occupy one line at the current depth. The
-          name is lowercased only for this check, so an uppercase <code>&lt;BR&gt;</code> or <code>&lt;IMG
-          src="x.png"&gt;</code> is still void while keeping its typed case. Any other tag whose token ends in{' '}
-          <code>/&gt;</code>, such as <code>&lt;div class="x" /&gt;</code>, likewise leaves the depth unchanged,
-          and hyphenated names such as <code>&lt;custom-card&gt;</code> count as ordinary opening tags.
-        </dd>
-      </div>
-      <div>
-        <dt>Doctype, comments and processing instructions keep the current depth</dt>
-        <dd>
-          Tokens starting with <code>&lt;!--</code>, <code>&lt;!</code> or <code>&lt;?</code> are written at the
-          current depth and never change it. That is why <code>&lt;!DOCTYPE html&gt;</code> stays at the left
-          margin in the second worked example, and why <code>&lt;!-- header note --&gt;</code> inside a{' '}
-          <code>&lt;div&gt;</code> lines up with the sibling tags around it.
-        </dd>
-      </div>
-      <div>
-        <dt>Markup and text pass through as typed, trimmed only at token ends</dt>
-        <dd>
-          Tag case, attribute order, quoting and spacing inside a tag are copied unchanged —{' '}
-          <code>&lt;div class="card" id="main" data-count="42"&gt;</code> and <code>&lt;DIV&gt;</code> come out
-          exactly as typed. Each token is trimmed, so whitespace between tags, blank lines and the spaces around
-          inline elements disappear. Inside a single text run, line breaks survive untouched: formatting{' '}
-          <code>&lt;p&gt;first line</code> followed by a newline and <code>second line&lt;/p&gt;</code> keeps the
-          second line exactly as typed, with no indent prefix added to it.
-        </dd>
-      </div>
-      <div>
-        <dt>Script and style bodies are plain text runs</dt>
-        <dd>
-          The body of a <code>&lt;script&gt;</code> or <code>&lt;style&gt;</code> element is one text token like
-          any other: its ends are trimmed and it is placed on its own line one level deeper than the tag. A
-          simple body such as <code>const total = prices.reduce((a, b) =&gt; a + b, 0);</code> or{' '}
-          <code>{'.card { color: red; }'}</code> passes through as written, and the internal lines of a
-          multi-line body keep their typed breaks and indents — only the first line receives the formatter's
-          indent prefix. The same applies to <code>&lt;pre&gt;</code> and <code>&lt;textarea&gt;</code> bodies.
-          This holds only while the body contains no stray <code>&lt;</code> — see the limits below.
-        </dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="hf-section" aria-labelledby="limits-and-errors">
-    <h2 id="limits-and-errors" tabindex="-1">Limits and errors</h2>
-    <dl class="hf-rows">
-      <div>
-        <dt>Invalid HTML is formatted anyway — nothing is refused or repaired</dt>
-        <dd>
-          There is no validation and no tag matching, so broken input produces best-effort output under the same
-          meta line instead of an error. An unclosed element stays unclosed — no closing tag is invented:
-          <pre class="hf-limit-snippet">{unclosedOutput}</pre>
-          An extra closing tag is kept on its own line, with the depth clamped so it cannot go below zero, and
-          mismatched closing tags simply dedent by count regardless of name, which lets the indents drift.
-          Plain text with no markup passes through trimmed. A clean-looking run does not mean the HTML was
-          valid: check the output before using it.
-        </dd>
-      </div>
-      <div>
-        <dt>A “&gt;” inside an attribute value or comment splits the tag token</dt>
-        <dd>
-          A tag token ends at the first <code>&gt;</code>, quotes included, so formatting{' '}
-          <code>&lt;div title="a &gt; b"&gt;&lt;p&gt;Text&lt;/p&gt;&lt;/div&gt;</code> produces exactly:
-          <pre class="hf-limit-snippet">{attrGtOutput}</pre>
-          The rest of the attribute value becomes a text line one level deeper. A <code>&gt;</code> inside a
-          comment splits it the same way. Keep such attribute values and comments out of the input, or repair
-          them in the output afterwards.
-        </dd>
-      </div>
-      <div>
-        <dt>A “&lt;” inside a script or style body breaks the tokenising</dt>
-        <dd>
-          Text tokens end at the next <code>&lt;</code>, so a comparison or a tag-like string inside a script is
-          treated as markup. Formatting <code>{'<script>if (a < b) { go(); }</script>'}</code> produces exactly:
-          <pre class="hf-limit-snippet">{scriptLtOutput}</pre>
-          The closing <code>&lt;/script&gt;</code> is swallowed into the following text token, and a tag inside a
-          script string — say <code>&lt;p&gt;</code> inside quotes — is opened and closed as if it were real
-          markup. Check script and style bodies in the output line by line.
-        </dd>
-      </div>
-      <div>
-        <dt>One fixed layout, and empty input gives empty output</dt>
-        <dd>
-          There is no indent size, wrap width or inline-layout setting to adjust: the layout is the fixed
-          tokenizer described above, two spaces per level with every token on its own line. An empty or
-          whitespace-only Input text formats to empty code text — no error is shown and the meta line still
-          reads “Formatted HTML (2-space indent).”
-        </dd>
-      </div>
-    </dl>
-    <details class="hf-technical">
-      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="hf-rows">
-          <div>
-            <dt>Where the formatting lives</dt>
-            <dd>
-              The registry entry for HTML Formatter (src/tools/suite/registry.ts, slug <code>html-formatter</code>)
-              defines a single textarea field with id <code>input</code>, labelled Input text. The processor
-              branch in src/tools/suite/dev-extras.ts (lines 754–756) reads that field and returns code text:
-              <code>{`{ text: formatMarkup(input), format: 'code', meta: 'Formatted HTML (2-space indent).' }`}</code>.
-              No HTML formatter, beautifier or DOM-serializer package is imported; package.json lists none.
-            </dd>
-          </div>
-          <div>
-            <dt>The tokenizer, step by step</dt>
-            <dd>
-              formatMarkup (src/tools/suite/dev-extras.ts, lines 832–854) runs as follows:
-              <pre class="hf-limit-snippet">{algorithmSteps.join('\n')}</pre>
-              Each token is trimmed and empty tokens are skipped before dispatch. The void check lowercases the
-              tag name read from the token; the token itself is written out unchanged. The same function also
-              backs the XML formatter, which adds its own tag-balance check around it — the HTML branch adds
-              none.
-            </dd>
-          </div>
-          <div>
-            <dt>Empty input and missing values</dt>
-            <dd>
-              The processor reads the field as <code>String(values.input || '')</code>, so a missing or empty
-              value formats exactly like an empty Input text: no tokens, an empty string returned as code text
-              with the usual meta line and no error. Whitespace-only input also collapses to empty code text,
-              because every token trims to empty and is skipped.
-            </dd>
-          </div>
-          <div>
-            <dt>What this formatter does not do</dt>
-            <dd>
-              It does not parse a DOM, attributes or entities, so it cannot validate or repair tag balance,
-              match closing tags to openers, normalise quoting or case, rewrap long lines, keep inline elements
-              inside sentences, or re-indent the inside of script, style, pre or textarea bodies. It also cannot
-              see quotes or comment markers, which is why the attribute and script cases under Limits come out
-              split or swallowed. Treat the output as a re-indentation of the tokens you typed and proofread it
-              before use.
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
+  <ToolGuideOptions
+    id="html-after-formatting"
+    title="What to check after formatting HTML"
+    intro="The expansion is literal. Three follow-ups keep tricky markup safe."
+    options={settingChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .hf-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  .hf-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .hf-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .hf-section p { margin: 0; max-inline-size: 74ch; }
-  .hf-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .hf-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: hf-step;
-  }
-  .hf-steps li {
-    counter-increment: hf-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .hf-steps li::before {
-    content: counter(hf-step);
-    display: grid;
-    place-items: center;
-    min-inline-size: 2rem;
-    min-block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .hf-steps span { min-inline-size: 0; }
-
-  .hf-examples { display: grid; gap: 20px; min-inline-size: 0; }
-  .hf-example { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
-  .hf-example figcaption {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .hf-label {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--muted, #5b6b7a);
-  }
-  .hf-snippet, .hf-limit-snippet {
-    margin: 0;
-    max-inline-size: 100%;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas-soft, #f7f7f7);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 0.875rem;
-    line-height: 1.6;
-    overflow-wrap: anywhere;
-    white-space: pre-wrap;
-  }
-  .hf-rows .hf-limit-snippet { margin-block-start: 8px; }
-
-  .hf-rows { display: grid; margin: 0; }
-  .hf-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .hf-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .hf-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .hf-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  .hf-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .hf-technical summary {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    justify-content: space-between;
-    min-block-size: 44px;
-    padding-block: 16px;
-    border-radius: 0;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-    list-style: none;
-    cursor: pointer;
-  }
-  .hf-technical summary::-webkit-details-marker { display: none; }
-  .hf-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .hf-technical[open] :global(svg) { transform: rotate(90deg); }
-  .hf-technical summary:is(:hover, :focus-visible) {
-    color: var(--primary-pressed, #1c44dc);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-  .hf-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .hf-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .hf-section * { transition: none; }
-  }
-</style>

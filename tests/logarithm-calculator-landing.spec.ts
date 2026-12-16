@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -84,74 +84,8 @@ async function expectRefusal(page: Page) {
   await expect(page.locator('[data-wb-error]')).toHaveText(ERROR);
 }
 
-test('logarithm-calculator landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/utilities-tools\/logarithm-calculator\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['compute-logarithm', 'worked-examples', 'how-logarithm-works', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and outputs; there is no example download.
-  const steps = page.locator('.lc-steps');
-  await expect(steps).toContainText('Value (x)');
-  await expect(steps).toContainText('Log base');
-  await expect(steps).toContainText('Compute Logarithm');
-  await expect(steps).toContainText('log_10(1000) = 3');
-  await expect(steps).toContainText('ln(x)');
-  await expect(steps).toContainText('log10(x)');
-  await expect(steps).toContainText('log2(x)');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verified outputs: defaults, base 2
-  // matching the fixed row, and base 0.5 flipping the sign, plus anchors.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('log_10(1000) = 3');
-  await expect(examples).toContainText('6.907755');
-  await expect(examples).toContainText('9.965784');
-  await expect(examples).toContainText('log_2(8) = 3');
-  await expect(examples).toContainText('2.079442');
-  await expect(examples).toContainText('log_0.5(8) = -3');
-  await expect(examples).toContainText('-13.287712');
-  await expect(examples).toContainText('39.863137');
-
-  // The custom row is the change-of-base quotient of natural logs; the
-  // inverse reading states each result as a power.
-  const how = page.locator('section[aria-labelledby="how-logarithm-works"]');
-  await expect(how).toContainText('Math.log(x) / Math.log(base)');
-  await expect(how).toContainText('b^y = x');
-  await expect(how).toContainText('log_2(8) = 3');
-
-  // Visible limits name the refusal; the rest stays in a closed disclosure.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText(ERROR);
-  const details = page.locator('.lc-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('log_0.5(1) = -0');
-  await expect(details).toContainText('at most six decimal places');
-  await expect(details).toContainText('0.90309');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('logarithm-calculator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/utilities-tools/logarithm-calculator/');
 });
 
 test('logarithm-calculator replay with the defaults: 1000 at base 10 is 3 with ln, log10 and log2 rows', async ({ page }) => {

@@ -1,0 +1,51 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const insertChoices = [
+  {
+    situation: 'Seeding a fresh table from a short roster',
+    advice: 'Keep Mode on JSON so each object becomes a row, and leave the batching wide so the whole list lands as one statement to paste in a single step.',
+  },
+  {
+    situation: 'Pasting rows copied from a sheet with headers',
+    advice: 'Switch Mode to pipe and lead with the header line, then one bar-separated row per line. The first line fixes the column order for every batch.',
+    next: { label: 'Tidy ragged rows with CSV Formatter', href: '/data-tools/csv-formatter/' },
+  },
+  {
+    situation: 'Filtering rows instead of inserting full records',
+    advice: 'Build a compact value list rather than full statements. Quoting and commas are handled for you.',
+    next: { label: 'Build value lists with SQL IN Clause Generator', href: '/developer-tools/sql-in-clause/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="sql-insert-generator-example">
+    <h2 id="sql-insert-generator-example" tabindex="-1">Example: two staff rows become one statement</h2>
+    <p>Paste this pair into Input text with Mode on its JSON setting and Table name set to staff:</p>
+    <pre><code>{`[{"name": "Ava", "city": "Porto", "active": true}, {"name": "Rui", "city": "Lisbon", "active": false}]`}</code></pre>
+    <p>Pressing SQL INSERT Generator returns a single statement that names the three shared columns once and lists both rows beneath it. The summary line reports two records folded into one statement.</p>
+    <pre><code>INSERT INTO staff (name, city, active) VALUES
+  ('Ava', 'Porto', TRUE),
+  ('Rui', 'Lisbon', FALSE);</code></pre>
+    <p>Text arrives single-quoted while the two flags become TRUE and FALSE. Lower Rows per statement and the same paste splits into one statement per row.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="sql-insert-generator-decisions"
+    title="Match the input shape to the job"
+    intro="JSON suits objects you already hold. Pipe suits headers copied from a sheet. Split long lists so each statement stays easy to paste."
+    options={insertChoices}
+  />
+</ToolLandingGuide>

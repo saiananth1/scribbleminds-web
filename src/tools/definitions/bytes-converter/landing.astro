@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import type { Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,289 +10,37 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
 
-const sections = [
-  { id: 'convert-bytes', label: 'Convert a size' },
-  { id: 'worked-examples', label: 'Worked examples' },
-  { id: 'how-conversion-works', label: 'How conversion works' },
-  { id: 'limits-and-errors', label: 'Limits and errors' },
-] as const;
-
-// Outputs verified against the bytes-converter branch of
-// src/tools/suite/calc-suite.ts in .scratch/bytes-converter-probe/probe.mjs
-// (plain-JS replication of BYTES_B, the fmt formatter and the meta/rows code).
-const examples = [
+const settingChoices = [
   {
-    title: '1,024 MB → GB',
-    result: '1,024 MB = 1 GB',
-    meta: 'B 1,073,741,824 · KB 1,048,576 · MB 1,024 · GB 1 · TB 0.000977 · PB 0.000001',
+    situation: 'Sizing an upload against a megabyte limit',
+    advice: 'Enter MB and read B to compare with the exact byte cap. A 25 MB video reads 26,214,400 B on the same table.',
+    next: { label: 'Check pixel dimensions in Resolution Calculator', href: '/utilities-tools/resolution-calculator/' },
   },
   {
-    title: '1,024 B → KB',
-    result: '1,024 B = 1 KB',
-    meta: 'B 1,024 · KB 1 · MB 0.000977 · GB 0.000001 · TB 0 · PB 0',
+    situation: 'Comparing drive capacities in gigabytes',
+    advice: 'Enter GB and read TB to see where a drive sits. Decimal-labelled drives read smaller here because each step divides by 1,024.',
+    next: { label: 'Check frame ratios in Aspect Ratio Calculator', href: '/utilities-tools/aspect-ratio/' },
   },
   {
-    title: '1 MB → B',
-    result: '1 MB = 1,048,576 B',
-    meta: 'B 1,048,576 · KB 1,024 · MB 1 · GB 0.000977 · TB 0.000001 · PB 0',
+    situation: 'Quoting a backup in terabytes',
+    advice: 'Enter TB and read GB for the plan comparison. A 2 TB backup reads 2,048 GB beside 2,199,023,255,552 B.',
   },
-  {
-    title: '1.5 GB → MB',
-    result: '1.5 GB = 1,536 MB',
-    meta: 'B 1,610,612,736 · KB 1,572,864 · MB 1,536 · GB 1.5 · TB 0.001465 · PB 0.000001',
-  },
-] as const;
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-  <section class="bc-section" aria-labelledby="convert-bytes">
-    <h2 id="convert-bytes" tabindex="-1">Enter a size, then choose the two units</h2>
-    <ol class="bc-steps">
-      <li>
-        <span>
-          <strong>Set Size.</strong> Type the amount. It starts at 1,024, and this is the
-          only field on the landing stage.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Select Convert Bytes.</strong> It runs straight away with the starting units —
-          From <strong>MB</strong>, To <strong>GB</strong> — and opens the workspace, where the
-          From and To dropdowns appear.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Set From and To, then select Convert Bytes again.</strong> Read the result line,
-          such as “1,024 MB = 1 GB”, and the Unit/Value table under it, which lists the
-          same size in all six units.
-        </span>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="bytes-binary-example">
+    <h2 id="bytes-binary-example" tabindex="-1">Example: 1,024 MB on the binary ladder</h2>
+    <p>At the defaults — Size 1,024, From MB, To GB — the result line reads 1,024 MB = 1 GB. The table shows the same size as 1,073,741,824 B, 1,048,576 KB, 1,024 MB, 1 GB, 0.000977 TB, and 0.000001 PB.</p>
+    <p>Only B, KB, MB, GB, TB, and PB on times-1,024 steps can be picked: no bits, KiB labels, or decimal times-1,000 units. Clearing Size counts as 0, and negatives convert as negatives.</p>
   </section>
 
-  <section class="bc-section" aria-labelledby="worked-examples">
-    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
-    <p>Set Size, From and To as shown:</p>
-    <ul class="bc-examples">
-      {examples.map((example) => (
-        <li>
-          <h3>{example.title}</h3>
-          <p><strong>{example.result}</strong>.</p>
-          <p class="bc-meta">{example.meta}</p>
-        </li>
-      ))}
-    </ul>
-    <p>
-      The first example is the starting conversion: Size 1,024, From MB, To GB. The second and
-      fourth are exact whole-number checks, because each step here is ×1,024. The third shows
-      what one MB means here: 1,048,576 bytes, not 1,000,000. For the rounding case, 1,000 B
-      shows as 0.976563 KB, because 1,000 ÷ 1,024 = 0.9765625 rounds to six decimal places.
-    </p>
-  </section>
-
-  <section class="bc-section" aria-labelledby="how-conversion-works">
-    <h2 id="how-conversion-works" tabindex="-1">Every conversion goes through bytes — at ×1,024, not ×1,000</h2>
-    <p>
-      Each unit is stored as the number of bytes in one of it. The calculator multiplies
-      by the From factor to reach bytes, then divides by the To factor. The six units,
-      in dropdown order, with their byte factors, are:
-    </p>
-    <ul class="bc-units">
-      <li><strong>B</strong> — bytes · 1 B</li>
-      <li><strong>KB</strong> — kilobytes · 1,024 B</li>
-      <li><strong>MB</strong> — megabytes · 1,048,576 B (1,024²)</li>
-      <li><strong>GB</strong> — gigabytes · 1,073,741,824 B (1,024³)</li>
-      <li><strong>TB</strong> — terabytes · 1,099,511,627,776 B (1,024⁴)</li>
-      <li><strong>PB</strong> — petabytes · 1,125,899,906,842,624 B (1,024⁵)</li>
-    </ul>
-    <p>
-      That ×1,024 ladder is the whole story here. There are no decimal ×1,000 units in this
-      calculator, and no separate KiB, MiB, GiB or TiB labels: KB, MB, GB, TB and PB already
-      carry the binary factors above. So a value copied from a source that uses decimal
-      MB or GB — powers of 1,000 — is a different size from the same label here. Choosing
-      the same unit for From and To returns the value unchanged.
-    </p>
-  </section>
-
-  <section class="bc-section" aria-labelledby="limits-and-errors">
-    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and display rounding</h2>
-    <dl class="bc-rows">
-      <div>
-        <dt>Six binary units only</dt>
-        <dd>
-          From and To offer only B, KB, MB, GB, TB and PB, each a ×1,024 step. There are no
-          bits, no KiB/MiB/GiB/TiB labels, and no decimal ×1,000 KB/MB/GB to pick.
-        </dd>
-      </div>
-      <div>
-        <dt>Outputs</dt>
-        <dd>
-          The result line plus a Unit/Value table covering all six units. Nothing else is shown.
-        </dd>
-      </div>
-    </dl>
-    <details class="bc-technical">
-      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="bc-rows">
-          <div>
-            <dt>Matching units</dt>
-            <dd>
-              A From or To outside the six units stops with “Select matching source and target
-              units.” The dropdowns offer no other unit, so ordinary use does not reach it.
-            </dd>
-          </div>
-          <div>
-            <dt>Empty, zero and negative</dt>
-            <dd>
-              Clearing Size counts as 0 and converts to 0 in every unit; the field sets no minimum
-              or maximum. Negative values are converted as negatives rather than refused — for
-              example, −1,024 B = −1 KB.
-            </dd>
-          </div>
-          <div>
-            <dt>Display rounding</dt>
-            <dd>
-              Values show at most 6 decimal places, with thousands separators and trailing zeros
-              dropped. So 1,000 B shows as 0.976563 KB, and a tiny result such as 1 B in PB
-              (about 0.000000000001) shows as 0. The rounding is in the display; the factors
-              above are exact powers of 1,024.
-            </dd>
-          </div>
-          <div>
-            <dt>KB here is not 1,000 bytes</dt>
-            <dd>
-              In this calculator 1 KB = 1,024 B and 1 MB = 1,048,576 B. If the number you started
-              from was measured decimally, the labels alone do not tell you that — check which
-              ladder the source used before treating the results as interchangeable.
-            </dd>
-          </div>
-          <div>
-            <dt>Unmatched source or target unit</dt>
-            <dd>“Select matching source and target units.”</dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
+  <ToolGuideOptions
+    id="bytes-pick-units"
+    title="Which storage unit fits each number"
+    intro="Pick the unit on the file listing or drive label; every other rung reads off the same table."
+    options={settingChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .bc-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  .bc-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .bc-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .bc-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .bc-section p { margin: 0; max-inline-size: 74ch; }
-  .bc-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .bc-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: bc-step;
-  }
-  .bc-steps li {
-    counter-increment: bc-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .bc-steps li::before {
-    content: counter(bc-step);
-    display: grid;
-    place-items: center;
-    min-inline-size: 2rem;
-    min-block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .bc-steps span { min-inline-size: 0; }
-
-  .bc-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
-  .bc-examples li {
-    display: grid;
-    gap: 4px;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .bc-examples h3 { margin: 0; }
-  .bc-examples p { overflow-wrap: anywhere; }
-  .bc-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
-
-  .bc-units { display: grid; gap: 6px; margin: 0; padding-inline-start: 1.25rem; }
-  .bc-units li { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-
-  .bc-rows { display: grid; margin: 0; }
-  .bc-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .bc-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .bc-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .bc-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  .bc-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .bc-technical summary {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    justify-content: space-between;
-    min-block-size: 44px;
-    padding-block: 16px;
-    border-radius: 0;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-    list-style: none;
-    cursor: pointer;
-  }
-  .bc-technical summary::-webkit-details-marker { display: none; }
-  .bc-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .bc-technical[open] :global(svg) { transform: rotate(90deg); }
-  .bc-technical summary:is(:hover, :focus-visible) {
-    color: var(--primary-pressed, #1c44dc);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-  .bc-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .bc-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .bc-section * { transition: none; }
-  }
-</style>

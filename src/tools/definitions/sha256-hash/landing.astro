@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const hashChoices = [
+  {
+    situation: 'Checking a download against a published checksum',
+    advice: 'Hash the saved file with the algorithm the publisher names, usually SHA-256, then compare the hex line character for character.',
+    next: { label: 'Compare two files byte for byte', href: '/files-tools/file-compare/' },
+  },
+  {
+    situation: 'Verifying a webhook signature with a shared secret',
+    advice: 'An unkeyed digest cannot prove who sent a message. Sign the payload with the shared secret instead.',
+    next: { label: 'Sign requests with HMAC Generator', href: '/developer-tools/hmac-generator/' },
+  },
+  {
+    situation: 'Comparing digests across tools that disagree on format',
+    advice: 'Copy the Base64 line when the receiver documents Base64. It encodes the identical digest bytes as the hex line.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="sha256-hash-example">
+    <h2 id="sha256-hash-example" tabindex="-1">Example: spot a one-space change in a release note</h2>
+    <p>Paste a short release sentence into Or paste text to hash with SHA-256 selected, then select Compute Hash. The result shows two labeled lines carrying the same digest as lowercase hex and standard Base64.</p>
+    <p>Hash the identical wording again and both lines repeat exactly. Add a single trailing space and the digest changes completely, which is how recipients catch even tiny edits.</p>
+    <p>Choosing a file instead hashes the file bytes directly, and pasted text is ignored while a file is present.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="sha256-hash-decisions"
+    title="Matching the digest to the other side"
+    intro="Pick the input and format the receiver expects before you copy the result."
+    options={hashChoices}
+  />
+</ToolLandingGuide>

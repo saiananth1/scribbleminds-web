@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -69,130 +69,8 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('gif-to-avif landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/gif-to-avif/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/gif-to-avif\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert GIF to AVIF', level: 1 })).toBeVisible();
-
-  // Section shell: focusable headings, back-to-tool link, technical detail closed.
-  for (const id of ['convert-steps', 'animation-truth', 'worked-example', 'transparency-quality', 'limits-and-failures']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  expect(await page.locator('.ga-technical').evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // No downloadable examples, and none of the banned trust phrases in the visible guide copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // The private fixture set really is the 170-byte static GIF, the 261-byte 2-frame GIF, and the
-  // two 519-byte probe AVIFs (byte-identical: first frame only, brand avif not avis).
-  const staticGif = await readFile(staticGifPath);
-  const animatedGif = await readFile(animatedGifPath);
-  const staticAvif = await readFile(staticAvifPath);
-  const animatedAvif = await readFile(animatedAvifPath);
-  expect(staticGif.length).toBe(170);
-  expect(staticGif.subarray(0, 6).toString('ascii')).toBe('GIF89a');
-  await expect(sharp(staticGif).metadata()).resolves.toMatchObject({ format: 'gif', width: 64, height: 32, pages: 1, hasAlpha: true });
-  expect(await pixel(staticGif, 8, 16)).toEqual([220, 36, 34, 255]);
-  expect(await pixel(staticGif, 40, 8)).toEqual([0, 0, 0, 0]);
-  expect(await pixel(staticGif, 48, 24)).toEqual([32, 120, 208, 255]);
-
-  expect(animatedGif.length).toBe(261);
-  expect(animatedGif.subarray(0, 6).toString('ascii')).toBe('GIF89a');
-  await expect(sharp(animatedGif).metadata()).resolves.toMatchObject({ format: 'gif', width: 64, height: 32, pages: 2, hasAlpha: true });
-  expect(await pixel(animatedGif, 8, 16, 0)).toEqual([220, 36, 34, 255]); // frame 1: red
-  expect(await pixel(animatedGif, 8, 16, 1)).toEqual([36, 180, 90, 255]); // frame 2: solid green
-
-  for (const avif of [staticAvif, animatedAvif]) {
-    expect(avif.length).toBe(519);
-    expect(avif.subarray(4, 8).toString('ascii')).toBe('ftyp');
-    expect(avif.subarray(8, 12).toString('ascii')).toBe('avif'); // still brand, not avis
-    await expect(sharp(avif).metadata()).resolves.toMatchObject({ width: 64, height: 32, pages: 1, hasAlpha: true, mediaType: 'image/avif' });
-    expectPixelClose(await pixel(avif, 8, 16), [220, 36, 34, 255]);
-    expectPixelClose(await pixel(avif, 48, 24), [32, 120, 208, 255]);
-    expect((await pixel(avif, 40, 8))[3]).toBe(0); // transparent stays transparent (alpha only)
-  }
-  expect(animatedAvif.equals(staticAvif)).toBe(true); // probe: animated export == first-frame export
-
-  // Steps quote the real controls; there is no lossless toggle for AVIF output.
-  const steps = page.locator('.ga-steps');
-  await expect(steps).toContainText('Source image');
-  await expect(steps).toContainText('Choose GIF');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('Height (px)');
-  await expect(steps).toContainText('AVIF quality');
-  await expect(steps).toContainText('no lossless toggle');
-  await expect(steps).toContainText('Convert GIF to AVIF');
-  await expect(steps).toContainText('photo.avif');
-
-  // Animation section makes the frame truth prominent: first frame only, still brand, no picker.
-  const animation = page.locator('section[aria-labelledby="animation-truth"]');
-  await expect(animation).toContainText('only the first displayed frame is saved');
-  await expect(animation).toContainText('261 bytes');
-  await expect(animation).toContainText('519 bytes');
-  await expect(animation).toContainText('avis');
-  await expect(animation).toContainText('byte-identical');
-  await expect(page.locator('a[href="/image-tools/gif-to-webp/"]').first()).toBeVisible();
-
-  // Worked example carries probe-verified dimensions, bytes and pixel outcomes.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('64 × 32');
-  await expect(worked).toContainText('170 bytes');
-  await expect(worked).toContainText('519-byte AVIF');
-  await expect(worked).toContainText('220, 36, 34, 255');
-  await expect(worked).toContainText('32, 120, 209, 255');
-  await expect(worked).toContainText('76, 105, 113, 0');
-  await expect(worked).toContainText('492-byte');
-  await expect(worked).toContainText('32 × 16');
-  await expect(worked).toContainText('538 bytes');
-  await expect(page.locator('a[href="/image-tools/gif-to-png/"]').first()).toBeVisible();
-
-  // Transparency/quality section: binary source alpha, baked palette, sRGB mapping.
-  const transparency = page.locator('section[aria-labelledby="transparency-quality"]');
-  await expect(transparency).toContainText('on or off');
-  await expect(transparency).toContainText('256 palette colours');
-  await expect(transparency).toContainText('8-bit sRGB');
-
-  // Limits and refusals live in closed detail until opened, then quote the real messages.
-  const details = page.locator('.ga-technical');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('48 frames');
-  await expect(details).toContainText('12 million pixels');
-  await expect(details).toContainText('photo.avif');
-  await expect(details).toContainText('This file could not be read as a supported image. Choose a valid file in one of the listed formats.');
-  await expect(details).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
-  await expect(details).toContainText('Check the image settings and try again.');
-  await expect(details).toContainText('The requested image could not be encoded. Try a smaller image or another output format.');
-  await expect(details).toContainText('Processing took too long on this device. Try a smaller image or fewer frames.');
-  await expect(details).toContainText('The image processor could not start. Reload the page or try a current browser.');
-
-  // Visible FAQs and structured data align 1:1.
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  const visibleQuestions = await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim()));
-  expect(faqNode.mainEntity.length).toBe(visibleQuestions.length);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('gif-to-avif landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/gif-to-avif/');
 });
 
 test('gif-to-avif test fixture runs through the real controls: still AVIF brand, dimensions and pixels in tolerance, width fit', async ({ page }) => {
@@ -267,7 +145,7 @@ test('gif-to-avif landing reflows at tablet and desktop widths without horizonta
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/gif-to-avif/');
     await expectPublicGuide(page);
-    await expect(page.locator('.ga-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

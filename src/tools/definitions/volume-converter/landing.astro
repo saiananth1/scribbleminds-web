@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'Scaling a recipe between cups and millilitres',
+    advice: 'Enter cup and read ml for the measuring jug. A 2-cup batch reads 473.176 ml on the same table.',
+    next: { label: 'Weigh ingredients in Weight & Mass Converter', href: '/utilities-tools/weight-converter/' },
+  },
+  {
+    situation: 'Measuring medicine in teaspoons or millilitres',
+    advice: 'Enter tsp and read ml for the syringe marking. A 2 tsp dose reads 9.85784 ml with six-decimal rounding.',
+    next: { label: 'Count calories in Calorie Calculator', href: '/utilities-tools/calorie-calculator/' },
+  },
+  {
+    situation: 'Costing fuel in gallons or litres',
+    advice: 'Enter gal and read l to compare pump prices. A 12-gallon fill reads 45.42492 l beside 0.045425 m3.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="volume-litre-example">
+    <h2 id="volume-litre-example" tabindex="-1">Example: 1 litre in metric and kitchen units</h2>
+    <p>At the defaults — Volume 1, From l, To cup — the result line reads 1 l = 4.226753 cup. The table shows the same volume as 1,000 ml, 1 l, 0.001 m3, 202.884136 tsp, 67.628045 tbsp, 4.226753 cup, and 0.264172 gal.</p>
+    <p>Only ml, l, m3, tsp, tbsp, cup, and gal can be picked, using US kitchen measures: no fluid ounces, pints, quarts, or imperial gallons. Clearing Volume counts as 0.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="volume-pick-units"
+    title="Which volume units fit each recipe"
+    intro="Pick the unit on the recipe, label, or pump; every other measure reads off the same table."
+    options={settingChoices}
+  />
+</ToolLandingGuide>

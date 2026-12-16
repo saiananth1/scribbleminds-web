@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -88,126 +88,8 @@ async function expectExactResult(page: Page, entry: SizeCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('file-size-analyzer landing presents the guide without sample downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const cases = await loadCases();
-  const worked = cases.get('worked example fixture set')!;
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/files-tools\/file-size-analyzer\/$/);
-  await expect(page.getByRole('heading', { name: 'File Size Analyzer', level: 1 })).toBeVisible();
-
-  for (const id of ['see-what-takes-space', 'how-numbers-are-made', 'input-and-output', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The guide section itself carries no trust phrases and no sample downloads.
-  // (Scoped to .fsa-guide: chrome and definition copy outside this section are
-  // not part of this landing copy.)
-  const guideText = (await page.locator('.fsa-guide').textContent())!.toLowerCase();
-  for (const banned of BANNED_PHRASES) {
-    expect(guideText).not.toContain(banned);
-  }
-  await expect(page.locator('.fsa-guide a[href^="/examples/"], .fsa-guide [href$=".txt"], .fsa-guide [download]')).toHaveCount(0);
-  // Detail stays in closed <details>: ordering edges, page limits.
-  const details = page.locator('.fsa-technical');
-  await expect(details).toHaveCount(2);
-  for (const detail of await details.all()) {
-    expect(await detail.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  }
-
-  // Published fixtures really are the probe inputs: 400 + 3,000 + 100 +
-  // 5,000 bytes in selection order notes, photo, todo, video.
-  const fixtureBytes = await Promise.all(
-    ['notes.txt', 'holiday-photo.jpg', 'todo.txt', 'holiday-video.mp4'].map(async (name) => readFile(fixture(name))),
-  );
-  expect(fixtureBytes.map((b) => b.length)).toEqual([400, 3000, 100, 5000]);
-  expect(worked.files.map((f) => [f.name, f.size])).toEqual([
-    ['notes.txt', 400],
-    ['holiday-photo.jpg', 3000],
-    ['todo.txt', 100],
-    ['holiday-video.mp4', 5000],
-  ]);
-  expect(worked.meta).toBe('4 file(s) · 8.3 KB total · largest holiday-video.mp4 (4.9 KB).');
-  expect(worked.rows).toEqual([
-    ['File', 'Size', 'Share'],
-    ['holiday-video.mp4', '4.9 KB', '58.8%'],
-    ['holiday-photo.jpg', '2.9 KB', '35.3%'],
-    ['notes.txt', '400 B', '4.7%'],
-    ['todo.txt', '100 B', '1.2%'],
-    ['*.txt (2 file(s))', '500 B', '5.9%'],
-    ['*.jpg (1 file(s))', '2.9 KB', '35.3%'],
-    ['*.mp4 (1 file(s))', '4.9 KB', '58.8%'],
-  ]);
-
-  // The guide's worked table is that probe output verbatim.
-  const guideRows = await page.locator('.fsa-stats').evaluate((table) =>
-    [...(table as HTMLTableElement).rows].map((row) => [...row.cells].map((cell) => cell.textContent ?? '')),
-  );
-  expect(guideRows).toEqual(worked.rows);
-
-  // Steps quote the real controls: the Choose file(s) multiple-file field
-  // (Choose files button / drop area) and the File Size Analyzer run button.
-  const steps = page.locator('.fsa-steps');
-  await expect(steps).toContainText('Choose file(s)');
-  await expect(steps).toContainText('Choose files');
-  await expect(steps).toContainText('File Size Analyzer');
-  await expect(steps).toContainText('largest');
-  await expect(steps).toContainText('*.txt (2 file(s))');
-  await expect(steps).toContainText('deletes, moves and renames nothing');
-
-  // Aggregation rules as coded: name+size only, largest-first stable
-  // sort, extension = text after last dot lowercased, shares rounded
-  // per row to one decimal, B/KB/MB formatting with no GB unit.
-  const counted = page.locator('section[aria-labelledby="how-numbers-are-made"]');
-  await expect(counted).toContainText('after the last dot');
-  await expect(counted).toContainText('lowercased');
-  await expect(counted).toContainText('keep the order they were chosen in');
-  await expect(counted).toContainText('33.3%');
-  await expect(counted).toContainText('1.00 MB');
-  await expect(counted).toContainText('Contents are never read');
-  await expect(counted).toContainText('1024.0 KB');
-
-  // Detail carries the ordering truths: extension rows unsorted in
-  // first-seen order, odd names, zero-total share dash.
-  const detailText = (await details.first().textContent()) ?? '';
-  expect(detailText).toContain('not sorted');
-  expect(detailText).toContain('*.readme');
-  expect(detailText).toContain('*. (1 file(s))');
-
-  // Requirements: single field, no count/size cap in code, table-only output.
-  const requirements = page.locator('section[aria-labelledby="input-and-output"]');
-  await expect(requirements).toContainText('Choose file(s)');
-  await expect(requirements).toContainText('no maximum file count');
-  await expect(requirements).toContainText('no text output, copy button or download');
-  await expect(requirements).toContainText('420px');
-
-  // Failures quote the processor message and the rounding/zero truths verbatim.
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('Choose at least one file first.');
-  await expect(failures).toContainText('99.9%');
-  await expect(failures).toContainText('*.readme');
-  await expect(failures).toContainText('size on disk');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    const appNode = graph.find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-    if (appNode) expect(appNode).toMatchObject({ name: 'File Size Analyzer', isAccessibleForFree: true });
-    expect(graph.some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-  }
-
-  expect(uploads).toEqual([]);
+test('file-size-analyzer landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/files-tools/file-size-analyzer/');
 });
 
 test('file-size-analyzer replay: fixture and in-memory file sets reproduce the probe meta and rows', async ({ page }) => {

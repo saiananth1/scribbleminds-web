@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -73,72 +73,8 @@ async function setWorkedBoxes(page: Page, includeSecond: boolean) {
   }
 }
 
-test('blur-faces landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/blur-faces/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/blur-faces\/$/);
-  await expect(page.getByRole('heading', { name: 'Blur faces', level: 1 })).toBeVisible();
-
-  // Section shell: section headings focusable, back-to-tool links.
-  for (const id of ['manual-boxes', 'blur-steps', 'file-requirements', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Manual truth: no detector, first box click-centred, extras by fields only, whole rectangle blurred.
-  const manual = page.locator('section[aria-labelledby="manual-boxes"]');
-  await expect(manual).toContainText('There is no face detector');
-  await expect(manual).toContainText('up to three');
-  await expect(manual).toContainText('Include third area');
-  await expect(manual).toContainText('does not');
-  await expect(manual).toContainText('one pixel outside');
-
-  // The fixture source and result really show the manual-box blur quoted in the guide.
-  const before = await readFile(exampleSource);
-  const after = await readFile(exampleResult);
-  expect(before.length).toBe(1350);
-  expect(after.length).toBe(9625);
-  await expect(sharp(before).metadata()).resolves.toMatchObject({ format: 'png', width: 240, height: 120 });
-  await expect(sharp(after).metadata()).resolves.toMatchObject({ format: 'png', width: 240, height: 120 });
-  expect(await changedCounts(before, after)).toEqual({ inChanged: 12_160, inTotal: 12_160, outChanged: 0 });
-  expect(await pixel(before, 50, 56)).toEqual([32, 30, 34, 255]); // left eye
-  expect(await pixel(after, 50, 56)).toEqual([201, 174, 153, 255]); // eye melted to near-skin
-  expect(await pixel(after, 64, 56)).toEqual([197, 165, 139, 255]); // skin between the eyes
-  expect(await pixel(after, 64, 74)).toEqual([200, 189, 166, 255]); // mouth melted
-  expect(await pixel(after, 162, 56)).toEqual([186, 160, 141, 255]); // right eye, second box
-  expect(await pixel(after, 125, 60)).toEqual([233, 236, 239, 255]); // between boxes: unchanged
-  expect(await pixel(after, 9, 107)).toEqual([200, 30, 30, 255]);
-  const requirements = page.locator('section[aria-labelledby="file-requirements"]');
-  await expect(requirements).toContainText('16 MiB');
-  await expect(requirements).toContainText('4,096 px');
-  await expect(requirements).toContainText('12.5 megapixels');
-  await expect(requirements).toContainText('48 frames');
-  await expect(requirements).toContainText('first displayed frame');
-  await expect(requirements).toContainText('your-file-blur.png');
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('The selected area must fit within the image. Update its position and size.');
-  await expect(failures).toContainText('no face found');
-
-  // Visible FAQs and structured data align 1:1.
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('blur-faces landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/blur-faces/');
 });
 
 test('blur-faces test fixture runs through the real controls: both ticked boxes blur in one run, unticked areas stay sharp, oversized and invalid files are refused', async ({ page }) => {

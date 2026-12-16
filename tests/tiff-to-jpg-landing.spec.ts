@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -124,113 +124,8 @@ async function expectRefusal(page: Page, setup: () => Promise<void>, message: st
 const tiffVariantMessage =
   'Only 8-bit RGB or RGBA TIFF files are supported. Convert this file to 8-bit RGB first and try again.';
 
-test('tiff-to-jpg landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/tiff-to-jpg/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/tiff-to-jpg\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert TIFF to JPG', level: 1 })).toBeVisible();
-
-  // No downloadable examples in the guide, and none of the banned trust phrases in the visible copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|stays intact|no uploads? required|zero uploads/i,
-  );
-
-  // Section shell: section headings focusable, back-to-tool link.
-  for (const id of ['convert-steps', 'worked-example', 'flatten-quality', 'tiff-inputs', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Test fixtures: first-IFD tags carry the claimed photometric, depth, size and page count
-  // (decoded pixels were probe-verified through the mirrored Magick read, see header comment).
-  expect(await readFile(rgbaPath)).toHaveLength(8430);
-  expect(surveyFixture(await readFile(rgbaPath))).toMatchObject({ pages: 1, width: 64, height: 32, photometric: 2, maxBits: 8 });
-  expect(surveyFixture(await readFile(rgbPath))).toMatchObject({ pages: 1, width: 64, height: 32, photometric: 2, maxBits: 8 });
-  expect(surveyFixture(await readFile(twoPagesPath))).toMatchObject({ pages: 2, width: 64, height: 32, photometric: 2, maxBits: 8 });
-  expect(surveyFixture(await readFile(cmykPath))).toMatchObject({ pages: 1, width: 64, height: 32, photometric: 5, maxBits: 8 });
-  expect(surveyFixture(await readFile(grayPath))).toMatchObject({ pages: 1, width: 64, height: 32, photometric: 1, maxBits: 8 });
-  expect(surveyFixture(await readFile(rgb16Path))).toMatchObject({ pages: 1, width: 64, height: 32, photometric: 2, maxBits: 16 });
-  expect(surveyFixture(await readFile(palettePath))).toMatchObject({ pages: 1, width: 64, height: 32, photometric: 3, maxBits: 8 });
-  expect(surveyFixture(await readFile(ycbcrPath))).toMatchObject({ pages: 1, width: 64, height: 32, photometric: 6, maxBits: 8 });
-  expect(surveyFixture(await readFile(widePath))).toMatchObject({ pages: 1, width: 4097, height: 4, photometric: 2, maxBits: 8 });
-
-  // Steps quote the real controls; the worked example carries the probe-verified numbers.
-  const steps = page.locator('.tj-steps');
-  await expect(steps).toContainText('Choose TIFF');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('JPG quality');
-  await expect(steps).toContainText('Convert TIFF to JPG');
-  await expect(steps).toContainText('photo.jpg');
-  const example = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(example).toContainText('64 × 32');
-  await expect(example).toContainText('8,430 B');
-  await expect(example).toContainText('367 B');
-  await expect(example).toContainText('200, 30, 40, 255');
-  await expect(example).toContainText('143, 212, 167');
-  await expect(example).toContainText('255, 255, 255');
-  await expect(example).toContainText('Width to 32');
-  await expect(example).toContainText('389 B');
-  await expect(example).toContainText('321 B');
-
-  // Flatten/quality truths: white background with alpha removed, blank quality = 92,
-  // lossy honesty, and no sampling/progressive option set in code.
-  const flatten = page.locator('section[aria-labelledby="flatten-quality"]');
-  await expect(flatten).toContainText('255, 255, 255');
-  await expect(flatten).toContainText('Blank quality means 92');
-  await expect(flatten).toContainText('no chroma-subsampling');
-  await expect(flatten.locator('a[href="/image-tools/tiff-to-png/"]')).toBeVisible();
-
-  // TIFF-input truths: photometric-2 first-IFD gate with the probed acceptance table
-  // (CMYK/grayscale/palette/YCbCr refused, 16-bit refused at validation), first-page-only
-  // multi-page handling with the published note, opaque RGB unaffected by flattening.
-  const inputs = page.locator('section[aria-labelledby="tiff-inputs"]');
-  await expect(inputs).toContainText('PhotometricInterpretation');
-  await expect(inputs).toContainText('CMYK');
-  await expect(inputs).toContainText('16-bit');
-  await expect(inputs).toContainText('Exported page 1 of 2 — extra pages were omitted.');
-  await expect(inputs).toContainText('48 × 24');
-  await expect(inputs.locator('a[href="/image-tools/resize-image/"]')).toBeVisible();
-
-  // Limits and failure wording live in closed detail until opened.
-  const details = page.locator('.tj-technical');
-  await expect(details).not.toHaveAttribute('open', '');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('photo.jpg');
-  await expect(details).toContainText(
-    'This file could not be read as a supported image. Choose a valid file in one of the listed formats.',
-  );
-  await expect(details).toContainText(tiffVariantMessage);
-  await expect(details).toContainText(
-    'This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.',
-  );
-  await expect(details).toContainText('Check the image settings and try again.');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('tiff-to-jpg landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/tiff-to-jpg/');
 });
 
 test('tiff-to-jpg test fixtures run through the real controls: RGBA white flattening, fitted width, typed quality, opaque RGB, first page of two, published refusals', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -116,149 +116,8 @@ function withActl(png: Buffer) {
   throw new Error('no IDAT chunk found');
 }
 
-test('png-to-gif landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/png-to-gif/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/png-to-gif\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert PNG to GIF', level: 1 })).toBeVisible();
-
-  // Section shell: focusable headings, back-to-tool link, technical detail closed.
-  for (const id of ['convert-steps', 'worked-example', 'palette-transparency', 'limits-and-failures']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  expect(await page.locator('.pg-technical').evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // No downloadable examples, and none of the banned trust phrases in the visible guide copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // The private fixture pairs really are the probed PNGs and GIFs.
-  const pngBytes = await readFile(publishedPng);
-  const gifBytes = await readFile(publishedGif);
-  expect(pngBytes.length).toBe(210);
-  expect([...pngBytes.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-  await expect(sharp(pngBytes).metadata()).resolves.toMatchObject({ format: 'png', width: 64, height: 32, hasAlpha: true, isPalette: false });
-  expect(await pixel(pngBytes, 8, 16)).toEqual([186, 44, 122, 255]);
-  expect(await pixel(pngBytes, 24, 16)).toEqual([96, 204, 64, 0]);
-  expect(await pixel(pngBytes, 40, 16)).toEqual([18, 176, 92, 127]);
-  expect(await pixel(pngBytes, 56, 16)).toEqual([28, 88, 214, 128]);
-
-  expect(gifBytes.length).toBe(178);
-  expect(gifBytes.subarray(0, 6).toString('ascii')).toBe('GIF89a');
-  expect(gifBytes.readUInt16LE(6)).toBe(64);
-  expect(gifBytes.readUInt16LE(8)).toBe(32);
-  expect(gifBytes[10]).toBe(0xf1); // GCT present, 2^((0xf1 & 7) + 1) = 4 entries
-  await expect(sharp(gifBytes).metadata()).resolves.toMatchObject({ format: 'gif', width: 64, height: 32, pages: 1, hasAlpha: true, isPalette: true });
-  expect(await pixel(gifBytes, 8, 16)).toEqual([186, 44, 122, 255]); // opaque colour preserved
-  expect(await pixel(gifBytes, 24, 16)).toEqual([0, 0, 0, 0]); // alpha 0 transparent, stored colour lost
-  expect(await pixel(gifBytes, 40, 16)).toEqual([0, 0, 0, 0]); // alpha 127 snapped transparent (direct RGBA)
-  expect(await pixel(gifBytes, 56, 16)).toEqual([28, 88, 214, 255]); // alpha 128 snapped opaque, colour kept
-
-  // Gradient pair: 4,096 input colours merge into a 256-entry palette, 193 decoded colours.
-  const gradientPngBytes = await readFile(gradientPng);
-  const gradientGifBytes = await readFile(gradientGif);
-  expect(gradientPngBytes.length).toBe(9336);
-  expect(await uniqueColours(gradientPngBytes)).toBe(4096);
-  expect(gradientGifBytes.length).toBe(2579);
-  expect(gradientGifBytes.subarray(0, 6).toString('ascii')).toBe('GIF89a');
-  expect(gradientGifBytes[10]).toBe(0xf7); // GCT present, 256 entries
-  await expect(sharp(gradientGifBytes).metadata()).resolves.toMatchObject({ format: 'gif', width: 64, height: 64, pages: 1, isPalette: true });
-  expect(await uniqueColours(gradientGifBytes)).toBe(193);
-  expect(await pixel(gradientGifBytes, 0, 0)).toEqual([14, 14, 128, 255]); // intended 0, 0, 128
-  expect(await pixel(gradientGifBytes, 32, 32)).toEqual([142, 110, 128, 255]); // intended 128, 128, 128
-
-  // Palette pair: non-zero alpha stays opaque in a palette PNG, unlike direct RGBA.
-  const palettePngBytes = await readFile(palettePng);
-  const paletteGifBytes = await readFile(paletteGif);
-  expect(palettePngBytes.length).toBe(182);
-  await expect(sharp(palettePngBytes).metadata()).resolves.toMatchObject({ format: 'png', width: 80, height: 16, hasAlpha: true, isPalette: true });
-  expect(paletteGifBytes.length).toBe(235);
-  await expect(sharp(paletteGifBytes).metadata()).resolves.toMatchObject({ format: 'gif', width: 80, height: 16, pages: 1, hasAlpha: true });
-  expect(await pixel(paletteGifBytes, 5, 8)).toEqual([0, 0, 0, 0]); // alpha 0 band
-  expect(await pixel(paletteGifBytes, 15, 8)).toEqual([10, 200, 10, 255]); // alpha 1 band opaque
-  expect(await pixel(paletteGifBytes, 35, 8)).toEqual([200, 200, 10, 255]); // alpha 127 band opaque
-
-  // Grayscale pair: true gray PNG (colour type 0) converts to exact opaque grays.
-  const grayPngBytes = await readFile(grayPng);
-  const grayGifBytes = await readFile(grayGif);
-  expect(grayPngBytes.length).toBe(105);
-  expect(grayPngBytes[25]).toBe(0); // IHDR colour type 0 = grayscale
-  expect(grayGifBytes.length).toBe(283);
-  expect(await pixel(grayGifBytes, 8, 0)).toEqual([64, 64, 64, 255]);
-  expect(await pixel(grayGifBytes, 31, 0)).toEqual([248, 248, 248, 255]);
-
-  // Steps quote the real controls; there is no quality field for GIF output.
-  const steps = page.locator('.pg-steps');
-  await expect(steps).toContainText('Source image');
-  await expect(steps).toContainText('Choose PNG');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('Height (px)');
-  await expect(steps).toContainText('no quality field');
-  await expect(steps).toContainText('Convert PNG to GIF');
-  await expect(steps).toContainText('logo.gif');
-
-  // Worked example carries the probe-verified dimensions, bytes and pixel outcomes.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('64 × 32');
-  await expect(worked).toContainText('210 bytes');
-  await expect(worked).toContainText('178-byte GIF89a');
-  await expect(worked).toContainText('186, 44, 122, 255');
-  await expect(worked).toContainText('0, 0, 0, 0');
-  await expect(worked).toContainText('28, 88, 214, 255');
-  await expect(worked).toContainText('32 × 16');
-  await expect(worked).toContainText('140 bytes');
-
-  // Palette/transparency section: 256-entry ceiling, measured merge, RGBA-vs-palette alpha cut, WebP sibling.
-  const palette = page.locator('section[aria-labelledby="palette-transparency"]');
-  await expect(palette).toContainText('up to 256');
-  await expect(palette).toContainText('4,096');
-  await expect(palette).toContainText('193 distinct colours');
-  await expect(palette).toContainText('14, 14, 128');
-  await expect(palette).toContainText('142, 110, 128');
-  await expect(palette).toContainText('below alpha 128');
-  await expect(palette).toContainText('palette PNG');
-  await expect(palette).toContainText('8-bit sRGB');
-  await expect(page.locator('a[href="/image-tools/png-to-webp/"]').first()).toBeVisible();
-
-  // Limits and refusals live in closed detail until opened, then quote the real messages.
-  const details = page.locator('.pg-technical');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('acTL');
-  await expect(details).toContainText('Choose a still PNG, AVIF or HEIC image. Image sequences in these formats are unsupported.');
-  await expect(details).toContainText('This file could not be read as a supported image. Choose a valid file in one of the listed formats.');
-  await expect(details).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
-  await expect(details).toContainText('Check the image settings and try again.');
-  await expect(details).toContainText('The requested image could not be encoded. Try a smaller image or another output format.');
-  await expect(details).toContainText('Processing took too long on this device. Try a smaller image or fewer frames.');
-  await expect(details).toContainText('The image processor could not start. Reload the page or try a current browser.');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('png-to-gif landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/png-to-gif/');
 });
 
 test('png-to-gif test fixtures run through the real controls: GIF89a header, dimensions, alpha bands, palette alpha and gradient merge', async ({ page }, testInfo) => {
@@ -354,7 +213,7 @@ test('png-to-gif landing reflows at tablet and desktop widths without horizontal
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/png-to-gif/');
     await expectPublicGuide(page);
-    await expect(page.locator('.pg-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

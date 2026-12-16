@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -35,73 +35,8 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('avif-to-jpg landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/avif-to-jpg/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/avif-to-jpg\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert AVIF to JPG', level: 1 })).toBeVisible();
-
-  // Section shell: focusable headings, back-to-tool return.
-  for (const id of ['still-avif-only', 'hdr-wide-gamut', 'size-quality', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  await expect(page.locator('a[href="/image-tools/avif-to-png/"]').first()).toBeVisible();
-
-  // The private fixture pair really is the fixture and its white-flattened JPG.
-  const avifBytes = await readFile(publishedAvif);
-  const jpgBytes = await readFile(publishedJpg);
-  expect(avifBytes.equals(await readFile(fixtureAvif))).toBe(true);
-  expect(avifBytes.length).toBe(491);
-  expect(avifBytes.subarray(8, 12).toString('ascii')).toBe('avif');
-  expect(await pixel(avifBytes, 8, 12)).toEqual([220, 36, 34, 255]);
-  expect(await pixel(avifBytes, 40, 12)).toEqual([0, 0, 0, 0]);
-  expect(jpgBytes.length).toBe(320);
-  expect([...jpgBytes.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
-  await expect(sharp(jpgBytes).metadata()).resolves.toMatchObject({ format: 'jpeg', width: 48, height: 24, hasAlpha: false, channels: 3 });
-  expect(await pixel(jpgBytes, 8, 12)).toEqual([220, 36, 34, 255]);
-  expect(await pixel(jpgBytes, 40, 12)).toEqual([255, 255, 255, 255]);
-
-  // Still-only, HDR honesty and measured size sections carry the verified facts.
-  await expect(page.locator('section[aria-labelledby="still-avif-only"]')).toContainText('avis');
-  const hdr = page.locator('section[aria-labelledby="hdr-wide-gamut"]');
-  await expect(hdr).toContainText('8-bit sRGB');
-  await expect(hdr).toContainText('HDR original');
-  await expect(hdr).toContainText('Transparent areas become white');
-  const size = page.locator('section[aria-labelledby="size-quality"]');
-  await expect(size).toContainText('JPG quality defaults to 92');
-  await expect(size).toContainText('both to fit inside a box');
-  await expect(size).toContainText('12.5 megapixels');
-  await expect(size).toContainText('16 MB');
-  await expect(page.locator('section[aria-labelledby="size-quality"] a[href="/image-tools/compress-image/"]')).toBeVisible();
-  await expect(page.locator('section[aria-labelledby="size-quality"] a[href="/image-tools/resize-image/"]')).toBeVisible();
-
-  // Failure guidance quotes the real refusal wording, including the sequence rule.
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('Choose a still PNG, AVIF or HEIC image. Image sequences in these formats are unsupported.');
-  await expect(failures).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
-  await expect(failures).toContainText('Check the image settings and try again.');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('avif-to-jpg landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/avif-to-jpg/');
 });
 
 test('avif-to-jpg test fixture runs through the real controls: transparent half flattened on white, width fit, typed quality, published limits', async ({ page }) => {

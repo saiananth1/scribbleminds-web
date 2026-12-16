@@ -1,0 +1,48 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const parserChoices = [
+  {
+    situation: 'A copied link with tracking markers you want to understand',
+    advice: 'Paste the whole address as is. The part after the question mark is split into rows, and anything after the hash is left out.',
+    next: { label: 'Strip tracking with URL Cleaner', href: '/developer-tools/url-cleaner/' },
+  },
+  {
+    situation: 'Repeated names from several selected filters',
+    advice: 'Read each occurrence as its own row in original order. Nothing is merged, so every selected value stays visible for comparison.',
+  },
+  {
+    situation: 'Rebuilding a shorter link after inspection',
+    advice: 'Keep only the names and values you still need, then assemble a fresh string from them. Encoding each value keeps spaces and accents intact.',
+    next: { label: 'Assemble a clean string with Query String Builder', href: '/developer-tools/query-string-builder/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="query-string-parser-example">
+    <h2 id="query-string-parser-example" tabindex="-1">Example: a shared shop search link</h2>
+    <p>Paste this address into Input text:</p>
+    <pre><code>https://shop.example.com/search?query=coffee%20maker&color=navy&source=newsletter</code></pre>
+    <p>The summary reads <strong>3 parameter(s).</strong> The table lists each name beside its decoded value.</p>
+    <p>The first row shows <code>query</code> as <code>coffee maker</code>. The encoded space is restored for reading while the other values pass through unchanged.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="query-string-parser-decisions"
+    title="Inspect a link or build a new one?"
+    intro="Decide whether to take apart what arrived or compose what goes out next."
+    options={parserChoices}
+  />
+</ToolLandingGuide>

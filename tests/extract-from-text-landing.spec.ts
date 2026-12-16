@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -72,78 +72,8 @@ async function expectMatches(page: Page, expected: ExtractCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('extract-from-text landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/text-tools\/extract-from-text\/$/);
-  await expect(page.getByRole('heading', { name: 'Extract URLs, Emails & Numbers', level: 1 })).toBeVisible();
-
-  for (const id of ['choose-one-type', 'worked-examples', 'how-each-type-is-formed', 'limits-and-edge-cases']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and summary wording; there is no example download.
-  const steps = page.locator('.xt-steps');
-  await expect(steps).toContainText('Unstructured text');
-  await expect(steps).toContainText('Extract type');
-  await expect(steps).toContainText('Extract Matches');
-  await expect(steps).toContainText('Found 2 unique emails match(es).');
-  await expect(steps).toContainText('one match per line');
-  await expect(steps).toContainText('URLs (https://...)');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  // The worked table carries the probe-verified results exactly, one row per
-  // kind example, including the scheme/trailing-punctuation URL row and the
-  // case-sensitive email dedupe row.
-  const guideRows = await page.locator('.xt-table tbody tr').evaluateAll((trs) =>
-    trs.map((tr) => [...tr.querySelectorAll('th, td')].map((cell) => cell.textContent?.trim() ?? '')),
-  );
-  expect(guideRows).toEqual([
-    ['URLs', 'See https://example.com/guides?id=7&ref=home and http://example.org/a/b#top then https://example.com/guides?id=7&ref=home again.', 'Found 2 unique urls match(es).', 'https://example.com/guides?id=7&ref=home · http://example.org/a/b#top'],
-    ['URLs', 'Visit www.example.com or ftp://example.com/file, then https://example.com/page. (https://example.com/in-parens)', 'Found 2 unique urls match(es).', 'https://example.com/page. · https://example.com/in-parens'],
-    ['Email addresses', 'Write to alice+news@mail.example.com, bob.smith@sub.host.co.uk and alice+news@mail.example.com again.', 'Found 2 unique emails match(es).', 'alice+news@mail.example.com · bob.smith@sub.host.co.uk'],
-    ['Email addresses', 'Alice@Example.com alice@example.com ALICE@EXAMPLE.COM Bob@Example.org', 'Found 4 unique emails match(es).', 'Alice@Example.com · alice@example.com · ALICE@EXAMPLE.COM · Bob@Example.org'],
-    ['#Hashtags', 'Launch #Release and #release #release_notes #2026 #café #CAFÉ end # alone', 'Found 6 unique hashtags match(es).', '#Release · #release · #release_notes · #2026 · #café · #CAFÉ'],
-    ['Numbers', 'Temp -12.50 rose 42 and 3.14 then -7 again 42', 'Found 4 unique numbers match(es).', '-12.50 · 42 · 3.14 · -7'],
-  ]);
-  await expect(page.locator('section[aria-labelledby="how-each-type-is-formed"]')).toContainText('A bare domain');
-  await expect(page.locator('section[aria-labelledby="how-each-type-is-formed"]')).toContainText('at least two letters');
-  await expect(page.locator('section[aria-labelledby="how-each-type-is-formed"]')).toContainText('digits inside other');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('Four kinds, one per run');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('Topic_(part');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('1,250.75');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.xt-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain("/https?:\\/\\/[^\\s<>\"')\\]]+/gi");
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('/[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}/gi');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('/#[a-z0-9_\\p{L}]+/giu');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('/-?\\d+(?:\\.\\d+)?/g');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('new Set(input.match(pattern)');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('600 lines');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('120,000 characters');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Extract URLs, Emails & Numbers', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('extract-from-text landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/text-tools/extract-from-text/');
 });
 
 test('extract-from-text worked examples replay through the real controls with exact meta and text for every kind', async ({ page }) => {

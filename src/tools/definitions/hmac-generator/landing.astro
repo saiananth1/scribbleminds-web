@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import type { Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,291 +10,36 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
 
-const sections = [
-  { id: 'hmac-steps', label: 'Generate the HMAC' },
-  { id: 'worked-example', label: 'Worked example' },
-  { id: 'encoding-rules', label: 'Encoding rules' },
-  { id: 'limits-and-errors', label: 'Limits and errors' },
-] as const;
-
-// Fixture verified in .scratch/hmac-generator-probe/probe.mjs
-// (cases in tests/fixtures/examples/hmac-generator/cases.json). Both digests
-// below were cross-checked byte-for-byte against an independent Node
-// crypto.createHmac computation of the same HMAC specification. The key
-// quoted here is a throwaway probe value for this example only.
-const workedMessage = '{"event":"invoice.paid","amount":2900}';
-const workedSecret = 'probe-throwaway-key-7';
-const workedSha256Hex =
-  '37f7ccc69d46e38dfa2420c491014eed067054763f4e086ef02926610236cdd7';
-const workedSha256Base64 = 'N/fMxp1G4436JCDEkQFO7QZwVHY/Tghu8CkmYQI2zdc=';
-const workedSha512Hex =
-  '87d9adf822d9088a1d1aeaa7af7a0a4f534f096d00bd6931d629200d3f2e314c53628e98c7b6d8a783149e82e048f7be97bddbccd508e9ca1e6c16e00479110b';
+const settingChoices = [
+  {
+    situation: 'Webhook signature checks',
+    advice: 'Use the algorithm named in the provider docs — most send SHA-256 hex. Paste the Hex line when the receiver expects hex.',
+    next: { label: 'Hash the body alone with SHA-256', href: '/security-tools/sha256-hash/' },
+  },
+  {
+    situation: 'Comparing against a Base64 field',
+    advice: 'Copy the Base64 line instead; it encodes the identical digest bytes in the compact transport form.',
+  },
+  {
+    situation: 'Accented or emoji content mismatches',
+    advice: 'Re-paste the message without reformatting. Both sides must sign identical UTF-8 bytes, including spaces and line breaks.',
+  },
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-  <div class="hm-guide">
-    <section class="hm-section" aria-labelledby="hmac-steps">
-      <h2 id="hmac-steps" tabindex="-1">Type the message and secret, then compute</h2>
-      <ol class="hm-steps">
-        <li>
-          <span>
-            <strong>Put the exact bytes into Message payload.</strong> Whatever text is in this
-            textarea is the message that gets signed — including spaces and line breaks.
-          </span>
-        </li>
-        <li>
-          <span>
-            <strong>Type the signing secret into Secret key.</strong> The secret is used as typed;
-            there is no separate field for a raw key, salt or iteration count.
-          </span>
-        </li>
-        <li>
-          <span>
-            <strong>Choose SHA-256 or SHA-512 under Hash algorithm, then select Compute HMAC.</strong>
-            The output is two lines — a lowercase hex digest and the same digest in Base64 — with
-            the algorithm named above the result.
-          </span>
-        </li>
-      </ol>
-    </section>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="hmac-output-lines">
+    <h2 id="hmac-output-lines" tabindex="-1">What the Hex and Base64 lines contain</h2>
+    <p>Signing a JSON body such as {'{"event":"invoice.paid","amount":2900}'} with a shared secret returns two lines: Hex with the 64-character lowercase digest and Base64 with the same bytes encoded. SHA-512 produces the same pair at 128 hex characters.</p>
+    <p>Bytes sign exactly as typed, so an added space changes the digest completely. An empty Secret key is refused before anything computes, and there are no salt or iteration fields to set.</p>
+  </section>
 
-    <section class="hm-section" aria-labelledby="worked-example">
-      <h2 id="worked-example" tabindex="-1">Worked example</h2>
-      <p>
-        With <strong>Hash algorithm</strong> set to <strong>SHA-256</strong>, this message payload:
-      </p>
-      <p><code class="hm-code">{workedMessage}</code></p>
-      <p>
-        and this throwaway test secret in <strong>Secret key</strong>:
-      </p>
-      <p><code class="hm-code">{workedSecret}</code></p>
-      <p>Selecting <strong>Compute HMAC</strong> returns exactly:</p>
-      <p><code class="hm-code">Hex:    {workedSha256Hex}</code></p>
-      <p><code class="hm-code">Base64: {workedSha256Base64}</code></p>
-      <p>
-        The same message and secret with <strong>SHA-512</strong> selected return the hex digest{' '}
-        <code class="hm-code">{workedSha512Hex}</code> and its Base64 form on the second line.
-        HMAC is deterministic: the same message bytes, secret bytes and selected algorithm always
-        produce the same digest, and these two were cross-checked against an independent
-        implementation of the same specification.
-      </p>
-    </section>
-
-    <section class="hm-section" aria-labelledby="encoding-rules">
-      <h2 id="encoding-rules" tabindex="-1">How the typed text becomes bytes</h2>
-      <p>
-        The processor encodes both fields as UTF-8 and passes those bytes to WebCrypto:
-        <code>crypto.subtle.importKey('raw', …)</code> receives the UTF-8 bytes of the secret with
-        usages <code>['sign']</code>, and <code>crypto.subtle.sign('HMAC', key, …)</code> receives the
-        UTF-8 bytes of the message. The <code>hash</code> given to <code>importKey</code> is the
-        selected value, <code>SHA-256</code> or <code>SHA-512</code>.
-      </p>
-      <dl class="hm-rows">
-        <div>
-          <dt>Secret key is text, not decoded hex or Base64</dt>
-          <dd>
-            There is no hex or Base64 decoding step for the key in this code path. If you type a
-            hex-looking string, its UTF-8 characters are the key bytes — not the bytes that string
-            would decode to. To match another system, the secret must be the same UTF-8 byte
-            sequence on both sides.
-          </dd>
-        </div>
-        <div>
-          <dt>Non-ASCII characters take more than one byte</dt>
-          <dd>
-            Characters such as <code>é</code> or emoji are encoded as their multi-byte UTF-8 forms
-            before signing, so the digest is over those bytes, not over one byte per character.
-          </dd>
-        </div>
-        <div>
-          <dt>Output shapes</dt>
-          <dd>
-            SHA-256 produces 32 digest bytes: 64 lowercase hex characters (or 44 Base64 characters
-            including padding). SHA-512 produces 64 digest bytes: 128 lowercase hex characters (or
-            88 Base64 characters including padding). Both lines encode the same digest bytes; only
-            the rendering differs.
-          </dd>
-        </div>
-      </dl>
-      <p>
-        Size check for the worked example: the message is 38 UTF-8 bytes and the secret is 21 UTF-8
-        bytes, which is what the SHA-256 digest above was computed over.
-      </p>
-    </section>
-
-    <section class="hm-section" aria-labelledby="limits-and-errors">
-      <h2 id="limits-and-errors" tabindex="-1">Limits and errors</h2>
-      <dl class="hm-rows">
-        <div>
-          <dt>Only two algorithms</dt>
-          <dd>
-            The Hash algorithm select offers <code>SHA-256</code> (the initial selection) and{' '}
-            <code>SHA-512</code>. There is no SHA-1, MD5 or SHA-384 option and no choice of output
-            truncation — the full digest is always shown.
-          </dd>
-        </div>
-        <div>
-          <dt>Empty secret is refused; empty message is not</dt>
-          <dd>
-            An empty Secret key stops with “Enter a signing secret.” An empty Message payload is
-            signed as zero bytes and still returns a digest, as long as the secret is non-empty.
-          </dd>
-        </div>
-        <div>
-          <dt>Generation only — no comparison step</dt>
-          <dd>
-            The fields are the message, the secret and the algorithm. There is no expected-signature
-            field and no verification result; comparing the output with a signature from elsewhere
-            is done outside this tool.
-          </dd>
-        </div>
-      </dl>
-      <details class="hm-technical">
-        <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
-        <div>
-          <dl class="hm-rows">
-            <div>
-              <dt>Error message, verbatim</dt>
-              <dd>
-                Empty secret: “Enter a signing secret.” That is the only input refusal on this code
-                path. The message branch has no empty check, so an empty payload signs zero bytes.
-                A secret containing only spaces is non-empty and is encoded as-is.
-              </dd>
-            </div>
-            <div>
-              <dt>Exact output format</dt>
-              <dd>
-                Status line: <code>HMAC-SHA-256</code> or <code>HMAC-SHA-512</code>. Body, two lines:{' '}
-                <code>Hex:</code> followed by four spaces and the lowercase hex, then{' '}
-                <code>Base64:</code> followed by one space and the standard Base64 form (with{' '}
-                <code>=</code> padding) of the same bytes.
-              </dd>
-            </div>
-            <div>
-              <dt>WebCrypto calls as coded</dt>
-              <dd>
-                <code>crypto.subtle.importKey('raw', utf8(secret), &#123; name: 'HMAC', hash: alg &#125;, false, ['sign'])</code>{' '}
-                then <code>crypto.subtle.sign('HMAC', key, utf8(message))</code>, where{' '}
-                <code>alg</code> is the selected <code>SHA-256</code> or <code>SHA-512</code> value.
-                No additional data, truncation or encoding option is set.
-              </dd>
-            </div>
-            <div>
-              <dt>Cross-check</dt>
-              <dd>
-                The worked-example digests and the unicode and empty-message cases in the test
-                fixtures were recomputed with Node <code>crypto.createHmac</code> over the same
-                UTF-8 bytes and matched the WebCrypto path byte-for-byte. Any change to a single
-                byte of message, secret or algorithm selection produces a different digest.
-              </dd>
-            </div>
-          </dl>
-        </div>
-      </details>
-    </section>
-  </div>
+  <ToolGuideOptions
+    id="hmac-which-algorithm"
+    title="SHA-256 or SHA-512?"
+    intro="Pick the algorithm the receiver documents."
+    options={settingChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .hm-guide { display: grid; gap: 40px; min-inline-size: 0; }
-  .hm-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  .hm-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .hm-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .hm-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .hm-section p { margin: 0; max-inline-size: 74ch; }
-  .hm-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-  .hm-code { overflow-wrap: anywhere; word-break: break-all; }
-
-  .hm-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: hm-step;
-  }
-  .hm-steps li {
-    counter-increment: hm-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .hm-steps li::before {
-    content: counter(hm-step);
-    display: grid;
-    place-items: center;
-    min-inline-size: 2rem;
-    min-block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .hm-steps span { min-inline-size: 0; }
-
-  .hm-rows { display: grid; margin: 0; }
-  .hm-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .hm-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .hm-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .hm-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  .hm-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .hm-technical summary {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    justify-content: space-between;
-    min-block-size: 44px;
-    padding-block: 16px;
-    border-radius: 0;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-    list-style: none;
-    cursor: pointer;
-  }
-  .hm-technical summary::-webkit-details-marker { display: none; }
-  .hm-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .hm-technical[open] :global(svg) { transform: rotate(90deg); }
-  .hm-technical summary:is(:hover, :focus-visible) {
-    color: var(--primary-pressed, #1c44dc);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-  .hm-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .hm-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .hm-section * { transition: none; }
-  }
-</style>

@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import type { Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,332 +10,42 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
 
-const sections = [
-  { id: 'build-gradient', label: 'Build a gradient' },
-  { id: 'worked-examples', label: 'Worked examples' },
-  { id: 'how-output-is-assembled', label: 'How the output is assembled' },
-  { id: 'limits-and-errors', label: 'Limits and errors' },
-] as const;
-
-// CSS strings verified against the slug === 'gradient-generator' branch
-// of src/tools/suite/design-suite.ts in
-// .scratch/gradient-generator-probe/probe.mjs (plain-JS replication of
-// the branch assembly), with field labels, starting values and ranges
-// from src/tools/suite/registry.ts.
-const examples = [
+const settingChoices = [
   {
-    title: 'Defaults — Linear, 135deg, #2251ff to #00a9f4',
-    inputs: 'Gradient type Linear · Start color #2251ff · End color #00a9f4 · Angle (deg) 135',
-    css: 'background: linear-gradient(135deg, #2251ff, #00a9f4);',
+    situation: 'Hero bands and buttons',
+    advice: 'Stay with linear at 135 or 90 degrees for a directional wash that reads well behind white text.',
   },
   {
-    title: 'Same colors as Radial — the 135deg angle is omitted',
-    inputs: 'Gradient type Radial · Start color #2251ff · End color #00a9f4 · Angle (deg) 135',
-    css: 'background: radial-gradient(circle, #2251ff, #00a9f4);',
+    situation: 'Glows and spotlights',
+    advice: 'Choose radial for a circular falloff. The angle field is ignored, so changing it will not alter the preview.',
   },
   {
-    title: 'Warm custom — 90deg, #ff5733 to #ffb347',
-    inputs: 'Gradient type Linear · Start color #ff5733 · End color #ffb347 · Angle (deg) 90',
-    css: 'background: linear-gradient(90deg, #ff5733, #ffb347);',
+    situation: 'A brand ramp with more stops',
+    advice: 'Generate the base pair here, then add extra stops by hand in your stylesheet. For the ramp colors themselves, build shades first.',
+    next: { label: 'Build shade ramps with Palette Generator', href: '/design-tools/palette-generator/' },
   },
-  {
-    title: 'Warm custom as Radial — circle, no angle',
-    inputs: 'Gradient type Radial · Start color #ff5733 · End color #ffb347 · Angle (deg) 90',
-    css: 'background: radial-gradient(circle, #ff5733, #ffb347);',
-  },
-  {
-    title: 'Angle 180 — #1a73e8 to #051c2c',
-    inputs: 'Gradient type Linear · Start color #1a73e8 · End color #051c2c · Angle (deg) 180',
-    css: 'background: linear-gradient(180deg, #1a73e8, #051c2c);',
-  },
-] as const;
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-  <section class="gg-section" aria-labelledby="build-gradient">
-    <h2 id="build-gradient" tabindex="-1">Set two colors, an angle and a type</h2>
-    <ol class="gg-steps">
-      <li>
-        <span>
-          <strong>Set Start color and End color.</strong> They start at #2251ff and #00a9f4. Those
-          two pickers are the only color stops: there is no stop-position field and no third stop
-          to add.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Set Angle (deg) and Gradient type.</strong> Angle starts at 135, and Gradient
-          type offers Linear and Radial. The angle steers the Linear form only; Radial always
-          writes <code>circle</code> and drops the angle. In CSS, 0deg points to the top and
-          90deg points to the right, so 135deg aims the colors down and to the right.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Select Generate Gradient.</strong> The result line and the code block show the
-          same single declaration, for example
-          <code>background: linear-gradient(135deg, #2251ff, #00a9f4);</code> A preview swatch
-          painted with that gradient appears above the code. <strong>Copy output</strong> copies
-          the declaration text.
-        </span>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="gradient-default-example">
+    <h2 id="gradient-default-example" tabindex="-1">Example: diagonal blue-to-teal hero gradient</h2>
+    <p>The defaults produce background: linear-gradient(135deg, #2251ff, #00a9f4); — a diagonal blend suited to hero bands. One swatch previews the result beside the code.</p>
+    <p>Switching to radial keeps the same colors but drops the angle: radial-gradient(circle, #2251ff, #00a9f4). Colors paste bare with no stop positions to adjust.</p>
   </section>
 
-  <section class="gg-section" aria-labelledby="worked-examples">
-    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
-    <p>Set the fields as shown:</p>
-    <ul class="gg-examples">
-      {examples.map((example) => (
-        <li>
-          <h3>{example.title}</h3>
-          <p class="gg-css"><code>{example.css}</code></p>
-          <p class="gg-meta">{example.inputs}</p>
-        </li>
-      ))}
-    </ul>
-    <p>
-      At the Angle edges the value is still written out as a degree amount:
-      <code>background: linear-gradient(0deg, #2251ff, #00a9f4);</code> at 0 and
-      <code>background: linear-gradient(360deg, #2251ff, #00a9f4);</code> at 360, with no
-      conversion to a <code>to top</code> or <code>to right</code> keyword. Setting both colors
-      to the same value, such as #ff0000 and #ff0000 at 45deg, still writes both stops:
-      <code>background: linear-gradient(45deg, #ff0000, #ff0000);</code>
-    </p>
-  </section>
+  <ToolGuideOptions
+    id="linear-or-radial"
+    title="Linear or radial gradient?"
+    intro="Pick the shape that matches the surface; only these two types exist."
+    options={settingChoices}
+  />
 
-  <section class="gg-section" aria-labelledby="how-output-is-assembled">
-    <h2 id="how-output-is-assembled" tabindex="-1">One declaration, two bare stops</h2>
-    <p>Every result is a single <code>background:</code> declaration ending in a semicolon, assembled in one of these two forms:</p>
-    <p class="gg-css"><code>background: linear-gradient(&lt;angle&gt;deg, &lt;start&gt;, &lt;end&gt;);</code></p>
-    <p class="gg-css"><code>background: radial-gradient(circle, &lt;start&gt;, &lt;end&gt;);</code></p>
-    <ul class="gg-units">
-      <li><strong>Angle (deg)</strong> — written first, and only in the Linear form, as the rounded angle followed by <code>deg</code>, such as <code>135deg</code>. It never appears in the Radial form.</li>
-      <li><strong>Start color</strong> — the first stop. It is written as the bare picker value with no position after it, such as <code>#2251ff</code>, never <code>#2251ff 0%</code>.</li>
-      <li><strong>End color</strong> — the second stop, also bare with no position, such as <code>#00a9f4</code> at the end of the declaration.</li>
-      <li><strong>Gradient type</strong> — chooses the function name. Radial gives <code>radial-gradient(circle, …)</code>; Linear gives <code>linear-gradient(…deg, …)</code>. The word <code>circle</code> is fixed in the Radial form.</li>
-    </ul>
-    <p>
-      The Angle field carries a minimum of 0, a maximum of 360 and a step of 1, starting at 135.
-      The two colors are color-picker fields, so ordinary use supplies a six-digit hex value for
-      each stop.
-    </p>
-  </section>
-
-  <section class="gg-section" aria-labelledby="limits-and-errors">
-    <h2 id="limits-and-errors" tabindex="-1">Limits: two stops, Linear or Radial only</h2>
-    <dl class="gg-rows">
-      <div>
-        <dt>Exactly two stops, no positions</dt>
-        <dd>
-          There are two color fields and nothing else for stops: no third color, no position
-          field and no stop editor. The output never writes a percentage or length after either
-          color, so a positioned stop, a hard edge or a three-color blend has to be written by
-          hand in your stylesheet.
-        </dd>
-      </div>
-      <div>
-        <dt>Linear and Radial only</dt>
-        <dd>
-          Gradient type offers Linear and Radial. There is no conic option, no repeating variant
-          and no preset list. Radial has no shape, size or center control either: it always
-          writes <code>radial-gradient(circle, &lt;start&gt;, &lt;end&gt;)</code>.
-        </dd>
-      </div>
-      <div>
-        <dt>Outputs</dt>
-        <dd>
-          The result line, a gradient preview swatch, the one-line code block and Copy output.
-          The result line and the code block carry the identical declaration. There is no download
-          and no table.
-        </dd>
-      </div>
-    </dl>
-    <details class="gg-technical">
-      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="gg-rows">
-          <div>
-            <dt>Angle rounding</dt>
-            <dd>
-              The processor rounds Angle (deg) to a whole number with Math.round before writing
-              it, so at processor level 135.6 gives 136deg and 135.4 gives 135deg. The field
-              step is 1, so whole degrees are the ordinary case.
-            </dd>
-          </div>
-          <div>
-            <dt>No clamp or normalisation in the processor</dt>
-            <dd>
-              The branch rounds the angle but never clamps it to the field range or reduces it
-              modulo 360. At processor level -90 therefore writes -90deg and 720 writes 720deg,
-              while 360 writes 360deg rather than 0deg. The 0–360 range is carried by the field
-              itself, not enforced again by the processor.
-            </dd>
-          </div>
-          <div>
-            <dt>Cleared and missing values</dt>
-            <dd>
-              Clearing the Angle field sends it through as 0deg, not the starting 135deg. A
-              missing angle at processor level instead falls back to 135. Missing or empty Start
-              color and End color fall back to #2251ff and #00a9f4, and a missing Gradient type
-              falls back to Linear.
-            </dd>
-          </div>
-          <div>
-            <dt>Colors inserted as supplied</dt>
-            <dd>
-              Unlike a channel conversion, this branch writes each picker value exactly as the
-              string it receives, with no parsing. Start color #000000 therefore stays #000000:
-              background: linear-gradient(90deg, #000000, #00a9f4); at Angle 90 with End color
-              #00a9f4.
-            </dd>
-          </div>
-          <div>
-            <dt>Any type other than Radial is Linear</dt>
-            <dd>
-              The branch tests for exactly <code>radial</code>: that one value produces the circle
-              form, and every other value produces the Linear form with the angle. The select
-              offers only Linear (<code>linear</code>) and Radial (<code>radial</code>), so that
-              fall-through is only reachable at processor level.
-            </dd>
-          </div>
-          <div>
-            <dt>Preview swatch</dt>
-            <dd>
-              The preview is a swatch at 96px height carrying the gradient value without the
-              <code>background:</code> property name or the trailing semicolon.
-            </dd>
-          </div>
-          <div>
-            <dt>Errors</dt>
-            <dd>
-              This branch defines no refusal: any two picker colors with a numeric angle produce
-              a declaration. If copying is blocked, the message is “Clipboard access is blocked.
-              Select the output text and copy manually.”
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </details>
+  <section class="limits-guide" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Gradient Generator limits</h2>
+    <p>There is no conic option, no stop-position fields, and no multi-stop editor: every declaration holds exactly two bare colors.</p>
+    <p>Angles round to whole degrees with a cleared field reading as 0deg. Add fallbacks or extra stops yourself after copying.</p>
   </section>
 </ToolLandingGuide>
-
-<style>
-  .gg-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  .gg-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .gg-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .gg-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .gg-section p { margin: 0; max-inline-size: 74ch; }
-  .gg-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .gg-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: gg-step;
-  }
-  .gg-steps li {
-    counter-increment: gg-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .gg-steps li::before {
-    content: counter(gg-step);
-    display: grid;
-    place-items: center;
-    min-inline-size: 2rem;
-    min-block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .gg-steps span { min-inline-size: 0; }
-
-  .gg-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
-  .gg-examples li {
-    display: grid;
-    gap: 4px;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .gg-examples h3 { margin: 0; }
-  .gg-examples p { overflow-wrap: anywhere; }
-  .gg-css { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-  .gg-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
-
-  .gg-units { display: grid; gap: 6px; margin: 0; padding-inline-start: 1.25rem; }
-  .gg-units li { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-
-  .gg-rows { display: grid; margin: 0; }
-  .gg-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .gg-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .gg-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .gg-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  .gg-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .gg-technical summary {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    justify-content: space-between;
-    min-block-size: 44px;
-    padding-block: 16px;
-    border-radius: 0;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-    list-style: none;
-    cursor: pointer;
-  }
-  .gg-technical summary::-webkit-details-marker { display: none; }
-  .gg-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .gg-technical[open] :global(svg) { transform: rotate(90deg); }
-  .gg-technical summary:is(:hover, :focus-visible) {
-    color: var(--primary-pressed, #1c44dc);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-  .gg-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .gg-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .gg-section * { transition: none; }
-  }
-</style>

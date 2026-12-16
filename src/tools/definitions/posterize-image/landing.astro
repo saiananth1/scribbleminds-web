@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const posterizeChoices = [
+  {
+    situation: 'Flyer or shirt graphic that should read from across the room',
+    advice: 'Lower Color levels so shading melts into big flat shapes. Fine texture will vanish, which suits bold text overlays.',
+  },
+  {
+    situation: 'Portrait that should still look like the person',
+    advice: 'Raise Color levels so skin keeps gradual shading with only a stylized edge. You keep likeness while gaining the poster feel.',
+    next: { label: 'Push it further to pure black and white', href: '/image-tools/threshold-image/' },
+  },
+  {
+    situation: 'Photo that needs brand colors instead of its own palette',
+    advice: 'Posterize first to simplify tones, then remap the result onto two brand colors for a unified campaign look.',
+    next: { label: 'Remap tones onto two brand colors', href: '/image-tools/duotone-generator/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="posterize-image-example">
+    <h2 id="posterize-image-example" tabindex="-1">Example: turning a sunset photo into flyer art</h2>
+    <p>A cafe owner wants a bold background for a weekend flyer. She uploads a sunset photo and leaves Color levels on the default.</p>
+    <p>Smooth orange and pink gradients collapse into a handful of flat bands. Small clouds merge into solid shapes while the dark shoreline stays readable.</p>
+    <p>The result downloads as a PNG at the original photo size. She picks it for the flyer because flat colors sit cleanly behind bold text.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="posterize-image-decisions"
+    title="Choosing how many bands to keep"
+    intro="Match the setting to the look you need before downloading the PNG."
+    options={posterizeChoices}
+  />
+</ToolLandingGuide>

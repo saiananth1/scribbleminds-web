@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const timestampChoices = [
+  {
+    situation: 'A log line shows a bare number with no units',
+    advice: 'Paste it as-is. Shorter values convert as seconds and longer ones as milliseconds, and the table shows both forms plus every readable date.',
+  },
+  {
+    situation: 'A readable deadline must become a value for code',
+    advice: 'Paste the date string and copy Unix seconds from the result table for storage or comparison in queries.',
+    next: { label: 'Schedule repeats with Cron Helper', href: '/developer-tools/cron-helper/' },
+  },
+  {
+    situation: 'A token expiry moment looks wrong',
+    advice: 'Convert the expiry number, then run the tool again with a blank field to see the current moment side by side.',
+    next: { label: 'Inspect signed payloads with JWT Decoder', href: '/developer-tools/jwt-decoder/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="timestamp-converter-example">
+    <h2 id="timestamp-converter-example" tabindex="-1">Example: a log timestamp from mid-November</h2>
+    <p>Paste <code>1700000000</code> into the input and select Convert Timestamp. The table returns the same moment in every form, including an ISO row of <code>2023-11-14T22:13:20.000Z</code>.</p>
+    <p>The Unix milliseconds row reads <code>1700000000000</code> for the same moment. The local string row follows the clock on your own device, so it shifts with time zone while the UTC rows stay fixed.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="timestamp-converter-decisions"
+    title="Which direction to convert"
+    intro="Match the input you already have to the row you need back."
+    options={timestampChoices}
+  />
+</ToolLandingGuide>

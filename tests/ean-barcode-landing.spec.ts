@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -92,70 +92,8 @@ function decode(svg: string) {
   return { width: Number(width), height: Number(height), rects, modules, moduleString, leftChunks, rightChunks, paritySeq, decoded };
 }
 
-test('ean-barcode landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/utilities-tools\/ean-barcode\/$/);
-  await expect(page.getByRole('heading', { name: 'EAN-13 Retail Barcode SVG Generator', level: 1 })).toBeVisible();
-
-  for (const id of ['make-an-ean-13', 'worked-example', 'how-encoding-works', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  const steps = page.locator('.ean-steps');
-  await expect(steps).toContainText('First 12 digits (check digit auto-computed)');
-  await expect(steps).toContainText('13 characters');
-  await expect(steps).toContainText('Generate EAN-13');
-  await expect(steps).toContainText('SVG is the only download format');
-  await expect(steps).toContainText('EAN-BARCODE (5901234123457)');
-
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('5×1 + 9×3 + 0×1');
-  await expect(worked).toContainText('83 mod 10 = 3');
-  await expect(worked).toContainText('(10 − 3) mod 10 = 7');
-  await expect(worked).toContainText('5901234123457');
-  await expect(worked).toContainText('95 modules');
-  await expect(worked).toContainText('222');
-  await expect(worked).toContainText('4006381333931');
-  await expect(worked).toContainText('89 mod 10 = 9');
-
-  const encoding = page.locator('section[aria-labelledby="how-encoding-works"]');
-  await expect(encoding).toContainText('LGGLLG');
-  await expect(encoding).toContainText('01010');
-  await expect(encoding).toContainText('x = 111');
-
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('Enter at least 12 digits.');
-  await expect(limits).toContainText('5901234123459');
-  await expect(limits).toContainText('400638133393');
-  await expect(limits).toContainText('16-unit blank margin');
-  await expect(limits).toContainText('eight 2-unit modules');
-
-  const details = page.locator('.ean-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await expect(details).toContainText('LLLLLL');
-  await expect(details).toContainText('0001011');
-  await expect(details).toContainText('check digit 0 rather than 10');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('ean-barcode landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/utilities-tools/ean-barcode/');
 });
 
 test('ean-barcode replay through the real controls: downloads match the verified fixtures and decode back', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -133,102 +133,8 @@ async function expectStructuralOutput(page: Page, entry: DiceCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('dice-roller landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    const url = new URL(request.url());
-    if (!['http:', 'https:'].includes(url.protocol)) return;
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/utilities-tools\/dice-roller\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['roll-the-dice', 'worked-examples', 'how-each-die-is-drawn', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; there is no example download in the guide.
-  const steps = page.locator('.dr-steps');
-  await expect(steps).toContainText('Number of dice');
-  await expect(steps).toContainText('Roll Dice');
-  await expect(steps).toContainText('Sides per die');
-  await expect(steps).toContainText('Rolls:');
-  await expect(steps).toContainText('Total:');
-  await expect(steps).toContainText('Copy output');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples are labelled format samples, never claimed outputs, and
-  // each shown block has the stated roll count, in-range faces and total.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText(/invented examples/i);
-  await expect(examples).toContainText(/different ones every time/i);
-  const snippets = await examples.locator('.dr-snippet').evaluateAll((pres) => pres.map((pre) => pre.textContent ?? ''));
-  expect(snippets).toEqual([
-    'Rolls: 4, 2\nTotal: 6',
-    'Rolls: 17\nTotal: 17',
-    'Rolls: 5, 3, 6\nTotal: 14',
-  ]);
-  const metas = await examples.locator('.dr-meta').evaluateAll((els) => els.map((el) => el.textContent ?? ''));
-  expect(metas).toEqual([
-    'Rolled 2d6 · Sum = 6 · 2 rolls, each 1–6 · total can only be 2–12',
-    'Rolled 1d20 · Sum = 17 · 1 roll, 1–20 · total can only be 1–20',
-    'Rolled 3d6 · Sum = 14 · 3 rolls, each 1–6 · total can only be 3–18',
-  ]);
-  for (const [index, snippet] of snippets.entries()) {
-    const parsed = parseOutput(snippet);
-    expect(parsed).not.toBeNull();
-    expect(parseMeta(metas[index].split(' · ')[0] + ` · Sum = ${parsed!.total}`)).not.toBeNull();
-    expect(parsed!.total).toBe(parsed!.rolls.reduce((a, b) => a + b, 0));
-  }
-
-  // Draw honesty and limits state only what the code does, including that
-  // modifier/keep/drop/exploding notation is not offered.
-  const how = page.locator('section[aria-labelledby="how-each-die-is-drawn"]');
-  await expect(how).toContainText('crypto.getRandomValues');
-  await expect(how).toContainText('not guaranteed to contain any particular face');
-  await expect(how).toContainText('no rejection step');
-  await expect(how).toContainText('no uniformity or fairness claim');
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('1d2, not the starting 2d6');
-  await expect(limits).toContainText('clamped to 1 or 20');
-  await expect(limits).toContainText('clamped to 2 or 100');
-  await expect(limits).toContainText('Rolled NdS · Sum = T.');
-  await expect(limits).toContainText('2d6+3');
-  await expect(limits).toContainText('4d6kh3');
-  await expect(limits).toContainText('8d6!');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.dr-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  const detailsText = await details.evaluate((el) => el.textContent ?? '');
-  expect(detailsText).toContain("Math.max(1, Math.min(20, Math.round(num('count', 2))))");
-  expect(detailsText).toContain("Math.max(2, Math.min(100, Math.round(num('sides', 6))))");
-  expect(detailsText).toContain('(crypto.getRandomValues(new Uint32Array(1))[0] % sides) + 1');
-  expect(detailsText).toContain('mod 6 = 4');
-  expect(detailsText).toContain('715,827,883');
-  expect(detailsText).toContain('214,748,365');
-  expect(detailsText).toContain('42,949,673');
-  expect(detailsText).toContain('No value is rejected');
-  expect(detailsText).toContain('Math.random');
-  expect(detailsText).toContain('2.5 rolls 3 dice');
-  expect(detailsText).toContain('no notation grammar');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('dice-roller landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/utilities-tools/dice-roller/');
 });
 
 test('dice-roller replay: every fixture case yields the exact roll count, in-range faces and total', async ({ page }) => {

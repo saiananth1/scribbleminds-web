@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,404 +10,37 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing, locale } = Astro.props;
-const dngPngHref = localizedPath('/image-tools/dng-to-png/', locale);
+const { marketing, slug } = Astro.props;
 
-const sections = [
-  { id: 'convert-steps', label: 'Convert DNG to AVIF' },
-  { id: 'worked-example', label: 'Worked example' },
-  { id: 'dng-raw-decode', label: 'DNG raw decode' },
-  { id: 'if-it-fails', label: 'If conversion stops' },
-] as const;
-
-// Worked-example numbers verified with .scratch/dng-to-avif-probe/probe.mjs, which mirrors
-// src/tools/image/image-codecs.ts (TIFF/DNGVersion identification, DNG-pinned ping/read with the
-// use-camera-wb define, autoOrient, ICC-to-sRGB branch, strip, depth 8, resizeConversion,
-// prepareOutput quality ?? 85, AVIF write + brand verify) using the repo Magick WASM x86 build.
-// Fixture: tests/fixtures/examples/dng-to-avif/bayer.dng, copied unchanged from the repo's existing
-// tests/fixtures/image-tools/bayer.dng (uncompressed Bayer CFA, no preview IFD). Test asset only.
+const settingChoices = [
+  {
+    situation: 'Sharing the photo on a fast web page',
+    advice: 'Convert with blank fields for the full developed size at the default quality. Expect flatter tones than the camera preview and adjust brightness afterward.',
+    next: { label: 'Tune brightness and color', href: '/image-tools/photo-editor/' },
+  },
+  {
+    situation: 'An upload form caps the file or rejects AVIF',
+    advice: 'Type a smaller Width or a lower AVIF quality, then compare the download. Typed bounds fit proportionally without distorting the frame.',
+  },
+  {
+    situation: 'Planning careful retouching later',
+    advice: 'Keep the DNG untouched and develop a lossless PNG as the working copy. The AVIF is a delivery endpoint, not an editing original.',
+    next: { label: 'Develop to lossless PNG', href: '/image-tools/dng-to-png/' },
+  },
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-
-  <section class="da-section" aria-labelledby="convert-steps">
-    <h2 id="convert-steps" tabindex="-1">Convert a DNG to AVIF</h2>
-    <ol class="da-steps">
-      <li>
-        <h3>Choose DNG</h3>
-        <p>
-          Under <strong>Source image</strong>, select <strong>Choose DNG</strong> or drag one{' '}
-          <code>.dng</code> file into the area above. One DNG image is converted per run. The tool
-          develops a supported Bayer-mosaic DNG as an 8-bit image, so the result is a rendered tone
-          curve of the raw data — colour and exposure can differ from your camera preview.
-        </p>
-      </li>
-      <li>
-        <h3>Leave the size blank, or set one side</h3>
-        <p>
-          Leave <strong>Width (px)</strong> and <strong>Height (px)</strong> empty to keep the
-          developed size. Set one side to scale the other proportionally, or set both to fit the
-          image inside that box without changing its shape. <strong>AVIF quality</strong> takes a
-          whole number from 1 to 100; left blank it uses the coded default of 85. There is no speed
-          field and no lossless toggle for AVIF here.
-        </p>
-      </li>
-      <li>
-        <h3>Convert DNG to AVIF, then download</h3>
-        <p>
-          Select <strong>Convert DNG to AVIF</strong> and download the AVIF, named from your file
-          with the extension changed — <code>photo.dng</code> becomes <code>photo.avif</code>.
-          Developing raw data is done up front by the decoder, so give a large DNG time to finish
-          before retrying. Check edges and fine detail at full size afterwards: the worked example
-          below shows lossy damage concentrated exactly at sharp colour joins.
-        </p>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="dng-to-avif-example">
+    <h2 id="dng-to-avif-example" tabindex="-1">Example: a phone DNG bound for a fast web page</h2>
+    <p>A photographer moves a DNG shot on a phone into this tool with all fields left blank. The download is a still AVIF at the developed size, ready to drop into a page that needs small files.</p>
+    <p>Tones can look flatter than the camera preview because the Bayer grid develops directly with camera white balance and no in-camera contrast curve. A typed Width fits the same develop down proportionally when an upload form caps the frame.</p>
   </section>
 
-  <section class="da-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">Worked example: 96 × 64 px, three raw bands</h2>
-    <p class="da-lede">
-      The check file is a real 12,691 B DNG already used by this repo's image tests: a
-      little-endian TIFF (<code>II*\0</code>) with a single IFD of 23 entries and no following IFD —
-      in other words, no preview or thumbnail IFD at all. It declares DNGVersion 1.4.0.0, 96 × 64 px,
-      16-bit samples, Compression 1 (uncompressed), PhotometricInterpretation 32803 (CFA), a 2 × 2
-      colour-filter pattern of <code>0, 1, 1, 2</code> (R, G, G, B), WhiteLevel 4095, and one
-      12,288 B strip at offset 403. The raw CFA samples are constant down every row in three 32 px
-      bands — x 0–31: R 3600, G 500, B 400; x 32–63: R 620, G 3400, B 370; x 64–95: R 400, G 600,
-      B 3300. Developed to 8-bit RGB by the coded read, the band interiors are{' '}
-      <code>255, 0, 95</code>, <code>0, 255, 0</code> and <code>0, 125, 255</code>, while the four
-      columns around the joins are blends rather than either band colour (at y = 32: x 31 is{' '}
-      <code>135, 73, 78</code>, x 32 is <code>0, 255, 161</code>, x 63 is <code>85, 255, 0</code> and
-      x 64 is <code>23, 115, 79</code>). With the size and quality fields blank, the probe download
-      is a 456 B AVIF (brand <code>avif</code>) at the same 96 × 64 px with no alpha channel:
-    </p>
-    <div class="da-table-wrap" role="region" aria-label="Worked example DNG to AVIF pixels" tabindex="0">
-      <table>
-        <thead>
-          <tr><th scope="col">Sample</th><th scope="col">Developed 8-bit RGB (before AVIF)</th><th scope="col">AVIF at default quality 85 (RGB)</th></tr>
-        </thead>
-        <tbody>
-          <tr><th scope="row">Band 1 centre, (16, 32)</th><td>255, 0, 95</td><td>255, 0, 94</td></tr>
-          <tr><th scope="row">Band 2 centre, (48, 32)</th><td>0, 255, 0</td><td>0, 255, 1</td></tr>
-          <tr><th scope="row">Band 3 centre, (80, 32)</th><td>0, 125, 255</td><td>0, 125, 255</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p>
-      Those centres move by at most 1 per channel, but the whole picture does not: away from the
-      band joins the largest channel change at quality 85 was 3, while every channel that moved by
-      more than 16 sits in the eight columns around the joins (x 30–33 and x 62–65), reaching a
-      maximum change of 106 (whole-picture mean absolute change 2.336 per channel). Setting Width
-      to 48 instead fit the same picture to 48 × 32 px (444 B in the probe). The quality field is
-      the only AVIF setting the code passes through: it assigns{' '}
-      <code>image.quality = quality ?? 85</code>, with no speed setting and no lossless mode.
-      Quality 100 is therefore not a lossless switch here — on this picture its interior maximum
-      fell to 1, yet the join columns still reached 106 (460 B), while quality 50 reached an
-      interior maximum of 3 and a join maximum of 127 (428 B). Byte counts for this tiny flat
-      picture barely separated the settings, so do not judge the quality setting by file size
-      alone. If you need the developed pixels back exactly, without the AVIF loss, use{' '}
-      <a href={dngPngHref}>DNG to PNG</a> instead — noting that step still starts from the same
-      8-bit developed image, not from the 16-bit raw samples.
-    </p>
-  </section>
-
-  <section class="da-section" aria-labelledby="dng-raw-decode">
-    <h2 id="dng-raw-decode" tabindex="-1">How this DNG is identified and developed</h2>
-    <dl class="da-rows">
-      <div>
-        <dt>Identification requires DNGVersion inside a TIFF header</dt>
-        <dd>
-          The file identifier first accepts the two TIFF byte-order magics — 49 49 2A 00
-          (little-endian <code>II*\0</code>) or 4D 4D 00 2A (big-endian <code>MM\0*</code>) — checks
-          for a CR2 brand at bytes 8–11, then scans the first IFD: tag 50706 (DNGVersion) returns
-          DNG, and tag 262 (PhotometricInterpretation) of 2 returns plain TIFF instead. An IFD whose
-          offset or entry count runs past the end of the file returns nothing. Bytes that fail this
-          — plain text, or a JPG, PNG or BMP renamed to <code>.dng</code> — are refused as
-          unreadable, and so is a file named DNG whose first IFD carries no DNGVersion tag. The
-          worked fixture passes because its IFD0 contains tag 50706 (bytes <code>1, 4, 0, 0</code>).
-        </dd>
-      </div>
-      <div>
-        <dt>The read is pinned to DNG, one frame, with camera white balance requested</dt>
-        <dd>
-          Decoding pins the DNG format with a frame count of 1, sets the define{' '}
-          <code>use-camera-wb</code> to true on the DNG decoder, then pings and reads the file,
-          validating dimensions at both steps. No coded setting asks for an embedded preview, and
-          this fixture proves the distinction matters: it contains no preview IFD at all, yet
-          develops to the full 96 × 64 px from its CFA strip, with blend columns at the band joins
-          where neighbouring filter samples are combined. Removing the white-balance define in the
-          probe changed not one pixel of this fixture — its AsShotNeutral is 1, 1, 1 — so this
-          guide proves no white-balance shift for any particular file.
-        </dd>
-      </div>
-      <div>
-        <dt>Orientation, colour and depth after decoding</dt>
-        <dd>
-          The shared decode steps then call <code>autoOrient()</code> on the developed image. The
-          fixture's Orientation tag is 1, so its dimensions stayed 96 × 64 px; this guide proves
-          nothing about other orientations. Colour handling is conditional in code — an embedded
-          ICC profile is transformed to sRGB, otherwise a non-sRGB colour space is set to sRGB —
-          but the fixture carried no ICC profile and was already sRGB, so neither branch moved a
-          pixel in the probe. Page geometry is then reset, embedded metadata is stripped, and depth
-          is set to 8 bits before the AVIF write. A CFA DNG has one sample per pixel, so the
-          developed image — and the probe AVIF — has no alpha channel.
-        </dd>
-      </div>
-      <div>
-        <dt>What this guide does not prove about other DNGs</dt>
-        <dd>
-          The numbers above come from one uncompressed, single-strip, Bayer CFA fixture. They prove
-          nothing about JPEG-compressed DNG data (lossless or lossy), tiled DNGs, LinearRaw
-          photometric data, non-Bayer filter layouts, or DNGs that carry both raw data and an
-          embedded preview: the coded settings contain nothing that selects a preview, and no probe
-          here shows which image data the pinned DNG decoder returns for such a file. Treat any DNG
-          unlike the fixture as untested by this page, whatever the format generally allows.
-        </dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="da-section" aria-labelledby="if-it-fails">
-    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
-    <p class="da-lede">
-      A refused run produces no download. The limits and the exact refusal wording are listed below.
-    </p>
-    <details class="da-technical">
-      <summary>Technical details, limits and failure messages <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="da-rows da-rows-failures">
-          <div>
-            <dt>File and dimension limits</dt>
-            <dd>
-              One DNG file up to 16 MB, and a developed size of up to 4,096 px on either side and
-              12.5 megapixels in total. The caps are checked when the DNG is pinged and again after
-              it is read, before any Width or Height resizing, so typing a smaller size here cannot
-              rescue a DNG that is already over them — export a smaller-pixel copy first (for
-              example a reduced-size development from your raw software) and convert that copy.
-              Width and Height accept whole numbers from 1 to 4,096 px and fit the picture inside
-              the box without changing its shape; AVIF quality accepts a whole number from 1 to
-              100, blank for the default of 85.
-            </dd>
-          </div>
-          <div>
-            <dt>Output name</dt>
-            <dd>
-              The AVIF takes your file name with its extension replaced by <code>.avif</code> —{' '}
-              <code>photo.dng</code> becomes <code>photo.avif</code>. Path separators and control
-              characters in the name are replaced with underscores, and a name left empty once its
-              extension is removed falls back to <code>image</code>.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
-            <dd>
-              The bytes are not a readable DNG for this tool: no TIFF header with a DNGVersion tag in
-              the first IFD (for example plain text, or a JPG, PNG or BMP renamed to{' '}
-              <code>.dng</code>), a truncated IFD, or DNG-identified bytes whose raw data the pinned
-              DNG decoder cannot read. Re-export a genuine DNG and check the contents, not just the
-              extension.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;Only 8-bit RGB or RGBA TIFF files are supported. Convert this file to 8-bit RGB first and try again.&rdquo;</dt>
-            <dd>
-              The bytes survey as a TIFF-family file that is not identified as DNG — its
-              PhotometricInterpretation is not RGB (2), or a sample depth exceeds 8 bits — for
-              example a CFA TIFF carrying no DNGVersion tag. That routing is proven by the coded
-              survey and a probe header; it says nothing about decoding such a file here. A genuine
-              DNG carries tag 50706 in its first IFD.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
-            <dd>
-              The developed DNG is over 4,096 px on a side or over 12.5 megapixels in total. Make a
-              smaller-pixel copy and convert that copy; the size fields here are applied after this
-              check.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
-            <dd>
-              A Width or Height value was not a whole number from 1 to 4,096 px, or the AVIF quality
-              value was not a whole number from 1 to 100. Clear the field to keep the developed
-              side, or type a valid value and convert again.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
-            <dd>
-              The AVIF encode or its brand verification failed, after the DNG had already been read
-              and developed. Reducing Width or Height is the practical next step; a different output
-              format avoids the AVIF encode entirely.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
-            <dd>
-              The conversion ran out of time. Raw developing is part of that work, so a
-              smaller-pixel copy is the reliable fix; retrying the same large file usually reaches
-              the same stop.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
-            <dd>
-              The decoding worker itself failed to start. Reload the page and convert again; a DNG
-              that stops here never reached the file checks above.
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
+  <ToolGuideOptions
+    id="dng-to-avif-decisions"
+    title="How should the RAW develop?"
+    intro="Develop once for sharing; keep the DNG for later retouching."
+    options={settingChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .da-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .da-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .da-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .da-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .da-section p { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
-  .da-section a {
-    color: var(--primary-pressed, #1c44dc);
-    text-underline-offset: 3px;
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-  }
-  .da-section a:hover, .da-section a:focus-visible { text-decoration-thickness: 2px; }
-  .da-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-  .da-lede { max-inline-size: 72ch; }
-
-  /* --- steps --- */
-  .da-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: da-step;
-  }
-  .da-steps li {
-    counter-increment: da-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .da-steps li::before {
-    content: counter(da-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .da-steps p { margin: 0; }
-
-  /* --- labelled rows --- */
-  .da-rows { display: grid; margin: 0; }
-  .da-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .da-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .da-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .da-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .da-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
-
-  /* --- technical details --- */
-  .da-technical {
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    border-block-end: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-  }
-  .da-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    list-style: none;
-    cursor: pointer;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-  }
-  .da-technical summary::-webkit-details-marker { display: none; }
-  .da-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .da-technical[open] :global(svg) { transform: rotate(90deg); }
-  .da-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .da-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
-  .da-technical > div { padding-block-end: 8px; }
-
-  /* --- worked example table --- */
-  .da-table-wrap {
-    overflow-x: auto;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    max-inline-size: 100%;
-  }
-  .da-section table {
-    inline-size: 100%;
-    min-inline-size: 34rem;
-    border-collapse: collapse;
-    font-size: 0.9375rem;
-    font-variant-numeric: tabular-nums;
-  }
-  .da-section th, .da-section td {
-    padding: 10px 16px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    text-align: start;
-    vertical-align: top;
-  }
-  .da-section thead th {
-    background: var(--canvas-soft, #f7f7f7);
-    font-weight: 700;
-    color: var(--ink, #333);
-  }
-  .da-section tbody th { inline-size: 34%; font-weight: 550; color: var(--deep-blue, #051c2c); }
-  .da-section td { overflow-wrap: anywhere; }
-
-  @media (min-width: 640px) {
-    .da-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .da-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .da-section * { transition: none; }
-  }
-</style>

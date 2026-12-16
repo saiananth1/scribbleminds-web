@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -86,94 +86,8 @@ async function expectExactLoan(page: Page, entry: LoanCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('loan-calculator landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const cases = byName(await loadCases());
-  expect(cases.get('defaults unchanged: 50000 at 6% for 10 years')!.expected!.meta).toBe(
-    'Monthly payment: 555.10',
-  );
-  expect(cases.get('zero rate branch: 12000 at 0% for 1 year')!.expected!.rows).toEqual([
-    ['Metric', 'Value'],
-    ['Monthly Payment', '1,000.00'],
-    ['Total Repayment', '12,000.00'],
-    ['Total Interest', '0.00'],
-  ]);
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/utilities-tools\/loan-calculator\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['calculate-loan', 'worked-examples', 'how-payment-is-counted', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real fields, action, meta line and row labels; there
-  // is no example download.
-  const steps = page.locator('section[aria-labelledby="calculate-loan"] .lc-steps');
-  await expect(steps).toContainText('Loan amount');
-  await expect(steps).toContainText('Annual interest rate (%)');
-  await expect(steps).toContainText('Term (years)');
-  await expect(steps).toContainText('Calculate Loan');
-  await expect(steps).toContainText('Monthly payment:');
-  await expect(steps).toContainText('Monthly Payment');
-  await expect(steps).toContainText('Total Repayment');
-  await expect(steps).toContainText('Total Interest');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verified outputs: the defaults, the
-  // hand-checkable 1,000 at 12% case and the zero-rate branch.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('Monthly payment: 555.10');
-  await expect(examples).toContainText('Total Repayment 66,612.30');
-  await expect(examples).toContainText('Total Interest 16,612.30');
-  await expect(examples).toContainText('555.10 × 120');
-  await expect(examples).toContainText('Monthly payment: 88.85');
-  await expect(examples).toContainText('Total Interest 66.19');
-  await expect(examples).toContainText('Monthly payment: 1,000.00');
-  await expect(examples).toContainText('Total Interest 0.00');
-
-  // The how section states the monthly-rate conversion, the payment
-  // formula and the zero-rate split.
-  const how = page.locator('section[aria-labelledby="how-payment-is-counted"]');
-  await expect(how).toContainText('Annual interest rate (%) ÷ 1200');
-  await expect(how).toContainText('Term (years) × 12');
-  await expect(how).toContainText('Loan amount × r × (1 + r)^n ÷ ((1 + r)^n − 1)');
-  await expect(how).toContainText('Loan amount ÷ n');
-
-  // Limits state the fixed-rate and no-fees claim boundaries and the
-  // floored empty-fields result.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('One fixed rate, equal monthly payments');
-  await expect(limits).toContainText('No fees, taxes or other borrowing costs');
-  await expect(limits).toContainText('Monthly Payment of 0.08');
-
-  // Technical detail stays in a closed disclosure until opened, and
-  // carries the coded fallback, flooring and unrounded-months behaviour.
-  const details = page.locator('section[aria-labelledby="limits-and-errors"] .lc-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('giving 530.33');
-  await expect(details).toContainText('30.48');
-  await expect(details).toContainText('Total Interest 4,883.84');
-  await expect(details).toContainText('same 88.85 as 1 year');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('loan-calculator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/utilities-tools/loan-calculator/');
 });
 
 test('loan-calculator replay: the zero-rate branch splits 12,000 over 12 months at exactly 1,000.00', async ({ page }) => {

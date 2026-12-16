@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -96,79 +96,8 @@ async function expectedErrorText(page: Page, input: string): Promise<string | nu
   }, input);
 }
 
-test('json-viewer landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const book = await loadCases();
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/data-tools\/json-viewer\/$/);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('JSON Viewer');
-
-  for (const id of ['read-the-tree', 'worked-example', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; the guide itself carries no trust phrases
-  // and no example download (the processor returns no download either).
-  const steps = page.locator('section[aria-labelledby="read-the-tree"]').locator('.jvw-steps');
-  await expect(steps).toContainText('Input text');
-  await expect(steps).toContainText('JSON Viewer');
-  await expect(steps).toContainText('Tree view, 10 node(s).');
-  await expect(steps).toContainText('Copy output');
-  await expect(page.locator('.jvw-guide a[href^="/examples/"], .jvw-guide [download]')).toHaveCount(0);
-  await expect(page.locator('.jvw-guide')).not.toContainText(BANNED_PHRASES);
-
-  // The worked example carries the probe-verified input and tree exactly.
-  const inputs = await page.locator('.jvw-input').evaluateAll((pres) => pres.map((pre) => pre.textContent ?? ''));
-  expect(inputs).toEqual([book.workedInput]);
-  const outputs = await page.locator('.jvw-output').evaluateAll((pres) => pres.map((pre) => pre.textContent ?? ''));
-  expect(outputs).toEqual([book.workedOutput]);
-
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('$.server.tls.cert = null');
-  await expect(worked).toContainText('$.routes[1] = "/health"');
-
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('Not collapsible');
-  await expect(limits).toContainText('static text tree');
-  await expect(limits).toContainText('first 200 children');
-  await expect(limits).toContainText('5 more items');
-  await expect(limits).toContainText('dropped');
-  await expect(limits).toContainText('stitched into paths unquoted');
-  await expect(limits).toContainText('There is no depth limit');
-  await expect(limits).toContainText('Invalid JSON:');
-
-  // Detail stays in a single closed disclosure.
-  const details = page.locator('.jvw-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  const detailsText = await details.evaluate((el) => el.textContent ?? '');
-  expect(detailsText).toContain('data-extras.ts');
-  expect(detailsText).toContain('3914');
-  expect(detailsText).toContain('600 lines');
-  expect(detailsText).toContain('120,000 characters');
-
-  // Visible FAQs and structured data align 1:1 when FAQs exist.
-  const visibleQuestions = (await page.locator('.faq-item summary').allTextContents()).map((v) => v.trim());
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (visibleQuestions.length > 0) {
-    const visibleAnswers = await page.locator('.faq-answer p').allTextContents();
-    expect(faqNode).toBeTruthy();
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(visibleAnswers);
-  } else {
-    expect(faqNode).toBeUndefined();
-  }
-
-  expect(uploads).toEqual([]);
+test('json-viewer landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/data-tools/json-viewer/');
 });
 
 test('json-viewer replay: every live valid case produces the exact static tree and meta through the real controls', async ({ page }) => {

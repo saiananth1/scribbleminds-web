@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const turnChoices = [
+  {
+    situation: 'Phone clip plays on its side',
+    advice: 'Enter 90 to stand the picture upright, or 270 if the first try leans the wrong way. The whole frame turns with nothing cut away.',
+  },
+  {
+    situation: 'Camera flipped and the shot is upside down',
+    advice: 'Enter 180 to turn the picture end over end. The frame keeps its shape while the scene lands the right way up.',
+    next: { label: 'Cut the best part first with Trim Video', href: '/media-tools/video-trim/' },
+  },
+  {
+    situation: 'Upright copy needs to play as MP4 elsewhere',
+    advice: 'Rotation saves a fresh recording, so pass the upright copy through the converter when a destination insists on MP4.',
+    next: { label: 'Re-encode the upright copy to MP4', href: '/media-tools/video-converter/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="video-rotate-example">
+    <h2 id="video-rotate-example" tabindex="-1">Example: birthday clip shot sideways</h2>
+    <p>A birthday clip recorded with the phone held sideways plays on its side.</p>
+    <p>Enter 90 under Degrees and select Video Rotate.</p>
+    <p>The tool plays the clip once in the tab and returns an upright copy with the sound kept.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="video-rotate-decisions"
+    title="Picking the right turn"
+    intro="Match the Degrees value to how the clip was recorded."
+    options={turnChoices}
+  />
+</ToolLandingGuide>

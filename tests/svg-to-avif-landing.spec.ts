@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -111,126 +111,8 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('svg-to-avif landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/svg-to-avif/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/svg-to-avif\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert SVG to AVIF', level: 1 })).toBeVisible();
-
-  // Section shell: focusable headings, back-to-tool link, technical detail closed.
-  for (const id of ['convert-steps', 'worked-example', 'svg-size-drawing', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  expect(await page.locator('.sa-technical').evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // No downloadable examples, and none of the banned trust phrases in the visible guide copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // The private fixtures really are the hand-written SVGs, and the ported size logic computes
-  // exactly the raster sizes the probe converted at (attributes win; missing height -> viewBox).
-  const fixtures: Array<[string, string, number, { width: number; height: number }]> = [
-    ['viewbox.svg', viewboxSvg, 340, { width: 64, height: 32 }],
-    ['sized.svg', sizedSvg, 431, { width: 48, height: 24 }],
-    ['widthonly.svg', widthonlySvg, 419, { width: 48, height: 32 }],
-    ['text.svg', textSvg, 316, { width: 64, height: 32 }],
-    ['linked.svg', linkedSvg, 290, { width: 64, height: 32 }],
-  ];
-  for (const [name, path, bytes, size] of fixtures) {
-    const xml = await readFile(path, 'utf8');
-    expect(xml.length, `${name} byte length`).toBe(bytes);
-    expect(xml, `${name} root element`).toMatch(/<svg\b[^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
-    expect(computedSizeMirror(xml), `${name} computed size`).toEqual(size);
-  }
-  const viewboxXml = await readFile(viewboxSvg, 'utf8');
-  expect(viewboxXml.match(/<svg\b[^>]*>/)?.[0]).toContain('viewBox="0 0 64 32"');
-  expect(viewboxXml.match(/<svg\b[^>]*>/)?.[0]).not.toContain('width=');
-  expect(viewboxXml).toContain('fill="rgb(220,36,34)"');
-  expect(await readFile(textSvg, 'utf8')).toContain('<text');
-  expect(await readFile(linkedSvg, 'utf8')).toContain('href="linked.png"');
-
-  // Steps quote the real controls, including the size-field behaviour and the AVIF defaults.
-  const steps = page.locator('.sa-steps');
-  await expect(steps).toContainText('Source image');
-  await expect(steps).toContainText('Choose SVG');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('Height (px)');
-  await expect(steps).toContainText('after');
-  await expect(steps).toContainText('AVIF quality');
-  await expect(steps).toContainText('default of 85');
-  await expect(steps).toContainText('no speed field');
-  await expect(steps).toContainText('no lossless toggle');
-  await expect(steps).toContainText('Convert SVG to AVIF');
-  await expect(steps).toContainText('logo.avif');
-
-  // Worked examples carry the probe-verified sizes for all three declarations, plus pixels.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('64 × 32');
-  await expect(worked).toContainText('550 B AVIF');
-  await expect(worked).toContainText('48 × 24');
-  await expect(worked).toContainText('503 B');
-  await expect(worked).toContainText('48 × 32');
-  await expect(worked).toContainText('545 B');
-  await expect(worked).toContainText('attributes win over viewBox');
-  await expect(worked).toContainText('220, 36, 34, 255');
-  await expect(worked).toContainText('35, 85, 220, 255');
-  await expect(worked).toContainText('36, 181, 90, 255');
-  await expect(worked).toContainText('0, 0, 0, 0');
-  await expect(worked).toContainText('largest channel change was 4');
-  await expect(worked).toContainText('32 × 16');
-  await expect(worked).toContainText('567 B');
-  await expect(worked).toContainText('not a lossless switch');
-  await expect(page.locator('a[href="/image-tools/svg-to-png/"]').first()).toBeVisible();
-
-  // Size/drawing section: per-side rules, no substitute size, animation removal, linked
-  // omission notice, text probe count, DOCTYPE refusal, autoOrient on the drawn PNG.
-  const sizing = page.locator('section[aria-labelledby="svg-size-drawing"]');
-  await expect(sizing).toContainText('100%');
-  await expect(sizing).toContainText('no substitute size');
-  await expect(sizing).toContainText('animateTransform');
-  await expect(sizing).toContainText('Some linked images, fonts, or styles were omitted. Only artwork stored inside this file was converted.');
-  await expect(sizing).toContainText('54 dark glyph pixels');
-  await expect(sizing).toContainText('<!DOCTYPE');
-  await expect(sizing).toContainText('autoOrient()');
-
-  // Limits and refusals live in closed detail until opened, then quote the real messages.
-  const details = page.locator('.sa-technical');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('default of 85');
-  await expect(details).toContainText('This file could not be read as a supported image. Choose a valid file in one of the listed formats.');
-  await expect(details).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
-  await expect(details).toContainText('Check the image settings and try again.');
-  await expect(details).toContainText('The requested image could not be encoded. Try a smaller image or another output format.');
-  await expect(details).toContainText('Processing took too long on this device. Try a smaller image or fewer frames.');
-  await expect(details).toContainText('The image processor could not start. Reload the page or try a current browser.');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('svg-to-avif landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/svg-to-avif/');
 });
 
 test('svg-to-avif viewbox fixture runs through the real controls: AVIF brand, viewBox size, pixels within probe tolerance, width fit, quality 100', async ({ page }) => {
@@ -384,7 +266,7 @@ test('svg-to-avif landing reflows at tablet and desktop widths without horizonta
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/svg-to-avif/');
     await expectPublicGuide(page);
-    await expect(page.locator('.sa-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

@@ -67,6 +67,24 @@ test('word-count public landing renders distinct SEO metadata, a blank input, FA
   expect(uploads).toEqual([]);
 });
 
+test('word counter matches the guide example when a hyphen becomes a space', async ({ page }) => {
+  await page.goto('/text-tools/word-count/');
+  const explanation = page.locator('section[aria-labelledby="word-count-limits-title"]');
+  await expect(explanation).toContainText('Send the follow-up.');
+  await expect(explanation).toContainText('Send the follow up.');
+
+  const editor = page.locator('textarea[name="input"]');
+  await editor.fill('Send the follow-up.');
+  await page.getByRole('button', { name: 'Count Text' }).click();
+  const output = page.locator('[data-wb-output]');
+  await expect(output.getByRole('row', { name: 'Words 3', exact: true })).toBeVisible();
+  await expect(output.getByRole('row', { name: 'Characters (with spaces) 19', exact: true })).toBeVisible();
+
+  await editor.fill('Send the follow up.');
+  await expect(output.getByRole('row', { name: 'Words 4', exact: true })).toBeVisible();
+  await expect(output.getByRole('row', { name: 'Characters (with spaces) 19', exact: true })).toBeVisible();
+});
+
 test('app workspace for word-count stays noindex and preserves its short title', async ({ page }) => {
   await page.goto('/app/word-count/');
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');

@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const measureChoices = [
+  {
+    situation: 'A print shop asks which stock the file uses',
+    advice: 'Read the Paper entry beside each row and pass along the names that appear. Custom trims show plain measures, which the shop can match directly.',
+    next: { label: 'Resize sheets to a standard stock', href: '/pdf-tools/pdf-resize/' },
+  },
+  {
+    situation: 'One spread prints sideways while the rest runs upright',
+    advice: 'Compare the Orientation entries across rows to find the turned sheets. The Rotation entry shows whether a stored turn is part of the story.',
+    next: { label: 'Count sheets and check the mix', href: '/pdf-tools/pdf-page-counter/' },
+  },
+  {
+    situation: 'A merged bundle mixes sheets from several sources',
+    advice: 'Scan the table row by row, since each sheet keeps its own shape and turn. Sheets that disagree with the rest are worth fixing before printing.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="pdf-page-dimensions-example">
+    <h2 id="pdf-page-dimensions-example" tabindex="-1">Example: a newsletter that turns sideways halfway through</h2>
+    <p>Picture a club newsletter where the opening sheets read upright and a middle spread was added sideways. Open the file here and the table gives each sheet its own row.</p>
+    <p>The early rows read portrait while the spread rows read landscape, so the turned sheets stand out at once. The rotation entry confirms the stored turn, and the paper entry names the familiar stock behind each row.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="pdf-page-dimensions-decisions"
+    title="Reading the table before you print"
+    intro="Match each situation to the column that answers it."
+    options={measureChoices}
+  />
+</ToolLandingGuide>

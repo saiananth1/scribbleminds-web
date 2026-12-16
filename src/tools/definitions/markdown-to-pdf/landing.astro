@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import type { Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,388 +10,36 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
 
-const sections = [
-  { id: 'export-steps', label: 'Export steps' },
-  { id: 'worked-example', label: 'Worked example' },
-  { id: 'layout-rules', label: 'Layout rules' },
-  { id: 'limits-and-edge-cases', label: 'Limits and edge cases' },
-] as const;
-
-// Exact behaviour verified against the markdown-to-pdf branch in
-// src/tools/suite/pdf-workbench-suite.ts (lines 50-92) with wrapText in
-// src/tools/pdf/page-layout.ts (lines 62-84), probed by generating real
-// PDFs with pdf-lib in .scratch/markdown-to-pdf-probe/probe.mjs and reading
-// them back with a minimal inflate-and-decode parser
-// (tests/fixtures/examples/markdown-to-pdf/cases.json).
-const workedInput =
-  '# Harbour notes\nThe committee agreed to repair the north harbour steps before winter tides arrive and to check the lower path in the morning.\n\n## Next steps\nSend photographs to Maya before Friday afternoon so she can print them for the meeting.';
-const workedLines = [
-  { text: 'Harbour notes', note: 'heading 1 — Helvetica-Bold, 20 pt' },
-  { text: 'The committee agreed to repair the north harbour steps before winter tides arrive and to check the', note: 'paragraph, wrapped line 1 — Helvetica, 11 pt' },
-  { text: 'lower path in the morning.', note: 'paragraph, wrapped line 2 — Helvetica, 11 pt' },
-  { text: 'Next steps', note: 'heading 2 — Helvetica-Bold, 16 pt' },
-  { text: 'Send photographs to Maya before Friday afternoon so she can print them for the meeting.', note: 'paragraph — Helvetica, 11 pt' },
+const markdownChoices = [
+  {
+    situation: 'Meeting notes with headings and a list',
+    advice: 'Write #, ##, or ### for 20, 16, and 13 pt bold lines and start list rows with a dash. Bullets indent deeper than paragraphs; a fenced block stays literal for commands.',
+  },
+  {
+    situation: 'A long draft that may spill pages',
+    advice: 'Text flows onto new 595 × 842 pt pages on its own — in testing, Note 44 closed page 1 and Note 45 opened page 2. Read the “Rendered N page(s)” line, then open the PDF and check the break.',
+  },
+  {
+    situation: 'Accented names, emoji, or bold emphasis',
+    advice: 'Anything outside basic ASCII draws as a space, so Café arrives as Caf. Bold markers strip out of paragraphs but stay literal in headings — keep the Markdown file as the wording of record.',
+    next: { label: 'Convert plain text without Markdown rules', href: '/pdf-tools/txt-to-pdf/' },
+  },
 ];
-const sanitisedExample = 'Caf  notes   na ve r sum     done';
-const workedMeta = 'Rendered 1 page(s) (1.2 KB).';
-
-const headingPattern = String.raw`/^(#{1,3})\s+(.+)$/`;
-const sanitizePattern = String.raw`/[^\x20-\x7e]/g`;
-const boldStripPattern = String.raw`/\*\*([^*]+)\*\*/g`;
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-  <div class="mp-guide">
-    <section class="mp-section" aria-labelledby="export-steps">
-      <h2 id="export-steps" tabindex="-1">Paste Markdown source, then select Export PDF</h2>
-      <ol class="mp-steps">
-        <li>
-          <span>
-            <strong>Paste or type into Markdown source.</strong> That single textarea (10 rows) is the
-            only field this tool defines — there is no page-size, margin or font setting to choose.
-            Windows CRLF pairs are normalised to LF before layout, and each source line is then
-            handled on its own: a paragraph split across source lines stays split at those lines.
-          </span>
-        </li>
-        <li>
-          <span>
-            <strong>Select Export PDF.</strong> Read the summary line first — for the worked example
-            below it is “{workedMeta}” (the page count and KB size change with your text). There is no
-            choice to make before converting: page geometry, fonts and sizes are fixed as described
-            under Layout rules.
-          </span>
-        </li>
-        <li>
-          <span>
-            <strong>Download markdown.pdf, then check the pages.</strong> The download is always named
-            <code>markdown.pdf</code>, whatever your headings say. Open it and check heading sizes,
-            wrapped lines and where pages break before sending it on — keep the Markdown source as the
-            editable copy and fix problems there, then export again.
-          </span>
-        </li>
-      </ol>
-    </section>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="markdown-example">
+    <h2 id="markdown-example" tabindex="-1">Example: headings, bullets, and a long wrap</h2>
+    <p>Paste <code># Trip notes</code>, a paragraph, then <code>- apples</code> and <code>1. first numbered</code> into <strong>Markdown source</strong> and select <strong>Export PDF</strong>. The summary confirms the page count and size, and <code>markdown.pdf</code> opens with a 20 pt bold heading, a bulleted apples line, and a numbered first item.</p>
+    <p>Whitespace-only input is refused with “Enter Markdown text to convert to PDF.”, and inline <code>**bold**</code> markers are stripped in body text while <code>**Kept**</code> stays literal in a heading.</p>
+  </section>
 
-    <section class="mp-section" aria-labelledby="worked-example">
-      <h2 id="worked-example" tabindex="-1">Worked example: headings and a wrapped paragraph</h2>
-      <p>
-        The same three blocks of source, and the five lines they become in the PDF. The hashes are
-        removed, the heading words are set larger and bold, and the long paragraph line wraps at a
-        word space because the next word would pass the 499 pt line width (595 pt page minus 48 pt
-        at each side). Wrap points follow measured Helvetica glyph widths, so they cannot be
-        predicted by counting characters.
-      </p>
-      <div class="mp-examples">
-        <div class="mp-example-box">
-          <h3>Markdown source (input)</h3>
-          <pre>{workedInput}</pre>
-        </div>
-        <div class="mp-example-box">
-          <h3>PDF lines (what to look for)</h3>
-          <ol class="mp-pdf-lines">
-            {workedLines.map((line) => (
-              <li>
-                <span>{line.text}</span>
-                <small>{line.note}</small>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </div>
-      <p>
-        Pagination is mechanical. Drawing starts at y 788 on the 842 pt-high page and each drawn line
-        moves the cursor down by 1.45 times its size (11 pt body lines step 15.95 pt). When the cursor
-        has fallen below 54 pt, the next line starts a new page at the top. In a longer test — a
-        heading plus 60 short “Note NN” lines — page 1 ends with Note 44 and Note 45 opens page 2,
-        so horizontal filler text does reach a second page, but a heading can be left at the foot of
-        a page with its paragraph on the next.
-      </p>
-    </section>
-
-    <section class="mp-section" aria-labelledby="layout-rules">
-      <h2 id="layout-rules" tabindex="-1">What is recognised, and how it is set on the page</h2>
-      <dl class="mp-rows">
-        <div>
-          <dt>Page and type are fixed</dt>
-          <dd>
-            Every page is 595 × 842 pt. Body and headings start 48 pt from the left; list items start
-            at 62 pt. Only two standard fonts are used — Helvetica for body text and Helvetica-Bold
-            for headings — at 20, 16 and 13 pt for the three heading levels and 11 pt everywhere
-            else. The text in the PDF is real drawn text you can select and search, not page pictures.
-          </dd>
-        </div>
-        <div>
-          <dt>Headings need one to three hashes and a space</dt>
-          <dd>
-            A line starting with <code>#</code>, <code>##</code> or <code>###</code> followed by a
-            space becomes a bold heading at 20, 16 or 13 pt, with an extra 6 pt of space before it
-            and 2 pt after. Four or more hashes, hashes glued to the word (<code>#NoSpace</code>) and
-            indented headings are not headings here: they print as ordinary paragraph lines with the
-            hashes still showing.
-          </dd>
-        </div>
-        <div>
-          <dt>Paragraphs wrap per source line</dt>
-          <dd>
-            Each source line is wrapped separately to the available width, breaking at the last space
-            that fits. A single word longer than the line is hard-broken mid-word rather than clipped:
-            in a probed line, a 170-character word filled 107 characters of its own line before the
-            remaining 63 characters continued on the next line.
-          </dd>
-        </div>
-        <div>
-          <dt>Lists indent, but no bullet dot appears</dt>
-          <dd>
-            Lines starting with <code>-</code>, <code>*</code> or <code>+</code> followed by a space
-            become list lines at 62 pt, wrapped to the narrower 471 pt width. The bullet character
-            the code prepends is turned into spaces by the character filter described below, so each
-            item reads as text starting with two spaces — indented, but with no visible dot. Indented
-            (nested) items are flattened to the same 62 pt. Numbered lines such as
-            <code>1. first</code> are not recognised at all: they print literally at paragraph indent,
-            numbers exactly as typed.
-          </dd>
-        </div>
-        <div>
-          <dt>Blank lines are small gaps</dt>
-          <dd>
-            An empty source line moves the cursor down only 8 pt — about half a body line — rather
-            than a full line height. Several blank lines stack at 8 pt each. Most of the visible
-            spacing around headings comes from the heading gaps and line steps above.
-          </dd>
-        </div>
-        <div>
-          <dt>Output file</dt>
-          <dd>
-            The download is always <code>markdown.pdf</code>. The summary line reports the result as
-            “Rendered N page(s) (X.X KB).” No document title is taken from your first heading: the
-            PDF title field is left unset, and the Creator and Producer strings are the pdf-lib
-            defaults.
-          </dd>
-        </div>
-      </dl>
-    </section>
-
-    <section class="mp-section" aria-labelledby="limits-and-edge-cases">
-      <h2 id="limits-and-edge-cases" tabindex="-1">Limits: formatting stripped, kept literal, or lost</h2>
-      <dl class="mp-rows">
-        <div>
-          <dt>Double-asterisk bold is stripped in paragraphs only</dt>
-          <dd>
-            In an ordinary paragraph line, <code>**word**</code> pairs have their asterisks removed
-            and the word prints in regular Helvetica — not bold type. The same markers inside a
-            heading or a list item are kept literally, asterisks showing. Single-asterisk emphasis,
-            <code>`code`</code> spans, <code>[link text](address)</code>, blockquotes
-            (<code>&gt; quoted</code>), tables and <code>---</code> rules all print exactly as typed;
-            links are not clickable in the PDF, because only text is drawn.
-          </dd>
-        </div>
-        <div>
-          <dt>Code fences are not recognised, and there is no monospace font</dt>
-          <dd>
-            The <code>```</code> fence lines print literally, and the lines between them are processed
-            as ordinary Markdown: a <code>#</code> line inside a fence becomes a real 20 pt bold
-            heading, and a <code>-</code> line inside a fence becomes a list line. Nothing is ever
-            set in Courier or any other monospace face — Helvetica and Helvetica-Bold are the only
-            fonts embedded.
-          </dd>
-        </div>
-        <div>
-          <dt>Characters outside printable ASCII become spaces</dt>
-          <dd>
-            Before wrapping, every character outside printable ASCII is replaced with one space (an
-            emoji, stored as two code units, becomes two spaces). Accented letters therefore do not
-            survive: <code>Café notes — naïve résumé 😀 done</code> is drawn as
-            <code>{sanitisedExample}</code>, with words split where the accents were. Tabs become
-            spaces too. Because the replacement happens before drawing, such characters never reach
-            the font encoder — the conversion does not stop with an encoding error, it just loses
-            those characters.
-          </dd>
-        </div>
-        <div>
-          <dt>Empty or whitespace-only source is refused</dt>
-          <dd>
-            With nothing but spaces and line breaks in Markdown source, Export PDF stops with
-            “Enter Markdown text to convert to PDF.” and no download is offered. Put at least one
-            line of text in the box and convert again.
-          </dd>
-        </div>
-      </dl>
-
-      <details class="mp-technical">
-        <summary>Technical details: the exact rules behind the lines above <Icon name="chevron" size={20} /></summary>
-        <div>
-          <dl class="mp-rows">
-            <div>
-              <dt>Processor and wrap helper</dt>
-              <dd>
-                The markdown-to-pdf branch in <code>src/tools/suite/pdf-workbench-suite.ts</code>{' '}
-                (lines 50–92) splits the source on LF after CRLF normalisation and classifies each
-                line: heading pattern <code>{headingPattern}</code> (column 0, one to three hashes,
-                then whitespace); unordered list <code>/^\s*[-*+]\s+(.+)$/</code>; blank; otherwise
-                paragraph. Wrapping is <code>wrapText</code> in{' '}
-                <code>src/tools/pdf/page-layout.ts</code> (lines 62–84): glyph widths are measured
-                with the embedded standard font, the line breaks at the last space that fits the
-                595 − 2×indent maximum, and an oversized word is hard-broken.
-              </dd>
-            </div>
-            <div>
-              <dt>Character filter and bold stripping</dt>
-              <dd>
-                Every line handed to the wrapper first passes <code>{sanitizePattern}</code>, replaced
-                with a single space per character — this is also what turns the list bullet into
-                leading spaces. Paragraph lines additionally pass{' '}
-                <code>{boldStripPattern}</code> replaced by its captured text, which removes the
-                markers without changing font. Heading and list text skip that step.
-              </dd>
-            </div>
-            <div>
-              <dt>Cursor and page breaks</dt>
-              <dd>
-                Pages are added as [595, 842] with the cursor starting at y 788. Before a line is
-                drawn, a cursor below 54 pt starts a new page and resets to 788. After drawing, the
-                cursor drops by size × 1.45 (11 pt → 15.95, 13 pt → 18.85, 16 pt → 23.2, 20 pt → 29).
-                Headings subtract a further 6 pt before and 2 pt after their text; blank lines
-                subtract 8 pt with no page-break check. Only the drawn-line check adds pages, so a
-                heading gap near the bottom is only noticed when the next line is drawn.
-              </dd>
-            </div>
-            <div>
-              <dt>Fonts, metadata and the summary line</dt>
-              <dd>
-                The branch embeds only <code>StandardFonts.Helvetica</code> and{' '}
-                <code>StandardFonts.HelveticaBold</code> and makes no title, author or keyword calls,
-                so the Info dictionary keeps the pdf-lib default Creator and Producer (
-                <code>pdf-lib (https://github.com/Hopding/pdf-lib)</code>) and no title. The summary
-                line is “Rendered … page(s) (… KB).” built from the page count and byte length, and
-                the single download is <code>markdown.pdf</code> with type <code>application/pdf</code>.
-              </dd>
-            </div>
-          </dl>
-        </div>
-      </details>
-    </section>
-  </div>
+  <ToolGuideOptions
+    id="markdown-format-choice"
+    title="How will your Markdown land on the page?"
+    intro="A few syntax rules decide sizes, indents, and where pages break."
+    options={markdownChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .mp-guide { display: grid; gap: 36px; min-inline-size: 0; }
-  .mp-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  .mp-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .mp-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .mp-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .mp-section p { margin: 0; max-inline-size: 74ch; }
-  .mp-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .mp-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: mp-step;
-  }
-  .mp-steps li {
-    counter-increment: mp-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .mp-steps li::before {
-    content: counter(mp-step);
-    display: grid;
-    place-items: center;
-    min-inline-size: 2rem;
-    min-block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .mp-steps span { min-inline-size: 0; }
-
-  .mp-examples { display: grid; gap: 16px; min-inline-size: 0; }
-  .mp-example-box { display: grid; gap: 8px; min-inline-size: 0; }
-  .mp-example-box pre,
-  .mp-pdf-lines {
-    margin: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 0.875rem;
-    line-height: 1.6;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    min-inline-size: 0;
-  }
-  .mp-pdf-lines { display: grid; gap: 6px; padding-inline-start: 36px; }
-  .mp-pdf-lines li { min-inline-size: 0; }
-  .mp-pdf-lines small { display: block; font-family: inherit; color: var(--muted, #5b6b7a); }
-
-  .mp-rows { display: grid; margin: 0; }
-  .mp-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .mp-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .mp-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .mp-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  .mp-technical { border-block-start: 1px solid var(--line, #e6e6e6); }
-  .mp-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    min-block-size: 44px;
-    padding-block: 16px;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-    list-style: none;
-    cursor: pointer;
-  }
-  .mp-technical summary::-webkit-details-marker { display: none; }
-  .mp-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .mp-technical[open] :global(svg) { transform: rotate(90deg); }
-  .mp-technical summary:is(:hover, :focus-visible) {
-    color: var(--primary-pressed, #1c44dc);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-  .mp-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .mp-examples { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .mp-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-  @media (min-width: 768px) {
-    .mp-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .mp-section * { transition: none; }
-  }
-</style>

@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'Each row has its own quantity and price',
+    advice: 'Use the bill generator with Name | Qty | Unit Price lines plus a tax rate instead of a single hourly rate.',
+    next: { label: 'Price items with Simple Bill Generator', href: '/business-tools/bill-generator/' },
+  },
+  {
+    situation: 'The client already paid and needs proof',
+    advice: 'Issue a receipt with merchant, payer, currency, and tax lines rather than an hours-based invoice.',
+    next: { label: 'Confirm payment with Receipt Generator', href: '/business-tools/receipt-generator/' },
+  },
+  {
+    situation: 'You are still deciding what hourly rate to charge',
+    advice: 'Estimate a sustainable charge from salary targets and billable hours before invoicing at that rate.',
+    next: { label: 'Estimate rates with Freelance Rate Calculator', href: '/business-tools/freelance-rate-calculator/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="invoice-hours-task-example">
+    <h2 id="invoice-hours-task-example" tabindex="-1">Example: two task lines total USD 637.50</h2>
+    <p>For client <code>Harborline</code> at Hourly rate <code>75</code>, entering <code>Design | 6</code> and <code>Review | 2.5</code> reports <code>Invoice for Harborline: USD 637.50.</code> Each row shows hours, rate, and line total — 6 h × USD 75.00 = USD 450.00 plus 2.5 h × USD 75.00 = USD 187.50 — followed by TOTAL DUE and a generation-date stamp in <code>invoice-hours.txt</code>.</p>
+    <p>Write one <code>Task | hours</code> pair per line; a bare number bills as Work for that many hours. Negative and non-numeric hours clamp to zero, an empty client prints as Client, and running with no lines still writes a USD 0.00 file, so add at least one row before downloading.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="invoice-hours-choices"
+    title="Choosing the right billing document"
+    intro="Match the document to how you charge: one hourly rate, per-item prices, or a payment receipt."
+    options={settingChoices}
+  />
+</ToolLandingGuide>

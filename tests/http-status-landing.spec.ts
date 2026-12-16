@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -76,95 +76,8 @@ async function expectExactResult(page: Page, entry: HttpStatusCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('http-status landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const cases = byName(await loadCases());
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/developer-tools\/http-status\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['look-up-a-code', 'worked-examples', 'how-matching-works', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and outputs; there is no example download.
-  const steps = page.locator('.hs-steps');
-  await expect(steps).toContainText('Code or keyword (or blank for full table)');
-  await expect(steps).toContainText('Lookup Status');
-  await expect(steps).toContainText('Code');
-  await expect(steps).toContainText('Status');
-  await expect(steps).toContainText('Meaning');
-  await expect(steps).toContainText('17 matching status code(s)');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry probe-verified queries, meta lines and rows.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  for (const snippet of ['404', 'Not Found', 'Requested resource does not exist', '1 matching status code(s)', 'gateway', 'Bad Gateway', '502', '504', 'Gateway Timeout', '2 matching status code(s)', 'server', 'Internal Server Error', '500', '4 matching status code(s)', '404 Not Found Requested', '418', '0 matching status code(s)']) {
-    await expect(examples).toContainText(snippet);
-  }
-  const exampleRows = await page.locator('.hs-example tbody tr').evaluateAll((trs) =>
-    trs.map((tr) => [...tr.querySelectorAll('th, td')].map((cell) => cell.textContent?.trim() ?? '')),
-  );
-  // The 418 card renders a single colspan note row instead of data
-  // rows, so the data rows before it must match the fixture exactly.
-  const dataRows = exampleRows.filter((row) => row.length === 3);
-  expect(dataRows).toEqual(
-    [
-      cases.get('exact code 404 finds Not Found')!.expected.rows.slice(1),
-      cases.get('gateway word finds Bad Gateway and Gateway Timeout')!.expected.rows.slice(1),
-      cases.get('server word widens to four coded 5xx rows')!.expected.rows.slice(1),
-      cases.get('cross-boundary status and meaning Not Found Requested matches')!.expected.rows.slice(1),
-    ].flat(),
-  );
-
-  // Normalisation and substring rules are stated in the guide.
-  const matching = page.locator('section[aria-labelledby="how-matching-works"]');
-  await expect(matching).toContainText('404 Not Found Requested resource does not exist');
-  await expect(matching).toContainText('internal spaces are not');
-  await expect(matching).toContainText('Blank and whitespace-only both list all 17');
-  await expect(matching).toContainText('no class filter');
-
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('17 coded entries');
-  await expect(limits).toContainText('100');
-  await expect(limits).toContainText('202');
-  await expect(limits).toContainText('405');
-  await expect(limits).toContainText('418');
-  await expect(limits).toContainText('501');
-  await expect(limits).toContainText('returns two rows');
-  await expect(limits).toContainText('Authenticated');
-
-  // Technical detail stays in a closed disclosure with the full 17-row table.
-  const details = page.locator('.hs-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  const detailsText = await details.evaluate((el) => el.textContent ?? '');
-  expect(detailsText).toContain('input.trim().toLowerCase()');
-  expect(detailsText).toContain('${c} ${t} ${d}');
-  expect(detailsText).toContain('17 entries');
-  const detailsRows = await details.locator('tbody tr').evaluateAll((trs) =>
-    trs.map((tr) => [...tr.querySelectorAll('td')].map((cell) => cell.textContent?.trim() ?? '')),
-  );
-  const emptyCase = cases.get('empty query returns full table')!;
-  expect(detailsRows).toEqual(emptyCase.expected.rows.slice(1));
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('http-status landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/developer-tools/http-status/');
 });
 
 test('http-status replay: codes, name words, meaning words, casing, padding and substring edges produce exact rows', async ({ page }) => {

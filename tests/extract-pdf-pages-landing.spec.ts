@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -61,85 +61,8 @@ async function download(page: Page, link: Locator, filename: string) {
   return readFile((await file.path())!);
 }
 
-test('extract-pdf-pages landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/extract-pdf-pages/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/extract-pdf-pages\/$/);
-  await expect(page.getByRole('heading', { name: 'Extract PDF Pages', level: 1 })).toBeVisible();
-
-  // Section shell: section headings focusable, back-to-tool links.
-  for (const id of ['choosing-pages', 'combined-separate', 'extract-vs-split', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Example numbers match the probe-generated files; printed text does not renumber.
-  const input = await readFile(exampleInput);
-  const combined = await readFile(exampleCombined);
-  const page2 = await readFile(examplePage2);
-  const page4 = await readFile(examplePage4);
-  expect(input.length).toBe(2493);
-  expect(combined.length).toBe(1413);
-  expect(page2.length).toBe(1045);
-  expect(page4.length).toBe(1043);
-  expect(await readTexts(input)).toEqual(expectedSourceTexts);
-  expect(await readTexts(combined)).toEqual(expectedCombinedTexts);
-  expect(await readTexts(page2)).toEqual([expectedSourceTexts[1]]);
-  expect(await readTexts(page4)).toEqual([expectedSourceTexts[3]]);
-  expect(await pageSizes(combined)).toEqual(['360x480', '320x440']);
-  expect(await pageSizes(page2)).toEqual(['360x480']);
-  expect(await pageSizes(page4)).toEqual(['320x440']);
-
-  // Choosing steps quote the real controls and document-order semantics.
-  const steps = page.locator('.ep-steps');
-  await expect(steps).toContainText('Choose PDF');
-  await expect(steps).toContainText('Preview');
-  await expect(steps).toContainText('50% to 500%');
-  await expect(steps).toContainText('Select page 2');
-  await expect(steps).toContainText('2 of 5 pages selected.');
-  await expect(steps).toContainText('Clear page selection');
-  await expect(steps).toContainText('One PDF with all chosen pages');
-  await expect(steps).toContainText('Extract selected pages');
-
-  // Combined-vs-separate table: default, names, source-number rule, zip bundle.
-  const shapes = page.locator('section[aria-labelledby="combined-separate"]');
-  await expect(shapes).toContainText('a single attachment');
-  await expect(shapes).toContainText('Choose separate files');
-
-  // Extract-vs-split and limits carry the verified caps and verbatim failure wording.
-  await expect(page.locator('section[aria-labelledby="extract-vs-split"] a[href="/pdf-tools/split-pdf/"]')).toBeVisible();
-  await expect(page.locator('section[aria-labelledby="extract-vs-split"] a[href="/pdf-tools/delete-pdf-pages/"]')).toBeVisible();
-  await expect(page.locator('section[aria-labelledby="extract-vs-split"] a[href="/pdf-tools/organize-pdf/"]')).toBeVisible();
-  const limits = page.locator('.ep-rows').last();
-  await expect(limits).toContainText('20 MB');
-  await expect(limits).toContainText('100 pages');
-  await expect(limits).toContainText('80 MB');
-  await expect(limits).toContainText('Select at least one page to continue.');
-  await expect(limits).toContainText('This PDF is encrypted. Choose an unlocked copy and try again.');
-  await expect(limits).toContainText('This file is not a readable PDF. Choose a valid PDF and try again.');
-  await expect(limits).toContainText('The output exceeds 80 MB. Try fewer pages or smaller files.');
-  await expect(limits).toContainText('Document-level features such as bookmarks, interactive forms and digital signatures may not carry over.');
-  await expect(page.locator('section[aria-labelledby="limits-and-errors"] a[href="/pdf-tools/unlock-pdf/"]')).toBeVisible();
-
-  // Visible FAQs and structured data align 1:1.
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('extract-pdf-pages landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/extract-pdf-pages/');
 });
 
 test('extract-pdf-pages test fixture runs through the real controls: combined then separate, click order does not change document order', async ({ page }) => {
@@ -208,7 +131,7 @@ test('extract-pdf-pages landing reflows at tablet and desktop widths without hor
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/extract-pdf-pages/');
     await expectPublicGuide(page);
-    await expect(page.locator('.ep-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

@@ -50,8 +50,7 @@ export default {
           {
             icon: 'shield',
             title: 'Private On-Device Processing and Metadata Removal',
-            body: 'Decoding and encoding run locally in your browser tab. GPS location, camera details, and embedded color profiles are stripped from the JPG, so where you took the photo is not handed to an upload form. The finished JPG is uploaded only if you explicitly choose Share privately.',
-            links: [{ label: 'Shared files', href: '/shared-files/' }],
+            body: 'Decoding and encoding run locally in your browser tab. GPS location, camera details, and embedded color profiles are stripped from the JPG, so where you took the photo is not handed to an upload form. Nothing is uploaded.',
           },
           {
             icon: 'wand',
@@ -95,7 +94,7 @@ export default {
           },
           {
             question: 'Does converting upload my photo or keep its location?',
-            answer: 'No. Decoding and encoding run on your device, and embedded metadata such as GPS coordinates and camera details is removed from the JPG, which is exported as 8-bit sRGB. Very wide-gamut or HDR tones may shift slightly in that standard color space. Nothing leaves the browser unless you choose Share privately on the finished result.',
+            answer: 'No. Decoding and encoding run on your device, and embedded metadata such as GPS coordinates and camera details is removed from the JPG, which is exported as 8-bit sRGB. Very wide-gamut or HDR tones may shift slightly in that standard color space. Nothing leaves the browser.',
           },
           {
             question: 'Why is there no photo preview after I choose a HEIC file?',

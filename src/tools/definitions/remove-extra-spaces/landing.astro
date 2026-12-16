@@ -1,0 +1,56 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const spacingChoices = [
+  {
+    situation: 'Whole paste needs normalizing, not just spacing',
+    advice: 'When pasted web text also carries blank rows or stray markup, run a full cleanup preset that trims lines and drops empties together.',
+    next: { label: 'Clean the full paste with Text Cleaner', href: '/text-tools/text-cleaner/' },
+  },
+  {
+    situation: 'Code or poetry where indentation matters',
+    advice: 'Skip this pass on indented blocks: leading runs of two or more spaces shrink to one. Trim only the line edges instead.',
+    next: { label: 'Trim line edges instead', href: '/text-tools/trim-whitespace/' },
+  },
+  {
+    situation: 'Blank lines between paragraphs',
+    advice: 'Single blank lines pass through and triple breaks shrink to one blank. To erase every blank row, dedupe after this pass instead.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="extra-spaces-example">
+    <h2 id="extra-spaces-example" tabindex="-1">Example: double gaps, tabs, and stacked blanks</h2>
+    <p>Paste text with doubled gaps and mixed tabs:</p>
+    <pre><code>Order   total:    €42
+Lisbon&#9;&#9;to   Porto
+
+
+Next   stop:   Coimbra</code></pre>
+    <p>The tool returns single gaps everywhere, strips the spaces sitting before each line break, and shrinks the triple break to one blank line:</p>
+    <pre><code>Order total: €42
+Lisbon to Porto
+
+Next stop: Coimbra</code></pre>
+    <p>Single spaces inside normally typed sentences pass through untouched. Watch indented blocks though: a three-space indent collapses to one space, so keep this pass away from code.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="extra-spaces-decisions"
+    title="Cleaning spacing without flattening layout"
+    intro="Match the cleanup to whether your gaps come from typing, pasting, or formatting."
+    options={spacingChoices}
+  />
+</ToolLandingGuide>

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -36,106 +36,8 @@ async function combine(page: Page, expectedMeta: string) {
   return readFile((await download.path())!);
 }
 
-test('image-combine landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/image-combine/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/image-combine\/$/);
-  await expect(page.getByRole('heading', { name: 'Combine Images Side-by-Side or Vertical', level: 1 })).toBeVisible();
-
-  for (const id of ['combine-steps', 'worked-example', 'layout-gap', 'limits-downloads', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // No downloadable examples in the guide, and none of the banned trust phrases in this guide's own copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = await page.locator('.ic-section').evaluateAll((els) => els.map((el) => el.textContent || '').join('\n'));
-  expect(guideText).not.toMatch(/runs in your browser|no sign-?up required|original (?:stays|remains) intact|no uploads? required|zero uploads?/i);
-
-  // Fixture inputs match the byte counts, dimensions and markers in the worked-example table.
-  const landscape = await readFile(landscapePng);
-  const portrait = await readFile(portraitPng);
-  expect(landscape.length).toBe(745);
-  expect(portrait.length).toBe(851);
-  await expect(sharp(landscape).metadata()).resolves.toMatchObject({ format: 'png', width: 200, height: 100 });
-  await expect(sharp(portrait).metadata()).resolves.toMatchObject({ format: 'png', width: 120, height: 160 });
-  expect(await pixel(landscape, 10, 10)).toEqual(BLUE);
-  expect(await pixel(landscape, 100, 50)).toEqual(RED);
-  expect(await pixel(portrait, 110, 150)).toEqual(AMBER);
-  expect(await pixel(portrait, 60, 80)).toEqual(GREEN);
-
-  // Steps quote the real controls and defaults.
-  const steps = page.locator('.ic-steps');
-  await expect(steps).toContainText('Images to stitch (select 2+)');
-  await expect(steps).toContainText('Direction');
-  await expect(steps).toContainText('Vertical stack');
-  await expect(steps).toContainText('Horizontal row');
-  await expect(steps).toContainText('Gap (px)');
-  await expect(steps).toContainText('Combine Images');
-  await expect(steps).toContainText('combined.png');
-
-  // Worked example carries the probe-verified sizes and offsets for both layouts.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('340 × 160');
-  await expect(worked).toContainText('200 × 280');
-  await expect(worked).toContainText('1,826');
-  await expect(worked).toContainText('1,841');
-  await expect(worked).toContainText('(220, 0)');
-  await expect(worked).toContainText('(0, 120)');
-
-  // Layout truths: sums along the axis, max across it, top-left anchoring, gap between only.
-  const layout = page.locator('section[aria-labelledby="layout-gap"]');
-  await expect(layout).toContainText('332 × 160');
-  await expect(layout).toContainText('200 × 272');
-  await expect(layout).toContainText('never centred');
-  await expect(layout).toContainText('white underneath');
-  await expect(layout).toContainText('from-image');
-  await expect(layout.locator('a[href="/image-tools/resize-image/"]')).toBeVisible();
-
-  // Limits detail stays in a closed disclosure until opened.
-  const limitsDetails = page.locator('.ic-technical').first();
-  await expect(limitsDetails).not.toHaveAttribute('open', '');
-  await expect(limitsDetails.locator('> div')).toBeHidden();
-  await limitsDetails.locator('summary').click();
-  await expect(limitsDetails).toContainText('first 12');
-  await expect(limitsDetails).toContainText('40,000,000');
-  await expect(limitsDetails).toContainText('42,036,000');
-  await expect(limitsDetails).toContainText('image/*');
-  await expect(limitsDetails).toContainText('silently ignored');
-
-  // Failure messages stay in a closed disclosure until opened.
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('no partial picture');
-  const failureDetails = failures.locator('.ic-technical');
-  await expect(failureDetails).not.toHaveAttribute('open', '');
-  await failureDetails.locator('summary').click();
-  await expect(failureDetails).toContainText('Choose 2 or more images to join together.');
-  await expect(failureDetails).toContainText('Image dimensions exceed the 40-megapixel browser canvas limit.');
-  await expect(failureDetails).toContainText('Could not encode image.');
-  await expect(failureDetails).toContainText('Canvas 2D context is unavailable.');
-
-  // Visible FAQs and structured data align (this slug currently has no FAQ entries, if so).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph']?.find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (faqNode) {
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-      await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-    );
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-      await page.locator('.faq-answer p').allTextContents(),
-    );
-  } else {
-    await expect(page.locator('.faq-item')).toHaveCount(0);
-  }
-
-  expect(uploads).toEqual([]);
+test('image-combine landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/image-combine/');
 });
 
 test('image-combine fixtures run through the real controls: staging reveals Direction/Gap, then both layouts at Gap 20 and reversed order', async ({ page }) => {
@@ -247,7 +149,7 @@ test('image-combine landing reflows at tablet and desktop widths without horizon
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/image-combine/');
     await expectPublicGuide(page);
-    await expect(page.locator('.ic-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

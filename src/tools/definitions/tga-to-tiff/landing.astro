@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,397 +10,37 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing, locale } = Astro.props;
+const { marketing, slug } = Astro.props;
 
-const sections = [
-  { id: 'convert-steps', label: 'Convert TGA to TIFF' },
-  { id: 'worked-example', label: 'Worked example' },
-  { id: 'zip-alpha-origin', label: 'ZIP, alpha and origin' },
-  { id: 'reading-tga', label: 'Reading the TGA' },
-  { id: 'if-it-fails', label: 'If conversion stops' },
-] as const;
-
-const tgaToPngHref = localizedPath('/image-tools/tga-to-png/', locale);
-
-// Worked-example numbers verified with .scratch/tga-to-tiff-probe/probe.mjs (+ probe2.mjs for the
-// identification-field check), which mirrors src/tools/image/image-codecs.ts (identifyTga: footer
-// signature 'TRUEVISION-XFILE.' near the end, or header gate colour-map type 0 + type 2 + depth
-// 24/32 + dims <= 4096 + exact length 18 + idLength + pixel bytes, or +26 with a footer; the
-// descriptor byte is not checked there; variantError's isTgaLike gate gives the tgaVariant
-// message when identify fails) and readImages (frameCount 1, ping + dimension check, autoOrient,
-// ICC-to-sRGB, strip, depth 8; resize fit-inside Lanczos; TIFF encode sets CompressionMethod.Zip
-// only), using the repo Magick WASM x86 build and the worker's ResourceLimits. Fixtures are
-// hand-built test assets under tests/fixtures/examples/tga-to-tiff/ and are never served here.
-// Equivalence limit: the Node probe does not by itself prove the in-browser worker writes
-// byte-identical output, so the spec asserts Chromium-only byte lengths and, for every project,
-// TIFF header/tags, format, dimensions and exact pixels. Probe findings beyond the fixtures: a
-// footer-carrying file passes the gate before the header checks, so the probe's footer-carrying
-// 4 x 2 RLE (type 10) file decoded through the same Magick read, while the same RLE file without
-// a footer stopped at the gate with the variant message; and a file with a 3- or 7-byte
-// identification field was read by the decoder from straight after the 18-byte header, so the ID
-// bytes shifted the pixels (see Technical details). A 4,097 px-wide file with a footer passed
-// the gate, then pinged, then stopped at the dimension check in the probe.
+const tiffDecisions = [
+  {
+    situation: 'A print vendor asked for TIFF instead of a game texture',
+    advice: 'Convert with both size fields blank so the artwork arrives losslessly on a single page.',
+    next: { label: 'Make a compact JPG for sharing', href: '/image-tools/tga-to-jpg/' },
+  },
+  {
+    situation: 'The artwork also needs to travel by message or web form',
+    advice: 'Keep the TIFF for the archive and export a separate smaller copy for everyday sharing.',
+    next: { label: 'Save a compact PNG copy', href: '/image-tools/tga-to-png/' },
+  },
+  {
+    situation: 'The TIFF must fit a smaller slot in a layout',
+    advice: 'Type smaller Width (px) or Height (px) values before converting so the file arrives pre-fitted.',
+  },
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-
-  <section class="ttg-section" aria-labelledby="convert-steps">
-    <h2 id="convert-steps" tabindex="-1">Convert a TGA to TIFF</h2>
-    <ol class="ttg-steps">
-      <li>
-        <h3>Choose TGA</h3>
-        <p>Under <strong>Source image</strong>, select <strong>Choose TGA</strong> or drag one <code>.tga</code> file into the area above. One TGA image is converted per run.</p>
-      </li>
-      <li>
-        <h3>Leave the size blank, or set one side</h3>
-        <p><strong>Width (px)</strong> and <strong>Height (px)</strong> blank keep the displayed size. One side set scales the other proportionally; both set fit the picture inside them without changing its shape. There is no quality slider for TIFF.</p>
-      </li>
-      <li>
-        <h3>Convert TGA to TIFF, then download</h3>
-        <p>Select <strong>Convert TGA to TIFF</strong>, then use <strong>Download image</strong> for the <code>.tiff</code> file. The name keeps the source base name with the extension changed — <code>photo.tga</code> downloads as <code>photo.tiff</code>.</p>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="tga-to-tiff-example">
+    <h2 id="tga-to-tiff-example" tabindex="-1">Example: a game texture headed for a printed zine</h2>
+    <p>A hobbyist finds a character texture saved as a Targa in a modding archive and wants it in a printed zine. Desktop print tools take TIFF more readily than Targa, so the file goes through this tool with both size fields left blank.</p>
+    <p>The download is a single losslessly compressed TIFF page at the same display size. See-through areas stay transparent, so the art drops onto the page layout without a white box.</p>
   </section>
 
-  <section class="ttg-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">Worked example: one picture stored from the bottom, one from the top</h2>
-    <p class="ttg-lede">
-      The check picture is 64 × 32 px (6,162 B as a 24-bit uncompressed TGA) in four 16 px vertical bands: red, blue, a
-      third band that is green in its top half and purple in its bottom half, and amber. Two copies of the file were built:
-      one with a lower-left origin, whose first stored row is the bottom row, and one with an upper-left origin, whose
-      first stored row is the top row. With both size fields blank, each downloaded TIFF is also 64 × 32 px (370 B in the
-      processor-equivalent probe), one page, and the sampled pixels match:
-    </p>
-    <div class="ttg-table-wrap" role="region" aria-label="Worked example TGA to TIFF pixels" tabindex="0">
-      <table>
-        <thead>
-          <tr><th scope="col">Pixel</th><th scope="col">Decoded TGA (RGB)</th><th scope="col">Downloaded TIFF (RGBA sample)</th></tr>
-        </thead>
-        <tbody>
-          <tr><th scope="row">Red band, (8, 8)</th><td>220, 36, 34</td><td>220, 36, 34, 255</td></tr>
-          <tr><th scope="row">Blue band, (24, 8)</th><td>34, 84, 220</td><td>34, 84, 220, 255</td></tr>
-          <tr><th scope="row">Third band, top half, (40, 8)</th><td>36, 180, 90</td><td>36, 180, 90, 255</td></tr>
-          <tr><th scope="row">Third band, bottom half, (40, 24)</th><td>120, 50, 160</td><td>120, 50, 160, 255</td></tr>
-          <tr><th scope="row">Amber band, (56, 8)</th><td>240, 200, 40</td><td>240, 200, 40, 255</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p>
-      The purple half staying at the bottom in both files shows the origin bit was honoured rather than assumed: stored
-      first is not always pictured first. Setting Width to 32 instead fits the picture to 32 × 16 px (440 B in the probe);
-      the band-centre pixels above — at (4, 4), (12, 4), (20, 4) and (28, 4), with purple still at (20, 12) — keep the
-      same values. Byte counts here are the measured probe output for this picture, not a fixed TIFF size for every TGA:
-      flat bands compress well, a detailed picture will not shrink by a promised ratio.
-    </p>
-    <p>
-      That TIFF's directory tags read: Compression 8 (ZIP/Deflate), Predictor 2, BitsPerSample 8, 8, 8,
-      SamplesPerPixel 3, Photometric 2 (RGB), and no ExtraSamples tag, because a 24-bit TGA has no alpha to write. Its
-      single compressed strip is 94 bytes of the 370-byte file. In the probe the two origin copies produced the same
-      TIFF bytes.
-    </p>
-  </section>
-
-  <section class="ttg-section" aria-labelledby="zip-alpha-origin">
-    <h2 id="zip-alpha-origin" tabindex="-1">ZIP compression on a single page; alpha only when the TGA carries it</h2>
-    <dl class="ttg-rows">
-      <div>
-        <dt>ZIP is the only compression choice</dt>
-        <dd>
-          For TIFF the encoder sets ZIP (Deflate) compression and nothing else — there is no quality setting to tune, and
-          no LZW, PackBits or JPEG-in-TIFF option offered here. ZIP compression of the decoded pixels is lossless, so this
-          write adds no lossy step after decoding. It cannot restore detail the TGA never held, or colour range removed
-          earlier in decoding (below).
-        </dd>
-      </div>
-      <div>
-        <dt>24-bit TGA: three samples, fully opaque</dt>
-        <dd>
-          The worked example comes out with three samples per pixel and no alpha sample at all. Nothing is made
-          transparent and nothing is painted behind the picture — a 24-bit TGA stores three bytes per pixel and no
-          transparency to carry over.
-        </dd>
-      </div>
-      <div>
-        <dt>32-bit TGA: the fourth byte is alpha</dt>
-        <dd>
-          A second check picture — 64 × 32 px, 8,210 B, 32-bit with an upper-left origin — has four bands with alpha 255,
-          255, 128 and 0 (the last band is black, 0, 0, 0). Its TIFF (380 B in the probe, 386 B fitted to Width 32)
-          keeps those levels exactly: four samples per pixel, BitsPerSample 8, 8, 8, 8, ExtraSamples 2 (unassociated
-          alpha), a 90-byte strip, and alpha 128 on the third band with alpha 0 on the fourth. Check transparent areas
-          over a contrasting background before relying on them. For a file that must open on the web rather than in print
-          or archive software, <a href={tgaToPngHref}>TGA to PNG</a> writes the same decoded pixels in the format browsers
-          display.
-        </dd>
-      </div>
-      <div>
-        <dt>One page from one TGA frame</dt>
-        <dd>
-          TIFF files can contain several pages, but this tool writes a single page from the one TGA image it decoded.
-          Choose TIFF here when a printer, archive or downstream program asks for a TIFF; converting does not make the
-          picture sharper than the TGA it came from, and no output byte size is promised from the source size.
-        </dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="ttg-section" aria-labelledby="reading-tga">
-    <h2 id="reading-tga" tabindex="-1">Reading the TGA: BGR(A) bytes, origin bits and 8-bit sRGB</h2>
-    <p>
-      Most uncompressed TGA files are let through by one of two checks: a <code>TRUEVISION-XFILE.</code> footer signature
-      near the end of the file, or an 18-byte header that reads as uncompressed true-colour (colour-map type 0, type 2,
-      24 or 32 bits per pixel, each side at most 4,096 px) with the file length matching the header exactly — 18 bytes,
-      plus any identification field, plus the pixel bytes, or those plus a 26-byte footer. TGA pixels are stored blue,
-      green, red — not red, green, blue — with a fourth alpha byte at 32 bits, and rows are packed one after another
-      with no padding: the first stored pixel of the red band above is bytes 34, 36, 220 in that order. The header check
-      does not look at the descriptor byte; the decoder does, and it honours the origin bits in it — bit 5 for top versus
-      bottom, bit 4 for right versus left (a top-and-right copy of the worked picture also converted to the same TIFF in
-      the probe).
-    </p>
-    <p>
-      The TIFF holds the pixels <em>after</em> decoding, and decoding is not a straight copy. Any recorded orientation is
-      applied to the pixels before sizing and encoding. Pixels are normalized to 8-bit sRGB: an embedded ICC profile is
-      converted to the sRGB profile, and a file recorded in another colour space is set to sRGB, so wider colour ranges
-      can look different from the TGA. Embedded metadata such as location and camera details is stripped before the write,
-      and the depth is set to 8 bits per sample — which is why every TIFF tag above reads 8.
-    </p>
-  </section>
-
-  <section class="ttg-section" aria-labelledby="if-it-fails">
-    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
-    <p class="ttg-lede">
-      A refused run produces no download. The limits and the exact refusal wording are listed below.
-    </p>
-    <details class="ttg-technical">
-      <summary>Technical details, limits and failure messages <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="ttg-rows ttg-rows-failures">
-          <div>
-            <dt>File and dimension limits</dt>
-            <dd>
-              One TGA file up to 16 MB, up to 4,096 px on either side and 12.5 megapixels in total. Width and Height accept
-              whole numbers from 1 to 4,096 px and fit the picture inside the box, without changing its shape, so typing a
-              smaller size cannot rescue an input that is already over the caps — shrink a copy first.
-            </dd>
-          </div>
-          <div>
-            <dt>Output name and check</dt>
-            <dd>
-              The TIFF takes your file name with its extension replaced by <code>.tiff</code> —{' '}
-              <code>photo.tga</code> becomes <code>photo.tiff</code>. Path separators and control characters in the name are
-              replaced with underscores, and a name left empty once its extension is removed falls back to{' '}
-              <code>image</code>. The encoded bytes are re-checked as a TIFF before the download is offered; a failed check
-              stops the run with the encode message below.
-            </dd>
-          </div>
-          <div>
-            <dt>Footer signature, RLE files and the identification field</dt>
-            <dd>
-              The <code>TRUEVISION-XFILE.</code> footer is checked before the header rules, so a file carrying that footer is
-              handed to the decoder on the footer's say-so, and the decoder decides the rest. In the probe, a small
-              run-length-encoded (type 10) file <em>with</em> the footer decoded through that path, while the same file
-              without a footer stopped at the header check. The header check's length arithmetic does allow for an
-              identification field after the 18-byte header, but in the probe the decoder read pixel bytes straight from
-              byte 18 anyway: a 3-byte and a 7-byte identification field both shifted the picture, their bytes becoming
-              the first pixels. A TGA whose pixels shift after converting is the sign of that case — re-export it without
-              an identification field.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;This TGA file uses compression or a pixel depth this tool cannot read. Re-save it as an uncompressed 24-bit or 32-bit TGA and try again.&rdquo;</dt>
-            <dd>
-              The file looks like a TGA but fails the header check above and carries no footer signature: commonly a
-              run-length-encoded, colour-mapped, greyscale or 16-bit TGA re-saved without a footer, a TGA cut short inside
-              its pixel data (a probe file cut to its first 100 bytes got this message), or a wider-than-4,096 px TGA
-              without a footer. Re-save it as an uncompressed 24-bit or 32-bit true-colour TGA and check that it opens
-              outside this tool.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
-            <dd>
-              The bytes are not a recognised image at all — commonly a different format renamed to <code>.tga</code>, or
-              plain text saved with a <code>.tga</code> name. Export a genuine TGA and try again.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
-            <dd>
-              The image passed the file checks and was then found over 4,096 px on a side or over 12.5 megapixels in total
-              — for example a wider-than-4,096 px TGA carrying the footer signature, which the gate lets through to the
-              decoder. Make a smaller copy and convert that copy.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
-            <dd>
-              A Width or Height value was not a whole number from 1 to 4,096 px. Clear the field to keep the original side,
-              or type a valid value and convert again.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
-            <dd>
-              The TIFF encode failed, or the encoded bytes did not re-check as TIFF. Reducing Width or Height is the
-              practical next step.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
-            <dd>
-              The conversion ran out of time. A smaller image is the reliable fix; retrying the same large file usually
-              reaches the same stop.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
-            <dd>
-              The decoding worker itself failed to start. Reload the page and convert again; a TGA that stops here never
-              reached the file checks above.
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
+  <ToolGuideOptions
+    id="tga-to-tiff-decisions"
+    title="Choosing between archive, sharing, and layout"
+    intro="Pick the outcome you need before converting, so the file arrives ready to use."
+    options={tiffDecisions}
+  />
 </ToolLandingGuide>
-
-<style>
-  .ttg-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .ttg-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .ttg-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .ttg-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .ttg-section p { margin: 0; max-inline-size: 74ch; overflow-wrap: break-word; }
-  .ttg-section a {
-    color: var(--primary-pressed, #1c44dc);
-    text-underline-offset: 3px;
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-  }
-  .ttg-section a:hover, .ttg-section a:focus-visible { text-decoration-thickness: 2px; }
-  .ttg-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-  .ttg-lede { max-inline-size: 72ch; }
-
-  /* --- steps --- */
-  .ttg-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: ttg-step;
-  }
-  .ttg-steps li {
-    counter-increment: ttg-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .ttg-steps li::before {
-    content: counter(ttg-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-variant-numeric: tabular-nums;
-  }
-  .ttg-steps p { margin: 0; }
-
-  /* --- labelled rows --- */
-  .ttg-rows { display: grid; margin: 0; }
-  .ttg-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .ttg-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .ttg-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .ttg-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .ttg-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
-
-  /* --- technical details --- */
-  .ttg-technical { border-block: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .ttg-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    cursor: pointer;
-    list-style: none;
-  }
-  .ttg-technical summary::-webkit-details-marker { display: none; }
-  .ttg-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .ttg-technical[open] summary :global(svg) { transform: rotate(90deg); }
-  .ttg-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
-  .ttg-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  /* --- worked example table --- */
-  .ttg-table-wrap {
-    overflow-x: auto;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    max-inline-size: 100%;
-  }
-  .ttg-section table {
-    inline-size: 100%;
-    min-inline-size: 34rem;
-    border-collapse: collapse;
-    font-size: 0.9375rem;
-    font-variant-numeric: tabular-nums;
-  }
-  .ttg-section th, .ttg-section td {
-    padding: 10px 16px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    text-align: start;
-    vertical-align: top;
-  }
-  .ttg-section thead th {
-    background: var(--canvas-soft, #f7f7f7);
-    font-weight: 700;
-    color: var(--ink, #333);
-  }
-  .ttg-section tbody th { inline-size: 34%; font-weight: 550; color: var(--deep-blue, #051c2c); }
-  .ttg-section td { overflow-wrap: anywhere; }
-
-  @media (min-width: 640px) {
-    .ttg-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .ttg-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .ttg-section * { transition: none; }
-  }
-</style>

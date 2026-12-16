@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -85,88 +85,8 @@ async function generate(page: Page, values: GradientCase['values']) {
   await page.locator('[data-wb-run]').click();
 }
 
-test('gradient-generator landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/design-tools\/gradient-generator\/$/);
-  await expect(page.getByRole('heading', { name: 'CSS Gradient Generator', level: 1 })).toBeVisible();
-
-  for (const id of ['build-gradient', 'worked-examples', 'how-output-is-assembled', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and output; there is no example download.
-  const steps = page.locator('.gg-steps');
-  await expect(steps).toContainText('Start color');
-  await expect(steps).toContainText('End color');
-  await expect(steps).toContainText('Angle (deg)');
-  await expect(steps).toContainText('Gradient type');
-  await expect(steps).toContainText('Linear');
-  await expect(steps).toContainText('Radial');
-  await expect(steps).toContainText('Generate Gradient');
-  await expect(steps).toContainText('Copy output');
-  await expect(steps).toContainText('background: linear-gradient(135deg, #2251ff, #00a9f4);');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  // Worked examples carry the probe-verified declarations for both
-  // types, the angle edges and the same-color case.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('background: linear-gradient(135deg, #2251ff, #00a9f4);');
-  await expect(examples).toContainText('background: radial-gradient(circle, #2251ff, #00a9f4);');
-  await expect(examples).toContainText('background: linear-gradient(90deg, #ff5733, #ffb347);');
-  await expect(examples).toContainText('background: radial-gradient(circle, #ff5733, #ffb347);');
-  await expect(examples).toContainText('background: linear-gradient(180deg, #1a73e8, #051c2c);');
-  await expect(examples).toContainText('background: linear-gradient(0deg, #2251ff, #00a9f4);');
-  await expect(examples).toContainText('background: linear-gradient(360deg, #2251ff, #00a9f4);');
-  await expect(examples).toContainText('background: linear-gradient(45deg, #ff0000, #ff0000);');
-
-  // Each control is described in the order the code assembles it.
-  const assembled = page.locator('section[aria-labelledby="how-output-is-assembled"]');
-  for (const label of ['Angle (deg)', 'Start color', 'End color', 'Gradient type']) {
-    await expect(assembled).toContainText(label);
-  }
-  await expect(assembled).toContainText('background: linear-gradient(<angle>deg, <start>, <end>);');
-  await expect(assembled).toContainText('background: radial-gradient(circle, <start>, <end>);');
-  await expect(assembled).toContainText('no position after it');
-
-  // Limits are visible without opening the disclosure: two stops, no
-  // positions, Linear/Radial only, and no download.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('no third color');
-  await expect(limits).toContainText('no conic option');
-  await expect(limits).toContainText('radial-gradient(circle,');
-  await expect(limits).toContainText('There is no download');
-
-  // Technical detail stays in a closed disclosure until opened.
-  const details = page.locator('.gg-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('135.6');
-  await expect(details).toContainText('-90deg');
-  await expect(details).toContainText('720deg');
-  await expect(details).toContainText('#000000');
-  await expect(details).toContainText('Clipboard access is blocked. Select the output text and copy manually.');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'CSS Gradient Generator', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('gradient-generator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/design-tools/gradient-generator/');
 });
 
 test('gradient-generator replay with starting values: defaults produce the starting declaration', async ({ page }) => {

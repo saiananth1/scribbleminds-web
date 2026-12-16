@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const batesChoices = [
+  {
+    situation: 'Exhibit packets that need one tracking code per page',
+    advice: 'Type a short matter prefix in Bates prefix and run. The first page takes the opening code and every page after counts up by one.',
+  },
+  {
+    situation: 'A draft that needs one repeated word, not a sequence',
+    advice: 'Bates numbering always counts upward, so it cannot repeat a fixed label. Stamp the word separately instead.',
+    next: { label: 'Stamp a fixed header line', href: '/pdf-tools/pdf-header-footer/' },
+  },
+  {
+    situation: 'Plain page numbers for reading order',
+    advice: 'Bates codes identify exhibits rather than paginating a document. Add simple numerals as a separate pass when order is all that matters.',
+    next: { label: 'Number pages with Number PDF Pages', href: '/pdf-tools/number-pdf-pages/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="pdf-bates-example">
+    <h2 id="pdf-bates-example" tabindex="-1">Example: numbering a five-page exhibit packet</h2>
+    <p>A paralegal preparing a five-page exhibit set types CASE in <strong>Bates prefix</strong> and selects <strong>Stamp Bates Numbers</strong>.</p>
+    <p>The stamped copy carries CASE-00001 on the first page through CASE-00005 on the last, with the summary "Stamped 5 page(s)." Clearing the field instead would stamp DOC codes, so the prefix is worth a glance before running.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="pdf-bates-decisions"
+    title="Sequence, fixed label, or page numbers?"
+    intro="One tool counts upward per page; repeating labels and plain numerals live elsewhere."
+    options={batesChoices}
+  />
+</ToolLandingGuide>

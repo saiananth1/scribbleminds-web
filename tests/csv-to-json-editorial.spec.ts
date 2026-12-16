@@ -1,32 +1,10 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding } from './public-guide';
 import { expect, test } from '@playwright/test';
 
 const exampleCsv = ['id,name,city,score,active', '00123,"Alice, A.",New York,98,true', '0456,Bob,Tokyo,,false'].join('\n');
 
-test('csv-to-json landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/data-tools/csv-to-json/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page).toHaveTitle(/CSV to JSON Converter — Headers, TSV & Type Inference/);
-  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
-    'content',
-    /Convert CSV\/TSV to JSON locally: auto-detect comma, tab, semicolon or pipe, map the header row to object keys, and infer numbers and booleans\./,
-  );
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/data-tools\/csv-to-json\/$/);
-  await expect(page.getByRole('heading', { name: 'Online CSV & TSV to JSON Converter' })).toBeVisible();
-
-  const comparison = page.locator('.tool-comparison table');
-  await expect(comparison).toContainText('02138 stays a string');
-  await expect(comparison).toContainText('Data row → 2D array');
-  await expect(page.locator('.tool-limitations')).toContainText('120,000 characters');
-
-  for (const id of ['convert-steps-title', 'fix-the-paste-title', 'settings-shapes-title', 'tool-limitations-title']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('main')).toContainText('choose the delimiter explicitly');
-  await expect(page.locator('main')).toContainText('Choose Tab for pasted spreadsheet cells');
-
+test('csv-to-json landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/data-tools/csv-to-json/');
   const app = await page.goto('/app/csv-to-json/');
   expect(app?.status()).toBe(200);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /\bnoindex\b/);

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -82,128 +82,8 @@ async function applyEmboss(page: Page) {
   return readFile((await download.path())!);
 }
 
-test('emboss-image landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/emboss-image/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/emboss-image\/$/);
-  await expect(page.getByRole('heading', { name: 'Emboss Image', level: 1 })).toBeVisible();
-
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  for (const id of ['emboss-steps', 'worked-example', 'how-kernel-works', 'limits-and-output']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Fixture matches the worked example: 48 x 24 px, opaque, exact inputs at the quoted points.
-  const fixture = await readFile(fixturePng);
-  expect(fixture.length).toBe(526);
-  await expect(sharp(fixture).metadata()).resolves.toMatchObject({ format: 'png', width: 48, height: 24 });
-  for (const [x, y, input] of POINTS) {
-    expect(await pixel(fixture, x, y), `${x},${y}`).toEqual([...input]);
-  }
-
-  // Steps quote the real controls: the one file field with its accepted extensions, no
-  // strength/angle/colour control, and the run action.
-  const steps = page.locator('.emb-steps');
-  await expect(steps).toContainText('Choose file(s)');
-  await expect(steps).toContainText('.png');
-  await expect(steps).toContainText('.heic');
-  await expect(steps).toContainText('no strength, angle or colour control');
-  await expect(steps).toContainText('Emboss Image');
-  await expect(steps).toContainText('pattern-emboss.png');
-  await expect(steps).toContainText('pattern-emboss.png (48 × 24).');
-
-  // Worked example: exact flat, step and ramp outputs, plus the sum-to-1 consequence.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  for (const value of [
-    'rgb(128, 128, 128)',
-    'rgb(228, 228, 228)',
-    'rgb(255, 248, 188)',
-    'rgb(128, 128, 255)',
-    'rgb(218, 218, 218)',
-    'rgb(248, 248, 248)',
-    'rgb(158, 158, 158)',
-    'rgb(180, 180, 180)',
-    'rgb(232, 232, 232)',
-    'rgb(230, 230, 230)',
-  ]) {
-    await expect(worked).toContainText(value);
-  }
-  await expect(worked).toContainText('sum to 1, not 0');
-  await expect(worked).toContainText('flat channel of 127 or more clips to pure white');
-  await expect(worked).toContainText('bright pair');
-
-  // Kernel: per-channel convolution, divisor 1 plus offset 128, ramp rule, edge clamping, alpha.
-  const kernel = page.locator('section[aria-labelledby="how-kernel-works"]');
-  await expect(kernel).toContainText('No grayscale step');
-  await expect(kernel).toContainText('divided by 1, plus 128');
-  await expect(kernel).toContainText('Flat areas brighten by 128');
-  await expect(kernel).toContainText('per pixel rightward');
-  await expect(kernel).toContainText(/alpha byte as it was read/);
-  await expect(kernel).toContainText('Borders repeat the edge pixel');
-
-  // Hand arithmetic and border cases stay in closed details until opened.
-  const technical = page.locator('details.emb-technical').first();
-  await expect(technical).not.toHaveAttribute('open', '');
-  await expect(technical.locator('> div')).toBeHidden();
-  await technical.locator('summary').click();
-  await expect(technical.locator('> div')).toBeVisible();
-  await expect(technical).toContainText('-76 + 36 + 92 = 52');
-  await expect(technical).toContainText('52 + 128 = 180');
-  await expect(technical).toContainText('30 × (0 + 1 + 2) + 128 = 218');
-  await expect(technical).toContainText('-261 + 97 + 282 = 118');
-  await expect(technical).toContainText('118 + 128 = 246');
-
-  // Limits live in closed detail until opened, with the 40-megapixel cap and verbatim messages.
-  const limits = page.locator('section[aria-labelledby="limits-and-output"]');
-  const limitDetails = limits.locator('details.emb-technical');
-  await expect(limitDetails).not.toHaveAttribute('open', '');
-  await expect(limitDetails.locator('> div')).toBeHidden();
-  await limitDetails.locator('summary').click();
-  await expect(limitDetails.locator('> div')).toBeVisible();
-  await expect(limitDetails).toContainText('40,000,000');
-  await expect(limitDetails).toContainText('39,992,976');
-  await expect(limitDetails).toContainText('40,005,625');
-  await expect(limitDetails).toContainText('Image exceeds the 40-megapixel browser canvas limit.');
-  await expect(limitDetails).toContainText('pattern-emboss.png');
-  await expect(limitDetails).toContainText('pattern-emboss.png (48 × 24).');
-  await expect(limitDetails).toContainText('Choose an image first.');
-  await expect(limitDetails).toContainText('Canvas 2D context is unavailable.');
-  await expect(limitDetails).toContainText('Could not encode image.');
-  await expect(limitDetails).toContainText('no options object to the bitmap decoder');
-
-  // Visible FAQs and structured data align 1:1 when the tool ships FAQs; otherwise neither is present.
-  const faqCount = await page.locator('.faq-item').count();
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    const faqNode = graph.find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-    if (faqCount > 0) {
-      expect(faqNode).toBeTruthy();
-      expect(faqNode.mainEntity).toHaveLength(faqCount);
-      expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-        await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-      );
-      expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-        await page.locator('.faq-answer p').allTextContents(),
-      );
-    } else {
-      expect(faqNode).toBeUndefined();
-    }
-  }
-
-  expect(uploads).toEqual([]);
+test('emboss-image landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/emboss-image/');
 });
 
 test('emboss-image fixture runs through the real controls: exact pixels including borders', async ({ page }) => {
@@ -252,7 +132,7 @@ test('emboss-image landing reflows at tablet and desktop widths without horizont
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/emboss-image/');
     await expectPublicGuide(page);
-    await expect(page.locator('.emb-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

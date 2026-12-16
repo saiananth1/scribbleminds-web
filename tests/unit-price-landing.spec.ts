@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 
 // The processor (src/tools/suite/calc-suite.ts, unit-price branch) computes
@@ -45,70 +45,8 @@ async function outputRows(page: Page) {
   );
 }
 
-test('unit-price landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/utilities-tools\/unit-price\/$/);
-  await expect(page.getByRole('heading', { name: 'Grocery & Package Unit Price Calculator', level: 1 })).toBeVisible();
-
-  for (const id of ['compute-unit-price', 'worked-examples', 'how-unit-price-is-counted', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and outputs; there is no example download.
-  const steps = page.locator('.up-steps');
-  await expect(steps).toContainText('Total price ($)');
-  await expect(steps).toContainText('Weight / count / volume');
-  await expect(steps).toContainText('Compute Unit Price');
-  await expect(steps).toContainText('Price per 1 unit');
-  await expect(steps).toContainText('Price per 100 units');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verified outputs, including the
-  // two-package comparison run separately and the grams-vs-kilograms
-  // unit-choice cases (the tool converts nothing itself).
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('Unit Price: 0.02598 per unit');
-  await expect(examples).toContainText('USD 2.60');
-  await expect(examples).toContainText('0.01996');
-  await expect(examples).toContainText('USD 2.00');
-  await expect(examples).toContainText('0.3325');
-  await expect(examples).toContainText('USD 33.25');
-  await expect(examples).toContainText('0.01298');
-  await expect(examples).toContainText('USD 1.30');
-  await expect(examples).toContainText('0.0775');
-  await expect(examples).toContainText('0.07107');
-  await expect(examples).toContainText('USD 0.60');
-  await expect(examples).toContainText('USD 600.00');
-
-  // Technical detail stays in a closed disclosure until opened.
-  const details = page.locator('.up-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await expect(page.locator('section[aria-labelledby="limits-and-errors"]')).toContainText('129,900');
-  await expect(page.locator('section[aria-labelledby="limits-and-errors"]')).toContainText('USD 12,990,000.00');
-  await details.locator('summary').click();
-  await expect(details).toContainText('0.013');
-  await expect(details).toContainText('100,000');
-  await expect(details).toContainText('USD 10,000,000.00');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Grocery & Package Unit Price Calculator', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('unit-price landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/utilities-tools/unit-price/');
 });
 
 test('unit-price replay with the defaults: 12.99 / 500 is 0.02598 per unit', async ({ page }) => {

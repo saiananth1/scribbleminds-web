@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -89,80 +89,8 @@ async function expectExactOutput(page: Page, entry: BnCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('git-branch-name landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const cases = byName(await loadCases());
-  const workedNames = [
-    'feat with ticket and description',
-    'fix without ticket',
-    'feat with padded ticket and camelCase description',
-    'description punctuation removed not hyphenated',
-  ];
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/developer-tools\/git-branch-name\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['build-the-branch-name', 'worked-examples', 'how-the-branch-name-is-assembled', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; there is no example download in the guide.
-  const steps = page.locator('.bn-steps');
-  await expect(steps).toContainText('Description');
-  await expect(steps).toContainText('Git Branch Name Generator');
-  await expect(steps).toContainText('Type');
-  await expect(steps).toContainText('Ticket ID');
-  await expect(steps).toContainText('Copy output');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // The worked examples carry the probe-verified branch names exactly.
-  const snippets = await page.locator('.bn-snippet').evaluateAll((pres) => pres.map((pre) => pre.textContent ?? ''));
-  expect(snippets).toEqual(workedNames.map((name) => cases.get(name)!.expected));
-
-  // Assembly rows state the verified segment, ticket, slug and cap rules.
-  const assembly = page.locator('section[aria-labelledby="how-the-branch-name-is-assembled"]');
-  await expect(assembly).toContainText('PROJ--123');
-  await expect(assembly).toContainText('helloworld');
-  await expect(assembly).toContainText('parse-httpserver');
-  await expect(assembly).toContainText('fix--rocket-launch');
-  await expect(assembly).toContainText('-add-login');
-  await expect(assembly).toContainText('50 characters');
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('feat/PROJ-123');
-  await expect(limits).toContainText('unnamed-change');
-  await expect(limits).toContainText('not validated');
-  await expect(limits).toContainText('PROJ!!123');
-  await expect(limits).toContainText('.lock');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.bn-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  const detailsText = await details.evaluate((el) => el.textContent ?? '');
-  expect(detailsText).toContain('${[type, ticket, desc]');
-  expect(detailsText).toContain('Branch name generated.');
-  expect(detailsText).toContain('Copy output button');
-  expect(detailsText).toContain('no file download');
-  expect(detailsText).toContain('unnamed-change');
-  expect(detailsText).toContain('toLowerCase()');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('git-branch-name landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/developer-tools/git-branch-name/');
 });
 
 test('git-branch-name replay: segment combinations, ticket cleaning, slug rules, verbatim type and the 50-character cap produce the exact name', async ({ page }) => {

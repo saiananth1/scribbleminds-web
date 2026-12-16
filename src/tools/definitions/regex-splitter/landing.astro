@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const splitChoices = [
+  {
+    situation: 'A list mixing commas, semicolons, and stray spaces',
+    advice: 'Use a character group such as the example pattern so every separator style cuts at once. A single character leaves the other separators inside the pieces.',
+  },
+  {
+    situation: 'Separators that differ only in letter case',
+    advice: 'Add i to Flags so the pattern matches regardless of capitals. Leave Flags at g when the case already matches.',
+    next: { label: 'Escape literal text with Regex Escape', href: '/developer-tools/regex-escape/' },
+  },
+  {
+    situation: 'You expected to collect the matches, not the gaps',
+    advice: 'The splitter returns the text between matches, never the matches themselves. Collect the matched text into a list instead.',
+    next: { label: 'Collect matches with Regex Match Extractor', href: '/developer-tools/regex-match-extractor/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="regex-splitter-example">
+    <h2 id="regex-splitter-example" tabindex="-1">Example: one mixed line into four items</h2>
+    <p>Paste <code>pears, apples; plums, grapes</code> into Input text, with Pattern <code>[\s,;]+</code> and Flags <code>g</code>.</p>
+    <p>The summary reads <code>Split into 4 part(s).</code> Each fruit prints in its own block divided by a separator line.</p>
+    <p>Commas, semicolons, and extra spaces all act as cut points here. One pattern tidies mixed separators at once.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="regex-splitter-decisions"
+    title="Should you widen the pattern or change Flags?"
+    intro="Decide what counts as a cut point before you copy the pieces."
+    options={splitChoices}
+  />
+</ToolLandingGuide>

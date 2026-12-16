@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -46,90 +46,8 @@ async function expectWords(page: Page, meta: string, text: string) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('number-to-words landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/utilities-tools\/number-to-words\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['spell-the-number', 'worked-examples', 'how-scales-work', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and outputs; there is no example download.
-  const steps = page.locator('.nw-steps');
-  await expect(steps).toContainText('Integer');
-  await expect(steps).toContainText(ACTION);
-  await expect(steps).toContainText('2026');
-  await expect(steps).toContainText('3.7');
-  await expect(steps).toContainText('Three');
-  await expect(steps).toContainText('Minus forty-two');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  // Worked examples carry the probe-verified outputs: the 2026 default, the
-  // hyphen, the no-and rule, the million scale, the long composition and the
-  // negative.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('Two thousand twenty-six');
-  await expect(examples).toContainText('Twenty-one');
-  await expect(examples).toContainText('One hundred one');
-  await expect(examples).toContainText('One million');
-  await expect(examples).toContainText(
-    'One hundred twenty-three million four hundred fifty-six thousand seven hundred eighty-nine',
-  );
-  await expect(examples).toContainText('Minus forty-two');
-  await expect(examples).toContainText('Zero');
-  await expect(examples).toContainText('One thousand');
-
-  // The scale table names exactly the coded list, and the prose states the
-  // hyphen, forty and and-rules as coded.
-  const how = page.locator('section[aria-labelledby="how-scales-work"]');
-  await expect(how).toContainText('thousand');
-  await expect(how).toContainText('million');
-  await expect(how).toContainText('billion');
-  await expect(how).toContainText('trillion');
-  await expect(how).toContainText('twenty-one');
-  await expect(how).toContainText('forty');
-  await expect(how).toContainText('one hundred one');
-  await expect(how).toContainText('minus forty-two');
-
-  // Visible limits name the blank-field, fraction and scale behaviour.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('Zero');
-  await expect(limits).toContainText('Trillion is the last named scale');
-  await expect(limits).toContainText('999,999,999,999,999');
-  await expect(limits).toContainText('truncated toward zero');
-  await expect(limits).toContainText('no file to download');
-
-  // The over-limit reading and the fallback stay in a closed disclosure.
-  const details = page.locator('.nw-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('reads “One”');
-  await expect(details).toContainText('1000000000000000');
-  await expect(details).toContainText('only its first letter');
-  await expect(details).toContainText('2026');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('number-to-words landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/utilities-tools/number-to-words/');
 });
 
 test('number-to-words replay with the starting value: 2026 reads Two thousand twenty-six', async ({ page }) => {

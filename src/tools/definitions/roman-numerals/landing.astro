@@ -1,0 +1,42 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const numeralChoices = [
+  {
+    situation: 'Chapter headings or event editions that need classical numbering',
+    advice: 'Type the whole number and copy the numeral into the heading. Lowercase typing works because entries become capitals first.',
+    next: { label: 'Spell the number in English words', href: '/utilities-tools/number-to-words/' },
+  },
+  {
+    situation: 'Film credits or plaques showing letters instead of digits',
+    advice: 'Paste the letters exactly as printed and read the digit result. Gaps between letters stop the run, so close them first.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="roman-numerals-example">
+    <h2 id="roman-numerals-example" tabindex="-1">Example: dating a film credit and numbering an outline</h2>
+    <p>A closing credit reads MCMLXXXIV. Paste those letters into the input and run the conversion to learn the film dates to 1984.</p>
+    <p>Going the other way, type 2026 into the same input. The tool returns MMXXVI, ready to paste as an outline heading or event edition.</p>
+    <p>Letter case never matters, because entries become capitals before processing. Inner gaps do matter, so close any spaces between letters first.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="roman-numerals-decisions"
+    title="Choosing which direction to convert"
+    intro="One input handles both directions. Match your situation to the right entry."
+    options={numeralChoices}
+  />
+</ToolLandingGuide>

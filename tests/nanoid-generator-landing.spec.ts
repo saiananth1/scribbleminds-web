@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -113,81 +113,8 @@ async function expectStructuralOutput(page: Page, entry: NanoCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('nanoid-generator landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    const url = new URL(request.url());
-    if (!['http:', 'https:'].includes(url.protocol)) return;
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/developer-tools\/nanoid-generator\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['generate-ids', 'worked-sample', 'entropy-you-choose', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; there is no example download in the guide.
-  const steps = page.locator('section[aria-labelledby="generate-ids"] .ni-steps');
-  await expect(steps).toContainText('ID length');
-  await expect(steps).toContainText(ACTION);
-  await expect(steps).toContainText('Quantity');
-  await expect(steps).toContainText('Character set');
-  await expect(steps).toContainText('Copy output');
-  await expect(steps).toContainText('There is no download offered.');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // The worked sample is labelled format-only, never a claimed output, and
-  // each shown line has the stated length and charset membership.
-  const sample = page.locator('section[aria-labelledby="worked-sample"]');
-  await expect(sample).toContainText(/sample/i);
-  await expect(sample).toContainText(/different ones every time/i);
-  const snippet = await sample.locator('.ni-snippet').evaluate((pre) => pre.textContent ?? '');
-  expect(snippet).toEqual(['K7mQ2xR9pL4wZ8vN3bT6y', 'aB3_K9x-2Lp7Qw8Z4mN6r', 'm4T8xK1pR7wZ2vN9bL5qA'].join('\n'));
-  for (const line of snippet.split('\n')) expect(line).toMatch(/^[A-Za-z0-9_-]{21}$/);
-  await expect(sample.locator('.ni-meta')).toContainText('Sample only');
-
-  // Entropy section states the length x alphabet budget with exact figures.
-  const entropy = page.locator('section[aria-labelledby="entropy-you-choose"]');
-  await expect(entropy).toContainText('126 bits');
-  await expect(entropy).toContainText('84 bits');
-  await expect(entropy).toContainText('does not promise the lines differ');
-
-  // Limits state only what the code does.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('no error message of its own');
-  await expect(limits).toContainText('clamped to 4 or 128');
-  await expect(limits).toContainText('clamped to 1');
-  await expect(limits).toContainText('Generated N ID(s) (L chars).');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.ni-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  const detailsText = await details.evaluate((el) => el.textContent ?? '');
-  expect(detailsText).toContain('crypto.getRandomValues');
-  expect(detailsText).toContain('alph[v % alph.length]');
-  expect(detailsText).toContain('{count}');
-  expect(detailsText).toContain('{len}');
-  expect(detailsText).toContain('lower-case-plus-digits');
-  expect(detailsText).toContain('Math.random');
-  expect(detailsText).toContain('24.5');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('nanoid-generator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/developer-tools/nanoid-generator/');
 });
 
 test('nanoid-generator replay: every fixture case yields the exact meta, line count, line length and charset', async ({ page }) => {

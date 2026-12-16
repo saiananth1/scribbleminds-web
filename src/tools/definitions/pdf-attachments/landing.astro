@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const attachmentChoices = [
+  {
+    situation: 'A report or packet that should carry extra files',
+    advice: 'Run the extractor first and read the names in the results table. Save only the entries you recognise and need.',
+  },
+  {
+    situation: 'Attachments saved and the pages need work next',
+    advice: 'With the files stored separately, reorder the pages of the original or drop the ones you no longer need.',
+    next: { label: 'Reorder or remove pages', href: '/pdf-tools/organize-pdf/' },
+  },
+  {
+    situation: 'Recovered files belong with other documents',
+    advice: 'Combine the original or the recovered files with companion documents into one ordered packet.',
+    next: { label: 'Join PDFs with Merge PDFs', href: '/pdf-tools/merge-pdf/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="pdf-attachments-example">
+    <h2 id="pdf-attachments-example" tabindex="-1">Example: a monthly report with a hidden spreadsheet</h2>
+    <p>Imagine a monthly report that arrives with its budget table bundled inside the file rather than sent separately.</p>
+    <p>Open the PDF through Choose file(s) and select PDF Attachments. The results table lists each embedded file by name with its size, and the summary confirms how many were extracted.</p>
+    <p>Save the spreadsheet from the results list and open it in your usual program to check the numbers. A PDF with nothing tucked inside instead returns a short summary with scan hints.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="pdf-attachments-decisions"
+    title="Deciding what to do with embedded files"
+    intro="Match your situation to the right next step before you save anything."
+    options={attachmentChoices}
+  />
+</ToolLandingGuide>

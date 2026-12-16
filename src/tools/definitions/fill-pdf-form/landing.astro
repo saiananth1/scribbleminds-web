@@ -1,5 +1,6 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 import type { Locale } from '../../../i18n';
 
@@ -9,256 +10,38 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
+
+const formChoices = [
+  {
+    situation: 'The page shows blank lines but no fields appear',
+    advice: 'Printed lines are not fillable boxes. This tool only completes PDFs with built-in fields, so a scan or flat layout needs text placed over the page instead.',
+    next: { label: 'Place text over a flat page with Edit PDF', href: '/pdf-tools/edit-pdf/' },
+  },
+  {
+    situation: 'The finished form also needs your signature',
+    advice: 'Complete every box first and save. Add the signature to the finished wording, so the mark sits on the final entries.',
+    next: { label: 'Stamp a signature with Sign PDF', href: '/pdf-tools/sign-pdf/' },
+  },
+  {
+    situation: 'The recipient needs fixed entries that cannot change',
+    advice: 'The saved copy stays editable for proofreading. Lock the values before sending when the other side should receive a final version.',
+    next: { label: 'Lock entries with Flatten PDF', href: '/pdf-tools/flatten-pdf/' },
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-
-  <section class="fp-section" aria-labelledby="field-types">
-    <h2 id="field-types" tabindex="-1">Text, checkbox, single-choice and radio fields get controls. The rest are named as skipped.</h2>
-    <p class="fp-lede">
-      Controls are built from the PDF’s own AcroForm fields, in the order the form defines them. You type into the
-      side panel, not onto the page preview — the preview keeps showing your original PDF while the panel holds
-      the values that will be written on save.
-    </p>
-
-    <div class="fp-cards">
-      <article class="fp-card">
-        <h3>Text fields</h3>
-        <p>
-          A single-line text field becomes a text box pre-filled with its current value; a multiline text field
-          becomes a multi-line box instead. If the field declares a maximum length, the box enforces it. Saving
-          writes the box contents back with <code>setText</code>.
-        </p>
-      </article>
-      <article class="fp-card">
-        <h3>Checkboxes</h3>
-        <p>
-          A checkbox field becomes a tick box starting from its current checked state. Saving checks or unchecks
-          the field to match it.
-        </p>
-      </article>
-      <article class="fp-card">
-        <h3>Single-choice dropdowns</h3>
-        <p>
-          A dropdown that allows only one choice becomes a list headed “Choose an option”, followed by the
-          field’s own options. Picking one selects it; choosing the blank heading clears the field.
-        </p>
-      </article>
-      <article class="fp-card">
-        <h3>Radio groups</h3>
-        <p>
-          A radio group is presented in the panel as that same kind of select list, using the group’s options and
-          current selection. Saving selects the chosen option — or clears the group if you leave it blank.
-        </p>
-      </article>
-    </div>
-
-    <h3>Labels keep the raw field name in sight</h3>
-    <p>Check the field label and the original PDF field name underneath it. The name helps distinguish fields with similar labels.</p>
-
-    <h3>Skipped fields are listed, not silently dropped</h3>
-    <p>Read-only fields, invisible controls and unsupported field types are skipped. Review the notice after loading the file and check any skipped fields in your PDF reader.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="fill-live-run">
+    <h2 id="fill-live-run" tabindex="-1">A filled form, field by field</h2>
+    <p>Open your rental application and work down the <strong>Form fields</strong> list beside the preview. Type your name and address, tick the consent boxes and pick an option from each list.</p>
+    <p>Select <strong>Save filled PDF</strong> and download the finished copy. Reopen it to read each entry back before sending, since every box stays editable.</p>
   </section>
 
-  <section class="fp-section" aria-labelledby="fill-steps">
-    <h2 id="fill-steps" tabindex="-1">Fill a PDF form</h2>
-    <ol class="fp-steps">
-      <li>
-        <h3>Choose PDF</h3>
-        <p>
-          Select <strong>Choose PDF</strong> or drop one fillable PDF into the area above (“or drop a fillable PDF
-          here”).
-        </p>
-      </li>
-      <li>
-        <h3>Enter values beside the preview</h3>
-        <p>
-          The original pages appear as a preview on one side and the <strong>Form fields</strong> panel on the
-          other. Type, tick, and choose there — the
-          preview does not change as you type, because nothing is written into the PDF until you save. Use
-          <strong>Choose another PDF</strong> under the preview to start over with a different file.
-        </p>
-      </li>
-      <li>
-        <h3>Save filled PDF, then download</h3>
-        <p>
-          Select <strong>Save filled PDF</strong>. The status reads “Saving form…” and then
-          “Your filled PDF is ready.”, with a <strong>Download PDF</strong> link for a file named after your
-          original plus <code>-filled.pdf</code> — <code>application.pdf</code> downloads as
-          <code>application-filled.pdf</code>. Changing any field afterwards clears that download, so save again
-          before sending a later edit.
-        </p>
-      </li>
-    </ol>
-  </section>
-
-  <section class="fp-section" aria-labelledby="file-requirements">
-    <h2 id="file-requirements" tabindex="-1">Fill PDF Form file requirements</h2>
-    <dl class="fp-rows">
-      <div>
-        <dt>Input file</dt>
-        <dd>One unlocked, standard interactive PDF form (AcroForm) up to 10 MB and 30 pages. A locked copy must be unlocked first; an encrypted file is refused rather than prompted for a password here.</dd>
-      </div>
-      <div>
-        <dt>Form format</dt>
-        <dd>Standard AcroForm fields only. Scanned pages and dynamic XFA forms use different field formats and are not filled here — a flat scan has no fields for the panel to write into.</dd>
-      </div>
-      <div>
-        <dt>Supported fields</dt>
-        <dd>Text (single-line and multiline, honouring a declared maximum length), checkboxes, single-choice dropdowns, and radio groups presented as a select. Up to 200 supported fields per file; read-only, widget-less, duplicate, multi-select and other field types are skipped and left unchanged.</dd>
-      </div>
-      <div>
-        <dt>Text entries</dt>
-        <dd>Values are written with the standard Latin PDF font. If saving then fails, the tool says so instead of producing a partial copy — see the failure list below.</dd>
-      </div>
-      <div>
-        <dt>Output</dt>
-        <dd>A new PDF named <code>&lt;your-file-stem&gt;-filled.pdf</code> with the same fields still present and editable. Your original file is never altered. Saving a copy can invalidate an existing digital signature.</dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="fp-section" aria-labelledby="keep-editable">
-    <h2 id="keep-editable" tabindex="-1">The download stays editable — answers are not flattened into the page</h2>
-    <p>The saved copy keeps the form fields editable. To make their contents permanent, save a copy first and then flatten it.</p>
-    <p>
-      Because values travel inside the fields, open the downloaded <code>-filled.pdf</code> in your PDF reader and
-      check that each field shows the intended value before sending it.
-    </p>
-  </section>
-
-  <section class="fp-section" aria-labelledby="if-it-fails">
-    <h2 id="if-it-fails" tabindex="-1">If filling stops, read the message literally</h2>
-    <dl class="fp-rows fp-rows-failures">
-      <div>
-        <dt>“Choose a PDF with standard interactive form fields.”</dt>
-        <dd>The file has no AcroForm dictionary, or its AcroForm carries an XFA entry. A plain or scanned PDF never reaches the field panel for this reason — ask the sender for the fillable version of the form.</dd>
-      </div>
-      <div>
-        <dt>“This PDF has no supported editable fields.”</dt>
-        <dd>The file has an AcroForm, but nothing in it became a panel control — every field was read-only, had no visible widget, was a duplicate name, or was an unsupported type such as a multi-select dropdown. The skipped-fields line is not shown in this case because there is no panel to show it on.</dd>
-      </div>
-      <div>
-        <dt>“Choose a PDF no larger than 10 MB.”</dt>
-        <dd>The selected file is over the 10 MB cap. Shorten or recompress a copy first, then fill that copy; field limits still apply after compression.</dd>
-      </div>
-      <div>
-        <dt>“Use a PDF or selection with no more than 30 pages.”</dt>
-        <dd>The form runs past 30 pages. Fill the part you need to submit, or fill the form in the program that issued it.</dd>
-      </div>
-      <div>
-        <dt>“Choose a PDF with no more than 200 supported fields.”</dt>
-        <dd>More than 200 fields would have become controls. This tool refuses the file instead of filling only the first 200 and leaving the rest ambiguous.</dd>
-      </div>
-      <div>
-        <dt>“This PDF is encrypted. Choose an unlocked copy and try again.”</dt>
-        <dd>The PDF is password-protected. Open it with its password elsewhere and save an unlocked copy, then fill that copy here.</dd>
-      </div>
-      <div>
-        <dt>“The form could not be saved. Check the values for unsupported characters or choose a different PDF.”</dt>
-        <dd>Saving failed after the values were applied. Shorten entries, remove characters the standard Latin font cannot represent, or try a fresh copy of the form, then save again.</dd>
-      </div>
-    </dl>
-  </section>
+  <ToolGuideOptions
+    id="fill-form-path"
+    title="When filling is the wrong first move"
+    intro="This tool only completes PDFs with built-in fields. Match your file to the right path before typing."
+    options={formChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .fp-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .fp-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .fp-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .fp-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .fp-lede { max-inline-size: 72ch; margin: 0; }
-  .fp-section p { max-inline-size: 72ch; margin: 0; }
-  .fp-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .fp-section a:hover, .fp-section a:focus-visible { text-decoration-thickness: 2px; }
-  .fp-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .fp-cards { display: grid; gap: 16px; min-inline-size: 0; }
-  .fp-card {
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .fp-card p { margin: 0; }
-
-  .fp-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: fp-step;
-  }
-  .fp-steps li {
-    counter-increment: fp-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .fp-steps li::before {
-    content: counter(fp-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .fp-steps p { margin: 0; }
-
-  .fp-rows { display: grid; margin: 0; }
-  .fp-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .fp-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .fp-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .fp-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .fp-rows dd { margin: 0; max-inline-size: 76ch; }
-  @media (min-width: 641px) {
-    .fp-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .fp-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (min-width: 768px) {
-    .fp-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .fp-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .fp-section * { transition: none; }
-  }
-</style>

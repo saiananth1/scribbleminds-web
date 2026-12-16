@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const reportChoices = [
+  {
+    situation: 'Claiming travel costs after a client trip',
+    advice: 'List lodging and transport lines with quantities so each night and ride totals on its own row beneath the grand total.',
+  },
+  {
+    situation: 'Billing a client instead of claiming from an employer',
+    advice: 'Build a formal bill with the invoice generator rather than an internal expense summary.',
+    next: { label: 'Draft invoices with Invoice Generator', href: '/business-tools/invoice-generator/' },
+  },
+  {
+    situation: 'Documenting money already received',
+    advice: 'Record the payment as a receipt so the paperwork shows money in hand rather than money claimed.',
+    next: { label: 'Confirm payment with Receipt Generator', href: '/business-tools/receipt-generator/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="expense-report-example">
+    <h2 id="expense-report-example" tabindex="-1">Example: two hotel nights and three taxi rides</h2>
+    <p>Type <code>Hotel night | 2 | 140</code> and <code>Taxi to client | 3 | 25</code> in Line items, with Currency left as USD.</p>
+    <p>The report lists each stay and ride on its own row with line totals of USD 280.00 and USD 75.00. The summary ends in a grand total of USD 355.00.</p>
+    <p>Your name and approver print at the top with the date. Download the file and attach it to your reimbursement request.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="expense-report-decisions"
+    title="Claiming costs, billing clients, or recording receipts"
+    intro="Use this report for internal claims; switch when the money flows the other way."
+    options={reportChoices}
+  />
+</ToolLandingGuide>

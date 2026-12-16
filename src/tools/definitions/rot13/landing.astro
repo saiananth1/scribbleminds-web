@@ -1,0 +1,48 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const rot13Choices = [
+  {
+    situation: 'Hiding a spoiler in a forum post or chat message',
+    advice: 'Rotate the sentence and share the coded version. Tell readers to run it through ROT13 to reveal the line.',
+  },
+  {
+    situation: 'A friend sent you coded text and you want the original',
+    advice: 'Paste their message into the same box and apply ROT13 again. The matching shift restores the starting words.',
+    next: { label: 'Translate Morse signals instead', href: '/developer-tools/morse-code/' },
+  },
+  {
+    situation: 'Puzzle text needs letter codes or character numbers',
+    advice: 'ROT13 only rotates letters. For numeric codes rather than shifted text, convert the message to its decimal values.',
+    next: { label: 'Convert text to ASCII codes', href: '/developer-tools/ascii-converter/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="rot13-example">
+    <h2 id="rot13-example" tabindex="-1">Example: hiding a movie spoiler</h2>
+    <p>Paste this sentence into the box:</p>
+    <pre><code>The ending surprises everyone</code></pre>
+    <p>Select <strong>Apply ROT13</strong> and the tool returns <code>Gur raqvat fhecevfrf rirelbar</code>. Each letter moved thirteen places forward. Spaces stayed where they were.</p>
+    <p>Paste that coded line back into the box and apply ROT13 once more. The original sentence returns exactly, because the same step both hides and reveals the text.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="rot13-decisions"
+    title="Getting the result you want"
+    intro="Match your situation to the right move before you copy the output."
+    options={rot13Choices}
+  />
+</ToolLandingGuide>

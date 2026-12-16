@@ -1,111 +1,21 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { type Locale } from '../../../i18n';
 import type { ToolMarketingContent } from '../../types';
 
-interface Props {
-  marketing: ToolMarketingContent;
-  slug: string;
-  locale: Locale;
-}
+interface Props { slug: string; marketing: ToolMarketingContent }
 
-const { marketing } = Astro.props;
+const { slug, marketing } = Astro.props;
+const howToSteps = [
+  "Choose the image you want to crop.",
+  "Set Area width and Area height, then tap the preview to centre the crop.",
+  "Select Crop image and download the result.",
+];
 ---
 
-<ToolLandingGuide {marketing}>
-
-  <section aria-labelledby="crop-or-resize">
-    <h2 id="crop-or-resize" tabindex="-1">Crop first or resize first?</h2>
-    <p>Crop to change the framing. Set the left and top edges and the width and height as percentages of the source. Opposite edges round outward to include whole pixels. If the destination also requires exact dimensions, crop to the right proportions first and then resize the PNG.</p>
-  </section>
-
-  <section class="cr-section" aria-labelledby="limits-and-output">
-    <h2 id="limits-and-output" tabindex="-1">Limits, boundaries, and what the download contains</h2>
-
-    <dl class="cr-rows">
-      <div>
-        <dt>Four percentage fields</dt>
-        <dd>
-          <strong>Left edge (%)</strong> and <strong>Top edge (%)</strong> run from 0 to 99 and start at 0;
-          <strong> Area width (%)</strong> and <strong>Area height (%)</strong> run from 1 to 100 and start at 50.
-          Each pair must stay inside the image: Left + Area width and Top + Area height can equal 100 exactly, but
-          past 100 the frame outline hides and <strong>Crop image</strong> stops with “The selected area must fit
-          within the image. Update its position and size.” — no download is produced until the numbers fit.
-        </dd>
-      </div>
-      <div>
-        <dt>One starting image</dt>
-        <dd>
-          A JPG, PNG, WebP, AVIF, GIF, TIFF, HEIC, BMP, or TGA still up to 16 MiB, at most 4,096 px on either side
-          and 12.5 megapixels. Animated GIF and WebP files (up to 48 frames and 12 million frame pixels) crop their
-          first displayed frame, and a multi-page TIFF crops its first page; choose 8-bit RGB TIFFs.
-        </dd>
-      </div>
-      <div>
-        <dt>Download</dt>
-        <dd>
-          Always a PNG named from your file with a <code>-crop</code> suffix,
-          showing its exact width × height before you download. Kept pixels are copied without resampling, transparent
-          areas stay transparent, EXIF orientation is applied before the preview, and embedded camera or location
-          metadata is removed from the sRGB output.
-        </dd>
-      </div>
-      <div>
-        <dt>On your device</dt>
-        <dd>
-          The preview and the crop run in your browser; your picture is not uploaded to be cropped. Files leave your
-          device only if you explicitly choose to share the finished result privately afterwards.
-        </dd>
-      </div>
-    </dl>
-    <a class="back-to-tool" href="#tool-start">Back to tool</a>
+<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
+  <section class="guide-tip" aria-labelledby="guide-tip">
+    <h2 id="guide-tip" tabindex="-1">Position the crop before downloading</h2>
+    <p>Area width and height control how much of the original you keep. Set both to 50% to keep half the width and half the height, or a quarter of the original area.</p>
+    <p>Tap the preview to move the crop. If you want the full picture at smaller dimensions, use Resize Image instead.</p>
   </section>
 </ToolLandingGuide>
-
-<style>
-  .cr-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .cr-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .cr-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .cr-section p { max-inline-size: 74ch; }
-  .cr-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .cr-section a:hover, .cr-section a:focus-visible { text-decoration-thickness: 2px; }
-  .cr-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-
-  /* --- tables --- */
-
-  /* --- decision list --- */
-
-  /* --- labelled rows --- */
-  .cr-rows { display: grid; margin: 0; }
-  .cr-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .cr-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .cr-rows dt { font-weight: 600; color: var(--deep-blue, #051c2c); font-variant-numeric: tabular-nums; }
-  .cr-rows dd { margin: 0; max-inline-size: 76ch; }
-
-  @media (min-width: 640px) {
-    .cr-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .cr-section * { transition: none; }
-  }
-</style>

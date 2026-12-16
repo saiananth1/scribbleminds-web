@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -101,84 +101,8 @@ async function outputText(page: Page) {
   return page.evaluate(() => document.querySelector('[data-wb-output] pre')?.textContent ?? '');
 }
 
-test('css-pattern-generator landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/css-pattern-generator\/$/);
-  await expect(page.getByRole('heading', { name: 'CSS Pattern Generator', level: 1 })).toBeVisible();
-
-  for (const id of ['generate-pattern', 'preset-catalogue', 'how-size-and-colour-work', 'limits-and-output']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and outputs; there is no example download
-  // and no angle, thickness or repeat-count field.
-  const steps = page.locator('.cpat-steps');
-  await expect(steps).toContainText('Pattern');
-  await expect(steps).toContainText('Foreground');
-  await expect(steps).toContainText('Background');
-  await expect(steps).toContainText('Size');
-  await expect(steps).toContainText('#2251ff');
-  await expect(steps).toContainText('#ffffff');
-  await expect(steps).toContainText('CSS Pattern Generator');
-  await expect(steps).toContainText('CSS stripes pattern.');
-  await expect(steps).toContainText('.pattern {');
-  await expect(steps).toContainText('no angle field');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of [BANNED_PHRASES]) expect(guideText).not.toMatch(phrase);
-  await expect(page.locator('.tool-marketing-stack')).toContainText('paste the whole block, not only the gradient line');
-
-  // The catalogue is complete: all four presets at the defaults, each with
-  // its exact result line and probe-verified CSS text.
-  const catalogue = page.locator('section[aria-labelledby="preset-catalogue"]');
-  await expect(catalogue).toContainText('exactly four values');
-  await expect(catalogue).toContainText('CSS stripes pattern.');
-  await expect(catalogue).toContainText('repeating-linear-gradient(45deg, #2251ff 0 8px, #ffffff 8px 24px)');
-  await expect(catalogue).toContainText('CSS checkerboard pattern.');
-  await expect(catalogue).toContainText('repeating-conic-gradient(#2251ff 0% 25%, #ffffff 0% 50%) 0 0 / 48px 48px');
-  await expect(catalogue).toContainText('CSS dots pattern.');
-  await expect(catalogue).toContainText('radial-gradient(circle, #2251ff 4px, transparent 6px)');
-  await expect(catalogue).toContainText('background-size: 24px 24px;');
-  await expect(catalogue).toContainText('background-color: #ffffff;');
-  await expect(catalogue).toContainText('CSS grid pattern.');
-  await expect(catalogue).toContainText('linear-gradient(#2251ff 1px, transparent 1px), linear-gradient(90deg, #2251ff 1px, transparent 1px)');
-
-  // Per-preset Size meaning, the fixed 45deg angle and a customised dots
-  // set are stated as implemented; technical detail stays closed.
-  const how = page.locator('section[aria-labelledby="how-size-and-colour-work"]');
-  await expect(how).toContainText('fixed at 45deg');
-  await expect(how).toContainText('#e11d48');
-  await expect(how).toContainText('radial-gradient(circle, #e11d48 6px, transparent 9px)');
-  await expect(how).toContainText('Size × 2');
-  const limits = page.locator('section[aria-labelledby="limits-and-output"]');
-  await expect(limits).toContainText('Size 1 draws');
-  await expect(limits).toContainText('Size 5000 stays 5000');
-  await expect(limits).toContainText('10000px × 10000px');
-  await expect(limits).toContainText('8.333333333333334px');
-  const details = page.locator('.cpat-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('Unknown Pattern values take the stripes path');
-  await expect(details).toContainText('throws no error');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'CSS Pattern Generator', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('css-pattern-generator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/css-pattern-generator/');
 });
 
 test('css-pattern-generator replay with starting values: stripes at Size 24 gives the default pattern', async ({ page }) => {

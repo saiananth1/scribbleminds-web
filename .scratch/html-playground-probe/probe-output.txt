@@ -1,0 +1,32 @@
+source verbatim checks: true true true true true true true true true true true true true true true true
+
+=== defaults empty (plain open) ===
+""
+
+
+=== hero carry-over (opening HTML field copied to workspace) ===
+"<p class=\"card\">From opening panel</p><style>.card { color: #2251ff; }</style>"
+<p class="card">From opening panel</p><style>.card { color: #2251ff; }</style>
+
+=== fragment with inline <style> ===
+"<style>.card { border: 2px solid #051c2c; padding: 16px; }</style>\n<p class=\"card\">Preview card</p>"
+<style>.card { border: 2px solid #051c2c; padding: 16px; }</style>
+<p class="card">Preview card</p>
+
+=== fragment with inline <script> (click counter) ===
+"<p id=\"count\">Count: 0</p>\n<button id=\"inc\" type=\"button\">Add one</button>\n<script>let n = 0; document.getElementById('inc').addEventListener('click', () => { n += 1; document.getElementById('count').textContent = 'Count: ' + n; });</script>"
+<p id="count">Count: 0</p>
+<button id="inc" type="button">Add one</button>
+<script>let n = 0; document.getElementById('inc').addEventListener('click', () => { n += 1; document.getElementById('count').textContent = 'Count: ' + n; });</script>
+
+=== full document typed verbatim ===
+"<!doctype html>\n<html><head><title>Counter page</title><style>.card { background: #2251ff; }</style></head>\n<body><p class=\"card\">Full document card</p><script>document.title = \"Counter page updated\";</script></body></html>"
+<!doctype html>
+<html><head><title>Counter page</title><style>.card { background: #2251ff; }</style></head>
+<body><p class="card">Full document card</p><script>document.title = "Counter page updated";</script></body></html>
+
+=== script string containing literal </script> (no escaping in assembly) ===
+"<script>const label = \"</script>\"; document.getElementById(\"x\").textContent = label;</script><p id=\"x\">before</p>"
+<script>const label = "</script>"; document.getElementById("x").textContent = label;</script><p id="x">before</p>
+
+All cases: buildDoc(html) === html verbatim (no escaping, incl. literal </script> in a JS string).

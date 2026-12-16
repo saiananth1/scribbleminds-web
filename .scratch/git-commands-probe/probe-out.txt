@@ -1,0 +1,44 @@
+Catalogue parsed from dev-extras.ts GIT_COMMANDS literal: 20 entries
+  0: git status — Show working tree status.
+  1: git add -p — Stage hunks interactively.
+  2: git commit -m "..." — Record staged changes with a message.
+  3: git commit --amend --no-edit — Fold staged changes into the last commit.
+  4: git switch -c feat/name — Create and switch to a new branch.
+  5: git checkout/restore <file> — Discard local changes to a file (restore).
+  6: git stash push -m "..." — Shelve uncommitted work.
+  7: git stash pop — Restore the most recent stash.
+  8: git log --oneline -20 — Compact history view.
+  9: git diff HEAD~1 — Changes in the last commit.
+  10: git blame <file> — Who changed each line last.
+  11: git rebase -i HEAD~3 — Interactive rebase of the last 3 commits.
+  12: git cherry-pick <sha> — Apply another commit here.
+  13: git revert <sha> — Undo a commit with a new inverse commit.
+  14: git reset --soft HEAD~1 — Undo last commit, keep changes staged.
+  15: git tag -a v1.0.0 -m "..." — Annotated release tag.
+  16: git remote -v — List remotes.
+  17: git fetch --all --prune — Update remote refs, prune stale branches.
+  18: git worktree list — List linked worktrees.
+  19: git clean -nd — Dry-run: list untracked files that would be removed.
+OK 22 cases; 20 coded entries probed
+empty query returns full table :: query="" :: 20 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged. :: rows=20
+whitespace-only three spaces returns header only (no trim) :: query="   " :: 0 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged. :: rows=0
+padded stash with surrounding spaces returns header only (no trim) :: query="  stash  " :: 0 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged. :: rows=0
+single space matches every row :: query=" " :: 20 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged. :: rows=20
+stash word finds push and pop :: query="stash" :: 2 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged. :: rows=2
+uppercase STASH normalised :: query="STASH" :: 2 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged. :: rows=2
+exact command git status :: query="git status" :: 1 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged. :: rows=1
+description word Shelve finds stash push :: query="Shelve" :: 1 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged. :: rows=1
+commit widens to command and description hits (incl. uncommitted) :: query="commit" :: 8 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged. :: rows=8
+undo finds revert and reset rows :: query="undo" :: 2 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged. :: rows=2
+HEAD~1 finds diff and reset rows :: query="HEAD~1" :: 2 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged. :: rows=2
+branch finds switch row and branches wording in fetch row :: query="branch" :: 2 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged. :: rows=2
+Restore capitalised finds restore wording rows :: query="Restore" :: 2 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged. :: rows=2
+worktree single row :: query="worktree" :: 1 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged. :: rows=1
+cross-boundary git status Show matches :: query="git status Show" :: 1 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged. :: rows=1
+git prefix matches every row :: query="git" :: 20 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged. :: rows=20
+common but uncoded clone finds nothing :: query="clone" :: 0 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged. :: rows=0
+push finds only git stash push, not git push :: query="push" :: 1 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged. :: rows=1
+common but uncoded pull finds nothing :: query="pull" :: 0 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged. :: rows=0
+common but uncoded merge finds nothing :: query="merge" :: 0 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged. :: rows=0
+common but uncoded init finds nothing :: query="init" :: 0 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged. :: rows=0
+unknown query returns header only :: query="zzzz-not-real-cmd" :: 0 command(s). Undo recipes: git restore <file> discards edits · git revert <sha> safely undoes a commit · git reset --soft HEAD~1 undoes the last commit but keeps changes staged. :: rows=0

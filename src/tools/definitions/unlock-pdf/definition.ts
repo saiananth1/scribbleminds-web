@@ -36,7 +36,7 @@ export default {
           {
             icon: 'shield',
             title: 'Decryption that never uploads',
-            body: 'QPDF runs in a browser worker on your device, so neither the encrypted file nor the password is sent anywhere unless you choose Share privately on the finished copy. The preview stays unavailable while the file is locked and appears once the decrypted copy is ready. A wrong password produces no download and no partial file.',
+            body: 'QPDF runs in a browser worker on your device, so neither the encrypted file nor the password is sent anywhere. The preview stays unavailable while the file is locked and appears once the decrypted copy is ready. A wrong password produces no download and no partial file.',
           },
           {
             icon: 'lock',
@@ -85,7 +85,7 @@ export default {
           },
           {
             question: 'Is my password uploaded anywhere?',
-            answer: 'No. Decryption runs in a browser worker on your device, and the repository test asserts that no file or password request leaves the page. A file is uploaded only if you choose Share privately on the finished unlocked copy, which sends that copy — not your password — to host a link for one verified recipient.',
+            answer: 'No. Decryption runs in a browser worker on your device, and nothing leaves the page.',
           },
         ],
         relatedSlugs: ['protect-pdf', 'merge-pdf', 'compress-pdf', 'split-pdf', 'organize-pdf'],

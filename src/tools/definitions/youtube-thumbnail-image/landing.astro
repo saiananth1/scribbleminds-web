@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const modeChoices = [
+  {
+    situation: 'Photo already matches the wide 16:9 frame',
+    advice: 'Leave Mode on cover so a 1200×800 shot scales by about 1.07 and fills 1280×720, trimming narrow bands top and bottom around the centre.',
+  },
+  {
+    situation: 'Faces or headline text sit near the edges',
+    advice: 'Switch Mode to fit and pick a Background color so the whole photo scales inside 1280×720 with padding instead of cropping anything.',
+    next: { label: 'Build matching channel art in YouTube Banner', href: '/social-tools/youtube-banner-image/' },
+  },
+  {
+    situation: 'Need the same photo at another platform size',
+    advice: 'Once the thumbnail looks right, resize the original again for feeds or banners rather than stretching the 1280×720 export.',
+    next: { label: 'Resize for any preset with Social Image Resizer', href: '/social-tools/social-image-resizer/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="thumbnail-cover-fit-example">
+    <h2 id="thumbnail-cover-fit-example" tabindex="-1">Example: 1200×800 photo to a 1280×720 thumbnail</h2>
+    <p>A <code>1200×800</code> landscape photo on <strong>cover</strong> scales to <code>1280×853</code> centred, trimming thin bands top and bottom, and reports <code>YouTube thumbnail: resized 1200×800 → 1280×720 (cover).</code> The same photo on <strong>fit</strong> scales to <code>1080×720</code> centred over the chosen <strong>Background color</strong>, leaving matching side bands, and the download is named like <code>harbor-1280x720.png</code>.</p>
+    <p>Only the first selected file is drawn, and <strong>cover</strong> never uses <strong>Background color</strong>. Running with no file shows <code>Choose an image file first.</code> with no download, and an undecodable image stops without a PNG.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="choose-thumbnail-mode"
+    title="Choosing cover or fit for a thumbnail"
+    intro="Fill the frame for full-bleed photos, or pad the frame when edge detail must survive."
+    options={modeChoices}
+  />
+</ToolLandingGuide>

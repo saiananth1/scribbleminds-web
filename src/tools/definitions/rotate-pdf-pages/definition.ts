@@ -57,7 +57,7 @@ export default defineTool({
           {
             icon: 'shield',
             title: 'The saved file changes direction, not content',
-            body: 'Saving writes the new rotation into each changed page instead of re-rendering its text or images, so selectable text stays selectable. Only 90° steps are possible: a scan tilted by a few degrees stays tilted, and a wide page whose text already reads upright will have sideways text if you rotate it. Previewing, rotating, and downloading run on your device; creating a private share of the finished PDF (up to 10 MB) is the separate step that uploads it.',
+            body: 'Saving writes the new rotation into each changed page instead of re-rendering its text or images, so selectable text stays selectable. Only 90° steps are possible: a scan tilted by a few degrees stays tilted, and a wide page whose text already reads upright will have sideways text if you rotate it. Previewing, rotating, and downloading run on your device. Nothing is uploaded.',
             links: [
               { label: 'Unlock PDF', href: '/pdf-tools/unlock-pdf/' },
               { label: 'Crop PDF Pages', href: '/pdf-tools/crop-pdf-pages/' },
@@ -96,7 +96,7 @@ export default defineTool({
           },
           {
             question: 'What limits apply, and is my PDF uploaded?',
-            answer: 'Choose one unlocked PDF up to 20 MB and 100 pages; the output can be up to 80 MB. Password-protected files need Unlock PDF first, and bookmarks, form fields, and signatures may not carry over. Opening, previewing, rotating, and downloading run on your device — only creating a private share of the result (up to 10 MB) uploads the finished file.',
+            answer: 'Choose one unlocked PDF up to 20 MB and 100 pages; the output can be up to 80 MB. Password-protected files need Unlock PDF first, and bookmarks, form fields, and signatures may not carry over. Opening, previewing, rotating, and downloading run on your device. Nothing is uploaded.',
           },
         ],
         relatedSlugs: ['crop-pdf-pages', 'organize-pdf', 'delete-pdf-pages', 'extract-pdf-pages', 'merge-pdf', 'pdf-viewer'],

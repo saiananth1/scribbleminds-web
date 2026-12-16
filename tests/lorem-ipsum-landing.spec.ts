@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -138,87 +138,8 @@ async function expectStructuralOutput(page: Page, entry: LoremCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('lorem-ipsum landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/text-tools\/lorem-ipsum\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['generate-placeholder-text', 'worked-example', 'how-the-text-is-built', 'limits-and-edge-cases']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and staging; there is no example download.
-  // The strict phrase check is scoped to the guide sections themselves.
-  const steps = page.locator('.lx-steps');
-  await expect(steps).toContainText('Count');
-  await expect(steps).toContainText('Generate Lorem');
-  await expect(steps).toContainText('Unit');
-  await expect(steps).toContainText('secondary field');
-  await expect(steps).toContainText('Copy output');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-  const guideSections = page.locator('.lx-section');
-  for (let i = 0; i < (await guideSections.count()); i++) {
-    await expect(guideSections.nth(i)).not.toContainText(GUIDE_BANNED_PHRASES);
-  }
-
-  // Unit offers exactly the two paragraph/sentence values the processor maps.
-  const unitValues = await page.locator('select[name="unit"] option').evaluateAll((options) =>
-    options.map((option) => (option as HTMLOptionElement).value),
-  );
-  expect(unitValues).toEqual(['paragraphs', 'sentences']);
-
-  // The sample is the exact probe output for Sentences, Count 2, and the
-  // table states the paragraph/sentence counts that output structure implies.
-  const book = await loadBook();
-  expect(book.sample.marked).toBe('sample');
-  expect(book.sample.meta).toBeNull();
-  const sampleFigure = page.locator('.lx-sample');
-  await expect(sampleFigure).toContainText('Sentences, Count: 2');
-  expect(await sampleFigure.locator('pre').textContent()).toBe(book.sample.text);
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('4 per paragraph — 8 in total');
-  await expect(worked).toContainText('12 in total');
-  await expect(worked).toContainText('the sixth repeats the first sentence');
-
-  // Construction honesty: fixed rotation, not random; repetition is stated.
-  const how = page.locator('section[aria-labelledby="how-the-text-is-built"]');
-  await expect(how).toContainText('Five fixed sentences, taken in order');
-  await expect(how).toContainText('exactly four sentences');
-  await expect(how).toContainText('paragraph 6 is identical to paragraph 1');
-  const limits = page.locator('section[aria-labelledby="limits-and-edge-cases"]');
-  await expect(limits).toContainText('Re-running the same settings repeats the same text');
-  await expect(limits).toContainText('falls back to the starting value of 3');
-  await expect(limits).toContainText('Only two units, and no other settings');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.lx-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  const detailsText = await details.evaluate((el) => el.textContent ?? '');
-  expect(detailsText).toContain('src/tools/suite/text-suite.ts');
-  expect(detailsText).toContain('Math.max(1, Math.min(30, Number(values.count) || 3))');
-  expect(detailsText).toContain('Math.random');
-  expect(detailsText).toContain('returns only the generated text');
-  expect(detailsText).toContain('2.5');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('lorem-ipsum landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/text-tools/lorem-ipsum/');
 });
 
 test('lorem-ipsum replay: staging reveals Unit after the first run, then every live fixture case yields its derived paragraph/sentence structure', async ({ page }) => {

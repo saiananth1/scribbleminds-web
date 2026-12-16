@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -78,96 +78,8 @@ async function expectExactSubnet(page: Page, entry: SubnetCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('subnet-calculator landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const cases = byName(await loadCases());
-  expect(cases.get('host bits set in a /24 192.168.10.25/24')!.expected!.meta).toBe(
-    '192.168.10.0/24 · 254 usable host(s)',
-  );
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/developer-tools\/subnet-calculator\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['enter-a-cidr', 'worked-examples', 'how-to-read-the-result', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real field, action, meta line and row labels; there
-  // is no example download.
-  const steps = page.locator('section[aria-labelledby="enter-a-cidr"] .sc-steps');
-  await expect(steps).toContainText(FIELD_LABEL);
-  await expect(steps).toContainText('Calculate Subnet');
-  await expect(steps).toContainText('192.168.10.0/24 · 254 usable host(s)');
-  await expect(steps).toContainText('Network Address');
-  await expect(steps).toContainText('Broadcast Address');
-  await expect(steps).toContainText('Subnet Mask');
-  await expect(steps).toContainText('Wildcard Mask');
-  await expect(steps).toContainText('First Usable Host');
-  await expect(steps).toContainText('Last Usable Host');
-  await expect(steps).toContainText('Total / Usable IPs');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verbatim rows: the /24 with host
-  // bits set in the input, and the /30 block where the input is itself
-  // the first usable host.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('192.168.10.0/24 · 254 usable host(s)');
-  await expect(examples).toContainText('Network Address: 192.168.10.0');
-  await expect(examples).toContainText('Broadcast Address: 192.168.10.255');
-  await expect(examples).toContainText('Subnet Mask: 255.255.255.0');
-  await expect(examples).toContainText('Wildcard Mask: 0.0.0.255');
-  await expect(examples).toContainText('First Usable Host: 192.168.10.1');
-  await expect(examples).toContainText('Last Usable Host: 192.168.10.254');
-  await expect(examples).toContainText('Total / Usable IPs: 256 / 254');
-  await expect(examples).toContainText('192.168.1.4/30 · 2 usable host(s)');
-  await expect(examples).toContainText('Network Address: 192.168.1.4');
-  await expect(examples).toContainText('Total / Usable IPs: 4 / 2');
-  await expect(examples).toContainText('4 - 2 = 2');
-
-  // The how section states the host-bit arithmetic and that the usable
-  // range sits inside the network/broadcast bounds.
-  const how = page.locator('section[aria-labelledby="how-to-read-the-result"]');
-  await expect(how).toContainText('2^(32 − prefix)');
-  await expect(how).toContainText('network address plus one');
-  await expect(how).toContainText('no binary rendering');
-
-  // Limits rows quote both verbatim refusals.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('Enter IPv4 CIDR notation like 192.168.1.0/24.');
-  await expect(limits).toContainText('IPv4 octets must be 0–255 and prefix 0–32.');
-  await expect(limits).toContainText('256.168.1.0/24');
-  await expect(limits).toContainText('192.168.1.0/33');
-
-  // Technical detail stays in a closed disclosure until opened, and
-  // carries the coded /31, /32, /0 and /16 behaviour.
-  const details = page.locator('section[aria-labelledby="limits-and-errors"] .sc-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('10.0.0.0/31 · 2 usable host(s)');
-  await expect(details).toContainText('Total / Usable IPs row of 2 / 2');
-  await expect(details).toContainText('10.0.0.1/32 · 1 usable host(s)');
-  await expect(details).toContainText('Total / Usable IPs of 1 / 1');
-  await expect(details).toContainText('4,294,967,296 / 4,294,967,294');
-  await expect(details).toContainText('65,536 / 65,534');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('subnet-calculator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/developer-tools/subnet-calculator/');
 });
 
 test('subnet-calculator replay: every live fixture case produces the exact meta line and rows', async ({ page }) => {

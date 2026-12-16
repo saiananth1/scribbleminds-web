@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const scanChoices = [
+  {
+    situation: 'You hold a printed flyer or poster with a code on it',
+    advice: 'Photograph it straight on and decode the saved picture. A still photo is easier to check than a moving preview.',
+  },
+  {
+    situation: 'You need to confirm a code you just created scans correctly',
+    advice: 'Generate the code first, then decode its picture here and compare the payload before printing copies.',
+    next: { label: 'Build text codes with QR Generator', href: '/utilities-tools/qr-generator/' },
+  },
+  {
+    situation: 'A guest network login will not scan from the router label',
+    advice: 'Rebuild the login as a fresh code with the exact network name, then decode it here to verify the payload before sharing.',
+    next: { label: 'Rebuild logins with Wi-Fi QR Code', href: '/utilities-tools/wifi-qr/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="qr-scanner-flyer-example">
+    <h2 id="qr-scanner-flyer-example" tabindex="-1">Example: a flyer code reveals its menu link</h2>
+    <p>Snap a straight-on photo of the flyer so the whole code sits inside the frame. Choose Decode QR image and pick that photo.</p>
+    <p>The decoded address lands in Decoded text with a short status line confirming the read. Select Copy Result to paste it into a message or a browser.</p>
+    <p>When nothing is found, retake the photo in steadier light with less glare before trying again.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="qr-scanner-decisions"
+    title="Choosing a picture or the live camera"
+    intro="Decode a saved picture when you can frame the shot; scan live when the code is only in front of you."
+    options={scanChoices}
+  />
+</ToolLandingGuide>

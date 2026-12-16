@@ -1,158 +1,45 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 
-interface Props {
-  marketing: ToolMarketingContent;
-  slug: string;
-  locale: Locale;
-}
+interface Props { slug: string; marketing: ToolMarketingContent }
 
-const { marketing, locale } = Astro.props;
-
-const comparison = marketing.comparison ?? {
-  title: 'Which sizing mode matches the size you were given?',
-  columns: ['Mode', 'Result for a 120 × 80 px image', 'Use it when'] as const,
-  rows: [
-    ['Fit within dimensions', 'A 60 × 60 px box gives 60 × 40 px. The whole image stays in proportion; nothing is cropped or padded.', 'A form or template sets a maximum width, a maximum height, or both.'],
-    ['Exact dimensions (both sides)', 'A 60 × 60 px box gives exactly 60 × 60 px, stretching the 3:2 image into a square.', 'Both pixel sides must match exactly, even if proportions change.'],
-    ['Exact dimensions (one side)', 'Width 60 px alone gives 60 × 40 px. The blank side follows the original proportions.', 'You know only one required dimension for this mode.'],
-    ['Percentage of original', '50% gives 60 × 40 px; 200% gives 240 × 160 px. Width and Height fields do not apply.', 'You want a smaller or larger copy based on the original size.'],
-    ['Fill-and-crop (cover)', 'For a square that fills every pixel, crop to a square first and then set the final size.', 'You can trim edges to change the shape.'],
-  ] as const,
-};
-
-const cropHref = localizedPath('/image-tools/crop-image/', locale);
+const { slug, marketing } = Astro.props;
+const howToSteps = [
+  "Choose one image up to 16 MiB.",
+  "Choose a resize method and enter your target dimensions or percentage.",
+  "Select Resize image, check the dimensions and download the PNG.",
+];
+const uploadRequirements = [
+  {
+    situation: 'The form says “up to 600 × 600 px”',
+    advice: 'Use Fit within dimensions and enter 600 for both sides. The whole photo stays visible inside those limits. A landscape photo can come out shorter than 600 px, and a portrait photo can come out narrower.',
+  },
+  {
+    situation: 'The form requires a 600 × 600 px square',
+    advice: 'Crop to a square first if you can trim the edges. Then set both dimensions to 600. This fills the square and keeps faces, logos and lettering in proportion.',
+    next: { label: 'Crop an image to a square', href: '/image-tools/crop-image/' },
+  },
+  {
+    situation: 'The form also has a file-size limit',
+    advice: 'Download the resized image and check its file size. Width and height describe the pixel dimensions. The number of bytes also depends on what is in the image and how it is encoded.',
+    next: { label: 'Compress the resized image', href: '/image-tools/compress-image/' },
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-
-  <section class="rz-section tool-comparison" aria-labelledby="which-mode">
-    <h2 id="which-mode" tabindex="-1">{comparison.title}</h2>
-    <div class="comparison-scroll rz-scroll" role="region" aria-labelledby="which-mode" tabindex="0">
-      <table>
-        <caption class="visually-hidden">What each Resize Image mode does to a 120 × 80 px image</caption>
-        <thead>
-          <tr>{comparison.columns.map((label) => <th scope="col">{label || 'Mode'}</th>)}</tr>
-        </thead>
-        <tbody>
-          {comparison.rows.map(([label, ...cells]) => (
-            <tr><th scope="row">{label}</th>{cells.map((cell) => <td>{cell}</td>)}</tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-    <p class="rz-note">
-      There is no fill-and-crop (cover) mode and no padding mode in this tool: Fit never crops or pads, and Exact with
-      both sides stretches instead. If a destination needs a filled square, crop the image to that shape first with{' '}
-      <a href={cropHref}>Crop Image</a>, then resize the cropped result.
-    </p>
+<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
+  <section class="guide-tip" aria-labelledby="guide-tip">
+    <h2 id="guide-tip" tabindex="-1">Fit the image without stretching it</h2>
+    <p>Take a 1200 × 800 photo and enter 600 × 600 under <strong>Fit within dimensions</strong>. The result is <strong>600 × 400</strong>, so the photo keeps its original shape and fits the maximum size.</p>
+    <p>Enter those same numbers under <strong>Exact dimensions</strong> and the photo becomes 600 × 600, making it look taller and narrower. Enter just the width if you need a 600 px wide image with proportional height. Choose <strong>Percentage of original</strong> to make both sides smaller or larger by the same proportion.</p>
+    <p>After resizing, open the PNG and check its pixel size. Look closely at small text and fine edges, especially if you’ve enlarged the image.</p>
   </section>
-
-  <section class="rz-section rz-limits" aria-labelledby="limits-and-output">
-    <h2 id="limits-and-output" tabindex="-1">Limits and output, by task</h2>
-    <dl class="rz-limitlist">
-      <div>
-        <dt>Starting file</dt>
-        <dd>
-          One JPG, PNG, WebP, AVIF, GIF, TIFF, HEIC, BMP, or TGA up to 16 MiB, at most 4,096 px on either side and
-          12.5 megapixels. SVG, PSD, CR2, DNG, and ICO are not accepted here — convert those with their dedicated
-          tools first.
-        </dd>
-      </div>
-      <div>
-        <dt>Download</dt>
-        <dd>
-          Always an 8-bit sRGB PNG named from your file. Transparent areas
-          stay transparent, and embedded camera or location metadata is removed. Resizing runs on your device; only a
-          share link you explicitly create sends the file anywhere.
-        </dd>
-      </div>
-      <div>
-        <dt>Animation &amp; multi-page</dt>
-        <dd>
-          An animated GIF or WebP (up to 48 frames and 12 million frame pixels) exports its first displayed frame as a
-          still, and a multi-page TIFF exports its first page. Animated PNG (APNG) and AVIF/HEIC sequences are rejected
-          rather than silently truncated to one frame.
-        </dd>
-      </div>
-      <div>
-        <dt>Settings that stop you</dt>
-        <dd>
-          In Fit and Exact, leaving both Width and Height blank gives a settings error — fill at least one side.
-          Percentage accepts 1%–400% and ignores the dimension fields. Any result over 4,096 px per side or
-          12.5 megapixels is refused, including very large enlargements.
-        </dd>
-      </div>
-      <div>
-        <dt>Changing shape</dt>
-        <dd>
-          Fit keeps the whole image at its original proportions; Exact with both sides stretches to force them. Neither
-          crops edges nor adds padding, so to change an image&rsquo;s shape without distortion,{' '}
-          <a href={cropHref}>crop it first</a> and then resize.
-        </dd>
-      </div>
-    </dl>
-  </section>
+  <ToolGuideOptions
+    id="resize-for-an-upload"
+    title="Resize an image for an upload form"
+    intro="Check the wording on the form. A maximum size, a required shape and a file-size limit call for different steps."
+    options={uploadRequirements}
+  />
 </ToolLandingGuide>
-
-<style>
-  .rz-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .rz-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .rz-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .rz-note { max-inline-size: 72ch; }
-  .rz-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .rz-section a:hover, .rz-section a:focus-visible { text-decoration-thickness: 2px; }
-  .rz-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- sizing diagram --- */
-
-  /* --- comparison --- */
-  .rz-scroll { overflow-x: auto; min-inline-size: 0; }
-  .rz-scroll:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
-  .rz-section table { inline-size: 100%; min-inline-size: 34rem; border-collapse: collapse; }
-  .rz-section :is(td, th) {
-    text-align: start;
-    vertical-align: top;
-    padding: 16px;
-    border-block-end: 1px solid var(--line, #e6e6e6);
-    line-height: 1.55;
-  }
-  .rz-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
-  .rz-section thead { background: var(--hover-gray, #f1f3fd); }
-  .rz-section tbody th { inline-size: 25%; }
-
-  /* --- limits --- */
-  .rz-limitlist { display: grid; margin: 0; }
-  .rz-limitlist > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line-strong, #d0d0d0);
-    min-inline-size: 0;
-  }
-  .rz-limitlist > div:last-child { border-block-end: 1px solid var(--line-strong, #d0d0d0); }
-  .rz-limitlist dt { font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .rz-limitlist dd { margin: 0; max-inline-size: 76ch; }
-
-  @media (min-width: 640px) {
-    .rz-limitlist > div { grid-template-columns: 11rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .rz-section * { transition: none; }
-  }
-</style>

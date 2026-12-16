@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const placeholderChoices = [
+  {
+    situation: 'Mockup slots that need readable labels',
+    advice: 'Keep Overlay label short so the centered wording stays legible on narrow shapes. One or two words beats a full sentence.',
+    next: { label: 'Add styled text to a real photo', href: '/image-tools/add-text-to-image/' },
+  },
+  {
+    situation: 'Background fills for a page draft',
+    advice: 'Use the placeholder for flat color blocks and switch tools when a slot needs grain or pattern. Each generator exports a PNG you can drop into the same layout.',
+    next: { label: 'Make a grain texture tile', href: '/image-tools/noise-texture-generator/' },
+  },
+  {
+    situation: 'Playful stand-ins for a team review',
+    advice: 'When a plain box feels too stark for a fun review deck, put bold captions on a real picture instead. Meme captions read instantly in slides.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="placeholder-image-example">
+    <h2 id="placeholder-image-example" tabindex="-1">Example: a hero banner that reads Summer Sale</h2>
+    <p>You are laying out a homepage and need a wide stand-in for the hero banner. Type Summer Sale into Overlay label and pick a light fill with a dark text shade.</p>
+    <p>Select Generate PNG to download a single image with the wording centered and a faint inner border. Drop it into the layout where the final artwork will go.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="placeholder-image-decisions"
+    title="Which kind of stand-in fits the slot?"
+    intro="Flat placeholders suit wireframes; richer fills suit drafts and decks."
+    options={placeholderChoices}
+  />
+</ToolLandingGuide>

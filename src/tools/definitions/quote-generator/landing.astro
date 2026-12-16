@@ -1,0 +1,49 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const quoteChoices = [
+  {
+    situation: 'Work is agreed in principle and the client wants a price first',
+    advice: 'Stay in this tool and send the QUOTE document. It lists proposed prices with no payment request.',
+  },
+  {
+    situation: 'Client accepted the quote and now owes payment',
+    advice: 'Rebuild the same lines in the invoice tool so the paper trail matches. The INVOICE document requests the total instead of proposing it.',
+    next: { label: 'Bill with the invoice generator', href: '/business-tools/invoice-generator/' },
+  },
+  {
+    situation: 'Client paid and needs proof for their records',
+    advice: 'Record the same lines in the receipt tool after payment arrives. The RECEIPT document confirms money already received.',
+    next: { label: 'Confirm with the receipt generator', href: '/business-tools/receipt-generator/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="quote-generator-example">
+    <h2 id="quote-generator-example" tabindex="-1">Example: a two-line garden quote</h2>
+    <p>A gardener quotes a tidy and a hedge trim for a local client.</p>
+    <pre><code>Garden tidy | 2 | 60
+Hedge trim | 1 | 90</code></pre>
+    <p>With Tax at 10 the quote shows Subtotal USD 210.00, Tax USD 21.00, and TOTAL USD 231.00.</p>
+    <p>Set Tax to zero and the Tax row drops away, leaving Subtotal beside TOTAL.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="quote-generator-decisions"
+    title="Choosing quote, invoice, or receipt"
+    intro="Match the document to where the job stands before you send anything."
+    options={quoteChoices}
+  />
+</ToolLandingGuide>

@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,328 +10,38 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing, locale } = Astro.props;
-const inspectorHref = localizedPath('/media-tools/audio-inspector/', locale);
-const muteHref = localizedPath('/media-tools/mute-video/', locale);
-const sections = [
-  { id: 'extract-steps', label: 'Extract the sound' },
-  { id: 'worked-example', label: 'Worked example' },
-  { id: 'two-outputs', label: 'Two different outputs' },
-  { id: 'file-requirements', label: 'File requirements' },
-  { id: 'if-it-fails', label: 'If the run stops' },
-] as const;
+const { marketing, slug } = Astro.props;
+
+const extractFollowUps = [
+  {
+    situation: 'Need an uncompressed 16-bit WAV from a video export',
+    advice: 'Video extraction outputs WebM or M4A audio. Drop that saved audio file into Audio to WAV Converter (under 50 MB) for uncompressed WAV.',
+    next: { label: 'Convert extracted audio to WAV', href: '/media-tools/audio-converter/' },
+  },
+  {
+    situation: 'Need a middle section or smooth fade',
+    advice: 'Video extraction always captures from 0.0 s with no trim or fade controls. Trim or fade the downloaded audio file afterward.',
+    next: { label: 'Trim the extracted audio clip', href: '/media-tools/audio-trim/' },
+  },
+  {
+    situation: 'Want to keep the picture and drop the sound instead',
+    advice: 'If you want the silent video track rather than its soundtrack, create a video-only copy with Mute Video.',
+    next: { label: 'Remove sound with Mute Video', href: '/media-tools/mute-video/' },
+  },
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-
-  <section class="ea-section" aria-labelledby="extract-steps">
-    <h2 id="extract-steps" tabindex="-1">Extract the sound from one file</h2>
-    <ol class="ea-steps">
-      <li>
-        <h3>Choose file</h3>
-        <p>
-          Under <strong>Choose file</strong>, select one file or drop it into the same area. The picker
-          lists <code>.mp3</code>, <code>.wav</code>, <code>.ogg</code>, <code>.m4a</code>,
-          <code>.flac</code>, <code>.webm</code>, <code>.mp4</code>, <code>.mov</code> and
-          <code>.mkv</code> files. The file line then shows the chosen name and size. Only the first
-          chosen file is used.
-        </p>
-      </li>
-      <li>
-        <h3>Select Extract Audio — there is nothing else to set</h3>
-        <p>
-          This page has no format, trim, fade, bitrate, channel or sample-rate fields: the file field
-          is the only field. What you download depends on how the chosen file is declared. A file
-          declared as audio is decoded and written out as 16-bit PCM WAV named
-          <code>&lt;name&gt;.wav</code>. Any other file is loaded as video and its audio track is
-          captured while it plays from the start; a completed capture downloads as
-          <code>&lt;name&gt;-audio.webm</code> — or <code>&lt;name&gt;-audio.m4a</code> when the
-          recorder uses the MP4 audio type instead.
-        </p>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="extract-audio-example">
+    <h2 id="extract-audio-example" tabindex="-1">How audio vs. video files are extracted</h2>
+    <p>When you upload an audio-typed clip like <code>tone-440hz-2s.wav</code> (up to 50 MB), the tool decodes it straight into 16-bit PCM WAV and reports <code>Exported 2.00s of audio as WAV.</code> When you upload a video file, it plays from 0 s at 1× speed and records the audio stream into <code>clip-audio.webm</code> (or <code>.m4a</code> where MP4 audio is chosen).</p>
+    <p>Video capture runs in real time, stops after 120 seconds, and requires your browser to expose the video’s audio track via <code>captureStream()</code>. Silent videos or unsupported codecs stop cleanly without producing an empty download.</p>
   </section>
 
-  <section class="ea-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">Worked example: a 2.00 s WAV in, a WAV out</h2>
-    <p>
-      The probe clip is a mono 440 Hz tone at half full scale, 2.00 s at 22,050 Hz (44,100 frames,
-      88,244 bytes with its 44-byte header). It is declared as <code>audio/wav</code>, so it takes
-      the decode path: the output line reads “Exported 2.00s of audio as WAV.” and the download is
-      <code>tone-440hz-2s.wav</code> — the same name, because the final extension is replaced with
-      <code>.wav</code>.
-    </p>
-    <div class="ea-strip" aria-hidden="true">
-      <span class="ea-seg ea-seg-src">Chosen WAV · 2.00 s</span>
-      <span class="ea-seg ea-seg-decode">Decode</span>
-      <span class="ea-seg ea-seg-wav">16-bit PCM WAV · 2.00 s</span>
-    </div>
-    <dl class="ea-rows">
-      <div>
-        <dt>Header facts at the probe rate</dt>
-        <dd>
-          1 channel, 22,050 Hz, 16 bits, 44,100 frames: 88,200 data bytes, RIFF chunk size 88,236,
-          byte rate 44,100 and block align 2. At that rate a WAV input and its WAV output have the
-          same byte total, but the samples are still decoded and written again — the output is not a
-          copy of the chosen file.
-        </dd>
-      </div>
-      <div>
-        <dt>The rate in the header is the decoded rate</dt>
-        <dd>
-          The WAV is written at the decoded buffer’s sample rate and channel count, which can differ
-          from the rate named in the source file’s header while the duration stays 2.00 s. Whatever
-          rate the decoding context uses, the byte total follows the same formula:
-          44 + frames × channels × 2, with frames following duration × decoded rate.
-        </dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="ea-section" aria-labelledby="two-outputs">
-    <h2 id="two-outputs" tabindex="-1">Audio files and video files do not come out the same way</h2>
-    <ul class="ea-points">
-      <li>
-        <strong>The declared type chooses the path, not the extension alone.</strong> A file whose
-        type starts with <code>audio/</code> is decoded sample by sample and written as WAV,
-        keeping its decoded duration, channel count and rate. A <code>.webm</code> can go either
-        way: declared <code>audio/webm</code> it is decoded to WAV; declared
-        <code>video/webm</code> it is treated as a video. A file renamed to a video extension
-        whose contents are not a playable video stops at the load step below.
-      </li>
-      <li>
-        <strong>Video is captured in real time, from the start, at normal speed.</strong> The clip
-        is loaded as a video, played from 0, and its audio track is recorded with
-        <code>MediaRecorder</code> while it plays. The run stops when the clip ends or when
-        120 seconds have been captured, whichever comes first — a clip longer than 120 s is
-        truncated at the capture stop, and the output line reports the captured length as up to
-        “120.0s max capture”. There is no start or end field, so extracting only a middle section
-        means trimming a copy first.
-      </li>
-      <li>
-        <strong>The video output format is the recorder’s first supported choice.</strong> The
-        recorder tries <code>audio/webm;codecs=opus</code>, then <code>audio/webm</code>, then
-        <code>audio/mp4</code>. Only the last of those is named <code>.m4a</code>; the WebM choices
-        are named <code>.webm</code>. There is no MP3 or AAC-in-MP4 choice on this page, and no
-        bitrate control: the chosen file’s picture is not part of the capture at all. A type listed
-        as supported is not guaranteed to start on a captured track — when it refuses, the run
-        stops with the browser’s own MediaRecorder message and no file is produced (see below).
-      </li>
-      <li>
-        <strong>Nothing here restores detail a compressed soundtrack already lost.</strong> An
-        audio file decoded to WAV holds the samples as decoded from that file, written at 16 bits;
-        titles and artwork are not carried into the WAV, which contains only the RIFF header and
-        PCM data. For the opposite job — keeping the picture and removing the sound — use
-        <a href={muteHref}>Mute Video</a>, and check a track’s duration, channels and level first
-        with <a href={inspectorHref}>Audio Inspector</a>.
-      </li>
-    </ul>
-  </section>
-
-  <section class="ea-section" aria-labelledby="file-requirements">
-    <h2 id="file-requirements" tabindex="-1">File requirements</h2>
-    <p>One file per run. The size and length limits differ between the audio and video paths.</p>
-    <details class="ea-technical">
-      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="ea-rows">
-          <div>
-            <dt>Audio-declared files</dt>
-            <dd>A chosen file over 50 MB (50 × 1,024 × 1,024 bytes) stops the run with “Choose an audio/media file up to 50 MB.” The decoded PCM — frames × channels × 2 bytes plus the 44-byte header — must also stay within 100 MB, or the run stops with “Output WAV exceeds the 100 MB browser memory ceiling.” A compressed file under 50 MB can still pass the ceiling once decoded if it is long, high-rate or many-channel; shorten it to bring the data size down.</dd>
-          </div>
-          <div>
-            <dt>Video-declared files</dt>
-            <dd>The video path has no byte-size check in the processor: the file has to load and play as a video with a picture track. Capture stops at the earlier of the clip ending and 120 seconds elapsed, so a completed audio download holds at most the first 120 s. The recorder tries <code>audio/webm;codecs=opus</code>, <code>audio/webm</code> and <code>audio/mp4</code> in that order and names a completed capture <code>&lt;name&gt;-audio.webm</code>, or <code>&lt;name&gt;-audio.m4a</code> for the MP4 type. Whether the recorder starts on the captured track is the browser’s decision; no field on this page changes it.</dd>
-          </div>
-          <div>
-            <dt>Picker list is not a promise</dt>
-            <dd>Listing an extension does not guarantee the file loads: an audio-declared file still has to decode, and a video-declared file still has to load as a video with an accessible audio track. The messages below name which step stopped.</dd>
-          </div>
-          <div>
-            <dt>Names</dt>
-            <dd>Only the final extension is stripped. An audio-declared <code>archive.tar.mp3</code> becomes <code>archive.tar.wav</code>; a video <code>clip.mp4</code> becomes <code>clip-audio.webm</code> (or <code>clip-audio.m4a</code>).</dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
-
-  <section class="ea-section" aria-labelledby="if-it-fails">
-    <h2 id="if-it-fails" tabindex="-1">If the run stops, read the message literally</h2>
-    <dl class="ea-rows ea-rows-failures">
-      <div>
-        <dt>“Choose an audio or video file first.”</dt>
-        <dd>No file was chosen. Choose one file, then select <strong>Extract Audio</strong> again.</dd>
-      </div>
-      <div>
-        <dt>“Choose an audio/media file up to 50 MB.”</dt>
-        <dd>The chosen audio-declared file is over the 50 MB limit. Shorten or re-export that file, then choose it again.</dd>
-      </div>
-      <div>
-        <dt>“Could not decode audio in this browser.”</dt>
-        <dd>The chosen audio file could not be decoded — it may be damaged, or a format this browser’s decoder cannot read, whatever its extension. Replace or re-export that file and choose it again.</dd>
-      </div>
-      <div>
-        <dt>“Output WAV exceeds the 100 MB browser memory ceiling.”</dt>
-        <dd>The decoded audio, written out as 16-bit PCM, passes the 100 MB output limit above. Shorten the clip (or use a file with fewer channels) so the data size fits, then run again.</dd>
-      </div>
-      <div>
-        <dt>“Could not decode this media file in the current browser.”</dt>
-        <dd>The chosen file did not load as a video — it may be damaged, or a container or codec this browser cannot play. Re-export it as a common video format such as MP4 or WebM and choose it again.</dd>
-      </div>
-      <div>
-        <dt>“This file has no video track and could not be decoded as audio.”</dt>
-        <dd>The file loaded without a picture track, so the video path cannot use it. If it is really an audio file, re-export it so it is declared as audio, then choose it again.</dd>
-      </div>
-      <div>
-        <dt>“This browser could not access the video audio track for extraction.”</dt>
-        <dd>The video loaded, but no audio track could be captured from it — commonly a silent video with no sound track at all, or a browser that cannot expose the track for recording. Check that the clip actually has sound, and play it in another browser if the track is present there.</dd>
-      </div>
-      <div>
-        <dt>“Failed to execute 'start' on 'MediaRecorder': There was an error starting the MediaRecorder.”</dt>
-        <dd>The browser refused to start recording the captured audio track, so no download was produced. This message comes from the recorder itself, not from a size or format check on this page, and it can appear even when the recording type is listed as supported. Try the same clip in a browser whose recorder starts on a captured track.</dd>
-      </div>
-      <div>
-        <dt>“Could not seek to 0.00s.”</dt>
-        <dd>The video loaded but could not be positioned at the start for the capture. Choose a copy whose first frame loads cleanly, or re-export the clip, then run again.</dd>
-      </div>
-    </dl>
-  </section>
+  <ToolGuideOptions
+    id="extract-audio-workflows"
+    title="Next steps after extracting a soundtrack"
+    intro="Depending on whether you need WAV editing, shorter cuts, or a muted video, follow up with a dedicated audio or video tool."
+    options={extractFollowUps}
+  />
 </ToolLandingGuide>
-
-<style>
-  .ea-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .ea-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .ea-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .ea-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .ea-section p { margin: 0; max-inline-size: 76ch; }
-  .ea-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .ea-section a:hover, .ea-section a:focus-visible { text-decoration-thickness: 2px; }
-  .ea-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- steps --- */
-  .ea-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: ea-step;
-  }
-  .ea-steps li {
-    counter-increment: ea-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .ea-steps li::before {
-    content: counter(ea-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .ea-steps p { margin: 0; }
-
-  /* --- worked example strip --- */
-  .ea-strip {
-    display: flex;
-    max-inline-size: 36rem;
-    border: 1px solid var(--line-strong, #d4d4d4);
-    border-radius: 0;
-    overflow: hidden;
-  }
-  .ea-seg {
-    display: grid;
-    place-items: center;
-    min-block-size: 44px;
-    padding: 8px;
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.02em;
-    text-align: center;
-    overflow-wrap: anywhere;
-  }
-  .ea-seg-src { flex: 2 1 0; background: #3333cc; color: #fff; }
-  .ea-seg-decode { flex: 1 1 0; background: #595959; color: #fff; }
-  .ea-seg-wav { flex: 2 1 0; background: #009965; color: #fff; }
-
-  /* --- points --- */
-  .ea-points { display: grid; gap: 12px; margin: 0; padding-inline-start: 20px; max-inline-size: 76ch; }
-  .ea-points li::marker { color: var(--primary, #2251ff); }
-
-  /* --- labelled rows --- */
-  .ea-rows { display: grid; margin: 0; }
-  .ea-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .ea-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .ea-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .ea-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .ea-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  /* --- technical details --- */
-  .ea-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-block-end: 1px solid var(--line, #e6e6e6); }
-  .ea-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-    cursor: pointer;
-  }
-  .ea-technical summary::-webkit-details-marker { display: none; }
-  .ea-technical summary:hover, .ea-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
-  .ea-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .ea-technical[open] :global(svg) { transform: rotate(90deg); }
-  .ea-technical > div { padding-block-end: 8px; }
-
-  @media (min-width: 640px) {
-    .ea-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .ea-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (min-width: 768px) {
-    .ea-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .ea-section * { transition: none; }
-  }
-</style>

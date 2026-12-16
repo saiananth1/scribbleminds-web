@@ -51,10 +51,9 @@ export default defineTool({
           ],
         },
         {
-          icon: 'share',
-          title: 'Download or Share Privately',
-          body: 'Save the finished Word file straight to your device, or share an eligible result through a recipient-only private link.',
-          links: [{ label: 'Shared files', href: '/shared-files/' }],
+          icon: 'download',
+          title: 'Save the result',
+          body: 'Save the finished Word file straight to your device.',
         },
       ],
       howToHeading: 'How to Convert a PDF to Word',

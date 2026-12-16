@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 
 // The processor (src/tools/suite/calc-suite.ts, electricity-cost-calculator
@@ -41,66 +41,8 @@ async function outputRows(page: Page) {
   );
 }
 
-test('electricity-cost-calculator landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/utilities-tools\/electricity-cost-calculator\/$/);
-  await expect(page.getByRole('heading', { name: 'Appliance Electricity Cost Calculator', level: 1 })).toBeVisible();
-
-  for (const id of ['calculate-cost', 'worked-examples', 'how-cost-is-counted', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and outputs; there is no example download.
-  const steps = page.locator('.ec-steps');
-  await expect(steps).toContainText('Power draw (Watts)');
-  await expect(steps).toContainText('Hours per day');
-  await expect(steps).toContainText('Rate ($ / kWh)');
-  await expect(steps).toContainText('Calculate Energy Cost');
-  await expect(steps).toContainText('Monthly (30d)');
-  await expect(steps).toContainText('Yearly');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verified outputs, including fractional watts.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('100 W for 5 hours a day at $0.30/kWh');
-  await expect(examples).toContainText('0.5 kWh');
-  await expect(examples).toContainText('USD 0.15');
-  await expect(examples).toContainText('182.5 kWh');
-  await expect(examples).toContainText('USD 54.75');
-  await expect(examples).toContainText('1,500 W for 6 hours a day at $0.30/kWh');
-  await expect(examples).toContainText('3,285 kWh');
-  await expect(examples).toContainText('USD 985.50');
-  await expect(examples).toContainText('7.5 W for 5 hours a day at $0.30/kWh');
-  await expect(examples).toContainText('0.04 kWh');
-  await expect(examples).toContainText('13.7 kWh');
-  await expect(examples).toContainText('USD 4.11');
-
-  // Technical detail stays in a closed disclosure until opened.
-  const details = page.locator('.ec-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await expect(page.locator('section[aria-labelledby="limits-and-errors"]')).toContainText('USD 0.00');
-  await details.locator('summary').click();
-  await expect(details).toContainText('0.4 kWh');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Appliance Electricity Cost Calculator', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('electricity-cost-calculator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/utilities-tools/electricity-cost-calculator/');
 });
 
 test('electricity-cost-calculator replay with the defaults: 1200 W / 5 h / $0.18 is 6 kWh and USD 1.08 a day', async ({ page }) => {

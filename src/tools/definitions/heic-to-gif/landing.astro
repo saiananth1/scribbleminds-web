@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,258 +10,38 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing, locale } = Astro.props;
-const heicPngHref = localizedPath('/image-tools/heic-to-png/', locale);
-const sections = [
-  { id: 'convert-steps', label: 'Convert a still HEIC' },
-  { id: 'worked-example', label: 'Worked example' },
-  { id: 'palette-transparency', label: 'Palette and transparency' },
-  { id: 'limits-and-failures', label: 'Limits and failures' },
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'A chat, forum, or sticker slot demands GIF',
+    advice: 'Convert the still at full size and send the download. The file plays as a still image wherever animated GIFs play.',
+  },
+  {
+    situation: 'The photo relies on smooth skies or soft skin tones',
+    advice: 'Expect visible banding after the palette shrinks the colors. Convert to PNG for editing or JPG for sharing instead.',
+    next: { label: 'Convert HEIC to PNG', href: '/image-tools/heic-to-png/' },
+  },
+  {
+    situation: 'The GIF must stay small for an upload cap',
+    advice: 'Type smaller Width (px) and Height (px) bounds before converting. Compare the download against the stated limit.',
+    next: { label: 'Convert HEIC to JPG', href: '/image-tools/heic-to-jpg/' },
+  },
 ];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-
-  <section class="hg-section" aria-labelledby="convert-steps">
-    <h2 id="convert-steps" tabindex="-1">Convert a still HEIC to GIF</h2>
-    <ol class="hg-steps">
-      <li>
-        <h3>Choose HEIC</h3>
-        <p>Under <strong>Source image</strong>, select <strong>Choose HEIC</strong> or drag one <code>.heic</code> or <code>.heif</code> still photo into the area above. Only the primary still image is converted — a sequence file is refused, as explained under limits below.</p>
-      </li>
-      <li>
-        <h3>Leave the size blank, or set one side</h3>
-        <p><strong>Width (px)</strong> and <strong>Height (px)</strong> blank keep the displayed size. One side set scales the other proportionally; both set fit the picture inside them without changing its shape. There is no quality field for a GIF download.</p>
-      </li>
-      <li>
-        <h3>Convert HEIC to GIF, then download</h3>
-        <p>Select <strong>Convert HEIC to GIF</strong>, then use <strong>Download image</strong> for the <code>.gif</code> file. The name keeps the source base name — <code>photo.heic</code> downloads as <code>photo.gif</code>.</p>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="heic-still-photo-as-gif">
+    <h2 id="heic-still-photo-as-gif" tabindex="-1">Example: an iPhone sunset photo shared as a still GIF</h2>
+    <p>A friend sends an iPhone photo of a sunset and the group chat only accepts GIF uploads. Choosing the HEIC with both size fields blank exports the whole scene as a still GIF.</p>
+    <p>Open the download before sending it. The framing arrives upright and location details travel no further.</p>
+    <p>Look closely at the sky first. Smooth color blends into gentle bands because a GIF keeps only a small palette.</p>
   </section>
 
-  <section class="hg-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">Worked example: 48 × 24 px, near-white shades merge</h2>
-    <p>
-      The measured test file is a 48 × 24 px HEIC of 514 bytes with major brand <code>heic</code> and no
-      alpha channel. Decoded to a PNG by the same decode settings, its left half is the red
-      <code>219, 35, 35</code> and its right half is near-white, with three very close whites
-      (<code>255, 255, 255</code>, <code>255, 255, 253</code> and <code>255, 254, 255</code>) — five colours in
-      all. Its GIF download is a 148-byte GIF89a at 48 × 24 px with one frame and an 8-entry global
-      colour table.
-    </p>
-    <dl class="hg-rows">
-      <div>
-        <dt>Red left half</dt>
-        <dd>Reads back as <code>219, 35, 35, 255</code> at pixel (8, 12) — the same colour at the same size.</dd>
-      </div>
-      <div>
-        <dt>Near-white right half</dt>
-        <dd>The three close whites come out as a single <code>255, 255, 253, 255</code> at pixel (40, 12). Three decoded colours survive in total instead of five, and the largest per-channel change from the PNG decode was 2 — small here, but shades that close together are treated as one palette entry.</dd>
-      </div>
-      <div>
-        <dt>Width set to 24</dt>
-        <dd>With Height left blank, the same file downloads at 24 × 12 px (140 bytes in the measured probe). Resizing happens before the palette encode, so the fitted file keeps <code>219, 35, 35, 255</code> at pixel (4, 6).</dd>
-      </div>
-      <div>
-        <dt>A full-size phone photo</dt>
-        <dd>A 4,032 × 3,024 px phone HEIC of 1,033,000 bytes became a 4,733,494-byte GIF in the probe, using the full 256-entry palette — larger than its source, because a photo has far more colours than a palette holds. Set Width or Height first if the download size matters.</dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="hg-section" aria-labelledby="palette-transparency">
-    <h2 id="palette-transparency" tabindex="-1">At most 256 palette colours, and transparency that is on or off</h2>
-    <p>
-      A GIF stores pixels as indices into a palette of up to 256 entries. Smooth photo gradients, skies
-      and skin tones can break into visible bands after that reduction, as the merged whites above show
-      in miniature. This tool gives you no palette-size, dither or quality control to trade against it —
-      Width and Height are the only settings — so for gradients or soft edges,
-      <a href={heicPngHref}>HEIC to PNG</a> is the closer copy.
-    </p>
-    <p>
-      Transparency in a GIF is binary: a pixel is fully transparent or fully opaque, with nothing in
-      between. The worked-example photo has no alpha channel, so that behaviour is a property of the
-      GIF format rather than something this fixture measures — but it means a HEIC that does carry a
-      soft-edged alpha plane will come out with hardened edges instead of a fade.
-    </p>
-    <p>
-      Only the primary still image is read. Portrait depth maps, HDR gain maps and other auxiliary
-      images stored in the same HEIC file are discarded, and the motion part of a Live Photo does not
-      come across — that motion lives in a separate movie file, not in the still. Colour is normalised
-      while the HEIC is decoded: recorded orientation is applied to the pixels, an ICC profile is
-      mapped to 8-bit sRGB (otherwise the sRGB space is set), depth becomes 8 bits, and embedded
-      metadata is stripped. HDR and wide-gamut highlights can change in that mapping.
-    </p>
-  </section>
-
-  <section class="hg-section" aria-labelledby="limits-and-failures">
-    <h2 id="limits-and-failures" tabindex="-1">Limits, sequences and refusal messages</h2>
-    <p>
-      One still HEIC up to 16 MB, 4,096 px on either side and 12.5 megapixels. An HEIC image sequence
-      is refused outright — it is not reduced to its first frame.
-    </p>
-    <details class="hg-technical">
-      <summary>Limits, output name and every refusal message <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="hg-rows hg-rows-failures">
-          <div>
-            <dt>Input file and caps</dt>
-            <dd>
-              One still <code>.heic</code> or <code>.heif</code> up to 16 MB. The picture can be up to
-              4,096 px per side and 12.5 megapixels; those caps are checked before any resizing, so
-              setting a smaller Width cannot rescue an input that is already over them. Width and
-              Height accept whole numbers from 1 to 4,096 px and fit the picture inside the box
-              without changing its shape. The identifier accepts the HEIC brands <code>heic</code>,
-              <code>heix</code>, <code>heim</code>, <code>heis</code>, <code>hevm</code> and
-              <code>hevs</code>.
-            </dd>
-          </div>
-          <div>
-            <dt>Output</dt>
-            <dd>
-              A single-frame GIF named after the source (<code>photo.heic</code> → <code>photo.gif</code>),
-              verified as GIF data before download. With both size fields blank it keeps the decoded
-              width and height; metadata stripped at decode time does not carry into the GIF.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;Choose a still PNG, AVIF or HEIC image. Image sequences in these formats are unsupported.&rdquo;</dt>
-            <dd>The container brands mark a sequence — <code>avis</code>, <code>hevc</code>, <code>hevx</code> or <code>msf1</code> — and the file is rejected before decoding. Export one still frame as a still HEIC from the program that made the sequence and convert that instead; this tool will not pick a frame for you.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
-            <dd>The bytes are not a readable HEIC — commonly a damaged download, or a JPG, PNG or WebP renamed to <code>.heic</code>. Re-export a genuine HEIC and check the contents, not just the extension.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
-            <dd>The still is over 4,096 px on a side or over 12.5 megapixels. Make a smaller still HEIC copy and retry; the size fields here are applied after this check.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
-            <dd>A Width or Height value was not a whole number between 1 and 4,096. Clear the field to keep the original side, or type a valid size and convert again.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
-            <dd>The GIF encode failed on this device. Reducing Width or Height is the practical next step; <a href={heicPngHref}>HEIC to PNG</a> avoids the palette encode entirely.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
-            <dd>Conversion ran out of time on this device. A smaller still is the reliable fix; retrying the same large file usually reaches the same stop.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
-            <dd>The decoding worker itself failed to start on this device. Reload the page and convert again; a still that stops here never reached the file checks above.</dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
+  <ToolGuideOptions
+    id="heic-to-gif-decisions"
+    title="When does HEIC to GIF make sense?"
+    intro="GIF trades smooth shading for universal playback. Pick the export that matches the destination."
+    options={settingChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .hg-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .hg-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .hg-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .hg-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .hg-section p { margin: 0; max-inline-size: 74ch; overflow-wrap: break-word; }
-  .hg-section a {
-    color: var(--primary-pressed, #1c44dc);
-    text-underline-offset: 3px;
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-  }
-  .hg-section a:hover, .hg-section a:focus-visible { text-decoration-thickness: 2px; }
-  .hg-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .hg-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: hg-step;
-  }
-  .hg-steps li {
-    counter-increment: hg-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .hg-steps li::before {
-    content: counter(hg-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-variant-numeric: tabular-nums;
-  }
-  .hg-steps p { margin: 0; }
-
-  .hg-rows { display: grid; margin: 0; }
-  .hg-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .hg-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .hg-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .hg-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .hg-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
-
-  .hg-technical { border-block: 1px solid var(--line, #e6e6e6); }
-  .hg-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    cursor: pointer;
-    list-style: none;
-  }
-  .hg-technical summary::-webkit-details-marker { display: none; }
-  .hg-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .hg-technical[open] summary :global(svg) { transform: rotate(90deg); }
-  .hg-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
-  .hg-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .hg-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .hg-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .hg-section * { transition: none; }
-  }
-</style>

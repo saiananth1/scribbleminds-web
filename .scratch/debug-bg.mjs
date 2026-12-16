@@ -1,0 +1,27 @@
+import { chromium } from '@playwright/test';
+const base = 'http://127.0.0.1:49995';
+const browser = await chromium.launch();
+const page = await browser.newPage();
+page.on('pageerror', (e) => console.log('pageerror:', String(e).slice(0, 200)));
+page.setDefaultTimeout(15000);
+const lap = (l) => console.log('STEP', l);
+await page.goto(`${base}/design-tools/background-generator/`);
+lap('goto done');
+await page.locator('[name="style"]').selectOption('radial');
+lap('style selected');
+const color = page.locator('input[name="color"]');
+console.log('color type:', await color.getAttribute('type'), 'value:', await color.inputValue());
+try { await color.fill('#ff6a00'); lap('color fill ok'); } catch (e) { console.log('color fill failed:', String(e).slice(0, 200)); }
+console.log('color value now:', await color.inputValue());
+await page.locator('[name="width"]').fill('800');
+lap('width filled');
+await page.locator('[name="height"]').fill('600');
+lap('height filled');
+await page.locator('[name="angle"]').fill('45');
+lap('angle filled');
+await page.locator('[data-wb-run]').click();
+lap('run clicked');
+await page.waitForTimeout(3000);
+console.log('meta:', await page.locator('[data-wb-meta]').textContent().catch(() => '(none)'));
+console.log('error:', await page.locator('[data-wb-error]').textContent().catch(() => '(none)'));
+await browser.close();

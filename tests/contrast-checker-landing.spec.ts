@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -87,78 +87,8 @@ async function checkPair(page: Page, foreground: string, background: string) {
   await page.locator('[data-wb-run]').click();
 }
 
-test('contrast-checker landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/design-tools\/contrast-checker\/$/);
-  await expect(page.getByRole('heading', { name: 'Contrast Checker', level: 1 })).toBeVisible();
-
-  for (const id of ['compare-pair', 'worked-examples', 'how-contrast-is-calculated', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real pickers, starting values and table columns;
-  // there is no example download.
-  const steps = page.locator('.cck-steps');
-  await expect(steps).toContainText('Foreground');
-  await expect(steps).toContainText('Background color');
-  await expect(steps).toContainText('#111827');
-  await expect(steps).toContainText('#ffffff');
-  await expect(steps).toContainText('Contrast Checker');
-  await expect(steps).toContainText('Check, Required, Result and Yours');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verified ratios and row labels,
-  // including 21.00:1, identical colors at 1.00:1 and grays either side
-  // of the coded 4.5 and 3 comparisons.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('Contrast 17.74:1 — AA normal text: Pass, AA large text: Pass');
-  await expect(examples).toContainText('21.00:1');
-  await expect(examples).toContainText('1.00:1');
-  await expect(examples).toContainText('5.69:1');
-  await expect(examples).toContainText('4.48:1');
-  await expect(examples).toContainText('4.54:1');
-  await expect(examples).toContainText('3.00:1');
-  await expect(examples).toContainText('#949494');
-  await expect(examples).toContainText('3.03:1');
-
-  // The formula constants are stated as implemented in our code.
-  const how = page.locator('section[aria-labelledby="how-contrast-is-calculated"]');
-  for (const text of ['0.03928', '12.92', '0.2126', '0.7152', '0.0722', '(lighter + 0.05) ÷ (darker + 0.05)']) {
-    await expect(how).toContainText(text);
-  }
-
-  // The five coded rows and the verbatim processor error are stated;
-  // technical detail stays in a closed disclosure, including the
-  // display-rounds-but-label-differs pairs at 4.50:1 and 7.00:1.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  for (const text of ['AA — normal text', '4.5:1', 'AA — large text (24px+)', '3:1', 'AAA — normal text', '7:1', 'AAA — large text', 'Non-text UI components']) {
-    await expect(limits).toContainText(text);
-  }
-  await expect(limits).toContainText(ERROR_MESSAGE);
-  await expect(limits).toContainText('#697b70');
-  await expect(limits).toContainText('#455c6c');
-  const details = page.locator('.cck-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Contrast Checker', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('contrast-checker landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/design-tools/contrast-checker/');
 });
 
 test('contrast-checker replay with starting values: #111827 on #ffffff shows 17.74:1 with all rows Pass', async ({ page }) => {

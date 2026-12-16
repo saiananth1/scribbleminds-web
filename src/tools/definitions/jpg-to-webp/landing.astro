@@ -1,7 +1,8 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -9,263 +10,37 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing, locale } = Astro.props;
-const pngHref = localizedPath('/image-tools/jpg-to-png/', locale);
-const backToJpgHref = localizedPath('/image-tools/webp-to-jpg/', locale);
-const resizeHref = localizedPath('/image-tools/resize-image/', locale);
+const { marketing, slug } = Astro.props;
+
+const convertChoices = [
+  {
+    situation: 'Photo gallery that loads slowly',
+    advice: 'Convert with blank size and quality fields for a lossless WebP that looks identical. The page serves the same picture from a far smaller file.',
+  },
+  {
+    situation: 'Edited copy needed back in JPG form',
+    advice: 'Finish your edits on the WebP first, then convert the result back so strict upload forms accept it. Keep the WebP as the clean master.',
+    next: { label: 'Convert WebP back to JPG', href: '/image-tools/webp-to-jpg/' },
+  },
+  {
+    situation: 'Uploader rejects the WebP file',
+    advice: 'Some older forms still accept only classic formats. Convert the same JPG straight to PNG instead of re-encoding the WebP.',
+    next: { label: 'Convert JPG to PNG', href: '/image-tools/jpg-to-png/' },
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-
-  <section class="jw-section" aria-labelledby="convert-steps">
-    <h2 id="convert-steps" tabindex="-1">Convert a JPG to WebP</h2>
-    <ol class="jw-steps">
-      <li>
-        <h3>Choose JPG</h3>
-        <p>
-          Under <strong>Source image</strong>, select <strong>Choose JPG</strong>, or drag one
-          <code>.jpg</code>, <code>.jpeg</code>, <code>.jfif</code> or <code>.jpe</code> file into the area above.
-          Your original file is never altered — this tool writes a new WebP and only downloads it.
-        </p>
-      </li>
-      <li>
-        <h3>Decide lossless or lossy before you convert</h3>
-        <p>
-          Leave <strong>WebP quality</strong> blank for lossless output, or type a whole number from 1 to 100 for a
-          lossy file. <strong>Width (px)</strong> and <strong>Height (px)</strong> blank keep the photo&rsquo;s
-          display size. Set one side to scale proportionally. Quality and
-          dimensions are separate levers — neither is a byte target, so read the actual download size afterwards.
-        </p>
-      </li>
-      <li>
-        <h3>Convert JPG to WebP, then download</h3>
-        <p>
-          Select <strong>Convert JPG to WebP</strong> and download the result shown as
-          <strong>Download image</strong> <code>name.webp</code>. Decoding and encoding run in this browser tab;
-          your photo is not uploaded to make the WebP. Keep the JPG original: a lossy WebP discards detail on top
-          of what the JPG already discarded, and there is no way back.
-        </p>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="jpg-to-webp-example">
+    <h2 id="jpg-to-webp-example" tabindex="-1">Example: a holiday photo ready for a faster page</h2>
+    <p>A camera photo saved for printing carries more weight than a web page needs. Convert it here with the size and quality fields blank and the download keeps the same picture as a lossless WebP.</p>
+    <p>Blank quality means no new compression damage, so later edits start from clean pixels. Use that file directly in any page or uploader that accepts WebP.</p>
   </section>
 
-  <section class="jw-section" aria-labelledby="file-requirements">
-    <h2 id="file-requirements" tabindex="-1">JPG to WebP file requirements</h2>
-    <dl class="jw-rows">
-      <div>
-        <dt>Input file</dt>
-        <dd>One JPG up to 16 MB (<code>.jpg</code>, <code>.jpeg</code>, <code>.jfif</code>, <code>.jpe</code>). The file must really be JPEG data, not a PNG or HEIC renamed to <code>.jpg</code> — contents are checked, not just the extension.</dd>
-      </div>
-      <div>
-        <dt>Dimensions</dt>
-        <dd>Up to 4,096 px on either side and 12.5 megapixels in total, checked before any resizing. The optional Width and Height fields accept 1–4,096 px per side and fit the photo inside them without changing its shape. A photo over the caps is refused even if you set a smaller Width — shrink a copy first with <a href={resizeHref}>Resize Image</a>, then convert.</dd>
-      </div>
-      <div>
-        <dt>Orientation, colour and metadata</dt>
-        <dd>The converter applies EXIF orientation before export. Check the displayed width and height of portrait photos, since they can differ from the stored pixel dimensions.</dd>
-      </div>
-      <div>
-        <dt>No transparency added</dt>
-        <dd>JPG has no transparency. Saving it as WebP keeps the background opaque.</dd>
-      </div>
-      <div>
-        <dt>Output</dt>
-        <dd>A single still WebP: lossless when the quality field is blank, lossy at the typed number when it is not. Because the source is already lossy, “lossless” here means an exact copy of the <em>decoded</em> JPG pixels — the detail the JPG threw away at save time is not recovered.</dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="jw-section" aria-labelledby="webp-or-jpg">
-    <h2 id="webp-or-jpg" tabindex="-1">WebP or keep the JPG? Check what the destination accepts, then the bytes</h2>
-    <p class="jw-lede">Compare the downloaded size and visual detail before replacing a JPG. A lossless WebP preserves decoded pixels but can be larger than the original. For a smaller file, try a lower quality setting.</p>
-
-    <div class="jw-cards">
-      <div class="jw-card">
-        <h3>Choose WebP when</h3>
-        <p>
-          The destination accepts <code>.webp</code> — publishing the photo on a website is the main case — and you
-          either want the lossless default as a no-further-loss copy of the decoded pixels, or you type a quality
-          to reduce file size. Check the result before sending. Lossless WebP can be larger than the original JPG.
-        </p>
-      </div>
-      <div class="jw-card">
-        <h3>Keep the JPG when</h3>
-        <p>
-          A form, portal, print service or email recipient asks for JPG/JPEG, or the receiving software is old
-          enough that you cannot confirm it opens WebP. The original JPG is also the better file when a typed
-          quality here re-encodes it larger for no reason — and if you need a lossless still instead of a smaller
-          one, <a href={pngHref}>JPG to PNG</a> keeps the same decoded pixels in a different container. Need to go
-          back later? <a href={backToJpgHref}>WebP to JPG</a> re-encodes lossily, so keep the JPG original either way.
-        </p>
-      </div>
-    </div>
-
-      </section>
-
-  <section class="jw-section" aria-labelledby="if-it-fails">
-    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
-    <dl class="jw-rows jw-rows-failures">
-      <div>
-        <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
-        <dd>
-          The bytes are not a readable JPG — commonly a damaged download, or a PNG, HEIC or WebP renamed to
-          <code>.jpg</code>. Re-export or re-save the photo as a genuine JPEG and check the contents, not just the
-          extension.
-        </dd>
-      </div>
-      <div>
-        <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
-        <dd>
-          The photo is over 4,096 px on a side or over 12.5 megapixels in total. Make a smaller copy with
-          <a href={resizeHref}>Resize Image</a> and retry; setting Width, Height or quality here cannot rescue an
-          input that is already over the caps, because they are checked first.
-        </dd>
-      </div>
-      <div>
-        <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
-        <dd>
-          A Width, Height or WebP quality value was not a whole number in range (1–4,096 px, or 1–100 for
-          quality). Clear the field to keep the original side — clearing quality returns you to lossless — or
-          type a valid value and convert again.
-        </dd>
-      </div>
-      <div>
-        <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
-        <dd>
-          The WebP encode itself failed on this device. Reducing Width or Height is the practical next step; if
-          the photo is already small, keeping the JPG — or using <a href={pngHref}>JPG to PNG</a> for a lossless
-          copy — avoids the failing step entirely.
-        </dd>
-      </div>
-      <div>
-        <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
-        <dd>
-          Decoding ran out of time on this device. A photo closer to the caps — or a resized copy made elsewhere
-          at a smaller pixel size — is the reliable fix; retrying the same large file usually reaches the same stop.
-        </dd>
-      </div>
-    </dl>
-  </section>
+  <ToolGuideOptions
+    id="jpg-to-webp-decisions"
+    title="Getting a web-ready result"
+    intro="One conversion covers most photos; pick the path that matches your destination."
+    options={convertChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .jw-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .jw-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .jw-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .jw-lede { max-inline-size: 74ch; margin: 0; }
-  .jw-section p { max-inline-size: 74ch; }
-  .jw-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .jw-section a:hover, .jw-section a:focus-visible { text-decoration-thickness: 2px; }
-  .jw-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- source JPG vs downloaded WebP pair --- */
-
-  /* --- quality mode cases --- */
-
-  /* --- steps --- */
-  .jw-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: jw-step;
-  }
-  .jw-steps li {
-    counter-increment: jw-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .jw-steps li::before {
-    content: counter(jw-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .jw-steps p { margin: 0; }
-  .jw-steps h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-
-  /* --- labelled rows --- */
-  .jw-rows { display: grid; margin: 0; }
-  .jw-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .jw-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .jw-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .jw-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .jw-rows dd { margin: 0; max-inline-size: 76ch; }
-
-  /* --- decision cards --- */
-  .jw-cards { display: grid; gap: 16px; min-inline-size: 0; }
-  .jw-card {
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .jw-card h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .jw-card p { margin: 0; }
-
-  .jw-section table { inline-size: 100%; min-inline-size: 34rem; border-collapse: collapse; }
-  .jw-section :is(td, th) {
-    text-align: start;
-    vertical-align: top;
-    padding: 16px;
-    border-block-end: 1px solid var(--line, #e6e6e6);
-    line-height: 1.55;
-    font-weight: 400;
-  }
-  .jw-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
-  .jw-section thead { background: var(--hover-gray, #f1f3fd); }
-  .jw-section tbody th { inline-size: 24%; }
-  .jw-section tbody td:nth-child(2) { font-variant-numeric: tabular-nums; white-space: nowrap; }
-
-  @media (min-width: 640px) {
-    .jw-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .jw-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (min-width: 768px) {
-    .jw-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .jw-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .jw-section * { transition: none; }
-  }
-</style>

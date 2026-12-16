@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -90,82 +90,8 @@ async function expectExactOutput(page: Page, entry: MinCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('json-minifier landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const book = await loadCases();
-  const cases = byName(book.cases);
-  const nested = cases.get('nested arrays and arrays of objects lose only between-token space')!;
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/data-tools\/json-minifier\/$/);
-  await expect(page.getByRole('heading', { name: 'JSON Minifier', level: 1 })).toBeVisible();
-
-  for (const id of ['minify-json', 'worked-examples', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; the guide itself carries no trust phrases
-  // and no example download.
-  const steps = page.locator('section[aria-labelledby="minify-json"]').locator('.jm-steps');
-  await expect(steps).toContainText('Formatted JSON');
-  await expect(steps).toContainText('Minify JSON');
-  await expect(steps).toContainText('Copy output');
-  await expect(steps).toContainText('99 chars');
-  await expect(page.locator('.jm-guide a[href^="/examples/"], .jm-guide [download]')).toHaveCount(0);
-  await expect(page.locator('.jm-guide')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verified before/after text exactly, and
-  // the fixture counts behind the guide's measured numbers agree with the
-  // strings (plain ASCII, so chars and UTF-8 bytes are the same numbers).
-  expect(book.workedInput.length).toBe(book.workedInputChars);
-  expect(book.workedOutput.length).toBe(book.workedOutputChars);
-  expect(book.workedInputChars).toBe(book.workedInputBytes);
-  expect(book.workedOutputChars).toBe(book.workedOutputBytes);
-  expect(book.workedMeta).toBe('99 chars');
-  const inputs = await page.locator('.jm-input').evaluateAll((pres) => pres.map((pre) => pre.textContent ?? ''));
-  expect(inputs).toEqual([book.workedInput, nested.input]);
-  const outputs = await page.locator('.jm-output').evaluateAll((pres) => pres.map((pre) => pre.textContent ?? ''));
-  expect(outputs).toEqual([book.workedOutput, nested.expected]);
-
-  const worked = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(worked).toContainText('156 in, 99 out');
-  await expect(worked).toContainText('123 chars in and 100 out');
-  await expect(worked).toContainText('New York');
-
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('Duplicate keys');
-  await expect(limits).toContainText('9007199254740992');
-  await expect(limits).toContainText('JSON.parse');
-
-  // Detail stays in a single closed disclosure.
-  const details = page.locator('.jm-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('438');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('toLocaleString()');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('59 UTF-8 bytes');
-
-  // Visible FAQs and structured data align 1:1 when FAQs exist.
-  const visibleQuestions = (await page.locator('.faq-item summary').allTextContents()).map((v) => v.trim());
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (visibleQuestions.length > 0) {
-    const visibleAnswers = await page.locator('.faq-answer p').allTextContents();
-    expect(faqNode).toBeTruthy();
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(visibleAnswers);
-  } else {
-    expect(faqNode).toBeUndefined();
-  }
-
-  expect(uploads).toEqual([]);
+test('json-minifier landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/data-tools/json-minifier/');
 });
 
 test('json-minifier replay: every live case produces the exact compact JSON through the real controls', async ({ page }) => {

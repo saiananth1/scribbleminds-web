@@ -1,0 +1,48 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const modeChoices = [
+  {
+    situation: 'An exported icon carrying editor comments and loose spacing',
+    advice: 'Leave Mode on optimize so comments drop and tags close up, then keep the download for the site.',
+  },
+  {
+    situation: 'A small icon that must live inside a stylesheet',
+    advice: 'Set Mode to data-uri and lift the ready rule block into your styles, choosing the URL-encoded form for everyday use.',
+    next: { label: 'Read the fuller header and safety report', href: '/design-tools/svg-inspector/' },
+  },
+  {
+    situation: 'A file you are about to reuse but did not draw',
+    advice: 'Set Mode to inspect to see which shapes it holds and what the header declares, before you edit or convert it.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="svg-tools-example">
+    <h2 id="svg-tools-example" tabindex="-1">Example: slimming an exported icon</h2>
+    <p>A designer exports a star icon and the file arrives with an editor comment and gaps between the tags. Paste the whole thing into Input text with Mode on optimize.</p>
+    <pre><code>&lt;!-- exported from my icon set --&gt;
+&lt;svg&gt;   &lt;path .../&gt;   &lt;circle .../&gt; &lt;/svg&gt;</code></pre>
+    <p>Select SVG Viewer and the summary line reports the shorter length. The comment block is gone and the tags sit together.</p>
+    <p>The shapes themselves are untouched, so the star renders exactly as before. Keep the download for the site, or switch Mode to data-uri when the icon belongs in a stylesheet.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="svg-tools-decisions"
+    title="Which mode fits the job"
+    intro="Pick the mode that matches what happens next with the markup."
+    options={modeChoices}
+  />
+</ToolLandingGuide>

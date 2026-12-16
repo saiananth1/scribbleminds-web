@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const quoteChoices = [
+  {
+    situation: 'The buyer accepts the quote and places a firm order',
+    advice: 'Record the commitment as a purchase order with buyer and supplier names plus the agreed order lines.',
+    next: { label: 'Create a purchase order', href: '/business-tools/purchase-order/' },
+  },
+  {
+    situation: 'Terms are agreed and payment is now due',
+    advice: 'Issue a final commercial invoice with the same parties and lines instead of this preliminary quote.',
+    next: { label: 'Bill with Invoice Generator', href: '/business-tools/invoice-generator/' },
+  },
+  {
+    situation: 'You only need a rough price before any shipment paperwork',
+    advice: 'Send a plain quote with quantities and prices when customs wording and proforma headers are unnecessary.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="proforma-invoice-example">
+    <h2 id="proforma-invoice-example" tabindex="-1">Example: quoting tableware for an overseas buyer</h2>
+    <p>A ceramics seller preparing a pre-shipment quote enters the studio name in Seller and the importing shop in Buyer. Currency is set to EUR while Line items lists two rows in Description | Qty | Price form.</p>
+    <p>Two hundred stoneware mugs at 6.50 each plus one hundred serving plates at 12 each build a dated PROFORMA INVOICE. The headline reports 2 item(s) and the TOTAL reads EUR 2,500.00 for buyer approval.</p>
+    <p>Blank rows are skipped, and a missing quantity counts as 1 with a missing price counting as 0. The paper stays a quote until a commercial invoice replaces it after terms are agreed.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="proforma-invoice-decisions"
+    title="Quoting, ordering, or billing the buyer"
+    intro="Use the proforma while terms are still open; switch documents once the buyer commits or payment falls due."
+    options={quoteChoices}
+  />
+</ToolLandingGuide>

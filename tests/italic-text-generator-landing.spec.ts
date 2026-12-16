@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -73,83 +73,8 @@ async function expectExactOutput(page: Page, expected: ItalicCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('italic-text-generator landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const cases = await loadCases();
-  const byName = (name: string) => {
-    const entry = cases.get(name);
-    if (!entry) throw new Error(`missing fixture case: ${name}`);
-    return entry;
-  };
-  const worked = byName('worked example');
-  expect(worked.input).toBe(workedInput);
-
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/text-tools\/italic-text-generator\/$/);
-  await expect(page.getByRole('heading', { name: 'Italic Text Generator', level: 1 })).toBeVisible();
-
-  for (const id of ['make-italic-text', 'worked-example', 'how-italic-works', 'limits-and-edge-cases']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; there is no example download in the guide.
-  const steps = page.locator('.it-steps');
-  await expect(steps).toContainText('Input text');
-  await expect(steps).toContainText('Italic Text Generator');
-  await expect(steps).toContainText('Copy output');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  // The worked example and alphabet showcase carry the probe-verified text
-  // exactly: ASCII letters convert, digits, punctuation, @ and # stay plain,
-  // and the accented é passes through. Figures are scoped to the section.
-  const exampleSection = page.locator('section[aria-labelledby="worked-example"]');
-  const figures = exampleSection.locator('.it-example figure pre');
-  expect(await figures.nth(0).textContent()).toBe(worked.input);
-  expect(await figures.nth(1).textContent()).toBe(worked.expected);
-  expect(await figures.nth(2).textContent()).toBe(byName('full uppercase A-Z').expected);
-  expect(await figures.nth(3).textContent()).toBe(byName('full lowercase a-z').expected);
-  await expect(exampleSection.locator('.it-codes')).toContainText('U+1D434');
-  await expect(exampleSection.locator('.it-codes')).toContainText('U+1D44E');
-  await expect(exampleSection.locator('.it-codes')).toContainText('U+1D455');
-  await expect(exampleSection.locator('.it-codes')).toContainText('U+0035');
-  await expect(page.locator('section[aria-labelledby="how-italic-works"]')).toContainText('Two letter ranges only');
-  await expect(page.locator('section[aria-labelledby="how-italic-works"]')).toContainText('Lowercase h has no exception in this tool');
-  await expect(page.locator('section[aria-labelledby="how-italic-works"]')).toContainText('U+210E');
-  await expect(page.locator('section[aria-labelledby="how-italic-works"]')).toContainText('Everything else passes through');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('Words containing lowercase h');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('Font support varies by app and device');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('Screen readers');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('Search, hashtags and mentions');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.it-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('0x1D434');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('0x1D44E');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('no meta line');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('600 lines');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('120,000 characters');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Italic Text Generator', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('italic-text-generator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/text-tools/italic-text-generator/');
 });
 
 test('italic-text-generator fixture cases replay through the real controls with exact output and codepoints', async ({ page }) => {

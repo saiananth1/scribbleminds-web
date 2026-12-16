@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const paceChoices = [
+  {
+    situation: 'Timing a talk or voiceover script',
+    advice: 'Drop Reading speed (WPM) to roughly 130–160, since narration runs slower than the 220 silent-reading default. The duration row recomputes from whatever pace you set.',
+    next: { label: 'Check sentence pacing too', href: '/text-tools/sentence-counter/' },
+  },
+  {
+    situation: 'Checking a long article against a limit',
+    advice: 'Keep 220 WPM and compare Words with Estimated Duration in minutes and seconds. A 1,100-word draft shows 5m 0s; tighten long sentences when it overshoots.',
+  },
+  {
+    situation: 'Comparing draft lengths across revisions',
+    advice: 'Use the Words row rather than the rounded headline, which never drops below one minute. Character-limited fields need a second check.',
+    next: { label: 'Check characters with Word Counter', href: '/text-tools/word-count/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="reading-time-example">
+    <h2 id="reading-time-example" tabindex="-1">Example: a 330-word note at 220 WPM</h2>
+    <p>Paste a 330-word announcement into <strong>Article or script</strong> with the default <strong>Reading speed (WPM)</strong> of 220. The table reports <strong>Words 330</strong> and <strong>Estimated Duration 1m 30s</strong>, headlined <strong>~2 min read</strong> because the headline rounds up to whole minutes.</p>
+    <p>Word boundaries follow spaces: <code>well-known</code> counts once, while rewriting it as <code>well known</code> raises Words by one and nudges the duration. Blank or whitespace-only input reports 0 words, entries below 60 WPM count as 60, and a cleared speed falls back to 220.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="reading-time-decisions"
+    title="Matching the pace to reading aloud or silently"
+    intro="Set the speed to how the text will actually be delivered before trusting the minutes."
+    options={paceChoices}
+  />
+</ToolLandingGuide>

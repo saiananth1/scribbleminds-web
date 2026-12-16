@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -64,139 +64,8 @@ async function setRadius(page: Page, value: string) {
   await expect(input).toHaveValue(value);
 }
 
-test('blur-image landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/blur-image/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/blur-image\/$/);
-  await expect(page.getByRole('heading', { name: 'Gaussian Blur Image', level: 1 })).toBeVisible();
-
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  for (const id of ['blur-steps', 'worked-example', 'how-blur-works', 'limits-and-output']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Fixtures match the worked example: impulse centre white on black, step halves, flat colour.
-  const impulse = await readFile(impulsePng);
-  expect(impulse.length).toBe(1305);
-  await expect(sharp(impulse).metadata()).resolves.toMatchObject({ format: 'png', width: 201, height: 201 });
-  expect(await pixel(impulse, 100, 100)).toEqual([255, 255, 255, 255]);
-  expect(await pixel(impulse, 0, 0)).toEqual([0, 0, 0, 255]);
-
-  const step = await readFile(stepPng);
-  expect(step.length).toBe(780);
-  await expect(sharp(step).metadata()).resolves.toMatchObject({ format: 'png', width: 200, height: 120 });
-  expect(await pixel(step, 50, 60)).toEqual([0, 0, 0, 255]);
-  expect(await pixel(step, 150, 60)).toEqual([255, 255, 255, 255]);
-
-  const flat = await readFile(flatPng);
-  expect(flat.length).toBe(711);
-  await expect(sharp(flat).metadata()).resolves.toMatchObject({ format: 'png', width: 160, height: 120 });
-  expect(await pixel(flat, 80, 60)).toEqual([90, 140, 200, 255]);
-
-  // Steps quote the real controls: one file field, the radius field at its registry default and
-  // range, the run action, the download name and the processor's result line.
-  const steps = page.locator('.blur-steps');
-  await expect(steps).toContainText('Choose image');
-  await expect(steps).toContainText('image/*');
-  await expect(steps).toContainText('Blur radius (px)');
-  await expect(steps).toContainText('starts at 8');
-  await expect(steps).toContainText('1 to 40');
-  await expect(steps).toContainText('blur(8px)');
-  await expect(steps).toContainText('Apply Blur');
-  await expect(steps).toContainText('impulse-blur-image.png');
-  await expect(steps).toContainText('Applied blur filter.');
-
-  // Worked example: reference-Gaussian ramp values, midpoint symmetry, impulse spread, and the
-  // loud equivalence statement that bounds every quoted number.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  for (const value of [
-    'rgb(38, 38, 38)',
-    'rgb(81, 81, 81)',
-    'rgb(121, 121, 121)',
-    'rgb(134, 134, 134)',
-    'rgb(174, 174, 174)',
-    'rgb(217, 217, 217)',
-    'rgb(100, 100, 100)',
-    'rgb(155, 155, 155)',
-    '121 + 134 = 255',
-    'falls from 255 to 12',
-  ]) {
-    await expect(worked).toContainText(value);
-  }
-  await expect(worked).toContainText('Equivalence, stated plainly');
-  await expect(worked).toContainText('sigma equal to the px value');
-  await expect(worked).toContainText('can differ from the table by a few units');
-
-  // Mechanism: the single ctx.filter assignment, sigma meaning, whole-frame uniformity, and the
-  // alpha/rim consequence of drawing with no padding and no pixel loop.
-  const how = page.locator('section[aria-labelledby="how-blur-works"]');
-  await expect(how).toContainText('ctx.filter = `blur(${radius}px)`');
-  await expect(how).toContainText('standard deviation of the Gaussian');
-  await expect(how).toContainText('no per-pixel loop');
-  await expect(how).toContainText('alpha stays 255');
-  await expect(how).toContainText('no source pixels beyond the bitmap');
-
-  // Radius clamping and the box-pass approximation note stay in closed details until opened.
-  const technical = page.locator('details.blur-technical').first();
-  await expect(technical).not.toHaveAttribute('open', '');
-  await expect(technical.locator('> div')).toBeHidden();
-  await technical.locator('summary').click();
-  await expect(technical.locator('> div')).toBeVisible();
-  await expect(technical).toContainText('Math.max(1, Math.min(40, Math.round');
-  await expect(technical).toContainText('no identity setting');
-  await expect(technical).toContainText('repeated averaging (box) passes');
-
-  // Limits live in closed detail until opened, with the 40-megapixel cap and verbatim messages.
-  const limits = page.locator('section[aria-labelledby="limits-and-output"]');
-  const limitDetails = limits.locator('details.blur-technical');
-  await expect(limitDetails).not.toHaveAttribute('open', '');
-  await expect(limitDetails.locator('> div')).toBeHidden();
-  await limitDetails.locator('summary').click();
-  await expect(limitDetails.locator('> div')).toBeVisible();
-  await expect(limitDetails).toContainText('40,000,000');
-  await expect(limitDetails).toContainText('39,992,976');
-  await expect(limitDetails).toContainText('40,005,625');
-  await expect(limitDetails).toContainText('Image dimensions exceed the 40-megapixel browser canvas limit.');
-  await expect(limitDetails).toContainText('impulse-blur-image.png');
-  await expect(limitDetails).toContainText('Applied blur filter.');
-  await expect(limitDetails).toContainText('Choose an image file first.');
-  await expect(limitDetails).toContainText('Canvas 2D context is unavailable.');
-  await expect(limitDetails).toContainText('Could not encode image.');
-  await expect(limitDetails).toContainText('no options object to the bitmap decoder');
-
-  // Visible FAQs and structured data align 1:1 when the tool ships FAQs; otherwise neither is present.
-  const faqCount = await page.locator('.faq-item').count();
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    const faqNode = graph.find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-    if (faqCount > 0) {
-      expect(faqNode).toBeTruthy();
-      expect(faqNode.mainEntity).toHaveLength(faqCount);
-      expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-        await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-      );
-      expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-        await page.locator('.faq-answer p').allTextContents(),
-      );
-    } else {
-      expect(faqNode).toBeUndefined();
-    }
-  }
-
-  expect(uploads).toEqual([]);
+test('blur-image landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/blur-image/');
 });
 
 // Behavioural live replay. Exact intermediate pixels are NOT asserted: ctx.filter blur() is
@@ -327,7 +196,7 @@ test('blur-image landing reflows at tablet and desktop widths without horizontal
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/blur-image/');
     await expectPublicGuide(page);
-    await expect(page.locator('.blur-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

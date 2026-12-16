@@ -1,12 +1,11 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
 import type { ToolMarketingContent } from '../../types';
 
-interface Props { marketing: ToolMarketingContent }
+interface Props { slug: string; marketing: ToolMarketingContent }
 const { subtitle, ...marketing } = Astro.props.marketing;
 ---
-<ToolLandingGuide {marketing} singleColumn>
+<ToolLandingGuide slug={Astro.props.slug} {marketing} singleColumn>
   <section slot="overview" class="formats" aria-labelledby="jpg-or-webp">
     <h2 id="jpg-or-webp" tabindex="-1">JPG or WebP?</h2>
     <p class="sub-lead">{subtitle}</p>
@@ -72,7 +71,7 @@ const { subtitle, ...marketing } = Astro.props.marketing;
     </div>
   </section>
 
-  <section aria-labelledby="compress-steps">
+  <section slot="instructions" aria-labelledby="compress-steps">
     <h2 id="compress-steps" tabindex="-1">{marketing.howToHeading}</h2>
     <ol class="steps howto-steps">
       {marketing.howToSteps.map((step, index) => (
@@ -84,8 +83,8 @@ const { subtitle, ...marketing } = Astro.props.marketing;
   <section class="checks" aria-labelledby="limit-help">
     <h2 id="limit-help" tabindex="-1">When the file still won’t fit</h2>
     <p>Quality is lowered first. Turn on <strong>Allow smaller dimensions</strong> only when the form accepts a smaller image. Otherwise the original width and height are kept, and you’ll see a message instead of an oversized download.</p>
-    <details class="technical">
-      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
+    <div data-technical class="technical">
+      <h3>Technical details and limits</h3>
       <div>
         <dl>
           <div>
@@ -102,7 +101,7 @@ const { subtitle, ...marketing } = Astro.props.marketing;
           </div>
         </dl>
       </div>
-    </details>
+    </div>
   </section>
 </ToolLandingGuide>
 
@@ -139,25 +138,6 @@ const { subtitle, ...marketing } = Astro.props.marketing;
   .technical {
     border-block-start: 1px solid var(--line);
     border-block-end: 1px solid var(--line);
-  }
-  .technical summary {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    justify-content: space-between;
-    color: var(--deep-blue);
-    font-weight: 600;
-    line-height: 1.45;
-    padding-block: 16px;
-    list-style: none;
-  }
-  .technical summary::-webkit-details-marker { display: none; }
-  .technical :global(svg) { color: var(--primary); flex: none; }
-  .technical[open] :global(svg) { transform: rotate(90deg); }
-  .technical summary:is(:hover, :focus-visible) {
-    color: var(--primary-pressed);
-    text-decoration: underline;
-    text-underline-offset: .2em;
   }
   .technical > div { padding-block-end: 20px; }
   .technical dl { margin: 0; }

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -91,131 +91,8 @@ async function runCase(page: Page, input: string, fields: MergeFields, expectedT
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('csv-merge-columns landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/data-tools\/csv-merge-columns\/$/);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('CSV Merge Columns');
-
-  for (const id of ['merge-steps', 'how-merging-works', 'input-and-output', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The guide section itself carries no trust phrases and no sample downloads.
-  // (Scoped to .mcg-guide: the workspace chrome outside this section is not
-  // part of this landing copy.)
-  const guideText = (await page.locator('.mcg-guide').textContent())!.toLowerCase();
-  for (const banned of [
-    'runs in your browser',
-    'no sign-up required',
-    'no sign up required',
-    'original stays intact',
-    'no uploads required',
-    'zero uploads',
-    'never leaves your browser',
-    'not uploaded',
-    '100% local',
-  ]) {
-    expect(guideText).not.toContain(banned);
-  }
-  await expect(page.locator('.mcg-guide a[href^="/examples/"], .mcg-guide [href$=".csv"]')).toHaveCount(0);
-  // Detail stays in closed <details>.
-  const details = page.locator('.mcg-technical');
-  await expect(details).toHaveCount(2);
-  expect(await details.nth(0).evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.nth(1).evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await expect(page.locator('.mcg-technical:not([open])')).toHaveCount(2);
-
-  // Published fixtures really are the probe input and output, byte for byte;
-  // the output has no trailing newline.
-  const publishedInput = await readFile(inputCsv);
-  expect(publishedInput.length).toBe(INPUT_BYTES);
-  expect(publishedInput.toString('utf-8')).toBe(WORKED_INPUT);
-  const publishedOutput = await readFile(mergedCsv);
-  expect(publishedOutput.length).toBe(OUTPUT_BYTES);
-  expect(publishedOutput.toString('utf-8')).toBe(WORKED_OUTPUT);
-  expect(WORKED_OUTPUT.endsWith('\n')).toBe(false);
-
-  // The worked example shows both texts; the input pre keeps its lines
-  // (compared trimmed line-by-line), the output pre matches exactly.
-  const pres = page.locator('.mcg-example pre');
-  await expect(pres).toHaveCount(2);
-  const inputLines = ((await pres.nth(0).textContent()) ?? '').split('\n').map((line) => line.trim());
-  expect(inputLines).toEqual(WORKED_INPUT.split('\n').map((line) => line.trim()));
-  expect(await pres.nth(1).textContent()).toBe(WORKED_OUTPUT);
-  await expect(page.locator('.mcg-guide')).toContainText(META_WORKED);
-
-  // Steps quote the real controls; this tool has no import field, and the
-  // merge controls start at the registered defaults (space separator,
-  // 'combined' merged name, Keep original columns checked).
-  const steps = page.locator('.mcg-steps');
-  await expect(steps).toContainText('Input text');
-  await expect(steps).toContainText('Columns (comma-separated)');
-  await expect(steps).toContainText('Separator');
-  await expect(steps).toContainText('Merged column name');
-  await expect(steps).toContainText('Keep original columns');
-  await expect(steps).toContainText('Copy output');
-  await expect(page.locator('input[data-wb-import]')).toHaveCount(0);
-  expect(await page.locator('input[name="columns"]').evaluate((el) => (el as HTMLInputElement).value)).toBe('');
-  expect(await page.locator('input[name="separator"]').evaluate((el) => (el as HTMLInputElement).value)).toBe(' ');
-  expect(await page.locator('input[name="mergedName"]').evaluate((el) => (el as HTMLInputElement).value)).toBe('combined');
-  expect(await page.locator('input[name="keepOriginal"]').evaluate((el) => (el as HTMLInputElement).checked)).toBe(true);
-
-  // Rule rows carry the verified truths from the processor branch.
-  const how = page.locator('section[aria-labelledby="how-merging-works"]');
-  await expect(how).toContainText('exact and case-sensitive');
-  await expect(how).toContainText('left to right');
-  await expect(how).toContainText('first two header columns');
-  await expect(how).toContainText('containing only spaces is not empty');
-  await expect(how).toContainText('nothing is skipped');
-  await expect(how).toContainText('always the last column');
-  await expect(how).toContainText('does not change the output');
-
-  const io = page.locator('section[aria-labelledby="input-and-output"]');
-  await expect(io).toContainText('Copy output');
-  await expect(io).toContainText('no download file');
-  await expect(io).toContainText('no trailing line feed');
-  await expect(io).toContainText('always a comma');
-
-  // Closed detail carries the parser quirks and the preview limits.
-  const parserText = (await details.nth(0).evaluate((el) => el.textContent ?? '')).toLowerCase();
-  expect(parserText).toContain('blank first line falls back to comma');
-  expect(parserText).toContain('column1');
-  expect(parserText).toContain('past the last header');
-  const limitsText = (await details.nth(1).evaluate((el) => el.textContent ?? '')).toLowerCase();
-  expect(limitsText).toContain('first 50 output rows');
-  expect(limitsText).toContain('49 data rows');
-  expect(limitsText).toContain('600 lines');
-  expect(limitsText).toContain('120,000 characters');
-
-  // Failures quote the processor message (data-extras.ts) verbatim.
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText(EMPTY_ERROR);
-
-  // Visible FAQs and structured data align 1:1 when FAQs exist.
-  const visibleQuestions = (await page.locator('.faq-item summary').allTextContents()).map((v) => v.trim());
-  const visibleAnswers = await page.locator('.faq-answer p').allTextContents();
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph']?.find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (visibleQuestions.length > 0) {
-    expect(faqNode).toBeTruthy();
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(visibleAnswers);
-  } else {
-    expect(faqNode).toBeFalsy();
-  }
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'CSV Merge Columns' });
-
-  expect(uploads).toEqual([]);
+test('csv-merge-columns landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/data-tools/csv-merge-columns/');
 });
 
 test('csv-merge-columns worked example and probe cases replay through the real controls with exact output and meta', async ({ page }) => {

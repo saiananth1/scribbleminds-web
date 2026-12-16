@@ -1,361 +1,43 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 
-interface Props {
-  marketing: ToolMarketingContent;
-  slug: string;
-  locale: Locale;
-}
+interface Props { slug: string; marketing: ToolMarketingContent }
 
-const { marketing, locale } = Astro.props;
-const sections = [
-  { id: 'compress-steps', label: 'Compress a batch' },
-  { id: 'worked-example', label: 'Worked example' },
-  { id: 'downloads-naming', label: 'Downloads and naming' },
-  { id: 'settings-limits', label: 'Format, quality and limits' },
-  { id: 'if-it-fails', label: 'If the run stops' },
-] as const;
-const compressHref = localizedPath('/image-tools/compress-image/', locale);
-const resizeHref = localizedPath('/image-tools/resize-image/', locale);
+const { slug, marketing } = Astro.props;
+const howToSteps = [
+  "Choose the image files to compress in one run.",
+  "Set Format to JPG, WebP, or PNG and Quality, 70 by default.",
+  "Select Batch Compress and download the ZIP or the single file.",
+];
+const formatChoices = [
+  {
+    situation: 'Photographs for upload forms',
+    advice: 'Keep the default JPG at Quality 70. A noisy 240 × 160 PNG keeps its pixels while shrinking to less than half its bytes, which clears most portal limits.',
+  },
+  {
+    situation: 'Graphics with transparency',
+    advice: 'Switch Format to PNG or WebP before running. JPG has no alpha channel, so transparent corners in icons would fill with a solid color.',
+  },
+  {
+    situation: 'One file needs its own ceiling',
+    advice: 'When a single photo must fit an exact byte limit rather than a shared quality, compress it against that number directly.',
+    next: { label: 'Fit one image under a byte limit', href: '/image-tools/compress-image/' },
+  },
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-
-  <section class="bc-section" aria-labelledby="compress-steps">
-    <h2 id="compress-steps" tabindex="-1">Compress a batch with one set of settings</h2>
-    <ol class="bc-steps">
-      <li>
-        <h3>Choose files</h3>
-        <p>
-          Under <strong>Choose file(s)</strong>, select <strong>Choose files</strong> or drop several images into
-          the area above. The picker accepts more than one file at a time; keep the set to 20 files or fewer — see
-          <a href="#settings-limits">Format, quality and limits</a> for why.
-        </p>
-      </li>
-      <li>
-        <h3>Set Format and Quality once</h3>
-        <p>
-          <strong>Format</strong> starts at <code>jpg</code> (options: <code>jpg</code>, <code>webp</code>,
-          <code>png</code>) and <strong>Quality</strong> starts at <strong>70</strong>. Both apply to every file in
-          the batch. There are no width, height or target-size fields here: each image keeps its own dimensions.
-        </p>
-      </li>
-      <li>
-        <h3>Select Batch Compress, then download</h3>
-        <p>
-          Select <strong>Batch Compress</strong>. The result line reads “Converted N image(s) to JPG.” — with
-          “Delivered as ZIP.” added when two or more files were chosen. Download the single file or the ZIP below.
-        </p>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
+  <section class="guide-tip" aria-labelledby="compress-three-to-jpg">
+    <h2 id="compress-three-to-jpg" tabindex="-1">Example: three PNGs to JPG at Quality 70</h2>
+    <p>Selecting a noisy 240 × 160 photo, a 240 × 120 gradient scene, and a tiny 48 × 32 solid at <strong>Format</strong> JPG and <strong>Quality</strong> 70 downloads <strong>converted-images.zip</strong> with three renamed .jpg entries. The confirmation reads “Converted 3 image(s) to JPG. Delivered as ZIP.” beside a per-file savings table.</p>
+    <p>A single file downloads alone with no ZIP step. One undecodable file stops the whole batch with the decoder message, a 21-file selection fails instead of trimming to 20, and Quality rounds and clamps to 1–100.</p>
   </section>
-
-  <section class="bc-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">Worked example: three files at the defaults</h2>
-    <p>
-      At the defaults (<strong>Format</strong> <code>jpg</code>, <strong>Quality</strong> 70) every file is
-      re-encoded to JPG at its original width and height. The same output format produced very different changes:
-    </p>
-    <div class="bc-table-wrap">
-      <table class="bc-table">
-        <caption>Input PNG to JPG output at quality 70, dimensions unchanged</caption>
-        <thead>
-          <tr>
-            <th scope="col">File</th>
-            <th scope="col">Dimensions</th>
-            <th scope="col">Input</th>
-            <th scope="col">JPG output</th>
-            <th scope="col">Change</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><code>noisy-photo.png</code> → <code>noisy-photo.jpg</code></td>
-            <td>240 × 160</td>
-            <td>115,652 bytes</td>
-            <td>20,485 bytes</td>
-            <td>-82.3%</td>
-          </tr>
-          <tr>
-            <td><code>gradient-scene.png</code> → <code>gradient-scene.jpg</code></td>
-            <td>240 × 120</td>
-            <td>57,513 bytes</td>
-            <td>1,431 bytes</td>
-            <td>-97.5%</td>
-          </tr>
-          <tr>
-            <td><code>tiny-solid.png</code> → <code>tiny-solid.jpg</code></td>
-            <td>48 × 32</td>
-            <td>149 bytes</td>
-            <td>278 bytes</td>
-            <td>+86.6% — grows</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <p>
-      The tiny solid file grows because a JPG file carries headers and encoding tables that a 149-byte PNG does
-      not need. Re-encoding at the same dimensions can therefore make an already small image larger — check each
-      output instead of assuming every file shrank.
-    </p>
-    <p>
-      Byte counts are a Node sharp re-encode at the same Format, Quality and dimensions. The browser canvas
-      encoder used by the tool writes different bytes, so treat the direction of each change and the unchanged
-      dimensions as the checkable pattern, not the exact totals.
-    </p>
-  </section>
-
-  <section class="bc-section" aria-labelledby="downloads-naming">
-    <h2 id="downloads-naming" tabindex="-1">One file downloads alone; two or more download as one ZIP</h2>
-    <dl class="bc-rows">
-      <div>
-        <dt>Single file</dt>
-        <dd>
-          One chosen file downloads on its own, named from its original name with the last extension replaced:
-          <code>tiny-solid.png</code> at Format <code>jpg</code> downloads as <code>tiny-solid.jpg</code>.
-        </dd>
-      </div>
-      <div>
-        <dt>Two or more files</dt>
-        <dd>
-          The batch downloads as a single ZIP named <code>converted-images.zip</code> with one entry per input
-          file, each entry named the same way, for example <code>noisy-photo.jpg</code> beside
-          <code>gradient-scene.jpg</code> inside that ZIP. There is no separate download per file in a multi-file
-          run.
-        </dd>
-      </div>
-      <div>
-        <dt>Duplicate stems</dt>
-        <dd>
-          Two inputs that share a stem — <code>photo.png</code> and <code>photo.jpg</code> in one batch — both
-          become <code>photo.jpg</code> at Format <code>jpg</code>. No numbering is added, so the ZIP can hold
-          two entries with the same name. Rename one input first when distinct entry names matter.
-        </dd>
-      </div>
-      <div>
-        <dt>Dimensions</dt>
-        <dd>Width and height never change in this tool. If the dimensions themselves are the problem, resize first with <a href={resizeHref}>Resize image</a>, then compress the smaller copies here.</dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="bc-section" aria-labelledby="settings-limits">
-    <h2 id="settings-limits" tabindex="-1">Format, quality and limits</h2>
-    <p>
-      One Format and one Quality cover the whole batch, whatever format each input file had. Quality is rounded
-      and clamped to 1–100 when the batch is encoded, and it has no effect at Format <code>png</code>: PNG output
-      is a lossless re-encode, so a lower Quality does not shrink it. For a different quality on a single image,
-      use <a href={compressHref}>Compress image</a> instead.
-    </p>
-    <details class="bc-technical">
-      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="bc-rows">
-          <div>
-            <dt>Picker</dt>
-            <dd>The file field lists <code>.png</code>, <code>.jpg</code>, <code>.jpeg</code>, <code>.webp</code>, <code>.gif</code>, <code>.avif</code>, <code>.bmp</code>, <code>.svg</code>, <code>.tiff</code>, <code>.heic</code>, <code>.ico</code> and <code>.tga</code>, and allows multiple files. Whether a chosen file can be used is decided when the browser decodes it as an image, not by its name.</dd>
-          </div>
-          <div>
-            <dt>Files decoded</dt>
-            <dd>Only the first 20 chosen files are decoded. Choosing a 21st file makes the run fail when it reaches that file, with no download produced — split larger sets into runs of 20 or fewer.</dd>
-          </div>
-          <div>
-            <dt>Per-image size</dt>
-            <dd>Each image is drawn onto a canvas at its own dimensions. An image over 40,000,000 pixels stops the whole run with “Image exceeds the 40-megapixel browser canvas limit.” There is no per-side pixel cap or per-file byte cap in this processor beyond that total.</dd>
-          </div>
-          <div>
-            <dt>One still per file</dt>
-            <dd>Each input produces one still image file. Animation timing from an animated source is not written into the JPG, WebP or PNG output.</dd>
-          </div>
-          <div>
-            <dt>ZIP contents</dt>
-            <dd>The ZIP stores the already-encoded JPG, WebP or PNG bytes as stored entries under <code>converted-images.zip</code>; the archive step adds entry headers and names, and no extra compression pass.</dd>
-          </div>
-          <div>
-            <dt>Settings error</dt>
-            <dd>Starting a run with no files chosen stops with “Choose at least one image first.” and produces no download.</dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
-
-  <section class="bc-section" aria-labelledby="if-it-fails">
-    <h2 id="if-it-fails" tabindex="-1">One bad file stops the whole batch</h2>
-    <dl class="bc-rows bc-rows-failures">
-      <div>
-        <dt>A file the browser cannot decode as an image</dt>
-        <dd>
-          All chosen files are decoded before any encoding starts, and there is no per-file skip: one damaged
-          file, or a file renamed to an image extension whose contents are something else, stops the run with a
-          decoding error and no download — even when the other files are fine. Remove or re-export that file,
-          then run the rest of the set again.
-        </dd>
-      </div>
-      <div>
-        <dt>“Image exceeds the 40-megapixel browser canvas limit.”</dt>
-        <dd>One image is over 40,000,000 pixels. Shrink that image first, or leave it out and run the remaining files.</dd>
-      </div>
-      <div>
-        <dt>21 or more files chosen</dt>
-        <dd>Only the first 20 files are decoded, and the run then fails at the 21st with no download. Split the set into batches of 20 or fewer files.</dd>
-      </div>
-      <div>
-        <dt>“Canvas 2D context is unavailable.” / “Could not encode image.”</dt>
-        <dd>The drawing surface could not be created, or the encoded file could not be written. Retry the same set; if the message repeats, try a browser with canvas 2D support.</dd>
-      </div>
-    </dl>
-  </section>
+  <ToolGuideOptions
+    id="jpg-webp-or-png"
+    title="JPG, WebP, or PNG output?"
+    intro="Match the format to the content: photos shrink best as JPG, artwork needs alpha."
+    options={formatChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .bc-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .bc-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .bc-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .bc-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .bc-section p { margin: 0; max-inline-size: 76ch; }
-  .bc-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .bc-section a:hover, .bc-section a:focus-visible { text-decoration-thickness: 2px; }
-  .bc-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- steps --- */
-  .bc-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: bc-step;
-  }
-  .bc-steps li {
-    counter-increment: bc-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .bc-steps li::before {
-    content: counter(bc-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .bc-steps p { margin: 0; }
-
-  /* --- worked-example table --- */
-  .bc-table-wrap {
-    overflow-x: auto;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    max-inline-size: 100%;
-  }
-  .bc-table {
-    inline-size: 100%;
-    border-collapse: collapse;
-    font-size: 0.9375rem;
-    font-variant-numeric: tabular-nums;
-  }
-  .bc-table caption {
-    padding: 12px 16px;
-    text-align: start;
-    font-weight: 600;
-    color: var(--deep-blue, #051c2c);
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .bc-table th, .bc-table td {
-    padding: 10px 16px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    text-align: start;
-    vertical-align: top;
-  }
-  .bc-table thead th {
-    background: var(--canvas-soft, #f7f7f7);
-    font-weight: 700;
-    color: var(--ink, #333);
-  }
-  .bc-table td { overflow-wrap: anywhere; }
-
-  /* --- labelled rows --- */
-  .bc-rows { display: grid; margin: 0; }
-  .bc-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .bc-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .bc-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .bc-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .bc-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  /* --- technical details --- */
-  .bc-technical {
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    border-block-end: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-  }
-  .bc-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    list-style: none;
-    cursor: pointer;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-  }
-  .bc-technical summary::-webkit-details-marker { display: none; }
-  .bc-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .bc-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .bc-technical[open] :global(svg) { transform: rotate(90deg); }
-  .bc-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
-  .bc-technical > div { padding-block-end: 8px; }
-
-  @media (min-width: 640px) {
-    .bc-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .bc-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (min-width: 768px) {
-    .bc-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .bc-section * { transition: none; }
-  }
-</style>

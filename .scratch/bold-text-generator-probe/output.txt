@@ -1,0 +1,40 @@
+
+=== A range boundaries + digits boundaries ===
+input  JSON: "AaZz09"
+output JSON: "𝐀𝐚𝐙𝐳𝟎𝟗"
+output code points: U+1D400 U+1D41A U+1D419 U+1D433 U+1D7CE U+1D7D7
+
+=== worked example: mixed case, digits, punctuation ===
+input  JSON: "Bold Sale 2026!"
+output JSON: "𝐁𝐨𝐥𝐝 𝐒𝐚𝐥𝐞 𝟐𝟎𝟐𝟔!"
+output code points: U+1D401 U+1D428 U+1D425 U+1D41D U+0020 U+1D412 U+1D41A U+1D425 U+1D41E U+0020 U+1D7D0 U+1D7CE U+1D7D0 U+1D7D4 U+0021
+
+=== second worked line: punctuation, @ and # pass through ===
+input  JSON: "Launch: café @sale #sale"
+output JSON: "𝐋𝐚𝐮𝐧𝐜𝐡: 𝐜𝐚𝐟é @𝐬𝐚𝐥𝐞 #𝐬𝐚𝐥𝐞"
+output code points: U+1D40B U+1D41A U+1D42E U+1D427 U+1D41C U+1D421 U+003A U+0020 U+1D41C U+1D41A U+1D41F U+00E9 U+0020 U+0040 U+1D42C U+1D41A U+1D425 U+1D41E U+0020 U+0023 U+1D42C U+1D41A U+1D425 U+1D41E
+
+=== unicode passthrough ===
+input  JSON: "Café Ωμέγα 😀 𝐀 é"
+output JSON: "𝐂𝐚𝐟é Ωμέγα 😀 𝐀 𝐞́"
+output code points: U+1D402 U+1D41A U+1D41F U+00E9 U+0020 U+03A9 U+03BC U+03AD U+03B3 U+03B1 U+0020 U+1F600 U+0020 U+1D400 U+0020 U+1D41E U+0301
+
+=== spaces, tab, newline preserved ===
+input  JSON: "Line one\n\tindented 2"
+output JSON: "𝐋𝐢𝐧𝐞 𝐨𝐧𝐞\n\t𝐢𝐧𝐝𝐞𝐧𝐭𝐞𝐝 𝟐"
+output code points: U+1D40B U+1D422 U+1D427 U+1D41E U+0020 U+1D428 U+1D427 U+1D41E U+000A U+0009 U+1D422 U+1D427 U+1D41D U+1D41E U+1D427 U+1D42D U+1D41E U+1D41D U+0020 U+1D7D0
+
+=== empty string ===
+input  JSON: ""
+output JSON: ""
+output code points: 
+
+=== whitespace only ===
+input  JSON: "   \n\t"
+output JSON: "   \n\t"
+output code points: U+0020 U+0020 U+0020 U+000A U+0009
+
+=== full digit range ===
+input  JSON: "0123456789"
+output JSON: "𝟎𝟏𝟐𝟑𝟒𝟓𝟔𝟕𝟖𝟗"
+output code points: U+1D7CE U+1D7CF U+1D7D0 U+1D7D1 U+1D7D2 U+1D7D3 U+1D7D4 U+1D7D5 U+1D7D6 U+1D7D7

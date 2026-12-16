@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 
 // The processor (src/tools/suite/calc-suite.ts, ctr/cpm/cpc shared branch)
@@ -43,55 +43,8 @@ async function outputRows(page: Page) {
   );
 }
 
-test('cpm-calculator landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/business-tools\/cpm-calculator\/$/);
-  await expect(page.getByRole('heading', { name: 'CPM Calculator', level: 1 })).toBeVisible();
-
-  for (const id of ['calculate-cpm', 'worked-examples', 'how-cpm-is-counted', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and outputs; there is no example download.
-  const steps = page.locator('.cpm-steps');
-  await expect(steps).toContainText('Impressions');
-  await expect(steps).toContainText('Ad spend');
-  await expect(steps).toContainText('Clicks');
-  await expect(steps).toContainText('Calculate CPM');
-  await expect(steps).toContainText('CTR (Click-Through Rate)');
-  await expect(steps).toContainText('CPM (Cost per 1,000 Impr.)');
-  await expect(steps).toContainText('CPC (Cost per Click)');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verified outputs, including the
-  // defaults, smaller/larger buys and the rounding case.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('CPM: 5.00 per 1,000 impressions');
-  await expect(examples).toContainText('CPM: 2.00 per 1,000 impressions');
-  await expect(examples).toContainText('CPM: 4.00 per 1,000 impressions');
-  await expect(examples).toContainText('1.234%');
-  await expect(examples).toContainText('CPM 5.00');
-
-  // Technical detail stays in a closed disclosure until opened.
-  const details = page.locator('.cpm-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await expect(page.locator('section[aria-labelledby="limits-and-errors"]')).toContainText('500,000.00');
-  await details.locator('summary').click();
-  await expect(details).toContainText('CTR 2.00% · CPM 5.00 · CPC 0.25');
-  await expect(details).toContainText('100000.5');
-
-  expect(uploads).toEqual([]);
+test('cpm-calculator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/business-tools/cpm-calculator/');
 });
 
 test('cpm-calculator replay with the defaults: 500 / 100000 is CPM 5.00', async ({ page }) => {

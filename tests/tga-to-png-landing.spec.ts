@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -54,117 +54,8 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('tga-to-png landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/tga-to-png/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/tga-to-png\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert TGA to PNG', level: 1 })).toBeVisible();
-
-  // No downloadable examples in the guide, and none of the banned trust phrases in the visible copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|stays intact|no uploads? required|zero uploads/i,
-  );
-
-  // Section shell: section headings focusable, back-to-tool link.
-  for (const id of ['convert-steps', 'worked-example', 'origin-and-alpha', 'rle-and-footer', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Fixture headers and stored pixel order: bottom-first row order in the 24-bit file (first stored
-  // pixel is the display bottom-left BGR 110,230,20; last is the display top-right BGR 115,30,230),
-  // top-first with BGRA sweep in the 32-bit file, type 10 + footer signature in the RLE file.
-  const bottom = await readFile(bottomTga);
-  expect(bottom.length).toBe(162);
-  expect([bottom[1], bottom[2], bottom[16], bottom[17]]).toEqual([0, 2, 24, 0x00]);
-  expect(bottom.readUInt16LE(12)).toBe(8);
-  expect(bottom.readUInt16LE(14)).toBe(6);
-  expect([...bottom.subarray(18, 21)]).toEqual([110, 230, 20]);
-  expect([...bottom.subarray(bottom.length - 3)]).toEqual([115, 30, 230]); // last stored = top-right
-
-  const top = await readFile(topTga);
-  expect(top.length).toBe(210);
-  expect([top[1], top[2], top[16], top[17]]).toEqual([0, 2, 32, 0x28]);
-  expect([...top.subarray(18, 22)]).toEqual([10, 30, 20, 0]); // top-left BGRA, alpha 0
-  expect([...top.subarray(18 + 7 * 4, 18 + 8 * 4)]).toEqual([115, 30, 230, 255]); // top-right BGRA
-
-  const rle = await readFile(rleTga);
-  expect(rle.length).toBe(102);
-  expect(rle[2]).toBe(10);
-  expect(rle.subarray(rle.length - 18, rle.length - 1).toString('ascii')).toBe('TRUEVISION-XFILE.');
-
-  // Steps quote the real controls; the worked example carries the probe-verified numbers.
-  const steps = page.locator('.tgp-steps');
-  await expect(steps).toContainText('Choose TGA');
-  await expect(steps).toContainText('.tpic');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('Convert TGA to PNG');
-  await expect(steps).toContainText('texture.png');
-  const example = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(example).toContainText('8 × 6');
-  await expect(example).toContainText('162 B');
-  await expect(example).toContainText('210 B');
-  await expect(example).toContainText('288 B');
-  await expect(example).toContainText('342 B');
-  await expect(example).toContainText('20, 30, 10');
-  await expect(example).toContainText('140, 110, 110, 128');
-
-  // Origin/alpha truths: descriptor followed (bit 5, bit 4 probed), alpha sweep exact incl. hidden RGB.
-  const origin = page.locator('section[aria-labelledby="origin-and-alpha"]');
-  await expect(origin).toContainText('bit 5');
-  await expect(origin).toContainText('20, 30, 10, 0');
-  await expect(origin).toContainText('alpha 0');
-  await expect(origin.locator('a[href="/image-tools/tga-to-jpg/"]')).toBeVisible();
-  await expect(origin.locator('a[href="/image-tools/resize-image/"]')).toBeVisible();
-
-  // RLE honesty: footer-bearing fixture exact, no-footer shape refused and re-save advice (never a blanket RLE claim).
-  const rleSection = page.locator('section[aria-labelledby="rle-and-footer"]');
-  await expect(rleSection).toContainText('TRUEVISION-XFILE.');
-  await expect(rleSection).toContainText('102 B');
-  await expect(rleSection).toContainText('170 B');
-  await expect(rleSection).toContainText('Only that fixture shape was checked');
-
-  // Limits, identification rules and failure wording live in closed detail until opened.
-  const details = page.locator('.tgp-technical');
-  await expect(details).not.toHaveAttribute('open', '');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText(
-    'This TGA file uses compression or a pixel depth this tool cannot read. Re-save it as an uncompressed 24-bit or 32-bit TGA and try again.',
-  );
-  await expect(details).toContainText(
-    'This file could not be read as a supported image. Choose a valid file in one of the listed formats.',
-  );
-  await expect(details).toContainText(
-    'This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.',
-  );
-  await expect(details).toContainText('Check the image settings and try again.');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('tga-to-png landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/tga-to-png/');
 });
 
 test('tga-to-png test fixtures run through the real controls: exact pixels from both stored origins, footer RLE, published refusals', async ({ page }) => {

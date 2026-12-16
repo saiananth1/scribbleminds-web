@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding } from './public-guide';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { PDFDocument } from 'pdf-lib';
@@ -40,24 +40,8 @@ async function protectedBytes(page: Page, password: string) {
   return downloadPdf(page);
 }
 
-test('unlock-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/unlock-pdf/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page).toHaveTitle(/Unlock PDF — Remove a Password You Know/);
-  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
-    'content',
-    /Remove PDF password encryption in your browser with the open or owner password\. Wrong passwords download nothing, and your file and password are never uploaded\./,
-  );
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/unlock-pdf\/$/);
-  await expect(page.getByRole('heading', { name: 'Unlock PDF', level: 1 })).toBeVisible();
-
-  const comparison = page.locator('.tool-comparison table');
-  await expect(comparison).toContainText('Open (user) password');
-  await expect(comparison).toContainText('Owner password');
-  await expect(comparison).toContainText('A password prompt appears before any page.');
-
+test('unlock-pdf landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/unlock-pdf/');
   const app = await page.goto('/app/unlock-pdf/');
   expect(app?.status()).toBe(200);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /\bnoindex\b/);

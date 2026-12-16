@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,349 +10,37 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing, locale } = Astro.props;
+const { marketing, slug } = Astro.props;
 
-const sections = [
-  { id: 'convert-steps', label: 'Convert PSD to PNG' },
-  { id: 'worked-example', label: 'Worked example' },
-  { id: 'composite-transparency', label: 'Composite, layers and transparency' },
-  { id: 'if-it-fails', label: 'If conversion stops' },
-] as const;
-
-const jpgHref = localizedPath('/image-tools/psd-to-jpg/', locale);
-const resizeHref = localizedPath('/image-tools/resize-image/', locale);
-
-// Worked-example numbers verified with .scratch/psd-to-png-probe/probe.mjs, which mirrors
-// src/tools/image/image-codecs.ts (readImages with frameCount 1, then the PNG write with no
-// prepareOutput change) using the repo Magick WASM x86 build. Fixture:
-// tests/fixtures/examples/psd-to-png/layers.psd (test asset, never served here).
+const exportChoices = [
+  {
+    situation: 'A client or developer cannot open Photoshop files',
+    advice: 'Export with both size fields blank and send the PNG. The recipient sees the merged design exactly as saved.',
+    next: { label: 'Fit the PNG for the web', href: '/image-tools/resize-image/' },
+  },
+  {
+    situation: 'The mockup must sit inside slides or a document',
+    advice: 'Place the PNG directly on any background color. See-through areas stay clear instead of arriving boxed in white.',
+  },
+  {
+    situation: 'The PNG feels too heavy to attach to an email',
+    advice: 'Send a JPG version for quick review rounds and keep the PNG as the faithful master. Reviewers still see the full design.',
+    next: { label: 'Convert PSD to JPG instead', href: '/image-tools/psd-to-jpg/' },
+  },
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-
-  <section class="pp-section" aria-labelledby="convert-steps">
-    <h2 id="convert-steps" tabindex="-1">Convert a PSD to PNG</h2>
-    <ol class="pp-steps">
-      <li>
-        <h3>Choose PSD</h3>
-        <p>
-          Under <strong>Source image</strong>, select <strong>Choose PSD</strong> or drag one{' '}
-          <code>.psd</code> file into the area above. One PSD is converted per run. The picture that
-          comes out is the flattened composite saved inside the file, not a stack of its layers.
-        </p>
-      </li>
-      <li>
-        <h3>Leave the size blank, or set one side</h3>
-        <p>
-          Leave <strong>Width (px)</strong> and <strong>Height (px)</strong> empty to keep the composite
-          at its saved size. Set one side to scale the other proportionally, or set both to fit the
-          picture inside that box without changing its shape. There is no quality slider for PNG.
-        </p>
-      </li>
-      <li>
-        <h3>Convert PSD to PNG, then download</h3>
-        <p>
-          Select <strong>Convert PSD to PNG</strong> and download the PNG, named from your file with the
-          extension changed — <code>photo.psd</code> becomes <code>photo.png</code>. Where the composite
-          is see-through, check those areas over a contrasting background before you rely on them.
-        </p>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="psd-to-png-example">
+    <h2 id="psd-to-png-example" tabindex="-1">Example: sending a homepage mockup for review</h2>
+    <p>A designer finishes a homepage mockup and the client has no program that opens Photoshop files. Choosing the file with both size fields blank exports the merged view as a PNG.</p>
+    <p>The client sees text, shapes, and photos exactly as saved. Transparent margins stay see-through, so the mockup drops cleanly onto any slide background.</p>
   </section>
 
-  <section class="pp-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">Worked example: red half, clear half, layer set aside</h2>
-    <p class="pp-lede">
-      The check file is 48 × 24 px (908 B): an <code>8BPS</code> version 1 PSD with 4 channels, depth 8
-      and RGB colour mode. Its saved composite is opaque red on the left half and fully clear on the right
-      half, while its one editable layer holds the opposite halves. With both size fields blank, the
-      downloaded PNG is also 48 × 24 px (118 B in the processor-equivalent probe), and the sampled pixels
-      match the decoded composite exactly:
-    </p>
-    <div class="pp-table-wrap" role="region" aria-label="Worked example PSD to PNG pixels" tabindex="0">
-      <table>
-        <thead>
-          <tr><th scope="col">Pixel</th><th scope="col">Decoded composite (RGBA)</th><th scope="col">Downloaded PNG (RGBA)</th></tr>
-        </thead>
-        <tbody>
-          <tr><th scope="row">Red half, (8, 12)</th><td>220, 35, 35, 255</td><td>220, 35, 35, 255</td></tr>
-          <tr><th scope="row">Last red column, (23, 12)</th><td>220, 35, 35, 255</td><td>220, 35, 35, 255</td></tr>
-          <tr><th scope="row">First clear column, (24, 12)</th><td>0, 0, 0, 0</td><td>0, 0, 0, 0</td></tr>
-          <tr><th scope="row">Clear half, (40, 12)</th><td>0, 0, 0, 0</td><td>0, 0, 0, 0</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p>
-      Setting Width to 24 instead fits the same picture to 24 × 12 px (142 B in the probe). Mid-half pixels
-      keep their values — (4, 6) is still 220, 35, 35, 255 and (23, 6) is still 0, 0, 0, 0 — while the two
-      columns next to the colour change blend during resizing, with alpha 241 at (11, 6) and alpha 14 at
-      (12, 6). Edge blending like that is expected whenever a picture is scaled; it is not present at the
-      saved size, where column 23 is fully red and column 24 is fully clear. A different PNG encoder writes
-      a different byte count for the same pixels (146 B for this picture); size here means the measured
-      probe output, not a fixed PNG byte count for every PSD.
-    </p>
-  </section>
-
-  <section class="pp-section" aria-labelledby="composite-transparency">
-    <h2 id="composite-transparency" tabindex="-1">Only the saved composite is converted; transparency is kept</h2>
-    <dl class="pp-rows">
-      <div>
-        <dt>Layers, masks and effects do not carry over</dt>
-        <dd>
-          The converter reads the flattened composite saved inside an 8-bit RGB PSD and writes that single
-          picture as PNG. Editable layers, adjustment masks, layer effects and Smart Objects are discarded —
-          in the worked example the download follows the composite (red left, clear right), not the editable
-          layer alone (clear left, red right). To change what the PNG shows, edit the PSD in Photoshop,
-          re-save it, and convert the new composite.
-        </dd>
-      </div>
-      <div>
-        <dt>Alpha carries into the PNG</dt>
-        <dd>
-          Clear pixels come out with alpha 0 and solid pixels stay opaque — the worked example's right half
-          holds alpha 0 in the download, with nothing filled behind the picture. That is the difference from{' '}
-          <a href={jpgHref}>PSD to JPG</a>, where JPG has no alpha channel and clear areas are flattened onto
-          white.
-        </dd>
-      </div>
-      <div>
-        <dt>Colour is mapped to 8-bit sRGB</dt>
-        <dd>
-          Decoded pixels are normalized to 8-bit sRGB before the lossless PNG write: an embedded colour
-          profile is converted to sRGB, and files without one are treated as sRGB. Saturated or profiled
-          originals can therefore look different from the PSD. Keep the PSD itself if you need its original
-          colour range.
-        </dd>
-      </div>
-      <div>
-        <dt>A saved composite must be present</dt>
-        <dd>
-          Photoshop stores the flattened preview alongside the editable layers only when the file is saved
-          with Maximize Compatibility enabled. Without that saved composite there is nothing for this tool to
-          read, and complex layer effects are not rebuilt from the layers here — re-save the PSD with
-          Maximize Compatibility on and convert again. Embedded metadata such as location and camera details
-          is stripped from the PNG either way. To set an exact output size first, use{' '}
-          <a href={resizeHref}>Resize Image</a> on a copy.
-        </dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="pp-section" aria-labelledby="if-it-fails">
-    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
-    <p class="pp-lede">
-      A refused run produces no download. The limits and the exact refusal wording are listed below.
-    </p>
-    <details class="pp-technical">
-      <summary>Technical details, limits and failure messages <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="pp-rows pp-rows-failures">
-          <div>
-            <dt>File and dimension limits</dt>
-            <dd>
-              One PSD file up to 16 MB, up to 4,096 px on either side and 12.5 megapixels in total. The caps
-              are checked before any Width or Height resizing, so typing a smaller size here cannot rescue a
-              composite that is already over them — shrink a copy first.
-            </dd>
-          </div>
-          <div>
-            <dt>Output name</dt>
-            <dd>
-              The PNG takes your file name with its extension replaced by <code>.png</code> —{' '}
-              <code>photo.psd</code> becomes <code>photo.png</code>. Path separators and control characters
-              in the name are replaced with underscores, and a name left empty once its extension is removed
-              falls back to <code>image</code>.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;This PSD could not be read. Re-save it as an 8-bit RGB file with Maximize Compatibility enabled, then try again.&rdquo;</dt>
-            <dd>
-              The file did not pass the PSD header check — signature <code>8BPS</code>, version 1, depth 8 at
-              bytes 22–23 and RGB colour mode (value 3) at bytes 24–25 — or its saved composite could not be
-              decoded. Common causes are a 16-bit, CMYK, grayscale or PSB (large-document) save, a PSD saved
-              without its flattened composite, or other bytes renamed to <code>.psd</code>. Re-save a copy as
-              8-bit RGB with Maximize Compatibility enabled, then try again. Renaming the file does not change
-              its header.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
-            <dd>
-              The saved composite is over 4,096 px on a side or over 12.5 megapixels in total. Resize a copy
-              in Photoshop and convert that copy.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
-            <dd>
-              The header passed but the picture itself could not be decoded — commonly a damaged or truncated
-              PSD. Re-export the file and check its contents before trying again.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
-            <dd>
-              A Width or Height value was not a whole number from 1 to 4,096 px. Clear the field to keep the
-              saved side, or type a valid value and convert again.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
-            <dd>
-              The PNG encode failed on this device. Reducing Width or Height is the practical next step.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
-            <dd>
-              The conversion ran out of time on this device. A smaller composite is the reliable fix; retrying
-              the same large file usually reaches the same stop.
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
+  <ToolGuideOptions
+    id="psd-to-png-decisions"
+    title="Choosing the right export for a Photoshop file"
+    intro="Match the export to what the recipient needs to do with the picture."
+    options={exportChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .pp-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .pp-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .pp-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .pp-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .pp-section p { margin: 0; max-inline-size: 76ch; }
-  .pp-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .pp-section a:hover, .pp-section a:focus-visible { text-decoration-thickness: 2px; }
-  .pp-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-  .pp-lede { max-inline-size: 72ch; }
-
-  /* --- steps --- */
-  .pp-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: pp-step;
-  }
-  .pp-steps li {
-    counter-increment: pp-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .pp-steps li::before {
-    content: counter(pp-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .pp-steps p { margin: 0; }
-
-  /* --- labelled rows --- */
-  .pp-rows { display: grid; margin: 0; }
-  .pp-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .pp-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .pp-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .pp-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .pp-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  /* --- technical details --- */
-  .pp-technical {
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    border-block-end: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-  }
-  .pp-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    list-style: none;
-    cursor: pointer;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-  }
-  .pp-technical summary::-webkit-details-marker { display: none; }
-  .pp-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .pp-technical[open] :global(svg) { transform: rotate(90deg); }
-  .pp-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .pp-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
-  .pp-technical > div { padding-block-end: 8px; }
-
-  /* --- worked example table --- */
-  .pp-table-wrap {
-    overflow-x: auto;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    max-inline-size: 100%;
-  }
-  .pp-section table {
-    inline-size: 100%;
-    min-inline-size: 34rem;
-    border-collapse: collapse;
-    font-size: 0.9375rem;
-    font-variant-numeric: tabular-nums;
-  }
-  .pp-section th, .pp-section td {
-    padding: 10px 16px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    text-align: start;
-    vertical-align: top;
-  }
-  .pp-section thead th {
-    background: var(--canvas-soft, #f7f7f7);
-    font-weight: 700;
-    color: var(--ink, #333);
-  }
-  .pp-section tbody th { inline-size: 34%; font-weight: 550; color: var(--deep-blue, #051c2c); }
-  .pp-section td { overflow-wrap: anywhere; }
-
-  @media (min-width: 640px) {
-    .pp-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .pp-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .pp-section * { transition: none; }
-  }
-</style>

@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const payoutChoices = [
+  {
+    situation: 'Confirming a single paycheck figure',
+    advice: 'Read Commission Earned as the payout for the entered sales and rate. At 25000 and 8 that figure is USD 2,000.00, with the headline matching the row.',
+  },
+  {
+    situation: 'Turning closed deals into a revenue forecast',
+    advice: 'Once the payout is settled, project the business side from unit price and volume rather than reusing the commission rows.',
+    next: { label: 'Project totals in Revenue Calculator', href: '/business-tools/revenue-calculator/' },
+  },
+  {
+    situation: 'Checking whether the deals stayed profitable',
+    advice: 'Once the payout is known, compare selling price against unit cost to confirm the deals held up after commission.',
+    next: { label: 'Compare margin in Profit Margin Calculator', href: '/business-tools/profit-margin/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="commission-calculator-example">
+    <h2 id="commission-calculator-example" tabindex="-1">Example: a 25000 quarter at 8 pays USD 2,000.00</h2>
+    <p>A sales rep closes the quarter at 25000 in Total sales ($) with an 8 in Commission rate (%).</p>
+    <p>The headline reads Commission: USD 2,000.00. The rows show Sales Amount USD 25,000.00, Rate 8%, and Commission Earned USD 2,000.00.</p>
+    <p>A negative entry counts as zero before the multiply, so a stray minus sign reports no payout. Zero sales pays zero at any rate.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="commission-calculator-decisions"
+    title="Using the payout in pay and planning"
+    intro="Take the check figure first, then carry the numbers into forecasts and margin checks."
+    options={payoutChoices}
+  />
+</ToolLandingGuide>

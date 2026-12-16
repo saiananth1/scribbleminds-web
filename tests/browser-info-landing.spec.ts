@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 
 // browser-info defines no fields and liveRun: false (src/tools/suite/registry.ts).
@@ -41,54 +41,8 @@ function rowValue(rows: string[][], label: string) {
   return rows.find(([name]) => name === label)?.[1] ?? '';
 }
 
-test('browser-info landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/developer-tools\/browser-info\/$/);
-  await expect(page.getByRole('heading', { name: 'Browser Info', level: 1 })).toBeVisible();
-
-  for (const id of ['read-values', 'row-guide', 'limits-and-privacy']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; there is no example download anywhere in the guide.
-  const steps = page.locator('.bi-steps');
-  await expect(steps).toContainText('Open tool');
-  await expect(steps).toContainText('Browser Info');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  // The row guide names every row the branch emits, in branch order.
-  const guide = page.locator('section[aria-labelledby="row-guide"]');
-  for (const label of ROW_LABELS) {
-    await expect(guide).toContainText(label);
-  }
-  await expect(page.locator('section[aria-labelledby="limits-and-privacy"]')).toContainText('— GB (approx.)');
-  await expect(page.locator('section[aria-labelledby="limits-and-privacy"]')).toContainText('makes no network request of its own');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.bi-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Browser Info', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('browser-info landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/developer-tools/browser-info/');
 });
 
 test('browser-info live replay: one run lists every code row with this browser’s values, and a resize alone changes nothing', async ({ page }) => {

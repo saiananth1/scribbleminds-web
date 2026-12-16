@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import type { Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,427 +10,40 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
 
-const sections = [
-  { id: 'choose-one-type', label: 'Choose one type at a time' },
-  { id: 'worked-examples', label: 'Worked examples' },
-  { id: 'how-each-type-is-formed', label: 'How each type is formed' },
-  { id: 'limits-and-edge-cases', label: 'Limits and edge cases' },
-] as const;
-
-// Counts and lines verified by replicating the extract-from-text branch in
-// src/tools/suite/text-suite.ts in .scratch/extract-from-text-probe/ (probe.mjs,
-// probe2.mjs, probe3.mjs, verify-fixtures.mjs): one selected kind per run,
-// patterns urls/emails/hashtags/numbers, exact-match dedupe via Set in
-// first-seen order, one match per line.
-const examples = [
+const settingChoices = [
   {
-    type: 'URLs',
-    text: 'See https://example.com/guides?id=7&ref=home and http://example.org/a/b#top then https://example.com/guides?id=7&ref=home again.',
-    meta: 'Found 2 unique urls match(es).',
-    shown: 'https://example.com/guides?id=7&ref=home · http://example.org/a/b#top',
+    situation: 'Building a contact list from a thread',
+    advice: 'Run the Email addresses type and copy the one-per-line result. Dedupe is by exact spelling, so differently capitalised copies of one address count separately.',
   },
   {
-    type: 'URLs',
-    text: 'Visit www.example.com or ftp://example.com/file, then https://example.com/page. (https://example.com/in-parens)',
-    meta: 'Found 2 unique urls match(es).',
-    shown: 'https://example.com/page. · https://example.com/in-parens',
+    situation: 'Collecting phone numbers instead',
+    advice: 'Numbers here means plain digit values, not call-ready phone shapes. Use the dedicated phone extractor for subscriber-style digit groups.',
+    next: { label: 'Extract phone numbers instead', href: '/text-tools/extract-phone-numbers/' },
   },
   {
-    type: 'Email addresses',
-    text: 'Write to alice+news@mail.example.com, bob.smith@sub.host.co.uk and alice+news@mail.example.com again.',
-    meta: 'Found 2 unique emails match(es).',
-    shown: 'alice+news@mail.example.com · bob.smith@sub.host.co.uk',
+    situation: 'Gathering @handles from posts',
+    advice: 'Handles follow mention rules rather than email rules, including dots and trailing cleanup. Run the mentions tool on the same paste.',
+    next: { label: 'Collect handles with Extract Mentions', href: '/text-tools/extract-mentions/' },
   },
-  {
-    type: 'Email addresses',
-    text: 'Alice@Example.com alice@example.com ALICE@EXAMPLE.COM Bob@Example.org',
-    meta: 'Found 4 unique emails match(es).',
-    shown: 'Alice@Example.com · alice@example.com · ALICE@EXAMPLE.COM · Bob@Example.org',
-  },
-  {
-    type: '#Hashtags',
-    text: 'Launch #Release and #release #release_notes #2026 #café #CAFÉ end # alone',
-    meta: 'Found 6 unique hashtags match(es).',
-    shown: '#Release · #release · #release_notes · #2026 · #café · #CAFÉ',
-  },
-  {
-    type: 'Numbers',
-    text: 'Temp -12.50 rose 42 and 3.14 then -7 again 42',
-    meta: 'Found 4 unique numbers match(es).',
-    shown: '-12.50 · 42 · 3.14 · -7',
-  },
-] as const;
-
-const decomposedHashtag = '#café';
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-  <section class="xt-section" aria-labelledby="choose-one-type">
-    <h2 id="choose-one-type" tabindex="-1">Paste text, choose one type, then select Extract Matches</h2>
-    <ol class="xt-steps">
-      <li>
-        <span>
-          <strong>Type or paste into Unstructured text.</strong> That textarea is the text input.
-          The only other control is the Extract type select beside it.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Choose one Extract type for the run.</strong> The choices are
-          “URLs (https://...)”, “Email addresses”, “#Hashtags” and “Numbers”, and URLs is the
-          starting choice. One run extracts only the chosen kind — there is no combined
-          URLs-plus-emails output. To collect a second kind, change the choice and run again.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Select Extract Matches.</strong> Read the summary line first, for example
-          “Found 2 unique emails match(es).”, then the list below it: one match per line, in
-          the order each distinct match first occurs. An exact repeat of the same spelling is
-          shown only once.
-        </span>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="extract-one-kind">
+    <h2 id="extract-one-kind" tabindex="-1">One run, one match type</h2>
+    <p>Pasting the thread below and running the URLs type returns the two links in first-seen order, while the email waits for its own run:</p>
+    <pre><code>Read https://example.com/a then https://example.com/b and cc hello@example.org for notes</code></pre>
+    <pre><code>https://example.com/a
+https://example.com/b</code></pre>
+    <p>The status line reads Found 2 unique urls match(es). URLs need an http or https scheme, so bare domains never match, and trailing sentence punctuation stays attached to copied links.</p>
   </section>
 
-  <section class="xt-section" aria-labelledby="worked-examples">
-    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
-    <p>
-      Each row is the exact result for the text shown with that Extract type selected: the
-      summary line and the matches in output order. In the table the matches are separated by
-      <code>·</code>; in the tool itself each one is on its own line.
-    </p>
-    <div class="xt-table-wrap">
-      <table class="xt-table">
-        <thead>
-          <tr>
-            <th scope="col">Extract type</th>
-            <th scope="col">Text entered</th>
-            <th scope="col">Summary line</th>
-            <th scope="col">Matches shown (one per line in the output)</th>
-          </tr>
-        </thead>
-        <tbody>
-          {examples.map((example) => (
-            <tr>
-              <th scope="row">{example.type}</th>
-              <td class="xt-example-text"><code>{example.text}</code></td>
-              <td>{example.meta}</td>
-              <td>{example.shown}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-    <p>
-      The second URL row shows two rules at once: <code>www.example.com</code> and
-      <code>ftp://example.com/file</code> are not extracted because neither starts with
-      <code>http://</code> or <code>https://</code>, and the full stop at the end of
-      <code>https://example.com/page.</code> is kept as part of that match, while the URL in
-      parentheses stops before the closing <code>)</code>.
-    </p>
-    <p>
-      The other rows show that repeats are compared as exact spellings. The repeated URL,
-      email address and number each appear once, but <code>Alice@Example.com</code>,
-      <code>alice@example.com</code> and <code>ALICE@EXAMPLE.COM</code> are three different
-      lines, as are <code>#Release</code> and <code>#release</code>.
-    </p>
-  </section>
-
-  <section class="xt-section" aria-labelledby="how-each-type-is-formed">
-    <h2 id="how-each-type-is-formed" tabindex="-1">How each type is formed</h2>
-    <dl class="xt-rows">
-      <div>
-        <dt>URLs must start with http:// or https://</dt>
-        <dd>
-          A URL match starts at <code>http://</code> or <code>https://</code> — the scheme
-          letters are matched without regard to case, so <code>HTTPS://EXAMPLE.COM/A</code>
-          counts and keeps its spelling. At least one further character must follow the
-          <code>//</code>. A bare domain, a <code>www.</code> address, an
-          <code>ftp://</code> address and a <code>mailto:</code> link are not URL matches.
-          After the scheme, the match continues until whitespace or one of
-          <code>&lt;</code>, <code>&gt;</code>, <code>"</code>, <code>'</code>, <code>)</code>
-          or <code>]</code>. Paths, queries, fragments and ports therefore stay in the match,
-          as in <code>https://example.com:8080/d?x=1</code>.
-        </dd>
-      </div>
-      <div>
-        <dt>Email addresses end with a full stop and at least two letters</dt>
-        <dd>
-          Before the <code>@</code>, the local part is one or more ASCII letters or digits, or
-          <code>.</code>, <code>_</code>, <code>%</code>, <code>+</code> or <code>-</code> —
-          which is why plus tags such as <code>alice+news@mail.example.com</code> and
-          subdomains such as <code>bob.smith@sub.host.co.uk</code> match. After the
-          <code>@</code>, the domain part is ASCII letters or digits, full stops or hyphens,
-          and the match must end with a full stop followed by at least two letters. So
-          <code>a@localhost</code>, <code>x@y.z</code>, <code>user@host.12</code> and
-          <code>user@host.1a</code> give no email match, while <code>good@ok.co</code> does.
-          Nothing is checked before the local part, so a character outside the allowed set
-          ends the match there and a later allowed run can start a new one:
-          <code>o'brien@example.com</code> gives <code>brien@example.com</code>.
-        </dd>
-      </div>
-      <div>
-        <dt>Hashtags are a # followed by letters, digits or underscores</dt>
-        <dd>
-          After the <code>#</code>, one or more ASCII letters or digits, underscores, or
-          Unicode letters may follow. That covers <code>#Release</code>,
-          <code>#release_notes</code>, <code>#2026</code> and <code>#café</code>. A bare
-          <code>#</code> gives nothing, and a hyphen or full stop ends the hashtag:
-          <code>#four-five</code> gives <code>#four</code> and <code>#six.seven</code> gives
-          <code>#six</code>. In <code>##double</code> the first <code>#</code> is followed by
-          another <code>#</code>, so the match starts at the second one.
-        </dd>
-      </div>
-      <div>
-        <dt>Numbers are digits, with an optional attached minus and decimal part</dt>
-        <dd>
-          A number match is an optional <code>-</code> directly in front of one or more ASCII
-          digits, optionally followed by a full stop and one or more digits:
-          <code>-12.50</code>, <code>42</code>, <code>3.14</code> and <code>-7</code> are all
-          numbers. There is no word-boundary check around digits, so digits inside other
-          words count too — <code>abc123def</code> contributes <code>123</code> on a Numbers
-          run, and the <code>42</code> inside <code>https://example.com/x42</code> counts as
-          well as the separate <code>42</code>.
-        </dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="xt-section" aria-labelledby="limits-and-edge-cases">
-    <h2 id="limits-and-edge-cases" tabindex="-1">Limits and edge cases to check</h2>
-    <dl class="xt-rows">
-      <div>
-        <dt>Four kinds, one per run — including hashtags</dt>
-        <dd>
-          The page title names URLs, emails and numbers, but the Extract type select has a
-          fourth choice, <code>#Hashtags</code>. Whichever kind is selected, the other kinds
-          in the same text are ignored on that run: with URLs selected,
-          <code>ana@example.com</code>, <code>#tag</code> and <code>42</code> alongside a URL
-          add no lines.
-        </dd>
-      </div>
-      <div>
-        <dt>Duplicates are exact spellings, kept in first-seen order</dt>
-        <dd>
-          Matching is deduplicated with a <code>Set</code> of the exact matched strings: no
-          lowercasing, sorting or trimming of case, and the first occurrence is kept. So
-          <code>5</code>, <code>05</code>, <code>5.0</code> and <code>-5</code> are four
-          different number lines, <code>http://</code> and <code>https://</code> versions of
-          the same address are different, and a later repeat never moves a line.
-        </dd>
-      </div>
-      <div>
-        <dt>URLs keep trailing sentence punctuation, except ) and ]</dt>
-        <dd>
-          Only whitespace and <code>&lt; &gt; " ' ) ]</code> end a URL match, so a full stop,
-          comma, exclamation mark, question mark or semicolon at the end of a sentence stays
-          attached: <code>https://example.com/page.</code> and
-          <code>https://example.com/a!</code> are shown as entered. The same rule cuts a URL
-          at the first closing parenthesis even when parentheses are balanced inside it, so
-          <code>https://example.com/wiki/Topic_(part)</code> is shown as
-          <code>https://example.com/wiki/Topic_(part</code> without the final <code>)</code>.
-          Trim trailing punctuation yourself before using a URL taken from a sentence.
-        </dd>
-      </div>
-      <div>
-        <dt>Email dots are not validated, and the pattern is ASCII-only</dt>
-        <dd>
-          Full stops at the start, middle or end of the local part and inside the domain are
-          ordinary allowed characters, so <code>.lead@example.com</code>,
-          <code>a..b@example.com</code>, <code>a@b..com</code> and
-          <code>trail.@example.com</code> all match as written. Letters outside ASCII do not
-          match at all: <code>café@example.com</code> contributes no email line, because the
-          accented letter is not in the allowed set and no allowed local part reaches its
-          <code>@</code>. Treat the output as addresses shaped like the pattern, not as
-          checked addresses.
-        </dd>
-      </div>
-      <div>
-        <dt>Numbers split grouped amounts, dates and versions</dt>
-        <dd>
-          Commas, currency symbols, percent signs, exponents and a leading full stop are not
-          part of a number. <code>1,250.75</code> gives <code>1</code> and <code>250.75</code>;
-          <code>1e5</code> gives <code>1</code> and <code>5</code>; <code>.5</code> gives
-          <code>5</code>; <code>$9.99</code> gives <code>9.99</code>. A minus sign belongs to
-          a number only when it touches the digits, so <code>10-3</code> gives <code>10</code>
-          and <code>-3</code>, <code>2026-01-15</code> gives <code>2026</code>,
-          <code>-01</code> and <code>-15</code>, and <code>- 8</code> gives <code>8</code>
-          without the sign. Skim a Numbers list before using it as amounts.
-        </dd>
-      </div>
-    </dl>
-    <details class="xt-technical">
-      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="xt-rows">
-          <div>
-            <dt>Exact pipeline</dt>
-            <dd>
-              The extract-from-text branch in <code>src/tools/suite/text-suite.ts</code> picks
-              one pattern by the selected kind — urls
-              <code>{String.raw`/https?:\/\/[^\s<>"')\]]+/gi`}</code>, emails
-              <code>{String.raw`/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi`}</code>, hashtags
-              <code>{String.raw`/#[a-z0-9_\p{L}]+/giu`}</code> and numbers
-              <code>/-?\d+(?:\.\d+)?/g</code> — then takes
-              <code>{'[...new Set(input.match(pattern) ?? [])]'}</code>. The result text is
-              the matches joined with line breaks, or <code>(No matches found)</code> when
-              there are none, and the summary is
-              <code>{'Found ${matches.length} unique ${kind} match(es).'}</code> using the
-              selected kind key (<code>urls</code>, <code>emails</code>, <code>hashtags</code>
-              or <code>numbers</code>), not its display label. There is no cap on the number
-              of matches collected.
-            </dd>
-          </div>
-          <div>
-            <dt>Hashtag letters beyond ASCII</dt>
-            <dd>
-              Only Unicode letter characters join a hashtag after the ASCII letters, digits
-              and underscore; Unicode digits and combining marks do not. Probe check:
-              <code>{decomposedHashtag}</code> (e plus combining acute U+0301) returns
-              <code>#cafe</code>, kept separate from precomposed <code>#café</code>, and
-              <code>#٣tags</code> returns nothing from that <code>#</code> because an
-              Arabic-Indic digit cannot start a hashtag here. The numbers pattern has no
-              <code>u</code> flag, so its digits are ASCII only: in probe text with
-              Arabic-Indic digits alongside <code>5</code>, only <code>5</code> matched.
-            </dd>
-          </div>
-          <div>
-            <dt>Empty or match-free text</dt>
-            <dd>
-              With nothing in Unstructured text, or with text containing no match for the
-              selected kind — a bare <code>https://</code> on a URLs run, or plain words with
-              no digits on a Numbers run — the summary reads “Found 0 unique urls match(es).”
-              (with the selected kind in place of <code>urls</code>) and the output text is
-              <code>(No matches found)</code>. This branch defines no error for empty text.
-            </dd>
-          </div>
-          <div>
-            <dt>Long output preview</dt>
-            <dd>
-              The on-screen output preview is truncated after 600 lines or 120,000 characters,
-              with a note naming the total. Copy output still copies the full list, so use it
-              rather than selecting from a truncated preview.
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
+  <ToolGuideOptions
+    id="choose-extract-kind"
+    title="Which type should you extract first?"
+    intro="Run one type at a time on the same paste."
+    options={settingChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .xt-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  .xt-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .xt-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .xt-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .xt-section p { margin: 0; max-inline-size: 74ch; }
-  .xt-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .xt-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: xt-step;
-  }
-  .xt-steps li {
-    counter-increment: xt-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .xt-steps li::before {
-    content: counter(xt-step);
-    display: grid;
-    place-items: center;
-    min-inline-size: 2rem;
-    min-block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .xt-steps span { min-inline-size: 0; }
-
-  .xt-table-wrap { min-inline-size: 0; overflow-x: auto; border: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .xt-table { inline-size: 100%; border-collapse: collapse; background: var(--canvas, #fff); }
-  .xt-table th, .xt-table td {
-    padding: 12px 16px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    text-align: start;
-    vertical-align: top;
-    overflow-wrap: anywhere;
-  }
-  .xt-table thead th { border-block-start: 0; background: var(--canvas-soft, #f7f7f7); color: var(--deep-blue, #051c2c); }
-  .xt-table tbody tr:first-child th, .xt-table tbody tr:first-child td { border-block-start-width: 2px; }
-  .xt-table tbody th { color: var(--deep-blue, #051c2c); font-weight: 600; }
-  .xt-example-text code { white-space: pre-wrap; overflow-wrap: anywhere; }
-
-  .xt-rows { display: grid; margin: 0; }
-  .xt-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .xt-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .xt-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .xt-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  .xt-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .xt-technical summary {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    justify-content: space-between;
-    min-block-size: 44px;
-    padding-block: 16px;
-    border-radius: 0;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-    list-style: none;
-    cursor: pointer;
-  }
-  .xt-technical summary::-webkit-details-marker { display: none; }
-  .xt-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .xt-technical[open] :global(svg) { transform: rotate(90deg); }
-  .xt-technical summary:is(:hover, :focus-visible) {
-    color: var(--primary-pressed, #1c44dc);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-  .xt-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .xt-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .xt-section * { transition: none; }
-  }
-</style>

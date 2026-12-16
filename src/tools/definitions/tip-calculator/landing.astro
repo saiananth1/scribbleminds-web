@@ -1,0 +1,45 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const tipChoices = [
+  {
+    situation: 'Splitting dinner evenly across the table',
+    advice: 'Keep People at the headcount and read the Per Person row. An 80 bill at 15 for two reads 46.00 each, and raising the rate to 20 moves each share to 48.00.',
+    next: { label: 'Split the check in Split Bill Calculator', href: '/utilities-tools/split-bill/' },
+  },
+  {
+    situation: 'Checking what the rate adds before you pay',
+    advice: 'Compare the Tip row at 15 against 20 on the same bill. The gap on an 80 check is 4.00, which shows exactly what extra generosity costs.',
+  },
+  {
+    situation: 'Previewing an empty or solo check',
+    advice: 'A zero bill returns zeros in every row, and People set to 1 makes Per Person match the total. Fractional counts round to whole diners with one as the floor.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="tip-calculator-example">
+    <h2 id="tip-calculator-example" tabindex="-1">Example: dinner for two with a 15 percent tip</h2>
+    <p>At the defaults — Bill amount 80, Tip (%) 15, and People 2 — the headline reads 46.00 per person. The table shows Subtotal 80.00, Tip (15%) 12.00, Total Bill 92.00, and Per Person (2) 46.00.</p>
+    <p>Raise the rate to 20 and the same bill gives a 16.00 tip with a 96.00 total, or 48.00 each for two. Negative bills count as zero and party sizes below one count as one, so the table always completes.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="tip-calculator-decisions"
+    title="Choosing a rate and reading each share"
+    intro="Match the rate to the service and the row to the question before you pay."
+    options={tipChoices}
+  />
+</ToolLandingGuide>

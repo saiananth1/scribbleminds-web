@@ -1,12 +1,12 @@
 ---
 import BrowserWorkflow from '../components/BrowserWorkflow.astro';
-import Icon from '../components/Icon.astro';
+import { landingFaqs } from '../tools/landing-pattern';
 import ToolGlyph from '../components/ToolGlyph.astro';
 import ToolMarketingSections from '../components/ToolMarketingSections.astro';
 import WorkbenchWorkflow from '../components/WorkbenchWorkflow.astro';
 import WorkspaceRail from '../components/WorkspaceRail.astro';
-import { defaultLocale, localizedPath, messages, type Locale } from '../i18n';
-import { categoryPath, toolPath } from '../tools/catalog';
+import { defaultLocale, localizedPath, type Locale } from '../i18n';
+import { toolPath } from '../tools/catalog';
 import { toolLandingEditorial } from '../tools/landing-editorial';
 import { resolveToolMarketing } from '../tools/marketing-defaults';
 import { isPublicToolIndexable, toolStructuredData } from '../tools/tool-seo';
@@ -26,13 +26,13 @@ interface Props {
 
 const { tool, locale = defaultLocale, alternates, appMode = false } = Astro.props;
 const copy = tool.copy[locale];
-const categoryTitle = messages(locale).categories[tool.category].title;
 const path = appMode ? localizedPath(`/app/${tool.slug}/`, locale) : toolPath(tool, locale);
 const editorial = appMode ? undefined : toolLandingEditorial(tool.slug, locale);
 const resolvedMarketing = editorial?.marketing ?? resolveToolMarketing(tool, locale);
 const lead = resolvedMarketing.subtitle ?? copy.description;
 const marketing = {
   ...resolvedMarketing,
+  faqs: appMode ? [] : landingFaqs(tool, resolvedMarketing),
   subtitle: lead,
   limitations: resolvedMarketing.limitations?.length ? resolvedMarketing.limitations : copy.limitations,
   limitationsHeading: resolvedMarketing.limitationsHeading ?? `Limits for ${copy.title}`,
@@ -72,9 +72,6 @@ const isInitialEmpty = appMode && tool.workflow !== 'workbench';
       <h1 class="visually-hidden">{copy.title}</h1>
     ) : (
       <header class="utility-heading">
-        <a class="utility-category" href={categoryPath(tool.category, locale)}>
-          <Icon name={tool.category} size={18} />{categoryTitle}
-        </a>
         <div class="tool-title">
           <ToolGlyph slug={tool.slug} size={54} className="utility-glyph" />
           <h1 id="tool-start" tabindex="-1">{heading}</h1>
@@ -123,21 +120,9 @@ const isInitialEmpty = appMode && tool.workflow !== 'workbench';
 <style>
   .utility { padding-block: 0 clamp(48px, 6vw, 80px); min-inline-size: 0; }
   .utility-heading {
-    padding-block: 4px clamp(16px, 2vw, 24px);
+    padding-block: clamp(20px, 3vw, 36px) clamp(16px, 2vw, 24px);
     overflow-wrap: anywhere;
   }
-  .utility-category {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-block-size: var(--touch);
-    margin-block-end: 4px;
-    color: var(--muted);
-    font-size: 0.875rem;
-    font-weight: 500;
-    text-decoration: none;
-  }
-  .utility-category:hover { color: var(--primary); text-decoration: underline; }
   .tool-title {
     display: flex;
     align-items: center;
@@ -151,7 +136,7 @@ const isInitialEmpty = appMode && tool.workflow !== 'workbench';
     line-height: 1.13;
   }
   @media (max-width: 47.99rem) {
-    .utility-heading { padding-top: 4px; }
+    .utility-heading { padding-top: 16px; }
     .utility-heading :global(.utility-glyph) { width: 40px; height: 40px; }
     .tool-title { justify-content: start; }
   }

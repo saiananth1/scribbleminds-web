@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'API tokens and webhook secrets',
+    advice: 'Choose base64url so the value travels safely in URLs and headers without padding characters that need escaping.',
+    next: { label: 'Sign requests with HMAC Generator', href: '/developer-tools/hmac-generator/' },
+  },
+  {
+    situation: 'Hex-only config fields and database columns',
+    advice: 'Stay with hex for lowercase characters that fit anywhere plain text is accepted, and expect longer lines than the byte size.',
+    next: { label: 'Make readable IDs with UUID Generator', href: '/developer-tools/uuid-generator/' },
+  },
+  {
+    situation: 'Several keys needed at once',
+    advice: 'Raise Count to get one secret per line, then copy only the lines you keep before running again.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="secret-generator-example">
+    <h2 id="secret-generator-example" tabindex="-1">Example: a webhook signing secret</h2>
+    <p>Leave Bytes at 32 and Count at 5 with Encoding on base64url, then select Secret Key Generator. Each of the five lines is a padding-free value you can paste directly into a header or config field.</p>
+    <p>The status line confirms how many secrets were created with their byte size and encoding. Run the tool again and every line changes, so copy the value you keep before generating more.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="secret-generator-decisions"
+    title="Which encoding should you pick?"
+    intro="Match the encoding to where the secret will be pasted."
+    options={settingChoices}
+  />
+</ToolLandingGuide>

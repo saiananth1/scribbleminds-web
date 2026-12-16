@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const studioChoices = [
+  {
+    situation: 'Every page came out sideways from the same scan',
+    advice: 'Leave Mode on rotate and adjust Degrees so the whole file turns together. Open the download to confirm every page reads upright before sharing it.',
+  },
+  {
+    situation: 'Only one or two pages are sideways while the rest read fine',
+    advice: 'Studio rotate turns the whole file, so turning here would tilt the good pages too. Fix the sideways sheets on their own instead.',
+    next: { label: 'Turn single pages upright', href: '/pdf-tools/rotate-pdf-pages/' },
+  },
+  {
+    situation: 'A long file where only a few pages matter',
+    advice: 'Switch Mode to extract and list those pages in the Pages field. The download holds only the pages you named, in their original order.',
+    next: { label: 'Keep only chosen pages', href: '/pdf-tools/extract-pdf-pages/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="pdf-studio-example">
+    <h2 id="pdf-studio-example" tabindex="-1">Example: a permission slip scanned back to front</h2>
+    <p>A parent scans a five-page permission slip, and the feeder stacks the sheets back to front. The signature page opens first and the cover sits last.</p>
+    <p>Switch Mode to reverse and select PDF Studio. The result reports five pages in the new order, and the download opens with the cover first and the signature page last.</p>
+    <p>Each page reads exactly as scanned. Only the order changes.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="pdf-studio-decisions"
+    title="Choosing the right studio mode"
+    intro="Match the mode to what is wrong with the file before you run."
+    options={studioChoices}
+  />
+</ToolLandingGuide>

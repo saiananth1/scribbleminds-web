@@ -1,21 +1,85 @@
 ---
 import Icon from './Icon.astro';
+import ToolGlyph from './ToolGlyph.astro';
+import { landingPattern } from '../tools/landing-pattern';
 import type { ToolMarketingContent } from '../tools/types';
 
 interface Props {
+  slug?: string;
   marketing: ToolMarketingContent;
   singleColumn?: boolean;
   sections?: readonly { id: string; label: string }[];
 }
 
-const { marketing, singleColumn = false } = Astro.props;
+const { marketing, slug } = Astro.props;
+const pattern = slug ? landingPattern(slug, marketing) : undefined;
 const faqTitle = marketing.faqsHeading || 'Frequently asked questions';
 ---
 <div class="tool-marketing-stack">
-  {marketing.subtitle && <p class="sub-lead">{marketing.subtitle}</p>}
-  <slot name="overview" />
-  <div class:list={['tool-guide-content', { 'single-column': singleColumn }]}>
+  <slot name="overview">
+    {pattern && (
+      <section class="landing-overview" aria-labelledby="tool-overview">
+        <h2 id="tool-overview">{pattern.title} at a glance</h2>
+        <p class="sub-lead">{marketing.subtitle}</p>
+        {pattern.overview.length > 0 && <div class="overview-cards">
+          {pattern.overview.map(({ icon, title, body }) => (
+            <article>
+              <span class="overview-art" aria-hidden="true"><Icon name={icon} size={40} /></span>
+              <div><h3>{title}</h3><p>{body}</p></div>
+            </article>
+          ))}
+        </div>}
+      </section>
+    )}
+  </slot>
+  <div class="tool-guide-content single-column">
+    {pattern && (
+      <div id="tool-how-to" class="landing-howto">
+        <slot name="instructions">
+          <section aria-labelledby="instructions-title">
+            <h2 id="instructions-title" tabindex="-1">{marketing.howToHeading}</h2>
+            <ol class="howto-steps">
+              {pattern.steps.map((step, index) => (
+                <li><span class="step-num" aria-hidden="true">{index + 1}</span><span>{step}</span></li>
+              ))}
+            </ol>
+          </section>
+        </slot>
+        <figure class="workspace-shot">
+          <div aria-hidden="true"><i></i><i></i><i></i></div>
+          <picture>
+            <source media="(max-width: 35.99rem)" srcset={`/tool-previews/${slug}-sm.webp`} width="486" height="305" />
+            <img src={`/tool-previews/${slug}.webp`} width="1500" height="840" loading="lazy" decoding="async" alt={`${pattern.title} workspace and controls`} />
+          </picture>
+        </figure>
+      </div>
+    )}
     <slot />
+    {pattern && pattern.related.length > 0 && (
+      <section class="landing-related" aria-labelledby="tool-related">
+        <h2 id="tool-related">Related tools</h2>
+        <ul>
+          {pattern.related.map(item => (
+            <li><a href={item.href}>
+              <ToolGlyph slug={item.slug} size={36} loading="lazy" />
+              <strong>{item.title}</strong><span>{item.body}</span>
+            </a></li>
+          ))}
+        </ul>
+      </section>
+    )}
+    {pattern && pattern.features.length > 0 && (
+      <section class="landing-strengths" aria-labelledby="tool-strengths">
+        <h2 id="tool-strengths">What {pattern.title} offers</h2>
+        <ul>
+          {pattern.features.map(({icon, title, body}) => (
+            <li><span aria-hidden="true"><Icon name={icon} size={22} /></span>
+              <div><h3>{title}</h3><p>{body}</p></div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
     {marketing.faqs.length > 0 && (
       <section class="faq-section" aria-labelledby="faq-title">
         <h2 id="faq-title" tabindex="-1">{faqTitle}{!/\b(?:faqs?|questions)\b/i.test(faqTitle) && ' FAQs'}</h2>
@@ -32,7 +96,34 @@ const faqTitle = marketing.faqsHeading || 'Frequently asked questions';
         </div>
       </section>
     )}
-    <slot name="after-faq" />
-    <a class="back-to-tool tool-guide-return" href="#tool-start"><Icon name="arrow" size={16} />Back to tool</a>
+    <slot name="after-faq">
+      {pattern && pattern.guides.length > 0 && (
+        <section class="landing-guides" aria-labelledby="tool-guides">
+          <h2 id="tool-guides">More guides</h2>
+          <ul>
+            {pattern.guides.map(guide => (
+              <li><a href={guide.href}>
+                <span><ToolGlyph slug={guide.art} size={68} loading="lazy" /></span>
+                <strong>{guide.title}</strong>
+              </a></li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </slot>
   </div>
 </div>
+
+<script>
+  // Exclusive FAQ accordions: opening one answer collapses the others in the same list.
+  // The `toggle` event does not bubble, so listen in the capture phase on each list.
+  document.querySelectorAll('.faq-list').forEach((list) => {
+    list.addEventListener('toggle', (event) => {
+      const opened = event.target;
+      if (!(opened instanceof HTMLDetailsElement) || !opened.open) return;
+      list.querySelectorAll<HTMLDetailsElement>('details[open]').forEach((item) => {
+        if (item !== opened) item.open = false;
+      });
+    }, true);
+  });
+</script>

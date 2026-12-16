@@ -1,10 +1,8 @@
 export const en = {
   brand: 'Scribbleminds',
   tagline: 'Free browser-first file, PDF, image, data, and developer tools—fast, private, and offline-ready.',
-  sharedFiles: 'Shared files',
   guides: 'Guides',
   toolsMenu: 'Tools',
-  shareResult: 'Share privately',
   skip: 'Skip to main content',
   navigation: 'Main navigation',
   footerNavigation: 'Footer navigation',

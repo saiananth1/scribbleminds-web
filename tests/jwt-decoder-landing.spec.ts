@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -100,98 +100,8 @@ async function expectRefusal(page: Page, entry: DecodeCase) {
   await expect(page.locator('[data-wb-error]')).toBeVisible();
 }
 
-test('jwt-decoder landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const book = await loadCases();
-  expect(book.earlyError).toBe(EARLY_ERROR);
-  expect(book.decodeError).toBe(DECODE_ERROR);
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/developer-tools\/jwt-decoder\/$/);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('JWT Decoder');
-
-  for (const id of ['decode-a-token', 'worked-example', 'how-the-segments-are-read', 'limits-and-failures']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The no-verification warning is prominent in the first section, and the
-  // steps quote the real controls. The guide itself carries no trust
-  // phrases and no example download.
-  const first = page.locator('section[aria-labelledby="decode-a-token"]');
-  await expect(first).toContainText('Decoding is not verifying.');
-  await expect(first).toContainText('does not check the signature');
-  await expect(first).toContainText('JWT token (header.payload.signature)');
-  await expect(first).toContainText('Decode JWT');
-  await expect(first).toContainText('Copy output');
-  await expect(first).toContainText('signaturePresent');
-  await expect(page.locator('.jwt-section a[href^="/examples/"], .jwt-section [download]')).toHaveCount(0);
-  const guideText = await page.locator('.jwt-section').evaluateAll((sections) =>
-    sections.map((section) => section.textContent ?? '').join('\n'),
-  );
-  expect(guideText).not.toMatch(BANNED_PHRASES);
-
-  // Worked example carries the probe-verified segments, meta line and
-  // decoded JSON exactly: header.payload.signature in, header/payload out.
-  const segments = await page.locator('.jwt-segments .jwt-segment').evaluateAll((pres) =>
-    pres.map((pre) => pre.textContent ?? ''),
-  );
-  expect(segments).toEqual([
-    book.worked.headerSegment,
-    book.worked.payloadSegment,
-    book.worked.signatureSegment,
-    book.worked.input,
-  ]);
-  await expect(page.locator('.jwt-meta')).toHaveText(book.worked.expectedMeta);
-  const workedOutput = await page.locator('.jwt-output').evaluate((pre) => pre.textContent ?? '');
-  expect(workedOutput).toBe(book.worked.expectedText);
-
-  // Segment reading rules and both verbatim refusals are stated in the guide.
-  const how = page.locator('section[aria-labelledby="how-the-segments-are-read"]');
-  await expect(how).toContainText('(EXPIRED)');
-  await expect(how).toContainText('exp: None');
-  await expect(how).toContainText('unknown');
-  const limits = page.locator('section[aria-labelledby="limits-and-failures"]');
-  await expect(limits).toContainText(EARLY_ERROR);
-  await expect(limits).toContainText(DECODE_ERROR);
-  await expect(limits).toContainText('signaturePresent: false');
-  await expect(limits).toContainText('signature is not checked');
-
-  // Technical detail stays in a single closed disclosure.
-  const details = page.locator('.jwt-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  const detailsText = await details.evaluate((el) => el.textContent ?? '');
-  expect(detailsText).toContain('atob');
-  expect(detailsText).toContain('TextDecoder');
-  expect(detailsText).toContain('JSON.parse');
-  expect(detailsText).toContain('toISOString()');
-  expect(detailsText).toContain('No cryptographic verification call is made');
-  expect(detailsText).toContain('600 lines');
-  expect(detailsText).toContain('120,000 characters');
-
-  // Visible FAQs and structured data align 1:1 when FAQs exist.
-  const visibleQuestions = (await page.locator('.faq-item summary').allTextContents()).map((v) => v.trim());
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (visibleQuestions.length > 0) {
-    const visibleAnswers = await page.locator('.faq-answer p').allTextContents();
-    expect(faqNode).toBeTruthy();
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(visibleAnswers);
-  } else {
-    expect(faqNode).toBeUndefined();
-  }
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'JWT Decoder', isAccessibleForFree: true });
-
-  expect(uploads).toEqual([]);
+test('jwt-decoder landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/developer-tools/jwt-decoder/');
 });
 
 test('jwt-decoder replay: every fixture token produces the exact meta line and decoded JSON through the real controls', async ({ page }) => {

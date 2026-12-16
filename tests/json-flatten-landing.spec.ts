@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -75,73 +75,8 @@ async function expectExactOutput(page: Page, expected: string) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('json-flatten landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const book = await loadCases();
-  const cases = byName(book.cases);
-  const arrays = cases.get('arrays use bracket indexes, including arrays of objects and nested arrays')!;
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/data-tools\/json-flatten\/$/);
-  await expect(page.getByRole('heading', { name: 'Flatten Nested JSON (Dot Notation)', level: 1 })).toBeVisible();
-
-  for (const id of ['flatten-json', 'worked-examples', 'how-paths-are-built', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; the guide itself carries no trust phrases
-  // and no example download.
-  const steps = page.locator('.jf-steps');
-  await expect(steps).toContainText('Nested JSON');
-  await expect(steps).toContainText('Flatten JSON');
-  await expect(steps).toContainText('Copy output');
-  await expect(page.locator('.jf-guide a[href^="/examples/"], .jf-guide [download]')).toHaveCount(0);
-  await expect(page.locator('.jf-guide')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verified before/after text exactly.
-  const inputs = await page.locator('.jf-input').evaluateAll((pres) => pres.map((pre) => pre.textContent ?? ''));
-  expect(inputs).toEqual([book.workedInput, arrays.input]);
-  const outputs = await page.locator('.jf-output').evaluateAll((pres) => pres.map((pre) => pre.textContent ?? ''));
-  expect(outputs).toEqual([book.workedOutput, arrays.expected]);
-
-  const paths = page.locator('section[aria-labelledby="how-paths-are-built"]');
-  await expect(paths).toContainText('matrix[0][1]');
-  await expect(paths).toContainText('items[1].sku');
-
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('Empty objects and arrays disappear');
-  await expect(limits).toContainText('are not escaped');
-  await expect(limits).toContainText('JSON.parse');
-
-  // Detail stays in a single closed disclosure.
-  const details = page.locator('.jf-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('600 lines');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('120,000 characters');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('JSON.stringify(flat, null, 2)');
-
-  // Visible FAQs and structured data align 1:1 when FAQs exist.
-  const visibleQuestions = (await page.locator('.faq-item summary').allTextContents()).map((v) => v.trim());
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (visibleQuestions.length > 0) {
-    const visibleAnswers = await page.locator('.faq-answer p').allTextContents();
-    expect(faqNode).toBeTruthy();
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(visibleAnswers);
-  } else {
-    expect(faqNode).toBeUndefined();
-  }
-
-  expect(uploads).toEqual([]);
+test('json-flatten landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/data-tools/json-flatten/');
 });
 
 test('json-flatten replay: every live case produces the exact flattened JSON through the real controls', async ({ page }) => {

@@ -1,5 +1,6 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 import type { Locale } from '../../../i18n';
 
@@ -9,164 +10,37 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
+
+const protectChoices = [
+  {
+    situation: 'The file already asks for a password when opened',
+    advice: 'Protect runs only on unlocked PDFs and refuses locked ones outright. Strip the known password first, then apply the new open password to the clean copy.',
+    next: { label: 'Remove the old password with Unlock PDF', href: '/pdf-tools/unlock-pdf/' },
+  },
+  {
+    situation: 'The copy must carry a signature as well as a lock',
+    advice: 'Sign the unlocked file first and download the signed copy, then protect that download. Protection rewrites the file, which would invalidate a certificate signature applied afterwards.',
+    next: { label: 'Stamp a signature with Sign PDF', href: '/pdf-tools/sign-pdf/' },
+  },
+  {
+    situation: 'You are afraid of forgetting the passphrase',
+    advice: 'There is no reset: a forgotten open password locks you out permanently. Store the passphrase separately from the file and keep the unlocked original somewhere private.',
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-  <section class="pp-section" aria-labelledby="open-vs-owner">
-    <h2 id="open-vs-owner" tabindex="-1">Your password is the open password. The owner password is random and discarded.</h2>
-    <p class="pp-lede">
-      A PDF can carry two different passwords. The <strong>open (user) password</strong> is asked for
-      before any page is shown: without it, a reader cannot decrypt the content. The
-      <strong>owner password</strong> is the higher-level one — in files that use it to restrict
-      printing, copying or editing, it is the password that can change those settings.
-    </p>
-    <p>
-      This tool sets only the first kind. The worker code generates a fresh random owner password
-      (32 random bytes, hex-encoded) for each run, passes your typed password as the user password,
-      and passes <strong>no permission flags at all</strong>. That random owner password is never
-      shown to you and is not saved anywhere — nobody, including this page, can use it later.
-    </p>
-    <div class="pp-cards">
-      <div class="pp-card">
-        <h3>Open password — the one you type</h3>
-        <p>
-          Stored in your password manager and given to the recipient through a separate channel
-          from the file. It is the only password needed to open, read, and later unlock this copy
-          with <a href="/pdf-tools/unlock-pdf/">Unlock PDF</a>.
-        </p>
-      </div>
-      <div class="pp-card">
-        <h3>Owner password — random, then thrown away</h3>
-        <p>
-          Generated inside the worker so the encryption call has one, then discarded. Because no
-          permission flags are set, anyone who opens the copy with your open password can print,
-          copy and edit it as usual — this tool <strong>does not set print, copy or edit
-          restrictions</strong>. To change the password later, unlock a copy with the open
-          password and protect it again.
-        </p>
-      </div>
-    </div>
-    <p>The tool uses AES-256 encryption. Keep your original until you have reopened the saved copy with the password you set.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="protect-live-run">
+    <h2 id="protect-live-run" tabindex="-1">A locked statement, verified end to end</h2>
+    <p>Open <code>statement.pdf</code> and type “Montréal-étoile” — 17 UTF-8 bytes — into <strong>Open password</strong>, then a different string into <strong>Confirm password</strong> and select <strong>Protect PDF</strong>. The mismatch error appears and nothing downloads. Correct the confirmation to match, run <strong>Protect PDF</strong> again, and download <code>statement-protected.pdf</code>.</p>
+    <p>Reopen the download: it must ask for the password, refuse a wrong entry, and open on the correct one. Feeding the protected copy back in is refused with “Choose an unlocked PDF to protect.” — keep the original and the passphrase apart.</p>
   </section>
 
-  <section class="pp-section" aria-labelledby="password-limits">
-    <h2 id="password-limits" tabindex="-1">Password rules, limits, and the messages that tell you what to fix</h2>
-    <dl class="pp-rows">
-      <div>
-        <dt>Input file</dt>
-        <dd>One unlocked PDF up to 10 MB and 100 pages (1 to 100 pages). The download is a new file named <code>&lt;name&gt;-protected.pdf</code>; your original is never rewritten. Rewriting a file to add encryption can invalidate an existing certificate signature, so keep the untouched original.</dd>
-      </div>
-      <div>
-        <dt>Password length</dt>
-        <dd>1 to 127 UTF-8 bytes, exactly as typed — case-sensitive, and accented or non-ASCII characters count as multiple bytes each (Montréal-étoile is 17 bytes). An empty entry, a null byte, or anything over 127 bytes stops with “Enter a password of 1 to 127 UTF-8 bytes.”</dd>
-      </div>
-      <div>
-        <dt>“Passwords do not match. Re-enter the same password in both fields.”</dt>
-        <dd>The Open password and Confirm password fields differ. Nothing is downloaded and your file stays selected — fix the confirmation field and run Protect PDF again.</dd>
-      </div>
-      <div>
-        <dt>“Choose an unlocked PDF to protect.”</dt>
-        <dd>The file you picked is already encrypted — for example, feeding a <code>-protected.pdf</code> copy back into this tool. Protect the unlocked original instead; if all you have is the protected copy and you know its password, unlock it first with <a href="/pdf-tools/unlock-pdf/">Unlock PDF</a>.</dd>
-      </div>
-      <div>
-        <dt>Forgotten password</dt>
-        <dd>There is no reset and no recovery copy: the password never leaves this tab, so nothing can be looked up later. Keep the unlocked original and store the password somewhere safe before you send the protected copy.</dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="pp-section" aria-labelledby="verify-protection">
-    <h2 id="verify-protection" tabindex="-1">Verify the protection after download — opening without a password means it failed</h2>
-    <ol class="pp-verify">
-      <li>
-        <strong>Open the downloaded <code>-protected.pdf</code>, not the original.</strong> The two
-        look alike and only the suffix differs, so check the full filename before you conclude
-        anything.
-      </li>
-      <li>
-        <strong>Do not type a password.</strong> A protected copy must stop at a password prompt
-        before showing any page. If it opens straight away, protection has failed — or you opened
-        the unlocked original. Do not send that copy as protected.
-      </li>
-      <li>
-        <strong>Try a wrong password.</strong> The reader should refuse it and show no pages.
-        Then close the file completely so the reader does not remember the session.
-      </li>
-      <li>Reopen it with the correct password and check that the pages are readable.</li>
-    </ol>
-    <p>
-      Processing runs on your device: neither the PDF nor your password is uploaded unless you
-      separately choose a share option on the finished copy, which sends the copy, not your
-      password.
-    </p>
-  </section>
-
-  <section class="pp-section" aria-labelledby="protect-steps">
-    <h2 id="protect-steps" tabindex="-1">Password-protect a PDF step by step</h2>
-    <ol class="howto-steps">
-      <li><span class="step-num" aria-hidden="true">1</span><span>Choose one unlocked PDF with <strong>Choose PDF</strong> — up to 10 MB and 100 pages. An already-protected file stops with “Choose an unlocked PDF to protect.”</span></li>
-      <li><span class="step-num" aria-hidden="true">2</span><span>Enter the open password in <strong>Open password</strong> (1 to 127 UTF-8 bytes) and type it again in <strong>Confirm password</strong>. A mismatch stops with “Passwords do not match. Re-enter the same password in both fields.”</span></li>
-      <li><span class="step-num" aria-hidden="true">3</span><span>Select <strong>Protect PDF</strong>, then download <code>&lt;name&gt;-protected.pdf</code>. Your original file is unchanged.</span></li>
-      <li><span class="step-num" aria-hidden="true">4</span><span>Verify the download as above: no password, no pages; wrong password, no pages; correct password, pages intact. Store the password safely — it cannot be recovered.</span></li>
-    </ol>
-  </section>
+  <ToolGuideOptions
+    id="protect-lock-path"
+    title="Order the lock correctly"
+    intro="Encryption is one step in a longer sending workflow. Get the order right so signatures and passwords do not fight."
+    options={protectChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .pp-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .pp-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .pp-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .pp-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .pp-section p { max-inline-size: 68ch; margin: 0; }
-  .pp-lede { max-inline-size: 72ch; }
-  .pp-section a { color: var(--primary-pressed, #1c44dc); font-weight: 550; text-underline-offset: 3px; }
-  .pp-section a:hover, .pp-section a:focus-visible { text-decoration-thickness: 2px; }
-  .pp-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .pp-cards { display: grid; gap: 16px; min-inline-size: 0; }
-  .pp-card {
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .pp-card p { margin: 0; }
-
-  .pp-rows { display: grid; margin: 0; }
-  .pp-rows > div { display: grid; gap: 4px; padding-block: 14px; border-block-start: 1px solid var(--line, #e6e6e6); min-inline-size: 0; }
-  .pp-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .pp-rows dt { font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--deep-blue, #051c2c); overflow-wrap: anywhere; }
-  .pp-rows > div:nth-child(3) dt, .pp-rows > div:nth-child(4) dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .pp-rows dd { margin: 0; max-inline-size: 68ch; }
-
-  .pp-verify { display: grid; gap: 14px; margin: 0; padding-inline-start: 20px; max-inline-size: 68ch; }
-  .pp-verify li::marker { font-weight: 650; color: var(--primary-pressed, #1c44dc); }
-  @media (min-width: 640px) {
-    .pp-rows > div { grid-template-columns: 13rem minmax(0, 1fr); gap: 8px 24px; }
-    .pp-rows > div:nth-child(3), .pp-rows > div:nth-child(4) { grid-template-columns: minmax(0, 1fr); }
-  }
-  @media (min-width: 768px) {
-    .pp-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .pp-section * { transition: none; }
-  }
-</style>

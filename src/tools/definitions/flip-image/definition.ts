@@ -42,12 +42,11 @@ export default defineTool({
             body: 'Mirror photos right inside Safari, Chrome, Firefox, or Edge on iOS, Android, Mac, Windows, or Linux with zero desktop installs or account sign-ups.',
           },
           {
-            icon: 'share',
-            title: 'Preview Mirrored Result & Share Privately',
-            body: 'Verify the flipped result and exact pixel dimensions right below the workspace before saving locally, or generate an expiring Share privately link restricted to one verified email (up to 10 MB).',
+            icon: 'download',
+            title: 'Save the result',
+            body: 'Verify the flipped result and exact pixel dimensions right below the workspace before saving locally.',
             links: [
               { label: 'Edit Photo', href: '/image-tools/photo-editor/' },
-              { label: 'Shared files', href: '/shared-files/' },
             ],
           },
         ],
@@ -56,7 +55,7 @@ export default defineTool({
           'Click Choose image or drag a JPG, PNG, WebP, AVIF, GIF, TIFF, or HEIC file (up to 16 MiB) into the dropzone.',
           'Review the Original image preview to check its current orientation.',
           'Choose Left to right for a horizontal mirror or Top to bottom for a vertical flip under Flip direction.',
-          'Click Flip image to download your mirrored PNG locally or share it privately with one verified recipient.',
+          'Click Flip image to download your mirrored PNG locally.',
         ],
         artworkVariant: 'image-edit',
         faqsHeading: 'Flip Image FAQs',
@@ -84,7 +83,7 @@ export default defineTool({
           {
             question: 'Is my picture uploaded to a server when I flip it?',
             answer:
-              'No. Image decoding and pixel mirroring run locally inside a browser Web Worker on your device, and embedded camera or location tags are removed from the exported PNG. Only clicking Share privately on a finished result uploads that file to host a recipient-verified link.',
+              'No. Image decoding and pixel mirroring run locally inside a browser Web Worker on your device, and embedded camera or location tags are removed from the exported PNG. Nothing is uploaded.',
           },
           {
             question: 'Can I convert or compress my flipped PNG afterward?',

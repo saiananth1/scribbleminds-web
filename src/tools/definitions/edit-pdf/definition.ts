@@ -83,7 +83,7 @@ export default defineTool({
         },
         {
           question: 'Are my files uploaded?',
-          answer: 'Editing, saving and downloading happen in your browser, so no file is uploaded unless you choose Share privately for the finished PDF (up to 10 MB, one verified recipient). Encrypted PDFs are not opened here — choose an unlocked copy, unlocking your own file first if you know its password.',
+          answer: 'Editing, saving and downloading happen in your browser, so no file is uploaded. Encrypted PDFs are not opened here — choose an unlocked copy, unlocking your own file first if you know its password.',
         },
       ],
       relatedSlugs: ['sign-pdf', 'redact-pdf', 'watermark-pdf', 'compress-pdf', 'fill-pdf-form'],

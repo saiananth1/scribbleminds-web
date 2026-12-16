@@ -1,285 +1,43 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 
-interface Props {
-  marketing: ToolMarketingContent;
-  slug: string;
-  locale: Locale;
-}
+interface Props { slug: string; marketing: ToolMarketingContent }
 
-const { marketing, locale } = Astro.props;
-const watermarkPdfHref = localizedPath('/pdf-tools/watermark-pdf/', locale);
+const { slug, marketing } = Astro.props;
+const howToSteps = [
+  "Choose a picture up to 16 MB and 4,096 pixels per side.",
+  "Pick Text mode with up to 100 characters or Logo image mode with a second file.",
+  "Set Text placement, Text size (%), and Watermark opacity (%), then select Watermark image.",
+];
+const markChoices = [
+  {
+    situation: 'Discreet credit line',
+    advice: 'Use Text mode with a short handle, Text placement bottom, and opacity near 60%. Sky pixels stay untouched while letter interiors brighten partway toward white.',
+  },
+  {
+    situation: 'Brand logo on client previews',
+    advice: 'Use Logo image mode with a small square mark at 20% width in the bottom-right corner and 50% opacity. The disc blends with the photo while edges stay crisp.',
+  },
+  {
+    situation: 'Heavy file that must still upload fast',
+    advice: 'Stamp the mark first, then shrink the watermarked PNG. Photos compress far better than flat graphics after export.',
+    next: { label: 'Compress the watermarked PNG', href: '/image-tools/compress-image/' },
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-
-  <section class="wi-section" aria-labelledby="text-or-logo">
-    <h2 id="text-or-logo" tabindex="-1">Text or logo: two marks, different placement rules</h2>
-    <p class="wi-lede">
-      <strong>Watermark type</strong> chooses the mark. Text is anchored to the top, centre or bottom edge; a logo is
-      pinned to a corner. Both share the <strong>Watermark opacity (%)</strong> control (10–100, default 50) and the
-      same edge margin: 4% of the image’s shorter side.
-    </p>
-
-    <div class="wi-cards">
-      <div class="wi-card">
-        <h3>Text mark</h3>
-        <ul>
-          <li><strong>Watermark text</strong> — one line, up to 100 characters. Blank text is refused.</li>
-          <li><strong>Text placement</strong> — Top, Center or Bottom (default Bottom), centred horizontally, 4% of the shorter side from the chosen edge.</li>
-          <li><strong>Text color</strong> — White (default) or Black. Either is drawn with a contrasting outline: white letters get a black outline, black letters a white one, so the mark stays readable over light and dark areas.</li>
-          <li><strong>Text size (%)</strong> — 3–40, default 12. The font size is that percentage of the image’s <em>shorter</em> side. Wide panoramas therefore get relatively small text, because the short side sets the size.</li>
-          <li>The font is a fixed bold sans-serif — there is no font, colour-hex, rotation or tiling control. A phrase too wide for the space between the margins is squeezed horizontally to fit on one line rather than wrapped.</li>
-        </ul>
-      </div>
-      <div class="wi-card">
-        <h3>Logo mark</h3>
-        <ul>
-          <li><strong>Logo image</strong> — choose a second image file as the mark (formats and limits below).</li>
-          <li><strong>Logo corner</strong> — Top left, Top right, Bottom left or Bottom right (default Bottom right), inset by the same 4% margin.</li>
-          <li><strong>Logo size (%)</strong> — 5–50, default 20: the logo width as a percentage of the image width. A tall logo is also shrunk so it fits between the top and bottom margins.</li>
-          <li>Only the logo’s own pixels are stamped, at the chosen opacity. A logo with transparency blends cleanly; an opaque logo (such as a JPG) stamps its rectangular background as well — there is no background-removal step.</li>
-        </ul>
-      </div>
-    </div>
-
+<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
+  <section class="guide-tip" aria-labelledby="watermark-harbour-60">
+    <h2 id="watermark-harbour-60" tabindex="-1">Example: “Scribbleminds” at 60% on a 320 × 180 scene</h2>
+    <p>White text at <strong>Text size (%)</strong> 12, <strong>Text placement</strong> bottom, and <strong>Watermark opacity (%)</strong> 60 stamps a 34 px band across rows 139–172 and downloads <strong>harbour-scene-watermark.png</strong> at 320 × 180. A sky pixel at (10, 10) stays (200, 214, 226) while solid letter interiors reach about 167 red.</p>
+    <p>Raising opacity to 100% pushes those interiors to solid white. Logo mode without a logo file is refused with “Check the image settings and try again.”, and the mark merges permanently into the PNG — keep the unmarked original for clean reuse.</p>
   </section>
-
-  <section class="wi-section" aria-labelledby="how-to-watermark">
-    <h2 id="how-to-watermark" tabindex="-1">Watermark an image</h2>
-    <ol class="wi-steps">
-      <li>
-        <h3>Choose the source image</h3>
-        <p>
-          Under <strong>Source image</strong>, select <strong>Choose image</strong> or drag one image file into the
-          area above. One image is stamped per run.
-        </p>
-      </li>
-      <li>
-        <h3>Pick text or a logo, then place it</h3>
-        <p>
-          For text, set <strong>Watermark type</strong> to Text, type up to 100 characters in
-          <strong>Watermark text</strong>, and choose <strong>Text placement</strong>, <strong>Text color</strong> and
-          <strong>Text size (%)</strong>. For a logo, switch <strong>Watermark type</strong> to Logo image, choose the
-          logo file under <strong>Logo image</strong>, and set <strong>Logo corner</strong> and
-          <strong>Logo size (%)</strong>.
-        </p>
-      </li>
-      <li>
-        <h3>Set the opacity, stamp, download</h3>
-        <p>Set Watermark opacity (%) and check the mark against the lightest and darkest areas of the image. Save a copy once the mark is readable without obscuring important details.</p>
-      </li>
-    </ol>
-  </section>
-
-  <section class="wi-section" aria-labelledby="file-requirements">
-    <h2 id="file-requirements" tabindex="-1">Watermark image file requirements</h2>
-    <dl class="wi-rows">
-      <div>
-        <dt>Source image</dt>
-        <dd>One image up to 16 MiB: JPG, PNG, WebP, AVIF, GIF, TIFF, HEIC, BMP or TGA. EXIF orientation is applied before stamping, so a sideways camera photo is stamped as displayed.</dd>
-      </div>
-      <div>
-        <dt>Logo image (logo mode only)</dt>
-        <dd>A second image file up to 16 MiB in the same formats; the pair can total up to 32 MiB. Only its first frame or page is used. Logo mode without a logo file is refused — see “If it fails” below.</dd>
-      </div>
-      <div>
-        <dt>Dimensions and frames</dt>
-        <dd>Up to 4,096 px on either side and 12.5 megapixels in total. Animations can have up to 48 frames and 12 million pixels summed over all full-size frames. An animated GIF or WebP is read in full, then its first displayed frame is stamped; a multi-page TIFF stamps page 1. Animated PNG, AVIF and HEIC sequences are not accepted.</dd>
-      </div>
-      <div>
-        <dt>Text</dt>
-        <dd>One line of up to 100 characters in a fixed bold sans-serif, white or black with a contrasting outline. There is no font choice and no second line.</dd>
-      </div>
-      <div>
-        <dt>Output</dt>
-        <dd>A single flat PNG at the source image’s dimensions, in 8-bit sRGB, named from your file with <code>-watermark.png</code> appended. Transparency in the source carries over outside the mark. Embedded metadata — location, camera details and any copyright fields stored in the file — is removed, so the visible mark is the attribution that survives in the download.</dd>
-      </div>
-      <div>
-        <dt>On your device</dt>
-        <dd>Stamping runs in this browser tab; no image bytes are uploaded to run the tool.</dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="wi-section" aria-labelledby="what-it-does-not-do">
-    <h2 id="what-it-does-not-do" tabindex="-1">A baked-in mark is not a lock</h2>
-    <p class="wi-lede">
-      Because the mark is composited into the downloaded pixels, it behaves like any other part of the picture —
-      visible, and alterable. Be honest with yourself about which job you are hiring it for:
-    </p>
-    <div class="wi-cards">
-      <div class="wi-card">
-        <h3>What it does</h3>
-        <p>
-          Signs a copy as yours, labels a draft or proof, and discourages casual reuse: anyone who copies the file
-          as-is carries your name or logo with it, and can find the contact details in the mark. That is the whole job,
-          and for previews and shared proofs it is a useful one.
-        </p>
-      </div>
-      <div class="wi-card">
-        <h3>What it does not do</h3>
-        <p>
-          It does not stop copying, and it adds no password, permissions or DRM to the PNG. A corner mark can be
-          cropped out; a centre mark can be painted over or edited away like any pixels. A watermark also does not
-          create your rights in the image — it shows who made it and makes reuse without credit harder to pass off.
-          Keep the unstamped original: it is the only copy guaranteed free of the mark, and re-running the tool on an
-          already-stamped file stamps a second mark rather than moving the first.
-        </p>
-      </div>
-      <div class="wi-card">
-        <h3>Not offered here</h3>
-        <p>
-          One horizontal mark per run — no tiling or repeating the mark across the image, no diagonal angle, no
-          rotation, no font or custom-colour picker, and no batch mode. If you need a diagonal label across every
-          page of a document instead, use <a class="wi-download" href={watermarkPdfHref}>Watermark PDF</a>.
-        </p>
-      </div>
-    </div>
-  </section>
-
-  <section class="wi-section" aria-labelledby="if-it-fails">
-    <h2 id="if-it-fails" tabindex="-1">If stamping stops, read the message literally</h2>
-    <dl class="wi-rows wi-rows-failures">
-      <div>
-        <dt>“Check the image settings and try again.”</dt>
-        <dd>The settings were refused before stamping: blank watermark text in text mode, or logo mode with no logo file chosen. Type the text or pick the logo, then run again.</dd>
-      </div>
-      <div>
-        <dt>“This file could not be read as a supported image. Choose a valid file in one of the listed formats.”</dt>
-        <dd>The file is not a readable image in a listed format — commonly a damaged download, or a file renamed to an image extension whose contents are something else. Re-export it and check the contents, not just the name. The same applies to an unreadable logo file.</dd>
-      </div>
-      <div>
-        <dt>“This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.”</dt>
-        <dd>The source (or logo) is over one of the caps above — 4,096 px per side, 12.5 megapixels, 48 frames, or 12 million animated pixels. Resize or trim a copy and stamp that; your original is untouched.</dd>
-      </div>
-      <div>
-        <dt>“Choose a still PNG, AVIF or HEIC image. Image sequences in these formats are unsupported.”</dt>
-        <dd>The file is an animated PNG/AVIF or HEIC sequence. Export a still frame as PNG or JPG and stamp that instead.</dd>
-      </div>
-      <div>
-        <dt>“Only 8-bit RGB or RGBA TIFF files are supported. Convert this file to 8-bit RGB first and try again.”</dt>
-        <dd>A TIFF in another bit depth or colour mode. Convert a copy to 8-bit RGB TIFF (or PNG) and stamp the copy.</dd>
-      </div>
-      <div>
-        <dt>“Processing took too long on this device. Try a smaller image or fewer frames.”</dt>
-        <dd>Stamping ran out of time on this device. A smaller image is the reliable fix; retrying the same large file usually reaches the same stop.</dd>
-      </div>
-    </dl>
-  </section>
+  <ToolGuideOptions
+    id="text-or-logo-mark"
+    title="Text mark or corner logo?"
+    intro="Short text credits quietly; corner logos brand client previews."
+    options={markChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .wi-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .wi-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .wi-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .wi-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .wi-lede { max-inline-size: 72ch; margin: 0; }
-  .wi-section p { max-inline-size: 76ch; }
-  .wi-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .wi-section a:hover, .wi-section a:focus-visible { text-decoration-thickness: 2px; }
-  .wi-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-  .wi-download {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-    padding-inline: 4px;
-  }
-
-  /* --- before/after panels --- */
-
-  /* --- cards --- */
-  .wi-cards { display: grid; gap: 16px; min-inline-size: 0; }
-  .wi-card {
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .wi-card ul { display: grid; gap: 8px; margin: 0; padding-inline-start: 1.25rem; }
-  .wi-card li::marker { color: var(--primary-pressed, #1c44dc); }
-  .wi-card p { margin: 0; }
-
-  /* --- steps --- */
-  .wi-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: wi-step;
-  }
-  .wi-steps li {
-    counter-increment: wi-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .wi-steps li::before {
-    content: counter(wi-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .wi-steps p { margin: 0; }
-
-  /* --- labelled rows --- */
-  .wi-rows { display: grid; margin: 0; }
-  .wi-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .wi-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .wi-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .wi-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .wi-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  @media (min-width: 640px) {
-    .wi-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .wi-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (min-width: 768px) {
-    .wi-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .wi-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .wi-section * { transition: none; }
-  }
-</style>

@@ -1,0 +1,48 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const lengthChoices = [
+  {
+    situation: 'Small tics hiding in plain sight',
+    advice: 'Keep the default size, since filler transitions usually fill a short window. Rewrite each survivor with a concrete verb.',
+    next: { label: 'Catch single-word repeats too', href: '/text-tools/duplicate-word-finder/' },
+  },
+  {
+    situation: 'Whole sentences echoing across sections',
+    advice: 'Raise Phrase Size so only longer runs qualify, then reword the survivors from scratch.',
+  },
+  {
+    situation: 'Only the header row comes back',
+    advice: 'No window of the current length repeats, so shorten the size or paste more text before calling the draft clean.',
+    next: { label: 'Profile the draft overall', href: '/text-tools/text-analyzer/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="repeated-phrase-finder-example">
+    <h2 id="repeated-phrase-finder-example" tabindex="-1">Example: the old mill by the river</h2>
+    <p>Paste these two sentences with the default size:</p>
+    <pre><code>The old mill stands by the river. The old mill grinds the grain.</code></pre>
+    <p>The summary reads <strong>1 repeated 3-word phrase(s)</strong> and the table lists <code>the old mill</code> with 2 occurrences.</p>
+    <p>Matching ignores capitals and punctuation, so Mill and mill count as the same word. Single repeated words never appear here, since every window spans the full phrase length.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="repeated-phrase-finder-decisions"
+    title="Choosing a phrase length"
+    intro="Match the window to the repetition you are hunting."
+    options={lengthChoices}
+  />
+</ToolLandingGuide>

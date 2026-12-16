@@ -1,273 +1,44 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 
-interface Props {
-  marketing: ToolMarketingContent;
-  slug: string;
-  locale: Locale;
-}
+interface Props { slug: string; marketing: ToolMarketingContent }
 
-const { marketing, locale } = Astro.props;
-const resizeHref = localizedPath('/image-tools/resize-image/', locale);
-const cropHref = localizedPath('/image-tools/crop-image/', locale);
-const compressHref = localizedPath('/image-tools/compress-image/', locale);
-const pngToJpgHref = localizedPath('/image-tools/png-to-jpg/', locale);
+const { slug, marketing } = Astro.props;
+const howToSteps = [
+  "Choose one supported image up to 16 MiB.",
+  "Select 2×, 3×, or 4× under Enlargement so the result fits 4,096 px per side and 12.5 megapixels.",
+  "Select Upscale image, verify the new dimensions, and download the PNG.",
+];
+const sizeChoices = [
+  {
+    situation: 'Small avatar or icon for a larger slot',
+    advice: 'Use 2× first and check whether edges look clean at the target size. Doubling both sides already quadruples the pixel count, which is enough for most thumbnails.',
+    next: { label: 'Fit exact pixel dimensions', href: '/image-tools/resize-image/' },
+  },
+  {
+    situation: 'Legacy photo for print or a hero banner',
+    advice: 'Try 3× or 4× only from the sharpest original available. Lanczos estimates new pixels from existing data, so soft or heavily compressed sources stay soft when enlarged.',
+  },
+  {
+    situation: 'Enlarged PNG too heavy to upload',
+    advice: 'Keep the dimensions and shrink the bytes afterward. Lossless PNGs grow fast at 4×, so run the download through the compressor before submitting the form.',
+    next: { label: 'Compress the enlarged PNG', href: '/image-tools/compress-image/' },
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-
-  <section class="us-section" aria-labelledby="interpolation-honesty">
-    <h2 id="interpolation-honesty" tabindex="-1">Lanczos estimates new pixels. It does not invent detail.</h2>
-    <p class="us-lede">
-      This tool enlarges with Lanczos resampling in your browser. Each new pixel is calculated from the pixels around
-      it, weighing neighbouring values so edges stay smoother than a simple stretch or nearest-neighbour blocks. There
-      is no AI model in this tool, no trained network and no texture generation — the same input always produces the
-      same enlarged output.
-    </p>
-    <div class="us-cards">
-      <div class="us-card">
-        <h3>What it can do</h3>
-        <ul>
-          <li>Smooth jagged steps and blockiness when a decent image is shown larger.</li>
-          <li>Meet a minimum pixel size for display, upload or print without visible pixel blocks.</li>
-          <li>Keep flat colours, transparency and proportions intact — edges are resampled, not redrawn.</li>
-        </ul>
-      </div>
-      <div class="us-card">
-        <h3>What it cannot do</h3>
-        <ul>
-          <li>Recover detail that was never captured — small text, faces or fine texture stay soft at any factor.</li>
-          <li>Sharpen a blurry or out-of-focus source; you get a larger, smoother version of the same blur.</li>
-          <li>Undo JPEG blocking or compression damage; those artefacts are enlarged along with the picture.</li>
-        </ul>
-      </div>
-    </div>
-    <p class="us-note">
-      Many sites advertise “AI enhancement” that rebuilds plausible texture — pores, hair, brickwork — from a learned
-      guess. That predicted detail was not in your photo. This tool makes no such claim: if the original edge is soft,
-      the enlargement is soft too, and a faint light or dark halo can appear beside a hard edge.
-      For anything that must stay truthful — a document, a product listing, an identification photo — keep the
-      original file and treat an enlargement as a resized copy, not a restored record.
-    </p>
+<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
+  <section class="guide-tip" aria-labelledby="scene-2x-4x">
+    <h2 id="scene-2x-4x" tabindex="-1">Example: 120 × 80 scene at 2× and 4×</h2>
+    <p>Enlarge the 120 × 80 scene at the default 2× to get a 240 × 160 PNG named <strong>scene-upscale.png</strong>; the red block interior still reads the same color at its new center. Switching <strong>Enlargement</strong> to 4 gives 480 × 320 under the same filename.</p>
+    <p>Every factor reuses the stem-plus-upscale name, so downloads overwrite. A 1100 × 100 source is refused at 4× because 4400 px breaks the 4,096 px side cap — crop first or pick a smaller factor.</p>
   </section>
-
-  <section class="us-section" aria-labelledby="upscale-steps">
-    <h2 id="upscale-steps" tabindex="-1">Upscale an image</h2>
-    <ol class="us-steps">
-      <li>
-        <h3>Choose an image</h3>
-        <p>Under Source image, select <strong>Choose image</strong> or drag in one file up to 16 MB.</p>
-      </li>
-      <li>
-        <h3>Pick an enlargement</h3>
-        <p>Choose 2×, 3× or 4×. Check that both enlarged sides and the total pixel count fit the output limits.</p>
-      </li>
-      <li>
-        <h3>Upscale image, then download</h3>
-        <p>
-          Select <strong>Upscale image</strong> and download the result shown as
-          <strong>Download image</strong> <code>scene-upscale.png</code>. The name is the same at 2×, 3× and 4× —
-          only the pixel dimensions inside the file change.
-        </p>
-      </li>
-    </ol>
-  </section>
-
-  <section class="us-section" aria-labelledby="helps-or-hurts">
-    <h2 id="helps-or-hurts" tabindex="-1">When upscaling helps — and when it only makes a bigger soft file</h2>
-    <div class="us-cards">
-      <div class="us-card us-card-helps">
-        <h3>It helps when</h3>
-        <ul>
-          <li>
-            <strong>The source is already sharp</strong> and you need it shown or printed larger — a modest 2× from
-            a clean original is the safest case.
-          </li>
-          <li>
-            <strong>A service rejects the file for being too small.</strong> Enlarging to clear a minimum pixel size
-            is honest when the image already looks fine at its native size.
-          </li>
-          <li>
-            <strong>It will be viewed from a distance</strong> — a poster, signage or background image — where far
-            fewer pixels per inch are needed than for a small print held close.
-          </li>
-          <li>
-            <strong>It is flat artwork, a logo or a graphic</strong> with transparency, where smooth edges matter
-            more than photographic texture. Transparency is preserved in the PNG.
-          </li>
-        </ul>
-      </div>
-      <div class="us-card us-card-hurts">
-        <h3>It hurts — or does nothing — when</h3>
-        <ul>
-          <li>
-            <strong>The problem is blur, not size.</strong> Focus miss and motion blur are enlarged, not fixed.
-            Reshoot or find the sharper original instead.
-          </li>
-          <li>
-            <strong>You need to read small text or recognize a face.</strong> Lanczos will not make illegible
-            detail legible; a softer enlargement is not evidence of what the detail was.
-          </li>
-          <li>
-            <strong>You upscale far past the display size.</strong> A 4× PNG carries 16× the pixels and a much
-            larger file, with no visible gain on screen — resize or compress it afterwards instead.
-          </li>
-          <li>
-            <strong>The source is heavily compressed.</strong> Blocking and colour fringing get bigger along with
-            the image. Start from the least-compressed copy you have.
-          </li>
-        </ul>
-      </div>
-    </div>
-    <p class="us-note">
-      Need exact pixels rather than a factor? Use <a href={resizeHref}>Resize Image</a>. Margins pushing the result
-      over a cap? <a href={cropHref}>Crop Image</a> first, then upscale the trimmed picture. Result too large to
-      share? Run it through <a href={compressHref}>Compress Image</a>, or <a href={pngToJpgHref}>PNG to JPG</a> when
-      transparency no longer matters.
-    </p>
-  </section>
-
-  <section class="us-section" aria-labelledby="limits-output">
-    <h2 id="limits-output" tabindex="-1">Limits and output</h2>
-    <dl class="us-rows">
-      <div>
-        <dt>Enlargement</dt>
-        <dd>2×, 3× or 4× only, applied to both sides. The default is 2×. Both sides are multiplied and rounded to whole pixels, so proportions do not change.</dd>
-      </div>
-      <div>
-        <dt>Input file</dt>
-        <dd>One JPG, PNG, WebP, AVIF, GIF, TIFF, HEIC, BMP or TGA file up to 16 MB, at most 4,096 px on either side and 12.5 megapixels. An animated GIF or WebP contributes its first displayed frame; a TIFF contributes its first page (8-bit RGB TIFFs).</dd>
-      </div>
-      <div>
-        <dt>Output cap</dt>
-        <dd>The enlarged image must fit within 4,096 pixels on each side and 12.5 megapixels in total. Pick a smaller enlargement if either limit is exceeded.</dd>
-      </div>
-      <div>
-        <dt>Output file</dt>
-        <dd>The result is an 8-bit sRGB PNG with transparency preserved. Its name ends in <code>-upscale.png</code>.</dd>
-      </div>
-      <div>
-        <dt>File size</dt>
-        <dd>Doubling width and height quadruples the pixel count. Check the download size against any upload limit.</dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="us-section" aria-labelledby="if-it-fails">
-    <h2 id="if-it-fails" tabindex="-1">If upscaling stops, read the message literally</h2>
-    <dl class="us-rows us-rows-failures">
-      <div>
-        <dt>“This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.”</dt>
-        <dd>The enlarged result is over 4,096 px on a side or over 12.5 megapixels (or the input itself is over a cap). Pick a smaller factor, crop the image first with Crop Image, or start from a smaller file.</dd>
-      </div>
-      <div>
-        <dt>“This file could not be read as a supported image. Choose a valid file in one of the listed formats.”</dt>
-        <dd>The file is not a readable supported image — commonly a damaged download, or a file renamed to an image extension whose contents are something else. Re-export it and check the contents, not just the name.</dd>
-      </div>
-      <div>
-        <dt>“Processing took too long on this device. Try a smaller image or fewer frames.”</dt>
-        <dd>The enlargement ran out of time on this device. A smaller factor or a smaller starting image is the reliable fix; retrying the same large file usually reaches the same stop.</dd>
-      </div>
-    </dl>
-  </section>
+  <ToolGuideOptions
+    id="upscale-or-resize"
+    title="Upscale, resize, or compress afterward?"
+    intro="Enlargement multiplies dimensions; neighboring tools handle exact sizes and file weight."
+    options={sizeChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .us-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .us-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .us-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .us-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .us-lede, .us-note { max-inline-size: 72ch; margin: 0; }
-  .us-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .us-section a:hover, .us-section a:focus-visible { text-decoration-thickness: 2px; }
-  .us-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- steps --- */
-  .us-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: us-step; }
-  .us-steps li {
-    counter-increment: us-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .us-steps li::before {
-    content: counter(us-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .us-steps p { margin: 0; }
-
-  /* --- cards --- */
-  .us-cards { display: grid; gap: 16px; min-inline-size: 0; }
-  .us-card {
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .us-card ul { display: grid; gap: 8px; margin: 0; padding-inline-start: 1.25rem; }
-  .us-card li::marker { color: var(--primary-pressed, #1c44dc); }
-  .us-card-helps { border-block-start: 3px solid var(--primary, #2251ff); }
-  .us-card-hurts { border-block-start: 3px solid var(--deep-blue, #051c2c); }
-
-  /* --- labelled rows --- */
-  .us-rows { display: grid; margin: 0; }
-  .us-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .us-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .us-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .us-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .us-rows dd { margin: 0; max-inline-size: 76ch; }
-
-  @media (min-width: 640px) {
-    .us-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .us-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (min-width: 768px) {
-    .us-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .us-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .us-section * { transition: none; }
-  }
-</style>

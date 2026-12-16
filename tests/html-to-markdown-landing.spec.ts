@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -64,73 +64,8 @@ async function expectExactOutput(page: Page, expected: string) {
     .toBe(expected);
 }
 
-test('html-to-markdown landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/text-tools\/html-to-markdown\/$/);
-  await expect(page.getByRole('heading', { name: 'HTML to Markdown', level: 1 })).toBeVisible();
-
-  for (const id of ['convert-html', 'worked-examples', 'element-rules', 'limits-and-edge-cases']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; there is no example download in the guide.
-  const steps = page.locator('.hm-steps');
-  await expect(steps).toContainText('HTML markup');
-  await expect(steps).toContainText('Import .html file');
-  await expect(steps).toContainText('Convert to Markdown');
-  await expect(steps).toContainText('Copy output');
-  await expect(steps).toContainText('Download converted.md');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  // Worked examples carry the probe-verified before/after text exactly.
-  const figures = page.locator('.hm-example figure pre');
-  expect(await figures.nth(0).textContent()).toBe(quarterlyInput);
-  expect(await figures.nth(1).textContent()).toBe(quarterlyOutput);
-  expect(await figures.nth(2).textContent()).toBe(codeInput);
-  expect(await figures.nth(3).textContent()).toBe(codeOutput);
-
-  // The element-rules table carries the probed conversions, including the
-  // lossy ones (images gone, script text kept, no pipe tables).
-  const ruleRows = await page.locator('.hm-table tbody tr').evaluateAll((trs) =>
-    trs.map((tr) => [...tr.querySelectorAll('td')].map((cell) => cell.textContent?.trim() ?? '')),
-  );
-  expect(ruleRows).toHaveLength(15);
-  expect(ruleRows[0]).toEqual(['<h1> to <h6>', '# to ######', expect.stringContaining('One # per level')]);
-  expect(ruleRows[6]?.[1]).toBe('`whole block`');
-  expect(ruleRows[9]).toEqual(['<img>', 'Nothing', expect.stringContaining('alt text do not appear')]);
-  expect(ruleRows[13]?.[0]).toBe('<script> and <style>');
-  expect(ruleRows[13]?.[1]).toBe('Their text stays');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('NameScoreAda9Bo7');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('Only four entities are decoded');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.hm-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('- Outer oneInner one');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('600 lines');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('120,000 characters');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'HTML to Markdown', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('html-to-markdown landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/text-tools/html-to-markdown/');
 });
 
 test('html-to-markdown worked and probed examples replay through the real controls with exact output', async ({ page }) => {

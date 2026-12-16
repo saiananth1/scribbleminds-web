@@ -1,0 +1,45 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'Random public identifiers',
+    advice: 'Stay with UUID v4 (Random). Each value is unpredictable, which suits tokens and external keys.',
+  },
+  {
+    situation: 'Database rows created in sequence',
+    advice: 'Choose UUID v7 (Time-ordered) so new rows sort by creation time and keep indexes compact.',
+    next: { label: 'Build test rows with Mock JSON', href: '/developer-tools/mock-json/' },
+  },
+  {
+    situation: 'Codes typed or printed by hand',
+    advice: 'Use Compact to drop hyphens for 32 characters, and prefer lowercase unless the destination demands capitals.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="uuid-version-example">
+    <h2 id="uuid-version-example" tabindex="-1">Example: five compact UUID v4 values</h2>
+    <p>A UUID v4 looks like 550e8400-e29b-41d4-a716-446655440000: lowercase hex in an 8-4-4-4-12 grouping. With How many set to 5 and Format on Compact, one run returns five 32-character lines without hyphens.</p>
+    <p>UUID v7 values from one batch share a time prefix and sort in creation order. Counts clamp to the 1–50 range, so 0 behaves as 1 and 200 behaves as 50.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="uuid-which-version"
+    title="Which UUID version should you pick?"
+    intro="Match the version to how the identifier will be used."
+    options={settingChoices}
+  />
+</ToolLandingGuide>

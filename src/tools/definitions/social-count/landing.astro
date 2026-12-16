@@ -1,0 +1,48 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const fitChoices = [
+  {
+    situation: 'Draft fits one network but overflows another',
+    advice: 'Find the smallest Remaining among the networks you publish to, and cut that many characters. Keep one master draft so every version stays in sync.',
+    next: { label: 'Split the overflow into a thread', href: '/social-tools/thread-splitter/' },
+  },
+  {
+    situation: 'Post needs hashtags but space is tight',
+    advice: 'Draft the message first and check Remaining, then add tags only where room allows. Clean the tag list before appending it.',
+    next: { label: 'Tidy the hashtag list', href: '/social-tools/hashtag-organizer/' },
+  },
+  {
+    situation: 'Same announcement must work as a video title',
+    advice: 'Write the shortest version first against the title row, then expand it for the caption rows. Short titles post everywhere, while long ones only fit roomy rows.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="social-count-example">
+    <h2 id="social-count-example" tabindex="-1">Example: a bookshop notice that fits posts but strains titles</h2>
+    <p>Paste this notice into Draft social post and select Check Limits:</p>
+    <pre><code>Join us Saturday at noon for a poetry reading with Ana Reyes at Maple Street Books.</code></pre>
+    <p>The summary reads 83 characters and 16 words, and every table row shows 83 under Used. The X row shows 197 remaining, so the notice posts as written.</p>
+    <p>The tightest row tells a different story. The video title row shows 17 remaining, so this sentence barely works as a title. Shorten it there rather than rewriting the whole announcement.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="social-count-decisions"
+    title="Fitting one draft to many destinations"
+    intro="Check the tightest row first, then decide whether to trim, split, or retarget the draft."
+    options={fitChoices}
+  />
+</ToolLandingGuide>

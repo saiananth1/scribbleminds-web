@@ -1,0 +1,62 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const paragraphWorkflows = [
+  {
+    situation: 'Text copied from a PDF has triple blank lines or jagged spacing',
+    advice: 'Collapse three or more consecutive line breaks down to a clean single blank line and remove trailing spaces before reviewing paragraph spacing.',
+    next: { label: 'Normalize spacing with Remove Extra Spaces', href: '/text-tools/remove-extra-spaces/' },
+  },
+  {
+    situation: 'Need overall word, character, and reading-time totals too',
+    advice: 'Paragraph Counter reports paragraph counts and individual word counts only. Open Text Analyzer for full document totals and top repeated words.',
+    next: { label: 'Measure full draft metrics in Text Analyzer', href: '/text-tools/text-analyzer/' },
+  },
+  {
+    situation: 'Inspecting paragraphs past Paragraph 20 in a long article',
+    advice: 'The total Paragraphs row counts every block, while numbered detail rows cap at 20. Paste the second half of a long piece separately to see word counts for later sections.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="pc-guide guide-tip" aria-labelledby="paragraph-counter-example">
+    <h2 id="paragraph-counter-example" tabindex="-1">Example: single line breaks vs. blank-line paragraphs</h2>
+    <p>In the input below, lines 1 and 2 have only a single line break between them, while a blank line separates them from the final line:</p>
+    <pre class="pc-pre"><code>First paragraph line one
+still part of paragraph one.
+
+Second paragraph after a blank line.</code></pre>
+    <p>Paragraph Counter reports <strong>2 Paragraphs</strong>: <code>Paragraph 1 (9 words)</code> and <code>Paragraph 2 (6 words)</code>, with a 60-character preview next to each label. Headings, list items, or short lines separated by blank lines each count as their own paragraph, and empty input returns <code>0</code>.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="paragraph-counter-next-steps"
+    title="Cleaning and checking paragraph structure"
+    intro="Keep blank lines consistent across copied drafts and inspect long essays in sections if needed."
+    options={paragraphWorkflows}
+  />
+</ToolLandingGuide>
+
+<style>
+  .pc-pre {
+    margin: 16px 0;
+    padding: 16px;
+    background: var(--canvas-softer);
+    overflow: auto;
+    font-size: .875rem;
+    line-height: 1.6;
+    min-inline-size: 0;
+  }
+</style>

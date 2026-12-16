@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const headerChoices = [
+  {
+    situation: 'A panorama where the subject fills the middle',
+    advice: 'Leave Mode on cover so the frame fills edge to edge. Edge detail drops away while the middle stays.',
+    next: { label: 'Fit other sizes without cropping', href: '/social-tools/social-image-resizer/' },
+  },
+  {
+    situation: 'A group shot with faces close to the edges',
+    advice: 'Switch Mode to fit so everyone stays in view. Matching bands hold the banner shape around the full photo.',
+    next: { label: 'Size an in-feed version of the same photo', href: '/social-tools/x-post-image/' },
+  },
+  {
+    situation: 'A dark photo meeting a light profile page',
+    advice: 'Set Background color to a tone drawn from the photo edges. The bands then blend in instead of standing out.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="x-header-image-example">
+    <h2 id="x-header-image-example" tabindex="-1">Example: a team photo with faces near the edges</h2>
+    <p>Imagine a wide group photo where friends stand near both edges. Run it once with Mode set to cover.</p>
+    <p>The finished banner fills edge to edge. The outermost faces drop out of view.</p>
+    <p>Rerun the same photo with Mode set to fit. Everyone stays visible, with matching bands so nobody crops. Those bands use the Background color choice.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="x-header-image-decisions"
+    title="Choosing cover or fit"
+    intro="Match the mode to where your subject sits before you download."
+    options={headerChoices}
+  />
+</ToolLandingGuide>

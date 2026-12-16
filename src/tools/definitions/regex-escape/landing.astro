@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const escapeChoices = [
+  {
+    situation: 'Match a filename or version literally',
+    advice: 'Paste strings like file (v2).txt so the parentheses and dot are escaped. The escaped text matches itself exactly instead of acting as pattern syntax.',
+  },
+  {
+    situation: 'Mix literal text with your own wildcards',
+    advice: 'Escape each literal segment first, then type tokens such as a digit class beside the escaped output. The tool cannot tell which symbols you meant as wildcards.',
+    next: { label: 'Check the combined pattern with Regex Tester', href: '/developer-tools/regex-tester/' },
+  },
+  {
+    situation: 'The escaped output looks double-slashed',
+    advice: 'You likely escaped already-escaped text, since every backslash is escaped again. Go back to the original text, escape once, and rebuild from there.',
+    next: { label: 'Replace across text with Find and Replace', href: '/text-tools/find-replace/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="escape-literal-example">
+    <h2 id="escape-literal-example" tabindex="-1">Example: a filename that matches itself</h2>
+    <p>Paste <code>file (v2).txt</code> into Input text. The output is <code>file \(v2\)\.txt</code>: the parentheses and dot gain a backslash each, while letters, digits, and the space pass through unchanged.</p>
+    <p>A price such as <code>$5.00?</code> becomes <code>\$5\.00\?</code> for the same reason. Letters, digits, spaces, and hyphens are never touched, so escaped output stays readable.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="escape-when-choice"
+    title="When should you escape instead of hand-writing?"
+    intro="Escape text you want matched literally; hand-write the parts meant as pattern logic."
+    options={escapeChoices}
+  />
+</ToolLandingGuide>

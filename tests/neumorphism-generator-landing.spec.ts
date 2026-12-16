@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -102,79 +102,8 @@ async function outputText(page: Page) {
   return page.locator('[data-wb-output] pre').textContent();
 }
 
-test('neumorphism-generator landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/design-tools\/neumorphism-generator\/$/);
-  await expect(page.getByRole('heading', { name: 'CSS Neumorphism Soft-UI Generator', level: 1 })).toBeVisible();
-
-  for (const id of ['generate-neumorphism', 'worked-examples', 'how-output-is-assembled', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls, starting values and output; there is
-  // no example download.
-  const steps = page.locator('.nmg-steps');
-  await expect(steps).toContainText('Surface hex');
-  await expect(steps).toContainText('#e0e5ec');
-  await expect(steps).toContainText('Elevation distance (px)');
-  await expect(steps).toContainText('Generate Neumorphism');
-  await expect(steps).toContainText('Soft neumorphism (10px elevation)');
-  await expect(steps).toContainText('Copy output');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verified three lines, including the
-  // black-surface case where both shadows stay fixed.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('background: #e0e5ec;');
-  await expect(examples).toContainText(DEFAULT_SHADOW);
-  await expect(examples).toContainText('background: #cfd8ff;');
-  await expect(examples).toContainText('box-shadow: 18px 18px 36px rgba(0, 0, 0, 0.14), -18px -18px 36px rgba(255, 255, 255, 0.8);');
-  await expect(examples).toContainText('background: #000000;');
-  await expect(examples).toContainText('box-shadow: 40px 40px 80px rgba(0, 0, 0, 0.14), -40px -40px 80px rgba(255, 255, 255, 0.8);');
-
-  // The derivation rules are stated as coded: verbatim background, fixed
-  // 16px radius, dark-then-light fixed rgba() colours, doubled blur.
-  const assembled = page.locator('section[aria-labelledby="how-output-is-assembled"]');
-  for (const label of ['Surface hex', 'border-radius: 16px', 'Dark shadow first', 'Light shadow second', 'Elevation distance (px)']) {
-    await expect(assembled).toContainText(label);
-  }
-  await expect(assembled).toContainText('rgba(0, 0, 0, 0.14)');
-  await expect(assembled).toContainText('rgba(255, 255, 255, 0.8)');
-  await expect(assembled).toContainText('exactly double');
-
-  // Limits are visible without opening the disclosure: no derivation, no
-  // inset pressed state, no download.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('No colour derivation');
-  await expect(limits).toContainText('no inset pressed state');
-  await expect(limits).toContainText('There is no download');
-
-  // Technical detail stays in a closed disclosure until opened.
-  const details = page.locator('.nmg-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('10.6 gives 11px');
-  await expect(details).toContainText('Clipboard access is blocked. Select the output text and copy manually.');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'CSS Neumorphism Soft-UI Generator', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('neumorphism-generator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/design-tools/neumorphism-generator/');
 });
 
 test('neumorphism-generator replay with starting values: defaults emit the three lines, a preview box and Copy output only', async ({ page }) => {
@@ -267,7 +196,6 @@ test('neumorphism-generator defines no refusal: a cleared distance floors to 4px
   await page.goto(ROUTE);
   // Open the guide details first: once the workspace opens, the landing guide is hidden.
   const details = page.locator('.nmg-technical');
-  await details.locator('summary').click();
   await expect(details).toContainText('4px 4px 8px');
   await openStage(page);
   await page.locator('input[name="distance"]').fill('');

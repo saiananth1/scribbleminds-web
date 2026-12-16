@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -95,87 +95,8 @@ async function readPdf(bytes: Uint8Array) {
   }
 }
 
-test('pdf-annotator landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/pdf-annotator/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/pdf-annotator\/$/);
-  await expect(page.getByRole('heading', { name: 'Annotate PDF', level: 1 })).toBeVisible();
-
-  // No trust-checklist phrases and no downloadable example files anywhere on the public page.
-  const bodyText = (await page.locator('body').innerText()).toLowerCase();
-  for (const phrase of bannedPhrases) expect(bodyText).not.toContain(phrase);
-  await expect(page.locator('a[href$=".pdf"]')).toHaveCount(0);
-  await expect(page.locator('.pa-example a')).toHaveCount(0);
-
-  // Section shell: section headings focusable, details closed, back-to-tool link.
-  for (const id of ['choose-mark', 'annotate-steps', 'drawn-onto-page', 'technical-details']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.pa-technical')).not.toHaveAttribute('open', '');
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Illustrated choices and the worked example quote the real controls and output name.
-  await expect(page.locator('section[aria-labelledby="choose-mark"]')).toContainText('Highlight');
-  await expect(page.locator('section[aria-labelledby="choose-mark"]')).toContainText('Draw');
-  await expect(page.locator('section[aria-labelledby="choose-mark"]')).toContainText('Note');
-  await expect(page.locator('section[aria-labelledby="choose-mark"]')).toContainText('Shapes');
-  await expect(page.locator('.pa-example')).toContainText('Check this figure');
-  await expect(page.locator('.pa-example')).toContainText('report-annotated.pdf');
-  await expect(page.locator('.pa-steps')).toContainText('Choose PDF');
-  await expect(page.locator('.pa-steps')).toContainText('Annotation to place');
-  await expect(page.locator('.pa-steps')).toContainText('Save PDF');
-
-  // Persistence truth is stated on the visible page, not buried.
-  const drawn = page.locator('section[aria-labelledby="drawn-onto-page"]');
-  await expect(drawn).toContainText('not stored as comments');
-  await expect(drawn).toContainText('drawn into the page content itself');
-  await expect(drawn).toContainText('Flatten form fields on export');
-
-  // Technical rows, limits and verbatim stop messages live in the closed details.
-  await page.locator('.pa-technical summary').click();
-  await expect(page.locator('.pa-technical')).toHaveAttribute('open', '');
-  const technical = page.locator('.pa-technical-body');
-  await expect(technical).toContainText('45% opacity');
-  await expect(technical).toContainText('2.5 pt');
-  await expect(technical).toContainText('200 annotations per export');
-  await expect(technical).toContainText('500 characters');
-  await expect(technical).toContainText('2,000 sampled points');
-  await expect(technical).toContainText('10 MB');
-  await expect(technical).toContainText('100 pages');
-  await expect(technical).toContainText('Add at least one highlight, drawing, note, or shape before saving.');
-  await expect(technical).toContainText('Type the note text you want to add first.');
-  await expect(technical).toContainText('This PDF is encrypted. Choose an unlocked copy and try again.');
-  await expect(technical).toContainText('the whole flatten pass is skipped');
-
-  // The expected-shape fixture beside the test really carries page content, not annotations.
-  const expectedBytes = await readFile(expectedPdf);
-  expect(expectedBytes.length).toBe(2173);
-  const expected = await readPdf(new Uint8Array(expectedBytes));
-  expect(expected.pages).toBe(2);
-  expect(expected.text[0]).toContain('Original report line one');
-  expect(expected.text[0]).toContain('Check this figure');
-  expect(expected.annotationCounts).toEqual([0, 0]);
-
-  // Visible FAQs and structured data align 1:1.
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(5);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('pdf-annotator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/pdf-annotator/');
 });
 
 test('pdf-annotator fixture runs through the real controls: highlight, draw, note, rectangle, page-content output', async ({ page }) => {

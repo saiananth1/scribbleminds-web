@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -71,138 +71,8 @@ async function applyInvert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('invert-image landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/invert-image/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/invert-image\/$/);
-  await expect(page.getByRole('heading', { name: 'Invert Image Colors', level: 1 })).toBeVisible();
-
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  for (const id of ['invert-steps', 'worked-example', 'how-invert-works', 'limits-and-output']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Fixture matches the worked example: 540 x 60 px, nine blocks at the quoted centres.
-  const fixture = await readFile(fixturePng);
-  expect(fixture.length).toBe(853);
-  await expect(sharp(fixture).metadata()).resolves.toMatchObject({ format: 'png', width: 540, height: 60 });
-  for (const { x, y, input } of CENTRES) {
-    expect(await pixel(fixture, x, y)).toEqual(input);
-  }
-
-  // Steps quote the real controls: the single file field (no amount control exists for this slug),
-  // the fixed 100% filter string, the run action, the download name and the processor's result line.
-  const steps = page.locator('.ii-steps');
-  await expect(steps).toContainText('Choose image');
-  await expect(steps).toContainText('image/*');
-  await expect(steps).toContainText('only field this tool registers');
-  await expect(steps).toContainText('Invert Colors');
-  await expect(steps).toContainText('no slider, number or colour choice');
-  await expect(steps).toContainText('invert(100%)');
-  await expect(steps).toContainText('swatches-invert-image.png');
-  await expect(steps).toContainText('Applied invert filter.');
-
-  // Worked example: exact output values, the extremes, and the complements.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  for (const value of [
-    'rgb(255, 255, 255)',
-    'rgb(0, 255, 255)',
-    'rgb(255, 0, 255)',
-    'rgb(255, 255, 0)',
-    'rgb(127, 127, 127)',
-    'rgb(55, 135, 195)',
-    'rgb(0, 127, 255)',
-    'rgb(0, 0, 0)',
-    '128 inverts to 127',
-    '255 − (255 − v) is v',
-  ]) {
-    await expect(worked).toContainText(value);
-  }
-
-  // Equivalence: our code sets only the filter string; the amount-1 matrix is 255 - in per channel,
-  // while the Playwright WebKit build measured unfiltered.
-  await expect(worked).toContainText('Equivalence, stated plainly');
-  await expect(worked).toContainText('contains no subtraction and no');
-  await expect(worked).toContainText('255 − in');
-  await expect(worked).toContainText('Playwright WebKit build');
-  await expect(worked).toContainText('came out unfiltered');
-
-  // Mechanism: the single ctx.filter assignment, no pixel loop, double-invert identity, same size, alpha note.
-  const how = page.locator('section[aria-labelledby="how-invert-works"]');
-  await expect(how).toContainText("ctx.filter = 'invert(100%)'");
-  await expect(how).toContainText('no per-pixel loop');
-  await expect(how).toContainText('255 minus each colour channel');
-  await expect(how).toContainText('swatches-invert-image-invert-image.png');
-  await expect(how).toContainText('alpha byte stayed 255');
-
-  // Hand arithmetic, the unused shared radius variable, the alpha candidate and the separate
-  // image-effects pixel loop stay in closed details.
-  const technical = page.locator('details.ii-technical').first();
-  await expect(technical).not.toHaveAttribute('open', '');
-  await expect(technical.locator('> div')).toBeHidden();
-  await technical.locator('summary').click();
-  await expect(technical.locator('> div')).toBeVisible();
-  await expect(technical).toContainText('255 − 200 = 55');
-  await expect(technical).toContainText('rgb(55, 135, 195)');
-  await expect(technical).toContainText('rgb(0, 127, 255)');
-  await expect(technical).toContainText("Math.max(1, Math.min(40, Math.round(num('radius', 8))))");
-  await expect(technical).toContainText('never uses it');
-  await expect(technical).toContainText('alpha still 128');
-  await expect(how).toContainText('opaque pixels only');
-  await expect(technical).toContainText('image-effects');
-
-  // Limits live in closed detail until opened, with the 40-megapixel cap and verbatim messages.
-  const limits = page.locator('section[aria-labelledby="limits-and-output"]');
-  const limitDetails = limits.locator('details.ii-technical');
-  await expect(limitDetails).not.toHaveAttribute('open', '');
-  await expect(limitDetails.locator('> div')).toBeHidden();
-  await limitDetails.locator('summary').click();
-  await expect(limitDetails.locator('> div')).toBeVisible();
-  await expect(limitDetails).toContainText('40,000,000');
-  await expect(limitDetails).toContainText('39,992,976');
-  await expect(limitDetails).toContainText('40,005,625');
-  await expect(limitDetails).toContainText('Image dimensions exceed the 40-megapixel browser canvas limit.');
-  await expect(limitDetails).toContainText('swatches-invert-image.png');
-  await expect(limitDetails).toContainText('Applied invert filter.');
-  await expect(limitDetails).toContainText('Choose an image file first.');
-  await expect(limitDetails).toContainText('Canvas 2D context is unavailable.');
-  await expect(limitDetails).toContainText('Could not encode image.');
-  await expect(limitDetails).toContainText('no options object to the bitmap decoder');
-  await expect(limitDetails).toContainText('no fallback pixel loop');
-
-  // Visible FAQs and structured data align 1:1 when the tool ships FAQs; otherwise neither is present.
-  const faqCount = await page.locator('.faq-item').count();
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    const faqNode = graph.find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-    if (faqCount > 0) {
-      expect(faqNode).toBeTruthy();
-      expect(faqNode.mainEntity).toHaveLength(faqCount);
-      expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-        await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-      );
-      expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-        await page.locator('.faq-answer p').allTextContents(),
-      );
-    } else {
-      expect(faqNode).toBeUndefined();
-    }
-  }
-
-  expect(uploads).toEqual([]);
+test('invert-image landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/invert-image/');
 });
 
 // Live replay through the real controls. No amount control exists to touch, so one run at the
@@ -281,7 +151,7 @@ test('invert-image landing reflows at tablet and desktop widths without horizont
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/invert-image/');
     await expectPublicGuide(page);
-    await expect(page.locator('.ii-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

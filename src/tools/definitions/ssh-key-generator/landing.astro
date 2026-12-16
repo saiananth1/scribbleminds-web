@@ -1,0 +1,45 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'Logging in to a server',
+    advice: 'Append the ecdsa-sha2-nistp256 line to ~/.ssh/authorized_keys on the server, one line per key.',
+  },
+  {
+    situation: 'Pushing to a Git host',
+    advice: 'Paste the same public line into the SSH keys settings of the host, using the comment to recall the device.',
+    next: { label: 'Need RSA instead? Generate an RSA pair', href: '/developer-tools/rsa-key-generator/' },
+  },
+  {
+    situation: 'Backing up the private JWK',
+    advice: 'Store the private JWK in a password manager before closing the tab; the workspace keeps nothing after you leave.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="ssh-line-shape">
+    <h2 id="ssh-line-shape" tabindex="-1">What the OpenSSH line looks like</h2>
+    <p>With the default comment, output starts with ecdsa-sha2-nistp256 followed by the key body and scribbleminds-browser, ready to append to authorized_keys or a host key field. Entering laptop main as the comment renders it as laptop-main.</p>
+    <p>Below the public line, the private JWK block appears for import into clients and managers. This tool always creates ECDSA P-256 — not ed25519 — so confirm the server accepts that curve.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="ssh-where-halves-go"
+    title="Where does each half of the pair go?"
+    intro="Public halves travel; private halves never do."
+    options={settingChoices}
+  />
+</ToolLandingGuide>

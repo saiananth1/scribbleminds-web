@@ -3,14 +3,13 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
-// Published example: probe-generated (.scratch/csv-formatter-probe/probe.mjs
-// replicating src/tools/suite/data-extras.ts detectDelimiter/parseCsv/toCsv
-// and the csv-formatter branch verbatim — data-suite.ts delegates to
-// data-extras first, so that branch is the authority here). messy.csv is
-// 157 bytes: a spaced header, two Alice rows whose inner spaces survive
-// trimming (ends only), a blank line, a ',,' line, a quoted-comma row, and a
-// short Bob row. The parser drops the blank and ',,' lines (5 rows kept,
-// duplicates kept, no padding); formatted.csv is 134 bytes, no trailing LF.
+// Probe fixtures (.scratch/csv-formatter-probe/probe.mjs replicating
+// src/tools/suite/data-extras.ts detectDelimiter/parseCsv/toCsv and the
+// csv-formatter branch verbatim — data-suite.ts delegates to data-extras
+// first, so that branch is the authority here). messy.csv is 157 bytes and
+// formatted.csv is 134 bytes, no trailing LF. The landing guide now shows a
+// compact 3-row example; the 5-row probe pair below still drives the
+// behavioral replay to preserve functional coverage.
 const messyCsv = fileURLToPath(new URL('./fixtures/examples/csv-formatter/messy.csv', import.meta.url));
 const formattedCsv = fileURLToPath(new URL('./fixtures/examples/csv-formatter/formatted.csv', import.meta.url));
 const ROUTE = '/data-tools/csv-formatter/';
@@ -39,6 +38,18 @@ const WORKED_SEMI = [
   'Alice   Smith;New York;ready',
   'Reyes, Amelia;Lisbon;"Said ""ready"" on Friday"',
   'Bob;Porto',
+].join('\n');
+// Compact guide example rendered in landing.astro.
+const GUIDE_INPUT = [
+  ' name , city ',
+  ' Alice   Smith , New York ',
+  ',,',
+  ' "Reyes, Amelia" , Lisbon ',
+].join('\n');
+const GUIDE_OUTPUT = [
+  'name,city',
+  'Alice   Smith,New York',
+  '"Reyes, Amelia",Lisbon',
 ].join('\n');
 const META_COMMA_5 = 'Reformatted 5 row(s) with “,” delimiter, trimmed cells, LF endings.';
 const META_SEMI_5 = 'Reformatted 5 row(s) with “;” delimiter, trimmed cells, LF endings.';
@@ -82,12 +93,12 @@ test('csv-formatter landing presents the guide without sample files and preserve
   await expectPublicGuide(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/data-tools\/csv-formatter\/$/);
+  await expect(page).toHaveTitle('CSV Formatter — Trim Cells and Change Delimiters | Scribbleminds');
   await expect(page.getByRole('heading', { name: 'CSV Formatter', level: 1 })).toBeVisible();
 
-  for (const id of ['format-steps', 'how-formatting-works', 'input-and-output', 'if-it-fails']) {
+  for (const id of ['instructions-title', 'how-formatting-works']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
   }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
 
   // The guide section itself carries no trust phrases and no sample downloads.
   const guideText = (await page.locator('.cfmt-guide').textContent())!.toLowerCase();
@@ -105,15 +116,11 @@ test('csv-formatter landing presents the guide without sample files and preserve
     expect(guideText).not.toContain(banned);
   }
   await expect(page.locator('.cfmt-guide a[href^="/examples/"], .cfmt-guide a[href$=".csv"]')).toHaveCount(0);
-  // Detail stays in closed <details>.
-  const details = page.locator('.cfmt-technical');
-  await expect(details).toHaveCount(2);
-  expect(await details.nth(0).evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.nth(1).evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await expect(page.locator('.cfmt-technical:not([open])')).toHaveCount(2);
+  // Concise density: no expandable technical blocks, no lists inside them.
+  await expect(page.locator('.cfmt-technical, [data-technical]')).toHaveCount(0);
 
-  // Published fixtures really are the probe input and output, byte for byte;
-  // the output has no trailing newline.
+  // Probe fixtures still match the 5-row replay pair byte for byte; the
+  // output has no trailing newline.
   const publishedInput = await readFile(messyCsv);
   expect(publishedInput.length).toBe(INPUT_BYTES);
   expect(publishedInput.toString('utf-8')).toBe(WORKED_INPUT);
@@ -122,18 +129,18 @@ test('csv-formatter landing presents the guide without sample files and preserve
   expect(publishedOutput.toString('utf-8')).toBe(WORKED_OUTPUT);
   expect(WORKED_OUTPUT.endsWith('\n')).toBe(false);
 
-  // The worked example shows both texts; the input pre keeps its spacing
-  // per line (compared trimmed line-by-line, trailing spaces aside).
+  // The guide shows the compact 3-row example; the input pre keeps its
+  // spacing per line (compared trimmed line-by-line, trailing spaces aside).
   const pres = page.locator('.cfmt-example pre');
   await expect(pres).toHaveCount(2);
   const inputLines = ((await pres.nth(0).textContent()) ?? '').split('\n').map((line) => line.trim());
-  expect(inputLines).toEqual(WORKED_INPUT.split('\n').map((line) => line.trim()));
-  expect(await pres.nth(1).textContent()).toBe(WORKED_OUTPUT);
-  await expect(page.locator('.cfmt-example')).toContainText(META_COMMA_5);
+  expect(inputLines).toEqual(GUIDE_INPUT.split('\n').map((line) => line.trim()));
+  expect(await pres.nth(1).textContent()).toBe(GUIDE_OUTPUT);
+  await expect(page.locator('.cfmt-guide')).toContainText('three rows including the header');
 
   // Steps quote the real controls; there is no file field at all, and the
   // output Delimiter select defaults to comma.
-  const steps = page.locator('.cfmt-steps');
+  const steps = page.locator('.landing-howto ol');
   await expect(steps).toContainText('Input text');
   await expect(steps).toContainText('CSV Formatter');
   await expect(steps).toContainText('Delimiter');
@@ -141,40 +148,19 @@ test('csv-formatter landing presents the guide without sample files and preserve
   await expect(page.locator('input[type="file"]')).toHaveCount(0);
   expect(await page.locator('select[name="delimiter"]').evaluate((el) => (el as HTMLSelectElement).value)).toBe(',');
 
-  // Rule rows carry the verified truths from the data-extras branch.
-  const how = page.locator('section[aria-labelledby="how-formatting-works"]');
-  await expect(how).toContainText('first physical line');
-  await expect(how).toContainText('does not pick the input delimiter');
-  await expect(how).toContainText('output delimiter');
-  await expect(how).toContainText('is not padded');
-  await expect(how).toContainText('no header detection');
-  await expect(how).toContainText('Duplicate rows and row order are kept');
+  const how = page.locator('.cfmt-guide');
+  await expect(how).toContainText('trims spaces');
+  await expect(how).toContainText('duplicate entries');
+  await expect(how).toContainText('600 lines or 120,000 characters');
+  await expect(how).toContainText('entire formatted result');
+  await expect(page.getByRole('heading', { name: 'Which CSV delimiter should you use?' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Check row widths with CSV Validator' })).toHaveAttribute('href', '/data-tools/csv-validator/');
 
-  const io = page.locator('section[aria-labelledby="input-and-output"]');
-  await expect(io).toContainText('no trailing line feed');
-  await expect(io).toContainText('no download link');
-  await expect(io).toContainText('Copy output');
-  await expect(io).toContainText('TAB when tab is chosen');
-
-  // Closed detail carries the preview limits and the commas-only outcome.
-  const detailsText = (await details.nth(1).evaluate((el) => el.textContent ?? '')).toLowerCase();
-  expect(detailsText).toContain('600 lines');
-  expect(detailsText).toContain('120,000 characters');
-  expect(detailsText).toContain('full formatted text');
-  expect(detailsText).toContain('commas-only lines');
-
-  // Failures quote the processor message (data-extras.ts) verbatim, and note
-  // that this tool has no import control despite the wording.
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText(REFUSAL);
-  await expect(failures).toContainText('no import control');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
+  await expect(page.locator('.faq-item').first()).toHaveAttribute('open', '');
   const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
   const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
   expect(appNode).toMatchObject({ name: 'CSV Formatter', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
+  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(true);
 
   expect(uploads).toEqual([]);
 });
@@ -188,7 +174,7 @@ test('csv-formatter worked example replays through the real controls: exact prev
     if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
   });
 
-  // Worked example through the textarea: exact formatted text in the
+  // 5-row probe pair through the textarea: exact formatted text in the
   // preview, exact meta, Copy output offered, and no download link at all
   // (the branch returns text + meta only).
   await page.goto(ROUTE);
@@ -248,7 +234,6 @@ test('csv-formatter worked example replays through the real controls: exact prev
   await expectExactOutput(page, 'name,note\n"line1\nline2",z');
   await expectMeta(page, META_COMMA_2);
 
-  // Quirks from the closed detail: raw first-line delimiter counting picks
   // semicolon for '"a;b;c",x', and a stray quote swallows the next line.
   await fillAndFormat(page, '"a;b;c",x\n1,2');
   await expectExactOutput(page, '"a;b;c,x"\n"1,2"');
@@ -265,7 +250,7 @@ test('csv-formatter worked example replays through the real controls: exact prev
   // Unicode passes through untouched (there is no padding-width maths to
   // skew), and a CRLF/CR pasted input comes back LF-joined. The textarea
   // normalises pasted line breaks itself, so this asserts the LF output.
-  await fillAndFormat(page, 'café,東京\n\u00A0Ana\u00A0,Porto');
+  await fillAndFormat(page, 'café,東京\n Ana ,Porto');
   await expectExactOutput(page, 'café,東京\nAna,Porto');
   await expectMeta(page, META_COMMA_2);
   await fillAndFormat(page, 'a,b\r\nx,y\rz,w\n');

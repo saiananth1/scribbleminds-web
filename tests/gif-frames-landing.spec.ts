@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -41,99 +41,8 @@ async function runAndWait(page: Page, expectedMeta: string) {
   await expect(page.locator('[data-wb-meta]')).toContainText(expectedMeta, { timeout: 60000 });
 }
 
-test('gif-frames landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/gif-frames/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/gif-frames\/$/);
-  await expect(page.getByRole('heading', { name: 'GIF Frames', level: 1 })).toBeVisible();
-
-  for (const id of ['extract-steps', 'worked-example', 'stored-vs-displayed', 'limits-downloads', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // No downloadable examples in the guide, and none of the banned trust phrases in this guide's own copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = await page.locator('.gfr-section').evaluateAll((els) => els.map((el) => el.textContent || '').join('\n'));
-  expect(guideText).not.toMatch(/runs in your browser|no sign-?up required|original (?:stays|remains) intact|no uploads? required|zero uploads?/i);
-
-  // Fixtures match the byte counts and geometry quoted in the worked example.
-  const three = await readFile(threeFrameGif);
-  const partial = await readFile(partialFrameGif);
-  const still = await readFile(staticGif);
-  expect(three.length).toBe(4718);
-  expect(partial.length).toBe(1997);
-  expect(still.length).toBe(915);
-  await expect(sharp(three).metadata()).resolves.toMatchObject({ format: 'gif', width: 64, height: 32, pages: 3 });
-  await expect(sharp(partial).metadata()).resolves.toMatchObject({ format: 'gif', width: 64, height: 32, pages: 2 });
-  await expect(sharp(still).metadata()).resolves.toMatchObject({ format: 'gif', width: 48, height: 24, pages: 1 });
-
-  // Steps quote the real controls and naming; the honest stored-vs-displayed section carries the
-  // measured partial-frame divergence and links the compositing first-frame tool.
-  const steps = page.locator('.gfr-steps');
-  await expect(steps).toContainText('Choose file(s)');
-  await expect(steps).toContainText('Choose file');
-  await expect(steps).toContainText('GIF Frames');
-  await expect(steps).toContainText('photo-frame-01.png');
-  await expect(steps).toContainText('first 24');
-  await expect(steps).toContainText('no ZIP');
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('4,718');
-  await expect(worked).toContainText('224, 49, 49, 255');
-  await expect(worked).toContainText('Extracted 3 of 3 frame(s) at 64×32 as PNGs.');
-  await expect(worked).toContainText('Extracted 1 of 1 frame(s) at 48×24 as PNGs.');
-  const honest = page.locator('section[aria-labelledby="stored-vs-displayed"]');
-  await expect(honest).toContainText('512 pixels');
-  await expect(honest).toContainText('bottom-right');
-  await expect(honest).toContainText('Alpha in every output PNG is 255');
-  await expect(honest.locator('a[href="/image-tools/gif-to-png/"]')).toBeVisible();
-
-  // Limits detail stays in a closed disclosure until opened.
-  const limitsDetails = page.locator('.gfr-technical').first();
-  await expect(limitsDetails).not.toHaveAttribute('open', '');
-  await expect(limitsDetails.locator('> div')).toBeHidden();
-  await limitsDetails.locator('summary').click();
-  await expect(limitsDetails).toContainText('first 24');
-  await expect(limitsDetails).toContainText('40,000,000');
-  await expect(limitsDetails).toContainText('Extracted 24 of 26 frame(s) at 16×8 as PNGs.');
-  await expect(limitsDetails).toContainText('photo-frame-02.png');
-
-  // Failure messages stay in a closed disclosure until opened, worded as the decoder throws them.
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('no frames are downloaded');
-  const failureDetails = failures.locator('.gfr-technical');
-  await expect(failureDetails).not.toHaveAttribute('open', '');
-  await failureDetails.locator('summary').click();
-  await expect(failureDetails).toContainText('Choose a GIF file first.');
-  await expect(failureDetails).toContainText('Choose a GIF file.');
-  await expect(failureDetails).toContainText('GIF has no color table.');
-  await expect(failureDetails).toContainText('Corrupt GIF image data.');
-  await expect(failureDetails).toContainText('No GIF frames found.');
-  await expect(failureDetails).toContainText('Image exceeds the 40-megapixel browser canvas limit.');
-  await expect(failureDetails).toContainText('Could not encode image.');
-
-  // Visible FAQs and structured data align (this slug currently has no FAQ entries, if so).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph']?.find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (faqNode) {
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-      await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-    );
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-      await page.locator('.faq-answer p').allTextContents(),
-    );
-  } else {
-    await expect(page.locator('.faq-item')).toHaveCount(0);
-  }
-
-  expect(uploads).toEqual([]);
+test('gif-frames landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/gif-frames/');
 });
 
 test('gif-frames fixtures run through the real controls: three full frames extract pixel-exact at logical size', async ({ page }) => {
@@ -221,7 +130,7 @@ test('gif-frames landing reflows at tablet and desktop widths without horizontal
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/gif-frames/');
     await expectPublicGuide(page);
-    await expect(page.locator('.gfr-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

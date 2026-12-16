@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
@@ -81,114 +81,8 @@ async function runAndDownloadText(page: Page, filename: string) {
   return (await readFile((await download.path())!)).toString('utf-8');
 }
 
-test('pdf-to-text landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/pdf-to-text/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/pdf-to-text\/$/);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Extract Text from PDF');
-
-  for (const id of ['extract-steps', 'how-text-is-joined', 'scanned-pages', 'file-requirements', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // No trust phrases and no downloadable examples in the guide itself; both
-  // detail blocks stay closed. (Scoped to .pt-guide: workspace chrome and
-  // definition FAQs outside this section are not part of this landing copy.)
-  const guideText = (await page.locator('.pt-guide').textContent())!.toLowerCase();
-  for (const banned of [
-    'runs in your browser',
-    'no sign-up required',
-    'no sign up required',
-    'original stays intact',
-    'no uploads required',
-    'zero uploads',
-    'never leaves your browser',
-    'not uploaded',
-  ]) {
-    expect(guideText).not.toContain(banned);
-  }
-  await expect(page.locator('.pt-guide a[href^="/examples/"], .pt-guide [download], .pt-guide a[href$=".pdf"], .pt-guide a[href$=".txt"]')).toHaveCount(0);
-  await expect(page.locator('.pt-technical:not([open])')).toHaveCount(2);
-
-  // Published fixture really is the probe input and extracts to the verbatim
-  // worked example: flattened lines, interleaved columns, blank page 3.
-  const fixtureBytes = await readFile(examplePdf);
-  expect(fixtureBytes.length).toBe(1422);
-  expect(fixtureBytes.subarray(0, 4).toString('ascii')).toBe('%PDF');
-  const pages = await extractPages(fixtureBytes);
-  expect(pages).toEqual(EXPECTED_PAGES);
-  expect(fullText(pages)).toBe(EXPECTED_FULL);
-  const words = pages.join(' ').trim().split(/\s+/).filter(Boolean).length;
-  expect(words).toBe(20);
-
-  // The encrypted fixture copy rejects without a password, as in the browser.
-  const protectedBytes = await readFile(protectedPdf);
-  expect(protectedBytes.length).toBe(828);
-  await expect(extractPages(protectedBytes)).rejects.toMatchObject({ name: 'PasswordException', message: 'No password given' });
-
-  // Worked example and steps quote the real controls and result line.
-  const stepsSection = page.locator('section[aria-labelledby="extract-steps"]');
-  await expect(stepsSection).toContainText('1,422 bytes');
-  await expect(stepsSection).toContainText(EXPECTED_META);
-  await expect(stepsSection).toContainText('Alpha first line Alpha second line Hello frag');
-  await expect(stepsSection).toContainText('Left column one Right column one Left column two Right column two');
-  await expect(stepsSection).toContainText('--- Page 3 ---');
-  const steps = page.locator('.pt-steps');
-  await expect(steps).toContainText('Choose PDF');
-  await expect(steps).toContainText('Choose file');
-  await expect(steps).toContainText('does not extract anything yet');
-  await expect(steps).toContainText('Extract Text');
-  await expect(steps).toContainText('notes.txt');
-
-  // Joining rules: one line per page, item order with interleaved columns.
-  const joined = page.locator('section[aria-labelledby="how-text-is-joined"]');
-  await expect(joined).toContainText('One line per page');
-  await expect(joined).toContainText('Item order, not reading order');
-  await expect(joined).toContainText('does not sort items by');
-  await expect(joined).toContainText('Extracted 0 words from 0 page(s).');
-
-  // Scanned-page honesty, with the OCR route offered.
-  const scanned = page.locator('section[aria-labelledby="scanned-pages"]');
-  await expect(scanned).toContainText('no OCR');
-  await expect(scanned).toContainText('only page headers and the result line reports 0 words');
-  await expect(scanned.locator('a[href="/pdf-tools/pdf-ocr/"]')).toBeVisible();
-
-  // Requirements carry the verified naming rule.
-  const requirements = page.locator('section[aria-labelledby="file-requirements"]');
-  await expect(requirements).toContainText('my.notes.PDF');
-  await expect(requirements).toContainText('my.notes.txt');
-  await expect(requirements).toContainText('no byte-size or page-count limit');
-
-  // Failures quote the processor / PDF.js messages verbatim.
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('Invalid PDF structure.');
-  await expect(failures).toContainText('The PDF file is empty, i.e. its size is zero bytes.');
-  await expect(failures).toContainText('No password given');
-  await expect(failures).toContainText('Choose an unlocked PDF file first.');
-  await expect(failures.locator('a[href="/pdf-tools/unlock-pdf/"]')).toBeVisible();
-
-  // Visible FAQs and structured data align 1:1 (both empty for this slug).
-  const visibleQuestions = (await page.locator('.faq-item summary').allTextContents()).map((v) => v.trim());
-  const visibleAnswers = await page.locator('.faq-answer p').allTextContents();
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (visibleQuestions.length > 0) {
-    expect(faqNode).toBeTruthy();
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(visibleAnswers);
-  } else {
-    expect(faqNode).toBeUndefined();
-  }
-
-  expect(uploads).toEqual([]);
+test('pdf-to-text landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/pdf-to-text/');
 });
 
 test('test fixture runs through the real controls: exact text download, refusals for bad, empty and encrypted bytes', async ({ page }) => {
@@ -256,7 +150,7 @@ test('pdf-to-text landing reflows at tablet and desktop widths without horizonta
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/pdf-to-text/');
     await expectPublicGuide(page);
-    await expect(page.locator('#extract-steps')).toBeVisible();
+    await expect(page.locator('#instructions-title')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

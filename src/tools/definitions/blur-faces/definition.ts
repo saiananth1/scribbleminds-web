@@ -45,9 +45,8 @@ export default {
           },
           {
             icon: 'share',
-            title: 'Instant PNG Download or Recipient-Locked Shares',
-            body: 'Grab your blurred PNG immediately at original dimensions, or use Share privately on results up to 10 MB to restrict access to a single verified email address.',
-            links: [{ label: 'Shared files', href: '/shared-files/' }],
+            title: 'Instant PNG Download',
+            body: 'Grab your blurred PNG immediately at original dimensions.',
           },
         ],
         howToHeading: 'How to Blur Faces in a Photo Online',
@@ -89,7 +88,7 @@ export default {
           {
             question: 'Is Blur faces free and safe for sensitive photos?',
             answer:
-              'Yes. All guests can use it free without signing up, and every pixel operation runs inside your local browser tab with zero server uploads unless you later click Share privately.',
+              'Yes. All guests can use it free without signing up, and every pixel operation runs inside your local browser tab with zero server uploads.',
           },
         ],
         relatedSlugs: ['crop-image', 'watermark-image', 'photo-editor', 'compress-image', 'resize-image', 'png-to-jpg'],

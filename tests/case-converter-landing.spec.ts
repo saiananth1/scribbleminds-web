@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 
 // The processor (src/tools/suite/text-suite.ts, case-converter branch) builds
@@ -64,72 +64,8 @@ async function fillAndSelect(page: Page, input: string, mode: string) {
   await page.getByLabel('Target case', { exact: true }).selectOption(mode);
 }
 
-test('case-converter landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/text-tools\/case-converter\/$/);
-  await expect(page.getByRole('heading', { name: 'Case Converter', level: 1 })).toBeVisible();
-
-  for (const id of ['convert-case', 'worked-example', 'how-each-mode-works', 'limits-and-edge-cases']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; there is no example download in the guide.
-  const steps = page.locator('.cc-steps');
-  await expect(steps).toContainText('Input text');
-  await expect(steps).toContainText('Convert Case');
-  await expect(steps).toContainText('Target case');
-  await expect(steps).toContainText('Copy output');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  // The Target case list is exactly the default plus the eight formats the
-  // processor maps — no sentence, alternating, random or inverse option.
-  const modeValues = await page.locator('select[name="mode"] option').evaluateAll((options) =>
-    options.map((option) => (option as HTMLOptionElement).value),
-  );
-  expect(modeValues).toEqual(['all', 'upper', 'lower', 'title', 'camel', 'pascal', 'snake', 'kebab', 'constant']);
-
-  // The worked example carries the probe-verified input and all eight outputs
-  // in the table, cell for cell.
-  const figure = page.locator('.cc-example figure pre');
-  expect(await figure.textContent()).toBe(workedInput);
-  const rows = page.locator('.cc-table tbody tr');
-  await expect(rows).toHaveCount(workedRows.length);
-  for (const [index, [label, output]] of workedRows.entries()) {
-    expect(await rows.nth(index).locator('th').textContent()).toBe(label);
-    expect(await rows.nth(index).locator('td').textContent()).toBe(output);
-  }
-  await expect(page.locator('section[aria-labelledby="how-each-mode-works"]')).toContainText('Title Case');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('No sentence, alternating, random or inverse case');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('Acronyms are normalised, not preserved');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.cc-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('600 lines');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('120,000 characters');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('Empty and whitespace-only text');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Case Converter', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('case-converter landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/text-tools/case-converter/');
 });
 
 test('case-converter worked example replays through the real controls with exact output per mode', async ({ page }) => {

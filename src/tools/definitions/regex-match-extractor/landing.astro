@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const extractChoices = [
+  {
+    situation: 'List whole matches from a paste',
+    advice: 'Leave Group at 0 so each full match prints on its own line. Paste a contact list and pull every address out in order.',
+  },
+  {
+    situation: 'Keep only one part of each match',
+    advice: 'Add a capture group around the part you want and set Group to its number. Group 1 on a user-at-host pattern lists the name before the at sign; a group that misses falls back to the whole match.',
+    next: { label: 'Preview groups and positions with Regex Tester', href: '/developer-tools/regex-tester/' },
+  },
+  {
+    situation: 'The output reads No matches',
+    advice: 'Check that Pattern is not empty and that Flags covers the case you need, such as i for mixed case. Remember g is forced on, so a missing flag is never the cause.',
+    next: { label: 'Escape literal text with Regex Escape', href: '/developer-tools/regex-escape/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="extractor-list-example">
+    <h2 id="extractor-list-example" tabindex="-1">Example: addresses out, names next</h2>
+    <p>Paste two contact lines such as <code>Amelia Reyes &lt;hello@example.org&gt;</code> and <code>Lisbon office &lt;office@example.org&gt;</code>, with pattern <code>[\w.]+@[\w.]+</code> and Group <code>0</code>. The output is a two-line list with one address per line, and the summary reads <code>2 match(es).</code></p>
+    <p>Change the pattern to <code>(\w+)@(\w+)</code> and set Group to <code>1</code> to list only <code>hello</code> and <code>office</code>. Decimal group values round and negatives become 0, so enter a whole number.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="extractor-group-choice"
+    title="Should you change Group or Flags?"
+    intro="Group picks what each line holds; Flags decides what the pattern can see."
+    options={extractChoices}
+  />
+</ToolLandingGuide>

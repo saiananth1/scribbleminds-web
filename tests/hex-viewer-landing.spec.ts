@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -101,110 +101,8 @@ async function runText(page: Page, entry: DumpCase) {
   await expectExactDump(page, entry);
 }
 
-test('hex-viewer landing presents the guide without sample downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const book = await loadCases();
-  const cases = byName(book.cases);
-  const worked = cases.get('worked example text file')!;
-  const edges = cases.get('binary edges one full row')!;
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/developer-tools\/hex-viewer\/$/);
-  await expect(page.getByRole('heading', { name: 'Hex Viewer', level: 1 })).toBeVisible();
-
-  for (const id of ['view-steps', 'worked-example', 'how-each-row-is-built', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The guide section itself carries no trust phrases and no sample downloads.
-  const guideText = (await page.locator('.hv-guide').textContent())!.toLowerCase();
-  for (const banned of BANNED_PHRASES) {
-    expect(guideText).not.toContain(banned);
-  }
-  await expect(page.locator('.hv-guide a[href^="/examples/"], .hv-guide a[download]')).toHaveCount(0);
-  // Detail stays in closed <details>: rendering arithmetic and cap numbers.
-  const details = page.locator('.hv-technical');
-  await expect(details).toHaveCount(2);
-  for (const detail of await details.all()) {
-    expect(await detail.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  }
-
-  // Fields as registered: single unrestricted file picker, one Input text
-  // textarea, no separate import input.
-  await expect(page.locator('input[data-wb-file]')).toHaveAttribute('accept', '*');
-  expect(await page.locator('input[data-wb-file]').evaluate((el) => (el as HTMLInputElement).multiple)).toBe(false);
-  await expect(page.locator('input[data-wb-import]')).toHaveCount(0);
-  await expect(page.locator('textarea[data-wb-field]')).toHaveCount(1);
-
-  // Published fixtures really are the probe inputs, byte for byte in size.
-  for (const entry of book.cases) {
-    if (!entry.file) continue;
-    const bytes = await readFile(fixture(entry.file));
-    expect(bytes.length).toBe(entry.size);
-  }
-
-  // The guide's worked dumps are the probe output verbatim.
-  expect(worked.meta).toBe('18 byte(s).');
-  expect(worked.text).toBe(
-    '00000000  48 65 6c 6c 6f 2c 20 68 65 78 20 77 6f 72 6c 64  Hello, hex world\n' +
-      '00000010  21 0a                                            !·',
-  );
-  const guidePres = page.locator('.hv-example .hv-pre');
-  await expect(guidePres).toHaveCount(2);
-  expect(await guidePres.nth(0).textContent()).toBe(worked.text);
-  expect(await guidePres.nth(1).textContent()).toBe(edges.text);
-  expect(edges.text).toBe('00000000  00 1f 20 7e 7f 80 ff 0a 09 41 61 30 7d 5c 00 ff  ·· ~·····Aa0}\\··');
-
-  // Steps quote the real controls: registry labels, drop hint, run button.
-  const steps = page.locator('.hv-steps');
-  await expect(steps).toContainText('Choose file(s)');
-  await expect(steps).toContainText('Choose file');
-  await expect(steps).toContainText('Or drop a file here');
-  await expect(steps).toContainText('Input text');
-  await expect(steps).toContainText('Hex Viewer');
-  await expect(steps).toContainText('Copy output');
-
-  // Rendering rules as coded: 16 bytes per row, 8-digit hex offsets, padded
-  // hex field, middle-dot gutter for everything outside 20-7e.
-  const rows = page.locator('section[aria-labelledby="how-each-row-is-built"]');
-  for (const text of ['16 bytes', '00000010', '47 characters', 'middle dot', 'trailing offset-only line', 'byte(s).', 'no extra gap']) {
-    await expect(rows).toContainText(text);
-  }
-  const detailsText = (await page.locator('.hv-technical').allTextContents()).join('\n');
-  expect(detailsText).toContain('caf··');
-  expect(detailsText).toContain('8 + 2 + 47 + 2 + 16');
-  expect(detailsText).toContain('00000ff0');
-
-  // Limits as coded/probed: 4096-byte cap with meta suffix, file precedence,
-  // and empty input as normal output rather than an error.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('4,097 byte(s) (first 4096 shown).');
-  await expect(limits).toContainText('(empty input)');
-  await expect(limits).toContainText('0 byte(s).');
-  await expect(limits).toContainText('exactly 4,096 bytes');
-  await expect(limits).toContainText('No download is produced');
-  expect(book.probeOnly.atCapMeta).toBe('4,096 byte(s).');
-  expect(book.probeOnly.overCap).toEqual({ size: 4097, meta: '4,097 byte(s) (first 4096 shown).', lineCount: 256 });
-  expect(book.probeOnly.empty).toEqual({ meta: '0 byte(s).', text: '(empty input)' });
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, and the
-  // structured data carries no FAQPage node if present at all.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    expect(graph.some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-  }
-
-  expect(uploads).toEqual([]);
+test('hex-viewer landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/developer-tools/hex-viewer/');
 });
 
 test('hex-viewer replay: file fixtures reproduce the probe meta and dump exactly through the real controls', async ({ page }) => {

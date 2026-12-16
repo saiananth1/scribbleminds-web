@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -94,82 +94,8 @@ async function expectExactGcd(page: Page, entry: GcdCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('gcd-lcm landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const cases = byName(await loadCases());
-  expect(cases.get('defaults unchanged 48 and 18')!.expected!.meta).toBe('GCD = 6 · LCM = 144');
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/utilities-tools\/gcd-lcm\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['enter-two-integers', 'worked-examples', 'how-gcd-and-lcm-work', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and outputs; there is no example download.
-  const steps = page.locator('.gl-steps');
-  await expect(steps).toContainText('Integer A');
-  await expect(steps).toContainText('Integer B');
-  await expect(steps).toContainText('Compute GCD & LCM');
-  await expect(steps).toContainText('GCD = 6 · LCM = 144');
-  await expect(steps).toContainText('GCD (Greatest Common Divisor)');
-  await expect(steps).toContainText('LCM (Least Common Multiple)');
-  await expect(steps).toContainText('Simplified Fraction');
-  await expect(page.locator('section[aria-labelledby="worked-examples"]')).toContainText('8 / 3');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verified outputs: the defaults with
-  // GCD 6 and LCM 144, a coprime pair, and equal integers reducing to 1 / 1.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('(48 ÷ 6) × 18 = 8 × 18 = 144');
-  await expect(examples).toContainText('GCD (Greatest Common Divisor): 6');
-  await expect(examples).toContainText('share no divisor above 1');
-  await expect(examples).toContainText('GCD = 1 · LCM = 91');
-  await expect(examples).toContainText('GCD = 12 · LCM = 12');
-  await expect(examples).toContainText('6 × 144 = 864');
-  await expect(examples).toContainText('3 / 8');
-  await expect(examples).toContainText('1 / 2');
-
-  // The how section states the divide-first LCM order and the two-field limit.
-  const how = page.locator('section[aria-labelledby="how-gcd-and-lcm-work"]');
-  await expect(how).toContainText('(48, 18) → (18, 12) → (12, 6) → (6, 0)');
-  await expect(how).toContainText('(a / g) × b');
-  await expect(how).toContainText('three or more numbers sits outside a single run');
-
-  // Limits rows quote the refusal and the truncated-decimal behaviour.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('Enter two non-zero integers.');
-  await expect(limits).toContainText('48.9 and 18.9');
-  await expect(limits).toContainText('−48.9 becomes 48');
-
-  // Technical detail stays in a closed disclosure until opened.
-  const details = page.locator('.gl-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('999999866000004500');
-  await expect(details).toContainText('999999866000004473');
-  await expect(details).toContainText('9007199254740992');
-  await expect(details).toContainText('100 / 101');
-  await expect(details).toContainText('Infinity cannot be typed');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('gcd-lcm landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/utilities-tools/gcd-lcm/');
 });
 
 test('gcd-lcm replay: every live fixture case produces the exact meta line and rows', async ({ page }) => {

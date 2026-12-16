@@ -2,8 +2,7 @@ import { signatureLayout, type styleFonts } from './sign-layout';
 import { textLayer, addLine } from './preview-text';
 import type { PageSize } from './page-layout';
 import { signPdfLimits } from '../definitions/sign-pdf/definition';
-import { canShareResult, openShareResult } from '../../sharing/share-client';
-import { ToolError, type ToolResult } from '../types';
+import { ToolError } from '../types';
 import type { LocalPdf } from './local-pdf';
 import { attachPagePreview } from './page-preview';
 import { summarizeResults } from '../result-summary';
@@ -45,7 +44,6 @@ export function attachSignPdf(root: HTMLElement) {
   const result = root.querySelector<HTMLElement>('[data-result]')!;
   const summary = root.querySelector<HTMLElement>('[data-summary]')!;
   const download = root.querySelector<HTMLAnchorElement>('[data-download]')!;
-  const share = root.querySelector<HTMLButtonElement>('[data-share]')!;
   const adjust = root.querySelector<HTMLButtonElement>('[data-adjust]')!;
   const startOver = root.querySelector<HTMLButtonElement>('[data-start-over]')!;
   const status = root.querySelector<HTMLElement>('[data-status]')!;
@@ -61,7 +59,6 @@ export function attachSignPdf(root: HTMLElement) {
   let hasInk = false;
   let drawingUrl: string | undefined;
   let url: string | undefined;
-  let artifact: ToolResult | undefined;
   let busy = false;
   let drag: { pointer: number; originX: number; originY: number; width: number; height: number } | undefined;
 
@@ -157,9 +154,7 @@ export function attachSignPdf(root: HTMLElement) {
   function clearResult() {
     if (url) URL.revokeObjectURL(url);
     url = undefined;
-    artifact = undefined;
     result.hidden = true;
-    share.hidden = true;
     download.removeAttribute('href');
     summary.textContent = '';
   }
@@ -458,7 +453,6 @@ export function attachSignPdf(root: HTMLElement) {
       });
       if (signal.aborted) return;
       const [output] = outputs;
-      artifact = output;
       url = URL.createObjectURL(output.blob);
       download.href = url;
       download.download = output.filename;
@@ -466,7 +460,6 @@ export function attachSignPdf(root: HTMLElement) {
       summary.textContent = summarizeResults(locale,
         [{ name: file.name, size: file.size }],
         [{ name: output.filename, size: output.blob.size }]);
-      share.hidden = !canShareResult(output);
       result.hidden = false;
       status.textContent = `Your signed PDF is ready. ${pdf.pageCount} ${pdf.pageCount === 1 ? 'page' : 'pages'} signed on page ${preview.index + 1}.`;
       download.focus();
@@ -477,9 +470,6 @@ export function attachSignPdf(root: HTMLElement) {
     }
   });
 
-  share.addEventListener('click', () => {
-    if (artifact) openShareResult(artifact);
-  });
   adjust.addEventListener('click', () => {
     clearResult();
     status.textContent = '';

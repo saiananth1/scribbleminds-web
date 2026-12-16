@@ -1,6 +1,6 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 import type { Locale } from '../../../i18n';
 
@@ -10,367 +10,38 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
 
-// Exact meta line and table below were produced by replicating the
-// folder-inspector branch of src/tools/suite/files-extras.ts
-// (formatBytes lines 4-8, no-files guard lines 156-158, branch lines
-// 219-250) in .scratch/folder-inspector-probe/probe.mjs against the
-// fixture tree in tests/fixtures/examples/folder-inspector/project-tree/.
-// The branch reads only each file's name, size and webkitRelativePath,
-// so the probe's synthetic { name, size, webkitRelativePath } objects
-// aggregate identically to browser File objects carrying those values.
+const cleanupChecks = [
+  {
+    situation: 'Need the heaviest individual files, not folder totals',
+    advice: 'Folder Overview aggregates by folder path and extension. To rank single files largest-first with percentage shares, measure the same set there.',
+    next: { label: 'Rank files with File Size Analyzer', href: '/files-tools/file-size-analyzer/' },
+  },
+  {
+    situation: 'Repeated copies are inflating a folder total',
+    advice: 'Equal names in different folders may be byte-identical. Hash the set to confirm duplicates before deleting anything yourself.',
+    next: { label: 'Find duplicates with Duplicate File Finder', href: '/files-tools/duplicate-files/' },
+  },
+  {
+    situation: 'Ready to package the counted set for sending',
+    advice: 'Once you know which folders matter, bundle the files into one stored archive without altering the originals.',
+    next: { label: 'Bundle files with ZIP Extractor', href: '/files-tools/zip-tool/' },
+  },
+];
 ---
 
-<ToolLandingGuide
-  marketing={marketing}
-  sections={[
-    { id: 'see-folders-and-types', label: 'See folders and types' },
-    { id: 'how-the-counts-are-made', label: 'How the counts are made' },
-    { id: 'input-and-output', label: 'Input and output' },
-    { id: 'if-it-fails', label: 'If it fails' },
-  ]}
-  singleColumn
->
-  <div class="fi-guide">
-    <section class="fi-section" aria-labelledby="see-folders-and-types">
-      <h2 id="see-folders-and-types" tabindex="-1">Count files by folder, then by extension</h2>
-      <ol class="fi-steps">
-        <li>
-          <h3>Choose the files to count</h3>
-          <p>
-            The single input is a multiple-file field, <strong>Choose file(s)</strong>, accepting any file
-            type. Select several files together with <strong>Choose files</strong>, or drop them onto the
-            field. This field chooses files, not a folder: files picked this way arrive without a folder
-            path, so they are counted under one root row (step 3). Choosing files opens the workspace and
-            fills in the selection — it does not run the analysis on its own, and choosing again replaces
-            the set rather than adding to it.
-          </p>
-        </li>
-        <li>
-          <h3>Select Folder Overview</h3>
-          <p>
-            Select <strong>Folder Overview</strong> to run it over the current selection. There are no
-            settings to adjust first: no depth limit, no roll-up of subfolders into their parents, no
-            extension filter, no hidden-file toggle and no unit choice. Change the selection, then select
-            the button again to recount the new set.
-          </p>
-        </li>
-        <li>
-          <h3>Read the meta line, then the two-part table</h3>
-          <p>
-            The line above the output reads
-            <code>&lt;N&gt; file(s) · &lt;total&gt; total · largest &lt;name&gt; (&lt;size&gt;).</code> When no
-            file arrived with a folder path in it, the line ends with the tip
-            <code>Tip: choose files from a folder drop to see folder paths.</code> Below it is one table
-            with the headings <code>Folder</code>, <code>Files</code> and <code>Size</code>. Folder rows
-            come first, largest size first; a separator row reading
-            <code>— Extension breakdown —</code> follows; then one row per extension, also largest first.
-            This is a report only: it deletes, moves and renames nothing, and it produces no copy button
-            and no download for the result.
-          </p>
-        </li>
-      </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="folder-count-example">
+    <h2 id="folder-count-example" tabindex="-1">Example: seven files across four folders plus readme</h2>
+    <p>Counting <code>docs/guide.txt</code> (1,200 B), <code>docs/notes.md</code> (300 B), <code>photos/family.png</code> (2,000 B), <code>photos/holiday.jpg</code> (5,000 B), <code>readme.txt</code> (200 B), <code>src/app.ts</code> (800 B), and <code>src/deep/util.ts</code> (400 B) under <code>project-tree</code> reports <code>7 file(s) · 9.7 KB total · largest holiday.jpg (4.9 KB).</code></p>
+    <p>Folder rows rank <code>project-tree/photos</code> (2 files, 6.8 KB) first, then <code>docs</code>, <code>src</code>, <code>src/deep</code>, and <code>project-tree</code> itself, followed by an extension breakdown led by <code>*.jpg</code> (4.9 KB). Files picked without folder paths collapse into one <code>(root / no folder path)</code> row with a tip to drop a folder instead; picking again replaces the set, and the table offers no downloads or delete buttons.</p>
+  </section>
 
-      <div class="fi-example">
-        <h3>Worked example</h3>
-        <pre><code>project-tree/docs/guide.txt        (1,200 bytes)
-project-tree/docs/notes.md           (300 bytes)
-project-tree/photos/family.png     (2,000 bytes)
-project-tree/photos/holiday.jpg    (5,000 bytes)
-project-tree/readme.txt              (200 bytes)
-project-tree/src/app.ts              (800 bytes)
-project-tree/src/deep/util.ts        (400 bytes)</code></pre>
-        <p>
-          The meta line reads
-          <code>7 file(s) · 9.7 KB total · largest holiday.jpg (4.9 KB).</code> and the table is exactly:
-        </p>
-        <div class="fi-stats-wrap" role="region" aria-labelledby="see-folders-and-types" tabindex="0">
-          <table class="fi-stats">
-            <thead>
-              <tr><th scope="col">Folder</th><th scope="col">Files</th><th scope="col">Size</th></tr>
-            </thead>
-            <tbody>
-              <tr><td>project-tree/photos</td><td>2</td><td>6.8 KB</td></tr>
-              <tr><td>project-tree/docs</td><td>2</td><td>1.5 KB</td></tr>
-              <tr><td>project-tree/src</td><td>1</td><td>800 B</td></tr>
-              <tr><td>project-tree/src/deep</td><td>1</td><td>400 B</td></tr>
-              <tr><td>project-tree</td><td>1</td><td>200 B</td></tr>
-              <tr><td>— Extension breakdown —</td><td></td><td></td></tr>
-              <tr><td>*.jpg</td><td>1</td><td>4.9 KB</td></tr>
-              <tr><td>*.png</td><td>1</td><td>2.0 KB</td></tr>
-              <tr><td>*.txt</td><td>2</td><td>1.4 KB</td></tr>
-              <tr><td>*.ts</td><td>2</td><td>1.2 KB</td></tr>
-              <tr><td>*.md</td><td>1</td><td>300 B</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p>
-          Two details are easy to miss. First, <code>readme.txt</code> sits directly in the chosen top
-          folder, so its row is labelled <code>project-tree</code> — the text before the last slash in
-          its path — not the root label used for pathless files. Second, nothing rolls up:
-          <code>project-tree/src/deep</code> is its own row, and the <code>project-tree/src</code> row
-          counts only its direct file, <code>app.ts</code> at 800 B. The extension block tells its own
-          story beside the folders: the two <code>.txt</code> files merge into one <code>*.txt</code>
-          row of 1,400 bytes (200 + 1,200), and the two <code>.ts</code> files into <code>*.ts</code> at
-          1,200 bytes.
-        </p>
-      </div>
-    </section>
-
-    <section class="fi-section" aria-labelledby="how-the-counts-are-made">
-      <h2 id="how-the-counts-are-made" tabindex="-1">How folder, extension and largest are worked out</h2>
-      <p class="fi-lede">
-        Only three facts about each file are used — its <strong>name</strong>, its <strong>size</strong>
-        and the relative path the browser handed over with it — and every figure in the output is added
-        up from those.
-      </p>
-      <dl class="fi-rows">
-        <div>
-          <dt>Folder key</dt>
-          <dd>If a file&rsquo;s relative path contains a <code>/</code>, its folder is everything before the last slash, taken unchanged: <code>project-tree/src/deep/util.ts</code> belongs to <code>project-tree/src/deep</code>. If the path has no slash at all — the usual case for files chosen with the picker, which hand over no path — the file belongs to the single row labelled <code>(root / no folder path)</code>.</dd>
-        </div>
-        <div>
-          <dt>Folder counts are exact, never rolled up</dt>
-          <dd>Each folder row counts and sizes only the files whose parent path is exactly that folder. A file in <code>src/deep</code> does not add to the <code>src</code> row, and there is no depth column, no folder count and no smallest-file line. In the worked example the seven files split 2 / 2 / 1 / 1 / 1 across five folder rows because photos and docs each hold two direct files.</dd>
-        </div>
-        <div>
-          <dt>Extension grouping key</dt>
-          <dd>Each file&rsquo;s extension is the text after the last dot in its <strong>name</strong> (not its path), lowercased: <code>UPPER.TXT</code> and <code>lower.txt</code> merge into one <code>*.txt</code> row, and <code>archive.tar.gz</code> counts only as <code>*.gz</code>. Unlike a per-file listing, there is no count inside the label here — the file count is the middle column of the same row.</dd>
-        </div>
-        <div>
-          <dt>Total and largest</dt>
-          <dd>The total is the sum of the chosen files&rsquo; sizes, and the meta line names the largest file with its size in brackets. Largest is decided file by file as the selection is scanned: a later file takes the title only when it is strictly larger, so on a tie the earlier file keeps it. Three 256-byte files chosen as first, second, third name first as largest, whatever their folders.</dd>
-        </div>
-        <div>
-          <dt>Rows sorted by size, within each block</dt>
-          <dd>Folder rows are sorted by their summed size, largest first, and extension rows likewise — separately, in their own block below the <code>— Extension breakdown —</code> separator. The sort compares sizes only, so rows of equal size keep the order their folder or extension was first met in the selection.</dd>
-        </div>
-        <div>
-          <dt>The tip about folder paths</dt>
-          <dd>The tip sentence is added to the meta line only when <em>no</em> chosen file&rsquo;s relative path contains a slash. If even one file arrives with a path, the tip is omitted — the remaining pathless files still group under <code>(root / no folder path)</code>, they just no longer trigger the sentence.</dd>
-        </div>
-        <div>
-          <dt>How sizes are printed</dt>
-          <dd>Below 1,024 bytes a size prints as a whole number of bytes (<code>800 B</code>), from 1,024 bytes up to just under 1 MiB it prints in KB with one decimal (<code>9.7 KB</code> for the worked total), and from 1 MiB up in MB with two decimals (<code>1.00 MB</code> for 1,048,576 bytes). There is no GB unit: a larger total simply prints as a larger MB number, such as <code>2048.00 MB</code>.</dd>
-        </div>
-        <div>
-          <dt>Contents are never read</dt>
-          <dd>The analysis uses only the name, size and relative path the browser reports for each chosen file, so it runs the same whatever the files contain — a damaged or unreadable file still contributes its name, size and folder. No per-file rows are printed, so file names from the selection appear only as the single largest file in the meta line.</dd>
-        </div>
-      </dl>
-      <details class="fi-technical">
-        <summary>Ordering edges and odd paths <Icon name="chevron" size={20} /></summary>
-        <div>
-          <ul>
-            <li>Equal folder totals keep first-seen order: two folders of 100 B each print in the order their first file was chosen, and reversing the selection reverses the rows — and the largest-file name on a tie — without changing any count or size.</li>
-            <li>Odd names follow the last-dot rule to the letter. <code>README</code> forms a <code>*.readme</code> row, <code>.hidden</code> forms <code>*.hidden</code>, and a trailing dot leaves an empty extension printed as <code>*.</code></li>
-            <li>Folder keys are taken before the final slash exactly as written. A path with no slash falls back to the root label even if the path string is not empty, backslashes are not treated as separators, and a path such as <code>/lead.txt</code> would leave an empty folder label.</li>
-            <li>Size formatting rounds at the boundary: 1,048,575 bytes is still under 1 MiB, so it prints as <code>1024.0 KB</code> rather than <code>1.00 MB</code>.</li>
-          </ul>
-        </div>
-      </details>
-    </section>
-
-    <section class="fi-section" aria-labelledby="input-and-output">
-      <h2 id="input-and-output" tabindex="-1">Input and output requirements</h2>
-      <dl class="fi-rows">
-        <div>
-          <dt>Input controls</dt>
-          <dd>One multiple-file field, <strong>Choose file(s)</strong>, accepting every file type, with a <strong>Choose files</strong> button and a drop area. That field is the only input: there is no directory picker, no second field for a depth limit, an extension filter, a hidden-file choice or a unit — and no way to type a folder path. Folder rows appear only when the files handed to the tool carry a relative path containing <code>/</code>, which is the case the on-page tip calls a folder drop; files chosen one by one with the picker arrive pathless and group under the root row.</dd>
-        </div>
-        <div>
-          <dt>Limits</dt>
-          <dd>The registry, the workbench client and the processor set no maximum file count and no per-file or total size cap for this tool: every chosen file joins one folder row and one extension row. Because only names, sizes and relative paths are added up, the run itself does not read file contents into memory.</dd>
-        </div>
-        <div>
-          <dt>Output</dt>
-          <dd>The meta line and one table with the three headings listed under step 3 — Folder, Files, Size — holding one row per exact folder, a separator row, then one row per extension group. The folder-inspector branch returns that meta line and table only: no text output, copy button or download is produced for it, and no file is deleted, moved or renamed by running the analysis.</dd>
-        </div>
-      </dl>
-      <details class="fi-technical">
-        <summary>Limits behind the page <Icon name="chevron" size={20} /></summary>
-        <div>
-          <ul>
-            <li>Every folder and every extension group is rendered as a table row, however many there are; the workbench table area scrolls at a maximum height of 420px rather than truncating rows.</li>
-            <li>The drop area takes the files the browser hands over in the drop event exactly as they arrive — the page code does not walk a dropped folder&rsquo;s entries itself. Whether a dropped folder arrives as a flat set of files carrying relative paths depends on the browser; when it arrives pathless, every file lands in the root row and the tip appears.</li>
-            <li>Empty folders contribute no files and therefore no rows. The processor adds the selection up in a single synchronous pass over names, sizes and paths — there is no per-file reading step that could fail on a locked or damaged file, and no progress state for large selections.</li>
-          </ul>
-        </div>
-      </details>
-    </section>
-
-    <section class="fi-section" aria-labelledby="if-it-fails">
-      <h2 id="if-it-fails" tabindex="-1">If it stops, or the numbers look wrong</h2>
-      <dl class="fi-rows fi-rows-failures">
-        <div>
-          <dt>&ldquo;Choose at least one file first.&rdquo;</dt>
-          <dd>You selected Folder Overview with no files chosen. Choose at least one file, then select the button again. A single file is enough to run — pathless, it forms the root row alone and the tip is appended to its meta line.</dd>
-        </div>
-        <div>
-          <dt>Everything sits under &ldquo;(root / no folder path)&rdquo;</dt>
-          <dd>That is the expected result for files chosen with the picker: they arrive without a relative path, so the folder split has nothing to split on and every file joins the one root row. Extension rows are still counted separately below the separator. Folder rows appear only for files that arrive carrying a relative path — the situation the meta-line tip calls a folder drop.</dd>
-        </div>
-        <div>
-          <dt>A subfolder&rsquo;s files are missing from its parent row</dt>
-          <dd>Folder rows are exact-parent counts with no roll-up: in the worked example <code>util.ts</code> counts under <code>project-tree/src/deep</code> only, leaving <code>project-tree/src</code> at its single direct file. Read the deeper row separately, or add the rows up yourself for a rolled-up parent total.</dd>
-        </div>
-        <div>
-          <dt>An extension row is named after the whole file</dt>
-          <dd>Files with no usable dot ending are grouped by their whole lowercased name — <code>README</code> becomes <code>*.readme</code>, and a name ending in a dot becomes <code>*.</code>. This is expected behaviour of the naming rule, not a misread of the file: the files still count toward their folder rows, the total and the largest-file line as usual.</dd>
-        </div>
-        <div>
-          <dt>The total is smaller than a file manager&rsquo;s folder size</dt>
-          <dd>The total adds up the sizes the browser reports for the files handed in alone. A file manager&rsquo;s &ldquo;size on disk&rdquo; can be larger because disks allocate space in blocks, and files you did not hand in — including everything inside empty folders and subfolders left out — are never counted here.</dd>
-        </div>
-      </dl>
-    </section>
-  </div>
+  <ToolGuideOptions
+    id="choose-folder-workflow"
+    title="Choosing the right file check after counting"
+    intro="Stay with folder totals, switch to flat file ranking, or confirm duplicates before cleaning up."
+    options={cleanupChecks}
+  />
 </ToolLandingGuide>
-
-<style>
-  .fi-guide {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .fi-section { display: grid; gap: 20px; min-inline-size: 0; }
-  .fi-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .fi-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .fi-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .fi-section p { max-inline-size: 72ch; margin: 0; }
-  .fi-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .fi-section a:hover, .fi-section a:focus-visible { text-decoration-thickness: 2px; }
-  .fi-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .fi-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: fi-step; }
-  .fi-steps li {
-    counter-increment: fi-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .fi-steps li::before {
-    content: counter(fi-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .fi-steps p { margin: 0; }
-
-  .fi-example {
-    display: grid;
-    gap: 12px;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .fi-example pre {
-    margin: 0;
-    padding: 12px;
-    overflow-x: auto;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-    font-size: 0.8125rem;
-    line-height: 1.5;
-    white-space: pre;
-  }
-  .fi-stats-wrap {
-    overflow-x: auto;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-    min-inline-size: 0;
-  }
-  .fi-stats-wrap:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
-  .fi-stats {
-    border-collapse: collapse;
-    font-size: 0.875rem;
-    font-variant-numeric: tabular-nums;
-  }
-  .fi-stats th, .fi-stats td {
-    padding: 8px 12px;
-    border-block-end: 1px solid var(--line, #e6e6e6);
-    text-align: start;
-    white-space: nowrap;
-  }
-  .fi-stats thead th {
-    background: var(--canvas-soft, #f7f7f7);
-    font-weight: 700;
-    color: var(--deep-blue, #051c2c);
-  }
-  .fi-stats tbody th { font-weight: 600; }
-
-  .fi-rows { display: grid; margin: 0; }
-  .fi-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .fi-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .fi-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .fi-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .fi-rows dd { margin: 0; max-inline-size: 76ch; }
-
-  .fi-technical { border-block: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .fi-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    font-weight: 600;
-    color: var(--deep-blue, #051c2c);
-    cursor: pointer;
-    list-style: none;
-  }
-  .fi-technical summary::-webkit-details-marker { display: none; }
-  .fi-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .fi-technical[open] summary :global(svg) { transform: rotate(90deg); }
-  .fi-technical summary:hover, .fi-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
-  .fi-technical > div { display: grid; gap: 12px; padding-block-end: 20px; max-inline-size: 76ch; }
-  .fi-technical ul { margin: 0; padding-inline-start: 20px; }
-  .fi-technical li + li { margin-block-start: 8px; }
-  .fi-technical code { overflow-wrap: anywhere; }
-
-  @media (min-width: 640px) {
-    .fi-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .fi-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .fi-guide * { transition: none; }
-  }
-</style>

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding } from './public-guide';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { PDFDocument } from 'pdf-lib';
@@ -33,26 +33,8 @@ async function readText(bytes: Uint8Array) {
   }
 }
 
-test('redact-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/redact-pdf/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page).toHaveTitle(/Redact PDF — Permanently Remove Text, Not Just Cover It/);
-  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
-    'content',
-    /Black out names, account numbers, and signatures so the text is gone from the file — not hidden under a box\. Every page is rebuilt as an image on your device\./,
-  );
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/redact-pdf\/$/);
-  await expect(page.getByRole('heading', { name: 'Redact PDF', level: 1 })).toBeVisible();
-
-  const comparison = page.locator('.tool-comparison table');
-  await expect(comparison).toContainText('Black box drawn over text');
-  await expect(comparison).toContainText('can still be found by search and copied out');
-  await expect(comparison).toContainText('Redact PDF here');
-  await expect(page.locator('.tool-limitations')).toContainText('4,000 pixels on the longest edge');
-  await expect(page.locator('.tool-limitations')).toContainText('1,224 × 1,584 px');
-
+test('redact-pdf landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/redact-pdf/');
   const app = await page.goto('/app/redact-pdf/');
   expect(app?.status()).toBe(200);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /\bnoindex\b/);

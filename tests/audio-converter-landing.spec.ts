@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -55,94 +55,8 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('audio-converter landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/media-tools/audio-converter/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/media-tools\/audio-converter\/$/);
-  await expect(page.getByRole('heading', { name: 'Audio to WAV Converter', level: 1 })).toBeVisible();
-
-  for (const id of ['convert-steps', 'worked-example', 'size-and-quality', 'file-requirements', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The probe clips really are the recorded tones, with the quoted header facts.
-  const monoBuf = await readFile(mono);
-  const stereoBuf = await readFile(stereo);
-  expect(monoBuf.length).toBe(88244);
-  expect(stereoBuf.length).toBe(176444);
-  expect(parseWav(monoBuf)).toMatchObject({ riffSize: 88236, audioFormat: 1, channels: 1, sampleRate: 22050, byteRate: 44100, blockAlign: 2, bits: 16, dataBytes: 88200, frames: 44100, duration: 2 });
-  expect(parseWav(stereoBuf)).toMatchObject({ channels: 2, sampleRate: 44100, byteRate: 176400, blockAlign: 4, bits: 16, dataBytes: 176400, frames: 44100, duration: 1 });
-
-  // Steps quote the real controls; there are no other fields to quote.
-  const steps = page.locator('.ac-steps');
-  await expect(steps).toContainText('Choose audio or video file');
-  await expect(steps).toContainText('Convert to WAV');
-  await expect(steps).toContainText('tone-440hz-2s.wav (86.2 KB)');
-  await expect(steps).toContainText('song.wav');
-
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('44,100');
-  await expect(worked).toContainText('88,200');
-  await expect(worked).toContainText('88,244');
-  await expect(worked).toContainText('88,236');
-  await expect(worked).toContainText('176,400');
-  await expect(worked).toContainText('decoded buffer');
-
-  // Size growth and the lossy-source limit are stated plainly, with neighbours linked.
-  const size = page.locator('section[aria-labelledby="size-and-quality"]');
-  await expect(size).toContainText('10,584,044');
-  await expect(size).toContainText('1,440,000');
-  await expect(size).toContainText('7.35');
-  await expect(size).toContainText('does not gain detail back');
-  await expect(size).toContainText('only writes 16-bit PCM');
-  await expect(size.locator('a[href="/media-tools/audio-inspector/"]')).toBeVisible();
-  await expect(size.locator('a[href="/media-tools/audio-joiner/"]')).toBeVisible();
-
-  // Requirement detail stays in a closed disclosure, with the verified caps inside it.
-  const details = page.locator('.ac-technical');
-  expect(await details.evaluate((el: HTMLDetailsElement) => el.open)).toBe(false);
-  const requirementsText = await page.locator('section[aria-labelledby="file-requirements"]').textContent();
-  expect(requirementsText).toContain('50 MB');
-  expect(requirementsText).toContain('100 MB');
-  expect(requirementsText).toContain('26,214,389');
-  expect(requirementsText).toContain('105,840,044');
-  expect(requirementsText).toContain('16-bit PCM WAV');
-  expect(requirementsText).toContain('archive.tar.wav');
-  expect(requirementsText).toContain('decodeAudioData');
-
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('Choose a local audio or video file first.');
-  await expect(failures).toContainText('Choose an audio/media file up to 50 MB.');
-  await expect(failures).toContainText('Could not decode audio in this browser.');
-  await expect(failures).toContainText('Output WAV exceeds the 100 MB browser memory ceiling.');
-
-  // The guide itself makes none of the banned trust claims.
-  const guideText = (await page.locator('.tool-marketing-stack').textContent()) ?? '';
-  expect(guideText).not.toMatch(/runs in your browser|no sign-?up required|original stays intact|no uploads required|zero uploads/i);
-
-  // Visible FAQs and structured data align (this slug currently has no FAQ entries).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (faqNode) {
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-      await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-    );
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-      await page.locator('.faq-answer p').allTextContents(),
-    );
-  } else {
-    await expect(page.locator('.faq-item')).toHaveCount(0);
-  }
-
-  expect(uploads).toEqual([]);
+test('audio-converter landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/media-tools/audio-converter/');
 });
 
 test('audio-converter fixtures run through the real controls: WAV in, same-name WAV out, decoded facts preserved', async ({ page }) => {

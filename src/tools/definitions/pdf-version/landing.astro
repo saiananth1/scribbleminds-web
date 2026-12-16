@@ -1,0 +1,50 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const versionChoices = [
+  {
+    situation: 'A portal or printer asks which format generation the file uses',
+    advice:
+      'Quote the version row exactly as shown. It reflects what the writer declared, so it settles compatibility questions without opening the file again.',
+  },
+  {
+    situation: 'A shared file refuses to open or asks for extra access',
+    advice:
+      'Check the Encrypted row first. A yes means the file carries protection, so ask the sender for the open details before trying anything else.',
+    next: { label: 'Change a known PDF password', href: '/pdf-tools/pdf-change-password/' },
+  },
+  {
+    situation: 'A long file loads slowly for readers on the web',
+    advice:
+      'Check the linearized row. An absent marker means the file was not arranged for early page display, so prepare a web-friendly copy instead.',
+    next: { label: 'See what makes the file large', href: '/pdf-tools/pdf-size-analyzer/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="pdf-version-example">
+    <h2 id="pdf-version-example" tabindex="-1">Example: an older form a portal keeps rejecting</h2>
+    <p>A volunteer treasurer receives a membership form saved years ago. The submission portal asks for the format version before it will accept the file.</p>
+    <p>She runs the file through the check. The table names version 1.4, reports no encryption, and shows no fast web view marker. The closing marker confirms the file ends cleanly, so it looks complete rather than cut short.</p>
+    <p>She sends that summary with her support request. The portal team confirms the older generation needs converting before upload.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="pdf-version-decisions"
+    title="Reading the version result"
+    intro="Match the table to what you need to do next."
+    options={versionChoices}
+  />
+</ToolLandingGuide>

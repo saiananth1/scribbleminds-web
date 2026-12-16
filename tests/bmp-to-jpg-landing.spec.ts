@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -57,111 +57,8 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('bmp-to-jpg landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/bmp-to-jpg/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/bmp-to-jpg\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert BMP to JPG', level: 1 })).toBeVisible();
-
-  // No downloadable examples in the guide, and none of the banned trust phrases in the visible copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|stays intact|no uploads? required|zero uploads/i,
-  );
-
-  // Section shell: section headings focusable, back-to-tool link.
-  for (const id of ['convert-steps', 'worked-example', 'flatten-quality', 'bmp-inputs', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Test fixtures: headers carry the claimed dimensions and depths (decoded pixels were
-  // probe-verified through Magick, see header comment; sharp has no BMP decoder).
-  const bmp32 = await readFile(fixture32);
-  expect(bmp32.length).toBe(8246);
-  expect(bmp32.subarray(0, 2).toString('ascii')).toBe('BM');
-  expect(bmp32.readInt32LE(18)).toBe(64);
-  expect(bmp32.readInt32LE(22)).toBe(32);
-  expect(bmp32.readUInt16LE(28)).toBe(32);
-  const bmp24 = await readFile(fixture24);
-  expect(bmp24.length).toBe(6198);
-  expect(bmp24.subarray(0, 2).toString('ascii')).toBe('BM');
-  expect(bmp24.readInt32LE(18)).toBe(64);
-  expect(bmp24.readInt32LE(22)).toBe(32);
-  expect(bmp24.readUInt16LE(28)).toBe(24);
-
-  // Steps quote the real controls; the worked example carries the probe-verified numbers.
-  const steps = page.locator('.bj-steps');
-  await expect(steps).toContainText('Choose BMP');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('JPG quality');
-  await expect(steps).toContainText('Convert BMP to JPG');
-  await expect(steps).toContainText('photo.jpg');
-  const example = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(example).toContainText('64 × 32');
-  await expect(example).toContainText('8,246 B');
-  await expect(example).toContainText('372 B');
-  await expect(example).toContainText('220, 36, 34');
-  await expect(example).toContainText('145, 216, 172');
-  await expect(example).toContainText('255, 255, 255');
-  await expect(example).toContainText('Width to 32');
-  await expect(example).toContainText('385 B');
-  await expect(example).toContainText('321 B');
-
-  // Flatten/quality truths: white background with alpha removed, blank quality = 92,
-  // lossy honesty, and no sampling/progressive option set in code.
-  const flatten = page.locator('section[aria-labelledby="flatten-quality"]');
-  await expect(flatten).toContainText('255, 255, 255');
-  await expect(flatten).toContainText('Blank quality means 92');
-  await expect(flatten).toContainText('no chroma-subsampling');
-  await expect(flatten.locator('a[href="/image-tools/bmp-to-png/"]')).toBeVisible();
-
-  // BMP-input truths: 24-bit stays opaque (black band stays black), 32-bit alpha is decoded
-  // then flattened for JPG, BM signature required, 8-bit sRGB normalization.
-  const inputs = page.locator('section[aria-labelledby="bmp-inputs"]');
-  await expect(inputs).toContainText('24-bit');
-  await expect(inputs).toContainText('0, 0, 0');
-  await expect(inputs).toContainText('8-bit sRGB');
-  await expect(inputs.locator('a[href="/image-tools/resize-image/"]')).toBeVisible();
-
-  // Limits and failure wording live in closed detail until opened.
-  const details = page.locator('.bj-technical');
-  await expect(details).not.toHaveAttribute('open', '');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('photo.jpg');
-  await expect(details).toContainText(
-    'This file could not be read as a supported image. Choose a valid file in one of the listed formats.',
-  );
-  await expect(details).toContainText(
-    'This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.',
-  );
-  await expect(details).toContainText('Check the image settings and try again.');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('bmp-to-jpg landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/bmp-to-jpg/');
 });
 
 test('bmp-to-jpg test fixtures run through the real controls: white flattening at full size, fitted width and typed quality, 24-bit stays opaque, published refusals', async ({ page }) => {

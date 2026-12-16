@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const waveformChoices = [
+  {
+    situation: 'Tuning an instrument or matching pitch by ear',
+    advice: 'Use Sine for the purest tone. It carries a single pitch with no extra edge, so beats against a string are easy to hear.',
+    next: { label: 'Sweep the full range instead', href: '/media-tools/frequency-sweep/' },
+  },
+  {
+    situation: 'Testing a speaker or checking wiring in a noisy room',
+    advice: 'Use Square or Sawtooth. Their buzzy edge stays audible where a soft sine would disappear into background noise.',
+  },
+  {
+    situation: 'Relaxation or focus listening with headphones',
+    advice: 'A single steady tone is not built for that. Binaural output needs a separate tone per ear, so generate one there instead.',
+    next: { label: 'Generate binaural beats', href: '/media-tools/binaural-beats/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="tone-generator-example">
+    <h2 id="tone-generator-example" tabindex="-1">Example: a 440 Hz tuning note</h2>
+    <p>Leave the controls on their starting values and choose Sine in Waveform. That gives the standard pitch players tune to.</p>
+    <p>Select Synthesize Tone. The result reads <strong>Synthesized 440 Hz sine wave (2s WAV)</strong>, with a preview you can play and a WAV file to keep.</p>
+    <p>Switch Waveform to Square and run it again for a buzzier signal that cuts through room noise while you check a speaker.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="tone-generator-decisions"
+    title="Choosing the right waveform"
+    intro="Match the shape to the job before you press Synthesize Tone."
+    options={waveformChoices}
+  />
+</ToolLandingGuide>

@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'Reading a US weather forecast in Fahrenheit',
+    advice: 'Enter the forecast degrees from Fahrenheit and read Celsius beside it. A 72 °F afternoon reads 22.2222 °C in the table.',
+    next: { label: 'Plan the day in Time Calculator', href: '/utilities-tools/time-calculator/' },
+  },
+  {
+    situation: 'Setting an oven from a Celsius recipe',
+    advice: 'Enter the recipe temperature from Celsius and read Fahrenheit. A 180 °C bake reads 356 °F, so set the dial to the nearest mark.',
+    next: { label: 'Scale cup measures in Volume Converter', href: '/utilities-tools/volume-converter/' },
+  },
+  {
+    situation: 'Checking a science value in Kelvin',
+    advice: 'Enter the value from Kelvin and read Celsius directly. Room-temperature 293.15 K reads 20 °C with 68 °F alongside.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="temp-room-example">
+    <h2 id="temp-room-example" tabindex="-1">Example: 25 °C in all three scales</h2>
+    <p>At the defaults — Temperature 25 from Celsius — the headline reads 25 °C · 77 °F · 298.15 K. The table shows Celsius 25, Fahrenheit 77, and Kelvin 298.15 with four decimals per row.</p>
+    <p>There is no target scale to choose: every run returns all three. Boiling reads 100 °C · 212 °F · 373.15 K, and entries below absolute zero still compute linearly instead of stopping.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="temp-pick-scale"
+    title="Which temperature scale to start from"
+    intro="Match the starting scale to wherever the number came from; the other two scales follow automatically."
+    options={settingChoices}
+  />
+</ToolLandingGuide>

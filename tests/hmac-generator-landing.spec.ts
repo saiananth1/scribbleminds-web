@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -101,99 +101,8 @@ async function expectRefusal(page: Page, message: string) {
   await expect(page.locator('[data-wb-error]')).toHaveText(message);
 }
 
-test('hmac-generator landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const cases = await loadCases();
-  const worked = caseById(cases, 'sha256-worked');
-  const worked512 = caseById(cases, 'sha512-worked');
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/developer-tools\/hmac-generator\/$/);
-  await expect(page.getByRole('heading', { name: 'HMAC-SHA256 / SHA512 Generator', level: 1 })).toBeVisible();
-
-  for (const id of ['hmac-steps', 'worked-example', 'encoding-rules', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; there is no example download.
-  const steps = page.locator('.hm-steps');
-  await expect(steps).toContainText('Message payload');
-  await expect(steps).toContainText('Secret key');
-  await expect(steps).toContainText('Hash algorithm');
-  await expect(steps).toContainText('Compute HMAC');
-  await expect(page.locator('.hm-guide a[href^="/examples/"], .hm-guide [download]')).toHaveCount(0);
-  // Scoped to .hm-guide: workspace chrome outside this section is not landing copy.
-  await expect(page.locator('.hm-guide')).not.toContainText(BANNED_PHRASES);
-  const guideText = ((await page.locator('.hm-guide').textContent()) ?? '').toLowerCase();
-  for (const banned of [
-    'runs in your browser',
-    'no sign-up required',
-    'no sign up required',
-    'original stays intact',
-    'no uploads required',
-    'zero uploads',
-    'never leaves your browser',
-    'not uploaded',
-  ]) {
-    expect(guideText).not.toContain(banned);
-  }
-
-  // Worked example carries the probe fixture message, throwaway secret and
-  // exact digests for both algorithms.
-  const workedSection = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(workedSection).toContainText(worked.message);
-  await expect(workedSection).toContainText(worked.secret);
-  await expect(workedSection).toContainText(worked.hex);
-  await expect(workedSection).toContainText(worked.base64);
-  await expect(workedSection).toContainText(worked512.hex);
-  expect(worked.digestBytes).toBe(32);
-  expect(worked.hexLength).toBe(64);
-  expect(worked512.digestBytes).toBe(64);
-  expect(worked512.hexLength).toBe(128);
-
-  // Encoding section: UTF-8 byte counts and output shapes from the code/probe.
-  expect(worked.messageUtf8Bytes).toBe(38);
-  expect(worked.secretUtf8Bytes).toBe(21);
-  const encoding = page.locator('section[aria-labelledby="encoding-rules"]');
-  await expect(encoding).toContainText('38 UTF-8 bytes');
-  await expect(encoding).toContainText('21 UTF-8 bytes');
-  await expect(encoding).toContainText('64 lowercase hex');
-  await expect(encoding).toContainText('128 lowercase hex');
-  await expect(encoding).toContainText('Secret key is text, not decoded hex or Base64');
-
-  // Technical detail stays in a single closed disclosure.
-  const details = page.locator('.hm-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // Failures quote the processor message verbatim.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText(cases.errors.emptySecret);
-  await expect(limits).toContainText('Empty secret is refused; empty message is not');
-
-  // Visible FAQs and structured data align 1:1 when FAQs exist.
-  const visibleQuestions = (await page.locator('.faq-item summary').allTextContents()).map((v) => v.trim());
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (visibleQuestions.length > 0) {
-    const visibleAnswers = await page.locator('.faq-answer p').allTextContents();
-    expect(faqNode).toBeTruthy();
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(visibleAnswers);
-  } else {
-    expect(faqNode).toBeUndefined();
-  }
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'HMAC-SHA256 / SHA512 Generator', isAccessibleForFree: true });
-
-  expect(uploads).toEqual([]);
+test('hmac-generator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/developer-tools/hmac-generator/');
 });
 
 test('hmac-generator replay: worked message and throwaway secret return the exact SHA-256 digest', async ({ page }) => {

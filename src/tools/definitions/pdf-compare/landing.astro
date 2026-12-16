@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const compareChoices = [
+  {
+    situation: 'Two drafts of one document with small edits',
+    advice: 'Start with the rows marked as changed and read those pages fully. Matching rows need only a skim before you sign or share.',
+    next: { label: 'Save the changed pages with Extract PDF Pages', href: '/pdf-tools/extract-pdf-pages/' },
+  },
+  {
+    situation: 'Extra pages after reformatting or rescanning',
+    advice: 'Remember that pairing is positional from the first page. Late pages may sit opposite the wrong partner, so align the files before comparing.',
+  },
+  {
+    situation: 'Scanned copies with no selectable text',
+    advice: 'Image-only scans contribute no words, so make them searchable first. The comparison only becomes meaningful once text exists on both sides.',
+    next: { label: 'Make scans searchable with PDF OCR', href: '/pdf-tools/pdf-ocr/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="pdf-compare-example">
+    <h2 id="pdf-compare-example" tabindex="-1">Example: a lease draft and its revision</h2>
+    <p>Take a lease draft and the revised version sent back for signature. Add the older file first under Choose file(s), then add the revision. Select PDF Compare to run the check.</p>
+    <p>Pages you never touched return the matching status. The page holding the revised clause returns the changed status, and the summary line reports a single differing page.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="pdf-compare-decisions"
+    title="Reading the result or fixing the input?"
+    intro="Match your situation before acting on the table."
+    options={compareChoices}
+  />
+</ToolLandingGuide>

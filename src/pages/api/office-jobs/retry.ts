@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { officePollStartMs } from '../../../tools/office/limits';
-import { InputError, json, privateResponse } from '../../../sharing/server/http';
+import { InputError, json, privateResponse } from '../http';
 import { JobInputError, retryJob } from '../../../office/server/jobs';
 import { requireSameOrigin } from '../../../office/server/origin';
 

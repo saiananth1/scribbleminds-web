@@ -1,7 +1,8 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -9,199 +10,37 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing, locale } = Astro.props;
-const webpHref = localizedPath('/image-tools/gif-to-webp/', locale);
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'Sticker or meme that must keep looping',
+    advice: 'Convert to WebP instead so frames and timing survive. PNG always flattens motion into a single pose.',
+    next: { label: 'Convert GIF to WebP', href: '/image-tools/gif-to-webp/' },
+  },
+  {
+    situation: 'Still needed for a form that requires PNG',
+    advice: 'Convert with blank size fields to keep display size. Expect a larger file than the GIF, since lossless stills store every pixel.',
+    next: { label: 'Shrink the PNG afterward', href: '/image-tools/compress-image/' },
+  },
+  {
+    situation: 'Photo-like GIF with smooth shading',
+    advice: 'Convert directly and compare the PNG against the GIF. Soft gradients stay smooth and hard edges stay crisp.',
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-
-  <section class="gt-section" aria-labelledby="convert-steps">
-    <h2 id="convert-steps" tabindex="-1">Convert a GIF to PNG</h2>
-    <ol class="gt-steps">
-      <li>
-        <h3>Choose GIF</h3>
-        <p>
-          Under <strong>Source image</strong>, select <strong>Choose GIF</strong> or drag one <code>.gif</code> file
-          into the area above. Still and animated GIFs are both accepted.
-        </p>
-      </li>
-      <li>
-        <h3>Leave the size blank, or set one side</h3>
-        <p>Leave the dimensions empty for the original display size or set one side to scale the other proportionally. PNG uses lossless compression, so there is no quality slider.</p>
-      </li>
-      <li>
-        <h3>Convert GIF to PNG, then download</h3>
-        <p>Select <strong>Convert GIF to PNG</strong>. Check that the opening frame contains what you want, then download the still image.</p>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="gif-to-png-example">
+    <h2 id="gif-to-png-example" tabindex="-1">Example: a looping sticker becomes a still PNG</h2>
+    <p>A reaction sticker saved as an animated GIF loops in chats, but a printable handout needs a still image. Choose the GIF and leave both size fields blank to keep its display size.</p>
+    <p>Select Convert GIF to PNG and download the still. It shows the opening pose of the loop as a still image. Areas stored as transparent in the GIF stay transparent in the PNG.</p>
   </section>
 
-  <section class="gt-section" aria-labelledby="file-requirements">
-    <h2 id="file-requirements" tabindex="-1">GIF to PNG file requirements</h2>
-    <dl class="gt-rows">
-      <div>
-        <dt>Input file</dt>
-        <dd>One GIF up to 16 MB (<code>.gif</code>). Still GIFs convert frames-and-all; animated GIFs are read in full, then frame 1 is saved.</dd>
-      </div>
-      <div>
-        <dt>Dimensions</dt>
-        <dd>The GIF canvas can be up to 4,096 px on either side and 12.5 megapixels in total. The optional resize fields accept 1–4,096 px per side and fit the image inside them without changing its shape.</dd>
-      </div>
-      <div>
-        <dt>Frames</dt>
-        <dd>Up to 48 frames, and up to 12 million pixels summed over all full-size frames (canvas width × height × frame count). A longer or larger animation is refused rather than shortened for you.</dd>
-      </div>
-      <div>
-        <dt>Frame saved</dt>
-        <dd>The first frame <em>as displayed</em>. GIF frames often store only the region that changed, so the tool rebuilds the full displayed picture before saving — leftover pixels from an earlier frame are not carried into the still, and timing and looping are not.</dd>
-      </div>
-      <div>
-        <dt>Output</dt>
-        <dd>A single still PNG in 8-bit sRGB. Transparency present in the GIF stays transparent; embedded metadata such as location, camera details and colour profiles is removed. With both size fields blank, the PNG keeps the GIF’s display width and height.</dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="gt-section" aria-labelledby="keep-animation">
-    <h2 id="keep-animation" tabindex="-1">Need the movement? Keep an animated copy</h2>
-    <div class="gt-cards">
-      <div class="gt-card">
-        <h3>Keep the animation animated</h3>
-        <p>
-          PNG here holds one still, so it cannot carry your loop. Convert the same GIF with
-          <a href={webpHref}>GIF to WebP</a> instead: the frames, their delays and the loop count carry over into
-          a lossless animated WebP. Or simply keep the original GIF — this tool never alters your source file.
-        </p>
-      </div>
-      <div class="gt-card">
-        <h3>Need frame 2 or 3 as the still?</h3>
-        <p>
-          This tool always takes frame 1, so it cannot extract a later frame directly. Make a copy in your GIF
-          editor, trim or reorder that copy so the frame you want plays first, then convert the copy here. Your
-          original animation stays untouched.
-        </p>
-      </div>
-    </div>
-  </section>
-
-  <section class="gt-section" aria-labelledby="if-it-fails">
-    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
-    <dl class="gt-rows gt-rows-failures">
-      <div>
-        <dt>“This file could not be read as a supported image.”</dt>
-        <dd>The file is not a readable GIF — commonly a damaged download, or a file renamed to <code>.gif</code> whose contents are something else. Re-export it as a GIF and check the contents, not just the extension.</dd>
-      </div>
-      <div>
-        <dt>“This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.”</dt>
-        <dd>Your GIF is over one of the caps above — canvas size, total pixels, frame-based pixels. Shrink the canvas or trim frames, then convert again.</dd>
-      </div>
-      <div>
-        <dt>“Processing took too long on this device. Try a smaller image or fewer frames.”</dt>
-        <dd>The conversion ran out of time on this device. A smaller canvas or a shorter animation is the reliable fix; retrying the same large file usually reaches the same stop.</dd>
-      </div>
-    </dl>
-  </section>
+  <ToolGuideOptions
+    id="gif-to-png-decisions"
+    title="Getting the right still from a GIF"
+    intro="Match your situation before you download the result."
+    options={settingChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .gt-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .gt-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .gt-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .gt-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .gt-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .gt-section a:hover, .gt-section a:focus-visible { text-decoration-thickness: 2px; }
-  .gt-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- filmstrip --- */
-
-  /* --- steps --- */
-  .gt-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: gt-step;
-  }
-  .gt-steps li {
-    counter-increment: gt-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .gt-steps li::before {
-    content: counter(gt-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .gt-steps p { margin: 0; }
-
-  /* --- labelled rows --- */
-  .gt-rows { display: grid; margin: 0; }
-  .gt-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .gt-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .gt-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .gt-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .gt-rows dd { margin: 0; max-inline-size: 76ch; }
-
-  /* --- recovery cards --- */
-  .gt-cards { display: grid; gap: 16px; min-inline-size: 0; }
-  .gt-card {
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .gt-card p { margin: 0; }
-
-  @media (min-width: 640px) {
-    .gt-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .gt-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (min-width: 768px) {
-    .gt-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .gt-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .gt-section * { transition: none; }
-  }
-</style>

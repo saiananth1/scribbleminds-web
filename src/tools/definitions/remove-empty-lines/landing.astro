@@ -1,0 +1,52 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const blankLineChoices = [
+  {
+    situation: 'Shopping lists or agendas pasted with double spacing',
+    advice: 'Run the tool once and copy the compacted block. Single spacing is restored with nothing else changed.',
+  },
+  {
+    situation: 'Lists that still hold repeats once the gaps close',
+    advice: 'Clean blanks first so the survivor count reflects real entries. Then collapse repeats in the compacted output.',
+    next: { label: 'Keep one copy of each line', href: '/text-tools/unique-lines/' },
+  },
+  {
+    situation: 'A cleaned list you now want in alphabetical order',
+    advice: 'Gap removal preserves the original sequence, so sorting is a separate pass. Sort the compacted lines once blanks are gone.',
+    next: { label: 'Sort lines A to Z', href: '/text-tools/sort-lines/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="remove-empty-lines-example">
+    <h2 id="remove-empty-lines-example" tabindex="-1">Example: a double-spaced shopping list</h2>
+    <p>Paste this five-line shopping list copied from a notes app:</p>
+    <pre><code>Apples
+
+Bread
+   
+Milk</code></pre>
+    <p>The tool reports <strong>Kept 3 non-empty line(s)</strong> and returns <code>Apples</code>, <code>Bread</code>, and <code>Milk</code> joined with single breaks. The row holding only spaces drops exactly like the truly empty row.</p>
+    <p>Order and spelling stay untouched. Copy the compacted block straight into the shopping app.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="remove-empty-lines-decisions"
+    title="What to do after the gaps close"
+    intro="Remove blanks first, then decide whether the survivors need further tidying."
+    options={blankLineChoices}
+  />
+</ToolLandingGuide>

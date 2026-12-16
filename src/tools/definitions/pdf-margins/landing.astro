@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const marginChoices = [
+  {
+    situation: 'Holes or staples swallow edge words',
+    advice: 'Keep the starting margin and frame the whole file. The fresh edge gives fasteners room while words stay put.',
+  },
+  {
+    situation: 'Readers need space for handwritten notes',
+    advice: 'Raise the margin control for a wider writing edge on every page. Print a test page before the full batch.',
+    next: { label: 'Fit pages to standard paper with PDF Resize', href: '/pdf-tools/pdf-resize/' },
+  },
+  {
+    situation: 'Only some pages need the extra room',
+    advice: 'This tool frames all pages evenly, so add the border here first. Then reshape the odd pages with a companion tool.',
+    next: { label: 'Trim edges with Crop PDF Pages', href: '/pdf-tools/crop-pdf-pages/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="pdf-margins-example">
+    <h2 id="pdf-margins-example" tabindex="-1">Example: room for binder rings on a meeting handout</h2>
+    <p>Picture a multi-page handout where the binder rings punch through the edge words.</p>
+    <p>Choose the file, keep the starting margin, then select PDF Margins.</p>
+    <p>The download keeps every word at its original size, with a clean white edge around each page for holes and margin notes. Open the result beside the original to see the new edge.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="pdf-margins-decisions"
+    title="Widen for binding, notes, or print?"
+    intro="One value frames every page the same way. Match the choice to what happens after you print."
+    options={marginChoices}
+  />
+</ToolLandingGuide>

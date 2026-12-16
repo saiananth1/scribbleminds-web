@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -93,85 +93,8 @@ async function generate(page: Page, meta: string, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('mesh-gradient-generator landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/mesh-gradient-generator\/$/);
-  await expect(page.getByRole('heading', { name: 'Mesh Gradient Generator', level: 1 })).toBeVisible();
-
-  for (const id of ['generate-steps', 'worked-examples', 'how-seed-and-colours-work', 'limits-and-output']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and the exact PNG output; no CSS is promised.
-  const steps = page.locator('section[aria-labelledby="generate-steps"]');
-  await expect(steps.locator('.mgrad-steps')).toContainText('Color');
-  await expect(steps.locator('.mgrad-steps')).toContainText('Second color');
-  await expect(steps.locator('.mgrad-steps')).toContainText('Width');
-  await expect(steps.locator('.mgrad-steps')).toContainText('Height');
-  await expect(steps.locator('.mgrad-steps')).toContainText('Seed');
-  await expect(steps.locator('.mgrad-steps')).toContainText('Mesh Gradient Generator');
-  await expect(steps.locator('.mgrad-steps')).toContainText('Generated 320 × 180 background.');
-  await expect(steps.locator('.mgrad-steps')).toContainText('background-320x180.png');
-  await expect(steps).toContainText('No CSS text is output');
-  await expect(steps).toContainText('keep the Seed value');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // Worked examples carry the probe-verified blob geometry and output names.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('Generated 1920 × 1080 background.');
-  await expect(examples).toContainText('background-1920x1080.png');
-  await expect(examples).toContainText('#2251ff');
-  await expect(examples).toContainText('#00a9f4');
-  await expect(examples).toContainText('#f59e0b');
-  await expect(examples).toContainText('#10b981');
-  await expect(examples).toContainText('#8b5cf6');
-  await expect(examples).toContainText('#ef4444');
-  await expect(examples).toContainText('(579.00, 1078.04)');
-  await expect(examples).toContainText('932.40');
-  await expect(examples).toContainText('(771.17, 867.07)');
-  await expect(examples).toContainText('1144.33');
-  await expect(examples).toContainText('(293.69, 381.46)');
-  await expect(examples).toContainText('998.21');
-  await expect(examples).toContainText('Generated 320 × 180 background.');
-  await expect(examples).toContainText('RGB 0, 169, 244');
-  await expect(examples).toContainText('RGB 154, 151, 214');
-
-  // Fixed seven-blob palette, radial fade and clamped limits stay as
-  // published; technical detail stays closed until opened.
-  const drawn = page.locator('section[aria-labelledby="how-seed-and-colours-work"]');
-  await expect(drawn).toContainText('blobs are then painted in sequence');
-  await expect(drawn).toContainText('Blobs 3 to 6 are fixed');
-  await expect(drawn).toContainText('rgba(255,255,255,0)');
-  await expect(drawn).toContainText('between 0.25 and just under 0.60');
-  await expect(drawn).toContainText('always seven');
-  await expect(page.locator('section[aria-labelledby="limits-and-output"]')).toContainText('background-3840x64.png');
-  const details = page.locator('.mgrad-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('3668339987');
-  await expect(details).toContainText('1640531535');
-  await expect(details).toContainText('14,745,600');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Mesh Gradient Generator', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('mesh-gradient-generator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/mesh-gradient-generator/');
 });
 
 test('mesh-gradient-generator replay at 320 × 180: seed 3 pixels match the probe model, repeat is identical, seed 42 differs', async ({ page }) => {

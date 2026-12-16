@@ -69,10 +69,9 @@ export default defineTool({
           ],
         },
         {
-          icon: 'share',
-          title: 'Download Instantly or Share Privately',
-          body: 'Save the finished PDF straight to your device, or click Share privately afterward to generate an expiring link locked to a single verified email address.',
-          links: [{ label: 'Shared files', href: '/shared-files/' }],
+          icon: 'download',
+          title: 'Save the result',
+          body: 'Save the finished PDF straight to your device.',
         },
       ],
       howToHeading: 'How to Convert an ODS File to PDF for Free',
@@ -102,7 +101,7 @@ export default defineTool({
         },
         {
           question: 'Is this ODS to PDF converter free?',
-          answer: 'Yes. Conversion is completely free for guests with no watermark, daily limit, or account. Sign-in is only needed if you create a private recipient-only link.',
+          answer: 'Yes. Conversion is completely free for guests with no watermark, daily limit, or account. No sign-in needed.',
         },
       ],
       relatedSlugs: ['excel-to-pdf', 'odt-to-pdf', 'pdf-converter', 'merge-pdf'],

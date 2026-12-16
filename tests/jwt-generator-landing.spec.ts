@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { Buffer } from 'node:buffer';
 import { createHmac, timingSafeEqual } from 'node:crypto';
@@ -138,103 +138,8 @@ async function expectRefusal(page: Page, message: string) {
   await expect(page.locator('[data-wb-error]')).toHaveText(message);
 }
 
-test('jwt-generator landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const cases = await loadCases();
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/developer-tools\/jwt-generator\/$/);
-  await expect(page.getByRole('heading', { name: 'HS256 JWT Signer & Builder', level: 1 })).toBeVisible();
-
-  for (const id of ['sign-steps', 'worked-example', 'token-assembly', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; there is no example download.
-  const steps = page.locator('.jwt-steps');
-  await expect(steps).toContainText('JWT payload JSON');
-  await expect(steps).toContainText('HS256 secret');
-  await expect(steps).toContainText('Sign JWT');
-  await expect(page.locator('.jwt-guide a[href^="/examples/"], .jwt-guide [download]')).toHaveCount(0);
-  // Scoped to .jwt-guide: workspace chrome outside this section is not landing copy.
-  await expect(page.locator('.jwt-guide')).not.toContainText(BANNED_PHRASES);
-  const guideText = ((await page.locator('.jwt-guide').textContent()) ?? '').toLowerCase();
-  for (const banned of [
-    'runs in your browser',
-    'no sign-up required',
-    'no sign up required',
-    'original stays intact',
-    'no uploads required',
-    'zero uploads',
-    'never leaves your browser',
-    'not uploaded',
-  ]) {
-    expect(guideText).not.toContain(banned);
-  }
-
-  // Worked example carries the probe fixture payload and verified segments;
-  // the fixture secret is not printed in the guide.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText(cases.payloadInput);
-  await expect(worked).toContainText(cases.headerSegment);
-  await expect(worked).toContainText(cases.payloadSegment);
-  await expect(worked).toContainText(cases.signaturePrefix);
-  await expect(worked).toContainText('43 characters');
-  expect(cases.signatureSegment.startsWith(cases.signaturePrefix)).toBe(true);
-  expect(guideText).not.toContain(FIXTURE_SECRET);
-
-  // Assembly section: fixed header, parse-then-compact payload, base64url
-  // rules and the HMAC signing input, all from the processor branch.
-  const assembly = page.locator('section[aria-labelledby="token-assembly"]');
-  await expect(assembly).toContainText(cases.headerJson);
-  await expect(assembly).toContainText('JSON.stringify');
-  await expect(assembly).toContainText('base64url');
-  await expect(assembly).toContainText('HMAC-SHA-256');
-  await expect(assembly).toContainText('43-character');
-  await expect(assembly).toContainText('not exportable');
-  await expect(assembly).toContainText('not encryption');
-
-  // Technical detail stays in a single closed disclosure.
-  const details = page.locator('.jwt-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // Limits quote the processor messages verbatim and the coded claim/secret
-  // handling; no timestamps are added by the tool.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('HS256 only');
-  await expect(limits).toContainText('No claims added or checked');
-  await expect(limits).toContainText(cases.errors.emptySecret);
-  await expect(limits).toContainText(cases.errors.invalidJson);
-  await expect(limits).toContainText('checked first');
-  await expect(limits).toContainText('does not trim');
-  await expect(limits).toContainText('plain text');
-  await expect(limits).toContainText(cases.emptyPayload.payloadSegment);
-  await expect(limits).toContainText(cases.nonObjectPayload123.payloadJson);
-
-  // Visible FAQs and structured data align 1:1 when FAQs exist.
-  const visibleQuestions = (await page.locator('.faq-item summary').allTextContents()).map((v) => v.trim());
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (visibleQuestions.length > 0) {
-    const visibleAnswers = await page.locator('.faq-answer p').allTextContents();
-    expect(faqNode).toBeTruthy();
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(visibleAnswers);
-  } else {
-    expect(faqNode).toBeUndefined();
-  }
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'HS256 JWT Signer & Builder', isAccessibleForFree: true });
-
-  expect(uploads).toEqual([]);
+test('jwt-generator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/developer-tools/jwt-generator/');
 });
 
 test('jwt-generator replay: fixed payload and secret produce the exact token with an independently verified signature', async ({ page }) => {

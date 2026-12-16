@@ -1,0 +1,49 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const countChoices = [
+  {
+    situation: 'A file that should be single-layout but shows a mix',
+    advice:
+      'Note which pages break the pattern from the per-page list. A single sideways sheet among upright reading pages usually means one source file was built differently.',
+    next: { label: 'Inspect exact sizes per page', href: '/pdf-tools/pdf-page-dimensions/' },
+  },
+  {
+    situation: 'A total that feels too high or too low for the document',
+    advice:
+      'Blank-looking sheets still count as pages, so compare the total against what you expect before assuming anything is missing. The per-page list shows where the extras sit.',
+    next: { label: 'See what fills the file', href: '/pdf-tools/pdf-size-analyzer/' },
+  },
+  {
+    situation: 'Quoting page counts for printing or binding',
+    advice:
+      'Use the total together with the paper names to describe the job. A mixed-size file may need different handling from a uniform one.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="pdf-page-counter-example">
+    <h2 id="pdf-page-counter-example" tabindex="-1">Example: a course pack with one sideways sheet</h2>
+    <p>Imagine a tutor bundling weekly readings where most sheets read upright and one wide timetable reads sideways.</p>
+    <p>Running the file through the counter reports seven pages, with six listed as upright and one as sideways. The odd sheet is easy to pick out before the pack goes out to students.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="pdf-page-counter-decisions"
+    title="Reading the count with confidence"
+    intro="Use the total and the per-page list together before you share, print, or describe the file."
+    options={countChoices}
+  />
+</ToolLandingGuide>

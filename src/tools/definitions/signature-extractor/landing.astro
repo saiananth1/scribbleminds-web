@@ -1,0 +1,48 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const signatureChoices = [
+  {
+    situation: 'Faint ballpoint strokes vanishing from the result',
+    advice: 'Raise Threshold a little and run again so lighter marks count as ink. Stop when paper tint starts returning around the strokes.',
+  },
+  {
+    situation: 'Grey shadows or ruled lines surviving beside the ink',
+    advice: 'Lower Threshold so only the darkest marks stay. Photograph the page again in flatter light when shadows persist.',
+    next: { label: 'Clean flat artwork with Remove White Background', href: '/image-tools/remove-white-background/' },
+  },
+  {
+    situation: 'Signature lifted and ready for a document or form',
+    advice: 'Lay the transparent result over the destination document. Use a converter afterwards when the recipient expects a different file.',
+    next: { label: 'Convert the result to another format', href: '/image-tools/image-convert/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="signature-extractor-example">
+    <h2 id="signature-extractor-example" tabindex="-1">Example: a permission slip signed in ballpoint</h2>
+    <p>Sign plain paper with a dark pen and photograph it straight on in even light.</p>
+    <p>Add the photo through Choose file(s) and run Signature Extractor with Threshold near its starting value.</p>
+    <p>The paper fades to transparency while the ink stays, so the signature layers over the typed form with no pale box behind it.</p>
+    <p>Faint upstrokes may vanish on the first pass. Raise Threshold slightly and run again until every stroke survives.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="signature-extractor-decisions"
+    title="Tuning the lift for your pen and paper"
+    intro="Match the setting to the ink before you reuse the result."
+    options={signatureChoices}
+  />
+</ToolLandingGuide>

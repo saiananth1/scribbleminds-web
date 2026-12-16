@@ -1,0 +1,50 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const weightChoices = [
+  {
+    situation: 'Course grades where the final should outweigh quizzes',
+    advice: 'Give the final its own line with the largest weight. The mean divides by total weight, so heavy lines pull the result most.',
+  },
+  {
+    situation: 'Blends set by share size, such as mixes or holdings',
+    advice: 'Enter each component as its own value and size pair. Weighted Sum shows the combined contribution before the division into the mean.',
+    next: { label: 'Scale a blended rate in Ratio and Cross-Proportion Solver', href: '/utilities-tools/proportion-calculator/' },
+  },
+  {
+    situation: 'Scores that all count equally',
+    advice: 'Skip weights and paste the plain numbers instead. A simple mean divides by count, which matches equal weights with less typing.',
+    next: { label: 'Average equal scores in Quick Average and Sum Calculator', href: '/utilities-tools/average-calculator/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="weighted-average-example">
+    <h2 id="weighted-average-example" tabindex="-1">Example: quiz, midterm, and final average to 86.4</h2>
+    <p>Paste these three lines into Value,Weight pairs (one per line):</p>
+    <pre><code>85,2
+78,3
+92,5</code></pre>
+    <p>Select Compute Weighted Mean. The summary reads Weighted Average 86.4, with Total Weight 10 and Weighted Sum 864.</p>
+    <p>Weights need not add to a round total. The tool divides by the actual total weight, so uneven shares still yield a fair mean.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="weighted-average-decisions"
+    title="Giving each number its fair share"
+    intro="Decide how much pull each value should have before you paste the pairs."
+    options={weightChoices}
+  />
+</ToolLandingGuide>

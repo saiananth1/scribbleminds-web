@@ -1,7 +1,8 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -9,115 +10,37 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing, locale } = Astro.props;
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'Form accepts only PNG uploads',
+    advice: 'Convert with blank size fields to keep display dimensions and orientation. Expect photo bytes to multiply, so check the result against any byte cap before submitting.',
+  },
+  {
+    situation: 'Editing the picture again later',
+    advice: 'Convert once, then edit the PNG so repeated saves never add fresh compression damage. The PNG preserves current detail exactly, artifacts included.',
+    next: { label: 'Edit the photo', href: '/image-tools/photo-editor/' },
+  },
+  {
+    situation: 'Flat graphic with large solid areas',
+    advice: 'Convert and compare: a simple 48 × 24 graphic shrank from 721 to 142 bytes. Photos almost never shrink, so keep the JPG for sharing those.',
+    next: { label: 'Remove a solid background', href: '/image-tools/remove-image-background/' },
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-
-  <section aria-labelledby="what-changes">
-    <h2 id="what-changes" tabindex="-1">What changes when you save as PNG?</h2>
-    <p>PNG saves the decoded image losslessly. It keeps existing JPEG artifacts and the image stays opaque. Use PNG to avoid adding another round of JPEG loss while editing. For a transparent cutout, <a href={localizedPath('/image-tools/remove-image-background/', locale)}>remove the background</a> first.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="jpg-sideways-photo">
+    <h2 id="jpg-sideways-photo" tabindex="-1">Example: sideways phone photo keeps its display size</h2>
+    <p>A photo stored as 800 × 600 with EXIF orientation 6 exports as an upright 600 × 800 PNG with blank size fields. Camera and GPS metadata is stripped while the orientation is baked into the pixels.</p>
+    <p>Expect the bytes to grow: a noisy 398,234-byte JPG measured 1,425,625 bytes as PNG. A flat 48 × 24 graphic can go the other way, shrinking from 721 bytes to 142. Type Width (px) 400 to fit the same photo into 400 × 533.</p>
   </section>
 
-  <section aria-labelledby="should-you-convert">
-    <h2 id="should-you-convert" tabindex="-1">When to keep the JPG</h2>
-    <p>If you need a smaller attachment, compare the file sizes first. Photos often take more space in PNG. Keep your original JPG or try <a href={localizedPath('/image-tools/jpg-to-webp/', locale)}>JPG to WebP</a> if your recipient accepts WebP.</p>
-  </section>
-
-  <section class="j2p-section" aria-labelledby="limits-and-output">
-    <h2 id="limits-and-output" tabindex="-1">Limits and output</h2>
-    <dl class="j2p-limitlist">
-      <div>
-        <dt>Input</dt>
-        <dd>
-          One JPG file (.jpg, .jpeg, .jfif or .jpe) up to 16&nbsp;MB, at most 4,096&nbsp;px on either side and
-          12.5&nbsp;megapixels. A larger file is refused rather than shrunk silently.
-        </dd>
-      </div>
-      <div>
-        <dt>Dimensions</dt>
-        <dd>
-          Width and Height blank keeps the display dimensions, with recorded EXIF orientation applied to the
-          pixels (stored 800&nbsp;×&nbsp;600 with orientation&nbsp;6 exports as 600&nbsp;×&nbsp;800). Set one or
-          both sides to fit proportionally inside smaller dimensions; there is no quality field because PNG has
-          no quality setting to set.
-        </dd>
-      </div>
-      <div>
-        <dt>Output</dt>
-        <dd>
-          An 8-bit sRGB PNG named from your file, fully opaque, with
-          no EXIF or ICC metadata carried over — camera details and GPS location are dropped after orientation
-          is applied.
-        </dd>
-      </div>
-      <div>
-        <dt>On your device</dt>
-        <dd>
-          Decoding, optional resizing and PNG encoding run in this browser tab; your JPG is not uploaded to make
-          the PNG. Only the finished PNG leaves the device if you explicitly choose Share privately.
-        </dd>
-      </div>
-    </dl>
-    <a class="back-to-tool" href="#tool-start">Back to tool</a>
-  </section>
+  <ToolGuideOptions
+    id="when-png-beats-jpg"
+    title="When is PNG worth the bigger file?"
+    intro="PNG pays off for editing rounds and strict format rules, not for shrinking photos."
+    options={settingChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .j2p-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .j2p-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .j2p-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .j2p-section p { max-inline-size: 74ch; }
-  .j2p-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .j2p-section a:hover, .j2p-section a:focus-visible { text-decoration-thickness: 2px; }
-  .j2p-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-
-  /* --- comparison --- */
-  .j2p-section table { inline-size: 100%; min-inline-size: 34rem; border-collapse: collapse; }
-  .j2p-section :is(td, th) {
-    text-align: start;
-    vertical-align: top;
-    padding: 16px;
-    border-block-end: 1px solid var(--line, #e6e6e6);
-    line-height: 1.55;
-  }
-  .j2p-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
-  .j2p-section thead { background: var(--hover-gray, #f1f3fd); }
-  .j2p-section tbody th { inline-size: 24%; }
-
-  /* --- decision checks --- */
-
-  /* --- limits --- */
-  .j2p-limitlist { display: grid; margin: 0; }
-  .j2p-limitlist > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .j2p-limitlist > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .j2p-limitlist dt { font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .j2p-limitlist dd { margin: 0; max-inline-size: 76ch; }
-
-  @media (min-width: 640px) {
-    .j2p-limitlist > div { grid-template-columns: 11rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .j2p-section * { transition: none; }
-  }
-</style>

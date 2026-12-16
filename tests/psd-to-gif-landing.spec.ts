@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -70,109 +70,8 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('psd-to-gif landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/psd-to-gif/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/psd-to-gif\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert PSD to GIF', level: 1 })).toBeVisible();
-
-  // Section shell: focusable headings, back-to-tool link, technical detail closed.
-  for (const id of ['convert-steps', 'worked-example', 'palette-transparency', 'limits-and-failures']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  expect(await page.locator('.pg-technical').evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // No downloadable examples, and none of the banned trust phrases in the visible guide copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // The published pair really is the 908-byte Photoshop PSD (byte-identical to the
-  // repo fixture) and its 112-byte GIF.
-  const psdBytes = await readFile(publishedPsd);
-  const gifBytes = await readFile(publishedGif);
-  expect(psdBytes.equals(await readFile(fixturePsd))).toBe(true);
-  expect(psdBytes.length).toBe(908);
-  const header = new DataView(psdBytes.buffer, psdBytes.byteOffset, psdBytes.byteLength);
-  expect(psdBytes.subarray(0, 4).toString('ascii')).toBe('8BPS');
-  expect([header.getUint16(4), header.getUint16(12), header.getUint16(22), header.getUint16(24)]).toEqual([1, 4, 8, 3]);
-
-  expect(gifBytes.length).toBe(112);
-  expect(gifBytes.subarray(0, 6).toString('ascii')).toBe('GIF89a');
-  expect(gifBytes.readUInt16LE(6)).toBe(48);
-  expect(gifBytes.readUInt16LE(8)).toBe(24);
-  expect(gifBytes[10]).toBe(0xf0); // GCT present, 2^((0xf0 & 7) + 1) = 2 entries
-  await expect(sharp(gifBytes).metadata()).resolves.toMatchObject({ format: 'gif', width: 48, height: 24, pages: 1, hasAlpha: true, isPalette: true });
-  expect(await pixel(gifBytes, 8, 12)).toEqual([220, 35, 35, 255]); // opaque composite colour preserved
-  expect(await pixel(gifBytes, 24, 12)).toEqual([0, 0, 0, 0]); // fully transparent edge stays transparent
-  expect(await pixel(gifBytes, 40, 12)).toEqual([0, 0, 0, 0]); // fully transparent half stays transparent
-
-  // Steps quote the real controls; there is no quality field for GIF output.
-  const steps = page.locator('.pg-steps');
-  await expect(steps).toContainText('Source image');
-  await expect(steps).toContainText('Choose PSD');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('Height (px)');
-  await expect(steps).toContainText('no quality field');
-  await expect(steps).toContainText('Convert PSD to GIF');
-  await expect(steps).toContainText('design.gif');
-
-  // Worked example carries the probe-verified dimensions, bytes and pixel outcomes.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('48 × 24');
-  await expect(worked).toContainText('908 bytes');
-  await expect(worked).toContainText('112-byte GIF89a');
-  await expect(worked).toContainText('220, 35, 35, 255');
-  await expect(worked).toContainText('0, 0, 0, 0');
-  await expect(worked).toContainText('24 × 12');
-  await expect(worked).toContainText('72 bytes');
-
-  // Composite/palette/transparency section: saved composite only, 256-entry ceiling,
-  // binary alpha, sRGB mapping, PNG sibling.
-  const palette = page.locator('section[aria-labelledby="palette-transparency"]');
-  await expect(palette).toContainText('Saved composite');
-  await expect(palette).toContainText('Maximize Compatibility');
-  await expect(palette).toContainText('up to 256');
-  await expect(palette).toContainText('Transparency is binary');
-  await expect(palette).toContainText('8-bit sRGB');
-  await expect(page.locator('a[href="/image-tools/psd-to-png/"]').first()).toBeVisible();
-
-  // Limits and refusals live in closed detail until opened, then quote the real messages.
-  const details = page.locator('.pg-technical');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('This PSD could not be read. Re-save it as an 8-bit RGB file with Maximize Compatibility enabled, then try again.');
-  await expect(details).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
-  await expect(details).toContainText('Check the image settings and try again.');
-  await expect(details).toContainText('The requested image could not be encoded. Try a smaller image or another output format.');
-  await expect(details).toContainText('Processing took too long on this device. Try a smaller image or fewer frames.');
-  await expect(details).toContainText('The image processor could not start. Reload the page or try a current browser.');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('psd-to-gif landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/psd-to-gif/');
 });
 
 test('psd-to-gif test fixture runs through the real controls: GIF89a header, dimensions, transparent pixels, width fit', async ({ page }, testInfo) => {
@@ -264,7 +163,7 @@ test('psd-to-gif landing reflows at tablet and desktop widths without horizontal
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/psd-to-gif/');
     await expectPublicGuide(page);
-    await expect(page.locator('.pg-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

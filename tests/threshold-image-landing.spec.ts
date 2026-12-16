@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -45,108 +45,8 @@ async function applyThreshold(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('threshold-image landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/threshold-image/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/threshold-image\/$/);
-  await expect(page.getByRole('heading', { name: 'Binary Black & White Threshold', level: 1 })).toBeVisible();
-
-  // No downloadable examples in the guide, and none of the banned trust phrases in the visible copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|stays intact|no uploads? required|zero uploads/i,
-  );
-
-  // Section shell: section headings focusable, back-to-tool link.
-  for (const id of ['threshold-steps', 'worked-example', 'how-cutoff-works', 'limits-and-edge-cases']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The test fixture itself: 256 × 96 px, grey / red-only / green-only gradient bands.
-  const gradient = await readFile(exampleGradient);
-  expect(gradient.length).toBe(3035);
-  await expect(sharp(gradient).metadata()).resolves.toMatchObject({ format: 'png', width: 256, height: 96 });
-  expect(await pixel(gradient, 0, 0)).toEqual(BLACK);
-  expect(await pixel(gradient, 128, 0)).toEqual([128, 128, 128, 255]);
-  expect(await pixel(gradient, 255, 0)).toEqual(WHITE);
-  expect(await pixel(gradient, 255, 32)).toEqual([255, 0, 0, 255]);
-  expect(await pixel(gradient, 0, 64)).toEqual(BLACK);
-  expect(await pixel(gradient, 255, 64)).toEqual([0, 255, 0, 255]);
-
-  // Steps quote the real controls and defaults: number field, not a slider.
-  const steps = page.locator('.ti-steps');
-  await expect(steps).toContainText('Choose image');
-  await expect(steps).toContainText('Luminance cutoff (0–255)');
-  await expect(steps).toContainText('128');
-  await expect(steps).toContainText('0 to 255');
-  await expect(steps).toContainText('steps of 4');
-  await expect(steps).toContainText('typed number, not a slider');
-  await expect(steps).toContainText('Apply Threshold');
-  await expect(steps).toContainText('name-threshold-image.png');
-  await expect(steps).toContainText('Processed 256 × 96 image.');
-
-  // Worked example carries the probe-verified pixel counts at the default cutoff.
-  const example = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(example).toContainText('19,328 black');
-  await expect(example).toContainText('5,248 white');
-  await expect(example).toContainText('4,128 black');
-  await expect(example).toContainText('4,064 white');
-  await expect(example).toContainText('8,192 black');
-  await expect(example).toContainText('7,008 black');
-  await expect(example).toContainText('1,184 white');
-  await expect(example).toContainText('position 219');
-
-  // How the cutoff works: formula, >= rule, and the honest absence of auto/invert/dither options.
-  const how = page.locator('section[aria-labelledby="how-cutoff-works"]');
-  await expect(how).toContainText('0.299 × R + 0.587 × G + 0.114 × B');
-  await expect(how).toContainText('greater than or equal to the cutoff');
-  await expect(how).toContainText("Otsu");
-  await expect(how).toContainText('no invert switch');
-  await expect(page.locator('a[href="/image-tools/invert-image/"]')).toBeVisible();
-
-  // Limits live in closed detail until opened.
-  const details = page.locator('.ti-technical');
-  await expect(details).not.toHaveAttribute('open', '');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('40,000,000');
-  await expect(details).toContainText('Image dimensions exceed the 40-megapixel browser canvas limit.');
-  await expect(details).toContainText('7,000 × 6,000');
-  await expect(details).toContainText('300 acts as 255');
-  await expect(details).toContainText('127.999');
-  await expect(details).toContainText('Choose an image file first.');
-
-  // Visible FAQs and structured data align 1:1 when the tool ships FAQs; otherwise neither is present.
-  const faqCount = await page.locator('.faq-item').count();
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    const faqNode = graph.find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-    if (faqCount > 0) {
-      expect(faqNode).toBeTruthy();
-      expect(faqNode.mainEntity).toHaveLength(faqCount);
-      expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-        await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-      );
-      expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-        await page.locator('.faq-answer p').allTextContents(),
-      );
-    } else {
-      expect(faqNode).toBeUndefined();
-    }
-  }
-
-  expect(uploads).toEqual([]);
+test('threshold-image landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/threshold-image/');
 });
 
 test('threshold-image test fixture runs through the real controls: default counts, endpoints, clamp and refusals', async ({ page }) => {
@@ -227,7 +127,7 @@ test('threshold-image landing reflows at tablet and desktop widths without horiz
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/threshold-image/');
     await expectPublicGuide(page);
-    await expect(page.locator('.ti-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

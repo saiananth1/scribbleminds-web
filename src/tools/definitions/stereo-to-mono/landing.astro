@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const monoChoices = [
+  {
+    situation: 'Speech recording where one channel is empty or noisy',
+    advice: 'Mixing folds the weak channel in evenly, so compare the mono result against either side alone. If background hiss survives, even out the loudness next.',
+    next: { label: 'Balance volume with Normalize Audio', href: '/media-tools/normalize-audio/' },
+  },
+  {
+    situation: 'Only part of a long stereo track needs converting',
+    advice: 'Cut the segment you need first so the mono export stays small. Then mix just the highlight instead of the whole recording.',
+    next: { label: 'Cut the clip with Audio Trim', href: '/media-tools/audio-trim/' },
+  },
+  {
+    situation: 'Mono mix where one part still dominates the other',
+    advice: 'A mono mix cannot separate sounds again. The imbalance lives inside both source channels, so rebalance or re-record the source instead.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="stereo-to-mono-example">
+    <h2 id="stereo-to-mono-example" tabindex="-1">Example: guitar on one side, voice on the other</h2>
+    <p>Picture a rehearsal recording with the guitar sitting in the left channel and the singer in the right. Played through a single small speaker, a stereo file can drop one side almost entirely.</p>
+    <p>Run it through Mix to Mono and every moment of the result blends both channels evenly. Guitar and voice stay audible together on one speaker, and the status line confirms both channels were folded into a single mono track.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="stereo-to-mono-decisions"
+    title="Deciding when a mono mix is the fix"
+    intro="Mono solves one-sided playback. Match your situation to the right next step."
+    options={monoChoices}
+  />
+</ToolLandingGuide>

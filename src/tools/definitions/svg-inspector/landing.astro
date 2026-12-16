@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const inspectChoices = [
+  {
+    situation: 'An icon that looks wrong on a dark surface',
+    advice: 'Check the fills row first. When fills fall back to the surrounding color, the artwork inherits whatever sits behind it, so set explicit fills in your editor before shipping.',
+  },
+  {
+    situation: 'Markup copied from an unfamiliar source',
+    advice: 'Read the external-link row before reuse. A review flag means one address points outward, so confirm the source or remove the reference first.',
+    next: { label: 'Optimize trusted markup for production', href: '/design-tools/svg-tools/' },
+  },
+  {
+    situation: 'Icons with no name for assistive tools',
+    advice: 'Look at the title row. When no title element is present, add one in your editor so the icon can be announced by name.',
+    next: { label: 'Check icon colors for contrast', href: '/design-tools/contrast-checker/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="svg-inspector-example">
+    <h2 id="svg-inspector-example" tabindex="-1">Example: a shared icon with inherited fills and no title</h2>
+    <p>A designer receives icon markup from a contributor and pastes the full block into the tool. The report lists the frame entry beside the size and namespace rows. Each distinct fill is collected in one place.</p>
+    <p>When fills fall back to the surrounding color, the icon explains its blank look on dark surfaces. The title row shows no title element is present, so the icon would ship without an accessible name until one is added in an editor.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="svg-inspector-decisions"
+    title="Is shared artwork ready to reuse?"
+    intro="Match the report rows to the problem you are checking before the icon ships."
+    options={inspectChoices}
+  />
+</ToolLandingGuide>

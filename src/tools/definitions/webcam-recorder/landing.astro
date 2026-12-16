@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const recorderChoices = [
+  {
+    situation: 'Spoken intro where viewers should see your face',
+    advice: 'Face the lens, record the message in one take, then watch the preview to check framing and delivery before downloading.',
+  },
+  {
+    situation: 'Still headshot instead of a moving clip',
+    advice: 'Frame one pose and capture a single image first, then record the full take only if the page needs motion and sound.',
+    next: { label: 'Take a webcam photo instead', href: '/media-tools/webcam-photo/' },
+  },
+  {
+    situation: 'Voice-only note with no camera picture',
+    advice: 'Skip the lens and record sound alone, so there is no framing to check and a smaller file to keep.',
+    next: { label: 'Record voice only instead', href: '/media-tools/voice-recorder/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="webcam-recorder-example">
+    <h2 id="webcam-recorder-example" tabindex="-1">Example: a short intro for an application</h2>
+    <p>Select Start Recording, approve the camera and microphone, and say your name and one reason you fit the role. Keep an eye on the preview and the running timer, then select Stop when the message lands.</p>
+    <p>The page plays the clip back in an inline preview with a Download recording link, and the status reports the finished length. Download the file before recording again, since the next take replaces the preview and the link.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="webcam-recorder-decisions"
+    title="Choosing the right kind of capture"
+    intro="Match the recorder to what the moment needs."
+    options={recorderChoices}
+  />
+</ToolLandingGuide>

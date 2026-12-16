@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -53,71 +53,8 @@ async function expectMentions(page: Page, expected: MentionCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('extract-mentions landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/text-tools\/extract-mentions\/$/);
-  await expect(page.getByRole('heading', { name: 'Extract Mentions', level: 1 })).toBeVisible();
-
-  for (const id of ['collect-mentions', 'worked-examples', 'how-a-mention-is-formed', 'limits-and-edge-cases']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and summary wording; there is no example download.
-  const steps = page.locator('.xm-steps');
-  await expect(steps).toContainText('Input text');
-  await expect(steps).toContainText('Extract Mentions');
-  await expect(steps).toContainText('Found 2 unique mention(s).');
-  await expect(steps).toContainText('one mention per line');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  // The worked table carries the probe-verified results exactly, including the
-  // email fragment, the case-folded duplicate and the Unicode names.
-  const guideRows = await page.locator('.xm-table tbody tr').evaluateAll((trs) =>
-    trs.map((tr) => [...tr.querySelectorAll('td')].map((cell) => cell.textContent?.trim() ?? '')),
-  );
-  expect(guideRows).toEqual([
-    ['Thanks @alice and @bob.dev for #launch — @alice again!', 'Found 2 unique mention(s).', '@alice · @bob.dev'],
-    ['@Alice @ALICE @alice. @Bob_2, @bob_2!', 'Found 2 unique mention(s).', '@Alice · @Bob_2'],
-    ['Email alice@example.com, mention @dave. Also user.name@host.co.uk', 'Found 3 unique mention(s).', '@example.com · @dave · @host.co.uk'],
-    ['@café @CAFÉ @Ωμέγα @日本語 @naïve', 'Found 4 unique mention(s).', '@café · @Ωμέγα · @日本語 · @naïve'],
-  ]);
-  await expect(page.locator('section[aria-labelledby="how-a-mention-is-formed"]')).toContainText('Nothing is checked before the @');
-  await expect(page.locator('section[aria-labelledby="how-a-mention-is-formed"]')).toContainText('Trailing full stops are removed');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('Email addresses are not excluded');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('@@double');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('Hashtags are never extracted');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.xm-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('input.match(/@[\\p{L}\\p{N}_][\\p{L}\\p{N}_.-]*/gu)');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('cleaned.toLowerCase()');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('600 lines');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('120,000 characters');
-  // The boundary wording lives in the visible sections, not the technical details.
-  await expect(page.locator('section[aria-labelledby="how-a-mention-is-formed"]')).toContainText('no word-boundary check');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Extract Mentions', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('extract-mentions landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/text-tools/extract-mentions/');
 });
 
 test('extract-mentions worked examples replay through the real controls with exact meta and text', async ({ page }) => {

@@ -1,7 +1,8 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -9,131 +10,36 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
+
+const pngChoices = [
+  {
+    situation: 'Tables, diagrams, or small text to place elsewhere',
+    advice: 'Keep PNG. A 595 × 842 pt page exports at 1,190 × 1,684 px on white with every pixel stored exactly, so rules and labels stay crisp when you zoom.',
+  },
+  {
+    situation: 'Photo-heavy pages to send or post',
+    advice: 'PNG files run larger on photographs because lossless storage keeps every grain. Export the same range as JPG for a smaller file with little visible loss.',
+    next: { label: 'Export photo pages as JPG', href: '/pdf-tools/pdf-to-jpg/' },
+  },
+  {
+    situation: 'A document longer than 30 pages',
+    advice: 'Export in batches: pages 1–30, then 31–60. Each run saves up to 30 PNGs from a source PDF of up to 100 pages and 20 MB.',
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-
-  <section aria-labelledby="lossless-pixels">
-    <h2 id="lossless-pixels" tabindex="-1">What a lossless PNG keeps</h2>
-    <p>PNG stores the pixels of the rendered page without adding compression artifacts. Text, paths and diagrams become pixels on an opaque white background. Keep the PDF for searchable text, sharp zooming and large prints.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="png-example">
+    <h2 id="png-example" tabindex="-1">Example: a sharp page on white</h2>
+    <p>Choose an unlocked PDF, leave <strong>Pages to export</strong> blank for a short document, and select <strong>Convert to PNG</strong>. Each page downloads individually — or together as a ZIP for several pages — rendered on opaque white at 2× scale with a 4,000 px side cap.</p>
+    <p>The PNG is a picture of the page: text cannot be selected, searched, or copied, and transparency becomes a white box. Keep the source PDF for its text layer and links.</p>
   </section>
 
-  <section aria-labelledby="sizing-for-placement">
-    <h2 id="sizing-for-placement" tabindex="-1">Will the PNG be sharp enough?</h2>
-    <p>Compare the downloaded width in pixels with the space it will fill in your document. For print, divide that width by the intended width in inches to find the pixel density. If the image looks soft, place it at a smaller size or use the original PDF. Enlarging the PNG won’t recover vector detail.</p>
-  </section>
-
-  <section aria-labelledby="export-the-sheet">
-    <h2 id="export-the-sheet" tabindex="-1">Export only the pages you need</h2>
-    <p>Choose the PDF, then enter page numbers or ranges in Pages to export. Leave the field blank for the entire document if it fits the export limits. Download pages separately or save multiple images together in a ZIP. Each filename includes the original page number.</p>
-  </section>
-
-  <section class="pp-section" aria-labelledby="limits-and-text">
-    <h2 id="limits-and-text" tabindex="-1">Limits before you run, and life without a text layer</h2>
-    {marketing.limitations?.length ? (
-      <div class="tool-limitations pp-limits">
-        <ul class="limit-list">
-          {marketing.limitations.map((limit) => (
-            typeof limit === 'string' ? <li>{limit}</li> : (
-              <li class="limit-row"><strong>{limit.label}</strong><span>{limit.value}</span></li>
-            )
-          ))}
-        </ul>
-      </div>
-    ) : null}
-    <dl class="pp-limitlist">
-      <div>
-        <dt>Text becomes pixels</dt>
-        <dd>
-          Nothing in the PNG can be selected, searched or copied, and titles or dimensions in the drawing cannot
-          be retyped by editing the image. Keep the source PDF alongside any report that quotes the drawing&rsquo;s
-          labels, and reach for OCR only when a scanned page needs a new, separate text layer.
-        </dd>
-      </div>
-      <div>
-        <dt>White is baked in</dt>
-        <dd>
-          Every page renders on opaque white, so the PNG has no transparent background to preserve. On a white
-          report page the seam disappears; on a coloured or dark page the drawing arrives in a white box — crop
-          the PNG in an editor if that box must go, knowing the crop is yours, not the converter&rsquo;s.
-        </dd>
-      </div>
-      <div>
-        <dt>More than 30 sheets</dt>
-        <dd>
-          Each run saves up to 30 pages and 80&nbsp;MB of PNGs. Export a long set in batches by range —
-          1–30, then 31–60 — from a source PDF of up to 100 pages and 20&nbsp;MB.
-        </dd>
-      </div>
-      <div>
-        <dt>On your device</dt>
-        <dd>
-          Rendering and downloads happen in this browser tab and the source file is not uploaded to make the PNG.
-          Only creating a private share uploads the selected PNG, for the verified recipient you specify.
-        </dd>
-      </div>
-    </dl>
-  </section>
+  <ToolGuideOptions
+    id="png-format-choice"
+    title="PNG, JPG, or the embedded photo?"
+    intro="Pick the output that matches the page content and where the image goes next."
+    options={pngChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .pp-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .pp-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .pp-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .pp-section h3 { font-size: 1.1875rem; font-weight: 550; letter-spacing: -0.015em; color: var(--deep-blue, #051c2c); }
-  .pp-section p { max-inline-size: 74ch; margin: 0; }
-  .pp-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .pp-section a:hover, .pp-section a:focus-visible { text-decoration-thickness: 2px; }
-  .pp-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- downloaded PNG on a checkerboard + close-up --- */
-
-
-  /* --- render -> encode -> place chain --- */
-
-  /* --- placement sizing table --- */
-  .pp-section table { inline-size: 100%; min-inline-size: 32rem; border-collapse: collapse; }
-  .pp-section :is(td, th) {
-    text-align: start;
-    vertical-align: top;
-    padding: 16px;
-    border-block-end: 1px solid var(--line, #e6e6e6);
-    line-height: 1.55;
-    font-weight: 400;
-  }
-  .pp-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
-  .pp-section thead { background: var(--hover-gray, #f1f3fd); }
-  .pp-section tbody th { inline-size: 28%; }
-  .pp-section td { font-variant-numeric: tabular-nums; }
-  .pp-limits { min-inline-size: 0; }
-
-  /* --- limits --- */
-  .pp-limitlist { display: grid; margin: 0; }
-  .pp-limitlist > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line-strong, #d0d0d0);
-    min-inline-size: 0;
-  }
-  .pp-limitlist > div:last-child { border-block-end: 1px solid var(--line-strong, #d0d0d0); }
-  .pp-limitlist dt { font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .pp-limitlist dd { margin: 0; max-inline-size: 76ch; }
-  @media (min-width: 640px) {
-    .pp-limitlist > div { grid-template-columns: 11rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-</style>

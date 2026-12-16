@@ -1,237 +1,44 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 
-interface Props {
-  marketing: ToolMarketingContent;
-  slug: string;
-  locale: Locale;
-}
+interface Props { slug: string; marketing: ToolMarketingContent }
 
-const { marketing, locale } = Astro.props;
-const resizeHref = localizedPath('/image-tools/resize-image/', locale);
-const cropHref = localizedPath('/image-tools/crop-image/', locale);
+const { slug, marketing } = Astro.props;
+const howToSteps = [
+  "Choose one image up to 4 megapixels and 16 MiB.",
+  "Pick the Background color sample corner that sits fully inside the backdrop.",
+  "Set Color tolerance (%) — 15 is the balanced default — then select Remove image background and download the transparent PNG.",
+];
+const backdropChoices = [
+  {
+    situation: 'Flat logo or icon on white',
+    advice: 'Keep the corner on plain backdrop and hold Color tolerance (%) near 0% to 5%. Only exact-match pixels clear, so anti-aliased edges stay crisp and the subject keeps its color.',
+  },
+  {
+    situation: 'Product photo with soft shadows',
+    advice: 'Start at the 15 default and raise tolerance gradually until shadow fringes clear. Stop as soon as subject areas near the backdrop color start to thin.',
+    next: { label: 'Shrink an oversized photo first', href: '/image-tools/resize-image/' },
+  },
+  {
+    situation: 'Busy edge or blocked corner',
+    advice: 'Crop away borders, props, or text touching the corner so the sampled pixel is pure backdrop. The fill only travels through connected pixels, so a blocked corner stalls the whole run.',
+    next: { label: 'Crop to a cleaner corner', href: '/image-tools/crop-image/' },
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-
-  <section class="rb-section" aria-labelledby="remove-steps">
-    <h2 id="remove-steps" tabindex="-1">Remove a background</h2>
-    <ol class="rb-steps">
-      <li>
-        <h3>Choose an image</h3>
-        <p>
-          Under <strong>Source image</strong>, select <strong>Choose image</strong> or drag one file into the area
-          above. JPG, PNG, WebP, AVIF, GIF, TIFF, HEIC, BMP and TGA files are accepted, subject to the limits below.
-        </p>
-      </li>
-      <li>
-        <h3>Pick the corner that sits on clean background</h3>
-        <p>
-          <strong>Background color sample</strong> offers the four corners — Top left (the default), Top right,
-          Bottom left and Bottom right. Only the one corner pixel is sampled, so pick a corner that lands on plain
-          backdrop, not on the subject, a border or a shadow edge. Then set <strong>Color tolerance (%)</strong>:
-          0 to 100, default 15.
-        </p>
-      </li>
-      <li>
-        <h3>Remove image background, check the preview, then download</h3>
-        <p>
-          Select <strong>Remove image background</strong> and inspect the checkerboard preview. Cleared means fully
-          transparent — there is no partial-transparency fringe to soften. If backdrop remains, raise the tolerance;
-          if the subject is being eaten, lower it. Download the result shown as <strong>Download image</strong>
-          <code>name-background.png</code>.
-        </p>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
+  <section class="guide-tip" aria-labelledby="red-ring-15">
+    <h2 id="red-ring-15" tabindex="-1">Example: pale grey backdrop at tolerance 15 on a 240 × 120 graphic</h2>
+    <p>Open the 240 × 120 graphic with the pale grey backdrop, keep <strong>Background color sample</strong> on the top-left corner and <strong>Color tolerance (%)</strong> at 15, then select <strong>Remove image background</strong>. The export clears 23,378 pixels to full transparency, including the soft shadow, while the darker patch and the red ring stay intact.</p>
+    <p>Dropping tolerance to 0 keeps only exact-corner pixels, so the shadow and pale disc survive. Enclosed areas with no path to the corner, like the interior of the ring, always stay opaque.</p>
   </section>
-
-  <section class="rb-section" aria-labelledby="file-requirements">
-    <h2 id="file-requirements" tabindex="-1">Remove image background file requirements</h2>
-    <dl class="rb-rows">
-      <div>
-        <dt>Input file</dt>
-        <dd>
-          One image up to 16 MiB: JPG, PNG, WebP, AVIF, GIF, TIFF, HEIC, BMP or TGA. Animated PNG (APNG) and
-          AVIF or HEIC sequences are refused rather than reduced to one frame.
-        </dd>
-      </div>
-      <div>
-        <dt>Dimensions</dt>
-        <dd>
-          At most 4,096 px on either side and 12.5 megapixels in total — but background removal adds a stricter cap:
-          the picture being filled must be at most 4,000,000 pixels (a 2,000 × 2,000 px image is within it; anything
-          larger is refused). Resize a copy first when needed. An animated GIF or WebP can have up to 48 frames and
-          12 million pixels summed over all full-size frames; larger animations are refused.
-        </dd>
-      </div>
-      <div>
-        <dt>First frame or first page</dt>
-        <dd>
-          An animated GIF or WebP is filled as its first displayed frame, and a multi-page TIFF as its first page —
-          later frames and pages are dropped, not carried along. TIFFs must be 8-bit RGB or RGBA.
-        </dd>
-      </div>
-      <div>
-        <dt>Output</dt>
-        <dd>
-          Always an 8-bit sRGB PNG named <code>your-file-background.png</code>, at the filled picture&rsquo;s width
-          and height: removal never crops or resizes. The one exception is a sideways phone photo whose stored
-          orientation is applied when the file is read, which can swap width and height. Cleared pixels are fully
-          transparent (alpha 0); every other pixel keeps its original colour and alpha — no feathering is added.
-        </dd>
-      </div>
-      <div>
-        <dt>Metadata and colour</dt>
-        <dd>
-          Embedded metadata such as location, camera settings and colour profiles is removed before export, and
-          pixels are written at 8-bit depth. Filling runs on your device in the browser; your image bytes are not
-          sent anywhere to be processed.
-        </dd>
-      </div>
-    </dl>
-  </section>
-
-  <section aria-labelledby="tolerance-edges">
-    <h2 id="tolerance-edges" tabindex="-1">Keep the edges of your subject</h2>
-    <p>Start at a corner that touches the background. Raise tolerance gradually if a halo remains. If the subject starts disappearing, reduce tolerance or try another corner. The fill follows connected pixels, so gaps enclosed by an outline may stay opaque. Check the PNG against both dark and light backgrounds.</p>
-  </section>
-
-  <section class="rb-section" aria-labelledby="if-it-fails">
-    <h2 id="if-it-fails" tabindex="-1">If removal stops, read the message literally</h2>
-    <dl class="rb-rows rb-rows-failures">
-      <div>
-        <dt>“This tool supports images up to 4 megapixels. Resize the image first.”</dt>
-        <dd>
-          The picture has more than 4,000,000 pixels, so the fill refuses it before starting. Shrink a copy first
-          with <a href={resizeHref}>Resize Image</a> — for example to 2,000 × 2,000 px or below — then remove the
-          background from the resized copy.
-        </dd>
-      </div>
-      <div>
-        <dt>“This file could not be read as a supported image. Choose a valid file in one of the listed formats.”</dt>
-        <dd>
-          The bytes are not a readable supported image — commonly a damaged download, or a file renamed to an image
-          extension whose contents are something else. Re-export it in one of the listed formats and check the
-          contents, not just the extension.
-        </dd>
-      </div>
-      <div>
-        <dt>“This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.”</dt>
-        <dd>
-          The picture is over 4,096 px on a side, over 12.5 megapixels in total, or the animation passes the frame
-          limits above. Resize or trim a copy first, then fill that copy — this tool never shrinks a picture to fit.
-        </dd>
-      </div>
-      <div>
-        <dt>“Processing took too long on this device. Try a smaller image or fewer frames.”</dt>
-        <dd>
-          The fill ran out of time on this device. A smaller image is the reliable fix; retrying the same large file
-          usually reaches the same stop.
-        </dd>
-      </div>
-      <div>
-        <dt>There is no “no subject found” message</dt>
-        <dd>
-          Because nothing detects a subject, there is no such error. If the chosen corner actually sits on the
-          subject or on a border, that colour becomes the budget centre and the fill may clear the wrong area or
-          almost nothing. Choose a corner on clean backdrop instead — <a href={cropHref}>Crop Image</a> can remove
-          a stray border first — and check the preview before downloading.
-        </dd>
-      </div>
-    </dl>
-  </section>
+  <ToolGuideOptions
+    id="background-corner-tolerance"
+    title="Which corner and tolerance clear the backdrop?"
+    intro="The corner sets the starting color; tolerance sets how far the fill spreads from it."
+    options={backdropChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .rb-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .rb-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .rb-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .rb-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .rb-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .rb-section a:hover, .rb-section a:focus-visible { text-decoration-thickness: 2px; }
-  .rb-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-  .rb-section p { overflow-wrap: break-word; }
-
-  /* --- before / after --- */
-
-  /* --- steps --- */
-  .rb-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: rb-step;
-  }
-  .rb-steps li {
-    counter-increment: rb-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .rb-steps li::before {
-    content: counter(rb-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .rb-steps p { margin: 0; }
-
-  /* --- labelled rows --- */
-  .rb-rows { display: grid; margin: 0; }
-  .rb-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .rb-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .rb-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .rb-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .rb-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
-
-  /* --- edge cards --- */
-
-  @media (min-width: 640px) {
-    .rb-rows > div { grid-template-columns: 13rem minmax(0, 1fr); gap: 8px 24px; }
-    .rb-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (min-width: 768px) {
-    .rb-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .rb-section * { transition: none; }
-  }
-</style>

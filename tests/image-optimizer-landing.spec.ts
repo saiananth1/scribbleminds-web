@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -60,95 +60,8 @@ function expectWebpDownload(buffer: Buffer, isWebkit: boolean) {
   }
 }
 
-test('image-optimizer landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    const url = new URL(request.url());
-    if (!['http:', 'https:'].includes(url.protocol)) return;
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/image-optimizer/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/image-optimizer\/$/);
-  await expect(page.getByRole('heading', { name: 'Image Optimizer', level: 1 })).toBeVisible();
-
-  for (const id of ['quality-setting', 'worked-example', 'alpha-animation', 'limits-downloads']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-
-  // No trust phrases, and no download affordance in the guide or output stage yet.
-  const stackText = (await page.locator('.tool-marketing-stack').textContent()) ?? '';
-  for (const pattern of BANNED) {
-    expect(stackText, String(pattern)).not.toMatch(pattern);
-  }
-  await expect(page.locator('.tool-marketing-stack').getByRole('link', { name: /Download/ })).toHaveCount(0);
-  await expect(page.locator('[data-wb-output] a')).toHaveCount(0);
-
-  // Fixture matches the probe record quoted in the landed worked example.
-  const cases = JSON.parse(await readFile(casesPath, 'utf8')) as {
-    fixture: { bytes: number; width: number; height: number; pixels: Record<string, number[]> };
-    qualityCases: { input: number; toBlobArg: number }[];
-    metaCases: { meta: string }[];
-  };
-  expect(cases.fixture).toMatchObject({ bytes: 4021, width: 64, height: 64 });
-  expect(cases.fixture.pixels.opaqueGradient_8_12).toEqual([32, 48, 128, 255]);
-  expect(cases.fixture.pixels.opaqueGradient_51_63).toEqual([204, 252, 128, 255]);
-  expect(cases.fixture.pixels.transparent_60_8).toEqual([255, 0, 255, 0]);
-  expect(cases.fixture.pixels.semiBlue_56_32).toEqual([0, 64, 255, 128]);
-  expect(cases.qualityCases.find((c) => c.input === 101)?.toBlobArg).toBe(1);
-  expect(cases.qualityCases.find((c) => c.input === 0)?.toBlobArg).toBe(0.01);
-  expect(cases.metaCases[0]?.meta).toBe('Optimized 1 image(s) to WebP at 72% quality.');
-  const fixtureBytes = await readFile(gradientPng);
-  expect(fixtureBytes.length).toBe(cases.fixture.bytes);
-  expect(isPng(fixtureBytes)).toBe(true);
-  await expect(sharp(fixtureBytes).metadata()).resolves.toMatchObject({ format: 'png', width: 64, height: 64, hasAlpha: true });
-
-  // Quality section, scoped (strict-mode safe): forced WebP, clamp, guidance.
-  const quality = page.locator('section[aria-labelledby="quality-setting"]');
-  await expect(quality).toContainText('starts at 72');
-  await expect(quality).toContainText('rounded and clamped to 1–100');
-  await expect(quality).toContainText('type 0 and it encodes as 1');
-  await expect(quality).toContainText('encodes as 100');
-  await expect(quality).toContainText('no lossless switch');
-  await expect(quality).toContainText('adds another lossy generation');
-  await expect(quality).toContainText('can come out larger than its source');
-  await expect(quality.locator('a[href="/image-tools/png-to-webp/"]')).toBeVisible();
-  await expect(quality.locator('a[href="/image-tools/image-convert/"]')).toBeVisible();
-
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  for (const text of ['probe-gradient.png', '64 × 64', '4,021', '32, 48, 128', '255, 0, 255', 'probe-gradient.webp', 'Optimized 1 image(s) to WebP at 72% quality.', 'No before-and-after byte counts']) {
-    await expect(worked).toContainText(text);
-  }
-
-  const alpha = page.locator('section[aria-labelledby="alpha-animation"]');
-  await expect(alpha).toContainText('fully transparent');
-  await expect(alpha).toContainText('half-transparent');
-  await expect(alpha).toContainText('paints no background fill');
-  await expect(alpha).toContainText('does not stay animated');
-  await expect(alpha).toContainText('single still WebP');
-  await expect(alpha).toContainText('not carried into the download');
-
-  // Limits stay in a closed disclosure until opened.
-  const limits = page.locator('section[aria-labelledby="limits-downloads"]');
-  const details = limits.locator('details.io-technical');
-  await expect(details).not.toHaveAttribute('open', '');
-  await expect(details.locator('summary')).toContainText('Technical details and limits');
-  const limitsText = (await limits.textContent()) ?? '';
-  expect(limitsText).toContain('40,000,000 pixels');
-  expect(limitsText).toContain('archive.tar.webp');
-  expect(limitsText).toContain('holiday.webp');
-  expect(limitsText).toContain('file field is not multiple');
-  await details.locator('summary').click();
-  await expect(details).toContainText('Choose at least one image first.');
-  await expect(details).toContainText('Image exceeds the 40-megapixel browser canvas limit.');
-  await expect(details).toContainText('Could not encode image.');
-
-  expect(uploads).toEqual([]);
+test('image-optimizer landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/image-optimizer/');
 });
 
 test('image-optimizer replays the probe fixture to a same-size WebP at the default quality', async ({ page }, testInfo) => {

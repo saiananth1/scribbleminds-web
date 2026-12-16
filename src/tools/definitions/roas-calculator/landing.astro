@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const roasChoices = [
+  {
+    situation: 'Strong multiple but thin cash left',
+    advice: 'A high multiple can still leave little cash on a small budget. Read Net Over Ad Spend next to ROAS before raising spend.',
+    next: { label: 'Check click costs in CPC Calculator', href: '/business-tools/cpc-calculator/' },
+  },
+  {
+    situation: 'Weak multiple on a busy campaign',
+    advice: 'When many clicks do not turn into revenue, the issue is often targeting rather than budget. Review click efficiency before changing spend.',
+    next: { label: 'Review CTR, CPM and CPC together', href: '/business-tools/ctr-calculator/' },
+  },
+  {
+    situation: 'Comparing two campaigns with different budgets',
+    advice: 'Rank by ROAS first for efficiency. Then weigh Net Over Ad Spend, since a smaller campaign can show a higher multiple with less cash left.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="roas-calculator-example">
+    <h2 id="roas-calculator-example" tabindex="-1">Example: weekend ads for a candle shop</h2>
+    <p>A small candle shop runs weekend ads and attributes 12000 in sales to 3000 in spend. Enter 12000 in Attributed revenue and 3000 in Ad spend.</p>
+    <p>Select Calculate ROAS. The rows read ROAS as 4.00 with Net Over Ad Spend at 9000.</p>
+    <p>That means each unit of spend returned four units of revenue. Net shows cash left before stock and shipping. Check margins before scaling.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="roas-calculator-decisions"
+    title="Deciding what to change after ROAS"
+    intro="Use the multiple and the net together before adjusting spend."
+    options={roasChoices}
+  />
+</ToolLandingGuide>

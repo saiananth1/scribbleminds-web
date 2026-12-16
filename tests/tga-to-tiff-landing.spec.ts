@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -144,132 +144,8 @@ function rleTga() {
   return Buffer.concat([header, packet, packet]);
 }
 
-test('tga-to-tiff landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/tga-to-tiff/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/tga-to-tiff\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert TGA to TIFF', level: 1 })).toBeVisible();
-
-  // Section shell: focusable headings, back-to-tool link, technical detail closed.
-  for (const id of ['convert-steps', 'worked-example', 'zip-alpha-origin', 'reading-tga', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  expect(await page.locator('.ttg-technical').evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // No downloadable examples, and none of the banned trust phrases in the visible guide copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // Test fixtures: hand-built TGA headers (sharp has no TGA decoder here, so source pixels are
-  // asserted through the probe's mirror read and the converted TIFFs in the live replay).
-  const bottom = await readFile(fixtureBottom);
-  expect(bottom.length).toBe(6162); // 18 header + 64 x 32 x 3 pixel bytes, no ID, no footer
-  expect(bottom[0]).toBe(0); // identification length
-  expect(bottom[1]).toBe(0); // colour-map type
-  expect(bottom[2]).toBe(2); // type: uncompressed true-colour
-  expect(bottom.readUInt16LE(12)).toBe(64);
-  expect(bottom.readUInt16LE(14)).toBe(32);
-  expect(bottom[16]).toBe(24);
-  expect(bottom[17]).toBe(0x00); // descriptor: lower-left origin
-  expect([...bottom.subarray(18, 21)]).toEqual([34, 36, 220]); // first stored pixel is BGR for red (220, 36, 34), bottom row first
-  const top = await readFile(fixtureTop);
-  expect(top.length).toBe(6162);
-  expect(top[17]).toBe(0x20); // descriptor: upper-left origin, first stored row is the top row
-  expect([...top.subarray(18, 21)]).toEqual([34, 36, 220]);
-  const alpha = await readFile(fixtureAlpha);
-  expect(alpha.length).toBe(8210); // 18 + 64 x 32 x 4
-  expect(alpha[2]).toBe(2);
-  expect(alpha[16]).toBe(32);
-  expect(alpha[17]).toBe(0x28); // upper-left origin + 8 attribute (alpha) bits
-  expect([...alpha.subarray(18, 22)]).toEqual([34, 36, 220, 255]); // BGRA for red, alpha 255
-
-  // Steps quote the real controls; there is no quality slider for TIFF output.
-  const steps = page.locator('.ttg-steps');
-  await expect(steps).toContainText('Source image');
-  await expect(steps).toContainText('Choose TGA');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('Height (px)');
-  await expect(steps).toContainText('no quality slider');
-  await expect(steps).toContainText('Convert TGA to TIFF');
-  await expect(steps).toContainText('photo.tiff');
-
-  // Worked example carries the probe-verified dimensions, bytes, pixels, origin proof and TIFF tags.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('64 × 32');
-  await expect(worked).toContainText('6,162 B');
-  await expect(worked).toContainText('370 B');
-  await expect(worked).toContainText('220, 36, 34');
-  await expect(worked).toContainText('120, 50, 160');
-  await expect(worked).toContainText('first stored row is the bottom row');
-  await expect(worked).toContainText('upper-left origin');
-  await expect(worked).toContainText('Width to 32');
-  await expect(worked).toContainText('32 × 16');
-  await expect(worked).toContainText('440 B');
-  await expect(worked).toContainText('Compression 8');
-  await expect(worked).toContainText('Predictor 2');
-  await expect(worked).toContainText('SamplesPerPixel 3');
-  await expect(worked).toContainText('94 bytes');
-
-  // ZIP/alpha section: ZIP with no quality choice, opaque 24-bit, 32-bit alpha kept, one page.
-  const zipAlpha = page.locator('section[aria-labelledby="zip-alpha-origin"]');
-  await expect(zipAlpha).toContainText('ZIP');
-  await expect(zipAlpha).toContainText('no quality');
-  await expect(zipAlpha).toContainText('three samples');
-  await expect(zipAlpha).toContainText('four samples per pixel');
-  await expect(zipAlpha).toContainText('alpha 128');
-  await expect(zipAlpha).toContainText('8,210 B');
-  await expect(zipAlpha).toContainText('380 B');
-  await expect(zipAlpha).toContainText('ExtraSamples 2');
-  await expect(zipAlpha).toContainText('single page');
-  await expect(zipAlpha.locator('a[href="/image-tools/tga-to-png/"]')).toBeVisible();
-
-  // Reading section: footer-or-header gate, BGR(A) packed bytes, origin bits, 8-bit sRGB.
-  const reading = page.locator('section[aria-labelledby="reading-tga"]');
-  await expect(reading).toContainText('TRUEVISION-XFILE.');
-  await expect(reading).toContainText('34, 36, 220');
-  await expect(reading).toContainText('8-bit sRGB');
-  await expect(reading).toContainText('stripped');
-
-  // Limits and refusals live in closed detail until opened, then quote the real messages.
-  const details = page.locator('.ttg-technical');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('photo.tiff');
-  await expect(details).toContainText('identification field');
-  await expect(details).toContainText('This TGA file uses compression or a pixel depth this tool cannot read. Re-save it as an uncompressed 24-bit or 32-bit TGA and try again.');
-  await expect(details).toContainText('This file could not be read as a supported image. Choose a valid file in one of the listed formats.');
-  await expect(details).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
-  await expect(details).toContainText('Check the image settings and try again.');
-  await expect(details).toContainText('The requested image could not be encoded. Try a smaller image or another output format.');
-  await expect(details).toContainText('Processing took too long on this device. Try a smaller image or fewer frames.');
-  await expect(details).toContainText('The image processor could not start. Reload the page or try a current browser.');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('tga-to-tiff landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/tga-to-tiff/');
 });
 
 test('tga-to-tiff test fixtures run through the real controls: both origins, TIFF header/tags, 32-bit alpha, width fit', async ({ page }, testInfo) => {
@@ -439,7 +315,7 @@ test('tga-to-tiff landing reflows at tablet and desktop widths without horizonta
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/tga-to-tiff/');
     await expectPublicGuide(page);
-    await expect(page.locator('.ttg-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

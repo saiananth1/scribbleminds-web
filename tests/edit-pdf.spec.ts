@@ -242,7 +242,7 @@ test('invalid inputs fail with guidance and nothing uploads', async ({ page }) =
   expect(privateRequests).toEqual([]);
 });
 
-test('public landing renders distinct SEO metadata,  comparison and FAQs at 320px', async ({ page }) => {
+test('public landing renders distinct SEO metadata, cover box warning and FAQs at 320px', async ({ page }) => {
   const uploads: string[] = [];
   await page.goto('/pdf-tools/edit-pdf/');
   const origin = new URL(page.url()).origin;
@@ -266,14 +266,11 @@ test('public landing renders distinct SEO metadata,  comparison and FAQs at 320p
 
   await expect(page.locator('.tool-example, [href^="/examples/"], [src^="/examples/"]')).toHaveCount(0);
 
-  const comparison = page.getByRole('table');
-  await expect(comparison.getByRole('row', { name: /^Add a note/ })).toContainText('drawn on the page');
-  await expect(comparison.getByRole('row', { name: /^Correct a word/ })).toContainText('can still be found');
-  await expect(comparison.getByRole('row', { name: /^Remove wording/ })).toContainText('Cover boxes do not do this');
-  await expect(page.locator('.tool-limitations')).toContainText('saved file up to 80 MB');
-  await expect(page.locator('.tool-limitations')).toContainText('single line up to 200 characters');
-  await expect(page.locator('.tool-limitations')).toContainText('Emoji and non-Latin scripts are rejected');
-  await expect(page.locator('.howto-steps')).toContainText('clicking the placed cover selects it instead of placing a new item');
+  const note = page.locator('.guide-tip');
+  await expect(note).toContainText('searchable or selectable underneath');
+  await expect(note).toContainText('Redact PDF');
+  await expect(page.locator('.howto-steps')).toContainText('Cover box');
+  await expect(page.locator('.howto-steps')).toContainText('Save PDF');
 
   // Visible FAQs and structured data align 1:1 without ratings.
   const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);

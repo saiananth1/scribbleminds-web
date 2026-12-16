@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -86,82 +86,8 @@ async function expectExactGolden(page: Page, entry: GoldenCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('golden-ratio landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const cases = byName(await loadCases());
-  expect(cases.get('defaults unchanged whole 100')!.expected!.meta).toBe(
-    'φ ≈ 1.618034 — larger 61.8034, smaller 38.1966.',
-  );
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/developer-tools\/golden-ratio\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['split-a-whole', 'worked-examples', 'how-the-split-works', 'limits-and-edges']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real control and outputs; there is no example download.
-  const steps = page.locator('.gr-steps');
-  await expect(steps).toContainText('Value');
-  await expect(steps).toContainText(ACTION);
-  await expect(steps).toContainText('φ ≈ 1.618034 — larger 61.8034, smaller 38.1966.');
-  await expect(steps).toContainText('Whole');
-  await expect(steps).toContainText('Larger part');
-  await expect(steps).toContainText('Smaller part');
-  await expect(steps).toContainText('Ratio larger:smaller');
-  await expect(steps).toContainText('Ratio whole:larger');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verified outputs: the defaults, a
-  // larger integer whole, and a decimal whole kept as typed.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('Larger part: 61.8034');
-  await expect(examples).toContainText('889.9689');
-  await expect(examples).toContainText('550.0311');
-  await expect(examples).toContainText('Larger part: 7.7254');
-  await expect(examples).toContainText('4.7746');
-  await expect(examples).toContainText('0.6180');
-  await expect(examples).toContainText('3.8197');
-
-  // The how section states the coded phi and the one-direction input.
-  const how = page.locator('section[aria-labelledby="how-the-split-works"]');
-  await expect(how).toContainText('const phi = (1 + Math.sqrt(5)) / 2;');
-  await expect(how).toContainText('always treated as the whole');
-  await expect(how).toContainText('same φ written twice');
-
-  // Limits rows quote the clamp instead of any refusal.
-  const limits = page.locator('section[aria-labelledby="limits-and-edges"]');
-  await expect(limits).toContainText('clamp to 0.0001');
-  await expect(limits).toContainText('Whole 0.0001');
-  await expect(limits).toContainText('there is no error message');
-
-  // Technical detail stays in a closed disclosure until opened.
-  const details = page.locator('.gr-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('1.5451');
-  await expect(details).toContainText('9007199254740992');
-  await expect(details).toContainText('5566755282872655.0000');
-  await expect(details).toContainText('falls back to 100');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('golden-ratio landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/developer-tools/golden-ratio/');
 });
 
 test('golden-ratio replay: every live fixture case produces the exact meta line and rows', async ({ page }) => {

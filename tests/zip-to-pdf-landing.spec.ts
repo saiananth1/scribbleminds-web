@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -88,70 +88,8 @@ function craftZip(entries: { name: string; data: Buffer; flags?: number }[]) {
   return Buffer.concat([...chunks, directory, end]);
 }
 
-test('zip-to-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/zip-to-pdf/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/zip-to-pdf\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert ZIP Files to PDF', level: 1 })).toBeVisible();
-
-  for (const id of ['convert-steps', 'file-requirements', 'next-step', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  const order = ['zebra-letter.rtf', 'scan.png', 'folder/', 'folder/middle-slip.rtf', 'apple-notes.rtf', 'readme.txt'];
-  let cursor = -1;
-
-  // Published assets really are the probe outputs: exact byte sizes, one 612x792 page,
-  // and the marker text extracted from each PDF.
-  expect((await readFile(sampleZip)).length).toBe(1701);
-  for (const expected of expectedOutputs) {
-    const buffer = await readFile(`${exampleDir}${expected.file}`);
-    expect(buffer.length).toBe(expected.bytes);
-    expect(buffer.subarray(0, 5).toString()).toBe('%PDF-');
-    const pages = await pdfPages(buffer);
-    expect(pages).toHaveLength(1);
-    expect(pages[0]).toMatchObject({ width: 612, height: 792 });
-    expect(pages[0].text).toContain(expected.marker);
-  }
-
-  // Steps quote the real controls; requirements carry the verified caps and naming rules.
-  const steps = page.locator('.zt-steps');
-  await expect(steps).toContainText('Choose ZIP');
-  await expect(steps).toContainText('Convert ZIP to PDFs');
-  await expect(steps).toContainText('individual PDF download links');
-  await expect(steps).toContainText('together as a ZIP');
-  await expect(steps).toContainText('243 MB');
-  const requirements = page.locator('.zt-rows').first();
-  await expect(requirements).toContainText('20 entries');
-  await expect(requirements).toContainText('30 MB');
-  await expect(requirements).toContainText('.docx');
-  await expect(requirements).toContainText('same-2.pdf');
-  await expect(requirements).toContainText('SAME-3.pdf');
-  await expect(page.locator('section[aria-labelledby="next-step"] a[href="/pdf-tools/merge-pdf/"]')).toBeVisible();
-  await expect(page.locator('section[aria-labelledby="next-step"] a[href="/pdf-tools/images-to-pdf/"]')).toBeVisible();
-  await expect(page.locator('section[aria-labelledby="if-it-fails"]')).toContainText('contains none of the supported documents');
-  await expect(page.locator('section[aria-labelledby="if-it-fails"]')).toContainText('password-protected. Remove the password');
-  await expect(page.locator('section[aria-labelledby="if-it-fails"]')).toContainText('could not be converted');
-
-  // Visible FAQs and structured data align 1:1.
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('zip-to-pdf landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/zip-to-pdf/');
 });
 
 test('zip-to-pdf test fixture runs through the real controls: separate PDFs in archive order, bundle download, no upload', async ({ page }) => {

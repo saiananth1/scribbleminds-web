@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const workingDaysChoices = [
+  {
+    situation: 'You need the exact calendar gap including weekends',
+    advice: 'Read Calendar days and Weeks for the plain elapsed span instead of splitting the range into workdays and weekend days.',
+    next: { label: 'Compare dates in Date Difference Calculator', href: '/utilities-tools/date-difference/' },
+  },
+  {
+    situation: 'You need the deadline a set number of days away',
+    advice: 'Shift one base date forward or back by a fixed offset instead of counting the days inside a range.',
+    next: { label: 'Shift dates with Add / Subtract Days', href: '/utilities-tools/add-days/' },
+  },
+  {
+    situation: 'Your range covers public holidays',
+    advice: 'Treat the weekday total as a starting point and subtract closure dates yourself, since every Monday to Friday counts equally.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="working-days-example">
+    <h2 id="working-days-example" tabindex="-1">Example: staffing cover from 6 to 20 January</h2>
+    <p>Set <strong>Start date</strong> to 6 January 2025 and <strong>End date</strong> to 20 January 2025, then select <strong>Count Working Days</strong>.</p>
+    <p>The result shows 14 calendar days with 11 working days and 4 weekend days. Both Mondays count because every date from start to end is included.</p>
+    <p>Public holidays stay inside the weekday total, so subtract any closure days from the 11 yourself.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="working-days-decisions"
+    title="Choosing the right date tool"
+    intro="Count workdays inside a range here, or switch when you need a plain gap, a shifted deadline, or holiday handling."
+    options={workingDaysChoices}
+  />
+</ToolLandingGuide>

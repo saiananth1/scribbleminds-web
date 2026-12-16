@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const countChoices = [
+  {
+    situation: 'Checking an essay or report against a word target',
+    advice: 'Quote the Total row, then scan the per-page rows to see where the writing sits. A thin final page often means the closing needs support.',
+    next: { label: 'Pull the full text to edit', href: '/pdf-tools/pdf-to-text/' },
+  },
+  {
+    situation: 'Asking why a file counts far fewer words than expected',
+    advice: 'Look for zero-word page rows. Those pages hold pictures or scans without selectable text, so ask for a typed export before recounting.',
+    next: { label: 'Check what the file stores', href: '/pdf-tools/pdf-inspector/' },
+  },
+  {
+    situation: 'Describing a file by length as well as content',
+    advice: 'Pair the word total with the page count when briefing an editor. The two numbers together set scope faster than either alone.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="pdf-word-counter-example">
+    <h2 id="pdf-word-counter-example" tabindex="-1">Example: a two-page essay with a short closing page</h2>
+    <p>Take a two-page essay where the first page holds the main argument and the second holds two closing sentences.</p>
+    <p>The table lists Page 1 with the larger word count and Page 2 with the smaller one. The Total row adds both pages together. The summary line above the table states the page count alongside the total words.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="pdf-word-counter-decisions"
+    title="Using the count for different goals"
+    intro="Match what you read to the task at hand."
+    options={countChoices}
+  />
+</ToolLandingGuide>

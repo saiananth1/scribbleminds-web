@@ -1,0 +1,576 @@
+[
+  {
+    "name": "worked example",
+    "input": "full_name,city,score\nAlice Smith,New York,98\nBob Jones,Tokyo,85",
+    "values": {
+      "column": "full_name",
+      "parts": 2
+    },
+    "meta": "Split “full_name” into 2 column(s).",
+    "text": "full_name_1,full_name_2,city,score\nAlice,Smith,New York,98\nBob,Jones,Tokyo,85",
+    "ci": 0,
+    "headers": [
+      "full_name",
+      "city",
+      "score"
+    ],
+    "parts": 2,
+    "error": null
+  },
+  {
+    "name": "default empty column splits first column",
+    "input": "name,city\nAlice Smith,Paris",
+    "values": {
+      "column": "",
+      "parts": 2
+    },
+    "meta": "Split “name” into 2 column(s).",
+    "text": "name_1,name_2,city\nAlice,Smith,Paris",
+    "ci": 0,
+    "headers": [
+      "name",
+      "city"
+    ],
+    "parts": 2,
+    "error": null
+  },
+  {
+    "name": "unknown column falls back to first",
+    "input": "name,city\nAlice Smith,Paris",
+    "values": {
+      "column": "missing",
+      "parts": 2
+    },
+    "meta": "Split “name” into 2 column(s).",
+    "text": "name_1,name_2,city\nAlice,Smith,Paris",
+    "ci": 0,
+    "headers": [
+      "name",
+      "city"
+    ],
+    "parts": 2,
+    "error": null
+  },
+  {
+    "name": "case mismatch falls back to first",
+    "input": "name,city\nAlice Smith,Paris",
+    "values": {
+      "column": "Name",
+      "parts": 2
+    },
+    "meta": "Split “name” into 2 column(s).",
+    "text": "name_1,name_2,city\nAlice,Smith,Paris",
+    "ci": 0,
+    "headers": [
+      "name",
+      "city"
+    ],
+    "parts": 2,
+    "error": null
+  },
+  {
+    "name": "untrimmed column name falls back to first",
+    "input": "name,city\nAlice Smith,Paris",
+    "values": {
+      "column": "city ",
+      "parts": 2
+    },
+    "meta": "Split “name” into 2 column(s).",
+    "text": "name_1,name_2,city\nAlice,Smith,Paris",
+    "ci": 0,
+    "headers": [
+      "name",
+      "city"
+    ],
+    "parts": 2,
+    "error": null
+  },
+  {
+    "name": "three words into 2 drops third chunk",
+    "input": "place,score\nNew York City,9",
+    "values": {
+      "column": "place",
+      "parts": 2
+    },
+    "meta": "Split “place” into 2 column(s).",
+    "text": "place_1,place_2,score\nNew,York,9",
+    "ci": 0,
+    "headers": [
+      "place",
+      "score"
+    ],
+    "parts": 2,
+    "error": null
+  },
+  {
+    "name": "single word chopped by chunk size",
+    "input": "name,score\nMadonna,9\nABCDEFGHIJ,8",
+    "values": {
+      "column": "name",
+      "parts": 2
+    },
+    "meta": "Split “name” into 2 column(s).",
+    "text": "name_1,name_2,score\nMado,nna,9\nABCDE,FGHIJ,8",
+    "ci": 0,
+    "headers": [
+      "name",
+      "score"
+    ],
+    "parts": 2,
+    "error": null
+  },
+  {
+    "name": "single token parts 3",
+    "input": "code,x\nABCDEFGHIJ,1",
+    "values": {
+      "column": "code",
+      "parts": 3
+    },
+    "meta": "Split “code” into 3 column(s).",
+    "text": "code_1,code_2,code_3,x\nABCD,EFGH,IJ,1",
+    "ci": 0,
+    "headers": [
+      "code",
+      "x"
+    ],
+    "parts": 3,
+    "error": null
+  },
+  {
+    "name": "fewer chunks than parts padded empty",
+    "input": "name,city\nAl Bo,Paris",
+    "values": {
+      "column": "name",
+      "parts": 3
+    },
+    "meta": "Split “name” into 3 column(s).",
+    "text": "name_1,name_2,name_3,city\nAl,Bo,,Paris",
+    "ci": 0,
+    "headers": [
+      "name",
+      "city"
+    ],
+    "parts": 3,
+    "error": null
+  },
+  {
+    "name": "empty split cell padded empty",
+    "input": "name,city,score\n,Paris,9\nAlice Smith,Paris,8",
+    "values": {
+      "column": "name",
+      "parts": 2
+    },
+    "meta": "Split “name” into 2 column(s).",
+    "text": "name_1,name_2,city,score\n,,Paris,9\nAlice,Smith,Paris,8",
+    "ci": 0,
+    "headers": [
+      "name",
+      "city",
+      "score"
+    ],
+    "parts": 2,
+    "error": null
+  },
+  {
+    "name": "whitespace-only split cell kept in first piece",
+    "input": "name,city\n ,Paris",
+    "values": {
+      "column": "name",
+      "parts": 2
+    },
+    "meta": "Split “name” into 2 column(s).",
+    "text": "name_1,name_2,city\n ,,Paris",
+    "ci": 0,
+    "headers": [
+      "name",
+      "city"
+    ],
+    "parts": 2,
+    "error": null
+  },
+  {
+    "name": "pipe is not a separator",
+    "input": "tags,score\nred|blue|green,9",
+    "values": {
+      "column": "tags",
+      "parts": 2
+    },
+    "meta": "Split “tags” into 2 column(s).",
+    "text": "tags_1,tags_2,score\nred|blu,e|green,9",
+    "ci": 0,
+    "headers": [
+      "tags",
+      "score"
+    ],
+    "parts": 2,
+    "error": null
+  },
+  {
+    "name": "hyphen and slash are not separators",
+    "input": "ref,score\njean-luc-01,9\na/b/c,8",
+    "values": {
+      "column": "ref",
+      "parts": 2
+    },
+    "meta": "Split “ref” into 2 column(s).",
+    "text": "ref_1,ref_2,score\njean-l,uc-01,9\na/b,/c,8",
+    "ci": 0,
+    "headers": [
+      "ref",
+      "score"
+    ],
+    "parts": 2,
+    "error": null
+  },
+  {
+    "name": "quoted comma in source cell",
+    "input": "note,city\n\"Reyes, Amelia\",Lisbon",
+    "values": {
+      "column": "note",
+      "parts": 2
+    },
+    "meta": "Split “note” into 2 column(s).",
+    "text": "note_1,note_2,city\n\"Reyes,\",Amelia,Lisbon",
+    "ci": 0,
+    "headers": [
+      "note",
+      "city"
+    ],
+    "parts": 2,
+    "error": null
+  },
+  {
+    "name": "quoted delimiter pipe cell unchanged as non-split column",
+    "input": "note,tags\nhello,red|blue",
+    "values": {
+      "column": "note",
+      "parts": 2
+    },
+    "meta": "Split “note” into 2 column(s).",
+    "text": "note_1,note_2,tags\nhel,lo,red|blue",
+    "ci": 0,
+    "headers": [
+      "note",
+      "tags"
+    ],
+    "parts": 2,
+    "error": null
+  },
+  {
+    "name": "parts clamped low 1 to 2",
+    "input": "name,city\nAlice Smith,Paris",
+    "values": {
+      "column": "name",
+      "parts": 1
+    },
+    "meta": "Split “name” into 2 column(s).",
+    "text": "name_1,name_2,city\nAlice,Smith,Paris",
+    "ci": 0,
+    "headers": [
+      "name",
+      "city"
+    ],
+    "parts": 2,
+    "error": null
+  },
+  {
+    "name": "parts clamped high 9 to 6",
+    "input": "name,city\nA1 B2 C3 D4 E5 F6 G7,Paris",
+    "values": {
+      "column": "name",
+      "parts": 9
+    },
+    "meta": "Split “name” into 6 column(s).",
+    "text": "name_1,name_2,name_3,name_4,name_5,name_6,city\nA1,B2,C3,D4,E5,F6,Paris",
+    "ci": 0,
+    "headers": [
+      "name",
+      "city"
+    ],
+    "parts": 6,
+    "error": null
+  },
+  {
+    "name": "parts 0 falls back to 2",
+    "input": "name,city\nAlice Smith,Paris",
+    "values": {
+      "column": "name",
+      "parts": 0
+    },
+    "meta": "Split “name” into 2 column(s).",
+    "text": "name_1,name_2,city\nAlice,Smith,Paris",
+    "ci": 0,
+    "headers": [
+      "name",
+      "city"
+    ],
+    "parts": 2,
+    "error": null
+  },
+  {
+    "name": "parts empty null falls back to 2",
+    "input": "name,city\nAlice Smith,Paris",
+    "values": {
+      "column": "name",
+      "parts": null
+    },
+    "meta": "Split “name” into 2 column(s).",
+    "text": "name_1,name_2,city\nAlice,Smith,Paris",
+    "ci": 0,
+    "headers": [
+      "name",
+      "city"
+    ],
+    "parts": 2,
+    "error": null
+  },
+  {
+    "name": "parts fractional 2.6 rounds to 3",
+    "input": "name,city\nAlice Mary Smith,Paris",
+    "values": {
+      "column": "name",
+      "parts": 2.6
+    },
+    "meta": "Split “name” into 3 column(s).",
+    "text": "name_1,name_2,name_3,city\nAlice,Mary,Smith,Paris",
+    "ci": 0,
+    "headers": [
+      "name",
+      "city"
+    ],
+    "parts": 3,
+    "error": null
+  },
+  {
+    "name": "header only no data rows",
+    "input": "name,city\n",
+    "values": {
+      "column": "name",
+      "parts": 2
+    },
+    "meta": "Split “name” into 2 column(s).",
+    "text": "name_1,name_2,city",
+    "ci": 0,
+    "headers": [
+      "name",
+      "city"
+    ],
+    "parts": 2,
+    "error": null
+  },
+  {
+    "name": "semicolon source detected on first line",
+    "input": "name;city\nAlice Smith;Paris",
+    "values": {
+      "column": "name",
+      "parts": 2
+    },
+    "meta": "Split “name” into 2 column(s).",
+    "text": "name_1,name_2,city\nAlice,Smith,Paris",
+    "ci": 0,
+    "headers": [
+      "name",
+      "city"
+    ],
+    "parts": 2,
+    "error": null
+  },
+  {
+    "name": "other cells keep surrounding spaces",
+    "input": "name,city\nAlice Smith,  Paris  ",
+    "values": {
+      "column": "name",
+      "parts": 2
+    },
+    "meta": "Split “name” into 2 column(s).",
+    "text": "name_1,name_2,city\nAlice,Smith,  Paris  ",
+    "ci": 0,
+    "headers": [
+      "name",
+      "city"
+    ],
+    "parts": 2,
+    "error": null
+  },
+  {
+    "name": "split cell spaces dropped as separators",
+    "input": "name,city\n  Alice   Smith  ,Paris",
+    "values": {
+      "column": "name",
+      "parts": 2
+    },
+    "meta": "Split “name” into 2 column(s).",
+    "text": "name_1,name_2,city\nAlice,Smith,Paris",
+    "ci": 0,
+    "headers": [
+      "name",
+      "city"
+    ],
+    "parts": 2,
+    "error": null
+  },
+  {
+    "name": "ragged short row missing split cell stays short",
+    "input": "a,b,full_name\nx,y\np,q,Alice Smith",
+    "values": {
+      "column": "full_name",
+      "parts": 2
+    },
+    "meta": "Split “full_name” into 2 column(s).",
+    "text": "a,b,full_name_1,full_name_2\nx,y\np,q,Alice,Smith",
+    "ci": 2,
+    "headers": [
+      "a",
+      "b",
+      "full_name"
+    ],
+    "parts": 2,
+    "error": null
+  },
+  {
+    "name": "ragged long row extra cells kept",
+    "input": "name,city\nAlice Smith,Paris,extra",
+    "values": {
+      "column": "name",
+      "parts": 2
+    },
+    "meta": "Split “name” into 2 column(s).",
+    "text": "name_1,name_2,city\nAlice,Smith,Paris,extra",
+    "ci": 0,
+    "headers": [
+      "name",
+      "city"
+    ],
+    "parts": 2,
+    "error": null
+  },
+  {
+    "name": "duplicate headers first occurrence chosen",
+    "input": "name,name,city\nAlice Smith,Bob Jones,Paris",
+    "values": {
+      "column": "name",
+      "parts": 2
+    },
+    "meta": "Split “name” into 2 column(s).",
+    "text": "name_1,name_2,name,city\nAlice,Smith,Bob Jones,Paris",
+    "ci": 0,
+    "headers": [
+      "name",
+      "name",
+      "city"
+    ],
+    "parts": 2,
+    "error": null
+  },
+  {
+    "name": "empty first header fallback name",
+    "input": ",city\nAlice Smith,Paris",
+    "values": {
+      "column": "",
+      "parts": 2
+    },
+    "meta": "Split “column1” into 2 column(s).",
+    "text": "column1_1,column1_2,city\nAlice,Smith,Paris",
+    "ci": 0,
+    "headers": [
+      "column1",
+      "city"
+    ],
+    "parts": 2,
+    "error": null
+  },
+  {
+    "name": "two empty headers fallback naming",
+    "input": ",,city\nAlice Smith,Bob Jones,Paris",
+    "values": {
+      "column": "",
+      "parts": 2
+    },
+    "meta": "Split “column1” into 2 column(s).",
+    "text": "column1_1,column1_2,column1,city\nAlice,Smith,Bob Jones,Paris",
+    "ci": 0,
+    "headers": [
+      "column1",
+      "column1",
+      "city"
+    ],
+    "parts": 2,
+    "error": null
+  },
+  {
+    "name": "tab inside cell is whitespace separator",
+    "input": "name,city\n\"Alice\tSmith\",Paris",
+    "values": {
+      "column": "name",
+      "parts": 2
+    },
+    "meta": "Split “name” into 2 column(s).",
+    "text": "name_1,name_2,city\nAlice,Smith,Paris",
+    "ci": 0,
+    "headers": [
+      "name",
+      "city"
+    ],
+    "parts": 2,
+    "error": null
+  },
+  {
+    "name": "empty input error",
+    "input": "",
+    "values": {
+      "column": "name",
+      "parts": 2
+    },
+    "meta": null,
+    "text": null,
+    "ci": null,
+    "headers": null,
+    "parts": null,
+    "error": "Enter CSV text (or import a .csv file) first."
+  },
+  {
+    "name": "whitespace-only input error",
+    "input": "  \n  \n",
+    "values": {
+      "column": "name",
+      "parts": 2
+    },
+    "meta": null,
+    "text": null,
+    "ci": null,
+    "headers": null,
+    "parts": null,
+    "error": "Enter CSV text (or import a .csv file) first."
+  },
+  {
+    "name": "commas-only input error",
+    "input": ",,\n,,\n",
+    "values": {
+      "column": "name",
+      "parts": 2
+    },
+    "meta": null,
+    "text": null,
+    "ci": null,
+    "headers": null,
+    "parts": null,
+    "error": "Enter CSV text (or import a .csv file) first."
+  },
+  {
+    "name": "blank rows dropped by parser",
+    "input": "name,city\n\nAlice Smith,Paris\n,,\nBob Jones,Oslo",
+    "values": {
+      "column": "name",
+      "parts": 2
+    },
+    "meta": "Split “name” into 2 column(s).",
+    "text": "name_1,name_2,city\nAlice,Smith,Paris\nBob,Jones,Oslo",
+    "ci": 0,
+    "headers": [
+      "name",
+      "city"
+    ],
+    "parts": 2,
+    "error": null
+  }
+]

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -197,160 +197,8 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('webp-to-gif landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/webp-to-gif/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/webp-to-gif\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert WebP to GIF', level: 1 })).toBeVisible();
-
-  // Section shell: focusable headings, back-to-tool link, technical detail closed.
-  for (const id of ['convert-steps', 'animation-truth', 'worked-example', 'palette-alpha', 'limits-and-failures']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  expect(await page.locator('.wg-technical').evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // No downloadable examples, and none of the banned trust phrases in the visible guide copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // Source fixture really is the 70-byte still VP8L WebP; its probe GIF is the 170-byte still GIF89a.
-  const staticWebp = await readFile(staticWebpPath);
-  expect(staticWebp.length).toBe(70);
-  expect(parseWebP(staticWebp).chunkTypes).toEqual(['VP8L']);
-  await expect(sharp(staticWebp).metadata()).resolves.toMatchObject({ format: 'webp', width: 64, height: 32, hasAlpha: true, mediaType: 'image/webp' });
-  expect(await pixel(staticWebp, 8, 16)).toEqual([220, 36, 34, 255]);
-  expect(await pixel(staticWebp, 40, 8)).toEqual([0, 0, 0, 0]);
-  expect(await pixel(staticWebp, 48, 24)).toEqual([32, 120, 208, 255]);
-
-  const staticGif = await readFile(staticGifPath);
-  expect(staticGif.length).toBe(170);
-  const staticParsed = parseGif(staticGif);
-  expect(staticParsed).toMatchObject({ logicalWidth: 64, logicalHeight: 32, gctEntries: 4, netscapeLoopRaw: null });
-  expect(staticParsed.frames).toEqual([
-    { left: 0, top: 0, width: 64, height: 32, delayCs: 0, disposal: 0, transparentFlag: 1, transIndex: 0, lctEntries: 0 },
-  ]);
-  await expect(sharp(staticGif).metadata()).resolves.toMatchObject({ format: 'gif', width: 64, height: 32, pages: 1, delay: [0], hasAlpha: true, mediaType: 'image/gif' });
-  expect(await pixel(staticGif, 8, 16)).toEqual([220, 36, 34, 255]);
-  expect(await pixel(staticGif, 40, 8)).toEqual([0, 0, 0, 0]);
-  expect(await pixel(staticGif, 48, 24)).toEqual([32, 120, 208, 255]);
-
-  // Animated source: VP8X/ANIM loop 3, ANMF durations 120/240 ms. Its probe GIF: NETSCAPE raw 2
-  // (three total plays), GCE delays 12/24 cs, disposal 1/1, frame 2 opaque with a 2-entry LCT.
-  const animatedWebp = await readFile(animatedWebpPath);
-  expect(animatedWebp.length).toBe(182);
-  const animatedWebpParsed = parseWebP(animatedWebp);
-  expect(animatedWebpParsed.chunkTypes).toEqual(['VP8X', 'ANIM', 'ANMF', 'ANMF']);
-  expect(animatedWebpParsed.vp8xFlags).toBe(0x12);
-  expect(animatedWebpParsed.animLoop).toBe(3);
-  expect(animatedWebpParsed.frames.map((frame) => frame.duration)).toEqual([120, 240]);
-  for (const frame of animatedWebpParsed.frames) {
-    expect(frame).toMatchObject({ dispose: 0, subchunks: ['VP8L'] });
-  }
-  expect(animatedWebpParsed.frames[0].blend).toBe(1);
-  expect(animatedWebpParsed.frames[1].blend).toBe(0);
-  await expect(sharp(animatedWebp).metadata()).resolves.toMatchObject({ format: 'webp', width: 64, height: 32, pages: 2, loop: 3, delay: [120, 240], hasAlpha: true, mediaType: 'image/webp' });
-
-  const animatedGif = await readFile(animatedGifPath);
-  expect(animatedGif.length).toBe(261);
-  const animatedParsed = parseGif(animatedGif);
-  expect(animatedParsed).toMatchObject({ logicalWidth: 64, logicalHeight: 32, gctEntries: 4, netscapeLoopRaw: 2 });
-  expect(animatedParsed.frames).toEqual([
-    { left: 0, top: 0, width: 64, height: 32, delayCs: 12, disposal: 1, transparentFlag: 1, transIndex: 0, lctEntries: 0 },
-    { left: 0, top: 0, width: 64, height: 32, delayCs: 24, disposal: 1, transparentFlag: 0, transIndex: 0, lctEntries: 2 },
-  ]);
-  await expect(sharp(animatedGif).metadata()).resolves.toMatchObject({ format: 'gif', width: 64, height: 32, pages: 2, loop: 3, delay: [120, 240], hasAlpha: true, mediaType: 'image/gif' });
-  expect(await pixel(animatedGif, 8, 16, 0)).toEqual([220, 36, 34, 255]);
-  expect(await pixel(animatedGif, 40, 8, 0)).toEqual([0, 0, 0, 0]);
-  expect(await pixel(animatedGif, 48, 24, 0)).toEqual([32, 120, 208, 255]);
-  expect(await pixel(animatedGif, 8, 16, 1)).toEqual([36, 180, 90, 255]);
-
-  // Steps quote the real controls; there is no quality field for GIF output.
-  const steps = page.locator('.wg-steps');
-  await expect(steps).toContainText('Source image');
-  await expect(steps).toContainText('Choose WebP');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('Height (px)');
-  await expect(steps).toContainText('Convert WebP to GIF');
-  await expect(steps).toContainText('photo.gif');
-  await expect(steps).toContainText('no quality field');
-  await expect(page.getByRole('spinbutton', { name: /quality/i })).toHaveCount(0);
-
-  // Animation section makes the frame truth prominent: animated in, animated out, cs-rounded delays,
-  // total plays preserved (field = plays - 1), sub-5 ms delays rounding to zero.
-  const animation = page.locator('section[aria-labelledby="animation-truth"]');
-  await expect(animation).toContainText('every frame is kept');
-  await expect(animation).toContainText('261-byte');
-  await expect(animation).toContainText('120 ms and');
-  await expect(animation).toContainText('12 and 24 centiseconds');
-  await expect(animation).toContainText('NETSCAPE');
-  await expect(animation).toContainText('three plays in total');
-  await expect(animation).toContainText('33 ms became 3 centiseconds');
-  await expect(animation).toContainText('105 ms became 11 centiseconds');
-  await expect(animation).toContainText('4 ms and 0 ms');
-  await expect(animation).toContainText('223 bytes');
-  await expect(page.locator('a[href="/image-tools/webp-to-png/"]').first()).toBeVisible();
-
-  // Worked example carries probe-verified dimensions, bytes, tables and pixel outcomes.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('64 × 32');
-  await expect(worked).toContainText('70 bytes');
-  await expect(worked).toContainText('170-byte still');
-  await expect(worked).toContainText('4-entry global');
-  await expect(worked).toContainText('220, 36, 34, 255');
-  await expect(worked).toContainText('32, 120, 208, 255');
-  await expect(worked).toContainText('157-byte');
-
-  // Palette/transparency section: 256-entry reduction measured, alpha snap at 128, sRGB/strip.
-  const palette = page.locator('section[aria-labelledby="palette-alpha"]');
-  await expect(palette).toContainText('256-entry palette per frame');
-  await expect(palette).toContainText('2,048 distinct colours');
-  await expect(palette).toContainText('2,284-byte');
-  await expect(palette).toContainText('largest opaque channel change was 19');
-  await expect(palette).toContainText('alpha 127');
-  await expect(palette).toContainText('alpha 128 decoded as');
-  await expect(palette).toContainText('200, 40, 80, 255');
-  await expect(palette).toContainText('8-bit sRGB');
-  await expect(page.locator('a[href="/image-tools/gif-to-webp/"]').first()).toBeVisible();
-
-  // Limits and refusals live in closed detail until opened, then quote the real messages.
-  const details = page.locator('.wg-technical');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('48 frames');
-  await expect(details).toContainText('12 million pixels');
-  await expect(details).toContainText('photo.gif');
-  await expect(details).toContainText('This file could not be read as a supported image. Choose a valid file in one of the listed formats.');
-  await expect(details).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
-  await expect(details).toContainText('Check the image settings and try again.');
-  await expect(details).toContainText('The requested image could not be encoded. Try a smaller image or another output format.');
-  await expect(details).toContainText('Processing took too long on this device. Try a smaller image or fewer frames.');
-  await expect(details).toContainText('The image processor could not start. Reload the page or try a current browser.');
-
-  // Visible FAQs and structured data align 1:1.
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  const visibleQuestions = await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim()));
-  expect(faqNode.mainEntity.length).toBe(visibleQuestions.length);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('webp-to-gif landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/webp-to-gif/');
 });
 
 test('webp-to-gif test fixture runs through the real controls: still GIF89a pixels exact, width fit', async ({ page }) => {
@@ -458,7 +306,7 @@ test('webp-to-gif landing reflows at tablet and desktop widths without horizonta
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/webp-to-gif/');
     await expectPublicGuide(page);
-    await expect(page.locator('.wg-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

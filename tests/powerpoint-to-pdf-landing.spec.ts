@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { inflateRawSync } from 'node:zlib';
@@ -68,72 +68,8 @@ async function choose(page: Page, label: string, name: string, content: Buffer, 
   await (await picker).setFiles({ name, mimeType, buffer: content });
 }
 
-test('powerpoint-to-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/powerpoint-to-pdf/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/powerpoint-to-pdf\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert PowerPoint to PDF', level: 1 })).toBeVisible();
-
-  // Section shell: section headings focusable, back-to-tool links.
-  for (const id of ['convert-steps', 'file-requirements', 'what-stays-static', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The published example really is the 2-slide deck the landing describes.
-  const published = await readFile(examplePptx);
-  expect(published.length).toBe(29_354);
-  expect(published.subarray(0, 4).toString('hex')).toBe('504b0304');
-  expect(unzipEntry(published, 'ppt/slides/slide1.xml')).toContain('Scribbleminds Launch Deck');
-  expect(unzipEntry(published, 'ppt/slides/slide1.xml')).toContain('First bullet');
-  expect(unzipEntry(published, 'ppt/slides/slide2.xml')).toContain('Roadmap');
-  expect(unzipEntry(published, 'ppt/slides/slide2.xml')).toContain('Amelia');
-  expect(() => unzipEntry(published, 'ppt/slides/slide3.xml')).toThrow(/missing zip entry/);
-
-  // Steps quote the real controls; requirements carry the verified caps;
-  // fidelity cards and failure rows name the documented limits verbatim.
-  const steps = page.locator('.pp-steps');
-  await expect(steps).toContainText('Choose PowerPoint');
-  await expect(steps).toContainText('.pptx file up to 10 MB');
-  await expect(steps).toContainText('Convert PowerPoint to PDF');
-  await expect(steps).toContainText('Download PDF');
-  await expect(steps).toContainText('PowerPoint file');
-  const requirements = page.locator('.pp-rows').first();
-  await expect(requirements).toContainText('.pptx');
-  await expect(requirements).toContainText('10 MB');
-  await expect(requirements).toContainText('No separate slide-count limit');
-  await expect(requirements).toContainText('password-protected');
-  await expect(page.locator('a[href="/pdf-tools/odp-to-pdf/"]')).toBeVisible();
-  const fidelity = page.locator('section[aria-labelledby="what-stays-static"]');
-  await expect(fidelity).toContainText('Speaker notes are not included');
-  await expect(fidelity).toContainText('resting appearance');
-  await expect(fidelity).toContainText('Chinese, Japanese and Korean');
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('This file could not be converted. Choose a valid, unlocked .pptx file.');
-  await expect(failures).toContainText('This deck is password-protected. Remove the password in PowerPoint before converting.');
-  await expect(failures).toContainText('The conversion engine failed to load. Check your connection and try again.');
-  await expect(failures).toContainText('Choose a PowerPoint file to continue.');
-
-  // Visible FAQs and structured data align 1:1.
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(5);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('powerpoint-to-pdf landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/powerpoint-to-pdf/');
 });
 
 test('powerpoint-to-pdf test fixture runs through the real controls: deck.pdf with selectable text, no upload, and refusals', async ({ page }) => {

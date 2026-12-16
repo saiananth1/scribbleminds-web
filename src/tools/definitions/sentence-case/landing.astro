@@ -1,0 +1,48 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const caseChoices = [
+  {
+    situation: 'Headings that should read like normal sentences',
+    advice: 'Keep Sentence Case when only the first word and each new sentence need capitals. Everything else settles to lowercase.',
+    next: { label: 'Compare every case side by side', href: '/text-tools/case-converter/' },
+  },
+  {
+    situation: 'Labels destined for code or web addresses',
+    advice: 'Pick a joining style instead. Sentence case keeps spaces that identifiers cannot use.',
+    next: { label: 'Join words with dots', href: '/developer-tools/dot-case/' },
+  },
+  {
+    situation: 'Names and acronyms inside converted text',
+    advice: 'Reapply capitals to people, places, and abbreviations after converting. The pass lowercases them along with everything else.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="sentence-case-example">
+    <h2 id="sentence-case-example" tabindex="-1">Example: a two-sentence draft in all caps</h2>
+    <p>Paste this draft into Input text:</p>
+    <pre><code>THE MEETING IS AT NOON. bring notes AND questions!</code></pre>
+    <p>The tool returns <code>The meeting is at noon. Bring notes and questions!</code> The whole draft lowercases first. Then the opening word and the word after each closing mark take a capital.</p>
+    <p>Watch proper nouns in longer drafts. Names and abbreviations lowercase with everything else, so restore those capitals by hand before publishing.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="sentence-case-decisions"
+    title="Choosing sentence case over other formats"
+    intro="Decide whether plain sentence styling fits your text before you copy the result."
+    options={caseChoices}
+  />
+</ToolLandingGuide>

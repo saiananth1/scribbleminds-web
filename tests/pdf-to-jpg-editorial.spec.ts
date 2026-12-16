@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { PDFDocument } from 'pdf-lib';
@@ -18,26 +18,8 @@ async function letterPdf() {
   return pdf.save();
 }
 
-test('pdf-to-jpg landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/pdf-to-jpg/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page).toHaveTitle('PDF to JPG Converter — Save Whole Pages | Scribbleminds');
-  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
-    'content',
-    /Convert selected PDF pages to white-backed JPGs in your browser\. Export up to 30 pages per run and save them individually or as a ZIP\./,
-  );
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/pdf-to-jpg\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert PDF to JPG', level: 1 })).toBeVisible();
-
-  const comparison = page.locator('.tool-comparison table');
-  await expect(comparison).toContainText('Extract Images from PDF');
-  await expect(comparison).toContainText('at their stored size');
-  await expect(comparison).toContainText('PDF to PNG');
-  await expect(comparison).toContainText('no JPEG artifacts');
-  await expect(page.locator('.howto-steps')).toContainText('Repeated pages are exported once, in the order you enter them.');
-
+test('pdf-to-jpg landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/pdf-to-jpg/');
   const app = await page.goto('/app/pdf-to-jpg/');
   expect(app?.status()).toBe(200);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /\bnoindex\b/);

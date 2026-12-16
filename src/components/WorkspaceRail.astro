@@ -13,7 +13,6 @@ interface Props {
 
 const { slug, category, locale = defaultLocale, active: activeOverride } = Astro.props;
 const activeCategory = activeOverride === null ? undefined : category;
-const secondaryActive = activeOverride ?? undefined;
 const text = messages(locale);
 const tools = listTools(locale);
 const toolPath = (toolSlug: string) => localizedPath(`/app/${toolSlug}/`, locale);
@@ -43,10 +42,6 @@ const groups = toolCategories.map((id) => ({
     .sort((a, b) => a.copy[locale].title.localeCompare(b.copy[locale].title, locale)),
 }));
 
-const secondary = [
-  { id: 'documents', label: 'Documents', href: localizedPath('/app/documents/', locale), icon: 'file-text' },
-  { id: 'account', label: 'Account', href: localizedPath('/app/sign-in/', locale), icon: 'user' },
-] as const;
 ---
 <nav class="workspace-rail" aria-label="Workspace tools">
   <div class="rail-upper">
@@ -82,16 +77,6 @@ const secondary = [
       ))}
     </ul>
   </div>
-  <ul class="rail-group rail-foot">
-    {secondary.map((item) => (
-      <li>
-        <a href={item.href} aria-current={item.id === secondaryActive ? 'page' : undefined}>
-          <Icon name={item.icon} size={22} />
-          <span>{item.label}</span>
-        </a>
-      </li>
-    ))}
-  </ul>
 </nav>
 
 <script>

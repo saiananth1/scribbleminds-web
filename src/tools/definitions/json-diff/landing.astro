@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import type { Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,400 +10,37 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
 
-const sections = [
-  { id: 'compare-steps', label: 'Compare' },
-  { id: 'worked-example', label: 'Worked example' },
-  { id: 'how-to-read-lines', label: 'Reading the lines' },
-  { id: 'limits-and-errors', label: 'Limits and errors' },
-] as const;
-
-// Exact worked-example text, replicated from the json-diff branch in
-// src/tools/suite/data-extras.ts (lines 245-275) and verified with
-// .scratch/json-diff-probe/probe.mjs.
-const workedLeft = [
-  '{',
-  '  "name": "orders-api",',
-  '  "replicas": 2,',
-  '  "env": { "LOG_LEVEL": "info", "DEBUG": true },',
-  '  "ports": [8080, 9090],',
-  '  "owner": "platform",',
-  '  "region": "eu-west-1"',
-  '}',
-].join('\n');
-
-const workedRight = [
-  '{',
-  '  "region": "eu-west-1",',
-  '  "ports": [8080, 9090, 9100],',
-  '  "env": { "LOG_LEVEL": "warn" },',
-  '  "replicas": 3,',
-  '  "name": "orders-api",',
-  '  "tls": true',
-  '}',
-].join('\n');
-
-const workedOutput = [
-  '$.replicas: 2 → 3',
-  '$.env.LOG_LEVEL: "info" → "warn"',
-  '$.env.DEBUG: true → undefined',
-  '$.ports[2]: undefined → 9100',
-  '$.owner: "platform" → undefined',
-  '$.tls: undefined → true',
-].join('\n');
+const settingChoices = [
+  {
+    situation: 'Only the key order differs',
+    advice: 'Ignore it. Objects compare by key, so a reshuffled document with identical values reports Documents are equal rather than a wall of false changes.',
+  },
+  {
+    situation: 'One side may not parse',
+    advice: 'Check each side for syntax errors first. The shared Both inputs must be valid JSON message never names a side, so validate both halves.',
+    next: { label: 'Check syntax with JSON Validator', href: '/data-tools/json-validator/' },
+  },
+  {
+    situation: 'One side is minified and hard to read',
+    advice: 'Expand it before comparing so you can match paths by eye against the diff output, then paste the readable version back into its field.',
+    next: { label: 'Format JSON before comparing', href: '/developer-tools/json-formatter/' },
+  },
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-  <div class="jd-guide">
-    <section class="jd-section" aria-labelledby="compare-steps">
-      <h2 id="compare-steps" tabindex="-1">Put the before document first, the after document second</h2>
-      <ol class="jd-steps">
-        <li>
-          <span>
-            <strong>Paste into First text and Second text.</strong> These two boxes are the whole form —
-            there is no file field and no option to set. The boxes are labelled generically, so keep the
-            order yourself: <strong>First text</strong> is the before document and <strong>Second text</strong>
-            is the after document. Every line then reads left value, arrow, right value, in that order.
-          </span>
-        </li>
-        <li>
-          <span>
-            <strong>Select JSON Diff.</strong> Both texts must parse as JSON. Formatting, indentation and
-            object key order do not matter — the texts are parsed first and compared as data, so the same
-            document written with its keys in a different order produces no lines at all.
-          </span>
-        </li>
-        <li>
-          <span>
-            <strong>Read only the differences.</strong> The meta line counts them, for example
-            <code>6 difference(s) (key order ignored).</code>, and each following line names one path.
-            Unchanged values never appear. The same lines are repeated below as a Path / Change table;
-            use <strong>Copy output</strong> for the plain-text lines.
-          </span>
-        </li>
-      </ol>
-    </section>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="diff-changed-value">
+    <h2 id="diff-changed-value" tabindex="-1">Read a changed value as old then new</h2>
+    <p>A line such as <code>$.replicas: 2 → 3</code> means replicas was <code>2</code> in First text and <code>3</code> in Second text. Unchanged keys are omitted entirely, and a path present on one side only prints <code>undefined</code> on the absent side, for instance <code>$.tls: undefined → true</code>.</p>
+    <p>Both sides must parse, or the single Both inputs must be valid JSON message appears. Keep the sides in a fixed order across runs: additions and removals reverse when the order flips.</p>
+  </section>
 
-    <section class="jd-section" aria-labelledby="worked-example">
-      <h2 id="worked-example" tabindex="-1">Worked example — six lines for five edits</h2>
-      <p>
-        The second document reorders its keys, changes two scalars, drops two values, appends one array
-        item and adds one key. Key order adds no lines: the meta reads
-        <code>6 difference(s) (key order ignored).</code> and the output is exactly:
-      </p>
-      <div class="jd-example">
-        <figure>
-          <figcaption>Before — First text</figcaption>
-          <pre class="jd-left">{workedLeft}</pre>
-        </figure>
-        <figure>
-          <figcaption>After — Second text</figcaption>
-          <pre class="jd-right">{workedRight}</pre>
-        </figure>
-        <figure>
-          <figcaption>Output — differences only</figcaption>
-          <pre class="jd-output">{workedOutput}</pre>
-        </figure>
-      </div>
-      <p>
-        Read the absent side as the word <code>undefined</code>: <code>$.env.DEBUG: true → undefined</code>
-        was removed, <code>$.tls: undefined → true</code> was added, and
-        <code>$.replicas: 2 → 3</code> changed with both values present. That word is not JSON — it is how
-        a missing value is printed, and it is the only sign that a line is an addition or a removal.
-      </p>
-    </section>
-
-    <section class="jd-section" aria-labelledby="how-to-read-lines">
-      <h2 id="how-to-read-lines" tabindex="-1">How each line kind is written</h2>
-      <dl class="jd-rows">
-        <div>
-          <dt>Changed — both values shown</dt>
-          <dd>
-            A path present on both sides with different values prints both, old first:
-            <code>$.age: 36 → 37</code>. There are no <code>+</code>, <code>-</code> or <code>~</code>
-            markers anywhere in the output — the kind is read from the values, never from a symbol.
-          </dd>
-        </div>
-        <div>
-          <dt>Added — undefined on the left</dt>
-          <dd>
-            A path that exists only in <strong>Second text</strong> prints the literal word
-            <code>undefined</code> before the arrow: <code>$.b: undefined → "new"</code>. The same form
-            covers a new array index at the end, such as <code>$.ports[2]: undefined → 9100</code>.
-          </dd>
-        </div>
-        <div>
-          <dt>Removed — undefined on the right</dt>
-          <dd>
-            A path that exists only in <strong>First text</strong> ends with
-            <code>→ undefined</code>: <code>$.owner: "platform" → undefined</code>. Swapping the two
-            documents swaps every added line into a removed line and reverses each arrow.
-          </dd>
-        </div>
-        <div>
-          <dt>Paths — $ root, dots for keys, brackets for indexes</dt>
-          <dd>
-            The root is <code>$</code>: whole-document differences read <code>$: 1 → 2</code> or
-            <code>$: {'{"a":1}'} → [1]</code>. Object keys join with dots at any depth
-            (<code>$.user.address.city</code>), a top-level array starts with a bracket
-            (<code>$[2]: 3 → undefined</code>), and array items inside an object read
-            <code>$.tags[1]</code>.
-          </dd>
-        </div>
-        <div>
-          <dt>Type changes are one changed line</dt>
-          <dd>
-            A value whose type changed is not split into a removal plus an addition. It prints as one
-            changed line with both values, quotes included, so the types stay visible:
-            <code>$.seats: "5" → 5</code> is a string becoming a number, and
-            <code>$.a: {'{}'} → []</code> is an object becoming an array at that key.
-          </dd>
-        </div>
-        <div>
-          <dt>null is a value, missing is undefined</dt>
-          <dd>
-            A key holding <code>null</code> is present, so <code>null</code> against a missing key prints
-            <code>$.note: null → undefined</code>, and missing against <code>null</code> prints
-            <code>$.note: undefined → null</code>. Two <code>null</code> values are equal and produce no
-            line.
-          </dd>
-        </div>
-        <div>
-          <dt>Equal documents print one sentence</dt>
-          <dd>
-            When nothing differs — including when only key order, whitespace or number spelling differs,
-            as in <code>1</code> against <code>1.0</code> — the text is <code>No differences.</code> and
-            the meta line reads <code>Documents are equal (key order ignored).</code> An empty document
-            compares equal to itself: <code>{'{}'}</code> against <code>{'{}'}</code> is
-            <code>No differences.</code>
-          </dd>
-        </div>
-        <div>
-          <dt>Line order follows the first document</dt>
-          <dd>
-            Lines are emitted depth-first in <strong>First text</strong> key order, with keys that exist
-            only in <strong>Second text</strong> afterwards in their own order — nothing is sorted.
-            Comparing <code>{'{"z":1,"a":2}'}</code> with <code>{'{"a":20,"m":3,"z":10}'}</code> gives
-            <code>$.z</code>, then <code>$.a</code>, then <code>$.m</code>. Integer-like keys are the
-            exception: they enumerate in numeric order before other keys, so <code>$.2</code> precedes
-            <code>$.10</code> regardless of the order written.
-          </dd>
-        </div>
-      </dl>
-    </section>
-
-    <section class="jd-section" aria-labelledby="limits-and-errors">
-      <h2 id="limits-and-errors" tabindex="-1">Arrays by position, whole subtrees on one line, and invalid JSON</h2>
-      <dl class="jd-rows">
-        <div>
-          <dt>Arrays are matched by index, so insertions shift</dt>
-          <dd>
-            Element 0 is compared with element 0, whatever it contains — there is no matching by value or
-            by an <code>id</code> field, and array order matters. Inserting <code>"ops"</code> at the front
-            of <code>{'{"roles":["admin","dev"]}'}</code> therefore reports three lines, not one insertion:
-            <code>$.roles[0]: "admin" → "ops"</code>, <code>$.roles[1]: "dev" → "admin"</code> and
-            <code>$.roles[2]: undefined → "dev"</code>. Appending at the end is the only insertion that
-            reads as a single added line.
-          </dd>
-        </div>
-        <div>
-          <dt>An added or removed subtree is one line</dt>
-          <dd>
-            When a whole object or array exists on one side only, the line shows that whole subtree as
-            compact JSON instead of one line per leaf: <code>$.meta: undefined → {'{"x":1,"y":2}'}</code>.
-            The same single-line form is used when the two sides at a path are different kinds of value,
-            such as an object against an array.
-          </dd>
-        </div>
-        <div>
-          <dt>Invalid or empty JSON stops the run — without naming the side</dt>
-          <dd>
-            If either text does not parse — a trailing comma, plain text, or a completely empty box on
-            either side — the error box shows one shared message, verbatim:
-            <code>Both inputs must be valid JSON.</code> It does not say which side failed or where.
-            Correct both texts and select <strong>JSON Diff</strong> again; if the message persists,
-            check the two boxes one at a time until each parses on its own.
-          </dd>
-        </div>
-        <div>
-          <dt>Dots and brackets in keys are not escaped</dt>
-          <dd>
-            A key that literally contains a dot builds the same path text as a nested key:
-            comparing <code>{'{"a.b":1}'}</code> with <code>{'{"a":{"b":2}}'}</code> gives
-            <code>$.a.b: 1 → undefined</code> followed by <code>$.a: undefined → {'{"b":2}'}</code>. Do
-            not use these path strings to tell a dotted key apart from a nested one.
-          </dd>
-        </div>
-      </dl>
-      <details class="jd-technical">
-        <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
-        <div>
-          <dl class="jd-rows">
-            <div>
-              <dt>The walk</dt>
-              <dd>
-                Both texts are parsed, then walked together from <code>$</code>. Subtrees whose
-                <code>JSON.stringify</code> output matches are skipped at once; two objects recurse over
-                the union of their keys, two arrays recurse by index up to the longer length, and anything
-                else that differs becomes one line of the form path, colon, first value, arrow, second
-                value. There is no depth setting — the walk goes as deep as the parsed documents.
-              </dd>
-            </div>
-            <div>
-              <dt>Values are re-rendered after parsing</dt>
-              <dd>
-                Lines print parsed values through <code>JSON.stringify</code>, so number spellings and
-                string escapes are normalised in the output: <code>1.50</code> prints as <code>1.5</code>
-                when it differs from the other side, and <code>1</code> against <code>1.0</code> is equal
-                and prints nothing. Repeated keys in one text keep only their last value, because parsing
-                happens before the walk.
-              </dd>
-            </div>
-            <div>
-              <dt>The Path / Change table splits on the first colon-space</dt>
-              <dd>
-                Below the text, each line is repeated as a table row by splitting at the first
-                <code>: </code>. A colon-space inside a string value survives, because the remainder is
-                rejoined — <code>$.note: "a: b" → "c"</code> keeps its full Change cell. A colon-space
-                inside a <em>key</em> does not: <code>$.a: b: 1 → 2</code> puts only <code>$.a</code> in
-                the Path cell and <code>b: 1 → 2</code> in Change. Trust the text lines in that case.
-              </dd>
-            </div>
-            <div>
-              <dt>Long output preview</dt>
-              <dd>
-                The on-screen text preview is truncated after 600 lines or 120,000 characters, with a
-                note naming the total line count. This tool returns text and the table only and offers
-                no download, so use <strong>Copy output</strong> for the full set of difference lines
-                rather than selecting from a truncated preview.
-              </dd>
-            </div>
-          </dl>
-        </div>
-      </details>
-    </section>
-  </div>
+  <ToolGuideOptions
+    id="diff-before-compare"
+    title="Before comparing two documents"
+    intro="Two quick preparations keep the diff output short and unambiguous."
+    options={settingChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .jd-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  .jd-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .jd-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .jd-section p { margin: 0; max-inline-size: 74ch; }
-  .jd-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .jd-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: jd-step;
-  }
-  .jd-steps li {
-    counter-increment: jd-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .jd-steps li::before {
-    content: counter(jd-step);
-    display: grid;
-    place-items: center;
-    min-inline-size: 2rem;
-    min-block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .jd-steps span { min-inline-size: 0; }
-
-  .jd-example { display: grid; gap: 16px; min-inline-size: 0; }
-  .jd-example figure { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
-  .jd-example figcaption {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .jd-example pre {
-    margin: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas-soft, #f7f7f7);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 0.875rem;
-    line-height: 1.6;
-    overflow-x: auto;
-    min-inline-size: 0;
-  }
-
-  .jd-rows { display: grid; margin: 0; }
-  .jd-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .jd-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .jd-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .jd-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  .jd-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .jd-technical summary {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    justify-content: space-between;
-    min-block-size: 44px;
-    padding-block: 16px;
-    border-radius: 0;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-    list-style: none;
-    cursor: pointer;
-  }
-  .jd-technical summary::-webkit-details-marker { display: none; }
-  .jd-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .jd-technical[open] :global(svg) { transform: rotate(90deg); }
-  .jd-technical summary:is(:hover, :focus-visible) {
-    color: var(--primary-pressed, #1c44dc);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-  .jd-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .jd-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .jd-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .jd-section * { transition: none; }
-  }
-</style>

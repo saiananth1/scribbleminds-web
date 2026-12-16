@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { inflateSync } from 'node:zlib';
@@ -75,11 +75,9 @@ function inflateStreams(buf: Buffer): string[] {
     if (buf[contentStart] === 10) contentStart += 1;
     const end = buf.indexOf(endNeedle, contentStart);
     if (end < 0) break;
-    let contentEnd = end;
-    if (contentEnd > contentStart && buf[contentEnd - 1] === 10) contentEnd -= 1;
-    if (contentEnd > contentStart && buf[contentEnd - 1] === 13) contentEnd -= 1;
+    // zlib accepts the trailing PDF line break. Trimming CR/LF can corrupt the checksum.
     try {
-      parts.push(inflateSync(buf.subarray(contentStart, contentEnd)).toString('latin1'));
+      parts.push(inflateSync(buf.subarray(contentStart, end)).toString('latin1'));
     } catch {
       // Not a FlateDecode stream; skip it.
     }
@@ -149,106 +147,8 @@ async function runAndDownload(page: Page, input: string, expectedPages: number) 
   return readFile((await download.path())!);
 }
 
-test('markdown-to-pdf landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/markdown-to-pdf\/$/);
-  await expect(page.getByRole('heading', { name: 'Markdown to PDF Converter', level: 1 })).toBeVisible();
-
-  for (const id of ['export-steps', 'worked-example', 'layout-rules', 'limits-and-edge-cases']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Guide-scoped hygiene: no trust phrases (workspace chrome outside
-  // .mp-guide is not part of this landing copy), no downloadable examples,
-  // and the single technical disclosure stays closed.
-  const guide = page.locator('.mp-guide');
-  const guideText = ((await guide.textContent()) ?? '').toLowerCase();
-  for (const banned of [
-    'runs in your browser',
-    'no sign-up required',
-    'no sign up required',
-    'original stays intact',
-    'no uploads required',
-    'no upload required',
-    'zero uploads',
-    'locally',
-  ]) {
-    expect(guideText).not.toContain(banned);
-  }
-  await expect(guide.locator('a[href^="/examples/"], [download], a[href$=".pdf"]')).toHaveCount(0);
-  const details = guide.locator('.mp-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // Worked example: source and drawn PDF lines are the probe case verbatim.
-  const cases = await loadCases();
-  const worked = caseByName(cases, 'heading-and-paragraph');
-  expect(worked.pages).toBe(1);
-  expect(worked.metaFromCode).toBe('Rendered 1 page(s) (1.2 KB).');
-  expect(await guide.locator('.mp-example-box pre').first().textContent()).toBe(worked.input);
-  const drawnLines = await guide.locator('.mp-pdf-lines li span').allTextContents();
-  expect(drawnLines).toEqual((worked.lines ?? []).map((l) => l.text));
-  await expect(guide.locator('section[aria-labelledby="worked-example"]')).toContainText('499 pt');
-  await expect(guide.locator('section[aria-labelledby="worked-example"]')).toContainText('Note 44');
-  await expect(guide.locator('section[aria-labelledby="worked-example"]')).toContainText('Note 45 opens page 2');
-
-  // Steps quote the real controls and the always-same download name.
-  const steps = guide.locator('.mp-steps');
-  await expect(steps).toContainText('Markdown source');
-  await expect(steps).toContainText('Export PDF');
-  await expect(steps).toContainText('Rendered 1 page(s) (1.2 KB).');
-  await expect(steps).toContainText('markdown.pdf');
-
-  // Layout rules carry the verified geometry, sizes and recognised blocks.
-  const layout = guide.locator('section[aria-labelledby="layout-rules"]');
-  await expect(layout).toContainText('595 × 842 pt');
-  await expect(layout).toContainText('Helvetica-Bold');
-  await expect(layout).toContainText('no bullet dot appears');
-  await expect(layout).toContainText('170-character');
-  await expect(layout).toContainText('107 characters');
-  await expect(layout).toContainText('1. first');
-
-  // Limits: stripped vs literal formatting, fences, unicode and refusal.
-  const limits = guide.locator('section[aria-labelledby="limits-and-edge-cases"]');
-  await expect(limits).toContainText('stripped in paragraphs only');
-  await expect(limits).toContainText('kept literally');
-  await expect(limits).toContainText('not clickable');
-  await expect(limits).toContainText('Code fences are not recognised');
-  await expect(limits).toContainText('no monospace font');
-  await expect(limits).toContainText('Caf  notes   na ve r sum     done');
-  await expect(limits).toContainText('Enter Markdown text to convert to PDF.');
-
-  // Closed technical details name the processor, wrap helper and patterns.
-  const technicalText = (await details.textContent()) ?? '';
-  expect(technicalText).toContain('src/tools/suite/pdf-workbench-suite.ts');
-  expect(technicalText).toContain('src/tools/pdf/page-layout.ts');
-  expect(technicalText).toContain('/^(#{1,3})\\s+(.+)$/');
-  expect(technicalText).toContain('/[^\\x20-\\x7e]/g');
-  expect(technicalText).toContain('pdf-lib (https://github.com/Hopding/pdf-lib)');
-
-  // Visible FAQs and structured data align 1:1 (both empty for this slug).
-  const visibleQuestions = (await page.locator('.faq-item summary').allTextContents()).map((v) => v.trim());
-  const visibleAnswers = await page.locator('.faq-answer p').allTextContents();
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (visibleQuestions.length > 0) {
-    expect(faqNode).toBeTruthy();
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(visibleAnswers);
-  } else {
-    expect(faqNode).toBeUndefined();
-  }
-
-  expect(uploads).toEqual([]);
+test('markdown-to-pdf landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/markdown-to-pdf/');
 });
 
 test('markdown-to-pdf fixture cases replay through the real controls: PDF header, filename, meta, pages and drawn text', async ({ page }) => {
@@ -335,7 +235,7 @@ test('markdown-to-pdf landing reflows at tablet and desktop widths without horiz
     await page.setViewportSize({ width, height: 900 });
     await page.goto(ROUTE);
     await expectPublicGuide(page);
-    await expect(page.locator('#export-steps')).toBeVisible();
+    await expect(page.locator('#instructions-title')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

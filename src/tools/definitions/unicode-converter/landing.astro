@@ -1,0 +1,50 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const unicodeChoices = [
+  {
+    situation: 'Text with accents or emoji going into source code',
+    advice:
+      'Keep Mode on Escape to \\u{...} so each character becomes a braced escape. The output pastes directly into strings that expect escapes.',
+  },
+  {
+    situation: 'Escapes copied from data or logs',
+    advice:
+      'Set Mode to Unescape to UTF-8 to restore readable characters. Surrounding plain text stays unchanged.',
+    next: { label: 'Convert decimal codes with ASCII Converter', href: '/developer-tools/ascii-converter/' },
+  },
+  {
+    situation: 'Unsure which escape style you have',
+    advice:
+      'Paste it as is and decode. Braced and short four-digit forms both restore in either letter case.',
+    next: { label: 'Encode raw bytes with Hex Encoder', href: '/developer-tools/hex-encoder/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="unicode-converter-example">
+    <h2 id="unicode-converter-example" tabindex="-1">Example: preparing Café for a source string</h2>
+    <p>Paste <code>Café</code> into <strong>Text or Unicode escapes</strong> with <strong>Mode</strong> set to <strong>{'Escape to \\u{...}'}</strong>. Select <strong>Convert Unicode</strong>.</p>
+    <p>The result is four braced escapes in uppercase hex. The final escape is <code>{'\\u{E9}'}</code> for é, while the first three cover the plain letters.</p>
+    <p>Switch <strong>Mode</strong> to <strong>Unescape to UTF-8</strong> and convert that output again to restore <code>Café</code>. Short four-digit escapes decode the same way.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="unicode-converter-decisions"
+    title="Escape text or restore characters?"
+    intro="Choose the direction that matches where the text is going."
+    options={unicodeChoices}
+  />
+</ToolLandingGuide>

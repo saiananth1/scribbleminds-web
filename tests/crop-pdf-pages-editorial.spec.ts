@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding } from './public-guide';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { PDFDocument } from 'pdf-lib';
@@ -22,53 +22,8 @@ async function pick(page: Page, bytes: Uint8Array) {
   await (await picker).setFiles({ name: 'synthetic.pdf', mimeType: 'application/pdf', buffer: Buffer.from(bytes) });
 }
 
-test('crop-pdf-pages landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/crop-pdf-pages/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page).toHaveTitle('Crop PDF Pages — Trim Margins on Selected Pages | Scribbleminds');
-  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
-    'content',
-    /Trim the top, bottom, or sides of selected PDF pages by percentage\. See the new page area before exporting\. The saved PDF keeps the hidden content\./,
-  );
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/crop-pdf-pages\/$/);
-  await expect(page.getByRole('heading', { name: 'Crop PDF Pages', level: 1 })).toBeVisible();
-
-  const comparison = page.locator('.tool-comparison table');
-  await expect(comparison).toContainText('Crop PDF Pages');
-  await expect(comparison).toContainText('can return if the box is reset');
-  await expect(comparison).toContainText('Redact PDF');
-
-  await expect(page.getByText('Why doesn’t the dashed crop guide appear after I type a margin?')).toBeVisible();
-  await expect(page.locator('.features-section')).toContainText('nearest 0.1%');
-  await expect(page.locator('.faq-section')).toContainText('Delete PDF Pages when whole pages should be dropped instead');
-  const decisionPrecedesInstructions = await page.evaluate(() => {
-    const decision = document.getElementById('crop-or-redact')!;
-    const instructions = document.getElementById('how-to-crop')!;
-    // 4 is DOCUMENT_POSITION_FOLLOWING; referencing the Node constructor is
-    // not reliable inside a WebKit evaluate context.
-    return Boolean(decision.compareDocumentPosition(instructions) & 4);
-  });
-  expect(decisionPrecedesInstructions).toBe(true);
-  for (const id of ['crop-or-redact', 'how-to-crop', 'percentages-and-rotation', 'limits-before-you-run']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-section-links')).toHaveCount(0);
-  await expect(page.getByRole('navigation', { name: 'On this tool page' })).toHaveCount(0);
-
-  // Public-entry controls described truthfully: checked pages, one percentage
-  // set per run, and the Crop selected pages button. No app-only scope radios.
-  await expect(page.locator('main')).toContainText('Crop selected pages');
-  await expect(page.locator('main')).toContainText('pages start unchecked');
-  await expect(page.locator('.crop-rules')).toContainText('keeps its rotation in the output');
-
-  for (const width of [768, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  }
-  await page.setViewportSize({ width: 320, height: 568 });
-
+test('crop-pdf-pages landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/crop-pdf-pages/');
   const app = await page.goto('/app/crop-pdf-pages/');
   expect(app?.status()).toBe(200);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /\bnoindex\b/);

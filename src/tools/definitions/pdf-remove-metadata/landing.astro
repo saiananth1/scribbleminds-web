@@ -1,0 +1,50 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const scrubChoices = [
+  {
+    situation: 'Sending a draft to a client or publisher',
+    advice:
+      'Scrub first when the file may still name you or your software. The pages read exactly as before, so recipients notice no difference.',
+  },
+  {
+    situation: 'Unsure what a file currently stores',
+    advice:
+      'Read the property table first so you know what will be cleared. Then return here and scrub the file in one pass.',
+    next: { label: 'Check first with PDF Metadata & Page Inspector', href: '/pdf-tools/pdf-inspector/' },
+  },
+  {
+    situation: 'Names still appear in the visible text',
+    advice:
+      'Scrubbing clears hidden properties only, so words printed on the pages stay. Burn those out separately before sharing.',
+    next: { label: 'Burn text out with Redact PDF', href: '/pdf-tools/redact-pdf/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="pdf-remove-metadata-example">
+    <h2 id="pdf-remove-metadata-example" tabindex="-1">Example: a CV that still names an old employer</h2>
+    <p>A job seeker is about to send a CV that was exported on a work laptop, and the file properties still name a previous employer as author.</p>
+    <p>They add the file through Choose PDF and select Scrub Metadata.</p>
+    <p>The result line confirms the metadata fields were cleared and names the page count. The downloaded copy keeps every word and layout, while the properties now read blank.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="pdf-remove-metadata-decisions"
+    title="Deciding what to clean before sharing"
+    intro="Scrubbing clears hidden properties only, so match the step to what must go."
+    options={scrubChoices}
+  />
+</ToolLandingGuide>

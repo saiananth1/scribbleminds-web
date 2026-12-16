@@ -1,6 +1,6 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 import type { Locale } from '../../../i18n';
 
@@ -10,301 +10,70 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
 
+const mergeChoices = [
+  {
+    situation: 'First and last names into a display name',
+    advice: 'Type the headers in Columns (comma-separated), use a single space as Separator, and name the result full_name. Ada and Lovelace become Ada Lovelace with other columns untouched.',
+  },
+  {
+    situation: 'Street, city, and postal code into one address',
+    advice: 'Pick three headers and set Separator to a pipe pattern such as space-pipe-space. A picked cell containing a comma is quoted on output so it stays in one column.',
+    next: { label: 'Convert the result for a spreadsheet in CSV Formatter', href: '/data-tools/csv-formatter/' },
+  },
+  {
+    situation: 'Merged output with gaps or wrong order',
+    advice: 'Empty picked cells still join, leaving double spaces, and header order always wins over typed order. Fill the gaps or accept the spacing, then split the field back apart if needed.',
+    next: { label: 'Split a column back apart in CSV Split Column', href: '/data-tools/csv-split-column/' },
+  },
+];
 ---
 
-<ToolLandingGuide
-  {marketing}
-  singleColumn
-  sections={[
-    { id: 'merge-steps', label: 'Merge' },
-    { id: 'how-merging-works', label: 'How merging works' },
-    { id: 'input-and-output', label: 'Input and output' },
-    { id: 'if-it-fails', label: 'If it fails' },
-  ]}
->
-  <div class="mcg-guide">
-    <section class="mcg-section" aria-labelledby="merge-steps">
-      <h2 id="merge-steps" tabindex="-1">Merge columns from rows pasted into Input text</h2>
-      <ol class="mcg-steps">
-        <li>
-          <h3>Paste rows with a header row</h3>
-          <p>
-            Paste delimited text into <strong>Input text</strong>, starting with a header row — this page has
-            no file field to choose from, so the rows are pasted (or typed) as text. The first non-empty row
-            is taken as the header, and the names in it are the names you merge by in step 2.
-          </p>
-        </li>
-        <li>
-          <h3>Open the workspace, then name the columns</h3>
-          <p>
-            Select <strong>CSV Merge Columns</strong> once to open the workspace; the
-            <strong>Columns (comma-separated)</strong>, <strong>Separator</strong>,
-            <strong>Merged column name</strong> and <strong>Keep original columns</strong> controls appear
-            there. Type the header names to join, separated by commas — for example
-            <code>first,middle,last</code>. <strong>Separator</strong> starts as a single space and
-            <strong>Merged column name</strong> starts as <code>combined</code>. Editing any of these
-            controls re-runs the merge.
-          </p>
-        </li>
-        <li>
-          <h3>Read the merged text, then copy it</h3>
-          <p>
-            The status line reads <code>Merged 3 column(s) with separator “ ”.</code> for the example below.
-            The output panel shows the merged text and a table preview; select <strong>Copy output</strong>
-            to copy the full merged text — this tool offers no download button.
-          </p>
-        </li>
-      </ol>
-
-      <div class="mcg-example">
-        <h3>Worked example</h3>
-        <p class="mcg-example-label">Input — Columns (comma-separated) is <code>first,middle,last</code>, Separator is one space, Merged column name is <code>full_name</code></p>
-        <pre><code>first,middle,last,city
+<ToolLandingGuide {slug} {marketing}>
+  <section class="merge-guide guide-tip" aria-labelledby="merge-example">
+    <h2 id="merge-example" tabindex="-1">Example: first, middle, and last become full_name</h2>
+    <p>Picked columns join left to right in header order and the merged field is appended at the end under Merged column name. Empty picked cells are never skipped: their separators still appear.</p>
+    <div class="merge-example">
+      <p class="merge-example-label">Pasted input</p>
+      <pre><code>first,middle,last,city
 Ada,King,Lovelace,London
-Grace,,Hopper,Arlington
-Alan,,Turing,Bletchley
-,Katherine,Johnson,Hampton
-,,
-</code></pre>
-        <p class="mcg-example-label">Merged output</p>
-        <pre><code>city,full_name
+Grace,,Hopper,Arlington</code></pre>
+      <p class="merge-example-label">Merged output</p>
+      <pre><code>city,full_name
 London,Ada King Lovelace
-Arlington,Grace  Hopper
-Bletchley,Alan  Turing
-Hampton, Katherine Johnson</code></pre>
-        <p>
-          The three named columns are joined in header order and the joined column is appended last, so
-          <code>city</code> — the one column not picked — stays first and <code>full_name</code> comes after
-          it, even though <strong>Keep original columns</strong> is checked (see &ldquo;Keep original
-          columns&rdquo; below). Empty picked cells are not skipped: Grace has no middle name, so the
-          separator lands on both sides of that empty cell and the result has two spaces,
-          <code>Grace  Hopper</code>; Hampton&rsquo;s row has no first name, so its joined value starts with
-          the separator, <code> Katherine Johnson</code>. The <code>,,</code> line is dropped by the parser
-          because every cell in it is empty, along with the blank line after it.
-        </p>
-      </div>
-    </section>
+Arlington,Grace  Hopper</code></pre>
+    </div>
+    <p>Grace has no middle name, so her merged cell holds a double space between Grace and Hopper — a visible flag for the gap. Matching is case-sensitive and unknown names are skipped silently; the status line reports how many columns actually merged, such as Merged 3 column(s). Leaving Columns (comma-separated) empty merges the first two header columns.</p>
+  </section>
 
-    <section class="mcg-section" aria-labelledby="how-merging-works">
-      <h2 id="how-merging-works" tabindex="-1">How merging works</h2>
-      <p class="mcg-lede">
-        The picked columns are matched by header name, their cells are joined with the separator exactly as
-        typed, the picked columns are removed from the output, and the joined column is appended at the end.
-        The order below is fixed; there are no skip-empty or trim options.
-      </p>
-      <dl class="mcg-rows">
-        <div>
-          <dt>Which columns are picked</dt>
-          <dd><strong>Columns (comma-separated)</strong> holds header <em>names</em>, not column indexes. The field is split on commas, each name is trimmed, empty entries are dropped, and a name typed twice still counts once. Matching against the trimmed header row is exact and case-sensitive: <code>First</code> does not pick a column headed <code>first</code>. Names that match no header are ignored without a message — the status line&rsquo;s count shows how many columns actually matched.</dd>
-        </div>
-        <div>
-          <dt>Order of the join</dt>
-          <dd>The order names are typed in the field does not set the join order. Picked columns are joined in the order their headers appear in the pasted rows, left to right — typing <code>last,first</code> for a <code>first,city,last</code> header still joins first name, separator, last name. To join in a different order, reorder the columns in the pasted text first.</dd>
-        </div>
-        <div>
-          <dt>Blank Columns field</dt>
-          <dd>Leave <strong>Columns (comma-separated)</strong> completely empty and the first two header columns are picked. A field containing only spaces is not empty for this rule: it picks nothing, the status line reads <code>Merged 0 column(s)</code>, and the new column is appended with an empty cell in every row.</dd>
-        </div>
-        <div>
-          <dt>Separator</dt>
-          <dd><strong>Separator</strong> starts as a single space and is then used exactly as typed — it is not trimmed, so <code> -- </code> keeps both of its spaces, and clearing the field joins the cells with nothing between them. The same separator is placed between every pair of picked cells, including pairs where a cell is empty. The status line quotes the separator as typed, for example <code>with separator “-”.</code></dd>
-        </div>
-        <div>
-          <dt>Empty and spaced cells</dt>
-          <dd>Picked cells are joined as written: nothing is trimmed and nothing is skipped. An empty middle cell therefore produces two separators in a row (<code>Grace  Hopper</code> with a space separator), an empty first or last cell leaves a leading or trailing separator, and a row whose picked cells are all empty joins to the separators alone. A cell containing only spaces counts as content and is kept as written. Untouched columns are copied as written too, so <code>007</code>, <code>1.0</code> and dates keep their written form.</dd>
-        </div>
-        <div>
-          <dt>Merged column name and position</dt>
-          <dd><strong>Merged column name</strong> starts as <code>combined</code>; clearing it falls back to <code>combined</code> as well. The name is used as typed, without trimming. The merged column is always the last column of the output, whatever position the picked columns held. Columns that were not picked keep their relative order ahead of it.</dd>
-        </div>
-        <div>
-          <dt>Keep original columns</dt>
-          <dd>This switch is checked when the workspace opens, but in this build it does not change the output: the picked columns are removed from the output whether it is checked or not, and only the unpicked columns remain, ahead of the merged column. If you need the picked values alongside the merged one, keep a copy of the pasted rows and merge those rows again with different columns named.</dd>
-        </div>
-        <div>
-          <dt>Header row</dt>
-          <dd>The first row that survives parsing is always the header. Header names are trimmed before matching, so a header written as <code> first </code> is picked by typing <code>first</code>. A paste with no header row therefore loses its first line to the header — add one. Blank lines and rows whose cells are all empty are dropped before the header is taken.</dd>
-        </div>
-      </dl>
-      <details class="mcg-technical">
-        <summary>Parser quirks to check in your source <Icon name="chevron" size={20} /></summary>
-        <div>
-          <ul>
-            <li>Delimiter counting reads the raw first line, quotes included. Comma, tab, semicolon and pipe are counted there; the most frequent wins, a tie keeps the earlier candidate (comma first), and a blank first line falls back to comma. The output is always comma-separated, whatever the input used. So a semicolon paste merges into comma cells, while a blank first line leaves semicolons as cell text.</li>
-            <li>A double quote toggles quoted reading anywhere in a field, not only at its start. Inside quoted reading, <code>""</code> reads as one <code>"</code>, and delimiters and line breaks stay inside the field. That line break is kept in the cell — if a picked cell contains one, the merged cell is written quoted and spans lines in the output text. A stray quote mid-value swallows every delimiter that follows it: remove stray quotes from the source and merge again.</li>
-            <li>An unclosed quote is not refused: the rest of the input becomes one cell. There is no quoting error to fix, only output to check, and re-merging after removing the stray quote is the correction.</li>
-            <li>Empty header cells are renamed by position before matching, and the renaming is by lookup rather than by slot: two empty header cells both become <code>column1</code>, so naming <code>column1</code> picks both. The same applies to repeated header names — every column carrying a picked name is joined, in header order.</li>
-            <li>Rows keep only the cells under a header. A short row reads its missing picked cells as empty (the separator still appears around them), and cells past the last header in a long row are dropped from the output.</li>
-          </ul>
-        </div>
-      </details>
-    </section>
-
-    <section class="mcg-section" aria-labelledby="input-and-output">
-      <h2 id="input-and-output" tabindex="-1">Input and output</h2>
-      <dl class="mcg-rows">
-        <div>
-          <dt>Input</dt>
-          <dd>Pasted text in <strong>Input text</strong> only. This page has no file-import field for the merge, whatever the empty-input message says (see &ldquo;If it fails&rdquo; below). This step sets no byte, row or column limit of its own; what fits is bounded by the page holding the text.</dd>
-        </div>
-        <div>
-          <dt>Output</dt>
-          <dd>The merged text is shown in the output panel and the same text is copied by <strong>Copy output</strong>; this tool offers no download file. Rows are joined with line feeds and there is no trailing line feed after the last row. The output delimiter is always a comma, whatever delimiter the pasted rows used.</dd>
-        </div>
-        <div>
-          <dt>Quoting on output</dt>
-          <dd>A cell is wrapped in double quotes only when it contains a comma, a double quote or a line break, with internal quotes doubled. Joining with a comma separator, or joining a cell that itself contains a comma, therefore produces a quoted merged cell; quotes from the input that the output cell does not need are dropped.</dd>
-        </div>
-        <div>
-          <dt>Status line</dt>
-          <dd><code>Merged &lt;n&gt; column(s) with separator “&lt;separator&gt;”.</code> The count is the number of header columns matched — a name matched by two same-named headers counts twice, and unknown or case-mismatched names do not count at all. The separator is shown exactly as typed, so a single-space separator appears as <code>“ ”</code> and an empty one as <code>“”</code>.</dd>
-        </div>
-      </dl>
-      <details class="mcg-technical">
-        <summary>Edge cases and preview limits <Icon name="chevron" size={20} /></summary>
-        <div>
-          <ul>
-            <li>A header-only paste (one surviving row) is not refused: the output is the single header line — unpicked names followed by the merged name — with the usual <code>Merged …</code> status line and no data rows.</li>
-            <li>Picking exactly one column inserts no separator: its cells are copied verbatim into the last column, and the column leaves its old position. Picking no column appends the named column with an empty cell in every row, so each line ends with a comma.</li>
-            <li>The table preview under the output text lists only the first 50 output rows (the header plus 49 data rows). The text preview is also shortened after 600 lines or 120,000 characters, with a note saying so — <strong>Copy output</strong> copies the full merged text either way.</li>
-            <li>There is no sorting, renaming of unpicked columns, custom join order, or skipping of empty cells. Row order never changes, and merging never combines rows from two pastes — one paste holds the whole merge.</li>
-          </ul>
-        </div>
-      </details>
-    </section>
-
-    <section class="mcg-section" aria-labelledby="if-it-fails">
-      <h2 id="if-it-fails" tabindex="-1">If merging stops, read the message literally</h2>
-      <dl class="mcg-rows mcg-rows-failures">
-        <div>
-          <dt>&ldquo;Enter CSV text (or import a .csv file) first.&rdquo;</dt>
-          <dd>The paste produced no rows at all: the box is empty, contains only whitespace, or contains only blank and all-empty rows such as <code>,,</code> lines. Paste a header row with at least one filled cell into <strong>Input text</strong> and select <strong>CSV Merge Columns</strong> again. This page has no import button, so paste the rows directly whatever the message says.</dd>
-        </div>
-        <div>
-          <dt>No column-range or quoting error</dt>
-          <dd>Columns are named, not indexed, so there is no out-of-range refusal: a name that matches no header is simply not picked, and the <code>Merged … column(s)</code> count tells you how many matched. An unclosed quote, a stray quote and ragged rows likewise do not stop the merge — they follow the parser rules above. If the output looks wrong, check the header spelling and case, the first line&rsquo;s delimiter counts, and stray quotes in the source, then merge again.</dd>
-        </div>
-      </dl>
-    </section>
-  </div>
+  <ToolGuideOptions
+    id="merge-join-choice"
+    title="How should the merged field look?"
+    intro="Choose the columns, the separator between them, and the name of the new field."
+    options={mergeChoices}
+  />
 </ToolLandingGuide>
 
 <style>
-  .mcg-guide {
+  .merge-example {
     display: grid;
-    gap: 20px;
+    gap: 8px 20px;
+    margin-block: 20px;
     min-inline-size: 0;
-    color: var(--text, #333);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .merge-example-label { font-weight: 600; }
+  .merge-example pre {
+    margin: 0;
+    padding: 16px;
+    background: var(--canvas-softer);
+    overflow: auto;
+    font-size: .875rem;
     line-height: 1.6;
   }
-  .mcg-section { display: grid; gap: 20px; min-inline-size: 0; }
-  .mcg-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .mcg-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .mcg-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .mcg-section p { max-inline-size: 72ch; margin: 0; }
-  .mcg-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .mcg-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: mcg-step; }
-  .mcg-steps li {
-    counter-increment: mcg-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .mcg-steps li::before {
-    content: counter(mcg-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .mcg-steps p { margin: 0; }
-
-  .mcg-example {
-    display: grid;
-    gap: 12px;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .mcg-example-label { font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .mcg-example pre {
-    margin: 0;
-    padding: 12px;
-    overflow-x: auto;
-    border: 1px solid var(--line, #e6e6e6);
-    background: var(--canvas, #fff);
-    font-size: 0.8125rem;
-    line-height: 1.5;
-    white-space: pre;
-  }
-  .mcg-example pre code { overflow-wrap: normal; }
-
-  .mcg-rows { display: grid; margin: 0; }
-  .mcg-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .mcg-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .mcg-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .mcg-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .mcg-rows dd { margin: 0; max-inline-size: 76ch; }
-
-  .mcg-technical { border-block: 1px solid var(--line, #e6e6e6); }
-  .mcg-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    font-weight: 600;
-    color: var(--deep-blue, #051c2c);
-    cursor: pointer;
-    list-style: none;
-  }
-  .mcg-technical summary::-webkit-details-marker { display: none; }
-  .mcg-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .mcg-technical[open] summary :global(svg) { transform: rotate(90deg); }
-  .mcg-technical summary:hover, .mcg-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
-  .mcg-technical > div { display: grid; gap: 12px; padding-block-end: 20px; max-inline-size: 76ch; }
-  .mcg-technical ul { margin: 0; padding-inline-start: 20px; }
-  .mcg-technical li + li { margin-block-start: 8px; }
-  .mcg-technical code { overflow-wrap: anywhere; }
-
   @media (min-width: 640px) {
-    .mcg-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .mcg-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .mcg-guide * { transition: none; }
+    .merge-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .merge-example-label { grid-row: 1; }
   }
 </style>

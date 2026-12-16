@@ -1,6 +1,5 @@
 import type { PDFDict, PDFDocument } from 'pdf-lib';
 import type { Locale } from '../../i18n';
-import { canShareResult, openShareResult } from '../../sharing/share-client';
 import { releaseFilePreview, renderFilePreview } from '../tool-workspace';
 import { ToolError, type ToolResult } from '../types';
 import { checkPageCount, pdfStem } from './pdf-files';
@@ -145,7 +144,6 @@ export function attachFillForm(root: HTMLElement) {
   const status = root.querySelector<HTMLElement>('[data-status]')!;
   const result = root.querySelector<HTMLElement>('[data-result]')!;
   const download = root.querySelector<HTMLAnchorElement>('[data-download]')!;
-  const share = root.querySelector<HTMLButtonElement>('[data-share]')!;
   const skipped = root.querySelector<HTMLElement>('[data-skipped]')!;
   const isApp = document.body.classList.contains('app-shell');
   let session = new AbortController();
@@ -231,7 +229,6 @@ export function attachFillForm(root: HTMLElement) {
       url = URL.createObjectURL(artifact.blob);
       download.href = url;
       download.download = artifact.filename;
-      share.hidden = !canShareResult(artifact);
       result.hidden = false;
       status.textContent = 'Your filled PDF is ready.';
     } catch {
@@ -244,7 +241,6 @@ export function attachFillForm(root: HTMLElement) {
     }
   });
 
-  share.addEventListener('click', () => { if (artifact) openShareResult(artifact); });
   form.addEventListener('input', () => { clearResult(); status.textContent = error.textContent = ''; });
   choose.disabled = false;
   choose.addEventListener('click', () => picker.click());

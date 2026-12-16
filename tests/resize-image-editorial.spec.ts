@@ -42,20 +42,12 @@ test('resize-image landing presents the guide without sample files and preserves
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/resize-image\/$/);
   await expect(page.getByRole('heading', { name: 'Resize Image by Pixels', level: 1 })).toBeVisible();
 
-  // The comparison names the fill-and-crop mode this tool does not offer.
-  const comparison = page.locator('.tool-comparison table');
-  await expect(comparison).toContainText('Fit within dimensions');
-  await expect(comparison).toContainText('60 × 60 px box gives 60 × 40 px');
-  await expect(comparison).toContainText('Fill-and-crop (cover)');
-  await expect(comparison).toContainText('crop to a square first');
-  await expect(page.locator('.rz-limitlist')).toContainText('BMP, or TGA');
+  const sizing = page.locator('.guide-tip');
+  await expect(sizing).toContainText('Fit within dimensions');
+  await expect(sizing).toContainText('600 × 400');
+  await expect(sizing).toContainText('Exact dimensions');
+  await expect(sizing).toContainText('Percentage of original');
   await expect(page.locator('.faq-section')).toContainText('Animated PNG (APNG) and AVIF/HEIC sequences are rejected');
-  for (const id of ['which-mode', 'limits-and-output']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('#limits-and-output')).toBeVisible();
-  await expect(page.locator('.rz-limitlist')).toContainText('first displayed frame');
-  await expect(page.locator('.rz-limitlist')).toContainText('adds padding');
 
   // Visible FAQs and structured data align 1:1 without ratings.
   const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);

@@ -1,0 +1,52 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'Preparing a query for review',
+    advice: 'Format it so each clause and column reads on its own line, then read the logic top to bottom before sharing it with a reviewer.',
+  },
+  {
+    situation: 'Squeezing a query into a tight payload',
+    advice: 'Do the opposite of formatting. A minifier collapses the same whitespace this tool expands, for transport rather than reading.',
+    next: { label: 'Collapse a query with SQL Minifier', href: '/developer-tools/sql-minifier/' },
+  },
+  {
+    situation: 'Building INSERT statements by hand',
+    advice: 'Format the SELECT first to confirm the columns, then generate the batched statements from rows instead of typing them out.',
+    next: { label: 'Generate INSERTs from rows', href: '/developer-tools/sql-insert-generator/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="sql-single-line-split">
+    <h2 id="sql-single-line-split" tabindex="-1">Example: one line becomes reviewable clauses</h2>
+    <p>Pasting <code>SELECT id, name FROM users WHERE active = 1 ORDER BY name</code> and pressing Format SQL produces one clause per line with the column list stacked at a two-space indent:</p>
+    <pre><code>SELECT
+  id,
+  name
+FROM users
+WHERE active = 1
+ORDER BY name</code></pre>
+    <p>Keywords come back uppercase however they were typed. Matching is literal text, so a quoted string containing a clause word splits too — and nothing is validated, so check names before running the result.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="sql-format-or-compact"
+    title="Format for reading, or compact for transport"
+    intro="One tool spreads a query out. Its companions handle the jobs around it."
+    options={settingChoices}
+  />
+</ToolLandingGuide>

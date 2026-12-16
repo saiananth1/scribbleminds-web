@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const diffChoices = [
+  {
+    situation: 'Only spacing changed between pastes',
+    advice: 'Tick Ignore leading/trailing whitespace so trailing-space edits stop flagging lines. The comparison trims ends only for the check; printed lines keep their original spacing.',
+  },
+  {
+    situation: 'One inserted line flags everything below it',
+    advice: 'Comparison is positional by line number, so an insertion shifts later lines out of alignment. Compare the moved block on its own to see the true edit.',
+    next: { label: 'Apply the fix with Find and Replace', href: '/text-tools/find-replace/' },
+  },
+  {
+    situation: 'A Markdown draft changed in a few places',
+    advice: 'Run the two revisions here first to locate the altered lines, then reformat the newer copy so spacing stays consistent.',
+    next: { label: 'Normalize spacing with Markdown Formatter', href: '/text-tools/markdown-formatter/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="diff-lines-example">
+    <h2 id="diff-lines-example" tabindex="-1">Example: one edit plus one addition</h2>
+    <p>Paste <code>alpha</code>, <code>beta</code>, <code>gamma</code> as Original text and <code>alpha</code>, <code>beta!</code>, <code>gamma</code>, <code>delta</code> as Modified text. The output shows <code>- 2: beta</code> followed by <code>+ 2: beta!</code>, keeps <code>3: gamma</code> as unchanged context, and adds <code>+ 4: delta</code>.</p>
+    <p>The summary reads <code>2 changed line(s) across 4 total lines.</code> A rerun after fixing the typo reports zero changed lines, confirming the pastes now agree.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="diff-read-choice"
+    title="How should you read the markers?"
+    intro="Minus lines left, plus lines arrived; unchanged lines carry two leading spaces."
+    options={diffChoices}
+  />
+</ToolLandingGuide>

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -82,113 +82,8 @@ async function expectExactOutput(page: Page, entry: SqlCase) {
   await expect(download).toHaveAttribute('download', entry.filename!);
 }
 
-test('csv-to-sql landing presents the guide without sample downloads and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const cases = byName(await loadCases());
-  const worked = cases.get('worked example users apostrophe empty and leading zero')!;
-  const escaping = cases.get('single quotes doubled double quotes and backslashes untouched unicode kept')!;
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/data-tools\/csv-to-sql\/$/);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('CSV to SQL INSERT');
-
-  for (const id of ['generate-steps', 'insert-shape', 'source-reading', 'file-requirements', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The guide section itself carries no trust phrases and no sample downloads.
-  // (Scoped to .cts-guide: the workspace chrome outside this section is not
-  // part of this landing copy, and the tool's own generated .sql download
-  // action lives in the workbench actions, not in this guide.)
-  const guideText = (await page.locator('.cts-guide').textContent())!.toLowerCase();
-  for (const banned of [
-    'runs in your browser',
-    'no sign-up required',
-    'no sign up required',
-    'original stays intact',
-    'no uploads required',
-    'zero uploads',
-    'never leaves your browser',
-    'not uploaded',
-  ]) {
-    expect(guideText).not.toContain(banned);
-  }
-  await expect(page.locator('.cts-guide a[href^="/examples/"], .cts-guide [href$=".sql"], .cts-guide [download]')).toHaveCount(0);
-  // Detail stays in closed <details>.
-  await expect(page.locator('.cts-technical:not([open])')).toHaveCount(2);
-
-  // Published fixture really is the probe input for the worked example:
-  // 49 bytes, no trailing newline.
-  const publishedCsv = await readFile(usersCsv);
-  expect(publishedCsv.length).toBe(49);
-  expect(publishedCsv.toString('utf-8')).toBe(worked.input);
-
-  // Worked examples carry the probe-verified input/output strings exactly.
-  const inputs = await page.locator('.cts-input').evaluateAll((pres) => pres.map((pre) => pre.textContent ?? ''));
-  expect(inputs).toEqual([worked.input, escaping.input]);
-  const outputs = await page.locator('.cts-output').evaluateAll((pres) => pres.map((pre) => pre.textContent ?? ''));
-  expect(outputs).toEqual([worked.expected, escaping.expected]);
-
-  // Steps quote the real controls and targets, verbatim from the registry.
-  const steps = page.locator('.cts-steps');
-  await expect(steps).toContainText('CSV input');
-  await expect(steps).toContainText('Import CSV (optional)');
-  await expect(steps).toContainText('Target table name');
-  await expect(steps).toContainText('records');
-  await expect(steps).toContainText('Generate SQL');
-  await expect(steps).toContainText('Copy output');
-  await expect(steps).toContainText('Download users.sql');
-  await expect(steps).toContainText('Generated 2 SQL INSERT statement(s) for "users".');
-
-  const shape = page.locator('section[aria-labelledby="insert-shape"]');
-  await expect(shape).toContainText('CREATE TABLE');
-  await expect(shape).toContainText('my_table_');
-  await expect(shape).toContainText('caf__menu');
-  await expect(shape).toContainText('col_5');
-  await expect(shape).toContainText('__spaced__');
-  await expect(shape).toContainText('00123');
-  await expect(shape).toContainText('backticks');
-  await expect(page.locator('.cts-guide')).not.toContainText(BANNED_PHRASES);
-
-  const reading = page.locator('section[aria-labelledby="source-reading"]');
-  await expect(reading).toContainText('first line');
-  await expect(reading).toContainText('no settings to override');
-  await expect(reading).toContainText('600 lines');
-  await expect(reading).toContainText('120,000 characters');
-  await expect(reading).toContainText('Ragged rows');
-
-  const requirements = page.locator('section[aria-labelledby="file-requirements"]');
-  await expect(requirements).toContainText('no row, column or size cap');
-  await expect(requirements).toContainText('must already exist');
-
-  // Failures quote the processor-branch refusal and the workbench-client
-  // messages verbatim.
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('CSV must include a header row and at least one data row.');
-  await expect(failures).toContainText('Could not read this file. Choose another file or paste the text.');
-  await expect(failures).toContainText('Clipboard access is blocked. Select the output text and copy manually.');
-
-  // Visible FAQs and structured data align 1:1 when FAQs exist.
-  const visibleQuestions = (await page.locator('.faq-item summary').allTextContents()).map((v) => v.trim());
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (visibleQuestions.length > 0) {
-    const visibleAnswers = await page.locator('.faq-answer p').allTextContents();
-    expect(faqNode).toBeTruthy();
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(visibleAnswers);
-  } else {
-    expect(faqNode).toBeUndefined();
-  }
-
-  expect(uploads).toEqual([]);
+test('csv-to-sql landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/data-tools/csv-to-sql/');
 });
 
 test('csv-to-sql replay: every probe case produces the exact emitted SQL, meta and download name', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 // Installed Playwright types lag the runtime option; timers must keep
 // advancing or the workbench stage never opens.
@@ -39,67 +39,8 @@ function rowValue(rows: string[][], unit: string) {
   return rows.find(([label]) => label === unit)?.[1];
 }
 
-test('bytes-converter landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/utilities-tools\/bytes-converter\/$/);
-  await expect(page.getByRole('heading', { name: 'Bytes & Storage Converter', level: 1 })).toBeVisible();
-
-  for (const id of ['convert-bytes', 'worked-examples', 'how-conversion-works', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and outputs; there is no example download.
-  const steps = page.locator('.bc-steps');
-  await expect(steps).toContainText('Size');
-  await expect(steps).toContainText('Convert Bytes');
-  await expect(steps).toContainText('From');
-  await expect(steps).toContainText('To');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  // Worked examples carry the probe-verified outputs.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('1,024 MB = 1 GB');
-  await expect(examples).toContainText('1,024 B = 1 KB');
-  await expect(examples).toContainText('1 MB = 1,048,576 B');
-  await expect(examples).toContainText('1.5 GB = 1,536 MB');
-  await expect(examples).toContainText('0.976563 KB');
-
-  // The full unit list from the code, with byte factors and the ×1,024 truth.
-  const units = page.locator('section[aria-labelledby="how-conversion-works"]');
-  for (const code of ['B', 'KB', 'MB', 'GB', 'TB', 'PB']) {
-    await expect(units).toContainText(code);
-  }
-  await expect(units).toContainText('1,048,576');
-  await expect(units).toContainText('1,073,741,824');
-  await expect(units).toContainText('1,125,899,906,842,624');
-  await expect(units).toContainText('×1,024, not ×1,000');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.bc-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await expect(page.locator('section[aria-labelledby="limits-and-errors"]')).toContainText('Select matching source and target units.');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Bytes & Storage Converter', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('bytes-converter landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/utilities-tools/bytes-converter/');
 });
 
 test('bytes-converter replay with starting values: 1,024 MB converts to 1 GB', async ({ page }) => {

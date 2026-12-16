@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'You want guests online without reading out a password',
+    advice: 'Encode the login as a Wi-Fi payload with network name and security type instead of plain text.',
+    next: { label: 'Share logins with Wi-Fi QR Code', href: '/utilities-tools/wifi-qr/' },
+  },
+  {
+    situation: 'You want a contact people can save to their phones',
+    advice: 'Assemble a vCard payload from name, phone, email, and organization, where blank fields drop out.',
+    next: { label: 'Build contact codes with Contact QR Code', href: '/utilities-tools/vcard-qr/' },
+  },
+  {
+    situation: 'You want the printed sticker to scan first time',
+    advice: 'Print one test copy and scan it in normal light before printing the full run.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="qr-example">
+    <h2 id="qr-example" tabindex="-1">Example: a café menu link on the window</h2>
+    <p>Paste the menu page address into Input text and select QR Code Generator. A phone camera opens the menu page straight from the printed sticker.</p>
+    <p>Keep the SVG download for the window display and the plain-text copy for your records. When the menu changes, paste the new address and build a fresh code.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="qr-decisions"
+    title="Which QR tool fits the job?"
+    intro="Use this tool for plain links and messages; switch when the payload is a network login or a contact card."
+    options={settingChoices}
+  />
+</ToolLandingGuide>

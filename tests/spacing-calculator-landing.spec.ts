@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -95,80 +95,8 @@ async function outputRows(page: Page) {
   );
 }
 
-test('spacing-calculator landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/design-tools\/spacing-calculator\/$/);
-  await expect(page.getByRole('heading', { name: 'Design Token 8pt Spacing Scale', level: 1 })).toBeVisible();
-
-  for (const id of ['build-scale', 'worked-examples', 'how-the-steps-work', 'limits-and-output']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real control and output; there is no example download.
-  const steps = page.locator('.spc-steps');
-  await expect(steps).toContainText('Base spacing unit (px)');
-  await expect(steps).toContainText('Build Scale');
-  await expect(steps).toContainText('8px base spacing grid');
-  await expect(steps).toContainText('space-0.5');
-  await expect(steps).toContainText('space-12');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of [BANNED_PHRASES]) expect(guideText).not.toMatch(phrase);
-  await expect(page.locator('section[aria-labelledby="build-scale"]')).toContainText('output is a table, not a CSS block');
-
-  // Worked examples carry the probe-verified rows for the defaults, a
-  // coarser 12px unit, a compact 4px unit and a fractional 6.5 unit.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('8px base spacing grid');
-  await expect(examples).toContainText('96px');
-  await expect(examples).toContainText('6.000rem');
-  await expect(examples).toContainText('12px base spacing grid');
-  await expect(examples).toContainText('144px');
-  await expect(examples).toContainText('9.000rem');
-  await expect(examples).toContainText('4px base spacing grid');
-  await expect(examples).toContainText('48px');
-  await expect(examples).toContainText('3.000rem');
-  await expect(examples).toContainText('6.5px base spacing grid');
-  await expect(examples).toContainText('3.25px');
-  await expect(examples).toContainText('0.203rem');
-  await expect(examples).toContainText('19.5px');
-
-  // Multiplier naming and the fixed /16 rem conversion are stated as
-  // implemented; technical detail stays closed.
-  const how = page.locator('section[aria-labelledby="how-the-steps-work"]');
-  await expect(how).toContainText('0.5, 1, 1.5, 2, 3, 4, 6, 8, 12');
-  await expect(how).toContainText('space-12');
-  await expect(how).toContainText('96px (12 × 8)');
-  await expect(how).toContainText('1.000rem');
-  await expect(how).toContainText('no root font-size field');
-  const limits = page.locator('section[aria-labelledby="limits-and-output"]');
-  await expect(limits).toContainText('2px base spacing grid');
-  await expect(limits).toContainText('480px / 30.000rem');
-  await expect(limits).toContainText('6.5 stays 6.5');
-  const details = page.locator('.spc-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('Math.max(2');
-  await expect(details).toContainText('0.063rem');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Design Token 8pt Spacing Scale', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('spacing-calculator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/design-tools/spacing-calculator/');
 });
 
 test('spacing-calculator replay with starting values: unit 8 gives the default grid', async ({ page }) => {

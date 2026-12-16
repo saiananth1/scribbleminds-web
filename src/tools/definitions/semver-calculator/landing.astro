@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const semverChoices = [
+  {
+    situation: 'A fix that changes no public interface',
+    advice: 'Leave Bump on patch. The result raises only the last number, which signals a safe update to anyone reading the changelog.',
+  },
+  {
+    situation: 'A new feature that keeps existing callers working',
+    advice: 'Switch Bump to minor. The middle number rises and the last resets, which marks added ability without breakage.',
+    next: { label: 'Inspect the version parts with SemVer Parser', href: '/developer-tools/semver-parser/' },
+  },
+  {
+    situation: 'A change that breaks existing callers',
+    advice: 'Switch Bump to major. The first number rises and the rest reset, which warns everyone to expect migration work.',
+    next: { label: 'Name the release branch with Git Branch Name Generator', href: '/developer-tools/git-branch-name/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="semver-calculator-example">
+    <h2 id="semver-calculator-example" tabindex="-1">Example: numbering a bug-fix release</h2>
+    <p>Type <code>2.4.1</code> into Input text and leave Bump on patch. The summary reports <strong>Next patch: 2.4.2</strong> and splits the typed release into its three numbers.</p>
+    <p>Add <code>2.5.0</code> to Compare with version. The verdict adds that the first release is less than the second, which confirms the fix predates the newer release.</p>
+    <p>Leave the range at its default cutoff. The answer confirms the typed release satisfies it, so the fix passes that gate.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="semver-calculator-decisions"
+    title="Choosing the right bump level"
+    intro="Match the size of the change to the number it should produce."
+    options={semverChoices}
+  />
+</ToolLandingGuide>

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding } from './public-guide';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { PDFDocument } from 'pdf-lib';
@@ -120,30 +120,6 @@ test('edit-pdf browser export evidence: cover does not remove covered text', asy
   expect(extracted.paints).toContain(OPS.fill);
 });
 
-test('edit-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/edit-pdf/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-
-  for (const id of ['which-job', 'placing-and-moving', 'limits-and-checks']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-section-links')).toHaveCount(0);
-  await expect(page.getByRole('navigation', { name: 'On this tool page' })).toHaveCount(0);
-  await expect(page.locator('.tool-comparison table')).toContainText('Cover boxes do not do this');
-  await expect(page.locator('.tool-limitations')).toContainText('saved file up to 80 MB');
-  await expect(page.locator('.howto-steps')).toContainText('clicking the placed cover selects it instead of placing a new item');
-
-  // Real public controls are named, with their limits.
-  await expect(page.locator('main')).toContainText('Item to place');
-  await expect(page.locator('main')).toContainText('Shift');
-  await expect(page.locator('main')).toContainText('200 characters');
-
-  for (const width of [768, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto('/pdf-tools/edit-pdf/');
-    await expectPublicGuide(page);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  }
+test('edit-pdf landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/edit-pdf/');
 });

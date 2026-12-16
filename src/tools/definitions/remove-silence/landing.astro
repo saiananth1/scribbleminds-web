@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const silenceChoices = [
+  {
+    situation: 'Interview takes with long thinking pauses',
+    advice: 'Run with the default cutoff first and only adjust when soft speech gets clipped or faint room tone survives.',
+  },
+  {
+    situation: 'Tightened clip that starts or ends too abruptly',
+    advice: 'Leave the trim as is and soften the new boundaries afterward rather than re-running with a gentler cutoff.',
+    next: { label: 'Soften edges with Audio Fade', href: '/media-tools/audio-fade/' },
+  },
+  {
+    situation: 'Several cleaned takes that belong in one episode',
+    advice: 'Trim each recording separately, then stitch the tightened pieces in playback order.',
+    next: { label: 'Combine clips with Audio Joiner', href: '/media-tools/audio-joiner/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="remove-silence-example">
+    <h2 id="remove-silence-example" tabindex="-1">Example: a voice memo with a slow start and long pauses</h2>
+    <p>Picture a voice memo recorded in a quiet room. A few seconds of fumbling pass before the first sentence, and long thinking pauses split the answers.</p>
+    <p>Leave Threshold at its default and select Remove Silence. The tool drops the quiet stretches throughout the memo and reports the original and trimmed lengths side by side.</p>
+    <p>Steady background hum still counts as sound, so it survives inside kept speech. Lower the cutoff when soft-spoken words disappear from the result.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="remove-silence-decisions"
+    title="Choosing how the cut behaves"
+    intro="Decide how aggressive the cleanup should be before you download the result."
+    options={silenceChoices}
+  />
+</ToolLandingGuide>

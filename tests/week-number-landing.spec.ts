@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -94,87 +94,8 @@ async function expectExactWeek(page: Page, entry: WeekNumberCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('week-number landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const cases = byName(await loadCases());
-  // The boundary flag, pinned in the fixture: 2021-01-01 is ISO
-  // 2020-W53, but the tool prints plain 53 with the calendar year 2021.
-  const jan2021 = cases.get('2021-01-01 belongs to ISO 2020 week 53')!;
-  expect(jan2021.isoWeekYear).toBe(2020);
-  expect(jan2021.isoLabel).toBe('2020-W53');
-  expect(jan2021.expected!.meta).toBe('ISO Week 53 · Day 1 of 2021');
-  const dec2019 = cases.get('2019-12-30 belongs to ISO 2020 week 1')!;
-  expect(dec2019.isoWeekYear).toBe(2020);
-  expect(dec2019.expected!.meta).toBe('ISO Week 1 · Day 364 of 2019');
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/utilities-tools\/week-number\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['pick-a-date', 'worked-examples', 'how-the-week-is-counted', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real field, action, meta line and row labels; there
-  // is no example download.
-  const steps = page.locator('section[aria-labelledby="pick-a-date"] .wn-steps');
-  await expect(steps).toContainText(FIELD_LABEL);
-  await expect(steps).toContainText('Check Week Number');
-  await expect(steps).toContainText('ISO Week 53 · Day 1 of 2021');
-  await expect(steps).toContainText('ISO Week');
-  await expect(steps).toContainText('Day of Year');
-  await expect(steps).toContainText('Weekday');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verified outputs, including the
-  // two ISO week-year boundaries the tool itself does not print.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('2021-01-01');
-  await expect(examples).toContainText('2020-W53');
-  await expect(examples).toContainText('ISO Week 53 · Day 1 of 2021');
-  await expect(examples).toContainText('Friday');
-  await expect(examples).toContainText('2020-W01');
-  await expect(examples).toContainText('ISO Week 1 · Day 364 of 2019');
-  await expect(examples).toContainText('Monday');
-  await expect(examples).toContainText('ISO Week 53 · Day 366 of 2020');
-  await expect(examples).toContainText('ISO Week 9 · Day 60 of 2024');
-  await expect(examples).toContainText('Thursday');
-  await expect(examples).toContainText('ISO Week 25 · Day 166 of 2026');
-
-  // The how section states the Thursday rule in words.
-  const how = page.locator('section[aria-labelledby="how-the-week-is-counted"]');
-  await expect(how).toContainText('first Thursday');
-  await expect(how).toContainText('4 January');
-  await expect(how).toContainText('day 60');
-
-  // Limits: the empty-field today fallback is stated in the open rows;
-  // the verbatim invalid-date refusal stays in the closed disclosure.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('today');
-  await expect(limits).toContainText('ISO week-year is not printed');
-  const details = page.locator('section[aria-labelledby="limits-and-errors"] .wn-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('Enter a valid date.');
-  await expect(details).toContainText('ISO Week 9 · Day 60 of 2024');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('week-number landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/utilities-tools/week-number/');
 });
 
 test('week-number replay: every live fixture case produces the exact meta line and rows', async ({ page }) => {

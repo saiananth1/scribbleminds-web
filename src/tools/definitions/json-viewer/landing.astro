@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import type { Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,325 +10,42 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
 
-const sections = [
-  { id: 'read-the-tree', label: 'Read the tree' },
-  { id: 'worked-example', label: 'Worked example' },
-  { id: 'limits-and-errors', label: 'Limits and errors' },
-] as const;
-
-// Exact text replicated from the json-viewer branch in
-// src/tools/suite/data-extras.ts (lines 173-196) and verified with
-// .scratch/json-viewer-probe/probe.mjs (Node v26.15.0). The branch returns
-// plain text with no format and no downloads: containers become a path line
-// ending in a count, scalars become a path, an equals sign and the
-// JSON.stringify spelling of the value. The workbench renders that text in
-// a static <pre> — there is no collapsible control anywhere in the output.
-const workedInput =
-  '{"server":{"host":"example.com","port":8443,"tls":{"enabled":true,"cert":null}},"routes":["/api","/health"]}';
-
-const workedOutput = [
-  '$ — object{2}',
-  '  $.server — object{3}',
-  '    $.server.host = "example.com"',
-  '    $.server.port = 8443',
-  '    $.server.tls — object{2}',
-  '      $.server.tls.enabled = true',
-  '      $.server.tls.cert = null',
-  '  $.routes — array[2]',
-  '    $.routes[0] = "/api"',
-  '    $.routes[1] = "/health"',
-].join('\n');
+const settingChoices = [
+  {
+    situation: 'You need one nested value',
+    advice: 'Read the path from the root down through each object and list. An index of 0 is the first item of a list, so $.routes[0] is the opening route.',
+    next: { label: 'Look a value up by path', href: '/data-tools/json-path/' },
+  },
+  {
+    situation: 'A list looks short',
+    advice: 'Check the array size in its header before reading items. A count of array[2] against three expected records reveals the gap immediately.',
+  },
+  {
+    situation: 'The text will not parse',
+    advice: 'Empty input included, anything unparsable throws Invalid JSON plus the parser wording, with the input preserved for correction.',
+    next: { label: 'Find the syntax error first', href: '/data-tools/json-validator/' },
+  },
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-  <div class="jvw-guide">
-    <section class="jvw-section" aria-labelledby="read-the-tree">
-      <h2 id="read-the-tree" tabindex="-1">Paste the JSON, then select JSON Viewer</h2>
-      <ol class="jvw-steps">
-        <li>
-          <span>
-            <strong>Paste into Input text.</strong> That textarea is the only field — no file-import
-            field and no options to choose first. Paste one JSON value: an object, an array, or a
-            top-level string, number, boolean or <code>null</code> all walk the same way. A long
-            response payload is the point of the tool: instead of scanning matching braces on one
-            line, you get one path per node.
-          </span>
-        </li>
-        <li>
-          <span>
-            <strong>Select JSON Viewer, then read the meta line.</strong> The meta line counts the
-            printed lines — <code>Tree view,</code> followed by the node count and <code>node(s).</code>{' '}
-            For the worked example below it reads <code>Tree view, 10 node(s).</code> Each line down the
-            output is either a container with its size or a scalar with its value, indented two more
-            spaces at every level.
-          </span>
-        </li>
-        <li>
-          <span>
-            <strong>Read top-down, then Copy output.</strong> The first line is the root path. Containers
-            carry their counts, so the second level tells you the shape before you scan any leaves: a
-            server object, a routes array, and so on. There is nothing to click open — despite the word
-            Collapsible in the registry description, the output is a static text tree with every node
-            already printed. Use Copy output to take the outline as text; there is no download.
-          </span>
-        </li>
-      </ol>
-    </section>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="viewer-nested-value">
+    <h2 id="viewer-nested-value" tabindex="-1">Find a nested value from the root down</h2>
+    <pre><code>$ — object&#123;2&#125;
+  $.server — object&#123;3&#125;
+    $.server.port = 8443
+  $.routes — array[2]
+    $.routes[0] = "/api"</code></pre>
+    <p>Each container prints its size and each value prints on its own line with two spaces of indent per depth. Follow the path segments from <code>$</code> to the value, and glance at the counts before reading every line.</p>
+    <p>The output is static text: nothing expands or collapses. Containers print only their first 200 items, and long arrays add a more-items line.</p>
+  </section>
 
-    <section class="jvw-section" aria-labelledby="worked-example">
-      <h2 id="worked-example" tabindex="-1">Worked example: read the first levels first</h2>
-      <p>
-        The pasted text is one compact line. The tree turns it into ten lines whose paths grow left to
-        right and whose indentation grows downwards, so the nesting that the braces hid becomes a
-        staircase.
-      </p>
-      <div class="jvw-example">
-        <figure>
-          <figcaption>Before — pasted JSON</figcaption>
-          <pre class="jvw-input">{workedInput}</pre>
-        </figure>
-        <figure>
-          <figcaption>After — JSON Viewer tree</figcaption>
-          <pre class="jvw-output">{workedOutput}</pre>
-        </figure>
-      </div>
-      <p>
-        Read the first levels before the leaves. The root line says the top-level object has 2 entries.
-        One level in, <code>$.server</code> is an object with 3 entries and <code>$.routes</code> is an
-        array with 2 items, indexed from 0 as <code>$.routes[0]</code> and <code>$.routes[1]</code>. Only
-        then do the leaf lines matter: scalars follow an equals sign, strings in double quotes, numbers
-        bare, and <code>true</code> / <code>null</code> spelled as JSON. The deepest line here,
-        <code>$.server.tls.cert = null</code>, is the full path to one leaf — the same path you would
-        type to reach that value in code, with the root named <code>$</code>.
-      </p>
-    </section>
-
-    <section class="jvw-section" aria-labelledby="limits-and-errors">
-      <h2 id="limits-and-errors" tabindex="-1">Limits: a static outline, a 200-child cap and invalid JSON</h2>
-      <dl class="jvw-rows">
-        <div>
-          <dt>Not collapsible — a static text tree, fully printed</dt>
-          <dd>
-            The registry description calls this a collapsible tree view, but the output contains no
-            control to collapse or expand anything: no clickable nodes, no expand-all or collapse-all
-            button, no search box and no copy-path action. Every node the walk reaches is printed as its
-            own line in a plain <code>&lt;pre&gt;</code> block. To find a value in a large tree, read
-            the counts level by level or copy the output and search the copy.
-          </dd>
-        </div>
-        <div>
-          <dt>Each container prints at most its first 200 children</dt>
-          <dd>
-            Arrays and objects alike are walked through a first-200 slice. An array longer than that
-            ends with an indented <code>… 5 more items</code> line telling you how many were left out.
-            An object longer than that gets no such line: entries past the two-hundredth are dropped
-            silently, even though the parent line still reports the true total count. A wide object
-            therefore looks complete when it is not — check the count on the parent line against the
-            children actually printed.
-          </dd>
-        </div>
-        <div>
-          <dt>Keys are stitched into paths unquoted</dt>
-          <dd>
-            Object keys are joined onto the parent path with a bare dot and no quoting or escaping, so{' '}
-            <code>{'{"a.b":1}'}</code> prints as <code>$.a.b = 1</code> — indistinguishable from a nested{' '}
-            <code>a</code> holding <code>b</code>. Keys with spaces print with the space in place, and an
-            empty key prints as a trailing dot. Integer-like keys also enumerate in numeric order before
-            string keys, which is the parser’s key order, not the order in your text.
-          </dd>
-        </div>
-        <div>
-          <dt>Scalars are re-rendered, not copied</dt>
-          <dd>
-            Every scalar is printed with <code>JSON.stringify</code> after parsing, so number spellings
-            change (<code>1e2</code> prints as <code>100</code>, <code>1.50</code> as <code>1.5</code>),
-            string escapes are re-spelled, and a repeated key keeps only its last value before the walk
-            starts. A long string is printed whole on its single line — the processor never truncates
-            it — and an empty object or array is one line with a zero count and no children under it.
-            There is no depth limit in the walk itself: each extra level only adds two spaces of indent.
-          </dd>
-        </div>
-        <div>
-          <dt>Invalid or empty JSON produces no tree</dt>
-          <dd>
-            Text that does not parse — an empty field, whitespace only, a trailing comma such as{' '}
-            <code>{'{"a":1,}'}</code>, or single-quoted keys — shows no tree. The error box shows{' '}
-            <code>Invalid JSON:</code> followed by the browser’s own <code>JSON.parse</code> message, in
-            that browser’s wording. Fix the JSON in Input text and select JSON Viewer again. The tree
-            text itself is an outline, not JSON: it has no braces or commas, so it cannot be pasted back
-            as data.
-          </dd>
-        </div>
-      </dl>
-      <details class="jvw-technical">
-        <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
-        <div>
-          <dl class="jvw-rows">
-            <div>
-              <dt>Where the tree lines come from</dt>
-              <dd>
-                The registry entry (src/tools/suite/registry.ts line 3914, slug <code>json-viewer</code>)
-                defines the single textarea field <code>input</code> (9 rows, labelled Input text) with
-                the action JSON Viewer and the description “Collapsible tree view for large documents”.
-                The processor branch in src/tools/suite/data-extras.ts (lines 173–196, input coerced at
-                line 98 with no trim) parses with <code>JSON.parse</code> and walks the value from the
-                root path <code>$</code> at depth 0. Indent is two spaces per depth. An array line ends
-                with its length in square brackets and walks indices as bracketed numbers; an object
-                line ends with its entry count between braces and walks keys after a dot; anything else
-                is one <code>path = JSON.stringify(value)</code> line. The result is returned as meta
-                plus plain text — no format flag, no rows and no download.
-              </dd>
-            </div>
-            <div>
-              <dt>The 200-child cap, and where it differs</dt>
-              <dd>
-                Both container branches slice to the first 200 children (lines 181 and 186). Only the
-                array branch adds a remainder line when the value is longer: the parent’s indent plus
-                two spaces, an ellipsis, and the count left out (line 182). The object branch adds
-                nothing, so dropped entries leave no trace apart from the true total in the count. The
-                node count in the meta line counts printed lines only, remainder line included.
-              </dd>
-            </div>
-            <div>
-              <dt>Static rendering and the preview cap</dt>
-              <dd>
-                The workbench renders a text result with no JSON or code format into a{' '}
-                <code>&lt;pre&gt;</code> element using textContent (src/tools/workbench-client.ts lines
-                134–136), which is why no collapsible behaviour exists to describe. The on-screen
-                preview is separately truncated after 600 lines or 120,000 characters with a note naming
-                the total (lines 14–15 and 122–131); Copy output always copies the full untruncated
-                text (line 145). Because the tool runs live while typing, a run triggered by the
-                keystroke timer is silent on error — select JSON Viewer explicitly to see the{' '}
-                <code>Invalid JSON:</code> message in the error box (lines 247–257).
-              </dd>
-            </div>
-          </dl>
-        </div>
-      </details>
-    </section>
-  </div>
+  <ToolGuideOptions
+    id="viewer-which-next"
+    title="Which companion check to run next"
+    intro="The tree shows shape. Pair it with the tool that answers the follow-up question."
+    options={settingChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .jvw-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  .jvw-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .jvw-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .jvw-section p { margin: 0; max-inline-size: 74ch; }
-  .jvw-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .jvw-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: jvw-step;
-  }
-  .jvw-steps li {
-    counter-increment: jvw-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .jvw-steps li::before {
-    content: counter(jvw-step);
-    display: grid;
-    place-items: center;
-    min-inline-size: 2rem;
-    min-block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .jvw-steps span { min-inline-size: 0; }
-
-  .jvw-example { display: grid; gap: 16px; min-inline-size: 0; }
-  .jvw-example figure { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
-  .jvw-example figcaption {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .jvw-example pre {
-    margin: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas-soft, #f7f7f7);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 0.875rem;
-    line-height: 1.6;
-    overflow-x: auto;
-    min-inline-size: 0;
-  }
-
-  .jvw-rows { display: grid; margin: 0; }
-  .jvw-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .jvw-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .jvw-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .jvw-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  .jvw-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .jvw-technical summary {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    justify-content: space-between;
-    min-block-size: 44px;
-    padding-block: 16px;
-    border-radius: 0;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-    list-style: none;
-    cursor: pointer;
-  }
-  .jvw-technical summary::-webkit-details-marker { display: none; }
-  .jvw-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .jvw-technical[open] :global(svg) { transform: rotate(90deg); }
-  .jvw-technical summary:is(:hover, :focus-visible) {
-    color: var(--primary-pressed, #1c44dc);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-  .jvw-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .jvw-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .jvw-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .jvw-section * { transition: none; }
-  }
-</style>

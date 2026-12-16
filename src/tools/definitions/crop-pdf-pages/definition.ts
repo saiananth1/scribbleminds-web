@@ -84,7 +84,7 @@ export default defineTool({
           },
           {
             question: 'What file limits apply, and is my PDF uploaded?',
-            answer: 'Choose one unlocked PDF up to 20 MB and 100 pages; the output can be up to 80 MB. Password-protected files need Unlock PDF first, and bookmarks, form fields, and signatures may not carry over. Previewing, cropping, and downloading run on your device. Creating a private share for a result up to 10 MB is the separate step that uploads the finished PDF.',
+            answer: 'Choose one unlocked PDF up to 20 MB and 100 pages; the output can be up to 80 MB. Password-protected files need Unlock PDF first, and bookmarks, form fields, and signatures may not carry over. Previewing, cropping, and downloading run on your device. Nothing is uploaded.',
           },
         ],
         relatedSlugs: ['rotate-pdf-pages', 'organize-pdf', 'extract-pdf-pages', 'delete-pdf-pages', 'redact-pdf', 'compress-pdf'],

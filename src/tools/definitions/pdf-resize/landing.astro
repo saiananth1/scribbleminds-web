@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const resizeChoices = [
+  {
+    situation: 'Handouts print with clipped edges on the office printer',
+    advice: 'Match Paper size to the tray the printer holds. The layout scales to fit and centers on each sheet.',
+  },
+  {
+    situation: 'Some pages arrive sideways while others stand upright',
+    advice: 'Resize the whole file at once. Sideways pages keep their orientation on the new stock.',
+    next: { label: 'Check sizes with PDF Page Dimensions', href: '/pdf-tools/pdf-page-dimensions/' },
+  },
+  {
+    situation: 'Pages fit but need room for binding or notes',
+    advice: 'Resize first so every sheet matches. Then widen the edges in a second pass.',
+    next: { label: 'Add a note border with PDF Margins', href: '/pdf-tools/pdf-margins/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="pdf-resize-example">
+    <h2 id="pdf-resize-example" tabindex="-1">Example: a handout built for the wrong tray</h2>
+    <p>Picture a community handout laid out on tall Legal sheets while the hall printer holds A4.</p>
+    <p>Choose the file, pick A4 in Paper size, then select PDF Resize.</p>
+    <p>Every page returns on the smaller stock with the layout fitted and centered, ready to print without clipped edges.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="pdf-resize-decisions"
+    title="Match the sheet to the printer"
+    intro="One paper choice reshapes every page the same way. Pick based on where the file will be printed."
+    options={resizeChoices}
+  />
+</ToolLandingGuide>

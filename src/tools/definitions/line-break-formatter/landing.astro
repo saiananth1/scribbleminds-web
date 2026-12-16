@@ -1,0 +1,52 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const formatChoices = [
+  {
+    situation: 'Paragraphs that collapse into one block after pasting',
+    advice: 'Keep the blank lines in your draft and run the tool before copying. The spacers give each gap content so the breaks survive.',
+  },
+  {
+    situation: 'A long draft that also needs splitting across posts',
+    advice: 'Fix the spacing first so each chunk keeps its paragraphs. Then split the formatted text into shorter numbered posts.',
+    next: { label: 'Split the draft with Thread Splitter', href: '/social-tools/thread-splitter/' },
+  },
+  {
+    situation: 'Tags to add beneath a spaced caption',
+    advice: 'Format the caption first, then tidy the tags separately so duplicates and messy hashes do not clutter the ending.',
+    next: { label: 'Tidy tags with Hashtag Organizer', href: '/social-tools/hashtag-organizer/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="line-break-formatter-example">
+    <h2 id="line-break-formatter-example" tabindex="-1">Example: a launch post in three paragraphs</h2>
+    <p>Paste this draft into Draft post, keeping the empty rows:</p>
+    <pre><code>Doors open Saturday at ten
+
+Live music and free tastings all afternoon
+
+Bring a friend and skip the queue</code></pre>
+    <p>Select Add Safe Breaks and each empty row gains an invisible spacer while the three sentences stay exactly as written. Paste the result into a caption box and the gaps hold instead of collapsing into one block.</p>
+    <p>One detail catches people out: edge spaces are trimmed from every line. A row holding only spaces becomes a spacer row like any other blank line.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="line-break-formatter-decisions"
+    title="Keeping gaps or moving on to the next step"
+    intro="Fix the spacing here, then hand the result to a sibling tool when the draft needs more work."
+    options={formatChoices}
+  />
+</ToolLandingGuide>

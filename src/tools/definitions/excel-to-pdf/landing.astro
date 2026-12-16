@@ -1,236 +1,44 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
-import type { Locale } from '../../../i18n';
 
-interface Props {
-  marketing: ToolMarketingContent;
-  slug: string;
-  locale: Locale;
-}
+interface Props { slug: string; marketing: ToolMarketingContent }
 
-const { marketing } = Astro.props;
-
+const { slug, marketing } = Astro.props;
+const howToSteps = [
+  "Choose one .xlsx file up to 10 MB with Choose Excel, or drop it into the workspace.",
+  "Select Convert Excel to PDF to run the conversion in your browser.",
+  "Choose Download PDF, then open the file and check it before sharing.",
+];
+const excelChoices = [
+  {
+    situation: 'Numbers or layout look wrong',
+    advice: 'Fix the workbook itself. Widen the print area and fit wide columns in Excel, then convert again.',
+  },
+  {
+    situation: 'The finished PDF is too large to send',
+    advice: 'Shrink the converted file rather than reconverting the spreadsheet.',
+    next: { label: 'Shrink it with Compress PDF', href: '/pdf-tools/compress-pdf/' },
+  },
+  {
+    situation: 'Several workbooks belong in one document',
+    advice: 'Convert each workbook on its own, then join the finished PDFs in order.',
+    next: { label: 'Join them with Merge PDFs', href: '/pdf-tools/merge-pdf/' },
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-
-  <section class="ex-section" aria-labelledby="convert-steps">
-    <h2 id="convert-steps" tabindex="-1">Convert an Excel file to PDF</h2>
-    <ol class="ex-steps">
-      <li>
-        <h3>Choose Excel</h3>
-        <p>
-          Under <strong>Excel file</strong>, select <strong>Choose Excel</strong> or drag one
-          <code>.xlsx</code> file in — up to 10 MB. There is nothing else to set: no sheet, paper,
-          orientation or scaling options on this page.
-        </p>
-      </li>
-      <li>
-        <h3>Convert Excel to PDF</h3>
-        <p>
-          Select <strong>Convert Excel to PDF</strong>. The first run downloads the conversion engine
-          (about 243 MB) and needs about 1.3 GB of free memory; later runs in the same page reuse it.
-          Conversion runs on your device — the workbook is not uploaded.
-        </p>
-      </li>
-      <li>
-        <h3>Download PDF, then check the pages</h3>
-        <p>Select <strong>Download PDF</strong>. Check page breaks, column widths and the smallest text before sharing.</p>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
+  <section class="guide-tip" aria-labelledby="guide-tip">
+    <h2 id="guide-tip" tabindex="-1">Example: a monthly budget, ready to share</h2>
+    <p>Take a two-sheet household budget with totals calculated from the rows. Select Convert Excel to PDF and the download arrives as a two-page PDF.</p>
+    <p>Each total appears as a plain number. The second sheet follows the first in order. Open the PDF and scan both pages before sending it on.</p>
   </section>
-
-  <section class="ex-section" aria-labelledby="file-requirements">
-    <h2 id="file-requirements" tabindex="-1">Excel to PDF file requirements</h2>
-    <dl class="ex-rows">
-      <div>
-        <dt>Input file</dt>
-        <dd>One <code>.xlsx</code> workbook up to 10 MB. Legacy <code>.xls</code> files are not accepted here — save as <code>.xlsx</code> first. For <code>.ods</code>, use <a href="/pdf-tools/ods-to-pdf/">ODS to PDF</a> instead.</dd>
-      </div>
-      <div>
-        <dt>Sheets</dt>
-        <dd>The whole workbook converts in tab order. Visible sheets start on separate pages. Review what is visible in the workbook before converting.</dd>
-      </div>
-      <div>
-        <dt>Print areas</dt>
-        <dd>A defined print area is honored: only that range prints, and content outside it is excluded. A sheet with no print area exports its used range. There is no &ldquo;ignore print area&rdquo; toggle here — clear or widen the area in the workbook if you need more.</dd>
-      </div>
-      <div>
-        <dt>Formulas</dt>
-        <dd>Formulas become fixed values in the PDF. Recalculate and save the workbook first so the values are current.</dd>
-      </div>
-      <div>
-        <dt>Page setup</dt>
-        <dd>Paper, orientation, margins, scaling to fit and page breaks come from the workbook as saved — this tool adds no overrides. Fix them in Excel&rsquo;s Page Layout before converting (see below), then check the download.</dd>
-      </div>
-      <div>
-        <dt>Text and charts</dt>
-        <dd>Cell contents stay selectable PDF text, not page pictures. Complex charts may render differently than in Excel — open the PDF and compare before submitting it.</dd>
-      </div>
-      <div>
-        <dt>Fonts</dt>
-        <dd>Chinese, Japanese and Korean characters may not convert correctly because the built-in engine fonts do not cover them.</dd>
-      </div>
-      <div>
-        <dt>Output</dt>
-        <dd>The PDF takes its name from your workbook. Your original file is unchanged.</dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="ex-section" aria-labelledby="page-setup">
-    <h2 id="page-setup" tabindex="-1">Fix breaks and scaling in the workbook, not here</h2>
-    <p class="ex-lede">
-      Because this page offers no page-setup controls, the PDF&rsquo;s paging is whatever the
-      workbook saves. Set these in Excel before converting, then judge the result from the
-      downloaded PDF — the engine is LibreOffice, not Excel, so final breaks can differ from
-      Excel&rsquo;s own print preview.
-    </p>
-    <div class="ex-cards">
-      <div class="ex-card">
-        <h3>Columns spill onto their own pages?</h3>
-        <p>
-          Set a print area around the real table, then in Page Layout &gt; Scale to Fit choose
-          Width <strong>1 page</strong> and Height <strong>Automatic</strong>. Columns then fit one
-          page wide while rows continue over as many pages as they need — and save the workbook so
-          those settings are what convert.
-        </p>
-      </div>
-      <div class="ex-card">
-        <h3>Everything squeezed onto one tiny page?</h3>
-        <p>
-          Fitting height to 1 page as well shrinks width and height together, which can make a long
-          sheet unreadable. Put Height back to Automatic, or switch a wide sheet to landscape or a
-          larger paper size, and convert again.
-        </p>
-      </div>
-      <div class="ex-card">
-        <h3>Blank pages at the end?</h3>
-        <p>Stray formatting or values far outside the table can add blank pages. Clear unused rows and columns, check the print area, then export again.</p>
-      </div>
-    </div>
-    <p>
-      Need the PDF smaller or combined afterwards? Continue with
-      <a href="/pdf-tools/compress-pdf/">Compress PDF</a> or <a href="/pdf-tools/merge-pdf/">Merge PDF</a>.
-    </p>
-  </section>
-
-  <section class="ex-section" aria-labelledby="if-it-fails">
-    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
-    <dl class="ex-rows ex-rows-failures">
-      <div>
-        <dt>&ldquo;This file could not be converted. Choose a valid, unlocked .xlsx file.&rdquo;</dt>
-        <dd>The workbook is damaged, is not really an <code>.xlsx</code> file despite its name, or cannot be read by the engine. Re-save it in Excel as <code>.xlsx</code> and check the contents, not just the extension.</dd>
-      </div>
-      <div>
-        <dt>&ldquo;This workbook is password-protected. Remove the password in Excel before converting.&rdquo;</dt>
-        <dd>Password-protected workbooks are rejected, not decrypted. Remove the password in Excel, save, and convert the unlocked copy.</dd>
-      </div>
-      <div>
-        <dt>&ldquo;The conversion engine failed to load. Check your connection and try again.&rdquo;</dt>
-        <dd>The engine (about 243 MB on first run) did not finish loading, or the device lacks the roughly 1.3 GB of free memory it needs. Reconnect, close memory-hungry tabs, and retry.</dd>
-      </div>
-      <div>
-        <dt>&ldquo;Choose an Excel file to continue.&rdquo;</dt>
-        <dd>No file was handed to the converter. Choose one <code>.xlsx</code> file first, then select <strong>Convert Excel to PDF</strong>.</dd>
-      </div>
-    </dl>
-  </section>
+  <ToolGuideOptions
+    id="excel-pdf-choice"
+    title="Fix it in Excel, or finish the PDF?"
+    intro="Layout problems start in the workbook. Size and combining problems end with the PDF."
+    options={excelChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .ex-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .ex-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .ex-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .ex-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .ex-lede { max-inline-size: 72ch; margin: 0; }
-  .ex-section p { max-inline-size: 72ch; margin: 0; }
-  .ex-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .ex-section a:hover, .ex-section a:focus-visible { text-decoration-thickness: 2px; }
-  .ex-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- steps --- */
-  .ex-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: ex-step; }
-  .ex-steps li {
-    counter-increment: ex-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .ex-steps li::before {
-    content: counter(ex-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .ex-steps p { margin: 0; }
-
-  /* --- labelled rows --- */
-  .ex-rows { display: grid; margin: 0; }
-  .ex-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .ex-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .ex-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .ex-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .ex-rows dd { margin: 0; max-inline-size: 76ch; }
-
-  /* --- page-setup cards --- */
-  .ex-cards { display: grid; gap: 16px; min-inline-size: 0; }
-  .ex-card {
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .ex-card p { margin: 0; }
-
-  @media (min-width: 640px) {
-    .ex-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .ex-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (min-width: 768px) {
-    .ex-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .ex-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .ex-section * { transition: none; }
-  }
-</style>

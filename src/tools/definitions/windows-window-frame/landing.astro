@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const frameChoices = [
+  {
+    situation: 'Help docs that should match what Windows readers see',
+    advice: 'Keep the Windows frame so menus and buttons sit in a familiar surround. Add a short Title that names the screen shown.',
+  },
+  {
+    situation: 'Bug reports where a title could distract from the defect',
+    advice: 'Leave Title blank so reviewers focus on the page itself. Name the app and screen in the ticket text instead.',
+    next: { label: 'Add a caption below the image', href: '/image-tools/add-caption/' },
+  },
+  {
+    situation: 'Apple-focused guides or hardware-style hero shots',
+    advice: 'Use the matching surround instead of forcing this frame. The content stays the same while the presentation fits the audience.',
+    next: { label: 'Frame in a macOS window', href: '/image-tools/macos-window-frame/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="windows-window-frame-example">
+    <h2 id="windows-window-frame-example" tabindex="-1">Example: a settings screenshot for a help article</h2>
+    <p>You are documenting a billing page and the raw capture looks bare against the article background.</p>
+    <p>Add the capture through Choose file(s), type Billing settings in Title, then run Windows Window Frame.</p>
+    <p>The result shows the same page inside a light rounded window with Billing settings centered and familiar window controls on the right.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="windows-window-frame-decisions"
+    title="Choosing a plain or titled window"
+    intro="Decide how much context the frame should carry before you save the result."
+    options={frameChoices}
+  />
+</ToolLandingGuide>

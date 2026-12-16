@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -48,66 +48,8 @@ async function expectRepeats(page: Page, expected: DuplicateCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('duplicate-word-finder landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/text-tools\/duplicate-word-finder\/$/);
-  await expect(page.getByRole('heading', { name: 'Duplicate Word Frequency Analyzer', level: 1 })).toBeVisible();
-
-  for (const id of ['find-repeated-words', 'worked-examples', 'how-words-are-counted', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and row labels; there is no example download.
-  const steps = page.locator('.dw-steps');
-  await expect(steps).toContainText('Draft text');
-  await expect(steps).toContainText('Find Repeats');
-  await expect(steps).toContainText('Word');
-  await expect(steps).toContainText('Occurrences');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  // The worked table carries the probe-verified counts exactly, including the
-  // first-appearance tie order and the apostrophe split.
-  const guideRows = await page.locator('.dw-table tbody tr').evaluateAll((trs) =>
-    trs.map((tr) => [...tr.querySelectorAll('td')].map((cell) => cell.textContent?.trim() ?? '')),
-  );
-  expect(guideRows).toEqual([
-    ['The cat sat. The dog sat, and the cat ran.', '3 repeated word(s)', 'the 3 · cat 2 · sat 2'],
-    ['zebra apple mango zebra apple mango kiwi kiwi', '4 repeated word(s)', 'zebra 2 · apple 2 · mango 2 · kiwi 2'],
-    ["Don't use well-known tricks — don't!", '2 repeated word(s)', 'don 2 · t 2'],
-    ['Café CAFÉ café — résumé RÉSUMÉ', '2 repeated word(s)', 'café 3 · résumé 2'],
-  ]);
-  await expect(page.locator('section[aria-labelledby="how-words-are-counted"]')).toContainText('no alphabetical tie-break');
-  await expect(page.locator('section[aria-labelledby="limits-and-errors"]')).toContainText('3.14 is counted as the two number runs 3 and 14');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.dw-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('[\\p{L}\\p{N}]+/gu');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('slice(0, 50)');
-  // The tie wording lives in the visible sections, not the technical details.
-  await expect(page.locator('section[aria-labelledby="how-words-are-counted"]')).toContainText('first appearance');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Duplicate Word Frequency Analyzer', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('duplicate-word-finder landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/text-tools/duplicate-word-finder/');
 });
 
 test('duplicate-word-finder worked examples replay through the real controls with exact meta and rows', async ({ page }) => {

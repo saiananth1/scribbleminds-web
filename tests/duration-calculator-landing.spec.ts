@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -100,63 +100,8 @@ async function expectCase(page: Page, entry: DurationCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('duration-calculator landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/utilities-tools\/duration-calculator\/$/);
-  await expect(page.getByRole('heading', { name: 'Duration Calculator', level: 1 })).toBeVisible();
-
-  for (const id of ['measure-duration', 'worked-examples', 'how-duration-is-counted', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and outputs; there is no example download.
-  const steps = page.locator('.dur-steps');
-  await expect(steps).toContainText('Start');
-  await expect(steps).toContainText('End');
-  await expect(steps).toContainText('Duration Calculator');
-  await expect(steps).toContainText('Hours (total)');
-  await expect(steps).toContainText('Minutes (total)');
-  await expect(steps).toContainText('Seconds (total)');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  // Worked examples carry the probe-verified outputs.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('2026-06-10T08:15:00');
-  await expect(examples).toContainText('2d 6h 30m 30s (54.51 hours).');
-  await expect(examples).toContainText('196230');
-  await expect(examples).toContainText('2d 8h 30m 0s (56.5 hours).');
-  await expect(examples).toContainText('0d 0h 45m 0s (0.75 hours).');
-  await expect(examples).toContainText('2700');
-
-  // The counting method is stated in words, with technical detail closed away.
-  await expect(page.locator('section[aria-labelledby="how-duration-is-counted"]')).toContainText('86,400');
-  await expect(page.locator('section[aria-labelledby="how-duration-is-counted"]')).toContainText('absolute');
-  const details = page.locator('.dur-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await expect(page.locator('section[aria-labelledby="limits-and-errors"]')).toContainText(ERROR_TEXT);
-  await expect(page.locator('section[aria-labelledby="limits-and-errors"]')).toContainText('1h 30m');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Duration Calculator', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('duration-calculator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/utilities-tools/duration-calculator/');
 });
 
 test('duration-calculator replay under a frozen clock: two days, 6h 30m 30s from 2026-06-10 to 2026-06-12', async ({ page }) => {

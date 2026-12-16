@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -81,76 +81,8 @@ async function expectRefusal(page: Page, entry: ConversionCase) {
   await expect(page.locator('[data-wb-error]')).toBeVisible();
 }
 
-test('binary-converter landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/developer-tools\/binary-converter\/$/);
-  await expect(page.getByRole('heading', { name: 'Binary Text Encoder & Decoder', level: 1 })).toBeVisible();
-
-  for (const id of ['convert-text-and-binary', 'worked-example', 'how-groups-work', 'limits-and-edge-cases']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; there is no example download in the guide.
-  const steps = page.locator('.bc-steps');
-  await expect(steps).toContainText('Input text or binary');
-  await expect(steps).toContainText('Convert Binary');
-  await expect(steps).toContainText('Text → Binary');
-  await expect(steps).toContainText('Binary → Text');
-  await expect(steps).toContainText('Copy output');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // The worked examples carry the probe-verified before/after pairs exactly:
-  // A and Hi both ways, the space in "A B" as its own group, and é as a pair.
-  const pairText = await page.locator('.bc-case .bc-pair pre').evaluateAll((pres) =>
-    pres.map((pre) => pre.textContent ?? ''),
-  );
-  expect(pairText).toEqual([
-    'A', '01000001',
-    'Hi', '01001000 01101001',
-    'A B', '01000001 00100000 01000010',
-    '01001000 01101001', 'Hi',
-    '11000011 10101001', 'é',
-  ]);
-
-  // The decode refusal template, the 9-bit and unseparated-run cases, the
-  // comma refusal and the replacement-character outcome are stated verbatim.
-  const limits = page.locator('section[aria-labelledby="limits-and-edge-cases"]');
-  await expect(limits).toContainText('Invalid binary byte: "<group>"');
-  await expect(limits).toContainText('010000010');
-  await expect(limits).toContainText('0100100001101001');
-  await expect(limits).toContainText('01001000,01101001');
-  await expect(limits).toContainText('11111111');
-  await expect(page.locator('section[aria-labelledby="how-groups-work"]')).toContainText('1000001');
-  await expect(page.locator('section[aria-labelledby="how-groups-work"]')).toContainText('11110000 10011111 10011000 10000000');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.bc-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('TextEncoder');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('TextDecoder');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('parseInt(group, 2)');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('/^[01]{1,8}$/');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('120,000 characters');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Binary Text Encoder & Decoder', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('binary-converter landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/developer-tools/binary-converter/');
 });
 
 test('binary-converter replay: encode produces zero-padded 8-bit UTF-8 groups separated by single spaces', async ({ page }) => {

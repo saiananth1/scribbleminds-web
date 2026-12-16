@@ -1,193 +1,46 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
   slug: string;
+  locale: Locale;
 }
 
-const { marketing } = Astro.props;
-const comparison = marketing.comparison;
+const { marketing, slug } = Astro.props;
+
+const redactChoices = [
+  {
+    situation: 'The same name or number repeats in a header or footer',
+    advice: 'Box it once on page 1, then use Copy area 1 to every page so the identical Left, Top, Width, and Height box lands on all 30 pages at once. Open Review all marks and use Go to on each entry to confirm positions.',
+  },
+  {
+    situation: 'The PDF is longer than 30 pages',
+    advice: 'Redaction caps each run at 30 pages. Export just the sensitive range first, then redact that shorter copy so every page still becomes a checked picture.',
+    next: { label: 'Pull the range with Extract PDF Pages', href: '/pdf-tools/extract-pdf-pages/' },
+  },
+  {
+    situation: 'The page only needs to look different, not be unrecoverable',
+    advice: 'Full redaction turns every page into an image and strips links, forms, and metadata. For a visual touch-up that keeps text selectable, paint over the line instead.',
+    next: { label: 'Cover wording visually with Edit PDF', href: '/pdf-tools/edit-pdf/' },
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-
-  <section class="rp-section" aria-labelledby="mark-preview-export">
-    <h2 id="mark-preview-export" tabindex="-1">{marketing.howToHeading}</h2>
-    <ol class="howto-steps">
-      {marketing.howToSteps.map((step, index) => (
-        <li>
-          <span class="step-num" aria-hidden="true">{index + 1}</span>
-          <span>{step}</span>
-        </li>
-      ))}
-    </ol>
-
-    <aside class="rp-controls" aria-label="Controls on this page">
-      <h3>What marking, previewing and exporting actually do here</h3>
-      <ul>
-        <li>
-          <strong>Marking by drawing</strong> — <strong>Draw boxes</strong> switches the preview to crosshair mode;
-          drag over each area to remove. Zoom runs from 50% to 500% in 25% steps, with <strong>Fit width</strong> to
-          return to a whole page, and previous/next buttons plus a page-number field to move between pages.
-        </li>
-        <li>
-          <strong>Marking by typing</strong> — the coordinates expander opens Left, Top, Width and Height fields
-          as percentages from the top-left corner, then <strong>Add redaction area</strong>.
-        </li>
-        <li>
-          <strong>Previewing and checking marks</strong> — each area appears in the list as its page and percentages,
-          with <strong>Same box on every page</strong> and <strong>Remove</strong> buttons. “Review all marks” lists
-          every area with a <strong>Go to</strong> button that jumps
-          to that page. The count line reports how many areas are marked across the document.
-        </li>
-        <li>
-          <strong>Exporting</strong> — <strong>Apply redactions</strong> stays disabled until at least one area is
-          marked. Applying rebuilds every page from its rendered image, paints your areas black, and downloads a
-          copy named from yours with <code>-redacted.pdf</code> appended. Editing the marks afterwards clears the
-          download, so the ready copy always matches the current boxes.
-        </li>
-      </ul>
-    </aside>
-
-    <h3 class="rp-subhead">What exporting does to the rest of the page</h3>
-    <ul class="rp-decisions">
-      <li>
-        <strong>Unmarked text stays visible — and stops being text.</strong>
-        <span>Inspect the edges of every marked area. Check the surrounding lines to make sure you left the right text visible.</span>
-      </li>
-      <li>
-        <strong>Search finds nothing, in either direction.</strong>
-        <span>
-          A search cannot tell you whether a mark fully covers sensitive information. Reopen the download, zoom in and check each page visually.
-        </span>
-      </li>
-      <li>
-        <strong>Accessibility: the copy has no readable text layer.</strong>
-        <span>
-          With no text items on any page, screen readers and text-extraction tools get nothing from the redacted
-          copy, and the page images carry no text alternative in this export. Keep the original (or an accessible
-          copy) for anyone who needs to read aloud, search, or reflow the document, and send the redacted file only
-          to people who need the picture of the page.
-        </span>
-      </li>
-      <li>
-        <strong>Quality and size are traded for removal.</strong>
-        <span>
-          Pages render at up to 144 dpi (2× render, capped at 4,000 pixels on the longest edge and 16 megapixels per
-          page). Small print can look softer when zoomed in. Marked pages are saved as lossless PNG images and unmarked pages as JPEGs. The finished file may be larger than the original.
-        </span>
-      </li>
-      <li>
-        <strong>More than the boxes is discarded.</strong>
-        <span>The new PDF uses page images. Search and text selection stop working even outside marked areas, so a failed search alone cannot confirm that you covered everything.</span>
-      </li>
-    </ul>
-
-    <div class="tool-comparison rp-comparison">
-      {comparison && (
-        <>
-          <h3 class="rp-subhead">{comparison.title}</h3>
-          <div class="comparison-scroll rp-scroll" role="region" aria-label={comparison.title} tabindex="0">
-            <table>
-              <thead>
-                <tr>{comparison.columns.map((label) => <th scope="col">{label || 'Feature'}</th>)}</tr>
-              </thead>
-              <tbody>
-                {comparison.rows.map(([label, ...cells]) => (
-                  <tr><th scope="row">{label}</th>{cells.map((cell) => <td>{cell}</td>)}</tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
-      <p>
-        Two neighbouring tools sit on the other side of that table. A cover box in
-        <a href="/pdf-tools/edit-pdf/">Edit PDF</a> changes what a reader sees while leaving the words underneath in
-        the file. A crop in <a href="/pdf-tools/crop-pdf-pages/">Crop PDF</a> changes the visible window while
-        leaving everything outside it in the file. Use either when appearance is the goal; use this tool, then read
-        the download back, when the marked wording must not be present as text in the copy you send.
-      </p>
-    </div>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="redact-live-run">
+    <h2 id="redact-live-run" tabindex="-1">One sensitive line, fully removed</h2>
+    <p>Open a two-page invoice and draw a box over the private line — or open <strong>Enter coordinates instead</strong> and type <strong>Left</strong> 10%, <strong>Top</strong> 15%, <strong>Width</strong> 50%, <strong>Height</strong> 12%, then <strong>Add redaction area</strong>. Select <strong>Apply redactions</strong> and read the ready message (“2 pages, 1 area blacked out”), then download the <code>-redacted.pdf</code> copy.</p>
+    <p>Reopen the download before sending: press Ctrl/Cmd+F and search for the removed name, try selecting any text, and zoom into headers, footers, and stamps. Every page is now a 1224 × 1584 px picture with no selectable text, links, or attachments — keep the original for editing.</p>
   </section>
 
-  <section class="rp-section tool-limitations" aria-labelledby="limits-and-checks">
-    <h2 id="limits-and-checks" tabindex="-1">Limits and checks before you share the copy</h2>
-    <ul class="limit-list">
-      {marketing.limitations?.map((limit) => (
-        typeof limit === 'string' ? <li>{limit}</li> : (
-          <li class="limit-row"><strong>{limit.label}</strong><span>{limit.value}</span></li>
-        )
-      ))}
-    </ul>
-    <ul class="rp-checks">
-      <li>
-        <strong>Counts</strong> — one unlocked PDF up to 10 MB and 30 pages, up to 100 areas in total, each covering
-        at least 0.1% of the page, with at least one area required before <strong>Apply redactions</strong> enables.
-        “Same box on every page” checks the 100-area limit before adding anything.
-      </li>
-      <li>
-        <strong>There is no find-and-redact search.</strong> Boxes are placed by position, drawn or typed, so a name
-        that appears in a different place on each page needs its own box on each page. Text inside scanned-page
-        images must also be boxed by following the visible wording. Work page by page through “Review all marks”
-        before applying.
-      </li>
-      <li>
-        <strong>Box generously, then verify the pixels.</strong> A box that stops at the edge of a word leaves the
-        rest of that word visible in the exported image. After downloading, reopen the copy, zoom to 500%, and check
-        the blacked-out area and every header, footer, stamp, signature and form field — form fields themselves do
-        not carry into the copy, but any field value printed on the page is part of the image.
-      </li>
-      <li>
-        <strong>Reveal nothing by the filename.</strong> The download keeps your original name plus
-        <code>-redacted</code>. Rename the copy if the original name
-        itself is sensitive, and keep the untouched original until your checks pass — applying is final for that
-        exported copy.
-      </li>
-      <li>
-        <strong>Read the download back as your recipient would.</strong> Search for a removed word and for a kept
-        word (both should fail in this export), try to select text (there is none to select), and confirm each page
-        still shows everything you meant to keep. That read-back — not the preview, where boxes are overlays — is
-        the state of the file you are sending.
-      </li>
-      <li>
-        <strong>On your device</strong> — opening the PDF, marking, previewing, applying and downloading run in this
-        browser tab. Only the optional <strong>Share privately</strong> step on a finished redacted copy (up to the
-        10 MB share limit, one verified recipient) uploads anything, and it sends the redacted copy, not your
-        original.
-      </li>
-    </ul>
-  </section>
+  <ToolGuideOptions
+    id="redact-scope-choice"
+    title="Scope the redaction before applying"
+    intro="Applying is final for that copy. Settle these scope questions while marks can still be moved or deleted."
+    options={redactChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .rp-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  .rp-section h2 { font-size: clamp(1.5rem, 2.5vw, 2rem); font-weight: 500; letter-spacing: -0.025em; line-height: 1.24; color: var(--deep-blue, #051c2c); text-wrap: balance; }
-  .rp-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .rp-section h3 { margin: 0; }
-  .rp-subhead { font-size: 1.125rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .rp-section p { max-inline-size: 74ch; }
-  .rp-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .rp-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- controls, decisions, comparison --- */
-  .rp-controls { border-block-start: 2px solid var(--control-border, #737c87); background: var(--canvas-soft, #f7f7f7); padding: clamp(16px, 2vw, 24px); display: grid; gap: 12px; min-inline-size: 0; }
-  .rp-controls h3 { font-size: 1.125rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .rp-controls ul { display: grid; gap: 10px; margin: 0; }
-  .rp-controls li { position: relative; padding-inline-start: 20px; }
-  .rp-controls li::before { content: ''; position: absolute; inset-block-start: 0.65em; inset-inline-start: 0; inline-size: 6px; block-size: 6px; background: var(--primary, #2251ff); }
-  .rp-controls p { margin: 0; }
-  .rp-decisions, .rp-checks { display: grid; gap: 12px; margin: 0; padding-inline-start: 20px; max-inline-size: 78ch; }
-  .rp-decisions li, .rp-checks li { display: grid; gap: 2px; }
-  .rp-scroll { overflow-x: auto; min-inline-size: 0; }
-  .rp-scroll:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
-  .rp-section table { inline-size: 100%; min-inline-size: 34rem; border-collapse: collapse; }
-  .rp-section :is(td, th) { text-align: start; vertical-align: top; padding: 16px; border-block-end: 1px solid var(--line, #e6e6e6); line-height: 1.55; }
-  .rp-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
-  .rp-section thead { background: var(--hover-gray, #f1f3fd); }
-  @media (max-width: 767px) {
-    .rp-section table { min-inline-size: 0; }
-  }
-</style>

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 
 // The processor (src/tools/suite/calc-extras.ts, emi-calculator branch)
@@ -48,68 +48,8 @@ async function outputRows(page: Page) {
   );
 }
 
-test('emi-calculator landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/utilities-tools\/emi-calculator\/$/);
-  await expect(page.getByRole('heading', { name: 'EMI Calculator', level: 1 })).toBeVisible();
-
-  for (const id of ['calculate-emi', 'worked-examples', 'how-emi-is-counted', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and outputs; there is no example download.
-  const steps = page.locator('.emi-steps');
-  await expect(steps).toContainText('Principal amount');
-  await expect(steps).toContainText('Annual rate (%)');
-  await expect(steps).toContainText('Years');
-  await expect(steps).toContainText('EMI Calculator');
-  await expect(steps).toContainText('Principal');
-  await expect(steps).toContainText('Annual rate');
-  await expect(steps).toContainText('Tenure');
-  await expect(steps).toContainText('Monthly EMI');
-  await expect(steps).toContainText('Total interest');
-  await expect(steps).toContainText('Total payable');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verified outputs, including the
-  // defaults, the textbook case and the zero-rate branch.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('Monthly EMI $2,013.98 over 240 months.');
-  await expect(examples).toContainText('$233,355.92');
-  await expect(examples).toContainText('$483,355.92');
-  await expect(examples).toContainText('Monthly EMI $8,791.59 over 12 months.');
-  await expect(examples).toContainText('$105,499.06');
-  await expect(examples).toContainText('Monthly EMI $1,000.00 over 12 months.');
-  await expect(examples).toContainText('$3,049.10 over 18 months');
-
-  // Technical detail stays in a closed disclosure until opened.
-  const details = page.locator('.emi-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await expect(page.locator('section[aria-labelledby="limits-and-errors"]')).toContainText('$∞');
-  await expect(page.locator('section[aria-labelledby="limits-and-errors"]')).toContainText('$NaN');
-  await details.locator('summary').click();
-  await expect(details).toContainText('2.54 year(s) (30 months)');
-  await expect(details).toContainText('$2,987.85');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'EMI Calculator', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('emi-calculator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/utilities-tools/emi-calculator/');
 });
 
 test('emi-calculator replay with the defaults: 250000 / 7.5 / 20 is $2,013.98 over 240 months', async ({ page }) => {

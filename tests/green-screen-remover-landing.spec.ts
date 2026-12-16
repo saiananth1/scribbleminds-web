@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -115,159 +115,8 @@ async function applyKeyed(page: Page) {
   return readFile((await download.path())!);
 }
 
-test('green-screen-remover landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/green-screen-remover/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/green-screen-remover\/$/);
-  await expect(page.getByRole('heading', { name: 'Green Screen Remover', level: 1 })).toBeVisible();
-
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  for (const id of ['key-steps', 'worked-example', 'how-keying-works', 'limits-and-output']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Fixture matches the worked example: 600 x 60 px, ten opaque blocks at the quoted centres.
-  const fixture = await readFile(fixturePng);
-  expect(fixture.length).toBe(1526);
-  await expect(sharp(fixture).metadata()).resolves.toMatchObject({ format: 'png', width: 600, height: 60 });
-  for (const { x, y, input } of CENTRES) {
-    expect(await pixel(fixture, x, y)).toEqual(input);
-  }
-
-  // Steps quote the real controls: one file field, the Key color select at its green preset,
-  // Tolerance at 80, the empty hex text field, and the run action. No colour picker, and no
-  // separate feather or spill control.
-  const steps = page.locator('.gs-steps');
-  await expect(steps).toContainText('Choose file');
-  await expect(steps).toContainText('drop one image file');
-  await expect(steps).toContainText('.png');
-  await expect(steps).toContainText('.tga');
-  await expect(steps).toContainText('Key color');
-  await expect(steps).toContainText('rgb(0, 200, 60)');
-  await expect(steps).toContainText('#00c83c');
-  await expect(steps).toContainText('#003cdc');
-  await expect(steps).toContainText('#dc00a0');
-  await expect(steps).toContainText('Tolerance');
-  await expect(steps).toContainText('Custom key color (hex)');
-  await expect(steps).toContainText('text field');
-  await expect(steps).toContainText('no colour-picker input');
-  await expect(steps).toContainText('no separate feather or smoothness control');
-  await expect(steps).toContainText('no spill control');
-  await expect(steps).toContainText('Green Screen Remover');
-  await expect(steps).toContainText('screen-keyed.png');
-  await expect(steps).toContainText('screen-keyed.png (600 × 60).');
-
-  const intro = page.locator('section[aria-labelledby="key-steps"]');
-  await expect(intro).toContainText('there is no despill step');
-
-  // Worked example: exact distances and alphas at the defaults, including the pure-green block
-  // surviving the preset and the teal subject being faded inside the band.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  for (const value of [
-    'rgb(0, 200, 60)',
-    'rgb(0, 255, 0)',
-    'rgb(20, 190, 50)',
-    'rgb(32, 200, 60)',
-    'rgb(56, 200, 60)',
-    'rgb(80, 200, 60)',
-    'rgb(40, 180, 120)',
-    'rgb(0, 100, 0)',
-    'rgb(200, 120, 60)',
-    '81.39',
-    '24.49',
-    '74.83',
-    '116.62',
-    '215.41',
-    '255 (unchanged)',
-  ]) {
-    await expect(worked).toContainText(value);
-  }
-  await expect(worked).toContainText('distance 33 gives alpha 5');
-  await expect(worked).toContainText('distance 56 gives alpha 128');
-  await expect(worked).toContainText('faded to alpha');
-  await expect(worked).toContainText('228');
-  await expect(worked).toContainText('survives at the starting settings');
-  await expect(worked).toContainText('#00ff00');
-
-  // Mapping: Euclidean RGB distance (not green dominance), the 0.4/0.6 tolerance zones with a
-  // strict < boundary, alpha replacement with RGB never written, and no neighbour sampling.
-  const mapping = page.locator('section[aria-labelledby="how-keying-works"]');
-  await expect(mapping).toContainText('Math.hypot(R − keyR, G − keyG, B − keyB)');
-  await expect(mapping).toContainText('never checks whether green exceeds red');
-  await expect(mapping).toContainText('round(255 × max(0, (dist − 0.4T) / 0.6T))');
-  await expect(mapping).toContainText('dist < tolerance');
-  await expect(mapping).toContainText('never assigned in the loop');
-  await expect(mapping).toContainText('no spill suppression happens');
-  await expect(mapping).toContainText('reads no neighbouring pixels');
-
-  // The hand-worked ramp arithmetic, tolerance clamping, custom-hex parsing and preset
-  // mismatches stay in closed details until opened.
-  const technical = page.locator('details.gs-technical').first();
-  await expect(technical).not.toHaveAttribute('open', '');
-  await expect(technical.locator('> div')).toBeHidden();
-  await technical.locator('summary').click();
-  await expect(technical.locator('> div')).toBeVisible();
-  await expect(technical).toContainText('round(127.5) = 128');
-  await expect(technical).toContainText('round(227.55) = 228');
-  await expect(technical).toContainText('alpha 250');
-  await expect(technical).toContainText('gives alpha 213');
-  await expect(technical).toContainText('gives alpha 3');
-  await expect(technical).toContainText('alpha 176');
-  await expect(technical).toContainText('only reaches alpha 199');
-  await expect(technical).toContainText('101.24');
-  await expect(technical).toContainText('decoded alpha 90');
-
-  // Limits live in closed detail until opened, with the 40-megapixel cap and verbatim messages.
-  const limits = page.locator('section[aria-labelledby="limits-and-output"]');
-  const limitDetails = limits.locator('details.gs-technical');
-  await expect(limitDetails).not.toHaveAttribute('open', '');
-  await expect(limitDetails.locator('> div')).toBeHidden();
-  await limitDetails.locator('summary').click();
-  await expect(limitDetails.locator('> div')).toBeVisible();
-  await expect(limitDetails).toContainText('40,000,000');
-  await expect(limitDetails).toContainText('39,992,976');
-  await expect(limitDetails).toContainText('40,005,625');
-  await expect(limitDetails).toContainText('Image exceeds the 40-megapixel browser canvas limit.');
-  await expect(limitDetails).toContainText('screen-keyed.png');
-  await expect(limitDetails).toContainText('screen-keyed.png (600 × 60).');
-  await expect(limitDetails).toContainText('Choose a green/blue screen photo first.');
-  await expect(limitDetails).toContainText('Canvas 2D context is unavailable.');
-  await expect(limitDetails).toContainText('Could not encode image.');
-  await expect(limitDetails).toContainText('no options object to the bitmap decoder');
-
-  // Visible FAQs and structured data align 1:1 when the tool ships FAQs; otherwise neither is present.
-  const faqCount = await page.locator('.faq-item').count();
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    const faqNode = graph.find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-    if (faqCount > 0) {
-      expect(faqNode).toBeTruthy();
-      expect(faqNode.mainEntity).toHaveLength(faqCount);
-      expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-        await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-      );
-      expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-        await page.locator('.faq-answer p').allTextContents(),
-      );
-    } else {
-      expect(faqNode).toBeUndefined();
-    }
-  }
-
-  expect(uploads).toEqual([]);
+test('green-screen-remover landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/green-screen-remover/');
 });
 
 test('green-screen-remover fixture runs through the real controls: exact alphas at defaults, at custom #00ff00 and at Tolerance 100', async ({ page }) => {
@@ -366,7 +215,7 @@ test('green-screen-remover landing reflows at tablet and desktop widths without 
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/green-screen-remover/');
     await expectPublicGuide(page);
-    await expect(page.locator('.gs-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

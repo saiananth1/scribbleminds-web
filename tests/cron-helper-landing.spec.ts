@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -90,69 +90,8 @@ async function expectExactBreakdown(page: Page, entry: CronCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('cron-helper landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const cases = byName(await loadCases());
-  const workedNames = [
-    'every 15 minutes',
-    'weekday 9am',
-    'registry example business hours',
-    'dom and dow both restricted',
-  ];
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/developer-tools\/cron-helper\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['parse-the-expression', 'worked-examples', 'how-each-field-is-read', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; there is no example download in the guide.
-  const steps = page.locator('.ch-steps');
-  await expect(steps).toContainText('5-field cron expression');
-  await expect(steps).toContainText('Explain Cron');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // The worked examples carry the probe-verified meta lines exactly.
-  const snippets = await page.locator('.ch-snippet').evaluateAll((pres) => pres.map((pre) => pre.textContent ?? ''));
-  expect(snippets).toEqual(workedNames.map((name) => cases.get(name)!.expected!.meta));
-
-  // Field-reading rows state the verified wording and pass-through rules.
-  const howRead = page.locator('section[aria-labelledby="how-each-field-is-read"]');
-  await expect(howRead).toContainText('Every 15');
-  await expect(howRead).toContainText('9-17/2');
-  await expect(howRead).toContainText('MON-FRI');
-  await expect(howRead).toContainText('listed, never combined');
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText(ERROR_TEXT);
-  await expect(limits).toContainText('99 25 32 13 7');
-  await expect(limits).toContainText('not range-checked');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.ch-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  const detailsText = await details.evaluate((el) => el.textContent ?? '');
-  expect(detailsText).toContain('field.slice(2)');
-  expect(detailsText).toContain('reads no clock');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('cron-helper landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/developer-tools/cron-helper/');
 });
 
 test('cron-helper replay under a frozen clock: every field shape produces the exact breakdown', async ({ page }) => {

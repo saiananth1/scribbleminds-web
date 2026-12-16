@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -134,115 +134,8 @@ async function expectExactOutput(page: Page, entry: MockCase) {
   }
 }
 
-test('mock-data-generator landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    const url = new URL(request.url());
-    if (!['http:', 'https:'].includes(url.protocol)) return;
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const cases = byName(await loadCases());
-  const workedNames = [
-    'count=2 seed=42 json',
-    'count=2 seed=42 csv',
-    'count=2 seed=42 sql',
-    'count=2 seed=42 typescript',
-  ];
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/data-tools\/mock-data-generator\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  // Staging: Count shows on the landing stage; Seed and Format are
-  // secondary fields hidden until the first run click opens the workspace.
-  await expect(countField(page)).toBeVisible();
-  await expect(seedField(page)).toBeHidden();
-  await expect(formatSelect(page)).toBeHidden();
-
-  for (const id of ['generate-steps', 'worked-examples', 'schema-and-formats', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The guide itself carries no trust phrases and no sample downloads.
-  await expect(page.locator('.mdg-guide')).not.toContainText(BANNED_PHRASES);
-  await expect(page.locator('.mdg-guide a[href^="/examples/"], .mdg-guide [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-
-  // Steps quote the real controls and per-format download names.
-  const steps = page.locator('section[aria-labelledby="generate-steps"] .mdg-steps');
-  await expect(steps).toContainText('Count');
-  await expect(steps).toContainText('Mock Data Generator');
-  await expect(steps).toContainText('Seed');
-  await expect(steps).toContainText('Format');
-  await expect(steps).toContainText('Copy output');
-  await expect(steps).toContainText('mock-data.json');
-  await expect(steps).toContainText('mock-data.csv');
-
-  // The four worked examples carry the probe-verified count=2 seed=42
-  // output exactly, one shape per format.
-  const snippets = await page.locator('section[aria-labelledby="worked-examples"] .mdg-snippet').evaluateAll((pres) => pres.map((pre) => pre.textContent ?? ''));
-  expect(snippets).toEqual(workedNames.map((name) => cases.get(name)!.expected));
-
-  // Schema and format rules state only what the processor does.
-  const schema = page.locator('section[aria-labelledby="schema-and-formats"]');
-  await expect(schema).toContainText('created_at');
-  await expect(schema).toContainText('INSERT INTO users (id, name, email, city, amount, active, created_at) VALUES (…);');
-  await expect(schema).toContainText('export interface User');
-  await expect(schema).toContainText('export const users: User[] =');
-  await expect(schema).toContainText('Generated N mock INSERT(s).');
-  await expect(schema).toContainText('1664525');
-  await expect(schema).toContainText('mock-data.csv');
-
-  // Limits flag the description-vs-code gap and the fixed names.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('users, orders and more');
-  await expect(limits).toContainText('CREATE TABLE');
-  await expect(limits).toContainText('interface User');
-  await expect(limits).toContainText('clamped to 1–500');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.mdg-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  const detailsText = await details.evaluate((el) => el.textContent ?? '');
-  expect(detailsText).toContain('Generated N mock INSERT(s).');
-  expect(detailsText).toContain('mock-data.json');
-  expect(detailsText).toContain('mock-data.csv');
-  expect(detailsText).toContain('no seed in it');
-  expect(detailsText).toContain('fall through to');
-  expect(detailsText).toContain('seed 0 and seed 42');
-
-  // Processor-only shapes documented in the fixtures, never replayed live:
-  // unknown/missing formats print JSON, the mock-csv sibling forces CSV,
-  // and count/seed normalisation clamps before generating.
-  const json = cases.get('count=2 seed=42 json')!;
-  expect(cases.get('unknown format falls back to json')!.expected).toBe(json.expected);
-  expect(cases.get('missing format falls back to json')!.expected).toBe(json.expected);
-  expect(cases.get('count=2 seed=42 mock-csv sibling forces csv')!.expected).toBe(cases.get('count=2 seed=42 csv')!.expected);
-  expect(cases.get('count 9999 clamps to 500')).toMatchObject({ rowCount: 500, meta: 'Generated 500 mock row(s) (seed 42).' });
-  expect(cases.get('count 0 falls back to 10')).toMatchObject({ rowCount: 10, meta: 'Generated 10 mock row(s) (seed 42).' });
-  expect(cases.get('seed 0 falls back to 42')!.expected).toBe(json.expected);
-
-  // Visible FAQs and structured data align 1:1 when FAQs exist.
-  const visibleQuestions = (await page.locator('.faq-item summary').allTextContents()).map((v) => v.trim());
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (visibleQuestions.length > 0) {
-    const visibleAnswers = await page.locator('.faq-answer p').allTextContents();
-    expect(faqNode).toBeTruthy();
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(visibleAnswers);
-  } else {
-    expect(faqNode).toBeUndefined();
-  }
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-
-  expect(uploads).toEqual([]);
+test('mock-data-generator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/data-tools/mock-data-generator/');
 });
 
 test('mock-data-generator replay: the same seeded rows in json, csv, sql and typescript produce the exact text, meta and download state', async ({ page }) => {

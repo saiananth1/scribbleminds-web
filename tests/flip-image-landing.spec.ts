@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -40,76 +40,8 @@ async function flip(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('flip-image landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/flip-image/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/flip-image\/$/);
-  await expect(page.getByRole('heading', { name: 'Flip image', level: 1 })).toBeVisible();
-
-  // Section shell: section headings focusable, back-to-tool links.
-  for (const id of ['flip-steps', 'file-requirements', 'flip-vs-rotate', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The published tiles really are the source and its two one-direction mirrors.
-  const source = await readFile(exampleSource);
-  const leftToRight = await readFile(exampleLeftToRight);
-  const topToBottom = await readFile(exampleTopToBottom);
-  for (const published of [source, leftToRight, topToBottom]) {
-    expect(published.length).toBe(1147);
-    await expect(sharp(published).metadata()).resolves.toMatchObject({ format: 'png', width: 240, height: 120 });
-  }
-  await expect(corners(source)).resolves.toEqual({ topLeft: RED, topRight: BLUE, bottomLeft: AMBER, bottomRight: GREEN });
-  await expect(corners(leftToRight)).resolves.toEqual({ topLeft: BLUE, topRight: RED, bottomLeft: GREEN, bottomRight: AMBER });
-  await expect(corners(topToBottom)).resolves.toEqual({ topLeft: AMBER, topRight: GREEN, bottomLeft: RED, bottomRight: BLUE });
-
-  // Steps quote the real controls; requirements carry the verified caps.
-  const steps = page.locator('.fi-steps');
-  await expect(steps).toContainText('Choose image');
-  await expect(steps).toContainText('Flip direction');
-  await expect(steps).toContainText('Left to right');
-  await expect(steps).toContainText('Top to bottom');
-  await expect(steps).toContainText('Flip image');
-  await expect(steps).toContainText('name-flip.png');
-  const requirements = page.locator('.fi-rows').first();
-  await expect(requirements).toContainText('16 MiB');
-  await expect(requirements).toContainText('4,096 px');
-  await expect(requirements).toContainText('12.5 megapixels');
-  await expect(requirements).toContainText('48 frames');
-  await expect(requirements).toContainText('12 million pixels');
-  await expect(requirements).toContainText('BMP');
-  await expect(requirements).toContainText('first displayed frame or page');
-
-  // Flip-vs-rotate distinction and the honest text-mirroring warning.
-  const versus = page.locator('section[aria-labelledby="flip-vs-rotate"]');
-  await expect(versus).toContainText('180°');
-  await expect(versus).toContainText('A vertical flip swaps top and bottom');
-  await expect(versus).toContainText('read backwards');
-  await expect(versus).toContainText('already reads backwards');
-  await expect(page.locator('a[href="/image-tools/rotate-image/"]')).toBeVisible();
-  await expect(page.locator('section[aria-labelledby="if-it-fails"]')).toContainText('exceeds the dimension or frame limits');
-
-  // Visible FAQs and structured data align 1:1.
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('flip-image landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/flip-image/');
 });
 
 test('flip-image test fixture runs through the real controls: both directions swap the published corners, dimensions unchanged, published limits enforced', async ({ page }) => {
@@ -149,7 +81,7 @@ test('flip-image landing reflows at tablet and desktop widths without horizontal
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/flip-image/');
     await expectPublicGuide(page);
-    await expect(page.locator('.fi-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

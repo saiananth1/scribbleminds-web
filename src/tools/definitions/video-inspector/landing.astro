@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const detailChoices = [
+  {
+    situation: 'Deciding whether a clip needs trimming first',
+    advice: 'Read the duration row before setting Start and End elsewhere, since trim spans must sit inside the true length.',
+    next: { label: 'Cut the highlight with Trim Video', href: '/media-tools/video-trim/' },
+  },
+  {
+    situation: 'Deciding whether a clip needs shrinking for sending',
+    advice: 'Compare the file size and bitrate estimate rows against what your chat app or inbox accepts, then compress only if needed.',
+    next: { label: 'Shrink it with Video Compress', href: '/media-tools/video-compress/' },
+  },
+  {
+    situation: 'Wondering whether a clip has sound',
+    advice: 'Check the audio tracks row; a zero or unknown count explains silent playback before you convert or share.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="video-inspector-example">
+    <h2 id="video-inspector-example" tabindex="-1">Example: checking a phone recording before sharing</h2>
+    <p>Drop in a birthday clip saved from a phone and select Video Inspector. The results table lists timing, picture shape, track counts, file size, declared type, and a file-level bitrate estimate in Property and Value rows.</p>
+    <p>The summary line names the clip with its length and shape, so you can confirm it will play before trimming a highlight or shrinking it for sending.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="video-inspector-decisions"
+    title="Decide what to do with the details"
+    intro="Read the table first, then pick the follow-up that fits."
+    options={detailChoices}
+  />
+</ToolLandingGuide>

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -53,150 +53,8 @@ async function runCompare(page: Page, files: string[], expectedMeta: string) {
   return readFile((await download.path())!);
 }
 
-test('image-compare landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/image-compare/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/image-compare\/$/);
-  await expect(page.getByRole('heading', { name: 'Image Compare', level: 1 })).toBeVisible();
-
-  for (const id of ['compare-steps', 'worked-example', 'reading-the-result', 'limits-and-output', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // No downloadable examples in the guide, and no banned trust phrases in this guide's own copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = await page.locator('.icmp-section').evaluateAll((els) => els.map((el) => el.textContent || '').join('\n'));
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // Fixtures match the worked-example table byte-for-byte, and cases.json records the probe math.
-  expect((await readFile(beforePng)).length).toBe(87);
-  expect((await readFile(afterPng)).length).toBe(86);
-  expect((await readFile(alphaAfterPng)).length).toBe(86);
-  expect((await readFile(smallPng)).length).toBe(74);
-  expect((await readFile(blackPng)).length).toBe(73);
-  expect((await readFile(whitePng)).length).toBe(71);
-  await expect(sharp(await readFile(beforePng)).metadata()).resolves.toMatchObject({ format: 'png', width: 4, height: 2 });
-  await expect(sharp(await readFile(smallPng)).metadata()).resolves.toMatchObject({ format: 'png', width: 2, height: 1 });
-  expect(await pixel(await readFile(beforePng), 2, 0)).toEqual([0, 255, 0, 255]);
-  expect(await pixel(await readFile(afterPng), 2, 0)).toEqual([255, 255, 0, 255]);
-  expect(await pixel(await readFile(afterPng), 1, 0)).toEqual([255, 0, 0, 255]);
-  expect(await pixel(await readFile(alphaAfterPng), 1, 0)).toEqual([255, 0, 0, 0]);
-  expect(await pixel(await readFile(smallPng), 0, 0)).toEqual([255, 128, 0, 255]);
-  expect(await pixel(await readFile(smallPng), 1, 0)).toEqual([0, 128, 255, 255]);
-  expect(await pixel(await readFile(blackPng), 3, 1)).toEqual([0, 0, 0, 255]);
-  expect(await pixel(await readFile(whitePng), 0, 1)).toEqual([255, 255, 255, 255]);
-
-  type ProbeCase = {
-    name: string;
-    nativeMeanDiff: number | null;
-    sample128NearestMeanDiff: number;
-    metaSampleModel: string;
-    output: { width: number; height: number };
-    pixels: Record<string, number[]>;
-    differingPixel?: { perPixelAverage: number };
-  };
-  const cases = JSON.parse(await readFile(casesJson, 'utf8')) as { cases: ProbeCase[] };
-  const byName = new Map(cases.cases.map((c) => [c.name, c]));
-  expect(byName.get('single-pixel-difference')!.nativeMeanDiff).toBe(10.625);
-  expect(byName.get('single-pixel-difference')!.sample128NearestMeanDiff).toBe(10.625);
-  expect(byName.get('single-pixel-difference')!.differingPixel!.perPixelAverage).toBe(85);
-  expect(byName.get('identical-images')!.metaSampleModel).toBe(
-    'Side-by-side comparison · average per-channel difference 0.0 / 255 (0.0%).',
-  );
-  expect(byName.get('uniform-opposite')!.metaSampleModel).toBe(
-    'Side-by-side comparison · average per-channel difference 255.0 / 255 (100.0%).',
-  );
-  expect(byName.get('size-mismatch')!.output).toMatchObject({ width: 14, height: 2 });
-  expect(byName.get('size-mismatch')!.pixels.belowSecond).toEqual(BG);
-  expect(byName.get('alpha-only-difference')!.nativeMeanDiff).toBe(0);
-  expect(byName.get('alpha-only-difference')!.pixels.secondTransparentPixel).toEqual(BG);
-
-  // Steps quote the real controls and state plainly that there is no slider or difference view.
-  const stepsSection = page.locator('section[aria-labelledby="compare-steps"]');
-  await expect(stepsSection).toContainText('does not offer a draggable slider');
-  await expect(stepsSection).toContainText('highlighted difference picture');
-  const steps = page.locator('.icmp-steps');
-  await expect(steps).toContainText('Choose files');
-  await expect(steps).toContainText('Choose file(s)');
-  await expect(steps).toContainText('.heic');
-  await expect(steps).toContainText('Image Compare');
-  await expect(steps).toContainText('first two chosen files are decoded');
-  await expect(steps).toContainText('image-compare.png');
-  await expect(steps).toContainText('10.6 / 255 (4.2%)');
-
-  // Worked example: exact pixels, the 85 contribution, and the 16x2 geometry.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  for (const value of ['rgb(0, 255, 0)', 'rgb(255, 255, 0)', '85 / 8', '10.625', '16 × 2', 'rgb(5, 28, 44)']) {
-    await expect(worked).toContainText(value);
-  }
-  await expect(page.locator('table')).toContainText('(2, 0)');
-
-  // Reading section: picture locates, number only averages; percent is not a changed-pixel share.
-  const reading = page.locator('section[aria-labelledby="reading-the-result"]');
-  await expect(reading).toContainText('does not say where the change is');
-  await expect(reading).toContainText('12.5% of positions');
-  await expect(reading).toContainText('10.625 / 255');
-  await expect(reading).toContainText('128 × 128');
-  await expect(reading).toContainText('rounded to one decimal');
-
-  // Limits stay in closed details until opened: sizing, the 128 stretch, alpha, cap, naming.
-  const limits = page.locator('section[aria-labelledby="limits-and-output"]');
-  const limitDetails = limits.locator('details.icmp-technical');
-  await expect(limitDetails).not.toHaveAttribute('open', '');
-  await expect(limitDetails.locator('> div')).toBeHidden();
-  await limitDetails.locator('summary').click();
-  await expect(limitDetails.locator('> div')).toBeVisible();
-  await expect(limitDetails).toContainText('first two are used');
-  await expect(limitDetails).toContainText('single bitmap');
-  await expect(limitDetails).toContainText('14 × 2');
-  await expect(limitDetails).toContainText('never centred');
-  await expect(limitDetails).toContainText('128 × 128');
-  await expect(limitDetails).toContainText('never adds an alpha');
-  await expect(limitDetails).toContainText('rgb(5, 28, 44) at output (13, 0)');
-  await expect(limitDetails).toContainText('40,000,000');
-  await expect(limitDetails).toContainText('Image exceeds the 40-megapixel browser canvas limit.');
-  await expect(limitDetails).toContainText('image-compare.png');
-
-  // Failure messages stay in a closed disclosure until opened, verbatim from the processor.
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  const failureDetails = failures.locator('details.icmp-technical');
-  await expect(failureDetails).not.toHaveAttribute('open', '');
-  await failureDetails.locator('summary').click();
-  await expect(failureDetails).toContainText('Choose two images to compare (first two are used).');
-  await expect(failureDetails).toContainText('Image exceeds the 40-megapixel browser canvas limit.');
-  await expect(failureDetails).toContainText('Canvas 2D context is unavailable.');
-  await expect(failureDetails).toContainText('Could not encode image.');
-
-  // Visible FAQs and structured data align 1:1 when the tool ships FAQs; otherwise neither is present.
-  const faqCount = await page.locator('.faq-item').count();
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    const faqNode = graph.find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-    if (faqCount > 0) {
-      expect(faqNode).toBeTruthy();
-      expect(faqNode.mainEntity).toHaveLength(faqCount);
-      expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-        await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-      );
-      expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-        await page.locator('.faq-answer p').allTextContents(),
-      );
-    } else {
-      expect(faqNode).toBeUndefined();
-    }
-  }
-
-  expect(uploads).toEqual([]);
+test('image-compare landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/image-compare/');
 });
 
 test('image-compare tiny pair runs through the real controls: side-by-side preview and download at natural size', async ({ page }) => {
@@ -308,7 +166,7 @@ test('image-compare landing reflows at tablet and desktop widths without horizon
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/image-compare/');
     await expectPublicGuide(page);
-    await expect(page.locator('.icmp-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

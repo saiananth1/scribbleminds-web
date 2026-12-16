@@ -1,8 +1,7 @@
 import { editTextLayout, imageLayout, fitRegion } from './page-layout';
 import { addLine, textLayer } from './preview-text';
 import { editContentLimits, fonts, type EditColor, type EditFont, type PageEditObject } from './edit-content';
-import { canShareResult, openShareResult } from '../../sharing/share-client';
-import { ToolError, type ToolResult } from '../types';
+import { ToolError } from '../types';
 import type { LocalPdf } from './local-pdf';
 import { attachPagePreview } from './page-preview';
 import { summarizeResults } from '../result-summary';
@@ -84,7 +83,6 @@ export function attachEditPdf(root: HTMLElement) {
   const result = root.querySelector<HTMLElement>('[data-result]')!;
   const summary = root.querySelector<HTMLElement>('[data-summary]')!;
   const download = root.querySelector<HTMLAnchorElement>('[data-download]')!;
-  const share = root.querySelector<HTMLButtonElement>('[data-share]')!;
   const adjust = root.querySelector<HTMLButtonElement>('[data-adjust]')!;
   const startOver = root.querySelector<HTMLButtonElement>('[data-start-over]')!;
   const status = root.querySelector<HTMLElement>('[data-status]')!;
@@ -100,7 +98,6 @@ export function attachEditPdf(root: HTMLElement) {
   let pendingImage: { bytes: Uint8Array; mime: 'image/png' | 'image/jpeg'; url: string; aspect: number } | undefined;
   const imageUrls = new Set<string>();
   let url: string | undefined;
-  let artifact: ToolResult | undefined;
   let busy = false;
   let drag: { pointer: number; originX: number; originY: number; width: number; height: number; id: string } | undefined;
   let resizing: { pointer: number; originX: number; originY: number; width: number; height: number } | undefined;
@@ -308,9 +305,7 @@ export function attachEditPdf(root: HTMLElement) {
   function clearResult() {
     if (url) URL.revokeObjectURL(url);
     url = undefined;
-    artifact = undefined;
     result.hidden = true;
-    share.hidden = true;
     download.removeAttribute('href');
     summary.textContent = '';
   }
@@ -755,7 +750,6 @@ export function attachEditPdf(root: HTMLElement) {
       const outputs = await applyEdits(file, snapshot, signal);
       if (signal.aborted) return;
       const [output] = outputs;
-      artifact = output;
       url = URL.createObjectURL(output.blob);
       download.href = url;
       download.download = output.filename;
@@ -763,7 +757,6 @@ export function attachEditPdf(root: HTMLElement) {
       summary.textContent = summarizeResults(locale,
         [{ name: file.name, size: file.size }],
         [{ name: output.filename, size: output.blob.size }]);
-      share.hidden = !canShareResult(output);
       result.hidden = false;
       status.textContent = `Your edited PDF is ready with ${objects.length} ${objects.length === 1 ? 'item' : 'items'}. Review the preview list, then download.`;
       download.focus();
@@ -774,9 +767,6 @@ export function attachEditPdf(root: HTMLElement) {
     }
   });
 
-  share.addEventListener('click', () => {
-    if (artifact) openShareResult(artifact);
-  });
   adjust.addEventListener('click', () => {
     clearResult();
     status.textContent = '';

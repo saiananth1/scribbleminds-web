@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -75,76 +75,8 @@ async function expectOutput(page: Page, expected: { meta: string; text: string }
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('exponent-calculator landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/utilities-tools\/exponent-calculator\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['compute-power', 'worked-examples', 'how-power-is-counted', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and outputs; there is no example download.
-  const steps = page.locator('.ep-steps');
-  await expect(steps).toContainText('Base');
-  await expect(steps).toContainText('Exponent');
-  await expect(steps).toContainText('Compute Power');
-  await expect(steps).toContainText('2^10 = 1,024');
-  await expect(steps).toContainText('1024');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verified outputs: defaults, negative
-  // exponent and fractional exponent as a root, plus negative-base parity.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('2^10 = 1,024');
-  await expect(examples).toContainText('2^-3 = 0.125');
-  await expect(examples).toContainText('9^0.5 = 3');
-  await expect(examples).toContainText('-2^3 = -8');
-  await expect(examples).toContainText('-2^4 = 16');
-  await expect(examples).toContainText('0^0');
-
-  // The power is a single Math.pow with no root mode: a cube root is a
-  // typed decimal exponent.
-  await expect(page.locator('section[aria-labelledby="how-power-is-counted"]')).toContainText('27^0.3333333333333333 = 3');
-  await expect(page.locator('section[aria-labelledby="how-power-is-counted"]')).toContainText('Math.pow(Base, Exponent)');
-
-  // Visible limits name the shown-not-refused results; the rest stays in a
-  // closed disclosure until opened.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('two empty fields give 0^0 = 1');
-  await expect(limits).toContainText('NaN');
-  await expect(limits).toContainText('Infinity');
-  const details = page.locator('.ep-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('0.000977');
-  await expect(details).toContainText('0.0009765625');
-  await expect(details).toContainText('1e-7');
-  await expect(details).toContainText('3,325.25673');
-  await expect(details).toContainText('3325.256730079651');
-  await expect(details).toContainText('3.9999999999999996');
-  await expect(details).toContainText('1e+308');
-  await expect(details).toContainText('10^400');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('exponent-calculator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/utilities-tools/exponent-calculator/');
 });
 
 test('exponent-calculator replay with the defaults: 2 to the power of 10 is 1,024 with no results table', async ({ page }) => {

@@ -1,0 +1,48 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const inspectorChoices = [
+  {
+    situation: 'Two strings look identical but compare as different',
+    advice: 'Inspect both pastes and compare code points row by row to find the lookalike letter or stray space.',
+    next: { label: 'Reveal hidden spaces and tabs', href: '/developer-tools/whitespace-visualizer/' },
+  },
+  {
+    situation: 'You only need code points for pasting elsewhere',
+    advice: 'Skip the full table when one line of notation will do, and convert the text directly instead.',
+    next: { label: 'Convert text to U+ notation', href: '/developer-tools/code-point-converter/' },
+  },
+  {
+    situation: 'Saving or sending text adds unexpected bytes',
+    advice: 'Check the UTF-8 column first. Accented letters and emoji take extra bytes, so they are the usual reason a short string grows.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="unicode-inspector-example">
+    <h2 id="unicode-inspector-example" tabindex="-1">Example: the café name with an emoji</h2>
+    <p>Paste this short line into Input text:</p>
+    <pre><code>Café 😀</code></pre>
+    <p>The table reports six inspected characters. The é row shows a code point of U+00E9 with two UTF-8 bytes, while the emoji row shows four UTF-8 bytes across two UTF-16 units.</p>
+    <p>The space between the word and the emoji appears as ␣ and carries the whitespace class. Plain letters such as C show one byte and one unit with the letter class.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="unicode-inspector-decisions"
+    title="Deciding what to check next"
+    intro="Match the follow-up step to the problem that sent you to the inspector."
+    options={inspectorChoices}
+  />
+</ToolLandingGuide>

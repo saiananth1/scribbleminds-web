@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -30,77 +30,8 @@ async function upscale(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('upscale-image landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    const url = new URL(request.url());
-    if (!['http:', 'https:'].includes(url.protocol)) return;
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/upscale-image/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/upscale-image\/$/);
-  await expect(page.getByRole('heading', { name: /Upscale image/i, level: 1 })).toBeVisible();
-
-  for (const id of ['interpolation-honesty', 'upscale-steps', 'helps-or-hurts', 'limits-output', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The private probe files really have the stated dimensions, byte counts and colours.
-  const published: Array<[string, number, number, number]> = [
-    ['scene.png', 120, 80, 361],
-    ['scene-upscale.png', 240, 160, 1857],
-    ['scene-upscale-4x.png', 480, 320, 8510],
-  ];
-  for (const [name, width, height, bytes] of published) {
-    const file = await readFile(example(name));
-    expect(file.length, name).toBe(bytes);
-    await expect(sharp(file).metadata(), name).resolves.toMatchObject({ format: 'png', width, height });
-  }
-  expect(await pixel(await readFile(scenePng), 55, 36)).toEqual([207, 23, 23, 255]); // red block interior, original
-  expect(await pixel(await readFile(scene2x), 110, 72)).toEqual([207, 23, 23, 255]); // same interior at 2x
-  expect(await pixel(await readFile(scene4x), 220, 144)).toEqual([207, 23, 23, 255]);
-  const honesty = page.locator('section[aria-labelledby="interpolation-honesty"]');
-  await expect(honesty).toContainText('no AI model');
-  await expect(honesty).toContainText('does not invent detail');
-  await expect(honesty).toContainText('larger, smoother version of the same blur');
-
-  // Steps quote the real controls; helps/hurts and limits carry the verified caps and examples.
-  const steps = page.locator('.us-steps');
-  await expect(steps).toContainText('Choose image');
-  await expect(steps).toContainText('2×, 3× or 4×');
-  await expect(steps).toContainText('Upscale image');
-  await expect(steps).toContainText('scene-upscale.png');
-  const helps = page.locator('section[aria-labelledby="helps-or-hurts"]');
-  await expect(helps).toContainText('already sharp');
-  await expect(helps).toContainText('blur, not size');
-  await expect(page.locator('section[aria-labelledby="helps-or-hurts"] a[href="/image-tools/resize-image/"]')).toBeVisible();
-  await expect(page.locator('section[aria-labelledby="helps-or-hurts"] a[href="/image-tools/crop-image/"]')).toBeVisible();
-  await expect(page.locator('section[aria-labelledby="helps-or-hurts"] a[href="/image-tools/compress-image/"]')).toBeVisible();
-  const limits = page.locator('section[aria-labelledby="limits-output"]');
-  await expect(limits).toContainText('16 MB');
-  await expect(limits).toContainText('4,096 px');
-  await expect(limits).toContainText('12.5 megapixels');
-  await expect(limits).toContainText('applied to both sides');
-  await expect(limits).toContainText('default is 2×');
-  await expect(page.locator('section[aria-labelledby="if-it-fails"]')).toContainText('exceeds the dimension or frame limits');
-
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('upscale-image landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/upscale-image/');
 });
 
 test('upscale-image test fixture runs through the real controls: default 2x and maximum 4x, filename and alpha kept', async ({ page }) => {
@@ -156,7 +87,7 @@ test('upscale-image landing reflows at tablet and desktop widths without horizon
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/upscale-image/');
     await expectPublicGuide(page);
-    await expect(page.locator('.us-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

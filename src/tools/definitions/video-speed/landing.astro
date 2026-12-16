@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const paceChoices = [
+  {
+    situation: 'Skimming a meeting or lecture to find the key points',
+    advice: 'Pick a factor above 1 for review, then drop back toward normal pace when you reach the section that matters.',
+  },
+  {
+    situation: 'Catching mumbled words or rushed instructions',
+    advice: 'Lower the factor below 1 to stretch the audio, then replay the tricky passage until every word lands.',
+    next: { label: 'Cut the passage to keep', href: '/media-tools/video-trim/' },
+  },
+  {
+    situation: 'Sharing the faster or slower copy elsewhere',
+    advice: 'Download the re-encoded copy first, then shrink it if the file feels heavy for uploads or messages.',
+    next: { label: 'Shrink the result for sharing', href: '/media-tools/video-compress/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="video-speed-example">
+    <h2 id="video-speed-example" tabindex="-1">Example: skimming a rambling team demo</h2>
+    <p>A recorded standup that drags at normal pace becomes watchable with Factor set to 2. The full clip replays in half the time and downloads as a faster copy with the voices pitched higher.</p>
+    <p>Set Factor to 0.5 instead and the same recording stretches to twice its length with lower-pitched sound, handy for catching mumbled details. Either way the download is a re-encoded copy named after your source.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="video-speed-decisions"
+    title="Choosing a pace that still makes sense"
+    intro="Small factor choices decide whether the result stays watchable or turns into noise."
+    options={paceChoices}
+  />
+</ToolLandingGuide>

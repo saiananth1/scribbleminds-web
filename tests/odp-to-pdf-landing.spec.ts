@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { inflateRawSync } from 'node:zlib';
@@ -83,119 +83,8 @@ function runButton(page: Page) {
   return page.locator('[data-wb-run], [data-run]');
 }
 
-test('odp-to-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/odp-to-pdf/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/odp-to-pdf\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert ODP to PDF', level: 1 })).toBeVisible();
-
-  // Section shell: section headings focusable, back-to-tool links.
-  for (const id of ['convert-steps', 'file-requirements', 'what-to-check', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The guide section itself carries no trust phrases and no sample downloads.
-  // (Scoped to .od-guide: the workspace chrome and definition FAQs outside this
-  // section are not part of this landing copy.)
-  const guideText = (await page.locator('.od-guide').textContent())!.toLowerCase();
-  for (const banned of [
-    'runs in your browser',
-    'run in your browser',
-    'in your browser',
-    'no sign-up required',
-    'no sign up required',
-    'original stays intact',
-    'original unchanged',
-    'no uploads required',
-    'zero uploads',
-    'never uploaded',
-    'not uploaded',
-    'no upload',
-    'never leaves your browser',
-    'on your device',
-  ]) {
-    expect(guideText).not.toContain(banned);
-  }
-  await expect(page.locator('.od-guide a[href^="/examples/"], .od-guide [href$=".odp"], .od-guide [href$=".pdf"]')).toHaveCount(0);
-  // Detail stays in closed <details>, including the failures block.
-  await expect(page.locator('.od-technical:not([open])')).toHaveCount(4);
-  await expect(page.locator('.od-failures:not([open])')).toHaveCount(1);
-
-  // The published example really is the copied office fixture: 1,639 bytes,
-  // ZIP package, mimetype entry naming the presentation MIME type, and one
-  // <draw:page> slide holding the three probed text lines. It carries no
-  // notes element and no page-layout size, so the landing claims neither.
-  const published = await readFile(exampleOdp);
-  expect(published.equals(await readFile(fixtureOdp))).toBe(true);
-  expect(published.length).toBe(1_639);
-  expect(published.subarray(0, 4).toString('hex')).toBe('504b0304');
-  expect(unzipEntry(published, 'mimetype')).toBe(odpMime);
-  const contentXml = unzipEntry(published, 'content.xml');
-  expect((contentXml.match(/<draw:page/g) ?? [])).toHaveLength(1);
-  expect(contentXml).toContain('<office:presentation>');
-  expect(contentXml).toContain('draw:master-page-name="Default"');
-  expect(contentXml).toContain('Scribbleminds ODP Slides');
-  expect(contentXml).toContain('First point');
-  expect(contentXml).toContain('Second point');
-  expect(contentXml).not.toContain('<presentation:notes');
-  expect(contentXml).not.toContain('page-layout-properties');
-  expect(unzipEntry(published, 'styles.xml')).not.toContain('page-layout-properties');
-
-  // Steps quote the real controls and the first-run engine cost; the worked
-  // example names the probed slide text and the slides.pdf output name.
-  const steps = page.locator('.od-steps');
-  await expect(steps).toContainText('Choose ODP');
-  await expect(steps).toContainText('Convert ODP to PDF');
-  await expect(steps).toContainText('243 MB');
-  await expect(steps).toContainText('1.3 GB');
-  await expect(steps).toContainText('Download PDF');
-  await expect(steps).toContainText('slides.pdf');
-  const example = page.locator('section[aria-labelledby="convert-steps"]');
-  await expect(example).toContainText('1,639-byte');
-  await expect(example).toContainText('Scribbleminds ODP Slides');
-  await expect(page.locator('a[href="/pdf-tools/powerpoint-to-pdf/"]')).toBeVisible();
-  await expect(page.locator('a[href="/pdf-tools/odt-to-pdf/"]')).toBeVisible();
-
-  // Requirements carry the verified caps: .odp only, 1 file, 10 MB, no
-  // separate slide-count limit, password rejection, notes and CJK limits.
-  const requirements = page.locator('section[aria-labelledby="file-requirements"]');
-  await expect(requirements).toContainText('one file, 10 MB per file');
-  await expect(requirements).toContainText('No separate slide-count limit');
-  await expect(requirements).toContainText('Password-protected presentations are rejected');
-  await expect(requirements).toContainText('Speaker notes are not included');
-  await expect(requirements).toContainText('Chinese, Japanese, and Korean characters may not convert correctly');
-  await expect(requirements).toContainText('slides.odp');
-
-  // Failure messages are quoted verbatim from the tool definition; open the
-  // closed failures <details> first so the rows are visible.
-  await page.locator('.od-failures summary').click();
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('This file could not be converted. Choose a valid, unlocked .odp file.');
-  await expect(failures).toContainText('This presentation is password-protected. Remove the password before converting.');
-  await expect(failures).toContainText('The conversion engine failed to load. Check your connection and try again.');
-  await expect(failures).toContainText('Choose an ODP file to continue.');
-
-  // Visible FAQs and structured data align 1:1.
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(5);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('odp-to-pdf landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/odp-to-pdf/');
 });
 
 test('odp-to-pdf test fixture runs through the real controls: slides.pdf with one page for the one probed slide', async ({ page }) => {

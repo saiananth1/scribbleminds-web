@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -51,73 +51,8 @@ async function downloadNamed(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('batch-rename landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/files-tools\/batch-rename\/$/);
-  await expect(page.getByRole('heading', { name: 'Batch Rename', level: 1 })).toBeVisible();
-
-  for (const id of ['rename-steps', 'worked-example', 'how-names-are-formed', 'limits-and-edge-cases']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; there is no example download in the guide.
-  const steps = page.locator('.br-steps');
-  await expect(steps).toContainText('Choose file(s)');
-  await expect(steps).toContainText('Mode');
-  await expect(steps).toContainText('Prefix / text');
-  await expect(steps).toContainText('Start');
-  await expect(steps).toContainText('Zero-pad numbers to');
-  await expect(steps).toContainText('Batch Rename');
-  await expect(steps).toContainText('renamed-files.zip');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  // The fixture inputs carry the distinct byte contents the ZIP assertions use.
-  expect((await readFile(img4821)).toString('utf8')).toBe('IMG_4821 image bytes for batch-rename worked example.\n');
-  expect((await readFile(img4822)).toString('utf8')).toBe('IMG_4822 image bytes for batch-rename worked example.\n');
-  expect((await readFile(receiptPdf)).toString('utf8')).toBe('receipt-scan.pdf document bytes for batch-rename worked example.\n');
-
-  // Worked example rows are the probe-verified numbering mappings, in order.
-  const rows = page.locator('.br-section table tbody tr');
-  await expect(rows).toHaveCount(3);
-  const expectedRows: [string, string][] = [
-    ['IMG_4821.JPG', 'holiday-007.JPG'],
-    ['IMG_4822.JPG', 'holiday-008.JPG'],
-    ['receipt-scan.pdf', 'holiday-009.pdf'],
-  ];
-  for (const [index, [original, renamed]] of expectedRows.entries()) {
-    await expect(rows.nth(index)).toContainText(original);
-    await expect(rows.nth(index)).toContainText(renamed);
-  }
-
-  await expect(page.locator('section[aria-labelledby="how-names-are-formed"]')).toContainText('no find-and-replace field');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('Duplicate new names are not fixed');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('p-100.jpg');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('Choose at least one file first.');
-
-  // Technical detail stays in a closed disclosure until opened.
-  const details = page.locator('.br-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('file-000001.jpg');
-  await expect(details).toContainText('p-.hidden');
-
-  // This suite tool carries no marketing FAQs, so no FAQ list is rendered.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-
-  expect(uploads).toEqual([]);
+test('batch-rename landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/files-tools/batch-rename/');
 });
 
 test('batch-rename fixtures run through the real controls: numbering, then prefix, then suffix, all to renamed-files.zip', async ({ page }) => {

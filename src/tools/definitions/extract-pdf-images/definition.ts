@@ -69,7 +69,7 @@ export default {
           },
           {
             question: 'Is my PDF uploaded when I extract images?',
-            answer: 'Extraction and downloading run in your browser. Creating a private share uploads the selected JPG, up to 10 MB, for the verified recipient you specify.',
+            answer: 'Extraction and downloading run in your browser. Nothing is uploaded.',
           },
         ],
         relatedSlugs: ['pdf-to-jpg', 'pdf-to-png', 'split-pdf', 'extract-pdf-pages', 'images-to-pdf'],

@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const dateChoices = [
+  {
+    situation: 'A handout that needs proof of the day it went out',
+    advice: 'Leave Date label empty and run. The current date lands in the same spot on every page.',
+  },
+  {
+    situation: 'A file set that needs a different code on each page',
+    advice: 'A date stamp repeats one line and cannot count pages. Stamp running codes as a separate pass.',
+    next: { label: 'Stamp Bates codes like DOC-0001', href: '/pdf-tools/pdf-bates/' },
+  },
+  {
+    situation: 'A document that needs numbering rather than dating',
+    advice: 'A date line will not paginate for you. Add page numbers after the stamp is in place.',
+    next: { label: 'Number pages with Number PDF Pages', href: '/pdf-tools/number-pdf-pages/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="pdf-add-date-example">
+    <h2 id="pdf-add-date-example" tabindex="-1">Example: dating a feedback pack on lesson day</h2>
+    <p>A tutor sends home a four-page feedback pack on the afternoon of the lesson. She chooses the file with <strong>Choose PDF</strong>, leaves <strong>Date label</strong> empty, and selects <strong>Stamp Date</strong>.</p>
+    <p>Every page now carries the current date near the top, and the result confirms all four pages were stamped. Typing a line of her own instead would repeat that line in the same spot on each page.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="pdf-add-date-decisions"
+    title="Leave it empty, or stamp something else?"
+    intro="One repeated line marks every page; counting and numbering live in other tools."
+    options={dateChoices}
+  />
+</ToolLandingGuide>

@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,387 +10,37 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing, locale } = Astro.props;
-const resizeHref = localizedPath('/image-tools/resize-image/', locale);
+const { marketing, slug } = Astro.props;
 
-const sections = [
-  { id: 'convert-steps', label: 'Convert PNG to AVIF' },
-  { id: 'worked-example', label: 'Worked example' },
-  { id: 'png-input-alpha', label: 'PNG input variants and alpha' },
-  { id: 'if-it-fails', label: 'If conversion stops' },
-] as const;
-
-// Worked-example numbers verified with .scratch/png-to-avif-probe/probe.mjs, which mirrors
-// src/tools/image/image-codecs.ts (PNG signature + chunk walk to the first IDAT, readImages with the
-// PNG format pinned, resizeConversion, prepareOutput quality ?? 85, AVIF write + brand verify) using the
-// repo Magick WASM x86 build. Fixtures: tests/fixtures/examples/png-to-avif/bands.png (8-bit RGBA),
-// palette.png (4-bit indexed) and gray.png (8-bit grayscale), built with sharp; test assets, never served here.
+const settingChoices = [
+  {
+    situation: 'A PNG screenshot or graphic slowing down a page',
+    advice: 'Convert with the size and quality fields left blank for a compact AVIF at the same display size. Compare the download against the PNG before replacing it.',
+  },
+  {
+    situation: 'A logo or icon with a see-through background',
+    advice: 'Leave the fields blank so transparency carries straight into the AVIF. The same artwork keeps working over any page color without a white box.',
+    next: { label: 'Turn the AVIF back into a PNG', href: '/image-tools/avif-to-png/' },
+  },
+  {
+    situation: 'An upload form that rejects AVIF files',
+    advice: 'Keep the PNG for strict portals and older desktop apps that never added AVIF support. Convert only the copies headed for modern browsers.',
+    next: { label: 'Make a JPG for strict forms', href: '/image-tools/png-to-jpg/' },
+  },
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-
-  <section class="pa-section" aria-labelledby="convert-steps">
-    <h2 id="convert-steps" tabindex="-1">Convert a PNG to AVIF</h2>
-    <ol class="pa-steps">
-      <li>
-        <h3>Choose PNG</h3>
-        <p>
-          Under <strong>Source image</strong>, select <strong>Choose PNG</strong> or drag one{' '}
-          <code>.png</code> file into the area above. One still PNG is converted per run: an animated
-          PNG (APNG) is refused rather than reduced to its first frame (see “If conversion stops” below).
-        </p>
-      </li>
-      <li>
-        <h3>Leave the size blank, or set one side</h3>
-        <p>
-          Leave <strong>Width (px)</strong> and <strong>Height (px)</strong> empty to keep the displayed
-          size. Set one side to scale the other proportionally, or set both to fit the image inside
-          that box without changing its shape. <strong>AVIF quality</strong> takes a whole number from
-          1 to 100; left blank it uses the coded default of 85. There is no speed field and no lossless
-          toggle for AVIF here.
-        </p>
-      </li>
-      <li>
-        <h3>Convert PNG to AVIF, then download</h3>
-        <p>
-          Select <strong>Convert PNG to AVIF</strong> and download the AVIF, named from your file with the
-          extension changed — <code>photo.png</code> becomes <code>photo.avif</code>. The AVIF encode is
-          lossy, so check edges and flat colour at full size before you rely on the copy.
-        </p>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="png-to-avif-example">
+    <h2 id="png-to-avif-example" tabindex="-1">Example: a PNG logo headed for a fast homepage</h2>
+    <p>A shop owner keeps a PNG logo with a see-through background for the homepage. The PNG goes through this tool with the size and quality fields left blank, and the download is an AVIF at the same display size.</p>
+    <p>The see-through areas stay transparent, so the logo sits cleanly over any page color. The file is far smaller than the PNG, so the homepage loads faster.</p>
   </section>
 
-  <section class="pa-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">Worked example: 64 × 32 px, four alpha bands</h2>
-    <p class="pa-lede">
-      The check picture is a 64 × 32 px, 8-bit RGBA PNG (205 B, IHDR colour type 6) built with the{" "}
-      <code>sharp</code> test helper. Left to right it has four 16 px bands: opaque{' '}
-      <code>220, 36, 34</code> at alpha 255, <code>10, 20, 30</code> at alpha 0,{' '}
-      <code>36, 180, 90</code> at alpha 128, and opaque <code>240, 200, 40</code> at alpha 255. With the
-      size and quality fields blank, the probe download is a 530 B AVIF (brand <code>avif</code>) at the
-      same 64 × 32 px — larger than the tiny source PNG, so file size alone is no guide on a picture this
-      small. Its alpha matched the PNG at every pixel in the probe, while the colour moved by a small,
-      measurable amount:
-    </p>
-    <div class="pa-table-wrap" role="region" aria-label="Worked example PNG to AVIF pixels" tabindex="0">
-      <table>
-        <thead>
-          <tr><th scope="col">Sample</th><th scope="col">PNG pixel (RGBA)</th><th scope="col">AVIF at default quality 85 (RGBA)</th></tr>
-        </thead>
-        <tbody>
-          <tr><th scope="row">Opaque red band, (8, 16)</th><td>220, 36, 34, 255</td><td>220, 36, 34, 255</td></tr>
-          <tr><th scope="row">Transparent band, (24, 16)</th><td>10, 20, 30, 0</td><td>10, 20, 30, 0</td></tr>
-          <tr><th scope="row">Half-transparent band, (40, 16)</th><td>36, 180, 90, 128</td><td>36, 181, 90, 128</td></tr>
-          <tr><th scope="row">Opaque yellow band, (56, 16)</th><td>240, 200, 40, 255</td><td>240, 200, 40, 255</td></tr>
-          <tr><th scope="row">Red band edge, (15, 16)</th><td>220, 36, 34, 255</td><td>220, 36, 36, 255</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p>
-      Across the whole picture at quality 85 the largest channel change was 2 (mean absolute change
-      0.125 per channel), and the alpha change was 0 at every pixel. Setting Width to 32 instead fit the
-      same picture to 32 × 16 px (522 B in the probe). The quality field is the only AVIF setting the code
-      passes through: it assigns <code>image.quality = quality ?? 85</code>, with no speed setting and no
-      lossless mode. Quality 100 is therefore not a lossless switch here — on this picture it still
-      differed from the decoded PNG by up to 1 per channel (mean 0.083), and the half-transparent sample at
-      (40, 16) still read <code>36, 181, 90, 128</code>. Quality 50 reached a maximum of 2 with a higher
-      mean (0.419). Byte counts for this tiny flat picture barely separated the settings (530 B at 85,
-      512 B at 100, 516 B at 50 in the probe), so do not judge the quality setting by file size alone. If
-      you need every pixel back exactly, keep the PNG copy rather than converting it.
-    </p>
-  </section>
-
-  <section class="pa-section" aria-labelledby="png-input-alpha">
-    <h2 id="png-input-alpha" tabindex="-1">Which PNG bytes are accepted, and what happens to alpha</h2>
-    <dl class="pa-rows">
-      <div>
-        <dt>Acceptance is two-stage: signature and chunk walk, then PNG decode</dt>
-        <dd>
-          The file identifier first requires the 8-byte PNG signature, then walks the chunk list — reading
-          each chunk’s length and type — until it reaches the first <code>IDAT</code> image-data chunk.
-          Bytes without the signature, or that run out (or are truncated) before any <code>IDAT</code>, are
-          not identified as PNG at all, which covers plain text and a JPG or WebP renamed to{' '}
-          <code>.png</code>. The decoder is then pinned to the PNG format and must read the header and
-          pixels (the ping and read steps). An <code>acTL</code> animation chunk found before the first{' '}
-          <code>IDAT</code> stops the identifier with its own refusal (see below): an animated PNG is turned
-          away, not converted frame by frame.
-        </dd>
-      </div>
-      <div>
-        <dt>Palette, grayscale and interlaced PNGs decode to ordinary pixels</dt>
-        <dd>
-          PNG stores several colour kinds, and the pinned decoder expands them before the AVIF write. In the
-          probe, a 131 B indexed-colour PNG (IHDR bit depth 4, colour type 3, with a <code>PLTE</code>{' '}
-          palette chunk) decoded to its four palette colours and produced a 356 B AVIF with no alpha channel;
-          across that picture the largest colour change at quality 85 was 4 (mean 0.377). A 127 B grayscale
-          PNG (colour type 0, four levels — 40, 110, 180 and 230) decoded with a non-sRGB colour space, so
-          the shared steps set sRGB before writing; its 303 B AVIF kept those levels, with no measurable
-          change on that flat picture. An interlaced (Adam7) copy of the worked-example PNG also decoded to
-          the same pixels and produced the same 530 B AVIF in the probe. Depth is then set to 8 bits for
-          every image, so a higher-depth PNG is reduced to 8 bits per channel before encoding.
-        </dd>
-      </div>
-      <div>
-        <dt>An eXIf orientation chunk rotates the picture; metadata is stripped after</dt>
-        <dd>
-          The shared decode steps call <code>autoOrient()</code> on the image. The PNG fixtures above carry
-          no orientation tag and stayed 64 × 32 px. A separate probe PNG carrying an <code>eXIf</code> chunk
-          with orientation 6 was turned to 32 × 64 px by that call before any resizing or encoding. The same
-          steps then transform an embedded ICC profile to sRGB (or set sRGB when none is present), reset the
-          page geometry, strip embedded metadata, and set depth to 8 bits — the probe images reported no
-          profiles left after those steps.
-        </dd>
-      </div>
-      <div>
-        <dt>Alpha survives this conversion path; opaque PNGs stay opaque</dt>
-        <dd>
-          The worked-example AVIF kept an alpha channel and matched the PNG’s alpha at every pixel in the
-          probe (255, 0 and 128 bands included), at the default quality and at qualities 100 and 50. That
-          is a measurement on this flat picture, not a promise for every edge: the colour stored under fully
-          transparent pixels, which cannot be seen, changed by up to 2 per channel at quality 50 even though
-          it was unchanged at 85 in the probe. An opaque PNG has no alpha to carry over — the palette and
-          grayscale probe AVIFs reported no alpha channel — and converting one does not cut out a background.
-        </dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="pa-section" aria-labelledby="if-it-fails">
-    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
-    <p class="pa-lede">
-      A refused run produces no download. The limits and the exact refusal wording are listed below.
-    </p>
-    <details class="pa-technical">
-      <summary>Technical details, limits and failure messages <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="pa-rows pa-rows-failures">
-          <div>
-            <dt>File and dimension limits</dt>
-            <dd>
-              One still PNG file up to 16 MB, up to 4,096 px on either side and 12.5 megapixels in total. The
-              caps are checked when the PNG header and pixels are read, before any Width or Height resizing,
-              so typing a smaller size here cannot rescue an input that is already over them — shrink a copy
-              first with <a href={resizeHref}>Resize Image</a>. Width and Height accept whole numbers from
-              1 to 4,096 px and fit the picture inside the box without changing its shape; AVIF quality accepts
-              a whole number from 1 to 100, blank for the default of 85.
-            </dd>
-          </div>
-          <div>
-            <dt>Output name</dt>
-            <dd>
-              The AVIF takes your file name with its extension replaced by <code>.avif</code> —{' '}
-              <code>photo.png</code> becomes <code>photo.avif</code>. Path separators and control characters
-              in the name are replaced with underscores, and a name left empty once its extension is removed
-              falls back to <code>image</code>.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
-            <dd>
-              The bytes are not identified as a PNG: no PNG signature (for example a JPG, WebP or plain text
-              renamed to <code>.png</code>), or the chunk walk reaches the end of the file before any{' '}
-              <code>IDAT</code> chunk. Re-export a genuine still PNG and check the contents, not just the
-              extension. Header or pixel damage found by the PNG decoder itself is reported with the encode
-              message below, not this one.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;Choose a still PNG, AVIF or HEIC image. Image sequences in these formats are unsupported.&rdquo;</dt>
-            <dd>
-              The PNG signature is followed by an <code>acTL</code> animation chunk before the image data, so
-              the file is an animated PNG rather than a still. Export the frame you want as a still PNG first,
-              then convert that frame; this tool does not silently keep only the first frame.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
-            <dd>
-              The PNG is over 4,096 px on a side or over 12.5 megapixels in total. Make a smaller copy and
-              convert that copy; the size fields here are applied after this check.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
-            <dd>
-              A Width or Height value was not a whole number from 1 to 4,096 px, or the AVIF quality value was
-              not a whole number from 1 to 100. Clear the field to keep the original side, or type a valid
-              value and convert again.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
-            <dd>
-              The file passed the signature and chunk scan but the PNG decode failed (for example damaged image
-              data — the probe’s corrupted-IDAT copy was refused at the read step), or the AVIF encode or its
-              brand verification failed. Reducing Width or Height is the practical next step; a different output
-              format avoids the AVIF encode entirely.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
-            <dd>
-              The conversion ran out of time. A smaller image is the reliable fix; retrying the same large
-              file usually reaches the same stop.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
-            <dd>
-              The decoding worker itself failed to start. Reload the page and convert again; a PNG that stops
-              here never reached the file checks above.
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
+  <ToolGuideOptions
+    id="png-to-avif-decisions"
+    title="How should the PNG become an AVIF?"
+    intro="Convert once for fast pages; keep the PNG wherever compatibility matters."
+    options={settingChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .pa-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .pa-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .pa-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .pa-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .pa-section p { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
-  .pa-section a {
-    color: var(--primary-pressed, #1c44dc);
-    text-underline-offset: 3px;
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-  }
-  .pa-section a:hover, .pa-section a:focus-visible { text-decoration-thickness: 2px; }
-  .pa-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-  .pa-lede { max-inline-size: 72ch; }
-
-  /* --- steps --- */
-  .pa-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: pa-step;
-  }
-  .pa-steps li {
-    counter-increment: pa-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .pa-steps li::before {
-    content: counter(pa-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .pa-steps p { margin: 0; }
-
-  /* --- labelled rows --- */
-  .pa-rows { display: grid; margin: 0; }
-  .pa-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .pa-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .pa-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .pa-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .pa-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
-
-  /* --- technical details --- */
-  .pa-technical {
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    border-block-end: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-  }
-  .pa-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    list-style: none;
-    cursor: pointer;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-  }
-  .pa-technical summary::-webkit-details-marker { display: none; }
-  .pa-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .pa-technical[open] :global(svg) { transform: rotate(90deg); }
-  .pa-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .pa-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
-  .pa-technical > div { padding-block-end: 8px; }
-
-  /* --- worked example table --- */
-  .pa-table-wrap {
-    overflow-x: auto;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    max-inline-size: 100%;
-  }
-  .pa-section table {
-    inline-size: 100%;
-    min-inline-size: 34rem;
-    border-collapse: collapse;
-    font-size: 0.9375rem;
-    font-variant-numeric: tabular-nums;
-  }
-  .pa-section th, .pa-section td {
-    padding: 10px 16px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    text-align: start;
-    vertical-align: top;
-  }
-  .pa-section thead th {
-    background: var(--canvas-soft, #f7f7f7);
-    font-weight: 700;
-    color: var(--ink, #333);
-  }
-  .pa-section tbody th { inline-size: 34%; font-weight: 550; color: var(--deep-blue, #051c2c); }
-  .pa-section td { overflow-wrap: anywhere; }
-
-  @media (min-width: 640px) {
-    .pa-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .pa-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .pa-section * { transition: none; }
-  }
-</style>

@@ -44,10 +44,9 @@ export default {
             body: 'Remove white or monochrome backdrops from JPG, PNG, WebP, AVIF, GIF, TIFF, or HEIC images up to 16 MB right in Chrome, Safari, Firefox, or Edge.',
           },
           {
-            icon: 'share',
-            title: 'Save Transparent PNGs or Share Privately',
-            body: 'Download your cutout PNG with zero watermarks, or use Share privately on results up to 10 MB to create an expiring link restricted to one verified recipient.',
-            links: [{ label: 'Shared files', href: '/shared-files/' }],
+            icon: 'download',
+            title: 'Save the result',
+            body: 'Download your cutout PNG with zero watermarks.',
           },
         ],
         howToHeading: 'How to Remove an Image Background for Free',

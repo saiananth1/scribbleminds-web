@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -124,125 +124,8 @@ function wideBmp() {
   return buffer;
 }
 
-test('bmp-to-tiff landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/bmp-to-tiff/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/bmp-to-tiff\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert BMP to TIFF', level: 1 })).toBeVisible();
-
-  // Section shell: focusable headings, back-to-tool link, technical detail closed.
-  for (const id of ['convert-steps', 'worked-example', 'zip-one-page', 'bmp-decoding', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  expect(await page.locator('.btt-technical').evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // No downloadable examples, and none of the banned trust phrases in the visible guide copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // Test fixtures: hand-built BMP headers (sharp has no BMP decoder here, so source pixels
-  // are asserted through the converted TIFFs in the live replay, not by decoding BMP again).
-  const bands = await readFile(fixtureBands);
-  expect(bands.length).toBe(6198);
-  expect(bands.subarray(0, 2).toString('ascii')).toBe('BM');
-  expect(bands.readInt32LE(18)).toBe(64);
-  expect(bands.readInt32LE(22)).toBe(32); // positive height: bottom-up row order
-  expect(bands.readUInt16LE(28)).toBe(24);
-  const padded = await readFile(fixturePadded);
-  expect(padded.length).toBe(102); // 54 header + 3 rows x 16-byte stride (15 pixel bytes + 1 pad)
-  expect(padded.subarray(0, 2).toString('ascii')).toBe('BM');
-  expect(padded.readInt32LE(18)).toBe(5);
-  expect(padded.readInt32LE(22)).toBe(3);
-  const bandsAlpha = await readFile(fixtureBandsAlpha);
-  expect(bandsAlpha.length).toBe(8246);
-  expect(bandsAlpha.readUInt32LE(14)).toBe(40); // plain BITMAPINFOHEADER, no trailing masks
-  expect(bandsAlpha.readUInt16LE(28)).toBe(32);
-
-  // Steps quote the real controls; there is no quality slider for TIFF output.
-  const steps = page.locator('.btt-steps');
-  await expect(steps).toContainText('Source image');
-  await expect(steps).toContainText('Choose BMP');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('Height (px)');
-  await expect(steps).toContainText('no quality slider');
-  await expect(steps).toContainText('Convert BMP to TIFF');
-  await expect(steps).toContainText('photo.tiff');
-
-  // Worked example carries the probe-verified dimensions, bytes, pixels and TIFF tags.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('64 × 32');
-  await expect(worked).toContainText('6,198 B');
-  await expect(worked).toContainText('462 B');
-  await expect(worked).toContainText('220, 36, 34');
-  await expect(worked).toContainText('120, 50, 160');
-  await expect(worked).toContainText('bottom row first');
-  await expect(worked).toContainText('Width to 32');
-  await expect(worked).toContainText('32 × 16');
-  await expect(worked).toContainText('532 B');
-  await expect(worked).toContainText('Compression 8');
-  await expect(worked).toContainText('Predictor 2');
-  await expect(worked).toContainText('SamplesPerPixel 3');
-  await expect(worked).toContainText('94 bytes');
-
-  // ZIP/alpha section: ZIP with no quality choice, opaque 24-bit, plain 32-bit alpha kept, one page.
-  const zipOnePage = page.locator('section[aria-labelledby="zip-one-page"]');
-  await expect(zipOnePage).toContainText('ZIP');
-  await expect(zipOnePage).toContainText('no quality');
-  await expect(zipOnePage).toContainText('three samples');
-  await expect(zipOnePage).toContainText('four samples per pixel');
-  await expect(zipOnePage).toContainText('alpha 128');
-  await expect(zipOnePage).toContainText('8,246 B');
-  await expect(zipOnePage).toContainText('472 B');
-  await expect(zipOnePage).toContainText('single page');
-  await expect(zipOnePage.locator('a[href="/image-tools/bmp-to-png/"]')).toBeVisible();
-
-  // Decoding section: BM check, BGR + padding probe, 8-bit sRGB normalization.
-  const decoding = page.locator('section[aria-labelledby="bmp-decoding"]');
-  await expect(decoding).toContainText('BM');
-  await expect(decoding).toContainText('102 B');
-  await expect(decoding).toContainText('410 B');
-  await expect(decoding).toContainText('8-bit sRGB');
-  await expect(decoding).toContainText('stripped');
-
-  // Limits and refusals live in closed detail until opened, then quote the real messages.
-  const details = page.locator('.btt-technical');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('photo.tiff');
-  await expect(details).toContainText('This file could not be read as a supported image. Choose a valid file in one of the listed formats.');
-  await expect(details).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
-  await expect(details).toContainText('Check the image settings and try again.');
-  await expect(details).toContainText('The requested image could not be encoded. Try a smaller image or another output format.');
-  await expect(details).toContainText('Processing took too long on this device. Try a smaller image or fewer frames.');
-  await expect(details).toContainText('The image processor could not start. Reload the page or try a current browser.');
-  await expect(details).toContainText('InsufficientImageDataInFile');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('bmp-to-tiff landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/bmp-to-tiff/');
 });
 
 test('bmp-to-tiff test fixtures run through the real controls: TIFF header/tags, bottom-up and padded rows, 32-bit alpha, width fit', async ({ page }, testInfo) => {
@@ -399,7 +282,7 @@ test('bmp-to-tiff landing reflows at tablet and desktop widths without horizonta
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/bmp-to-tiff/');
     await expectPublicGuide(page);
-    await expect(page.locator('.btt-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

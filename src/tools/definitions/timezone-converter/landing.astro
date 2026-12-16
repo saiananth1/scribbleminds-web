@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'Booking a call between New York and Kolkata',
+    advice: 'Type the proposed time with its zone, then read the other city plus the UTC row. Winter noon in New York reads 17:30 the same day in Kolkata through the shared UTC instant.',
+    next: { label: 'Glance at all cities in World Clock', href: '/utilities-tools/world-clock/' },
+  },
+  {
+    situation: 'Checking whether daylight saving shifts a standing meeting',
+    advice: 'Convert the same weekday time in January and in July. New York and London offsets move with their DST calendars, so the gap between them changes by an hour.',
+    next: { label: 'Measure the gap in Duration Calculator', href: '/utilities-tools/duration-calculator/' },
+  },
+  {
+    situation: 'Anchoring an invite to one shared timestamp',
+    advice: 'Copy the UTC row into the invite so every guest converts from the same instant. Guests in Sydney and Los Angeles then land on the same moment despite the date flipping.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="tz-noon-example">
+    <h2 id="tz-noon-example" tabindex="-1">Example: noon UTC in Kolkata and New York</h2>
+    <p>Type 2026-01-15T12:00, choose UTC as the starting zone and Asia/Kolkata as the target, then select Time Zone Converter. Kolkata reads 17:30 the same afternoon, and swapping the target to America/New_York reads 07:00 the same morning.</p>
+    <p>The answer always carries three rows: the starting zone, the target zone, and the matching UTC instant. Seconds are optional, and anything outside YYYY-MM-DDTHH:mm stops with an error naming that pattern.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="tz-plan-meeting"
+    title="Planning a meeting across zones"
+    intro="Type the moment once, compare two zones, and anchor the invite to the UTC row."
+    options={settingChoices}
+  />
+</ToolLandingGuide>

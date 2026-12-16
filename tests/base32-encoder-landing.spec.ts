@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -76,76 +76,8 @@ async function expectRefusal(page: Page, entry: ConversionCase) {
   await expect(page.locator('[data-wb-error]')).toBeVisible();
 }
 
-test('base32-encoder landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/developer-tools\/base32-encoder\/$/);
-  await expect(page.getByRole('heading', { name: 'Base32 Encoder & Decoder', level: 1 })).toBeVisible();
-
-  for (const id of ['choose-direction-and-convert', 'worked-vectors', 'alphabet-and-padding', 'limits-and-failures']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; there is no example download in the guide.
-  const steps = page.locator('.b32-steps');
-  await expect(steps).toContainText(INPUT_LABEL);
-  await expect(steps).toContainText(ACTION);
-  await expect(steps).toContainText('Encode Base32');
-  await expect(steps).toContainText('Decode Base32');
-  await expect(steps).toContainText('Copy output');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // The worked-vectors table carries the probe-verified before/after pairs
-  // exactly, including Hello! both ways and lowercase unpadded decode.
-  const rows = await page.locator('.b32-table tbody tr').evaluateAll((trs) =>
-    trs.map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent ?? '')),
-  );
-  expect(rows).toEqual([
-    ['Encode', 'f', 'MY======'],
-    ['Encode', 'fo', 'MZXQ===='],
-    ['Encode', 'foo', 'MZXW6==='],
-    ['Encode', 'foobar', 'MZXW6YTBOI======'],
-    ['Encode', 'Hello!', 'JBSWY3DPEE======'],
-    ['Decode', 'JBSWY3DPEE======', 'Hello!'],
-    ['Decode', 'my', 'f'],
-  ]);
-
-  // The verbatim refusal format, the trailing-space-after-padding trap, the
-  // dropped-leftover-bits case and the UTF-8 byte counts are stated exactly.
-  const limits = page.locator('section[aria-labelledby="limits-and-failures"]');
-  await expect(limits).toContainText('Invalid Base32 character: 1');
-  await expect(limits).toContainText('Invalid Base32 character: =');
-  await expect(limits).toContainText('MZXW6Y');
-  await expect(page.locator('section[aria-labelledby="alphabet-and-padding"]')).toContainText('YOUQ====');
-  await expect(page.locator('section[aria-labelledby="alphabet-and-padding"]')).toContainText('MNQWNQ5J');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.b32-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('TextEncoder');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('TextDecoder');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('ABCDEFGHIJKLMNOPQRSTUVWXYZ234567');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('CO======');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('120,000');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Base32 Encoder & Decoder', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('base32-encoder landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/developer-tools/base32-encoder/');
 });
 
 test('base32-encoder replay: encode produces padded RFC 4648 output for ASCII and multi-byte UTF-8 text', async ({ page }) => {

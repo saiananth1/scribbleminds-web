@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -50,78 +50,8 @@ async function caption(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('add-caption landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/add-caption/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/add-caption\/$/);
-  await expect(page.getByRole('heading', { name: 'Add Caption', level: 1 })).toBeVisible();
-
-  // Section shell: section headings focusable, back-to-tool link, technical detail closed.
-  for (const id of ['caption-steps', 'caption-bar', 'limits-output', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  expect(await page.locator('.ac-technical').evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // No trust phrases anywhere in the visible guide copy.
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // Steps quote the real controls; the worked example carries the verified numbers.
-  const steps = page.locator('.ac-steps');
-  await expect(steps).toContainText('Choose file(s)');
-  await expect(steps).toContainText('Caption text');
-  await expect(steps).toContainText('Position');
-  await expect(steps).toContainText('Add Caption');
-  const worked = page.locator('section[aria-labelledby="caption-bar"]');
-  await expect(worked).toContainText('120 × 80');
-  await expect(worked).toContainText('120 × 115');
-  await expect(worked).toContainText('35 px');
-  await expect(worked).toContainText('#111827');
-  await expect(worked).toContainText('rgb(207, 23, 23)');
-  await expect(worked).toContainText('no colour, font or size controls');
-  const limits = page.locator('section[aria-labelledby="limits-output"]');
-  await expect(limits).toContainText('40 megapixels');
-  await expect(limits).toContainText('your-file-captioned.png');
-  await expect(page.locator('section[aria-labelledby="if-it-fails"]')).toContainText('Enter a caption.');
-  await expect(page.locator('section[aria-labelledby="if-it-fails"]')).toContainText('40-megapixel browser canvas limit');
-
-  // Probe fixtures match the quoted worked example exactly (geometry and bar colour).
-  const scene = await readFile(fixtureScene);
-  const bottom = await readFile(fixtureBottom);
-  const top = await readFile(fixtureTop);
-  await expect(sharp(scene).metadata()).resolves.toMatchObject({ format: 'png', width: 120, height: 80 });
-  await expect(sharp(bottom).metadata()).resolves.toMatchObject({ format: 'png', width: 120, height: 115 });
-  await expect(sharp(top).metadata()).resolves.toMatchObject({ format: 'png', width: 120, height: 115 });
-  expect(await pixel(scene, 50, 35)).toEqual([207, 23, 23, 255]);
-  expect(await pixel(bottom, 50, 35)).toEqual([207, 23, 23, 255]); // picture pixel unchanged
-  expect(await pixel(bottom, 2, 112)).toEqual([17, 24, 39, 255]); // bottom bar #111827
-  expect(await pixel(bottom, 60, 80)).toEqual([17, 24, 39, 255]); // first bar row
-  expect(await pixel(top, 2, 2)).toEqual([17, 24, 39, 255]); // top bar #111827
-  expect(await pixel(top, 50, 70)).toEqual([207, 23, 23, 255]); // picture shifted down 35 px
-  expect(await whiteInBand(bottom, 80, 115)).toBeGreaterThan(50); // caption text present
-
-  // Visible FAQs and structured data align 1:1 when an FAQ node is emitted.
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph']?.find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  const visibleFaqs = await page.locator('.faq-item').count();
-  if (faqNode) {
-    expect(faqNode.mainEntity).toHaveLength(visibleFaqs);
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-      await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-    );
-  } else {
-    expect(visibleFaqs).toBe(0);
-  }
-
-  expect(uploads).toEqual([]);
+test('add-caption landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/add-caption/');
 });
 
 test('add-caption fixture runs through the real controls: bottom and top bars, verified pixels, refusals', async ({ page }) => {
@@ -178,7 +108,7 @@ test('add-caption landing reflows at tablet and desktop widths without horizonta
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/add-caption/');
     await expectPublicGuide(page);
-    await expect(page.locator('.ac-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -87,116 +87,8 @@ async function expectDownloadBytes(page: Page, entry: CsvCase) {
   expect(bytes.toString('utf8')).toBe(entry.expected);
 }
 
-test('json-to-csv landing presents the guide without sample downloads and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const cases = byName(await loadCases());
-  const worked = cases.get('worked example later row extra key joins the header')!;
-  const nested = cases.get('nested object and array cells become compact JSON text')!;
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/data-tools\/json-to-csv\/$/);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('JSON to CSV');
-
-  for (const id of ['convert-steps', 'headers-and-cells', 'quoting-and-endings', 'formula-cells', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The guide section itself carries no trust phrases and no sample downloads.
-  // (Scoped to .j2c-guide: the tool's own generated data.csv download lives
-  // in the workbench actions, not in this guide.)
-  const guideText = (await page.locator('.j2c-guide').textContent())!.toLowerCase();
-  for (const banned of [
-    'runs in your browser',
-    'no sign-up required',
-    'no sign up required',
-    'original stays intact',
-    'no uploads required',
-    'zero uploads',
-    'never leaves your browser',
-    'not uploaded',
-  ]) {
-    expect(guideText).not.toContain(banned);
-  }
-  await expect(page.locator('.j2c-guide a[href^="/examples/"], .j2c-guide [href$=".csv"], .j2c-guide [download]')).toHaveCount(0);
-  // Detail stays in closed <details>.
-  await expect(page.locator('.j2c-technical:not([open])')).toHaveCount(2);
-
-  // Worked examples carry the probe-verified input/output strings exactly.
-  // The emitted CSV is LF-joined only: assert no CR appears anywhere in it.
-  expect(worked.expected).not.toContain('\r');
-  expect(worked.expected!.endsWith('\n')).toBe(false);
-  const inputs = await page.locator('.j2c-input').evaluateAll((pres) => pres.map((pre) => pre.textContent ?? ''));
-  expect(inputs).toEqual([worked.input, nested.input]);
-  const outputs = await page.locator('.j2c-output').evaluateAll((pres) => pres.map((pre) => pre.textContent ?? ''));
-  expect(outputs).toEqual([worked.expected, nested.expected]);
-
-  // Steps quote the real controls and targets, verbatim from the registry.
-  const steps = page.locator('.j2c-steps');
-  await expect(steps).toContainText('JSON array');
-  await expect(steps).toContainText('Import .json file (optional)');
-  await expect(steps).toContainText('Convert to CSV');
-  await expect(steps).toContainText('Download data.csv');
-  await expect(steps).toContainText('Exported 3 CSV row(s).');
-
-  const headers = page.locator('section[aria-labelledby="headers-and-cells"]');
-  await expect(headers).toContainText('union of object keys');
-  await expect(headers).toContainText('first-seen order');
-  await expect(headers).toContainText('a,c,b');
-  await expect(headers).toContainText('same number of cells');
-  await expect(headers).toContainText('[object Object]');
-  await expect(page.locator('.j2c-guide')).not.toContainText(BANNED_PHRASES);
-
-  const quoting = page.locator('section[aria-labelledby="quoting-and-endings"]');
-  await expect(quoting).toContainText('contains a comma, a double quote or a line feed');
-  await expect(quoting).toContainText('single line feed');
-  await expect(quoting).toContainText('no trailing line feed');
-  await expect(quoting).toContainText('never uses carriage-return/line-feed pairs');
-
-  const formula = page.locator('section[aria-labelledby="formula-cells"]');
-  await expect(formula).toContainText('adds no prefix');
-  await expect(formula).toContainText('=1+1');
-  await expect(formula).toContainText('-5');
-
-  // Failures quote the processor-branch refusals and the workbench-client
-  // messages verbatim.
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('Invalid JSON:');
-  await expect(failures).toContainText('Provide a non-empty JSON array of objects or arrays.');
-  await expect(failures).toContainText('Could not read this file. Choose another file or paste the text.');
-  await expect(failures).toContainText('Clipboard access is blocked. Select the output text and copy manually.');
-
-  // Closed detail carries the quoting traps and the preview limits.
-  const details = page.locator('.j2c-technical');
-  const trapsText = (await details.nth(0).evaluate((el) => el.textContent ?? '')).toLowerCase();
-  expect(trapsText).toContain('lone carriage return');
-  expect(trapsText).toContain('[object object]');
-  const limitsText = (await details.nth(1).evaluate((el) => el.textContent ?? '')).toLowerCase();
-  expect(limitsText).toContain('first 100 output rows');
-  expect(limitsText).toContain('600 lines');
-  expect(limitsText).toContain('120,000 characters');
-  expect(limitsText).toContain('counts the header row');
-
-  // Visible FAQs and structured data align 1:1 when FAQs exist.
-  const visibleQuestions = (await page.locator('.faq-item summary').allTextContents()).map((v) => v.trim());
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (visibleQuestions.length > 0) {
-    const visibleAnswers = await page.locator('.faq-answer p').allTextContents();
-    expect(faqNode).toBeTruthy();
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(visibleAnswers);
-  } else {
-    expect(faqNode).toBeUndefined();
-  }
-
-  expect(uploads).toEqual([]);
+test('json-to-csv landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/data-tools/json-to-csv/');
 });
 
 test('json-to-csv replay: every probe case produces the exact CSV, meta, preview and download bytes', async ({ page }) => {

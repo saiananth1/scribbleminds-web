@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -27,90 +27,8 @@ async function downloadFilled(page: Page) {
   return { filename: download.suggestedFilename(), bytes: await readFile((await download.path())!) };
 }
 
-test('fill-pdf-form landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/fill-pdf-form/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/fill-pdf-form\/$/);
-  await expect(page.getByRole('heading', { name: 'Fill PDF Form', level: 1 })).toBeVisible();
-
-  for (const id of ['field-types', 'fill-steps', 'file-requirements', 'keep-editable', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Published files really are the probe input/output: blank in, values read back out, fields kept.
-  const publishedInput = await readFile(exampleInput);
-  expect(publishedInput.length).toBe(INPUT_BYTES);
-  const inputDoc = await PDFDocument.load(publishedInput);
-  const inputForm = inputDoc.getForm();
-  expect(inputForm.getFields()).toHaveLength(4);
-  expect(inputForm.getTextField('fullname').getText() ?? '').toBe('');
-  expect(inputForm.getDropdown('office').getOptions()).toEqual(['North', 'South']);
-  expect(inputForm.getRadioGroup('plan').getOptions()).toEqual(['Basic', 'Pro']);
-
-  const publishedOutput = await readFile(exampleOutput);
-  expect(publishedOutput.length).toBe(OUTPUT_BYTES);
-  const outputDoc = await PDFDocument.load(publishedOutput);
-  const outputForm = outputDoc.getForm();
-  expect(outputForm.getTextField('fullname').getText()).toBe(TYPED);
-  expect(outputForm.getCheckBox('subscribe').isChecked()).toBe(true);
-  expect(outputForm.getDropdown('office').getSelected()).toEqual(['South']);
-  expect(outputForm.getRadioGroup('plan').getSelected()).toBe('Pro');
-  expect(outputForm.getFields()).toHaveLength(4);
-
-  // Supported types, skipped fields, caps and the editable (not flattened) result.
-  const types = page.locator('section[aria-labelledby="field-types"]');
-  await expect(types).toContainText('Text fields');
-  await expect(types).toContainText('Checkboxes');
-  await expect(types).toContainText('Single-choice dropdowns');
-  await expect(types).toContainText('Radio groups');
-  await expect(types).toContainText('single-choice');
-  await expect(types).toContainText('radio fields');
-  await expect(types).toContainText('AcroForm');
-  const requirements = page.locator('section[aria-labelledby="file-requirements"]');
-  await expect(requirements).toContainText('10 MB');
-  await expect(requirements).toContainText('30 pages');
-  await expect(requirements).toContainText('standard Latin PDF font');
-  await expect(requirements).toContainText('can invalidate');
-  await expect(page.locator('section[aria-labelledby="keep-editable"]')).toContainText('not flattened');
-  await expect(page.locator('section[aria-labelledby="keep-editable"]')).toContainText('keeps the form fields editable');
-
-  // Steps quote the real controls; failures quote the workspace messages verbatim.
-  const steps = page.locator('.fp-steps');
-  await expect(steps).toContainText('Choose PDF');
-  await expect(steps).toContainText('Form fields');
-  await expect(steps).toContainText('Save filled PDF');
-  await expect(steps).toContainText('-filled.pdf');
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('Choose a PDF with standard interactive form fields.');
-  await expect(failures).toContainText('This PDF has no supported editable fields.');
-  await expect(failures).toContainText('Choose a PDF no larger than 10 MB.');
-  await expect(failures).toContainText('Use a PDF or selection with no more than 30 pages.');
-  await expect(failures).toContainText('Choose a PDF with no more than 200 supported fields.');
-  await expect(failures).toContainText('This PDF is encrypted. Choose an unlocked copy and try again.');
-
-  // Visible FAQs and structured data align 1:1 (this tool currently resolves to none).
-  const visibleQuestions = (await page.locator('.faq-item summary').allTextContents()).map((v) => v.trim());
-  const visibleAnswers = await page.locator('.faq-answer p').allTextContents();
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (visibleQuestions.length) {
-    const jsonLd = JSON.parse(jsonLdText!);
-    const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-    expect(faqNode).toBeTruthy();
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(visibleAnswers);
-  } else {
-    expect(visibleAnswers).toEqual([]);
-  }
-
-  expect(uploads).toEqual([]);
+test('fill-pdf-form landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/fill-pdf-form/');
 });
 
 test('fill-pdf-form test fixture runs through the real controls and reads back in pdf-lib', async ({ page }) => {

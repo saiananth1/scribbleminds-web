@@ -1,0 +1,50 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const clauseChoices = [
+  {
+    situation: 'Filtering by names or status codes',
+    advice: 'Leave Quote text values ticked so each word gains single quotes. Paste the finished clause straight after the column name.',
+  },
+  {
+    situation: 'Filtering by numeric IDs only',
+    advice: 'Untick Quote text values so nothing gains quotes. Use this only when every entry is a plain number.',
+    next: { label: 'Tidy the query with SQL Formatter', href: '/developer-tools/sql-formatter/' },
+  },
+  {
+    situation: 'Building a full statement from rows',
+    advice: 'A bare IN list is only the filter. Generate the surrounding statement from table rows instead of typing it by hand.',
+    next: { label: 'Generate INSERTs from rows', href: '/developer-tools/sql-insert-generator/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="sql-in-clause-example">
+    <h2 id="sql-in-clause-example" tabindex="-1">Example: three pasted values become one clause</h2>
+    <p>Paste these three rows into Input text with Quote text values left on:</p>
+    <pre><code>pending
+shipped
+1042</code></pre>
+    <p>The tool reports 3 value(s) and returns <code>IN ('pending', 'shipped', 1042)</code>. The two words gain quotes while the store number stays bare.</p>
+    <p>Paste with commas instead of line breaks and the result is the same. Blank rows never add empty entries.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="sql-in-clause-decisions"
+    title="Quote text, leave numbers bare"
+    intro="Decide how the pasted column should come out before you copy the clause."
+    options={clauseChoices}
+  />
+</ToolLandingGuide>

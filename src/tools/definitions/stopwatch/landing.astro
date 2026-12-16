@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const stopwatchChoices = [
+  {
+    situation: 'You want an alarm after a fixed duration',
+    advice: 'Set minutes and seconds on a count-down clock instead of watching elapsed time climb past your limit.',
+    next: { label: 'Count down with Countdown Timer', href: '/utilities-tools/timer/' },
+  },
+  {
+    situation: 'You want structured work sprints with timed breaks',
+    advice: 'Use preset focus and rest lengths that hand off automatically with an audio cue between periods.',
+    next: { label: 'Run focus cycles with Pomodoro Timer', href: '/utilities-tools/pomodoro-timer/' },
+  },
+  {
+    situation: 'You need the gap between two past or future timestamps',
+    advice: 'Compute days, hours, minutes, and seconds directly from two date/time strings instead of timing in real time.',
+    next: { label: 'Measure time spans with Duration Calculator', href: '/utilities-tools/duration-calculator/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="stopwatch-lap-reading">
+    <h2 id="stopwatch-lap-reading" tabindex="-1">Reading cumulative laps and subtracting splits</h2>
+    <p>Every click on <strong>Lap</strong> logs the total time elapsed since <strong>Start</strong> in <code>MM:SS.t</code> format. For example, if three checkpoints log <strong>Lap 1 — 00:35.0</strong>, <strong>Lap 2 — 01:20.0</strong>, and <strong>Lap 3 — 02:05.5</strong>, segment 1 took <strong>35.0 s</strong>, segment 2 took <strong>45.0 s</strong> (<code>01:20.0 − 00:35.0</code>), and segment 3 took <strong>45.5 s</strong>.</p>
+    <p>Pressing <strong>Pause</strong> stores your accumulated milliseconds so <strong>Start</strong> picks up where you left off, and you can even press <strong>Lap</strong> while paused to record that exact checkpoint. Be aware that minutes keep climbing past 60 with no hours column, and clicking <strong>Reset</strong> or refreshing the tab erases the lap list permanently.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="stopwatch-next-workflows"
+    title="When to switch from a stopwatch"
+    intro="Use Stopwatch for open-ended timing and checkpoints, or switch when you need countdown alarms or timestamp math."
+    options={stopwatchChoices}
+  />
+</ToolLandingGuide>

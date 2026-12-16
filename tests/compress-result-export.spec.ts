@@ -56,7 +56,7 @@ test('Try another compress option keeps the file and the chosen level', async ({
   await expect(page.locator('[data-generic-meta]')).toContainText('input.pdf');
 });
 
-test('split Download downloads at once and its menu offers share and print with limits', async ({ page }) => {
+test('split Download downloads at once and its menu offers print with limits', async ({ page }) => {
   await page.goto('/pdf-tools/compress-pdf/');
   await runBasic(page);
   const split = page.locator('[data-compress-download-split]');
@@ -66,7 +66,6 @@ test('split Download downloads at once and its menu offers share and print with 
   await split.getByRole('button', { name: /download options/i }).click();
   const menu = page.locator('[data-compress-download-menu]');
   await expect(menu.getByRole('menuitem', { name: /Download PDF/ })).toBeVisible();
-  await expect(menu.getByRole('menuitem', { name: /Share privately/ })).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: /Print.*30 pages/ })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
@@ -117,7 +116,7 @@ test('Export As JPG pages decode with expected dimensions', async ({ page }) => 
   expect(decoded.height).toBeGreaterThan(0);
 });
 
-test('icon row shares, prints and deletes with accessible names', async ({ page }) => {
+test('icon row prints and deletes with accessible names', async ({ page }) => {
   await page.addInitScript(() => {
     window.print = () => {
       const pages = Array.from(document.querySelectorAll<HTMLImageElement>('[data-pdf-print-root] img'));
@@ -127,9 +126,6 @@ test('icon row shares, prints and deletes with accessible names', async ({ page 
   await page.goto('/pdf-tools/compress-pdf/');
   await runBasic(page);
   const row = page.locator('[data-compress-icons]');
-  await row.getByRole('button', { name: /Share.*result/ }).click();
-  await expect(page.getByRole('dialog', { name: 'Share this result' })).toBeVisible();
-  await page.keyboard.press('Escape');
   await row.getByRole('button', { name: /Print.*result/ }).click();
   await expect(page.locator('body')).toHaveAttribute('data-printed', '2');
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));

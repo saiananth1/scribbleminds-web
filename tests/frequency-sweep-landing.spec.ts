@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -71,102 +71,8 @@ async function generate(page: Page, filename = 'sweep-100-1600hz.wav') {
   return readFile((await download.path())!);
 }
 
-test('frequency-sweep landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/media-tools/frequency-sweep/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/media-tools\/frequency-sweep\/$/);
-  await expect(page.getByRole('heading', { name: 'Frequency Sweep Generator', level: 1 })).toBeVisible();
-
-  for (const id of ['generate-steps', 'worked-example', 'logarithmic-path', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The probe fixture really is the recorded mono 44,100 Hz render.
-  const fixture = await readFile(fixturePath);
-  expect(fixture.length).toBe(352844);
-  const fixtureWav = parseWav(fixture);
-  expect(fixtureWav).toMatchObject({ channels: 1, sampleRate: 44100, bits: 16, frames: 176400, duration: 4 });
-  expect(fixtureWav.samples[0]).toBe(0);
-
-  // Steps quote the real controls, their defaults and the fixed output name.
-  const steps = page.locator('.fs-steps');
-  await expect(steps).toContainText('Start frequency (Hz)');
-  await expect(steps).toContainText('End frequency (Hz)');
-  await expect(steps).toContainText('Duration (s)');
-  await expect(steps).toContainText('20, 2000 and 4');
-  await expect(steps).toContainText('no waveform, volume or direction switch');
-  await expect(steps).toContainText('Generate Sweep');
-  await expect(steps).toContainText('sweep-100-1600hz.wav');
-  await expect(steps).toContainText('Keep playback volume low');
-
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('159 Hz');
-  await expect(worked).toContainText('400 Hz');
-  await expect(worked).toContainText('1008 Hz');
-  await expect(worked).toContainText('176,400');
-  await expect(worked).toContainText('352,844');
-  await expect(worked).toContainText('sweep-100-1600hz.wav');
-  await expect(worked).toContainText('sweep-20-2000hz.wav');
-  await expect(worked).toContainText('850 Hz');
-  await expect(worked).toContainText('0.3176');
-  await expect(worked).toContainText('0.3182');
-  await expect(worked).toContainText('14,745');
-  await expect(worked).toContainText('441 samples');
-
-  // Logarithmic truth only: geometric-mean midpoint, equal time per octave,
-  // accumulated phase, direction from order — no linear, waveform or volume options.
-  const path = page.locator('section[aria-labelledby="logarithmic-path"]');
-  await expect(path).toContainText('geometric mean');
-  await expect(path).toContainText('same time on each octave');
-  await expect(path).toContainText('running total');
-  await expect(path).toContainText('1600 Hz → 100 Hz');
-  await expect(path.locator('a[href="/media-tools/tone-generator/"]')).toBeVisible();
-
-  // Range/clamp/level detail stays in a closed disclosure, with the caps inside it.
-  const details = page.locator('.fs-technical');
-  expect(await details.evaluate((el: HTMLDetailsElement) => el.open)).toBe(false);
-  const limitsText = await page.locator('section[aria-labelledby="limits-and-errors"]').textContent();
-  expect(limitsText).toContain('20–20,000 Hz');
-  expect(limitsText).toContain('0.5–20 s');
-  expect(limitsText).toContain('sweep-20-20000hz.wav');
-  expect(limitsText).toContain('882,000');
-  expect(limitsText).toContain('1,764,044');
-  expect(limitsText).toContain('0.45');
-  expect(limitsText).toContain('no volume');
-
-  const failures = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(failures).toContainText('Output WAV exceeds the 100 MB browser memory ceiling.');
-  await expect(failures).toContainText('Unreachable here');
-  await expect(failures).toContainText('Start equals end and the pitch does not move');
-
-  // The guide itself makes none of the banned trust claims.
-  const guideText = (await page.locator('.tool-marketing-stack').textContent()) ?? '';
-  expect(guideText).not.toMatch(/runs in your browser|no sign-?up required|original stays intact|no uploads required|zero uploads/i);
-  expect(guideText).toMatch(/Keep playback volume low/);
-
-  // Visible FAQs and structured data align (this slug currently has no FAQ entries).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (faqNode) {
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-      await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-    );
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-      await page.locator('.faq-answer p').allTextContents(),
-    );
-  } else {
-    await expect(page.locator('.faq-item')).toHaveCount(0);
-  }
-
-  expect(uploads).toEqual([]);
+test('frequency-sweep landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/media-tools/frequency-sweep/');
 });
 
 test('frequency-sweep runs through the real controls: 100→1600 Hz mono WAV, logarithmic thirds', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -129,110 +129,8 @@ function topMean(blue: number[], width: number) {
   return sum / (10 * width);
 }
 
-test('audio-spectrogram landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/media-tools/audio-spectrogram/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/media-tools\/audio-spectrogram\/$/);
-  await expect(page.getByRole('heading', { name: 'Audio Spectrogram', level: 1 })).toBeVisible();
-
-  for (const id of ['draw-steps', 'worked-example', 'reading-picture', 'file-requirements', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The probe files really are the recorded PCM fixtures.
-  const t = await readFile(tone440);
-  const s = await readFile(steps);
-  const st = await readFile(stereo);
-  const z = await readFile(silent);
-  expect(t.length).toBe(96044);
-  expect(s.length).toBe(192044);
-  expect(st.length).toBe(192044);
-  expect(z.length).toBe(48044);
-  expect(parseWav(t)).toMatchObject({ channels: 1, sampleRate: 48000, bits: 16, frames: 48000, duration: 1 });
-  expect(parseWav(s)).toMatchObject({ channels: 1, sampleRate: 48000, bits: 16, frames: 96000, duration: 2 });
-  expect(parseWav(st)).toMatchObject({ channels: 2, sampleRate: 48000, bits: 16, frames: 48000, duration: 1 });
-  expect(parseWav(z)).toMatchObject({ channels: 1, sampleRate: 48000, bits: 16, frames: 24000, duration: 0.5 });
-
-  // Steps quote the real controls, picker extensions and download name.
-  const stepsEl = page.locator('.sp-steps');
-  await expect(stepsEl).toContainText('Choose file');
-  await expect(stepsEl).toContainText('Audio Spectrogram');
-  await expect(stepsEl).toContainText('.mp3');
-  await expect(stepsEl).toContainText('.mkv');
-  await expect(stepsEl).toContainText('-spectrogram.png');
-  await expect(stepsEl).toContainText('2048-point FFT');
-
-  // The worked example carries the probe geometry at the nominal rate.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('48,000 ÷ 2048 = 23.44 Hz');
-  await expect(worked).toContainText('45 × 128');
-  await expect(worked).toContainText('92 × 128');
-  await expect(worked).toContainText('22 × 128');
-  await expect(worked).toContainText('rows 72–74');
-  await expect(worked).toContainText('near row 60');
-  await expect(worked).toContainText('12.8 rows');
-  await expect(worked).toContainText('bin 970');
-  await expect(worked).toContainText('RGB (39, 109, 255)');
-  await expect(worked).toContainText('RGB (5, 28, 44)');
-  await expect(worked).toContainText('first (left) channel');
-
-  // Reading guidance states the axes, the saturation wash and the caps,
-  // with neighbouring tools linked.
-  const reading = page.locator('section[aria-labelledby="reading-picture"]');
-  await expect(reading).toContainText('horizontal band');
-  await expect(reading).toContainText('vertical stripe');
-  await expect(reading).toContainText('saturates');
-  await expect(reading).toContainText('first channel');
-  await expect(reading).toContainText('first 60 seconds');
-  await expect(reading).toContainText('no colour key');
-  await expect(reading.locator('a[href="/media-tools/audio-waveform/"]')).toBeVisible();
-  await expect(reading.locator('a[href="/media-tools/audio-inspector/"]')).toBeVisible();
-
-  // Requirement detail stays in a closed disclosure, with the verified caps inside it.
-  const details = page.locator('.sp-technical');
-  expect(await details.evaluate((el: HTMLDetailsElement) => el.open)).toBe(false);
-  const requirementsText = await page.locator('section[aria-labelledby="file-requirements"]').textContent();
-  expect(requirementsText).toContain('50 MB');
-  expect(requirementsText).toContain('60 seconds');
-  expect(requirementsText).toContain('2048');
-  expect(requirementsText).toContain('1024');
-  expect(requirementsText).toContain('decodeAudioData');
-  expect(requirementsText).toContain('Hann');
-
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('Choose an audio file first.');
-  await expect(failures).toContainText('Choose an audio/media file up to 50 MB.');
-  await expect(failures).toContainText('Could not decode audio in this browser.');
-  await expect(failures).toContainText('Canvas unavailable.');
-  await expect(failures).toContainText('PNG export failed.');
-
-  // The guide itself makes none of the banned trust claims.
-  const guideText = (await page.locator('.tool-marketing-stack').textContent()) ?? '';
-  expect(guideText).not.toMatch(/runs in your browser|no sign-?up required|original stays intact|no uploads required|zero uploads/i);
-
-  // Visible FAQs and structured data align (this slug currently has no FAQ entries).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (faqNode) {
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-      await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-    );
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-      await page.locator('.faq-answer p').allTextContents(),
-    );
-  } else {
-    await expect(page.locator('.faq-item')).toHaveCount(0);
-  }
-
-  expect(uploads).toEqual([]);
+test('audio-spectrogram landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/media-tools/audio-spectrogram/');
 });
 
 test('audio-spectrogram fixtures run through the real controls: PNG dims and tone rows from the decoded samples', async ({ page }) => {

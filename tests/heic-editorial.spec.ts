@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -18,40 +18,8 @@ async function convertHeic(page: Page) {
   return readFile((await download.path())!);
 }
 
-test('heic-to-jpg landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/heic-to-jpg/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page).toHaveTitle(/Convert HEIC to JPG for Upload Forms — iPhone Photos/);
-  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
-    'content',
-    /Convert a still iPhone HEIC photo to JPG in your browser for forms and Windows\. Keeps full dimensions, removes GPS metadata, no upload or sign-up\./,
-  );
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/heic-to-jpg\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert HEIC to JPG', level: 1 })).toBeVisible();
-
-  // Bespoke landing sections: focusable headings wired into the jump nav.
-  for (const id of ['still-photo-only', 'size-controls', 'form-still-rejects']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-section-links')).toHaveCount(0);
-
-  // Measured full-size example now lives in the size-controls table.
-  const sizes = page.locator('section[aria-labelledby="size-controls"]');
-  await expect(sizes).toContainText('displayed dimensions');
-  await expect(sizes).toContainText('scale proportionally');
-
-  // Upload-form troubleshooting quotes the real refusal wording.
-  const trouble = page.locator('section[aria-labelledby="form-still-rejects"]');
-  await expect(trouble).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
-  await expect(page.locator('section[aria-labelledby="still-photo-only"]')).toContainText(
-    'Choose a still PNG, AVIF or HEIC image. Image sequences in these formats are unsupported.',
-  );
-
-  // FAQ parity with the definition marketing copy (8 questions).
-  await expect(page.locator('.faq-item')).toHaveCount(8);
-
+test('heic-to-jpg landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/heic-to-jpg/');
   const app = await page.goto('/app/heic-to-jpg/');
   expect(app?.status()).toBe(200);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /\bnoindex\b/);

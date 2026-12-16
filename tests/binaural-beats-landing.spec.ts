@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -52,98 +52,8 @@ async function generate(page: Page) {
   return readFile((await download.path())!);
 }
 
-test('binaural-beats landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/media-tools/binaural-beats/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/media-tools\/binaural-beats\/$/);
-  await expect(page.getByRole('heading', { name: 'Binaural Beats Generator', level: 1 })).toBeVisible();
-
-  for (const id of ['generate-steps', 'worked-example', 'two-frequencies', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The probe fixture really is the recorded stereo 44,100 Hz render.
-  const fixture = await readFile(fixturePath);
-  expect(fixture.length).toBe(529244);
-  const fixtureWav = parseWav(fixture);
-  expect(fixtureWav).toMatchObject({ channels: 2, sampleRate: 44100, bits: 16, frames: 132300, duration: 3 });
-
-  // Steps quote the real controls and the headphone requirement from the tool instructions.
-  const steps = page.locator('.bb-steps');
-  await expect(steps).toContainText('Base carrier (Hz)');
-  await expect(steps).toContainText('Beat offset (Hz)');
-  await expect(steps).toContainText('Duration (s)');
-  await expect(steps).toContainText('Generate Binaural WAV');
-  await expect(steps).toContainText('binaural-15hz.wav');
-  await expect(steps).toContainText('headphones');
-
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('Left · 220 Hz');
-  await expect(worked).toContainText('Right · 235 Hz');
-  await expect(worked).toContainText('132,300');
-  await expect(worked).toContainText('529,244');
-  await expect(worked).toContainText('220,500');
-  await expect(worked).toContainText('882,044');
-  await expect(worked).toContainText('0.2464');
-  await expect(worked).toContainText('0.2475');
-  await expect(worked).toContainText('882 samples');
-
-  // Acoustic truth only: carrier = pitch, beat = gap, headphones keep channels
-  // separate, band labels framed as labels with mixed evidence — no effect claims.
-  const twoFreq = page.locator('section[aria-labelledby="two-frequencies"]');
-  await expect(twoFreq).toContainText('carrier sets the pitch');
-  await expect(twoFreq).toContainText('never becomes a tone in the file');
-  await expect(twoFreq).toContainText('1,000 Hz');
-  await expect(twoFreq).toContainText('labels, not settings guarantees');
-  await expect(twoFreq).toContainText('no mental or health effect');
-  await expect(twoFreq.locator('a[href="/media-tools/tone-generator/"]')).toBeVisible();
-  await expect(twoFreq.locator('a[href="/media-tools/frequency-sweep/"]')).toBeVisible();
-
-  // Range/clamp/level detail stays in a closed disclosure, with the caps inside it.
-  const details = page.locator('.bb-technical');
-  expect(await details.evaluate((el: HTMLDetailsElement) => el.open)).toBe(false);
-  const limitsText = await page.locator('section[aria-labelledby="limits-and-errors"]').textContent();
-  expect(limitsText).toContain('60–1,000 Hz');
-  expect(limitsText).toContain('1–40 Hz');
-  expect(limitsText).toContain('1–30 s');
-  expect(limitsText).toContain('Left 1000 Hz / Right 1040 Hz (40 Hz beat)');
-  expect(limitsText).toContain('5,292,044');
-  expect(limitsText).toContain('0.35');
-  expect(limitsText).toContain('no volume');
-
-  const failures = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(failures).toContainText('Output WAV exceeds the 100 MB browser memory ceiling.');
-  await expect(failures).toContainText('cannot be reached from this tool');
-  await expect(failures).toContainText('One pulsing tone instead of two steady tones');
-
-  // The guide itself makes none of the banned trust claims and no health claims.
-  const guideText = (await page.locator('.tool-marketing-stack').textContent()) ?? '';
-  expect(guideText).not.toMatch(/runs in your browser|no sign-?up required|original stays intact|no uploads required|zero uploads/i);
-  expect(guideText).not.toMatch(/improve(s|d)? (focus|sleep|concentration|memory)|entrain(s|ment)? (your|the) brain|treat(s|ment)? (for|of)/i);
-
-  // Visible FAQs and structured data align (this slug currently has no FAQ entries).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (faqNode) {
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-      await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-    );
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-      await page.locator('.faq-answer p').allTextContents(),
-    );
-  } else {
-    await expect(page.locator('.faq-item')).toHaveCount(0);
-  }
-
-  expect(uploads).toEqual([]);
+test('binaural-beats landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/media-tools/binaural-beats/');
 });
 
 test('binaural-beats runs through the real controls: 220/235 Hz stereo WAV, one tone per channel', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -89,83 +89,8 @@ async function expectExactResult(page: Page, entry: PathCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('json-path landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const book = await loadCases();
-  const cases = byName(book.cases);
-  const objectCase = cases.get('object result is pretty-printed with a two-space indent')!;
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/data-tools\/json-path\/$/);
-  await expect(page.getByRole('heading', { name: 'JSON Dot-Path Query Evaluator', level: 1 })).toBeVisible();
-
-  for (const id of ['query-json', 'worked-examples', 'supported-paths', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The path field starts filled with the registry default, even while it is
-  // stage-hidden on the landing view.
-  await expect(pathField(page)).toHaveValue('$.users[0].name');
-
-  // Steps quote the real controls; the guide itself carries no trust phrases
-  // and no example download.
-  const steps = page.locator('.jp-steps');
-  await expect(steps).toContainText('JSON document');
-  await expect(steps).toContainText('Path expression');
-  await expect(steps).toContainText('Query JSON');
-  await expect(steps).toContainText('Copy output');
-  await expect(page.locator('.jp-guide a[href^="/examples/"], .jp-guide [download]')).toHaveCount(0);
-  await expect(page.locator('.jp-guide')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verified before/after text exactly.
-  const inputs = await page.locator('.jp-input').evaluateAll((pres) => pres.map((pre) => pre.textContent ?? ''));
-  expect(inputs).toEqual([book.workedInput, book.workedInput]);
-  const outputs = await page.locator('.jp-output').evaluateAll((pres) => pres.map((pre) => pre.textContent ?? ''));
-  expect(outputs).toEqual([book.workedOutput, objectCase.expected]);
-  expect(book.workedPath).toBe('$.users[0].name');
-  expect(book.secondPath).toBe(objectCase.path);
-  expect(book.secondOutput).toBe(objectCase.expected);
-
-  const paths = page.locator('section[aria-labelledby="supported-paths"]');
-  await expect(paths).toContainText('$.users[0].address.city');
-  await expect(paths).toContainText('$.catalog.items[1].sku');
-  await expect(paths).toContainText('$.odd key');
-
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('Wildcards, filters, slices and friends print undefined');
-  await expect(limits).toContainText('does not search every depth');
-  await expect(limits).toContainText('Quoted keys and dotted keys cannot be written');
-  await expect(limits).toContainText('JSON.parse');
-
-  // Detail stays in a single closed disclosure.
-  const details = page.locator('.jp-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('600 lines');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('120,000 characters');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('JSON.stringify(cur, null, 2)');
-
-  // Visible FAQs and structured data align 1:1 when FAQs exist.
-  const visibleQuestions = (await page.locator('.faq-item summary').allTextContents()).map((v) => v.trim());
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (visibleQuestions.length > 0) {
-    const visibleAnswers = await page.locator('.faq-answer p').allTextContents();
-    expect(faqNode).toBeTruthy();
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(visibleAnswers);
-  } else {
-    expect(faqNode).toBeUndefined();
-  }
-
-  expect(uploads).toEqual([]);
+test('json-path landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/data-tools/json-path/');
 });
 
 test('json-path replay: every live case produces the exact matched JSON through the real controls', async ({ page }) => {

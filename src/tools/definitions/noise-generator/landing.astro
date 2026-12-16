@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const noiseChoices = [
+  {
+    situation: 'Chatter or hiss leaking into your work session',
+    advice: 'Start with White noise for the most even cover across the whole range.',
+  },
+  {
+    situation: 'Sleeping with sound on through the night',
+    advice: 'Pick Pink noise and download the longest clip the duration control allows, then loop it in your player.',
+    next: { label: 'Try stereo beats for focus', href: '/media-tools/binaural-beats/' },
+  },
+  {
+    situation: 'Checking how a speaker handles deep sound',
+    advice: 'Use Brown noise for its weight in the low end, or sweep the full range instead.',
+    next: { label: 'Sweep from low to high', href: '/media-tools/frequency-sweep/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="noise-generator-example">
+    <h2 id="noise-generator-example" tabindex="-1">Example: pink noise for a restless bedroom</h2>
+    <p>Choose Pink noise under Noise color and select Generate Noise. A playable preview appears with a status line naming the color and length, plus a WAV download.</p>
+    <p>Pink suits all-night background sound because its highs feel softer than the even hiss of white. Switch to Brown noise when you want a deeper bed closer to a low rumble.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="noise-generator-decisions"
+    title="Choosing a color for the job"
+    intro="Match the color to what the noise needs to cover."
+    options={noiseChoices}
+  />
+</ToolLandingGuide>

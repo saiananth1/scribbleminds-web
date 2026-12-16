@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -55,107 +55,8 @@ async function convertAndDownload(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('txt-to-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/txt-to-pdf/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/txt-to-pdf\/$/);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Convert TXT to PDF');
-
-  for (const id of ['wrap-and-page', 'txt-steps', 'file-requirements', 'fixed-layout', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Published input really is the probe input: accented title, long line, blank line, tab line, 50 notes.
-  const publishedTxt = await readFile(exampleTxt);
-  expect(publishedTxt.length).toBe(INPUT_BYTES);
-  const txt = publishedTxt.toString('utf-8');
-  expect(txt.startsWith('Café meeting notes - harbour steps\n')).toBe(true);
-  expect(txt).toContain('\n\tAction: Maya to photograph the steps at low tide on Friday.\n');
-  expect(txt).toContain('Note 50: check the tide board\n');
-  expect(txt.endsWith('\n')).toBe(true);
-  expect(txt.slice(0, txt.indexOf('\n\n')).split('\n')[1]).toHaveLength(200);
-
-  // Published output really is the probe download: 2 Letter pages, wrapped runs,
-  // tab indent at x=48.232, blank-line gap of 30pt, page 1 ends at Note 43.
-  const publishedPdf = await readFile(examplePdf);
-  expect(publishedPdf.length).toBe(OUTPUT_BYTES);
-  const publishedDoc = await PDFDocument.load(publishedPdf);
-  expect(publishedDoc.getPageCount()).toBe(2);
-  expect(publishedDoc.getPage(0).getSize()).toMatchObject({ width: 612, height: 792 });
-  expect(publishedDoc.getPage(1).getSize()).toMatchObject({ width: 612, height: 792 });
-  const publishedRead = await pdfjsRead(publishedPdf);
-  expect(publishedRead.numPages).toBe(2);
-  expect(publishedRead.pages.map((p) => [p.width, p.height])).toEqual([[612, 792], [612, 792]]);
-  expect(publishedRead.pages[0].items).toHaveLength(47);
-  expect(publishedRead.pages[0].items[0].str).toBe('Café meeting notes - harbour steps');
-  expect(publishedRead.pages[0].items[1].str).toBe(WRAP_RUN_1);
-  expect(publishedRead.pages[0].items[2].str).toBe(WRAP_RUN_2);
-  const actionItem = publishedRead.pages[0].items[3];
-  expect(actionItem.str).toBe('Action: Maya to photograph the steps at low tide on Friday.');
-  expect(actionItem.x).toBeCloseTo(48.232, 2);
-  expect(Math.abs(publishedRead.pages[0].items[2].y - actionItem.y)).toBeCloseTo(30, 0);
-  expect(publishedRead.pages[0].items.at(-1)?.str).toBe('Note 43: check the tide board');
-  expect(publishedRead.pages[1].items.map((item) => item.str)).toEqual(
-    Array.from({ length: 7 }, (_, i) => `Note ${44 + i}: check the tide board`),
-  );
-
-  // Wrapping rules quote the fixed geometry and probed hard-break behaviour.
-  const wrapping = page.locator('section[aria-labelledby="wrap-and-page"]');
-  await expect(wrapping).toContainText('available width in Helvetica');
-  await expect(wrapping).toContainText('Wide characters take more room');
-
-  // Steps quote the real controls; requirements carry the verified caps.
-  const steps = page.locator('.tp-steps');
-  await expect(steps).toContainText('Choose TXT');
-  await expect(steps).toContainText('Convert TXT to PDF');
-  await expect(steps).toContainText('Download PDF');
-  await expect(steps).toContainText('single UTF-8 text file');
-  const requirements = page.locator('section[aria-labelledby="file-requirements"]');
-  await expect(requirements).toContainText('256 KiB');
-  await expect(requirements).toContainText('262,144 bytes');
-  await expect(requirements).toContainText('50 pages');
-  await expect(requirements).toContainText('48 wrapped lines');
-  await expect(requirements).toContainText('2,400 wrapped lines');
-  await expect(requirements).toContainText('my.notes.pdf');
-
-  // Fixed-layout recovery routes exist as links.
-  const fixed = page.locator('section[aria-labelledby="fixed-layout"]');
-  await expect(fixed).toContainText('CSV to PDF');
-  await expect(page.locator('section[aria-labelledby="fixed-layout"] a[href="/pdf-tools/csv-to-pdf/"]')).toBeVisible();
-  await expect(fixed).toContainText('HTML to PDF');
-  await expect(page.locator('section[aria-labelledby="fixed-layout"] a[href="/pdf-tools/html-to-pdf/"]')).toBeVisible();
-  await expect(fixed.locator('a[href="/pdf-tools/merge-pdf/"]')).toBeVisible();
-
-  // Failures quote the processor messages (browser-definition.ts) verbatim, plus the pick-time size stop.
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('Choose a nonempty, valid UTF-8 document.');
-  await expect(failures).toContainText('The document contains characters outside the supported Western European font.');
-  await expect(failures).toContainText('This document would exceed 50 PDF pages. Split it into smaller files.');
-  await expect(failures).toContainText('exceeds 256 KB. Choose a smaller file.');
-
-  // Visible FAQs and structured data align 1:1.
-  const visibleQuestions = (await page.locator('.faq-item summary').allTextContents()).map((v) => v.trim());
-  const visibleAnswers = await page.locator('.faq-answer p').allTextContents();
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (visibleQuestions.length) {
-    const jsonLd = JSON.parse(jsonLdText!);
-    const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-    expect(faqNode).toBeTruthy();
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(visibleAnswers);
-  } else {
-    expect(visibleAnswers).toEqual([]);
-  }
-
-  expect(uploads).toEqual([]);
+test('txt-to-pdf landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/txt-to-pdf/');
 });
 
 test('txt-to-pdf test fixture runs through the real controls, with refusal for unsupported characters, whitespace-only and over-50-page files', async ({ page }) => {

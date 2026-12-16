@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const simpleChoices = [
+  {
+    situation: 'Comparing this total with monthly loan offers',
+    advice: 'Simple interest gives one lump sum, while lenders usually quote equal monthly installments on a reducing balance. Run the same figures through the loan calculator to compare the monthly cost.',
+    next: { label: 'Compare monthly cost in Loan Calculator', href: '/utilities-tools/loan-calculator/' },
+  },
+  {
+    situation: 'Checking what compounding would add',
+    advice: 'Flat math understates growth whenever earned interest joins the balance. Project the same deposit with compounding to see the gap before choosing an account.',
+    next: { label: 'Project growth in Compound Interest Calculator', href: '/utilities-tools/compound-interest/' },
+  },
+  {
+    situation: 'Splitting the charge across calendar years',
+    advice: 'Divide the reported Simple Interest by the number of years for an approximate yearly share. Each year carries the same share because the rate never compounds.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="simple-interest-example">
+    <h2 id="simple-interest-example" tabindex="-1">Example: a three-year loan of 5,000 at 6%</h2>
+    <p>Enter 5,000 in Principal ($), 6 in Annual rate (%), and 3 in Years, then select Calculate Interest.</p>
+    <p>The table reports Simple Interest of USD 900.00 and a Total Amount of USD 5,900.00 above the USD 5,000.00 principal.</p>
+    <p>The yearly charge stays flat because the rate always applies to the original principal.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="simple-interest-decisions"
+    title="Choosing flat-rate or reducing-balance math"
+    intro="Match the calculation to how interest is charged before you rely on the total."
+    options={simpleChoices}
+  />
+</ToolLandingGuide>

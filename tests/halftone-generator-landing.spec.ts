@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -77,143 +77,8 @@ async function applyHalftone(page: Page) {
   return readFile((await download.path())!);
 }
 
-test('halftone-generator landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/halftone-generator/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/halftone-generator\/$/);
-  await expect(page.getByRole('heading', { name: 'Halftone Generator', level: 1 })).toBeVisible();
-
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  for (const id of ['halftone-steps', 'worked-example', 'how-grid-works', 'limits-and-output']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Fixture matches the worked example: 160 x 40 px, eight opaque blocks at the quoted samples.
-  const fixture = await readFile(fixturePng);
-  expect(fixture.length).toBe(284);
-  await expect(sharp(fixture).metadata()).resolves.toMatchObject({ format: 'png', width: 160, height: 40 });
-  for (const { x, y, input } of CENTRES) {
-    expect(await pixel(fixture, x, y)).toEqual(input);
-  }
-
-  // Steps quote the real controls: one file field with its extension list, the Cell size number
-  // at its starting value with its coded clamp, and the run action with output name and result line.
-  const steps = page.locator('.ht-steps');
-  await expect(steps).toContainText('Choose file(s)');
-  await expect(steps).toContainText('.png');
-  await expect(steps).toContainText('.heic');
-  await expect(steps).toContainText('.tga');
-  await expect(steps).toContainText('Cell size');
-  await expect(steps).toContainText('starting at 10');
-  await expect(steps).toContainText('clamped in code to the range 4 to 40');
-  await expect(steps).toContainText('no angle, dot colour, background colour, contrast or threshold control');
-  await expect(steps).toContainText('Halftone Generator');
-  await expect(steps).toContainText('tones-halftone.png');
-  await expect(steps).toContainText('Halftone rendered with 10px cells.');
-
-  // Worked example: exact radii, centre outcomes, and the gray-240 skip at Cell size 10.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  for (const value of [
-    'rgb(5, 28, 44)',
-    'rgb(255, 255, 255)',
-    '0.0000',
-    '0.1140',
-    '0.2990',
-    '0.5020',
-    '0.5376',
-    '0.5870',
-    '0.9412',
-    '1.0000',
-    '4.7500',
-    '4.2085',
-    '3.3298',
-    '2.3657',
-    '2.1965',
-    '1.9618',
-    '0.2794',
-    '0.0000',
-  ]) {
-    await expect(worked).toContainText(value);
-  }
-  await expect(worked).toContainText('Dot size follows luminance alone, never hue');
-  await expect(worked).toContainText('its radius of 0.2794 is not greater than 0.4');
-  await expect(worked).toContainText('Doubling Cell size to 20 doubles every radius');
-
-  // Grid: pitch and starting centre, single-sample rule, linear radius, area consequence, cutoff.
-  const grid = page.locator('section[aria-labelledby="how-grid-works"]');
-  await expect(grid).toContainText('no screen angle');
-  await expect(grid).toContainText('(floor(x), floor(y))');
-  await expect(grid).toContainText('not averaged over the cell');
-  await expect(grid).toContainText('(0.299R + 0.587G + 0.114B) / 255');
-  await expect(grid).toContainText('max(0, (1 − lum) × (cell / 2) × 0.95)');
-  await expect(grid).toContainText('about 0.176');
-  await expect(grid).toContainText('greater than 0.4 px');
-
-  // Hand arithmetic, cell-dependent threshold and the no-centre edge stay in closed details.
-  const technical = page.locator('details.ht-technical').first();
-  await expect(technical).not.toHaveAttribute('open', '');
-  await expect(technical.locator('> div')).toBeHidden();
-  await technical.locator('summary').click();
-  await expect(technical.locator('> div')).toBeVisible();
-  await expect(technical).toContainText('137.08');
-  await expect(technical).toContainText('(1 − 0.5376) × 4.75 = 2.1965');
-  await expect(technical).toContainText('below 0.9158 at Cell size 10');
-  await expect(technical).toContainText('below 0.7895 at Cell size 4');
-  await expect(technical).toContainText('below 0.9789 at Cell size 40');
-  await expect(technical).toContainText('all-white PNG at the same 4 × 4 px size');
-
-  // Limits live in closed detail until opened, with the 40-megapixel cap and verbatim messages.
-  const limits = page.locator('section[aria-labelledby="limits-and-output"]');
-  const limitDetails = limits.locator('details.ht-technical');
-  await expect(limitDetails).not.toHaveAttribute('open', '');
-  await expect(limitDetails.locator('> div')).toBeHidden();
-  await limitDetails.locator('summary').click();
-  await expect(limitDetails.locator('> div')).toBeVisible();
-  await expect(limitDetails).toContainText('40,000,000');
-  await expect(limitDetails).toContainText('39,992,976');
-  await expect(limitDetails).toContainText('40,005,625');
-  await expect(limitDetails).toContainText('Image exceeds the 40-megapixel browser canvas limit.');
-  await expect(limitDetails).toContainText('tones-halftone.png');
-  await expect(limitDetails).toContainText('Halftone rendered with 10px cells.');
-  await expect(limitDetails).toContainText('Halftone rendered with 20px cells.');
-  await expect(limitDetails).toContainText('Choose an image first.');
-  await expect(limitDetails).toContainText('Canvas 2D context is unavailable.');
-  await expect(limitDetails).toContainText('Could not encode image.');
-  await expect(limitDetails).toContainText('no options object to the bitmap decoder');
-
-  // Visible FAQs and structured data align 1:1 when the tool ships FAQs; otherwise neither is present.
-  const faqCount = await page.locator('.faq-item').count();
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    const faqNode = graph.find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-    if (faqCount > 0) {
-      expect(faqNode).toBeTruthy();
-      expect(faqNode.mainEntity).toHaveLength(faqCount);
-      expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-        await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-      );
-      expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-        await page.locator('.faq-answer p').allTextContents(),
-      );
-    } else {
-      expect(faqNode).toBeUndefined();
-    }
-  }
-
-  expect(uploads).toEqual([]);
+test('halftone-generator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/halftone-generator/');
 });
 
 test('halftone-generator fixture runs through the real controls: cell-centre pixels at Cell size 10 and 20', async ({ page }) => {
@@ -287,7 +152,7 @@ test('halftone-generator landing reflows at tablet and desktop widths without ho
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/halftone-generator/');
     await expectPublicGuide(page);
-    await expect(page.locator('.ht-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

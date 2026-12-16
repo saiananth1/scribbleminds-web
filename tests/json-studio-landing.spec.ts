@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -101,105 +101,8 @@ async function runCase(page: Page, entry: StudioCase) {
   await expectExactOutput(page, entry.text, entry.meta);
 }
 
-test('json-studio landing presents the guide without trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    const url = new URL(request.url());
-    if (!['http:', 'https:'].includes(url.protocol)) return;
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const book = await loadCases();
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/data-tools\/json-studio\/$/);
-  await expect(page.getByRole('heading', { name: 'JSON Studio', level: 1 })).toBeVisible();
-  // The rendered description is the registry copy ("Format or minify JSON,
-  // or look up a value by its path.", registry.ts:3905 via
-  // UtilityLayout copy.description) with no marketing override for this
-  // slug — it carries no trust phrase (see the scoped scan below).
-  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
-    'content',
-    'Format or minify JSON, or look up a value by its path.',
-  );
-
-  for (const id of ['one-box-three-modes', 'worked-examples', 'how-each-mode-works', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; the guide itself carries no trust phrases
-  // and no example download.
-  const steps = page.locator('.jstudio-steps');
-  await expect(steps).toContainText('Input text');
-  await expect(steps).toContainText('Mode');
-  await expect(steps).toContainText('JSONPath');
-  await expect(steps).toContainText('JSON Studio');
-  await expect(steps).toContainText('Copy output');
-  await expect(page.locator('.jstudio-guide a[href^="/examples/"], .jstudio-guide [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-  await expect(page.locator('[data-wb-import]')).toHaveCount(0);
-
-  // Secondary controls start at format / "$" defaults behind the stage.
-  const defaults = await page.evaluate(() => ({
-    mode: document.querySelector<HTMLSelectElement>('select[name="mode"]')?.value ?? null,
-    path: document.querySelector<HTMLInputElement>('input[name="path"]')?.value ?? null,
-  }));
-  expect(defaults).toEqual({ mode: 'format', path: '$' });
-
-  // The format worked example carries the probe-verified before/after text.
-  const inputs = await page.locator('.jstudio-input').evaluateAll((pres) => pres.map((pre) => pre.textContent ?? ''));
-  expect(inputs).toEqual([book.worked.input]);
-  const outputs = await page.locator('.jstudio-output').evaluateAll((pres) => pres.map((pre) => pre.textContent ?? ''));
-  expect(outputs).toEqual([book.worked.formatText]);
-
-  const worked = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(worked).toContainText('Minified JSON.');
-  await expect(worked).toContainText('$.owner.name');
-  await expect(worked).toContainText('"Ada"');
-  await expect(worked).toContainText('$.tags[1]');
-  await expect(worked).toContainText('Value at $.missing');
-  await expect(worked).toContainText('undefined');
-
-  const how = page.locator('section[aria-labelledby="how-each-mode-works"]');
-  await expect(how).toContainText('Formatted JSON (2-space indent).');
-  await expect(how).toContainText('JSONPath field is ignored');
-  await expect(how).toContainText('owner.name');
-  await expect(how).toContainText('literal word undefined');
-
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('JSON error.');
-  await expect(limits).toContainText('Unsupported path segment: [0]');
-  await expect(limits).toContainText('no download link');
-
-  // Detail stays in closed disclosures.
-  const details = page.locator('.jstudio-technical');
-  await expect(details).toHaveCount(2);
-  expect(await details.nth(0).evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.nth(1).evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.nth(0).evaluate((el) => el.textContent ?? '')).toContain('$.site.length');
-  expect(await details.nth(0).evaluate((el) => el.textContent ?? '')).toContain('1.50');
-  expect(await details.nth(1).evaluate((el) => el.textContent ?? '')).toContain('600 lines');
-  expect(await details.nth(1).evaluate((el) => el.textContent ?? '')).toContain('120,000 characters');
-
-  // Visible FAQs and structured data align 1:1 when FAQs exist.
-  const visibleQuestions = (await page.locator('.faq-item summary').allTextContents()).map((v) => v.trim());
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'JSON Studio', isAccessibleForFree: true });
-  if (visibleQuestions.length > 0) {
-    const visibleAnswers = await page.locator('.faq-answer p').allTextContents();
-    expect(faqNode).toBeTruthy();
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(visibleAnswers);
-  } else {
-    expect(faqNode).toBeUndefined();
-  }
-
-  expect(uploads).toEqual([]);
+test('json-studio landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/data-tools/json-studio/');
 });
 
 test('json-studio replay: every live case in all three modes produces the exact text and meta through the real controls', async ({ page }) => {

@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'Four equal office segments',
+    advice: 'Add two bits to the prefix — a /24 becomes four /26s — which is also the default when New Prefix is left at prefix + 2.',
+  },
+  {
+    situation: 'Many tiny point-to-point links',
+    advice: 'Extend toward /30 or /31 for two-address links, keeping total subnets at or under 64 per run.',
+    next: { label: 'Check one subnet with Subnet Calculator', href: '/developer-tools/subnet-calculator/' },
+  },
+  {
+    situation: 'Covering an odd address range',
+    advice: 'When start and end do not align to a block, derive the tightest covering set first.',
+    next: { label: 'Convert a range to CIDR blocks', href: '/developer-tools/ip-range-to-cidr/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="cidr-split-result">
+    <h2 id="cidr-split-result" tabindex="-1">Example: 192.0.2.0/24 into /26</h2>
+    <p>Entering 192.0.2.0/24 with New Prefix 26 returns four rows: 192.0.2.0/26, .64/26, .128/26, and .192/26, each with its network, broadcast (.63, .127, .191, .255), and 62 usable hosts. The summary reads Split /24 into 4 × /26 subnet(s).</p>
+    <p>A new prefix at or below the block prefix snaps back to one row for the block itself. Asking for more than 64 subnets stops with a message naming the count.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="cidr-how-far"
+    title="How far should you split?"
+    intro="Longer prefixes mean more, smaller subnets."
+    options={settingChoices}
+  />
+</ToolLandingGuide>

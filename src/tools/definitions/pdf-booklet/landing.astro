@@ -1,0 +1,49 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const bookletChoices = [
+  {
+    situation: 'A short handout with blank backs in the imposed file',
+    advice: 'Keep the blanks. They complete the last fold so the printed pages stay in order.',
+  },
+  {
+    situation: 'A newsletter you plan to staple at the spine',
+    advice:
+      'Print two-sided with short-edge flipping, then fold and staple. The outer sheet already carries the covers.',
+    next: { label: 'Fit more pages on each sheet instead', href: '/pdf-tools/pdf-n-up/' },
+  },
+  {
+    situation: 'Source pages in the wrong order before imposing',
+    advice:
+      'Fix the order first, then impose again. The booklet keeps whatever sequence it receives.',
+    next: { label: 'Reverse the page order first', href: '/pdf-tools/pdf-reverse/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="pdf-booklet-example">
+    <h2 id="pdf-booklet-example" tabindex="-1">Example: an eight-page walking-club newsletter</h2>
+    <p>A walking club turns an eight-page newsletter into a handout for a meeting.</p>
+    <p>After opening the file with Choose PDF and selecting Impose Booklet, the result reads Imposed 8 source page(s) onto 4 sheet(s).</p>
+    <p>The first sheet pairs the back cover with the front cover. Fold the stack and every page falls in reading order.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="pdf-booklet-decisions"
+    title="Printing and folding choices"
+    intro="Decide how to handle blanks and duplex printing before you fold."
+    options={bookletChoices}
+  />
+</ToolLandingGuide>

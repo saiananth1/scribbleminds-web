@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -98,75 +98,8 @@ async function expectReplace(page: Page, expected: ReplaceCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('find-replace landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/text-tools\/find-replace\/$/);
-  await expect(page.getByRole('heading', { name: 'Find & Replace Text', level: 1 })).toBeVisible();
-
-  for (const id of ['replace-in-source-text', 'worked-examples', 'how-matching-and-replacement-work', 'limits-and-edge-cases']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and the staged landing behaviour; no downloads.
-  const steps = page.locator('.fr-steps');
-  await expect(steps).toContainText('Source text');
-  await expect(steps).toContainText('Replace All');
-  await expect(steps).toContainText('Treat Find as regular expression');
-  await expect(steps).toContainText('Case-insensitive');
-  await expect(steps).toContainText('replaced text only');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  // The worked table carries the probe-verified results exactly, including the
-  // $$5 contrast between split/join (literal) and regex mode (one $).
-  const guideRows = await page.locator('.fr-table tbody tr').evaluateAll((trs) =>
-    trs.map((tr) => [...tr.querySelectorAll('td')].map((cell) => cell.textContent?.trim() ?? '')),
-  );
-  expect(guideRows).toEqual([
-    ['Hello world! Hello again.', 'Hello → Hi', 'Neither checkbox', 'Hi world! Hi again.'],
-    ['Draft draft DRAFT', 'draft → final', 'Case-insensitive', 'final final final'],
-    ['Smith, John', '(\\w+), (\\w+) → $2, $1', 'Treat Find as regular expression', 'John, Smith'],
-    ['Total 5 due', '5 → $$5', 'Neither checkbox', 'Total $$5 due'],
-    ['Total 5 due', '\\d+ → $$5', 'Treat Find as regular expression', 'Total $5 due'],
-    ['x HELLO y hello', 'hello → [$&]', 'Case-insensitive', 'x [HELLO] y [hello]'],
-  ]);
-  await expect(page.locator('section[aria-labelledby="how-matching-and-replacement-work"]')).toContainText(
-    'With neither checkbox selected, none of this happens',
-  );
-  await expect(page.locator('section[aria-labelledby="how-matching-and-replacement-work"]')).toContainText('$2oo');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('There is no whole-word option');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('category');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('Empty Find changes nothing');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('no summary line, count, highlight or diff');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.fr-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('input.split(find).join(replace)');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('new RegExp(find');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('600 lines');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('120,000 characters');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Find & Replace Text', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('find-replace landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/text-tools/find-replace/');
 });
 
 test('find-replace worked examples replay through the real controls with exact text and no meta line', async ({ page }) => {

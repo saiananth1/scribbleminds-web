@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const screenshotChoices = [
+  {
+    situation: 'One chart or figure for a message or slide',
+    advice: 'Frame the figure tightly and keep Scale at its starting value. The PNG stays light enough to paste straight into chat.',
+  },
+  {
+    situation: 'Small labels or footnotes that must stay readable',
+    advice: 'Raise Scale so fine lines render cleanly. The file grows, so check it fits where you plan to send it.',
+    next: { label: 'Save the whole page as PNG', href: '/pdf-tools/pdf-to-png/' },
+  },
+  {
+    situation: 'The full page matters more than a clipped part',
+    advice: 'Leave the framing boxes at their full-page starting values, or render each page you need as its own image.',
+    next: { label: 'Convert pages to JPG', href: '/pdf-tools/pdf-to-jpg/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="pdf-screenshot-example">
+    <h2 id="pdf-screenshot-example" tabindex="-1">Example: lift a chart off page two</h2>
+    <p>Imagine a five-page slide deck where page two holds the chart you need for a message. Open the file, set Page to 2, and frame the chart with Offset X, Offset Y, Width, and Height.</p>
+    <p>Raise Scale for sharper lines, then select PDF Screenshot. The download is a single PNG showing only the framed chart, named after your document with the page added.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="pdf-screenshot-decisions"
+    title="Clip a region or save the whole page?"
+    intro="Match the framing to what your reader needs to see."
+    options={screenshotChoices}
+  />
+</ToolLandingGuide>

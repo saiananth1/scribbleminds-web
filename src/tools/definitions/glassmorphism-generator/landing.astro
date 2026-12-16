@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import type { Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,361 +10,42 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
 
-const sections = [
-  { id: 'generate-glass-css', label: 'Generate glass CSS' },
-  { id: 'worked-examples', label: 'Worked examples' },
-  { id: 'how-output-is-assembled', label: 'How the output is assembled' },
-  { id: 'limits-and-errors', label: 'Limits and errors' },
-] as const;
-
-// CSS strings verified against the slug === 'glassmorphism-generator'
-// branch of src/tools/suite/design-suite.ts in
-// .scratch/glassmorphism-generator-probe/probe.mjs (plain-JS replication of
-// the branch assembly), with field labels, starting values and ranges
-// from src/tools/suite/registry.ts.
-const examples = [
+const settingChoices = [
   {
-    title: 'Defaults — blur 14, tint 0.24',
-    inputs: 'Backdrop blur (px) 14 · White tint opacity (0.05–0.95) 0.24',
-    css: [
-      'background: rgba(255, 255, 255, 0.24);',
-      'backdrop-filter: blur(14px);',
-      '-webkit-backdrop-filter: blur(14px);',
-      'border: 1px solid rgba(255, 255, 255, 0.35);',
-      'border-radius: 12px;',
-    ].join('\n'),
+    situation: 'Subtle overlay cards',
+    advice: 'Try 6px blur at 0.05 tint for a whisper of frost that keeps photo detail visible underneath.',
   },
   {
-    title: 'Heavy blur, light tint — blur 32, tint 0.12',
-    inputs: 'Backdrop blur (px) 32 · White tint opacity (0.05–0.95) 0.12',
-    css: [
-      'background: rgba(255, 255, 255, 0.12);',
-      'backdrop-filter: blur(32px);',
-      '-webkit-backdrop-filter: blur(32px);',
-      'border: 1px solid rgba(255, 255, 255, 0.35);',
-      'border-radius: 12px;',
-    ].join('\n'),
+    situation: 'Bold frosted navigation',
+    advice: 'Push toward 32px blur at 0.12 tint for readable text over busy backdrops, keeping the fixed border for definition.',
   },
   {
-    title: 'Soft blur, stronger tint — blur 6, tint 0.5',
-    inputs: 'Backdrop blur (px) 6 · White tint opacity (0.05–0.95) 0.5',
-    css: [
-      'background: rgba(255, 255, 255, 0.5);',
-      'backdrop-filter: blur(6px);',
-      '-webkit-backdrop-filter: blur(6px);',
-      'border: 1px solid rgba(255, 255, 255, 0.35);',
-      'border-radius: 12px;',
-    ].join('\n'),
+    situation: 'Artwork behind the glass',
+    advice: 'Generate the backdrop gradient first, then layer this frost block above it for depth.',
+    next: { label: 'Generate backdrop gradients', href: '/design-tools/gradient-generator/' },
   },
-  {
-    title: 'Field minimum edges — blur 0, tint 0.05',
-    inputs: 'Backdrop blur (px) 0 · White tint opacity (0.05–0.95) 0.05',
-    css: [
-      'background: rgba(255, 255, 255, 0.05);',
-      'backdrop-filter: blur(0px);',
-      '-webkit-backdrop-filter: blur(0px);',
-      'border: 1px solid rgba(255, 255, 255, 0.35);',
-      'border-radius: 12px;',
-    ].join('\n'),
-  },
-] as const;
-
-const assembled = [
-  'background: rgba(255, 255, 255, <alpha>);',
-  'backdrop-filter: blur(<blur>px);',
-  '-webkit-backdrop-filter: blur(<blur>px);',
-  'border: 1px solid rgba(255, 255, 255, 0.35);',
-  'border-radius: 12px;',
-].join('\n');
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-  <section class="gmg-section" aria-labelledby="generate-glass-css">
-    <h2 id="generate-glass-css" tabindex="-1">Set the two fields, then select Generate Glass CSS</h2>
-    <ol class="gmg-steps">
-      <li>
-        <span>
-          <strong>Set Backdrop blur (px).</strong> It starts at 14. This is the primary field on
-          the landing stage, so it is the one shown first; the blur value is written into both
-          backdrop-filter lines.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Set White tint opacity (0.05–0.95).</strong> It starts at 0.24 and appears with
-          the other field once the workspace opens. There is no tint colour picker: the number
-          becomes the alpha channel of a fixed white background, so 0.24 produces
-          <code>background: rgba(255, 255, 255, 0.24);</code>
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Select Generate Glass CSS.</strong> The result line reads
-          <code>Glassmorphism (14px blur, 24% tint)</code> at the starting values, and the code
-          block shows the same five declarations as a block. A blue gradient bar appears above
-          the code. <strong>Copy output</strong> copies the five-line block.
-        </span>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="glass-card-example">
+    <h2 id="glass-card-example" tabindex="-1">Example: light frosted panel over a photo</h2>
+    <p>Blur 14 with 0.24 tint prints five lines — white rgba() background, backdrop-filter plus the -webkit- prefix, fixed border, and 12px radius. The summary reads “Glassmorphism (14px blur, 24% tint)” beside one swatch.</p>
+    <p>Only blur and tint are adjustable, with no saturation, shadow, or tint-color control. Test the panel over both light and dark imagery before shipping.</p>
   </section>
 
-  <section class="gmg-section" aria-labelledby="worked-examples">
-    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
-    <p>Set the fields as shown:</p>
-    <ul class="gmg-examples">
-      {examples.map((example) => (
-        <li>
-          <h3>{example.title}</h3>
-          <pre class="gmg-css"><code>{example.css}</code></pre>
-          <p class="gmg-meta">{example.inputs}</p>
-        </li>
-      ))}
-    </ul>
-    <p>
-      Only the first three lines change between examples. The border line and the radius line are
-      identical in every block, and the tint keeps its plain number form: 0.5 (not 0.50) in the
-      third example, with <code>rgba(255, 255, 255, 0.05)</code> at the lowest tint field value.
-    </p>
-  </section>
+  <ToolGuideOptions
+    id="glass-strength-choice"
+    title="How strong should the frost be?"
+    intro="Small blur with faint tint stays airy; larger values read as solid ice."
+    options={settingChoices}
+  />
 
-  <section class="gmg-section" aria-labelledby="how-output-is-assembled">
-    <h2 id="how-output-is-assembled" tabindex="-1">Five lines: tint, two blur lines, then fixed border and radius</h2>
-    <p>Every result is assembled in this order, joined by line breaks:</p>
-    <pre class="gmg-css"><code>{assembled}</code></pre>
-    <ul class="gmg-units">
-      <li><strong>White tint opacity (0.05–0.95)</strong> — the alpha channel of the background. The red, green and blue channels are always 255, 255, 255, and the number is written as itself with no fixed decimal places.</li>
-      <li><strong>Backdrop blur (px)</strong> — the blur amount in the standard <code>backdrop-filter</code> line, written in px after rounding to a whole number.</li>
-      <li><strong>Prefixed blur line</strong> — <code>-webkit-backdrop-filter</code> follows with the identical blur value. The standard line is written first in this block, not the prefixed one.</li>
-      <li><strong>Border</strong> — always <code>border: 1px solid rgba(255, 255, 255, 0.35);</code> There is no border width, colour or opacity field.</li>
-      <li><strong>Border radius</strong> — always <code>border-radius: 12px;</code> There is no radius field, so rounder or squarer corners are an edit to make after copying.</li>
-    </ul>
-    <p>
-      The fields carry these ranges: Backdrop blur (px) from 0 to 40 in steps of 1, and White
-      tint opacity from 0.05 to 0.95 in steps of 0.02. The result line is a summary, not CSS:
-      it rounds the tint to a whole percent, as in
-      <code>Glassmorphism (32px blur, 12% tint)</code> for the second worked example.
-    </p>
-  </section>
-
-  <section class="gmg-section" aria-labelledby="limits-and-errors">
-    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and the fixed lines</h2>
-    <dl class="gmg-rows">
-      <div>
-        <dt>Blur only — no saturation, shadow or tint colour</dt>
-        <dd>
-          The filter value is blur alone on both lines. The output never contains the
-          <code>saturate()</code> function, never contains a <code>box-shadow</code> declaration
-          and never contains a tint other than white, so dark glass, saturated glass and a soft
-          shadow have to be written by hand in your stylesheet.
-        </dd>
-      </div>
-      <div>
-        <dt>The gradient bar is not the glass effect</dt>
-        <dd>
-          The preview above the code is a blue gradient bar at 88px high, in the same colours at
-          every setting. It does not carry the generated background, blur, border or radius, so
-          judge the frosted effect only after applying the copied block to an element of your
-          own over an image or gradient. Over a flat colour there is nothing behind the pane for
-          the blur to soften, and the panel reads as a pale tinted box.
-        </dd>
-      </div>
-      <div>
-        <dt>Outputs</dt>
-        <dd>
-          The result-line summary, the gradient bar, the five-line code block and Copy output.
-          The result line and the code block are different text: the line summarises blur and
-          tint percent, and the block carries the declarations. There is no download and no table.
-        </dd>
-      </div>
-    </dl>
-    <details class="gmg-technical">
-      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="gmg-rows">
-          <div>
-            <dt>Alpha clamping and formatting</dt>
-            <dd>
-              The processor clamps the tint to 0.05–0.95 but does not round it: it interpolates
-              the number directly into rgba(), so a supplied 0.123 stays 0.123 in the background
-              line while the result line rounds it to 12%. Values outside the range are held at
-              the edges: a supplied 0 produces rgba(255, 255, 255, 0.05) and a supplied 1.5
-              produces rgba(255, 255, 255, 0.95).
-            </dd>
-          </div>
-          <div>
-            <dt>Blur rounding, floor and ceiling</dt>
-            <dd>
-              Backdrop blur is rounded to a whole number and held at 0 or above, so 14.6 at the
-              starting tint produces blur(15px) on both lines and a negative blur produces
-              blur(0px). The processor sets no upper limit: a supplied 55 produces blur(55px),
-              even though the field itself is shaped from 0 to 40.
-            </dd>
-          </div>
-          <div>
-            <dt>Cleared and missing values</dt>
-            <dd>
-              Clearing both number fields therefore produces blur(0px) with a 0.05 tint — the
-              cleared blur reads as 0 and the cleared tint is clamped up to the 0.05 floor.
-              Missing numeric values at processor level instead fall back to the starting
-              values, 14 and 0.24.
-            </dd>
-          </div>
-          <div>
-            <dt>Preview bar</dt>
-            <dd>
-              The preview is a gradient bar from #2251ff to #00a9f4 at 135deg, 88px high, with the
-              same colours whatever blur and tint are set. The generated declarations are not
-              applied to it.
-            </dd>
-          </div>
-          <div>
-            <dt>Applying the block</dt>
-            <dd>
-              Paste the five declarations onto the element that should look like glass. The blur
-              acts on what sits behind that element, so the backdrop behind it — a photo,
-              gradient or busy page section — is what the frost softens.
-            </dd>
-          </div>
-          <div>
-            <dt>Errors</dt>
-            <dd>
-              This branch defines no refusal: any two numbers produce a five-line block. If
-              copying is blocked, the message is “Clipboard access is blocked. Select the output
-              text and copy manually.”
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </details>
+  <section class="limits-guide" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Glassmorphism limits</h2>
+    <p>The block never contains saturate(), a tint color choice, shadow lines, or editable border and radius values: blur, white tint, two prefixes, fixed border, fixed radius.</p>
+    <p>Opacity clamps to 0.05–0.95 unrounded while blur rounds to whole pixels at zero or above, so out-of-range entries still produce a block.</p>
   </section>
 </ToolLandingGuide>
-
-<style>
-  .gmg-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  .gmg-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .gmg-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .gmg-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .gmg-section p { margin: 0; max-inline-size: 74ch; }
-  .gmg-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .gmg-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: gmg-step;
-  }
-  .gmg-steps li {
-    counter-increment: gmg-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .gmg-steps li::before {
-    content: counter(gmg-step);
-    display: grid;
-    place-items: center;
-    min-inline-size: 2rem;
-    min-block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .gmg-steps span { min-inline-size: 0; }
-
-  .gmg-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
-  .gmg-examples li {
-    display: grid;
-    gap: 4px;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .gmg-examples h3 { margin: 0; }
-  .gmg-examples p { overflow-wrap: anywhere; }
-  .gmg-css {
-    margin: 0;
-    padding: 12px 14px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-    font-variant-numeric: tabular-nums;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-  .gmg-section .gmg-css code { font-size: 0.875rem; line-height: 1.55; }
-  .gmg-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
-
-  .gmg-units { display: grid; gap: 6px; margin: 0; padding-inline-start: 1.25rem; }
-  .gmg-units li { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-
-  .gmg-rows { display: grid; margin: 0; }
-  .gmg-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .gmg-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .gmg-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .gmg-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  .gmg-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .gmg-technical summary {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    justify-content: space-between;
-    min-block-size: 44px;
-    padding-block: 16px;
-    border-radius: 0;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-    list-style: none;
-    cursor: pointer;
-  }
-  .gmg-technical summary::-webkit-details-marker { display: none; }
-  .gmg-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .gmg-technical[open] :global(svg) { transform: rotate(90deg); }
-  .gmg-technical summary:is(:hover, :focus-visible) {
-    color: var(--primary-pressed, #1c44dc);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-  .gmg-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .gmg-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .gmg-section * { transition: none; }
-  }
-</style>

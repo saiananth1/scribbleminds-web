@@ -1,0 +1,30 @@
+---
+import Icon from './Icon.astro';
+
+interface Props { variant: 'generic' | 'converter' | 'form' | 'editor' }
+const { variant } = Astro.props;
+const replace = variant === 'form' || variant === 'editor';
+---
+<div class="preview-toolbar">
+  {variant === 'editor' && (
+    <div class="preview-zoom" role="group" aria-label="Preview zoom">
+      <button type="button" class="preview-zoom-button" data-zoom-out aria-label="Zoom out">−</button>
+      <span class="preview-zoom-label" data-zoom aria-live="polite">100%</span>
+      <button type="button" class="preview-zoom-button" data-zoom-in aria-label="Zoom in">+</button>
+      <button type="button" class="preview-zoom-button" data-zoom-fit aria-label="Fit width">Fit</button>
+    </div>
+  )}
+  <p class="converter-preview-meta"
+    data-editor-meta={variant === 'editor' ? '' : undefined}
+    data-generic-meta={variant === 'generic' ? '' : undefined}
+    data-converter-meta={variant === 'converter' ? '' : undefined}
+    data-preview-meta={variant === 'form' ? '' : undefined}
+  ></p>
+  <button type="button" class="button secondary workspace-upload-again"
+    data-upload-again={!replace ? '' : undefined}
+    data-replace={replace ? '' : undefined}
+    aria-label="Upload again" title="Upload again">
+    <Icon name="upload" size={16} />
+    <span>Upload again</span>
+  </button>
+</div>

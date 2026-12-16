@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const roiChoices = [
+  {
+    situation: 'Comparing wins from stakes of different sizes',
+    advice: 'Read Return Multiple beside ROI (%). A smaller stake can post the higher rate while the larger stake banks more cash.',
+  },
+  {
+    situation: 'Spreading one gain across several years',
+    advice: 'ROI totals the whole holding period with no yearly rate. Annualize the same start and end balances to weigh the result against yearly benchmarks.',
+    next: { label: 'Annualize growth in CAGR Calculator', href: '/utilities-tools/cagr-calculator/' },
+  },
+  {
+    situation: 'Checking what a sale leaves after unit cost',
+    advice: 'ROI treats the stake as one lump sum. Break the same sale into margin and markup over unit cost before repricing.',
+    next: { label: 'Check margin in Profit Margin Calculator', href: '/business-tools/profit-margin/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="roi-calculator-example">
+    <h2 id="roi-calculator-example" tabindex="-1">Example: a bike bought for 1,000 and sold for 1,450</h2>
+    <p>Say a bike bought for 1,000 resells for 1,450. The rows read Net Profit 450.00, ROI (%) 45%, and Return Multiple 1.45. The headline summary reads ROI: 45%.</p>
+    <p>Flip the figures, with 1,450 invested and 1,000 returned. The rows read Net Profit -450.00, ROI (%) -31.03%, and Return Multiple 0.69. Negative rows mark a loss, using the same formula as a gain.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="roi-calculator-decisions"
+    title="Reading the three rows and what comes next"
+    intro="Match the result to the comparison or cost check that follows."
+    options={roiChoices}
+  />
+</ToolLandingGuide>

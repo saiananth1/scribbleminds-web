@@ -1,6 +1,6 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 import type { Locale } from '../../../i18n';
 
@@ -10,392 +10,71 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
+
+const validationFixes = [
+  {
+    situation: 'Duplicate headers or trailing commas',
+    advice: 'Rename repeated columns (including case variants like city and City) or strip extra trailing commas at line ends before running CSV Validator again.',
+  },
+  {
+    situation: 'Problems is None, but Empty cells is high',
+    advice: 'Your table is rectangular, so check which specific columns hold blank or whitespace-only cells before filling defaults.',
+    next: { label: 'Count gaps per column in CSV Missing', href: '/data-tools/csv-missing/' },
+  },
+  {
+    situation: 'Row widths match, but spacing or duplicates look messy',
+    advice: 'Normalize outer cell whitespace, collapse blank lines, and deduplicate accidental repeat records into clean comma-separated CSV.',
+    next: { label: 'Trim spaces and dedupe in CSV Cleaner', href: '/data-tools/csv-cleaner/' },
+  },
+];
 ---
 
-<ToolLandingGuide
-  marketing={marketing}
-  sections={[
-    { id: 'validate-steps', label: 'Validate' },
-    { id: 'what-is-checked', label: 'Checks' },
-    { id: 'how-csv-is-read', label: 'Reading the CSV' },
-    { id: 'input-and-output', label: 'Input and output' },
-    { id: 'if-it-fails', label: 'If it fails' },
-  ]}
-  singleColumn
->
-  <div class="cv-guide">
-    <section class="cv-section" aria-labelledby="validate-steps">
-      <h2 id="validate-steps" tabindex="-1">Check CSV headers and row widths before importing</h2>
-      <ol class="cv-steps">
-        <li>
-          <h3>Paste, or import a file into the text box</h3>
-          <p>
-            Paste rows into <strong>Input text</strong>, or choose <strong>Import file (optional)</strong>
-            for a <code>.csv</code>, <code>.tsv</code> or <code>.txt</code> file. Importing reads the file
-            as text into that same box and validates it straight away. There is no delimiter field and no
-            header on/off choice on this page — the first remaining row is always the header, and the
-            delimiter is chosen from the first line only (see &ldquo;How the CSV is read&rdquo;).
-          </p>
-        </li>
-        <li>
-          <h3>Select CSV Validator</h3>
-          <p>
-            Select <strong>CSV Validator</strong>. Editing the text afterwards does not re-run the checks —
-            select the button again to validate the current box contents.
-          </p>
-        </li>
-        <li>
-          <h3>Read the meta line, then the Check / Result table</h3>
-          <p>
-            When problems are found the line above the output reads <code>&lt;N&gt; problem(s) found.</code>;
-            when none are found it reads <code>CSV looks valid: headers unique, all rows rectangular.</code>
-            Either way the table follows: four rows — <code>Columns</code>, <code>Data rows</code>,
-            <code>Empty cells</code> and <code>Problems</code>. The <code>Problems</code> cell lists every
-            finding, or reads <code>None</code>. The table itself is the result — this tool produces no text
-            output, copy button or download for it.
-          </p>
-        </li>
-      </ol>
-
-      <div class="cv-example">
-        <h3>Worked example — a valid file with an empty cell</h3>
-        <pre><code>name,team,score
-"Reyes, Amelia",Lisbon,98
-Jonas,Oslo,
-Priya,Porto,90</code></pre>
-        <p>
-          The meta line reads <code>CSV looks valid: headers unique, all rows rectangular.</code> and the
-          table is exactly:
-        </p>
-        <div class="cv-stats-wrap" role="region" aria-labelledby="validate-steps" tabindex="0">
-          <table class="cv-stats">
-            <thead>
-              <tr><th scope="col">Check</th><th scope="col">Result</th></tr>
-            </thead>
-            <tbody>
-              <tr><th scope="row">Columns</th><td>3</td></tr>
-              <tr><th scope="row">Data rows</th><td>3</td></tr>
-              <tr><th scope="row">Empty cells</th><td>1</td></tr>
-              <tr><th scope="row">Problems</th><td>None</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p>
-          <code>Reyes, Amelia</code> is one cell because its comma sits inside quotes, so every data row
-          has the header&rsquo;s 3 cells. Jonas has no score: that empty cell is counted in
-          <code>Empty cells</code> (1) but it is not a problem — empty data cells never add to the problem
-          count, and the meta line still reads valid.
-        </p>
-      </div>
-
-      <div class="cv-example">
-        <h3>Worked example — duplicate header and ragged rows</h3>
-        <pre><code>Name,name,score,city,note
-Ana,Ana,10,Porto
-Bob,Bob,20,Oslo,extra,more</code></pre>
-        <p>
-          The meta line reads <code>3 problem(s) found.</code>, with Columns 5, Data rows 2 and Empty cells 0,
-          and the <code>Problems</code> cell reads verbatim:
-        </p>
-        <pre><code>Duplicate header: “name”. Row 2 has 4 cell(s), expected 5. Row 3 has 6 cell(s), expected 5.</code></pre>
-        <p>
-          <code>Name</code> and <code>name</code> collide because header names are compared after trimming,
-          ignoring letter case; the message quotes the later spelling, <code>name</code>. Row 2 is one cell
-          short of the header&rsquo;s 5 and Row 3 is one cell long. Header findings come first, then row-width
-          findings in row order, joined into the one cell with single spaces.
-        </p>
-      </div>
-    </section>
-
-    <section class="cv-section" aria-labelledby="what-is-checked">
-      <h2 id="what-is-checked" tabindex="-1">What is checked — and what is not</h2>
-      <p class="cv-lede">
-        The validator runs exactly two kinds of check: duplicate header names, and data-row widths against
-        the header. Everything else in the table is a count. There are no severity levels — every finding is
-        one entry in the same list, and the meta line counts them all.
-      </p>
-      <dl class="cv-rows">
-        <div>
-          <dt>Duplicate headers</dt>
-          <dd>Header names are trimmed, then compared ignoring letter case. Each repeat after the first adds one problem in the form <code>Duplicate header: “&lt;name&gt;”.</code>, quoting that later header&rsquo;s trimmed spelling — so <code>Name,NAME</code> reports <code>Duplicate header: “NAME”.</code>, and three headers with the same name report two problems. Whitespace around a name does not disguise it: <code> name ,name</code> is still a duplicate.</dd>
-        </div>
-        <div>
-          <dt>Row width</dt>
-          <dd>Every data row must have exactly as many cells as the header row. A short row and a long row are both reported, in the form <code>Row &lt;n&gt; has &lt;m&gt; cell(s), expected &lt;k&gt;.</code> — for example <code>Row 2 has 4 cell(s), expected 5.</code> A trailing comma counts as an extra cell: <code>1,2,</code> under a 2-column header is 3 cells, not 2.</dd>
-        </div>
-        <div>
-          <dt>Row numbers</dt>
-          <dd>Row 1 is the header row, so the first data row is Row 2. Numbers count the rows that remain after blank and all-empty rows are dropped, and after quoted line breaks merge physical lines into one row — so a reported row number can differ from the line number in your editor. A blank line in the middle of the file shifts every later row number up by one.</dd>
-        </div>
-        <div>
-          <dt>Empty cells</dt>
-          <dd>Empty cells are only counted, never reported as problems. A cell that is empty after trimming — a genuinely blank cell or a whitespace-only cell — adds 1 to <code>Empty cells</code>. Cells that are absent do not exist to be counted: the missing trailing cell of a short row adds nothing, while an extra blank cell at the end of a long row (a trailing comma) does count.</dd>
-        </div>
-        <div>
-          <dt>Blank headers</dt>
-          <dd>A header cell that is empty or whitespace-only is renamed before any check runs, to <code>column&lt;position&gt;</code> taken from the first position of that exact cell text — so a single blank header reads <code>column1</code> and the file can still validate cleanly. The processor&rsquo;s <code>A header cell is empty.</code> message therefore never appears: renaming happens first, and a blank header is only ever reported when its fallback name collides with another header (details below).</dd>
-        </div>
-        <div>
-          <dt>Not checked</dt>
-          <dd>Values themselves are not validated: cell types, dates, number formats and allowed words are ignored, duplicate data rows are allowed, and no column is required to exist. Quote problems are not reported as such either — the parser merges or swallows text (details below), and only the resulting row counts and widths show up in this table.</dd>
-        </div>
-      </dl>
-      <details class="cv-technical">
-        <summary>Blank headers, fallbacks and repeated names <Icon name="chevron" size={20} /></summary>
-        <div>
-          <ul>
-            <li>One blank header: <code>,score</code> renames the blank to <code>column1</code> and validates with Problems <code>None</code>. Two identical blank cells take the same fallback, so <code>,score,</code> becomes <code>column1,score,column1</code> and reports <code>Duplicate header: “column1”.</code></li>
-            <li>Blanks that differ count as different cells: a header row of space, <code>score</code>, two spaces renames to <code>column1,score,column2</code> and validates cleanly, because the fallback position is the first occurrence of that exact blank text.</li>
-            <li>A fallback can also collide with a real name: <code>column2,,x</code> renames the blank to <code>column2</code>, giving two <code>column2</code> headers and the problem <code>Duplicate header: “column2”.</code> Rename blank headers in the source instead of relying on fallbacks.</li>
-            <li>Repeats are counted per extra occurrence: <code>a,A,A</code> reports <code>Duplicate header: “A”.</code> twice, and the meta line reads <code>2 problem(s) found.</code></li>
-          </ul>
-        </div>
-      </details>
-    </section>
-
-    <section class="cv-section" aria-labelledby="how-csv-is-read">
-      <h2 id="how-csv-is-read" tabindex="-1">How the CSV is read</h2>
-      <p class="cv-lede">
-        The parser chooses one delimiter from the first line, always treats the first remaining row as the
-        header, and takes the expected width from that header row. There is no field on this page to override
-        any of those choices.
-      </p>
-      <dl class="cv-rows">
-        <div>
-          <dt>Delimiter, from line one only</dt>
-          <dd>Only the first line is examined. Commas, tabs, semicolons and pipes are counted there, the most frequent becomes the delimiter, and ties go to the earliest candidate in that order — comma, then tab, then semicolon, then pipe. If the first line contains none of them, comma is used. Later lines never change the choice, so data rows written with a different separator stay inside single cells and usually fail the width check.</dd>
-        </div>
-        <div>
-          <dt>Quoted fields</dt>
-          <dd>A double quote anywhere in a field switches quoted reading on or off; the quote characters themselves are not kept. Inside a quoted field the delimiter and line breaks are ordinary characters, and two double quotes (<code>""</code>) read as one <code>"</code>. Text after a closing quote continues in the same cell.</dd>
-        </div>
-        <div>
-          <dt>Line endings and blank rows</dt>
-          <dd>CRLF, LF and CR line endings all end a row. Rows whose cells are all empty after trimming — blank lines anywhere, and lines of commas only such as <code>,,</code> — are dropped before the header row is chosen and before data rows are counted, so they never appear as width problems.</dd>
-        </div>
-        <div>
-          <dt>Header row sets the width</dt>
-          <dd>The first remaining row is the header. Header cells are trimmed, blank ones take the fallback names described above, and the header&rsquo;s cell count is the width every data row is compared against — not the widest row in the file.</dd>
-        </div>
-      </dl>
-      <details class="cv-technical">
-        <summary>Parser quirks that change the verdict <Icon name="chevron" size={20} /></summary>
-        <div>
-          <ul>
-            <li>Delimiter counting respects no quotes: characters inside quotes on the first line are counted too. <code>"a,b";c</code> counts one comma and one semicolon, the tie goes to comma, and the file validates as a single column. Keep quoted commas out of the first line, or put the intended separator in the header line more often than any rival.</li>
-            <li>The delimiter is read from the physical first line, even when that line is blank. A file opening with a blank line before a semicolon header therefore validates with comma as the delimiter and Columns 1. Remove leading blank lines before validating semicolon, tab or pipe files.</li>
-            <li>A stray quote in the middle of a value toggles quoted reading just like an opening quote. In <code>say "hi, there</code> the comma and the following line are swallowed into that cell until the next quote, merging two rows into one — and if the merged row still has the header&rsquo;s width, no problem is reported at all. Fix stray quotes in the source.</li>
-            <li>A quote that is never closed keeps quoted reading to the end of the input: the rest of the text becomes one cell. Under a 2-column header, <code>"x,2</code> followed by more lines validates as Data rows 1 with the problem <code>Row 2 has 1 cell(s), expected 2.</code> Close the quote in the source and validate again.</li>
-            <li>Space is not a candidate delimiter, so space-separated rows such as <code>Ana Porto 10</code> validate as one column. A pasted byte-order mark at the very start is removed by the later trimming of the first header cell, which then compares as its plain name.</li>
-          </ul>
-        </div>
-      </details>
-    </section>
-
-    <section class="cv-section" aria-labelledby="input-and-output">
-      <h2 id="input-and-output" tabindex="-1">Input and output requirements</h2>
-      <dl class="cv-rows">
-        <div>
-          <dt>Input controls</dt>
-          <dd>An <strong>Input text</strong> box (9 rows) holding the delimited text, plus an optional file import accepting <code>.csv</code>, <code>.tsv</code> or <code>.txt</code>. Choosing a file — or dropping one onto the input panel — reads it as text into the box and runs the validation. There are no other fields to set for this tool.</dd>
-        </div>
-        <div>
-          <dt>Limits</dt>
-          <dd>The validator sets no row, column or byte cap of its own: every row left after all-empty rows are dropped is counted. A header-only file validates with Data rows 0 and Problems <code>None</code>, and a single-column file validates as Columns 1 as long as every data row has one cell.</dd>
-        </div>
-        <div>
-          <dt>Output</dt>
-          <dd>The meta line (either form quoted under step 3) and a Check / Result table with the same four rows for every file, whatever its size: Columns, Data rows, Empty cells, Problems. The <code>Problems</code> cell grows by one entry per finding. The validation branch returns that table only: no text output, copy button or download is produced for it.</dd>
-        </div>
-      </dl>
-      <details class="cv-technical">
-        <summary>Limits behind the page <Icon name="chevron" size={20} /></summary>
-        <div>
-          <ul>
-            <li>The output table always has the same five lines (heading plus four rows); only the values change. The workbench table area scrolls at a maximum height of 420px rather than truncating rows, unlike its text previews — with four result rows, the height limit is reached only through a very long Problems cell.</li>
-            <li>Because rows are tested after trimming, a data row of commas and spaces and a genuinely blank line are indistinguishable: both are dropped before counting, and neither is reported.</li>
-          </ul>
-        </div>
-      </details>
-    </section>
-
-    <section class="cv-section" aria-labelledby="if-it-fails">
-      <h2 id="if-it-fails" tabindex="-1">If validation stops, or the verdict looks wrong</h2>
-      <dl class="cv-rows cv-rows-failures">
-        <div>
-          <dt>&ldquo;Enter CSV text (or import a .csv file) first.&rdquo;</dt>
-          <dd>No rows remain after all-empty rows are dropped: the box is empty, holds only whitespace, or holds only blank and comma-only lines. Add a non-empty header row of column names — a header-only file is enough to produce the table, with Data rows 0 — then select CSV Validator again.</dd>
-        </div>
-        <div>
-          <dt>A duplicate is reported for headers that look different</dt>
-          <dd>Comparison trims surrounding spaces and ignores letter case, and the message quotes the later header&rsquo;s spelling. <code>Name</code> followed by <code>NAME</code>, or by <code> name </code>, is a repeat. Rename the later column in the header row and validate again.</dd>
-        </div>
-        <div>
-          <dt>Row numbers do not match the editor</dt>
-          <dd>Row 1 is the header and numbering counts only the rows that remain: blank and all-empty lines are dropped, and a quoted field spanning two physical lines is one row. Count rows the same way — first remaining row is Row 1 — to find the reported row.</dd>
-        </div>
-        <div>
-          <dt>Columns reads 1, or the file reads valid in one column</dt>
-          <dd>The delimiter comes from the first line alone, quotes included, and a blank first line forces comma. Check that the intended separator is the most frequent candidate on the header line and that no blank line precedes it. There is no delimiter setting on this page to fall back on, so fix the first line in the source text and validate again.</dd>
-        </div>
-        <div>
-          <dt>Blank headers pass, duplicate column1 does not</dt>
-          <dd>Blank header cells are renamed to <code>column&lt;position&gt;</code> before checking, so a lone blank header validates cleanly while two identical blank cells both become <code>column1</code> and report <code>Duplicate header: “column1”.</code> Give blank columns real names in the source.</dd>
-        </div>
-        <div>
-          <dt>&ldquo;CSV looks valid&rdquo; but the import still fails</dt>
-          <dd>This verdict covers structure only: unique trimmed headers and rectangular rows. Dates, types, required columns, duplicate data rows and empty cells are not problems here — confirm those against the destination&rsquo;s own rules before importing.</dd>
-        </div>
-      </dl>
-    </section>
-  </div>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="val-guide guide-tip" aria-labelledby="validation-example">
+    <h2 id="validation-example" tabindex="-1">How ragged rows and duplicate headers are flagged</h2>
+    <p>Headers are trimmed and compared without case sensitivity, so <code>city</code> and <code>City</code> collide. Quoted commas like <code>"Reyes, Amelia"</code> stay in one cell, while missing or extra delimiters change the cell count and trigger a row-level problem.</p>
+    <div class="val-example">
+      <p class="val-example-label">Pasted input (4 columns expected)</p>
+      <pre><code>name,city,City,score
+"Reyes, Amelia",Lisbon,PT,98
+Kenji Sato,Tokyo,JP
+Nora Lind,Oslo,NO,85,extra</code></pre>
+      <p class="val-example-label">Check summary</p>
+      <pre><code>Columns: 4 · Data rows: 3 · Empty cells: 0
+Problems: Duplicate header: “City”.
+Row 3 has 3 cell(s), expected 4.
+Row 4 has 5 cell(s), expected 4.</code></pre>
+    </div>
+    <p>An unclosed quote merges subsequent lines into one cell until the next quote. Because CSV Validator outputs a read-only diagnostic table rather than CSV text, fix flagged lines in your editor or a cleaning tool before importing.</p>
+  </section>
+  <ToolGuideOptions
+    id="fix-validation-errors"
+    title="How to resolve common CSV validation results"
+    intro="Use the five-row Check table to decide whether your file needs header edits, blank-cell auditing, or cleanup."
+    options={validationFixes}
+  />
 </ToolLandingGuide>
 
 <style>
-  .cv-guide {
+  .val-example {
     display: grid;
-    gap: 20px;
+    gap: 8px 20px;
+    margin-block: 20px;
     min-inline-size: 0;
-    color: var(--text, #333);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .val-example-label { font-weight: 600; }
+  .val-example pre {
+    margin: 0;
+    padding: 16px;
+    background: var(--canvas-softer);
+    overflow: auto;
+    font-size: .875rem;
     line-height: 1.6;
   }
-  .cv-section { display: grid; gap: 20px; min-inline-size: 0; }
-  .cv-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .cv-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .cv-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .cv-section p { max-inline-size: 72ch; margin: 0; }
-  .cv-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .cv-section a:hover, .cv-section a:focus-visible { text-decoration-thickness: 2px; }
-  .cv-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .cv-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: cv-step; }
-  .cv-steps li {
-    counter-increment: cv-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .cv-steps li::before {
-    content: counter(cv-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .cv-steps p { margin: 0; }
-
-  .cv-example {
-    display: grid;
-    gap: 12px;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .cv-example pre {
-    margin: 0;
-    padding: 12px;
-    overflow-x: auto;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-    font-size: 0.8125rem;
-    line-height: 1.5;
-    white-space: pre;
-  }
-  .cv-stats-wrap {
-    overflow-x: auto;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-    min-inline-size: 0;
-  }
-  .cv-stats-wrap:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
-  .cv-stats {
-    border-collapse: collapse;
-    font-size: 0.875rem;
-    font-variant-numeric: tabular-nums;
-  }
-  .cv-stats th, .cv-stats td {
-    padding: 8px 12px;
-    border-block-end: 1px solid var(--line, #e6e6e6);
-    text-align: start;
-  }
-  .cv-stats thead th {
-    background: var(--canvas-soft, #f7f7f7);
-    font-weight: 700;
-    color: var(--deep-blue, #051c2c);
-    white-space: nowrap;
-  }
-  .cv-stats tbody th { font-weight: 600; white-space: nowrap; }
-  .cv-stats td { overflow-wrap: anywhere; }
-
-  .cv-rows { display: grid; margin: 0; }
-  .cv-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .cv-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .cv-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .cv-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .cv-rows dd { margin: 0; max-inline-size: 76ch; }
-
-  .cv-technical { border-block: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .cv-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    font-weight: 600;
-    color: var(--deep-blue, #051c2c);
-    cursor: pointer;
-    list-style: none;
-  }
-  .cv-technical summary::-webkit-details-marker { display: none; }
-  .cv-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .cv-technical[open] summary :global(svg) { transform: rotate(90deg); }
-  .cv-technical summary:hover, .cv-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
-  .cv-technical > div { display: grid; gap: 12px; padding-block-end: 20px; max-inline-size: 76ch; }
-  .cv-technical ul { margin: 0; padding-inline-start: 20px; }
-  .cv-technical li + li { margin-block-start: 8px; }
-  .cv-technical code { overflow-wrap: anywhere; }
-
   @media (min-width: 640px) {
-    .cv-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .cv-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .cv-guide * { transition: none; }
+    .val-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .val-example-label { grid-row: 1; }
   }
 </style>

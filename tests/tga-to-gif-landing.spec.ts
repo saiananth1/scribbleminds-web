@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -85,133 +85,8 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('tga-to-gif landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/tga-to-gif/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/tga-to-gif\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert TGA to GIF', level: 1 })).toBeVisible();
-
-  // Section shell: focusable headings, back-to-tool link, technical detail closed.
-  for (const id of ['convert-steps', 'worked-example', 'origin-alpha', 'limits-and-failures']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  expect(await page.locator('.tg-technical').evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // No downloadable examples, and none of the banned trust phrases in the visible guide copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // The private fixture pair really is the 8,210-byte TGA and its 191-byte GIF.
-  const tgaBytes = await readFile(publishedTga);
-  const gifBytes = await readFile(publishedGif);
-  expect(tgaBytes.length).toBe(8210);
-  expect(tgaBytes[1]).toBe(0); // no colour map
-  expect(tgaBytes[2]).toBe(2); // uncompressed true-colour
-  expect(tgaBytes.readUInt16LE(12)).toBe(64);
-  expect(tgaBytes.readUInt16LE(14)).toBe(32);
-  expect(tgaBytes[16]).toBe(32);
-  expect(tgaBytes[17]).toBe(0x08); // 8 alpha bits, bottom-origin storage
-  expect(tgaPixel(tgaBytes, 8, 8)).toEqual([220, 36, 34, 255]);
-  expect(tgaPixel(tgaBytes, 40, 8)).toEqual([0, 0, 0, 0]);
-  expect(tgaPixel(tgaBytes, 8, 24)).toEqual([32, 120, 208, 255]);
-  expect(tgaPixel(tgaBytes, 48, 24)).toEqual([24, 190, 96, 128]);
-
-  expect(gifBytes.length).toBe(191);
-  expect(gifBytes.subarray(0, 6).toString('ascii')).toBe('GIF89a');
-  expect(gifBytes.readUInt16LE(6)).toBe(64);
-  expect(gifBytes.readUInt16LE(8)).toBe(32);
-  expect(gifBytes[10]).toBe(0xf1); // GCT present, 2^((0xf1 & 7) + 1) = 4 entries
-  await expect(sharp(gifBytes).metadata()).resolves.toMatchObject({ format: 'gif', width: 64, height: 32, pages: 1, hasAlpha: true, isPalette: true });
-  expect(await pixel(gifBytes, 8, 8)).toEqual([220, 36, 34, 255]); // opaque colour preserved
-  expect(await pixel(gifBytes, 40, 8)).toEqual([0, 0, 0, 0]); // fully transparent stays transparent
-  expect(await pixel(gifBytes, 48, 24)).toEqual([24, 190, 96, 255]); // alpha 128 snapped opaque, colour kept
-
-  // The origin pair really is one 24-bit picture under both descriptor bits.
-  const bottomBytes = await readFile(originBottom);
-  const topBytes = await readFile(originTop);
-  for (const bytes of [bottomBytes, topBytes]) {
-    expect(bytes.length).toBe(114);
-    expect(bytes[2]).toBe(2);
-    expect(bytes.readUInt16LE(12)).toBe(8);
-    expect(bytes.readUInt16LE(14)).toBe(4);
-    expect(bytes[16]).toBe(24);
-  }
-  expect(bottomBytes[17]).toBe(0x00); // bottom-origin storage
-  expect(topBytes[17]).toBe(0x20); // top-to-bottom bit set
-  expect(tgaPixel(bottomBytes, 0, 0)).toEqual([255, 0, 0, 255]);
-  expect(tgaPixel(topBytes, 0, 0)).toEqual([255, 0, 0, 255]);
-  expect(tgaPixel(bottomBytes, 0, 3)).toEqual([200, 180, 20, 255]);
-  expect(tgaPixel(topBytes, 5, 2)).toEqual([0, 128, 0, 255]);
-
-  // Steps quote the real controls; there is no quality field for GIF output.
-  const steps = page.locator('.tg-steps');
-  await expect(steps).toContainText('Source image');
-  await expect(steps).toContainText('Choose TGA');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('Height (px)');
-  await expect(steps).toContainText('no quality field');
-  await expect(steps).toContainText('Convert TGA to GIF');
-  await expect(steps).toContainText('sprite.gif');
-
-  // Worked example carries the probe-verified dimensions, bytes and pixel outcomes.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('64 × 32');
-  await expect(worked).toContainText('8,210 bytes');
-  await expect(worked).toContainText('191-byte GIF89a');
-  await expect(worked).toContainText('220, 36, 34, 255');
-  await expect(worked).toContainText('32, 120, 208, 255');
-  await expect(worked).toContainText('0, 0, 0, 0');
-  await expect(worked).toContainText('24, 190, 96, 255');
-  await expect(worked).toContainText('32 × 16');
-  await expect(worked).toContainText('238 bytes');
-
-  // Origin/alpha section: descriptor bits, the 128 snap point, 256-entry ceiling, PNG sibling.
-  const origin = page.locator('section[aria-labelledby="origin-alpha"]');
-  await expect(origin).toContainText('0x20');
-  await expect(origin).toContainText('byte-identical 101-byte GIFs');
-  await expect(origin).toContainText('below 128');
-  await expect(origin).toContainText('up to 256');
-  await expect(page.locator('a[href="/image-tools/tga-to-png/"]').first()).toBeVisible();
-
-  // Limits and refusals live in closed detail until opened, then quote the real messages.
-  const details = page.locator('.tg-technical');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('TRUEVISION-XFILE.');
-  await expect(details).toContainText('This TGA file uses compression or a pixel depth this tool cannot read. Re-save it as an uncompressed 24-bit or 32-bit TGA and try again.');
-  await expect(details).toContainText('This file could not be read as a supported image. Choose a valid file in one of the listed formats.');
-  await expect(details).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
-  await expect(details).toContainText('Check the image settings and try again.');
-  await expect(details).toContainText('The requested image could not be encoded. Try a smaller image or another output format.');
-  await expect(details).toContainText('Processing took too long on this device. Try a smaller image or fewer frames.');
-  await expect(details).toContainText('The image processor could not start. Reload the page or try a current browser.');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('tga-to-gif landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/tga-to-gif/');
 });
 
 test('tga-to-gif test fixture runs through the real controls: GIF89a header, dimensions, transparent and snapped-alpha pixels, origin pair, width fit', async ({ page }, testInfo) => {
@@ -315,7 +190,7 @@ test('tga-to-gif landing reflows at tablet and desktop widths without horizontal
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/tga-to-gif/');
     await expectPublicGuide(page);
-    await expect(page.locator('.tg-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

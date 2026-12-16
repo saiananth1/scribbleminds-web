@@ -1,0 +1,49 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const spacingChoices = [
+  {
+    situation: 'Pasted code mixes tabs on some lines with spaces on others',
+    advice: 'Pick one style for the whole block and re-indent the odd lines to match. The marked copy tells you which lines carry arrows and need attention.',
+    next: { label: 'Trim stray edge spaces', href: '/text-tools/trim-whitespace/' },
+  },
+  {
+    situation: 'Words inside a line sit too far apart',
+    advice: 'Collapse the run of boxes between words down to a single space in your original. The marks show how many gaps each run holds.',
+    next: { label: 'Collapse doubled spaces', href: '/text-tools/remove-extra-spaces/' },
+  },
+  {
+    situation: 'A single odd character survives cleanup',
+    advice: 'Note its position in the marked copy and check it against a character table. Marks that are neither boxes nor arrows deserve a closer look.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="whitespace-visualizer-example">
+    <h2 id="whitespace-visualizer-example" tabindex="-1">Example: two shopping-list lines that refuse to line up</h2>
+    <p>Paste two lines where the first was indented with a tab and the second with two spaces:</p>
+    <pre><code>	Buy milk
+  Buy bread</code></pre>
+    <p>The marked copy shows an arrow before the first line and two boxes before the second, with an end marker closing each row. That split tells you the indents never matched, which explains the uneven edge.</p>
+    <p>Re-indent one line to match the other, then run the paste again to confirm both lines carry the same mark.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="whitespace-visualizer-decisions"
+    title="Choosing what to fix after you see the marks"
+    intro="Match the situation to the cleanup that fits before you edit the original."
+    options={spacingChoices}
+  />
+</ToolLandingGuide>

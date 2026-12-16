@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -78,72 +78,8 @@ async function expectRefusal(page: Page, entry: ConversionCase) {
   expect(entry.error).toBe(ERROR_MESSAGE);
 }
 
-test('color-converter landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/developer-tools\/color-converter\/$/);
-  await expect(page.getByRole('heading', { name: 'Color & WCAG Contrast Checker', level: 1 })).toBeVisible();
-
-  for (const id of ['inspect-color', 'worked-examples', 'how-contrast-is-calculated', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real control and the two fixed contrast rows; there is
-  // no example download.
-  const steps = page.locator('.cv-steps');
-  await expect(steps).toContainText('HEX or rgb() color');
-  await expect(steps).toContainText('Inspect Color');
-  await expect(steps).toContainText('#2251ff');
-  await expect(steps).toContainText('Format/Value');
-  await expect(steps).toContainText('Contrast vs #FFFFFF');
-  await expect(steps).toContainText('Contrast vs #000000');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verified ratios and labels, including
-  // black on white at 21.00:1, identical colors at 1.00:1 and the grays
-  // either side of the coded 4.5 cut-off.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('#2251FF · rgb(34, 81, 255)');
-  await expect(examples).toContainText('5.69:1 (WCAG AA Pass)');
-  await expect(examples).toContainText('3.69:1 (Fail AA)');
-  await expect(examples).toContainText('21.00:1 (WCAG AA Pass)');
-  await expect(examples).toContainText('1.00:1 (Fail AA)');
-  await expect(examples).toContainText('4.48:1 (Fail AA)');
-  await expect(examples).toContainText('4.54:1 (WCAG AA Pass)');
-
-  // The formula constants and the single coded 4.5 comparison are stated
-  // as implemented, with no AAA or large-text row claimed for the output.
-  const how = page.locator('section[aria-labelledby="how-contrast-is-calculated"]');
-  for (const text of ['0.03928', '12.92', '0.2126', '0.7152', '0.0722', '1.05 ÷ (luminance + 0.05)', '(luminance + 0.05) ÷ 0.05', 'WCAG AA Pass', 'Fail AA']) {
-    await expect(how).toContainText(text);
-  }
-
-  // Technical detail stays in a closed disclosure; the refusal message and
-  // the unrounded-comparison boundary case are stated verbatim.
-  const details = page.locator('.cv-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await expect(page.locator('section[aria-labelledby="limits-and-errors"]')).toContainText(ERROR_MESSAGE);
-  await expect(page.locator('section[aria-labelledby="limits-and-errors"]')).toContainText('#697B70');
-  await expect(page.locator('section[aria-labelledby="limits-and-errors"]')).toContainText('4.50:1 (Fail AA)');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Color & WCAG Contrast Checker', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('color-converter landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/developer-tools/color-converter/');
 });
 
 test('color-converter replay with starting values: #2251ff shows both fixed-background ratios', async ({ page }) => {

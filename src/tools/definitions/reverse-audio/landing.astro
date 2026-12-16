@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const reverseChoices = [
+  {
+    situation: 'Backwards line needed for a skit or eerie effect',
+    advice: 'Reverse the full reading first, then cut the exact moment you need so the surrounding audio stays untouched.',
+    next: { label: 'Trim an audio clip to WAV', href: '/media-tools/audio-trim/' },
+  },
+  {
+    situation: 'Reversed clip sounds too quiet or uneven',
+    advice: 'Balance the peaks of the flipped WAV before sharing it, keeping the backwards order exactly as it is.',
+    next: { label: 'Normalize audio volume', href: '/media-tools/normalize-audio/' },
+  },
+  {
+    situation: 'Reversed stereo clip feels lopsided on small speakers',
+    advice: 'Fold the flipped WAV down to a single balanced channel for phone playback and voice edits.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="reverse-audio-example">
+    <h2 id="reverse-audio-example" tabindex="-1">Example: a voice memo that counts aloud</h2>
+    <p>Record yourself slowly counting one, two, three, then load the clip with Choose audio file and select Reverse Audio.</p>
+    <p>The preview plays the count in the opposite order, ending where your recording began. Download the WAV to keep the flipped version for a skit or sound effect.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="reverse-audio-decisions"
+    title="Finishing a clip you played backwards"
+    intro="Reversal flips everything end to start. Match your cleanup step to what sounds off in the preview."
+    options={reverseChoices}
+  />
+</ToolLandingGuide>

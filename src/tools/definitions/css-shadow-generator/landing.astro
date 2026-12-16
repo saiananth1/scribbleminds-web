@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import type { Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,317 +10,42 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
 
-const sections = [
-  { id: 'generate-shadow', label: 'Generate a shadow' },
-  { id: 'worked-examples', label: 'Worked examples' },
-  { id: 'how-output-is-assembled', label: 'How the output is assembled' },
-  { id: 'limits-and-errors', label: 'Limits and errors' },
-] as const;
-
-// CSS strings verified against the slug === 'css-shadow-generator' branch
-// of src/tools/suite/design-suite.ts in
-// .scratch/css-shadow-generator-probe/probe.mjs (plain-JS replication of
-// the branch assembly), with field labels, starting values and ranges
-// from src/tools/suite/registry.ts.
-const examples = [
+const settingChoices = [
   {
-    title: 'Defaults — 0, 12, 28, -4, #051c2c, 0.22',
-    inputs: 'Offset X (px) 0 · Offset Y (px) 12 · Blur (px) 28 · Spread (px) -4 · Shadow color #051c2c · Opacity (0–1) 0.22',
-    css: 'box-shadow: 0px 12px 28px -4px rgba(5, 28, 44, 0.22);',
+    situation: 'Cards and panels',
+    advice: 'Keep a positive Y offset with generous blur and a slightly negative spread, like the 12/28/-4 default, for a floating feel.',
   },
   {
-    title: 'Warm custom — 8, 18, 40, 2, #ff5733, 0.35',
-    inputs: 'Offset X (px) 8 · Offset Y (px) 18 · Blur (px) 40 · Spread (px) 2 · Shadow color #ff5733 · Opacity (0–1) 0.35',
-    css: 'box-shadow: 8px 18px 40px 2px rgba(255, 87, 51, 0.35);',
+    situation: 'Subtle raised buttons',
+    advice: 'Lower the blur and opacity together; a faint short shadow reads as a pressable edge rather than a floating sheet.',
   },
   {
-    title: 'Negative Offset X — shadow shifted left',
-    inputs: 'Offset X (px) -6 · Offset Y (px) 24 · Blur (px) 16 · Spread (px) 0 · Shadow color #1a73e8 · Opacity (0–1) 0.5',
-    css: 'box-shadow: -6px 24px 16px 0px rgba(26, 115, 232, 0.5);',
+    situation: 'Shadow behind text instead',
+    advice: 'Box shadows only frame boxes. For lettering over photos, shape a text-specific shadow next.',
+    next: { label: 'Shape soft text shadows', href: '/design-tools/text-shadow-generator/' },
   },
-  {
-    title: 'Negative offsets on both axes — -10, -8, 20, -2, #2251ff, 0.3',
-    inputs: 'Offset X (px) -10 · Offset Y (px) -8 · Blur (px) 20 · Spread (px) -2 · Shadow color #2251ff · Opacity (0–1) 0.3',
-    css: 'box-shadow: -10px -8px 20px -2px rgba(34, 81, 255, 0.3);',
-  },
-] as const;
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-  <section class="csg-section" aria-labelledby="generate-shadow">
-    <h2 id="generate-shadow" tabindex="-1">Set the six fields, then select Generate Shadow</h2>
-    <ol class="csg-steps">
-      <li>
-        <span>
-          <strong>Set Offset X (px), Offset Y (px), Blur (px) and Spread (px).</strong> They start
-          at 0, 12, 28 and -4. Offset X and Offset Y position the shadow, Blur softens its edge,
-          and Spread grows or shrinks it.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Set Shadow color and Opacity (0–1).</strong> The color picker starts at #051c2c
-          and Opacity starts at 0.22. Opacity is its own number field: the picker supplies the
-          three color channels, and Opacity becomes the alpha value in <code>rgba()</code>.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Select Generate Shadow.</strong> The result line and the code block show the
-          same single declaration, for example
-          <code>box-shadow: 0px 12px 28px -4px rgba(5, 28, 44, 0.22);</code> A white preview box
-          carrying that shadow appears above the code. <strong>Copy output</strong> copies the
-          declaration text.
-        </span>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="shadow-card-example">
+    <h2 id="shadow-card-example" tabindex="-1">Example: neutral lift for a white card</h2>
+    <p>The defaults give box-shadow: 0px 12px 28px -4px rgba(5, 28, 44, 0.22); — a soft drop with a tightened spread that lifts a card without a hard edge. One swatch previews it.</p>
+    <p>Negative offsets pull the shadow up or left, such as -10px -8px for a top-left lift. Cleared number fields fall back to their starts rather than meaning zero.</p>
   </section>
 
-  <section class="csg-section" aria-labelledby="worked-examples">
-    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
-    <p>Set the fields as shown:</p>
-    <ul class="csg-examples">
-      {examples.map((example) => (
-        <li>
-          <h3>{example.title}</h3>
-          <p class="csg-css"><code>{example.css}</code></p>
-          <p class="csg-meta">{example.inputs}</p>
-        </li>
-      ))}
-    </ul>
-    <p>
-      Opacity keeps its plain number form in the last <code>rgba()</code> argument: 0.22 in the
-      defaults, 0.5 (not 0.50) in the third example, and <code>rgba(5, 28, 44, 0)</code> or
-      <code>rgba(5, 28, 44, 1)</code> at the Opacity edges 0 and 1.
-    </p>
-  </section>
+  <ToolGuideOptions
+    id="shadow-surface-choice"
+    title="Which shadow suits the surface?"
+    intro="One outer shadow per line; shape it to the elevation you want."
+    options={settingChoices}
+  />
 
-  <section class="csg-section" aria-labelledby="how-output-is-assembled">
-    <h2 id="how-output-is-assembled" tabindex="-1">One declaration, four lengths, then rgba()</h2>
-    <p>
-      Every result is assembled in this order, with all four lengths always written in px and a
-      trailing semicolon:
-    </p>
-    <p class="csg-css"><code>box-shadow: &lt;x&gt;px &lt;y&gt;px &lt;blur&gt;px &lt;spread&gt;px rgba(&lt;r&gt;, &lt;g&gt;, &lt;b&gt;, &lt;alpha&gt;);</code></p>
-    <ul class="csg-units">
-      <li><strong>Offset X (px)</strong> — first length. Positive shifts the shadow right, negative shifts it left.</li>
-      <li><strong>Offset Y (px)</strong> — second length. Positive shifts it down, negative shifts it up.</li>
-      <li><strong>Blur (px)</strong> — third length. Larger values soften and diffuse the edge; 0 keeps it sharp. The processor never writes a negative blur.</li>
-      <li><strong>Spread (px)</strong> — fourth length. Positive expands the shadow, negative shrinks it; the starting value is -4.</li>
-      <li><strong>Shadow color</strong> — the picker’s three hex pairs in red, green and blue order, written as decimal channels in <code>rgba()</code>, such as #ff5733 becoming rgba(255, 87, 51, …).</li>
-      <li><strong>Opacity (0–1)</strong> — the final <code>rgba()</code> argument. It is clamped to 0–1 and written as the number itself, with no fixed decimal places.</li>
-    </ul>
-    <p>
-      The fields carry these ranges: Offset X and Offset Y from -100 to 100, Blur from 0 to 120,
-      Spread from -50 to 50, and Opacity from 0 to 1 in steps of 0.02. The four lengths are
-      rounded to whole pixels before they are written.
-    </p>
-  </section>
-
-  <section class="csg-section" aria-labelledby="limits-and-errors">
-    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and color channels</h2>
-    <dl class="csg-rows">
-      <div>
-        <dt>One outer shadow only</dt>
-        <dd>
-          There is no Inset field, no preset list and no second layer. The output never contains
-          the <code>inset</code> keyword and never contains a second comma-separated shadow, so
-          an inner or layered shadow has to be written by hand in your stylesheet.
-        </dd>
-      </div>
-      <div>
-        <dt>Color channels that are 00</dt>
-        <dd>
-          Shadow color #000000 therefore produces rgba(5, 28, 44, 0.22) at the other starting
-          values, not rgba(0, 0, 0, 0.22). A channel that parses to 0 is replaced with 5 in red,
-          28 in green or 44 in blue, so #ff0000 gives rgba(255, 28, 44, …) rather than pure red.
-        </dd>
-      </div>
-      <div>
-        <dt>Outputs</dt>
-        <dd>
-          The result line, a white preview box, the one-line code block and Copy output. The
-          result line and the code block carry the identical declaration. There is no download
-          and no table.
-        </dd>
-      </div>
-    </dl>
-    <details class="csg-technical">
-      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="csg-rows">
-          <div>
-            <dt>Alpha formatting</dt>
-            <dd>
-              The processor clamps Opacity to 0–1 but does not round it: it interpolates the
-              number directly into rgba(), so 0.5 stays 0.5, 0 stays 0 and 1 stays 1. At
-              processor level a supplied 0.123 stays 0.123 rather than becoming 0.12.
-            </dd>
-          </div>
-          <div>
-            <dt>Length rounding and blur floor</dt>
-            <dd>
-              Offset X, Offset Y, Blur and Spread are each rounded to a whole number, and Blur
-              is then held at 0 or above. For example, 8.6, 18.4, -5 and 2.4 with #ff5733 at
-              0.35 produce box-shadow: 9px 18px 0px 2px rgba(255, 87, 51, 0.35);
-            </dd>
-          </div>
-          <div>
-            <dt>Channel fallback, step by step</dt>
-            <dd>
-              Each picker pair is parsed in base 16 and combined with a fallback: red with 5,
-              green with 28 and blue with 44. The fallback also covers a pair that does not
-              parse. The picker supplies six digits, so ordinary use only meets it when a pair
-              is 00, as in #000000 and #ff0000 above. At processor level a short #fff would
-              give rgba(255, 15, 44, …), because its pairs are ff, f and an empty pair.
-            </dd>
-          </div>
-          <div>
-            <dt>Cleared number fields</dt>
-            <dd>
-              Clearing a number field sends it through as 0 rather than the starting value, so
-              cleared Offset, Blur, Spread and Opacity fields together produce
-              box-shadow: 0px 0px 0px 0px rgba(5, 28, 44, 0); with the starting color. Missing
-              numeric values at processor level instead fall back to 0, 12, 28, -4 and 0.22.
-            </dd>
-          </div>
-          <div>
-            <dt>Preview box</dt>
-            <dd>
-              The preview is a white box at 75% width and 72px height, with 18px auto margins,
-              carrying the current shadow value without the property name or semicolon.
-            </dd>
-          </div>
-          <div>
-            <dt>Errors</dt>
-            <dd>
-              This branch defines no refusal: any picker color with in-range numbers produces a
-              declaration. If copying is blocked, the message is “Clipboard access is blocked.
-              Select the output text and copy manually.”
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </details>
+  <section class="limits-guide" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Box Shadow limits</h2>
+    <p>The declaration never contains inset, a second shadow layer, or a hex color: one outer shadow written as four lengths plus rgba().</p>
+    <p>Color channels that parse to zero fall back to 5, 28, 44, and lengths round to whole pixels, so fine-tune translucency with opacity instead.</p>
   </section>
 </ToolLandingGuide>
-
-<style>
-  .csg-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  .csg-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .csg-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .csg-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .csg-section p { margin: 0; max-inline-size: 74ch; }
-  .csg-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .csg-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: csg-step;
-  }
-  .csg-steps li {
-    counter-increment: csg-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .csg-steps li::before {
-    content: counter(csg-step);
-    display: grid;
-    place-items: center;
-    min-inline-size: 2rem;
-    min-block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .csg-steps span { min-inline-size: 0; }
-
-  .csg-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
-  .csg-examples li {
-    display: grid;
-    gap: 4px;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .csg-examples h3 { margin: 0; }
-  .csg-examples p { overflow-wrap: anywhere; }
-  .csg-css { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-  .csg-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
-
-  .csg-units { display: grid; gap: 6px; margin: 0; padding-inline-start: 1.25rem; }
-  .csg-units li { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-
-  .csg-rows { display: grid; margin: 0; }
-  .csg-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .csg-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .csg-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .csg-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  .csg-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .csg-technical summary {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    justify-content: space-between;
-    min-block-size: 44px;
-    padding-block: 16px;
-    border-radius: 0;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-    list-style: none;
-    cursor: pointer;
-  }
-  .csg-technical summary::-webkit-details-marker { display: none; }
-  .csg-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .csg-technical[open] :global(svg) { transform: rotate(90deg); }
-  .csg-technical summary:is(:hover, :focus-visible) {
-    color: var(--primary-pressed, #1c44dc);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-  .csg-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .csg-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .csg-section * { transition: none; }
-  }
-</style>

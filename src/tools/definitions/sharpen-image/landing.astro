@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const amountChoices = [
+  {
+    situation: 'Slightly soft snapshots or scanned lettering',
+    advice: 'Start at the default Amount and judge text edges first. A gentle pass is usually enough when only fine print looks hazy.',
+    next: { label: 'Shrink the sharpened PNG for sharing', href: '/image-tools/image-optimizer/' },
+  },
+  {
+    situation: 'Night shots with visible grain',
+    advice: 'Keep Amount low, since sharpening lifts grain along with edges. Tame the roughness first and sharpen only the cleaner result.',
+  },
+  {
+    situation: 'Dim photos that also need brighter midtones',
+    advice: 'Sharpen first so edge detail is settled, then correct the tone in a second step. Each tool does one job well.',
+    next: { label: 'Lift dim midtones after sharpening', href: '/image-tools/gamma-correction/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="sharpen-image-example">
+    <h2 id="sharpen-image-example" tabindex="-1">Example: a market-stall photo with soft painted lettering</h2>
+    <p>A snapshot of a market stall looks lively, but the painted price board reads soft when viewed closely. Choose the photo and leave Amount at its default.</p>
+    <p>Select Sharpen Image and the lettering edges tighten while the stall colors stay the same. The download arrives as a PNG with the same framing, ready to share.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="sharpen-image-decisions"
+    title="Choosing the right Amount"
+    intro="Match the strength to the photo before you download the result."
+    options={amountChoices}
+  />
+</ToolLandingGuide>

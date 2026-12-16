@@ -1,0 +1,48 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const rankChoices = [
+  {
+    situation: 'Cut-off scores for a shortlist',
+    advice: 'Read the ninetieth mark row and invite everyone above it. The Custom row holds the exact line, so borderline scores are judged against one number.',
+    next: { label: 'Summarise spread with standard deviation', href: '/data-tools/standard-deviation/' },
+  },
+  {
+    situation: 'Typical values in a skewed list',
+    advice: 'Quote the median instead of the average when one huge entry drags the mean upward. Half the list sits on each side, so it stays representative.',
+    next: { label: 'Compare with the plain average', href: '/data-tools/average-calculator/' },
+  },
+  {
+    situation: 'Grouped figures sitting in a spreadsheet',
+    advice: 'Paste one column at a time, since the box reads a flat list of numbers. Check column shapes and gaps before ranking them.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="percentile-calculator-example">
+    <h2 id="percentile-calculator-example" tabindex="-1">Example: ten quiz scores and the ninetieth mark</h2>
+    <p>Paste these ten scores into Input text, leaving Percentile at its usual value:</p>
+    <pre><code>62 71 74 78 81 84 88 91 95 99</code></pre>
+    <p>Select Percentile Calculator and the summary reports ten values with a median of 82.5. The table places the lower quarter at 75 and the upper quarter at 88.75.</p>
+    <p>Type 90 into Percentile and run again for a Custom row of 95.4. Only the top score sits above that row, so a newcomer beating it joins the very top of the group.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="percentile-calculator-decisions"
+    title="Reading the table for a decision"
+    intro="Match the row you read to the call you are making."
+    options={rankChoices}
+  />
+</ToolLandingGuide>

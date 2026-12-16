@@ -145,7 +145,7 @@ test('image tools open a separate workspace screen after upload', async ({ page,
   expect(zoomOutBox!.x).toBe(resetBox!.x);
   expect(zoomOutBox!.width).toBe(resetBox!.width);
 
-  // App-style header: reset button + tool title + Sign in, with no Tools menu or footer.
+  // App-style header: reset button + tool title + Open app action, with no Tools menu or footer.
   await expect(page.locator('.site-header .desktop-nav')).toBeHidden();
   await expect(page.locator('.site-header .mobile-nav')).toBeHidden();
   await expect(page.locator('.site-header [data-tools-menu]')).toBeHidden();
@@ -157,8 +157,7 @@ test('image tools open a separate workspace screen after upload', async ({ page,
   await expect(page.locator('.site-header').getByRole('button', { name: 'Reset tool' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Upload again' })).toBeVisible();
   await expect(page.locator('.site-header .app-header-title')).toHaveText('Convert PNG to JPG');
-  await expect(page.locator('.site-header').getByRole('link', { name: 'Sign in' })).toBeVisible();
-  await expect(page.locator('.site-header').getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', /\/app\/sign-in\/$/);
+  await expect(page.locator('.site-header').getByRole('link', { name: 'Open app' })).toBeVisible();
 
   // Upload again replaces the file right inside the second screen.
   const uploadAgainPicker = page.waitForEvent('filechooser');
@@ -345,12 +344,8 @@ test('app workspace lists every tool in card grids inside the app shell', async 
     await expect(page.locator('.workspace-rail')).toBeHidden();
     await page.getByLabel('Workspace menu').click();
     const navigation = page.getByRole('navigation', { name: 'Workspace navigation' });
-    await navigation.getByRole('link', { name: 'Documents' }).click();
-    await expect(page).toHaveURL(/\/app\/documents\/$/);
-    await page.waitForLoadState('load');
-    await expect(page.getByRole('heading', { name: 'Shared files', level: 1 })).toBeVisible();
-    await page.getByLabel('Workspace menu').click();
-    await expect(navigation.getByRole('link', { name: 'Documents' })).toHaveAttribute('aria-current', 'page');
+    await expect(navigation.getByRole('link', { name: 'All tools' })).toHaveAttribute('href', '/app/');
+    await expect(navigation).toBeVisible();
     await page.getByLabel('Workspace menu').press('Escape');
     await expect(navigation).toBeHidden();
     await page.goto('/app/');
@@ -395,17 +390,10 @@ test('app workspace lists every tool in card grids inside the app shell', async 
     await expect(page.locator('.site-header .app-header-title')).toHaveText('Compress PDF');
     await expect(page.locator('body')).toHaveClass(/app-empty/);
 
-    await page.locator('.workspace-rail').getByRole('link', { name: 'Documents' }).click();
-    await expect(page).toHaveURL(/\/app\/documents\/$/);
-    await expect(page.locator('.site-header .app-header-title')).toHaveText('Documents');
+    await page.locator('.workspace-rail').getByRole('link', { name: 'Scribbleminds home' }).click();
+    await expect(page).toHaveURL(/\/app\/$/);
+    await expect(page.locator('.site-header .app-header-title')).toHaveText('Home');
     await expect(page.locator('.workspace-rail')).toBeVisible();
-    await expect(page.locator('.workspace-rail').getByRole('link', { name: 'Documents' })).toHaveAttribute('aria-current', 'page');
-    await expect(page.locator('.site-footer')).toBeHidden();
-    await page.getByRole('main').getByRole('link', { name: 'Sign in' }).click();
-    await expect(page).toHaveURL(/\/app\/sign-in\/\?next=%2Fapp%2Fdocuments%2F$/);
-    await expect(page.locator('.site-header .app-header-title')).toHaveText('Sign in');
-    await expect(page.locator('.workspace-rail')).toBeVisible();
-    await expect(page.locator('.workspace-rail').getByRole('link', { name: 'Account' })).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('.site-footer')).toBeHidden();
 
     await page.locator('.workspace-rail').getByRole('link', { name: 'Scribbleminds home' }).click();
@@ -444,10 +432,15 @@ test('tool pages keep the picker first and match visible copy to structured data
     await expect(page.locator('.tool-section-links')).toHaveCount(0);
     await expect(page.getByRole('navigation', { name: 'On this tool page' })).toHaveCount(0);
     await expect(page.locator('.faq-item').first()).toBeVisible();
-    // Only Compress PDF includes these follow-up links in its guide.
+    // The original Compress PDF guide keeps its custom card artwork.
     if (path === '/pdf-tools/compress-pdf/') {
-      await expect(page.locator('.tool-guide-content .tool-links a')).toHaveCount(3);
+      await expect(page.locator('.tool-guide-content .tool-cards a')).toHaveCount(5);
       await expect(page.locator('.tool-guide-content .guides a')).toHaveCount(2);
+    } else {
+      await expect(page.locator('.landing-related a')).toHaveCount(3);
+      expect(await page.locator('.landing-strengths li').count()).toBeLessThanOrEqual(6);
+      await expect(page.locator('.landing-guides a')).toHaveCount(2);
+      await expect(page.locator('.workspace-shot img')).toBeVisible();
     }
     await expect(page.locator('.guides-section')).toHaveCount(0);
     await expect(page.locator('.related-section')).toHaveCount(0);
@@ -487,16 +480,14 @@ test('tool pages keep the picker first and match visible copy to structured data
   }
 });
 
-test('tool landing pages omit On this page nav while footer anchor returns to tool', async ({ page, isMobile }) => {
+test('tool landing pages omit On this page nav and back-to-tool links', async ({ page, isMobile }) => {
   await page.setViewportSize({ width: isMobile ? 320 : 1280, height: 720 });
   await page.goto('/image-tools/jpg-to-png/');
   const guide = page.locator('.tool-guide-content');
   await expect(page.locator('.tool-section-links')).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: 'On this tool page' })).toHaveCount(0);
+  await expect(guide.getByRole('link', { name: /back to tool/i })).toHaveCount(0);
   await expect(page.locator('#faq-title')).toHaveAttribute('tabindex', '-1');
-  await guide.getByRole('link', { name: 'Back to tool', exact: true }).last().press('Enter');
-  await expect(page).toHaveURL(/#tool-start$/);
-  await expect(page.getByRole('heading', { level: 1 })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(isMobile ? 320 : 1280);
 });
 
@@ -505,7 +496,7 @@ test('merge and compression landing pages explain their actual outputs', async (
 
   await page.goto('/pdf-tools/merge-pdf/');
   await expect(page).toHaveTitle('Merge PDFs in the Order You Choose | Scribbleminds');
-  await expect(page.locator('#merge-order-title').locator('..')).toContainText('merged.pdf');
+  await expect(page.locator('#instructions-title').locator('..')).toContainText('merged.pdf');
   await expect(page.locator('.tool-example, [href^="/examples/"], [src^="/examples/"]')).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
 
@@ -556,7 +547,7 @@ test('guides index and articles render and link to working tools without 320px o
   await expect(page.getByRole('link', { name: 'Compress PDF' }).first()).toBeVisible();
 
   await page.setViewportSize({ width: 320, height: 568 });
-  for (const path of ['/', '/app/', '/app/merge-pdf/', '/app/png-to-jpg/', '/app/documents/', '/app/sign-in/', '/pdf-tools/', '/image-tools/', '/pdf-tools/pdf-converter/', '/pdf-tools/merge-pdf/', '/guides/', '/guides/compress-pdf-for-portal-limits/']) {
+  for (const path of ['/', '/app/', '/app/merge-pdf/', '/app/png-to-jpg/', '/pdf-tools/', '/image-tools/', '/pdf-tools/pdf-converter/', '/pdf-tools/merge-pdf/', '/guides/', '/guides/compress-pdf-for-portal-limits/']) {
     await page.goto(path);
     const noOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
     expect(noOverflow, `horizontal overflow for ${path} at 320px`).toBe(true);

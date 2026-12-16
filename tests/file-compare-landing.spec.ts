@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
@@ -94,61 +94,8 @@ async function expectCompareResult(page: Page, meta: string, rows: string[][]) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('file-compare landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/files-tools\/file-compare\/$/);
-  await expect(page.getByRole('heading', { name: 'Compare Files', level: 1 })).toBeVisible();
-
-  for (const id of ['compare-files', 'worked-example', 'how-comparison-works', 'limits-and-edge-cases']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; there is no example download in the guide.
-  const steps = page.locator('.fc-steps');
-  await expect(steps).toContainText('Choose 2 files to compare');
-  await expect(steps).toContainText('Compare Files');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  // The worked example carries the probe-verified output table exactly,
-  // including the empty third cell of the Result row.
-  const guideRows = await page.locator('.fc-example table tr').evaluateAll((trs) =>
-    trs.map((tr) => [...tr.querySelectorAll('th, td')].map((cell) => cell.textContent ?? '')),
-  );
-  expect(guideRows).toEqual(differRows);
-  await expect(page.locator('section[aria-labelledby="worked-example"]')).toContainText('Files differ.');
-  await expect(page.locator('section[aria-labelledby="how-comparison-works"]')).toContainText('First differing byte, counted from 0');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('trailing line break is a real difference');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.fc-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('Select two files to compare.');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('Each file must be 100 MB or smaller.');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('104,857,600 bytes');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    expect(graph.some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-  }
-
-  expect(uploads).toEqual([]);
+test('file-compare landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/files-tools/file-compare/');
 });
 
 test('file-compare worked examples replay through the real controls with exact meta and rows', async ({ page }) => {

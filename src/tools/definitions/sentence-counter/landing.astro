@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const pacingChecks = [
+  {
+    situation: 'Checking paragraphs, vocabulary, and character totals too',
+    advice: 'Sentence Counter focuses strictly on Sentences and Avg. words / sentence. Open Text Analyzer when you also need character totals, paragraph counts, and repeated words.',
+    next: { label: 'Open Text Analyzer for full metrics', href: '/text-tools/text-analyzer/' },
+  },
+  {
+    situation: 'Draft contains lots of URLs, decimals, or titles like Dr. or Mr.',
+    advice: 'Because every period outside consecutive runs triggers a split, count technical specs or reference lists in a clean prose excerpt without URLs or version numbers.',
+  },
+  {
+    situation: 'Timing how long those sentences take to deliver aloud',
+    advice: 'Once sentence pacing feels balanced, check how many minutes the script takes to read or speak at your target pace.',
+    next: { label: 'Estimate Reading & Speaking Time', href: '/text-tools/reading-time/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="sentence-counter-example">
+    <h2 id="sentence-counter-example" tabindex="-1">How punctuation splits sentences in practice</h2>
+    <p>Paste <code>First draft done. Review each line! Ready?</code> and Sentence Counter reports <strong>3 sentences</strong> across 7 words, giving <strong>Avg. words / sentence: 2</strong> (rounded from 2.33). Grouped marks such as <code>Wait... Really?!</code> still count as 2 sentences because consecutive periods, exclamation marks, and question marks merge into one split.</p>
+    <p>Keep two punctuation rules in mind: periods inside abbreviations or numbers such as <code>Dr. Patel checked v2.1.</code> split into multiple segments, and headings or bullet lines without trailing periods still count as separate sentences if followed by punctuated text or placed on their own. Output renders as a summary table only.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="sentence-counter-decisions"
+    title="Getting accurate sentence pacing checks"
+    intro="Watch how non-sentence dots behave and choose the next check once your sentence length is dialed in."
+    options={pacingChecks}
+  />
+</ToolLandingGuide>

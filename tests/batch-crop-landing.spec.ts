@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -49,72 +49,8 @@ async function downloadNamed(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('batch-crop landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/batch-crop/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/batch-crop\/$/);
-  await expect(page.getByRole('heading', { name: 'Batch Crop', level: 1 })).toBeVisible();
-
-  for (const id of ['crop-steps', 'worked-example', 'ratio-choice', 'limits-downloads', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  // This suite tool carries no marketing FAQs, so no FAQ list is rendered.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-
-  // No trust phrases anywhere in the guide sections.
-  const guideText = await page.locator('.bcrop-section').evaluateAll((els) => els.map((el) => el.textContent || '').join('\n'));
-  expect(guideText).not.toMatch(/runs in your browser|no sign-?up required|original (?:stays|remains) intact|no uploads? required|zero uploads?/i);
-
-  // Fixture inputs match the byte counts and dimensions in the worked-example table.
-  expect((await readFile(widePng)).length).toBe(1151);
-  expect((await readFile(tallPng)).length).toBe(1253);
-  expect((await readFile(squarePng)).length).toBe(609);
-  await expect(sharp(await readFile(widePng)).metadata()).resolves.toMatchObject({ format: 'png', width: 240, height: 120 });
-  await expect(sharp(await readFile(tallPng)).metadata()).resolves.toMatchObject({ format: 'png', width: 120, height: 240 });
-  await expect(sharp(await readFile(squarePng)).metadata()).resolves.toMatchObject({ format: 'png', width: 160, height: 160, hasAlpha: true });
-
-  // Steps quote the real controls and the ZIP-only multi-file download.
-  const steps = page.locator('.bcrop-steps');
-  await expect(steps).toContainText('Choose files');
-  await expect(steps).toContainText('Batch Crop');
-  await expect(steps).toContainText('cropped-images.zip');
-  await expect(steps).toContainText('Center-cropped 3 image(s) to 1:1. Delivered as ZIP.');
-  await expect(page.locator('table')).toContainText('wide-stripes-crop-1x1.png');
-  await expect(page.locator('table')).toContainText('square-alpha-crop-1x1.png');
-
-  // Ratio semantics: same ratio at different pixel sizes, trimmed not stretched, centred only.
-  const ratioChoice = page.locator('section[aria-labelledby="ratio-choice"]');
-  await expect(ratioChoice).toContainText('213 × 120 px');
-  await expect(ratioChoice).toContainText('120 × 213 px');
-  await expect(ratioChoice).toContainText('Trimmed, never stretched');
-  await expect(ratioChoice.locator('a[href="/image-tools/crop-image/"]')).toBeVisible();
-
-  // Limits and failure detail stay in closed details until opened.
-  const limits = page.locator('details.bcrop-technical').first();
-  await expect(limits).not.toHaveAttribute('open', '');
-  await limits.locator('summary').click();
-  await expect(limits).toContainText('40,000,000 pixels');
-  await expect(limits).toContainText('not renumbered');
-  await expect(limits).toContainText('stored uncompressed');
-
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('no partial ZIP');
-  const failureDetails = failures.locator('details.bcrop-technical');
-  await expect(failureDetails).not.toHaveAttribute('open', '');
-  await failureDetails.locator('summary').click();
-  await expect(failureDetails).toContainText('Image exceeds the 40-megapixel browser canvas limit.');
-  await expect(failureDetails).toContainText('Choose at least one image first.');
-  await expect(failureDetails).toContainText('Could not encode image.');
-
-  expect(uploads).toEqual([]);
+test('batch-crop landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/batch-crop/');
 });
 
 test('batch-crop fixtures run through the real controls: mixed batch centre-crops to one ZIP, then a single file at another ratio', async ({ page }) => {

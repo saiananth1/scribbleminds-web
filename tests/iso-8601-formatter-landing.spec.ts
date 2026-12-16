@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -112,89 +112,8 @@ async function expectExactIso(page: Page, entry: IsoCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('iso-8601-formatter landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const book = await loadCases();
-  const cases = byName(book.cases);
-  expect(cases.get('ten-digit seconds timestamp 1715779200')!.expected!.meta).toBe(
-    '2024-05-15T13:20:00.000Z',
-  );
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/utilities-tools\/iso-8601-formatter\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['format-a-date', 'worked-examples', 'how-the-input-is-read', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real field, action and output rows; there is no
-  // example download and no Unix timestamp row to promise.
-  const steps = page.locator('section[aria-labelledby="format-a-date"] .iso-steps');
-  await expect(steps).toContainText(FIELD_LABEL);
-  await expect(steps).toContainText('Format Date');
-  await expect(steps).toContainText('ISO 8601 UTC');
-  await expect(steps).toContainText('Date only');
-  await expect(steps).toContainText('RFC 2822');
-  await expect(steps).toContainText('Relative');
-  await expect(steps).toContainText('Wed, 15 May 2024 13:20:00 GMT');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verbatim outputs: the ten-digit
-  // seconds value, the same instant as thirteen-digit milliseconds, and
-  // the +05:30 offset shifted back to UTC.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('1715779200');
-  await expect(examples).toContainText('2024-05-15T13:20:00.000Z');
-  await expect(examples).toContainText('Date only: 2024-05-15');
-  await expect(examples).toContainText('Wed, 15 May 2024 13:20:00 GMT');
-  await expect(examples).toContainText('1715779200000');
-  await expect(examples).toContainText('2024-02-29T12:34:56+05:30');
-  await expect(examples).toContainText('2024-02-29T07:04:56.000Z');
-  await expect(examples).toContainText('Thu, 29 Feb 2024 07:04:56 GMT');
-  await expect(examples).toContainText('2024-02-29T00:00:00.000Z');
-
-  // The how section states the exact-length detection and the local-time
-  // reading of zone-less datetimes.
-  const how = page.locator('section[aria-labelledby="how-the-input-is-read"]');
-  await expect(how).toContainText('exactly ten digits');
-  await expect(how).toContainText('exactly thirteen digits');
-  await expect(how).toContainText('midnight UTC');
-  await expect(how).toContainText('read as local');
-
-  // Limits quote the verbatim refusal and the coded fall-through cases.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText(ERROR_TEXT);
-  await expect(limits).toContainText('not-a-date');
-  await expect(limits).toContainText('0000000000');
-  await expect(limits).toContainText('2024-02-29T12:00:00');
-
-  // Technical detail stays in a closed disclosure until opened, and
-  // carries the wrong-unit check and the zone-less shift.
-  const details = page.locator('section[aria-labelledby="limits-and-errors"] .iso-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('1970-01-20T20:36:19.200Z');
-  await expect(details).toContainText('year 56340');
-  await expect(details).toContainText('17:00:00 UTC');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('iso-8601-formatter landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/utilities-tools/iso-8601-formatter/');
 });
 
 test('iso-8601-formatter replay under a frozen clock: every live fixture case produces the exact meta line and rows', async ({ page }) => {

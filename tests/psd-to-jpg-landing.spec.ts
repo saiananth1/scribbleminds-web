@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -42,74 +42,8 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('psd-to-jpg landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/psd-to-jpg/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/psd-to-jpg\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert PSD to JPG', level: 1 })).toBeVisible();
-
-  // Section shell: focusable headings, back-to-tool return.
-  for (const id of ['convert-steps', 'file-requirements', 'quality-or-png', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The private fixture pair really is the fixture PSD beside its default-quality JPG.
-  const psdBytes = await readFile(publishedPsd);
-  const jpgBytes = await readFile(publishedJpg);
-  expect(psdBytes.equals(await readFile(fixturePsd))).toBe(true);
-  expect(psdBytes.length).toBe(908);
-  const header = new DataView(psdBytes.buffer, psdBytes.byteOffset, psdBytes.byteLength);
-  expect(psdBytes.subarray(0, 4).toString('ascii')).toBe('8BPS');
-  expect([header.getUint16(4), header.getUint16(12), header.getUint16(22), header.getUint16(24)]).toEqual([1, 4, 8, 3]);
-  expect(jpgBytes.length).toBe(320);
-  expect([...jpgBytes.subarray(0, 3)]).toEqual([255, 216, 255]);
-  await expect(sharp(jpgBytes).metadata()).resolves.toMatchObject({ format: 'jpeg', width: 48, height: 24, hasAlpha: false });
-  expect(await pixel(jpgBytes, 8, 12)).toEqual([219, 35, 35, 255]);
-  expect(await pixel(jpgBytes, 40, 12)).toEqual([255, 255, 255, 255]);
-
-  // Steps quote the real controls; requirements carry the verified caps and variant gate.
-  const steps = page.locator('.pj-steps');
-  await expect(steps).toContainText('Choose PSD');
-  await expect(steps).toContainText('Choose PSD');
-  await expect(steps).toContainText('Convert PSD to JPG');
-  const requirements = page.locator('.pj-rows').first();
-  await expect(requirements).toContainText('16 MB');
-  await expect(requirements).toContainText('4,096 px');
-  await expect(requirements).toContainText('12.5 megapixels');
-  await expect(requirements).toContainText('8-bit RGB');
-  await expect(requirements).toContainText('Maximize Compatibility');
-
-  // JPG-or-PNG decision carries the measured numbers and the sibling link.
-  const decision = page.locator('section[aria-labelledby="quality-or-png"]');
-  await expect(decision).toContainText('same saved composite');
-  await expect(page.locator('a[href="/image-tools/psd-to-png/"]').first()).toBeVisible();
-
-  // Failure guidance quotes the real refusal wording, including the PSD re-save message.
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('This PSD could not be read. Re-save it as an 8-bit RGB file with Maximize Compatibility enabled, then try again.');
-  await expect(failures).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('psd-to-jpg landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/psd-to-jpg/');
 });
 
 test('psd-to-jpg test fixture runs through the real controls: saved composite only, white flatten, typed quality and width fit', async ({ page }) => {

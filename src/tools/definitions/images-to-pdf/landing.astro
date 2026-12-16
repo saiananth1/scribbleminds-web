@@ -1,79 +1,45 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
-  slug?: string;
-  locale?: string;
+  slug: string;
+  locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
+
+const pageChoices = [
+  {
+    situation: 'Photos for screens or an upload portal',
+    advice: 'Keep Fit each image. Each page is sized to its photo scaled into a 612 × 792 pt frame — a 120 × 80 photo lands on a 612 × 408 page — with no, 18, or 36 pt margins.',
+  },
+  {
+    situation: 'Pages to print or file as standard paper',
+    advice: 'Pick A4 (595 × 842 pt) or US Letter (612 × 792 pt) with an 18 pt inset, and Landscape when width matters. Two different photos both land on identical 842 × 595 sheets.',
+  },
+  {
+    situation: 'Several scans that belong in one packet',
+    advice: 'Build one PDF per batch here, then join the parts in reading order. The workspace shows “N images selected · size of 50 MB” while you arrange the list.',
+    next: { label: 'Join PDFs with Merge PDFs', href: '/pdf-tools/merge-pdf/' },
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-
-  <section aria-labelledby="paper-size-choice-title">
-    <h2 id="paper-size-choice-title" tabindex="-1">Fit each image or use a fixed sheet?</h2>
-    <p>Choose Fit each image when the pages can have different proportions. The tool scales each photo to a Letter-sized frame, then sizes the page around it. Choose A4 or US Letter when all sheets must print at the same size. The image stays centered with an 18-point inset on fixed sheets.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="images-example">
+    <h2 id="images-example" tabindex="-1">Example: two photos, Fit pages versus A4 landscape</h2>
+    <p>Select a 120 × 80 photo and a 48 × 24 transparent graphic. With the default Fit each image, no margins, portrait, <strong>Create PDF</strong> downloads <code>images.pdf</code> with pages of 612 × 408 and 612 × 306 — one page per image, in your order.</p>
+    <p>Switch Paper size to A4 with Landscape orientation and the same two images land on two identical 842 × 595 sheets inside an 18 pt inset. Transparent pixels arrive on white, and any photo above 2,400 px on a side is badged “Scaled for PDF”.</p>
   </section>
 
-  <section aria-labelledby="margins-orientation-title">
-    <h2 id="margins-orientation-title" tabindex="-1">Orientation and white space</h2>
-    <p>Portrait and Landscape change the page frame. They won’t turn a sideways photo upright. In Fit mode, margins add white space on each edge after scaling. Small adds 18 points and Large adds 36 points per side. For a required paper size, use a fixed sheet instead.</p>
-  </section>
-
-  <section aria-labelledby="source-size-title">
-    <h2 id="source-size-title" tabindex="-1">Fit matches proportions, not pixel dimensions</h2>
-    <div class="tradeoff">
-      <div>
-        <h3>Choose Fit when the page may follow the picture</h3>
-        <p>Fit scales the photo to a page frame and keeps the aspect ratio. Smaller pictures can be enlarged, so check fine detail before printing.</p>
-      </div>
-      <div>
-        <h3>Choose A4 or US Letter when the sheet is specified</h3>
-        <p>
-          Every page is the same standard rectangle (595 × 842 pt for A4, 612 × 792 pt for US Letter, each
-          swapped in Landscape), so printing and form submission behave predictably. The price is the centred
-          image inside a fixed 18 pt inset: images whose proportions differ from the sheet — or from each
-          other — are scaled to fit and leave white space, and in Fit&rsquo;s terms nothing about the page
-          follows the source shape.
-        </p>
-      </div>
-    </div>
-    <p class="no-pixel-match">PDF page size is measured in points. If a recipient needs exact pixel dimensions, keep the original photo and send an image file instead.</p>
-    <p>
-      Two further processor facts shape the numbers above. Images above 2,400 px on either side or
-      5 megapixels are scaled down before fitting (the workspace badges them &ldquo;Scaled for PDF&rdquo;), and
-      every page is drawn as a quality-92 JPEG on white, so transparency becomes white and BMP, GIF, WebP, HEIC,
-      and TIFF inputs are converted to JPEG pages on your device first. Limits before you start: 1–30 still
-      images, up to 10 MB each and 50 MB combined, at most 24 megapixels and 8,192 px per side; animated GIF
-      and WebP inputs export their opening frame (animated PNGs are rejected), and the finished PDF can be up
-      to 80 MB.
-    </p>
-  </section>
+  <ToolGuideOptions
+    id="images-page-choice"
+    title="Fit, A4, or US Letter — which page size?"
+    intro="Match the sheet to what happens next: screens accept any size, printers and forms want standard paper."
+    options={pageChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  section[aria-labelledby='margins-orientation-title'] h2, section[aria-labelledby='source-size-title'] h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem); font-weight: 500; letter-spacing: -0.025em; line-height: 1.24; color: var(--deep-blue, #051c2c); text-wrap: balance;
-  }
-  section[aria-labelledby='margins-orientation-title'], section[aria-labelledby='source-size-title'] { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  section[aria-labelledby='margins-orientation-title'] h2:focus-visible, section[aria-labelledby='source-size-title'] h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  section[aria-labelledby='margins-orientation-title'] p, section[aria-labelledby='source-size-title'] p { max-inline-size: 74ch; margin: 0; }
-  section[aria-labelledby='margins-orientation-title'] code, section[aria-labelledby='source-size-title'] code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- storyboard board --- */
-  .page { display: block; border: 1.5px solid var(--deep-blue, #051c2c); background: var(--canvas, #fff); padding: 6px; }
-
-  /* --- comparison table --- */
-
-  /* --- controls & tradeoff --- */
-  .tradeoff { display: grid; gap: 24px; }
-  .tradeoff > div { border-block-start: 2px solid var(--deep-blue, #051c2c); padding-block-start: 16px; min-inline-size: 0; }
-  .tradeoff h3 { margin-block-end: 10px; font-size: 1.1875rem; font-weight: 550; letter-spacing: -0.015em; color: var(--deep-blue, #051c2c); }
-  .no-pixel-match { padding: 16px; border: 1px solid var(--line-strong, #d0d0d0); background: var(--canvas-soft, #f7f7f7); }
-  @media (min-width: 768px) {
-    .tradeoff { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-</style>

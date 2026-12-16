@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const vatChoices = [
+  {
+    situation: 'Quoting a price before tax is added',
+    advice: 'Read the Add VAT to net amount row, where Gross is the invoice total. With Amount 100 at rate 20 that means Tax 20.00 and Gross 120.00.',
+    next: { label: 'Bill it with the invoice generator', href: '/business-tools/invoice-generator/' },
+  },
+  {
+    situation: 'Checking a receipt total that already includes tax',
+    advice: 'Read the Extract VAT from gross amount row, where Net is the pre-tax figure. A 120 total at rate 20 breaks into Net 100.00 with Tax 20.00.',
+  },
+  {
+    situation: 'Comparing shelf prices taxed at different rates',
+    advice: 'Run each rate separately and compare the Gross cells in the add row. Every run keeps both directions, so net and gross stay paired per rate.',
+    next: { label: 'Apply a sale discount first', href: '/business-tools/discount-calculator/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="vat-calculator-example">
+    <h2 id="vat-calculator-example" tabindex="-1">Example: quoting 100 net at rate 20</h2>
+    <p>A freelancer quoting 100 before tax enters 100 in Amount and 20 in Tax rate (%).</p>
+    <p>The Add VAT to net amount row reads Net 100.00 with Tax 20.00 and Gross 120.00, which is the invoice total. The Extract VAT from gross amount row answers the reverse case for a 100 receipt, showing Net 83.33 with Tax 16.67.</p>
+    <p>Read the row that matches what your figure already is. Net figures belong to the add row and tax-included totals belong to the extract row.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="vat-calculator-decisions"
+    title="Reading the right row"
+    intro="Pick the row that matches what your starting figure already includes."
+    options={vatChoices}
+  />
+</ToolLandingGuide>

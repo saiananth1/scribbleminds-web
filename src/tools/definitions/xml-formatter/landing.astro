@@ -1,0 +1,53 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'A closing tag names the wrong element',
+    advice: 'Read the reported line and the tag that is actually open. Fix one of the two names so the pair matches, then format again.',
+  },
+  {
+    situation: 'A tag was never closed',
+    advice: 'The message names the unclosed tag and the line where it started. Add its closer where the element should end and re-run the check.',
+  },
+  {
+    situation: 'You only need a balance verdict',
+    advice: 'Skip the pretty-printing and ask the validator whether the tags balance, then return here to indent the fixed markup.',
+    next: { label: 'Check balance with XML Validator', href: '/developer-tools/xml-validator/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="xml-nested-indent">
+    <h2 id="xml-nested-indent" tabindex="-1">Example: nested elements indent by level</h2>
+    <p>Pasting <code>&lt;order&gt;&lt;id&gt;7&lt;/id&gt;&lt;city&gt;Lisbon&lt;/city&gt;&lt;/order&gt;</code> and pressing XML Formatter indents each level by two spaces with text on its own line:</p>
+    <pre><code>&lt;order&gt;
+  &lt;id&gt;
+    7
+  &lt;/id&gt;
+  &lt;city&gt;
+    Lisbon
+  &lt;/city&gt;
+&lt;/order&gt;</code></pre>
+    <p>A mismatch reports the closing tag, its approximate line, and the tag still open; an unclosed tag reports where it started. Either way the meta line switches to a best-effort note while the formatted text still prints.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="xml-fix-balance"
+    title="Fix the tag balance the formatter reports"
+    intro="The formatter checks balance while it indents. Match the message to the repair."
+    options={settingChoices}
+  />
+</ToolLandingGuide>

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -51,90 +51,8 @@ function windowStats(buffer: Buffer, fromSec: number, toSec: number) {
   return { freq: crossings / ((to - from) / sampleRate), peak };
 }
 
-test('audio-pitch landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/media-tools/audio-pitch/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/media-tools\/audio-pitch\/$/);
-  await expect(page.getByRole('heading', { name: 'Audio Pitch', level: 1 })).toBeVisible();
-
-  for (const id of ['pitch-steps', 'worked-example', 'detune-and-duration', 'file-requirements', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The probe clip really is the recorded mono 22,050 Hz tone.
-  const fixture = await readFile(tone);
-  expect(fixture.length).toBe(176444);
-  expect(parseWav(fixture)).toMatchObject({ channels: 1, sampleRate: 22050, bits: 16, frames: 88200, duration: 4 });
-
-  // Steps quote the real controls; the worked example carries the probe numbers.
-  const steps = page.locator('.ap-steps');
-  await expect(steps).toContainText('Choose file');
-  await expect(steps).toContainText('Semitones');
-  await expect(steps).toContainText('Audio Pitch');
-  await expect(steps).toContainText('-pitch.wav');
-  await expect(steps).toContainText('.mp3');
-
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('493.88');
-  await expect(worked).toContainText('88,200');
-  await expect(worked).toContainText('176,444');
-  await expect(worked).toContainText('3.56');
-  await expect(worked).toContainText('0.4999');
-  await expect(worked).toContainText('220 Hz');
-
-  // Method truth: detune only, no time-stretch stage, fixed render length with
-  // a silent tail going up and a truncated source going down.
-  const detune = page.locator('section[aria-labelledby="detune-and-duration"]');
-  await expect(detune).toContainText('No time-stretch stage');
-  await expect(detune).toContainText('phase-vocoder');
-  await expect(detune).toContainText('is not looped');
-  await expect(detune).toContainText('content through it is not');
-  await expect(detune).toContainText('silence');
-  await expect(detune.locator('a[href="/media-tools/audio-speed/"]')).toBeVisible();
-
-  // Requirement detail stays in a closed disclosure, with the verified caps inside it.
-  const details = page.locator('.ap-technical');
-  expect(await details.evaluate((el: HTMLDetailsElement) => el.open)).toBe(false);
-  const requirementsText = await page.locator('section[aria-labelledby="file-requirements"]').textContent();
-  expect(requirementsText).toContain('50 MB');
-  expect(requirementsText).toContain('100 MB');
-  expect(requirementsText).toContain('−24…+24');
-  expect(requirementsText).toContain('16-bit PCM WAV');
-  expect(requirementsText).toContain('-pitch.wav');
-
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('Choose an audio file first.');
-  await expect(failures).toContainText('Choose an audio/media file up to 50 MB.');
-  await expect(failures).toContainText('Could not decode audio in this browser.');
-  await expect(failures).toContainText('Output WAV exceeds the 100 MB browser memory ceiling.');
-
-  // The guide itself makes none of the banned trust claims.
-  const guideText = (await page.locator('.tool-marketing-stack').textContent()) ?? '';
-  expect(guideText).not.toMatch(/runs in your browser|no sign-?up required|original stays intact|no uploads required|zero uploads/i);
-
-  // Visible FAQs and structured data align (this slug currently has no FAQ entries).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (faqNode) {
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-      await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-    );
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-      await page.locator('.faq-answer p').allTextContents(),
-    );
-  } else {
-    await expect(page.locator('.faq-item')).toHaveCount(0);
-  }
-
-  expect(uploads).toEqual([]);
+test('audio-pitch landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/media-tools/audio-pitch/');
 });
 
 test('audio-pitch fixture runs through the real controls: 4.00 s out, 493.88 Hz sounding, silent tail', async ({ page }) => {

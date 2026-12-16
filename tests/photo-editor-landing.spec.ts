@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -33,69 +33,8 @@ async function edit(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('photo-editor landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/photo-editor/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/photo-editor\/$/);
-  await expect(page.getByRole('heading', { name: 'Edit photo', level: 1 })).toBeVisible();
-
-  // Section shell: section headings focusable, back-to-tool links.
-  for (const id of ['controls', 'edit-steps', 'limits-output', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The published assets really are the fixture before and after the quoted edit.
-  const before = await readFile(exampleBefore);
-  const after = await readFile(exampleAfter);
-  expect(before.length).toBe(146);
-  expect(after.length).toBe(205);
-  await expect(sharp(before).metadata()).resolves.toMatchObject({ format: 'png', width: 120, height: 80 });
-  await expect(sharp(after).metadata()).resolves.toMatchObject({ format: 'png', width: 120, height: 80 });
-  expect(await pixel(before, 50, 35)).toEqual([207, 23, 23, 255]);
-  expect(await pixel(after, 50, 35)).toEqual([142, 142, 142, 255]);
-  expect(await pixel(after, 10, 10)).toEqual([255, 255, 255, 255]);
-  expect(Math.abs((await meanRGB(before)) - 181.76)).toBeLessThan(0.05);
-  expect(Math.abs((await meanRGB(after)) - 199.75)).toBeLessThan(0.05);
-
-  // Controls quote the real fields and ranges; limits carry the verified caps.
-  const controls = page.locator('section[aria-labelledby="controls"]');
-  await expect(controls).toContainText('brightness and contrast');
-  await expect(controls).toContainText('shadow detail');
-  await expect(controls).toContainText('caption');
-  const steps = page.locator('.pe-steps');
-  await expect(steps).toContainText('Edit photo');
-  await expect(steps).toContainText('name-photo.png');
-  const limits = page.locator('section[aria-labelledby="limits-output"]');
-  await expect(limits).toContainText('16 MiB');
-  await expect(limits).toContainText('4,096 px');
-  await expect(limits).toContainText('12.5 megapixels');
-  await expect(limits).toContainText('48 frames');
-  await expect(limits).toContainText('12 million pixels');
-  await expect(limits).toContainText('first displayed frame');
-  await expect(limits).toContainText('your-file-photo.png');
-  await expect(page.locator('section[aria-labelledby="if-it-fails"]')).toContainText('exceeds the dimension or frame limits');
-
-  // Visible FAQs and structured data align 1:1.
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('photo-editor landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/photo-editor/');
 });
 
 test('photo-editor test fixture runs through the real controls: same dimensions, greyscale pixels, brighter mean', async ({ page }) => {
@@ -148,7 +87,7 @@ test('photo-editor landing reflows at tablet and desktop widths without horizont
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/photo-editor/');
     await expectPublicGuide(page);
-    await expect(page.locator('.pe-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const passwordChoices = [
+  {
+    situation: 'The file opens with no prompt and you want it locked',
+    advice: 'This tool only replaces an existing password, so a file with no protection has nothing to change. Set a first password instead, then share that entry with whoever needs the file.',
+    next: { label: 'Lock a PDF with Protect PDF', href: '/pdf-tools/protect-pdf/' },
+  },
+  {
+    situation: 'You know the password but want the file fully open',
+    advice: 'Replacing the password keeps a prompt on every open. Remove the password instead and download a copy that opens freely for everyone who receives it.',
+    next: { label: 'Remove the password with Unlock PDF', href: '/pdf-tools/unlock-pdf/' },
+  },
+  {
+    situation: 'The outgoing password is saved in old emails and chats',
+    advice: 'Pick a new password that has never been shared anywhere. After downloading the fresh copy, replace every saved version so only the new entry circulates.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="pdf-change-password-example">
+    <h2 id="pdf-change-password-example" tabindex="-1">Example: retiring a shared committee password</h2>
+    <p>A club treasurer circulates a budget file locked with a password the whole outgoing committee knows. Before handing the books to the new committee, she opens this tool and chooses the file.</p>
+    <p>She types the outgoing password in Current password and the incoming one in New password, then selects PDF Change Password. The download ends in -new-password.pdf and opens only with the incoming password, while the outgoing one is refused.</p>
+    <p>One detail catches people out: the two entries must differ, so retyping the same password is rejected before anything runs. She opens the download once with the new password to confirm it works before replacing saved copies.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="pdf-change-password-decisions"
+    title="Choosing the right password task"
+    intro="Replacing a password is only one of three jobs — pick the one that matches your file."
+    options={passwordChoices}
+  />
+</ToolLandingGuide>

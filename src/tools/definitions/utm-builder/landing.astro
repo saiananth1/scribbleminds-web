@@ -1,0 +1,48 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const campaignChoices = [
+  {
+    situation: 'Reporting newsletter clicks by campaign',
+    advice: 'Fill utm_source, utm_medium, and utm_campaign on every link. The trio keeps channel reports consistent across sends.',
+  },
+  {
+    situation: 'Testing two creatives in one send',
+    advice: 'Put a short label such as top-banner into utm_content for each variant. The report then splits clicks by creative.',
+    next: { label: 'Inspect a tagged link', href: '/developer-tools/query-string-parser/' },
+  },
+  {
+    situation: 'Reusing a link that already carries tracking',
+    advice: 'Build the fresh address and check the result before publishing. Retyped tags replace earlier values while page choices stay.',
+    next: { label: 'Strip tags from a shared copy', href: '/developer-tools/utm-cleaner/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="utm-builder-example">
+    <h2 id="utm-builder-example" tabindex="-1">Example: tagging a sale page for a newsletter</h2>
+    <p>Paste <code>https://shop.example.com/sale</code> into <strong>URL</strong>. Type <code>newsletter</code> into <strong>utm_source</strong>, <code>email</code> into <strong>utm_medium</strong>, and <code>spring-sale</code> into <strong>utm_campaign</strong>. Leave <strong>utm_term</strong> and <strong>utm_content</strong> empty.</p>
+    <p>Select <strong>UTM Link Builder</strong>. The output keeps the page path and appends the three tags after a question mark:</p>
+    <pre><code>https://shop.example.com/sale?utm_source=newsletter&utm_medium=email&utm_campaign=spring-sale</code></pre>
+    <p>Empty fields never appear in the address. A page that already carries its own query keeps those values while the new tags join them.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="utm-builder-decisions"
+    title="Choosing which tags to fill"
+    intro="Match the tags to what the report must show before copying the link."
+    options={campaignChoices}
+  />
+</ToolLandingGuide>

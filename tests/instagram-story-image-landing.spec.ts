@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -47,98 +47,8 @@ async function runStory(page: Page, mode: 'cover' | 'fit') {
   return readFile((await download.path())!);
 }
 
-test('instagram-story-image landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/social-tools/instagram-story-image/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/social-tools\/instagram-story-image\/$/);
-  await expect(page.getByRole('heading', { name: 'Instagram Story Image', level: 1 })).toBeVisible();
-
-  // No downloadable examples in the guide, and none of the banned trust phrases in the visible copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|stays intact|no uploads? required|zero uploads/i,
-  );
-
-  // Section shell: section headings focusable, back-to-tool link.
-  for (const id of ['story-steps', 'worked-example', 'cover-vs-fit', 'story-limits']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Fixture input matches the byte count, dimensions, and band pixels in the worked example.
-  const tall = await readFile(tallPng);
-  expect(tall.length).toBe(1106);
-  await expect(sharp(tall).metadata()).resolves.toMatchObject({ format: 'png', width: 200, height: 400 });
-  const tallImg = await decoded(tall);
-  expect(pixelAt(tallImg, 0, 0)).toEqual(RED);
-  expect(pixelAt(tallImg, 100, 200)).toEqual(GREEN); // centre source pixel
-  expect(pixelAt(tallImg, 199, 399)).toEqual(BLUE);
-
-  // Steps quote the real controls: Mode, Background color, Instagram Story Image, tall-photo-1080x1920.png.
-  const steps = page.locator('.st-steps');
-  await expect(steps).toContainText('Mode');
-  await expect(steps).toContainText('Background color');
-  await expect(steps).toContainText('Instagram Story Image');
-  await expect(steps).toContainText('tall-photo-1080x1920.png');
-  await expect(steps).toContainText('Instagram story: resized 200×400 → 1080×1920 (cover).');
-
-  // Worked example: cover corners are cropped image edges, fit corners are the #ffffff background.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  const table = worked.locator('table');
-  await expect(table).toContainText('tall-photo.png');
-  await expect(table).toContainText('1106 B');
-  await expect(table).toContainText('tall-photo-1080x1920.png');
-  await expect(worked).toContainText('(540, 960) is green');
-  await expect(worked).toContainText('255, 255, 255');
-
-  // Geometry table from the probe: exact drawn rects for five synthetic sizes.
-  const geometry = page.locator('section[aria-labelledby="cover-vs-fit"]');
-  await expect(geometry).toContainText('scale 19.2');
-  await expect(geometry).toContainText('3840, 1920');
-  await expect(geometry).toContainText('960, 1920');
-  await expect(geometry).toContainText('scale 38.4');
-  await expect(geometry.locator('a[href="/image-tools/crop-image/"]')).toBeVisible();
-  await expect(geometry.locator('a[href="/social-tools/social-image-resizer/"]')).toBeVisible();
-
-  // The guide states plainly that no safe-area overlay is drawn by this tool.
-  await expect(geometry).toContainText('No safe-area overlay is drawn');
-
-  // Limits and failure detail stay in closed details until opened.
-  const limitsSection = page.locator('section[aria-labelledby="story-limits"]');
-  const details = limitsSection.locator('details.st-technical');
-  await expect(details).toHaveCount(2);
-  for (let i = 0; i < 2; i += 1) {
-    await expect(details.nth(i)).not.toHaveAttribute('open', '');
-    await expect(details.nth(i).locator('> div')).toBeHidden();
-  }
-  await details.first().locator('summary').click();
-  await expect(details.first().locator('> div')).toBeVisible();
-  await expect(details.first()).toContainText('image-1080x1920.png');
-  await expect(details.first()).toContainText('createImageBitmap(file)');
-  await expect(details.first()).toContainText('not copied into the download');
-  await expect(details.first()).toContainText('transparent source pixels stay transparent');
-  await details.nth(1).locator('summary').click();
-  await expect(details.nth(1).locator('> div')).toBeVisible();
-  await expect(details.nth(1)).toContainText('Choose an image file first.');
-  await expect(details.nth(1)).toContainText('PNG export failed.');
-
-  // This suite tool ships no marketing FAQs: no visible items and no FAQPage structured data.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    expect(graph.find((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBeUndefined();
-  }
-
-  expect(uploads).toEqual([]);
+test('instagram-story-image landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/social-tools/instagram-story-image/');
 });
 
 test('instagram-story-image fixture runs through the real controls: cover crops top and bottom, fit pads the sides', async ({ page }) => {
@@ -190,7 +100,7 @@ test('instagram-story-image landing reflows at tablet and desktop widths without
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/social-tools/instagram-story-image/');
     await expectPublicGuide(page);
-    await expect(page.locator('.st-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

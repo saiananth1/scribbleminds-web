@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const viewportChoices = [
+  {
+    situation: 'Hero art looks cramped though the canvas seems wide',
+    advice: 'Check the Orientation row first. A portrait reading means the height leads, so stack the hero copy above the art.',
+    next: { label: 'Snap sizes to the grid', href: '/developer-tools/grid-calculator/' },
+  },
+  {
+    situation: 'Text set for desktop overflows on a handset',
+    advice: 'Compare the breakpoint band against the styles in play. When the band names a phone size, move the fix into that range.',
+    next: { label: 'Scale type fluidly between viewports', href: '/design-tools/responsive-font-calculator/' },
+  },
+  {
+    situation: 'Type looks thin on a dense handset screen',
+    advice: 'Read the physical resolution row to see the true rendered grid. When it far exceeds the viewport, test bolder weights on the real device.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="viewport-calculator-example">
+    <h2 id="viewport-calculator-example" tabindex="-1">Example: a wide laptop screen and a tall phone screen</h2>
+    <p>Picture a designer checking a hero section on a wide laptop display. They enter a viewport that is clearly wider than it is tall.</p>
+    <p>The results table reads landscape in the Orientation row. The breakpoint row names a desktop band.</p>
+    <p>Then they swap the two sides so the height leads. The same run flips to portrait. The breakpoint drops to a phone band.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="viewport-calculator-decisions"
+    title="Reading the result for a layout decision"
+    intro="Match the reading to the layout problem in front of you before changing any styles."
+    options={viewportChoices}
+  />
+</ToolLandingGuide>

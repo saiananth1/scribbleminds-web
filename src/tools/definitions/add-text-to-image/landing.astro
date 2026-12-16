@@ -1,329 +1,43 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 
-interface Props {
-  marketing: ToolMarketingContent;
-  slug: string;
-  locale: Locale;
-}
+interface Props { slug: string; marketing: ToolMarketingContent }
 
-const { marketing, locale } = Astro.props;
-const captionHref = localizedPath('/image-tools/add-caption/', locale);
-const sections = [
-  { id: 'text-steps', label: 'Put text on the picture' },
-  { id: 'placement-fit', label: 'Placement and fit' },
-  { id: 'limits-output', label: 'Limits and output' },
-  { id: 'if-it-fails', label: 'If it stops' },
+const { slug, marketing } = Astro.props;
+const howToSteps = [
+  "Choose an image to load it into the text workspace.",
+  "Type the words under Text, then set Size, Color, and Position.",
+  "Keep or clear Draw outline, select Add Text To Image, and download the PNG.",
+];
+const placementChoices = [
+  {
+    situation: 'Title over a quiet sky or sea band',
+    advice: 'Keep the default bottom-center with the outline on. On a 120 × 80 scene the words render at the 12 px floor with white glyphs ringed by a dark stroke, leaving the top band empty.',
+  },
+  {
+    situation: 'Dark text on a light background',
+    advice: 'Pick a dark Color and clear Draw outline. The outline is a 65% black stroke that sharpens light lettering but muddies dark letters on pale areas.',
+  },
+  {
+    situation: 'Label that must survive cropping',
+    advice: 'Use Position center for a mark near the middle of the frame. For a plain label outside the picture instead, a caption bar keeps every photo pixel visible.',
+    next: { label: 'Add a caption bar instead', href: '/image-tools/add-caption/' },
+  },
 ];
 ---
 
-<ToolLandingGuide {marketing} {sections} singleColumn>
-
-  <section class="at-section" aria-labelledby="text-steps">
-    <h2 id="text-steps" tabindex="-1">Put words on the picture itself</h2>
-    <p>
-      The text is drawn over the image at the same width and height — no bar is added and nothing is resized.
-      Pixels under the letters are replaced by the lettering, so choose a spot in the photo that can spare
-      the words and check the preview before downloading.
-    </p>
-    <ol class="at-steps">
-      <li>
-        <h3>Choose an image</h3>
-        <p>
-          Under <strong>Source image</strong>, select <strong>Choose file(s)</strong> or drag one image file into
-          the area above. PNG, JPG, JPEG, WebP, GIF, AVIF, BMP, SVG, TIFF, HEIC, ICO and TGA files are accepted,
-          subject to the limits below.
-        </p>
-      </li>
-      <li>
-        <h3>Type the words in Text</h3>
-        <p>
-          Enter one short line in <strong>Text</strong>. Leading and trailing spaces are trimmed. The line
-          shrinks when necessary to stay inside the image.
-        </p>
-      </li>
-      <li>
-        <h3>Set Size, Color, Position and Draw outline</h3>
-        <p>
-          <strong>Size</strong> starts at <code>6</code>, <strong>Color</strong> at <code>#ffffff</code> and
-          <strong>Position</strong> at <code>bottom-center</code>; <strong>Draw outline</strong> starts checked.
-          The five positions are <code>bottom-center</code>, <code>top-center</code>, <code>bottom-left</code>,
-          <code>bottom-right</code> and <code>center</code>. There is no font picker, bold toggle, opacity,
-          rotation or drag-to-place control: the lettering is always bold Inter (with a sans-serif fallback).
-        </p>
-      </li>
-      <li>
-        <h3>Select Add Text To Image, then download</h3>
-        <p>
-          Select <strong>Add Text To Image</strong>, check where the words landed, then download
-          <code>your-file-text.png</code> at the same dimensions as the source. The result line reads, for
-          example, “Text placed (bottom-center).”
-        </p>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
+  <section class="guide-tip" aria-labelledby="text-harbour-stamp">
+    <h2 id="text-harbour-stamp" tabindex="-1">Example: “Harbour” stamped on a 120 × 80 scene</h2>
+    <p>Typing <strong>Harbour</strong> at the defaults — <strong>Size</strong> 6, <strong>Color</strong> #ffffff, <strong>Position</strong> bottom-center, <strong>Draw outline</strong> on — renders 12 px type (the floor for an 80 px tall picture) and downloads <strong>scene-text.png</strong> at the same 120 × 80 size. The confirmation reads “Text placed (bottom-center).”</p>
+    <p>Raising Size to 30 lifts the type to the 24 px ceiling, while clearing the outline removes every dark stroke pixel from the band. Long lines shrink automatically to stay inside the edges, and the words are burned into the PNG — keep the unmarked file when wording may change.</p>
   </section>
-
-  <section class="at-section" aria-labelledby="placement-fit">
-    <h2 id="placement-fit" tabindex="-1">Where the words land and how they fit</h2>
-    <p>
-      Size is a percentage of the picture height, with a floor: the font size in pixels is
-      <code>max(12, round(height × Size ÷ 100))</code>, and Size values outside 2–30 are clamped to that range.
-      On a short picture the 12 px floor dominates; on a tall one the percentage takes over.
-    </p>
-    <figure class="at-diagram" aria-labelledby="at-diagram-caption">
-      <svg viewBox="0 0 240 205" role="img" aria-label="Diagram: the word Harbour in white bold text near the bottom centre of a 120 by 80 picture, baseline at 70.4 pixels">
-        <rect x="20" y="10" width="200" height="133" fill="#e9ecef" stroke="var(--line, #e6e6e6)" />
-        <ellipse cx="120" cy="78" rx="35" ry="23" fill="#cf1717" />
-        <text x="120" y="127" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="700" font-family="Inter, sans-serif" stroke="rgba(0,0,0,0.65)" stroke-width="3" paint-order="stroke">Harbour</text>
-        <text x="120" y="195" text-anchor="middle" fill="var(--muted, #555)" font-size="12" font-family="Inter, sans-serif">120 × 80 px stays 120 × 80 px · baseline y = 70.4 px</text>
-      </svg>
-      <figcaption id="at-diagram-caption">
-        Worked example: the 120 × 80 px test scene with “Harbour” at the defaults. Size 6 gives
-        round(80 × 0.06) = 5 px, raised to the 12 px floor; the bottom-center baseline sits at
-        80 − 12 × 0.8 = 70.4 px, top-center at 12 × 1.1 = 13.2 px and center at 40 px. The outline is
-        2 px here (<code>max(2, 12 ÷ 12)</code>). In the mirrored probe the picture centre pixel stays
-        <code>rgb(207, 23, 23)</code> and the bottom band gains dark outline pixels that the source band
-        does not have; with the outline off, that band gains none.
-      </figcaption>
-    </figure>
-    <p>
-      Nothing wraps. When the text or its outline would cross an edge, the entire line shrinks
-      around the selected position. This can bring the final size below 12 px. Shorten the line
-      to keep the words readable on a small image.
-    </p>
-    <p>
-      Readability is decided letter by letter against whatever is directly behind each glyph. White letters
-      vanish on a pale patch with no outline, so keep <strong>Draw outline</strong> on for busy or mixed
-      backgrounds and use a preset position that puts the words over a calmer area. At very large sizes the
-      stroke grows with the font and can start to fill in the counters of small letters — shrink the image
-      view to phone size and check the words still read there.
-    </p>
-    <details class="at-technical">
-      <summary>Technical details <Icon name="chevron" size={20} /></summary>
-      <div>
-        <p>
-          Font sizes from the processor formula <code>max(12, round(height × Size ÷ 100))</code>, with Size
-          clamped to 2–30 before it is used:
-        </p>
-        <ul>
-          <li>80 px tall picture: Size 2, 6 and 15 all give 12 px (the floor); Size 30 gives 24 px.</li>
-          <li>300 px tall picture: Size 6 gives 18 px, Size 30 gives 90 px.</li>
-          <li>1080 px tall picture: Size 6 gives 65 px, Size 30 gives 324 px (outline 27 px at that size).</li>
-        </ul>
-        <p>
-          Baselines use alphabetic alignment: bottom positions sit at <code>height − fontPx × 0.8</code>,
-          top-center at <code>fontPx × 1.1</code> and center at <code>height ÷ 2</code>. Bottom-left starts at
-          <code>fontPx × 0.6</code> from the left edge and bottom-right ends the same distance from the right.
-          The outline, when on, is <code>rgba(0,0,0,0.65)</code> stroked behind the fill at
-          <code>max(2, fontPx ÷ 12)</code> px wide.
-        </p>
-      </div>
-    </details>
-  </section>
-
-  <section class="at-section" aria-labelledby="limits-output">
-    <h2 id="limits-output" tabindex="-1">Limits, formats and what the download is</h2>
-    <dl class="at-rows">
-      <div>
-        <dt>Input file</dt>
-        <dd>
-          One image: PNG, JPG, JPEG, WebP, GIF, AVIF, BMP, SVG, TIFF, HEIC, ICO or TGA. The picture is decoded
-          by the browser as a single image, so animation and later pages or frames are not carried into the
-          download.
-        </dd>
-      </div>
-      <div>
-        <dt>Canvas limit</dt>
-        <dd>
-          The canvas is capped at 40 megapixels (40,000,000 px). A larger picture is refused rather than
-          shrunk.
-        </dd>
-      </div>
-      <div>
-        <dt>Output</dt>
-        <dd>
-          A PNG named <code>your-file-text.png</code>, at exactly the source width and height: a 120 × 80 px
-          source downloads at 120 × 80 px. The lettering is baked into the pixels — it is not a separate,
-          editable text layer, and the words are not selectable text in the file. Existing transparency
-          outside the glyphs is kept.
-        </dd>
-      </div>
-      <div>
-        <dt>Text and font</dt>
-        <dd>
-          One line of <strong>Text</strong>, trimmed, drawn once in bold (700) Inter with a sans-serif
-          fallback in the chosen <strong>Color</strong>. There is no line splitting, wrapping, alignment
-          control beyond the position preset, or character slice — width is limited only by the picture.
-        </dd>
-      </div>
-    </dl>
-    <p>
-      Want the words beside the picture instead of over it?
-      <a href={captionHref}>Add Caption</a> puts them in a bar above or below the image, leaving every
-      picture pixel uncovered.
-    </p>
-  </section>
-
-  <section class="at-section" aria-labelledby="if-it-fails">
-    <h2 id="if-it-fails" tabindex="-1">If adding the text stops, read the message literally</h2>
-    <dl class="at-rows at-rows-failures">
-      <div>
-        <dt>“Enter text to place on the image.”</dt>
-        <dd>
-          The <strong>Text</strong> box is empty or holds only spaces. Type the words, then select
-          <strong>Add Text To Image</strong> again.
-        </dd>
-      </div>
-      <div>
-        <dt>“Choose an image first.”</dt>
-        <dd>
-          No image has been supplied yet. Choose a file first, then add the text.
-        </dd>
-      </div>
-      <div>
-        <dt>“Image exceeds the 40-megapixel browser canvas limit.”</dt>
-        <dd>
-          The decoded picture is larger than 40 megapixels. Resize a copy of the picture first, then add
-          the text to the smaller copy.
-        </dd>
-      </div>
-      <div>
-        <dt>The file cannot be decoded</dt>
-        <dd>
-          The bytes are not a readable image — commonly a damaged download, or a file renamed to an image
-          extension whose contents are something else. Re-export it in one of the listed formats and check the
-          contents, not just the extension.
-        </dd>
-      </div>
-    </dl>
-  </section>
+  <ToolGuideOptions
+    id="place-readable-text"
+    title="Where should the words sit?"
+    intro="Anchor the baseline over a quiet area and match the outline to the lettering color."
+    options={placementChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .at-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .at-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .at-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .at-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .at-section a {
-    color: var(--primary-pressed, #1c44dc);
-    text-underline-offset: 3px;
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-  }
-  .at-section a:hover, .at-section a:focus-visible { text-decoration-thickness: 2px; }
-  .at-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-  .at-section p { margin: 0; overflow-wrap: break-word; }
-
-  /* --- steps --- */
-  .at-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: at-step;
-  }
-  .at-steps li {
-    counter-increment: at-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .at-steps li::before {
-    content: counter(at-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* --- diagram --- */
-  .at-diagram {
-    display: grid;
-    gap: 12px;
-    justify-items: center;
-    margin: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    background: var(--canvas, #fff);
-    min-inline-size: 0;
-  }
-  .at-diagram svg { inline-size: min(100%, 320px); block-size: auto; }
-  .at-diagram figcaption { max-inline-size: 62ch; text-align: center; }
-
-  /* --- labelled rows --- */
-  .at-rows { display: grid; margin: 0; }
-  .at-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .at-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .at-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .at-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .at-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
-
-  /* --- technical details --- */
-  .at-technical { border-block: 1px solid var(--line, #e6e6e6); }
-  .at-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    cursor: pointer;
-    list-style: none;
-  }
-  .at-technical summary::-webkit-details-marker { display: none; }
-  .at-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .at-technical[open] summary :global(svg) { transform: rotate(90deg); }
-  .at-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
-  .at-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-  .at-technical ul { margin: 0; padding-inline-start: 1.25rem; }
-  .at-technical li + li { margin-block-start: 8px; }
-
-  @media (min-width: 640px) {
-    .at-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .at-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .at-section * { transition: none; }
-  }
-</style>

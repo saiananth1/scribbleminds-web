@@ -1,0 +1,39 @@
+# defaults: keyColor=green key=rgb(0,200,60) tolerance=80
+# fixture centres (x = 30 + 60n, y = 30):
+{"name":"exact key","x":30,"input":[0,200,60,255],"inputMatchesBlock":true,"dist":0,"preRoundAlpha":0,"output":[0,200,60,0]}
+{"name":"pure green","x":90,"input":[0,255,0,255],"inputMatchesBlock":true,"dist":81.3941,"preRoundAlpha":null,"output":[0,255,0,255]}
+{"name":"near key","x":150,"input":[20,190,50,255],"inputMatchesBlock":true,"dist":24.4949,"preRoundAlpha":0,"output":[20,190,50,0]}
+{"name":"core boundary","x":210,"input":[32,200,60,255],"inputMatchesBlock":true,"dist":32,"preRoundAlpha":0,"output":[32,200,60,0]}
+{"name":"just outside core","x":270,"input":[33,200,60,255],"inputMatchesBlock":true,"dist":33,"preRoundAlpha":5.3125,"output":[33,200,60,5]}
+{"name":"ramp middle","x":330,"input":[56,200,60,255],"inputMatchesBlock":true,"dist":56,"preRoundAlpha":127.5,"output":[56,200,60,128]}
+{"name":"tolerance boundary","x":390,"input":[80,200,60,255],"inputMatchesBlock":true,"dist":80,"preRoundAlpha":null,"output":[80,200,60,255]}
+{"name":"greenish teal subject","x":450,"input":[40,180,120,255],"inputMatchesBlock":true,"dist":74.8331,"preRoundAlpha":227.5511,"output":[40,180,120,228]}
+{"name":"dark green","x":510,"input":[0,100,0,255],"inputMatchesBlock":true,"dist":116.619,"preRoundAlpha":null,"output":[0,100,0,255]}
+{"name":"rust subject","x":570,"input":[200,120,60,255],"inputMatchesBlock":true,"dist":215.4066,"preRoundAlpha":null,"output":[200,120,60,255]}
+# extra in-memory cases (code math verbatim):
+{"label":"ramp walk rgb(n,200,60) n=79","input":[79,200,60,255],"key":[0,200,60],"tolerance":80,"dist":79,"output":[79,200,60,250]}
+{"label":"ramp walk n=81","input":[81,200,60,255],"key":[0,200,60],"tolerance":80,"dist":81,"output":[81,200,60,255]}
+{"label":"pure blue vs green preset","input":[0,0,255,255],"key":[0,200,60],"tolerance":80,"dist":279.3296,"output":[0,0,255,255]}
+{"label":"blue preset exact","input":[0,60,220,255],"key":[0,60,220],"tolerance":80,"dist":0,"output":[0,60,220,0]}
+{"label":"pure blue vs blue preset","input":[0,0,255,255],"key":[0,60,220],"tolerance":80,"dist":69.4622,"output":[0,0,255,199]}
+{"label":"magenta preset exact","input":[220,0,160,255],"key":[220,0,160],"tolerance":80,"dist":0,"output":[220,0,160,0]}
+{"label":"pure magenta vs magenta preset","input":[255,0,255,255],"key":[220,0,160],"tolerance":80,"dist":101.2423,"output":[255,0,255,255]}
+{"label":"unknown keyColor value falls to green preset","input":[0,200,60,255],"key":[0,200,60],"tolerance":80,"dist":0,"output":[0,200,60,0]}
+{"label":"custom #00ff00 keys pure green","input":[0,255,0,255],"key":[0,255,0],"tolerance":80,"dist":0,"output":[0,255,0,0]}
+{"label":"custom 00ff00 without # also parses","input":[0,255,0,255],"key":[0,255,0],"tolerance":80,"dist":0,"output":[0,255,0,0]}
+{"label":"custom with surrounding spaces trimmed","input":[0,255,0,255],"key":[0,255,0],"tolerance":80,"dist":0,"output":[0,255,0,0]}
+{"label":"custom 3-digit 0f0 rejected -> preset green","input":[0,255,0,255],"key":[0,200,60],"tolerance":80,"dist":81.3941,"output":[0,255,0,255]}
+{"label":"custom 5-digit rejected -> preset green","input":[0,255,0,255],"key":[0,200,60],"tolerance":80,"dist":81.3941,"output":[0,255,0,255]}
+{"label":"custom non-hex rejected -> preset green","input":[0,200,60,255],"key":[0,200,60],"tolerance":80,"dist":0,"output":[0,200,60,0]}
+{"label":"tolerance 5 clamps to 10: dist 9 inside","input":[9,200,60,255],"key":[0,200,60],"tolerance":10,"dist":9,"output":[9,200,60,213]}
+{"label":"tolerance 5 clamps to 10: dist 10 not < 10","input":[10,200,60,255],"key":[0,200,60],"tolerance":10,"dist":10,"output":[10,200,60,255]}
+{"label":"tolerance 500 clamps to 200: pure green dist 81.39","input":[0,255,0,255],"key":[0,200,60],"tolerance":200,"dist":81.3941,"output":[0,255,0,3]}
+{"label":"tolerance 80.6 rounds to 81: dist 81 outside","input":[81,200,60,255],"key":[0,200,60],"tolerance":81,"dist":81,"output":[81,200,60,255]}
+{"label":"tolerance non-numeric falls back to 80","input":[0,255,0,255],"key":[0,200,60],"tolerance":80,"dist":81.3941,"output":[0,255,0,255]}
+{"label":"semitransparent exact key alpha 90 replaced by 0","input":[0,200,60,90],"key":[0,200,60],"tolerance":80,"dist":0,"output":[0,200,60,0]}
+{"label":"semitransparent far pixel alpha 90 untouched","input":[200,120,60,90],"key":[0,200,60],"tolerance":80,"dist":215.4066,"output":[200,120,60,90]}
+{"label":"semitransparent ramp pixel alpha 90 replaced by 128","input":[56,200,60,90],"key":[0,200,60],"tolerance":80,"dist":56,"output":[56,200,60,128]}
+{"label":"semitransparent boundary dist80 alpha 90 untouched","input":[80,200,60,90],"key":[0,200,60],"tolerance":80,"dist":80,"output":[80,200,60,90]}
+{"label":"tolerance 100: pure green","input":[0,255,0,255],"key":[0,200,60],"tolerance":100,"dist":81.3941,"output":[0,255,0,176]}
+# fixture: format=png width=600 height=60
+# fixture size: 1526

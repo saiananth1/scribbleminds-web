@@ -1,7 +1,8 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -9,253 +10,37 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing, locale } = Astro.props;
-const unlockHref = localizedPath('/pdf-tools/unlock-pdf/', locale);
-const scanHref = localizedPath('/pdf-tools/scan-to-pdf/', locale);
+const { marketing, slug } = Astro.props;
+
+const ocrChoices = [
+  {
+    situation: 'The scan is longer than 10 pages',
+    advice: 'Recognition caps each run at 10 pages and refuses longer files before reading. Carve the scan into parts first, recognize each part, and keep the searchable copies together.',
+    next: { label: 'Split the scan with Extract PDF Pages', href: '/pdf-tools/extract-pdf-pages/' },
+  },
+  {
+    situation: 'The file is refused as already searchable',
+    advice: 'Every page already carries selectable text, so there is nothing to add. Search the file as-is, or place new labels over the page when the layout needs an addition.',
+    next: { label: 'Add labels with Edit PDF', href: '/pdf-tools/edit-pdf/' },
+  },
+  {
+    situation: 'Figures come back wrong on a faint or skewed scan',
+    advice: 'Recognition guesses digits from pixels, and poor originals mislead it. Zoom the page picture, compare each date and total by eye, and always keep the original scan.',
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-
-  <section class="ocr-section" aria-labelledby="already-searchable">
-    <h2 id="already-searchable" tabindex="-1">Already searchable? Those pages are left alone</h2>
-    <p class="ocr-lede">
-      OCR is only needed where text is missing. This tool checks every page first: pages that already contain
-      selectable text are kept exactly as they are, and only picture-only pages are read. A born-digital PDF —
-      exported from Word or a browser, with real text — needs no OCR at all.
-    </p>
-    <div class="ocr-cards">
-      <div class="ocr-card">
-        <h3>Every page already has text</h3>
-        <p>
-          Nothing is processed and no file is produced: the tool stops with
-          “The pages already contain selectable text.” That is the tell that your PDF was never a scan —
-          open it and try selecting a line or searching for a word you can see. If that works, you are done.
-        </p>
-      </div>
-      <div class="ocr-card">
-        <h3>Mixed PDF: text pages plus scans</h3>
-        <p>
-          Only the picture-only pages are recognized; digital pages keep their original text untouched. The
-          download then searches end to end — the kept text and the newly read text side by side.
-        </p>
-      </div>
-      <div class="ocr-card">
-        <h3>Not sure whether yours has text?</h3>
-        <p>
-          Open the PDF in any reader and press Ctrl/Cmd+F, then search for a word you can plainly see on the
-          page. Found it? Skip OCR. Nothing found, and the word is clearly printed there? That page is a
-          picture, and this is the tool for it. Photos of pages can be turned into a PDF first with
-          <a href={scanHref}>Scan to PDF</a>.
-        </p>
-      </div>
-    </div>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="ocr-live-run">
+    <h2 id="ocr-live-run" tabindex="-1">An invoice scan you can search</h2>
+    <p>Open a one-page image-only scan of an invoice — no selectable text inside. Select <strong>Recognize text</strong> and wait while on-device recognition reads the page, then download the <code>-searchable.pdf</code> copy. Searching for “… INVOICE 1482” now jumps to the line, and the sentence copies out as text.</p>
+    <p>The added layer is invisible: the page picture is unchanged while each recognized line sits aligned beneath it. Proofread dates and totals against the image, since faint or skewed print misreads — and keep the original scan.</p>
   </section>
 
-  <section class="ocr-section" aria-labelledby="accuracy-limits">
-    <h2 id="accuracy-limits" tabindex="-1">OCR guesses letters. Always check the numbers.</h2>
-    <p class="ocr-lede">
-      Recognition is never guaranteed, and its mistakes are quiet: a misread digit still looks like a plausible
-      digit, with no warning. Treat the new text layer as a draft, not a transcript — search it as a finding aid,
-      and read the page picture before you rely on any amount, date or reference number.
-    </p>
-    <dl class="ocr-rows">
-      <div>
-        <dt>Printed English only</dt>
-        <dd>The reader is set up for printed English text. Handwriting is not what it was built for and will often come back wrong or missing, and pages in other languages are not recognized. A page of handwriting plus print will typically keep only the printed parts.</dd>
-      </div>
-      <div>
-        <dt>Clear, upright, high-contrast scans read best</dt>
-        <dd>Skewed pages, shadows, glare, faint or low-contrast print and tiny type all cause misreads — letters merge, drop out, or come back as the wrong character. A straight, evenly lit scan with dark text on light paper gives the fewest errors.</dd>
-      </div>
-      <div>
-        <dt>Silent errors are the norm</dt>
-        <dd>The tool does not flag uncertain words. Wrong digits, swapped letters and missing punctuation can sit in the text layer looking perfectly ordinary, which is why invoice numbers and totals from a scan must be compared against the picture before use.</dd>
-      </div>
-      <div>
-        <dt>Some pages may read as empty</dt>
-        <dd>If a picture-only page yields no text, the download still completes for the other pages, with a warning naming the page numbers that read empty. If no page recognizes anything, no file is produced and you are told to try a clearer scan.</dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="ocr-section" aria-labelledby="settings-limits">
-    <h2 id="settings-limits" tabindex="-1">No language or resolution settings — by design</h2>
-    <p class="ocr-lede">
-      There are deliberately no knobs to turn. Language is fixed to English and each scanned page is rendered at
-      a fixed size before reading, so the result depends on your scan, not on a setting. The caps below are the
-      ones the tool actually enforces.
-    </p>
-    <dl class="ocr-rows">
-      <div>
-        <dt>Input file</dt>
-        <dd>One unlocked PDF up to 10 MB and 10 pages. A file over the page cap is refused (“Use a PDF or selection with no more than 10 pages.”), and a password-protected PDF is refused too — open it first with <a href={unlockHref}>Unlock PDF</a>, then recognize the unlocked copy.</dd>
-      </div>
-      <div>
-        <dt>Language</dt>
-        <dd>Printed English only. There is no language picker, because no other language model is loaded.</dd>
-      </div>
-      <div>
-        <dt>Reading resolution</dt>
-        <dd>No resolution setting either. Each picture-only page is rendered at three times its page size (about 216 dpi before caps), limited to 2,800 px on the long side and 4 megapixels per page. Very large pages are therefore read at slightly less than the full three-times size.</dd>
-      </div>
-      <div>
-        <dt>Page rotation</dt>
-        <dd>Rotation stored in the PDF is honoured when the page is rendered for reading, so a scan saved sideways is still read in its displayed orientation — and the hidden text lands over the words as you see them.</dd>
-      </div>
-      <div>
-        <dt>Time limit</dt>
-        <dd>Recognition stops after 120 seconds on your device, with “Recognition took too long. Try a PDF with fewer pages.” Fewer pages, or splitting a long scan and running each part, is the way around it.</dd>
-      </div>
-      <div>
-        <dt>Output</dt>
-        <dd>Your PDF with an added invisible text layer on the picture-only pages, downloaded as <code>name-searchable.pdf</code>. The page pictures are not redrawn or recompressed, and text already present is kept as-is.</dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="ocr-section" aria-labelledby="ocr-steps">
-    <h2 id="ocr-steps" tabindex="-1">Make a scanned PDF searchable</h2>
-    <ol class="ocr-steps">
-      <li>
-        <h3>Choose a scanned PDF</h3>
-        <p>
-          Select <strong>Choose PDF</strong> or drag one unlocked <code>.pdf</code> file (up to 10 MB and 10 pages)
-          into the area above. Picture-only pages are the ones that will be read; pages with existing text are
-          passed through unchanged.
-        </p>
-      </li>
-      <li>
-        <h3>Select Recognize text</h3>
-        <p>
-          There is nothing to configure — language and resolution are fixed, as explained above. Recognition runs
-          on your device in your browser (the English reading model loads from this site; your file itself is
-          never uploaded), and can take a while on longer documents.
-        </p>
-      </li>
-      <li>
-        <h3>Download, then verify</h3>
-        <p>
-          Download the result shown as <strong>Download PDF</strong> <code>name-searchable.pdf</code>. Open it in
-          your reader, press Ctrl/Cmd+F and search for a word you can see, then compare any number that matters
-          against the page picture before relying on it.
-        </p>
-      </li>
-    </ol>
-    <dl class="ocr-rows ocr-rows-failures">
-      <div>
-        <dt>“The pages already contain selectable text.”</dt>
-        <dd>Every page already had a text layer, so there was nothing to read. Your PDF is already searchable — no download is produced.</dd>
-      </div>
-      <div>
-        <dt>“No English text was recognized on the scanned pages. Try a clearer scan.”</dt>
-        <dd>No page produced readable printed English — commonly handwriting, another language, or a faint, skewed or low-resolution scan. Rescan straighter with stronger contrast, or accept that this file is outside what the tool can read.</dd>
-      </div>
-      <div>
-        <dt>“Recognition took too long. Try a PDF with fewer pages.”</dt>
-        <dd>The 120-second limit was reached on this device. Run fewer pages at a time: split the scan, recognize each part, and keep the parts.</dd>
-      </div>
-    </dl>
-  </section>
+  <ToolGuideOptions
+    id="ocr-readiness-path"
+    title="Check the scan before recognizing"
+    intro="Recognition only adds a text layer to image-only English pages. Confirm your file qualifies first."
+    options={ocrChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .ocr-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .ocr-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .ocr-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .ocr-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .ocr-lede { max-inline-size: 72ch; margin: 0; }
-  .ocr-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .ocr-section a:hover, .ocr-section a:focus-visible { text-decoration-thickness: 2px; }
-  .ocr-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- cards --- */
-  .ocr-cards { display: grid; gap: 16px; min-inline-size: 0; }
-  .ocr-card {
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .ocr-card p { margin: 0; }
-
-  /* --- steps --- */
-  .ocr-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: ocr-step;
-  }
-  .ocr-steps li {
-    counter-increment: ocr-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .ocr-steps li::before {
-    content: counter(ocr-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .ocr-steps p { margin: 0; }
-
-  /* --- labelled rows --- */
-  .ocr-rows { display: grid; margin: 0; }
-  .ocr-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .ocr-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .ocr-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .ocr-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .ocr-rows dd { margin: 0; max-inline-size: 76ch; }
-
-  @media (min-width: 640px) {
-    .ocr-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .ocr-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (min-width: 768px) {
-    .ocr-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .ocr-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .ocr-section * { transition: none; }
-  }
-</style>

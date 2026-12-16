@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import type { Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,287 +10,37 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
 
-const sections = [
-  { id: 'convert-area', label: 'Convert an area' },
-  { id: 'worked-examples', label: 'Worked examples' },
-  { id: 'how-conversion-works', label: 'How conversion works' },
-  { id: 'limits-and-errors', label: 'Limits and errors' },
-] as const;
-
-// Outputs verified against the area-converter branch of
-// src/tools/suite/calc-suite.ts in .scratch/area-converter-probe/probe.mjs
-// (plain-JS replication of AREA_M2, the fmt formatter and the meta/rows code).
-const examples = [
+const settingChoices = [
   {
-    title: '100 m2 → ft2',
-    result: '100 m2 = 1,076.391042 ft2',
-    meta: 'mm2 100,000,000 · cm2 1,000,000 · m2 100 · ha 0.01 · km2 0.0001 · ft2 1,076.391042 · acre 0.024711',
+    situation: 'Listing a flat in square feet or metres',
+    advice: 'Enter m2 and read ft2 for the listing. A 90 m2 flat reads 968.751937 ft2 on the same table.',
+    next: { label: 'Convert room lengths in Length & Unit Converter', href: '/utilities-tools/unit-converter/' },
   },
   {
-    title: '1 acre → ft2',
-    result: '1 acre = 43,560 ft2',
-    meta: 'm2 4,046.856422 · ha 0.404686 · km2 0.004047 · ft2 43,560 · acre 1',
+    situation: 'Comparing farmland in acres or hectares',
+    advice: 'Enter acre and read ha for the deed comparison. A 10-acre field reads 4.04686 ha beside 435,600 ft2.',
+    next: { label: 'Convert driving distances in Speed Unit Converter', href: '/utilities-tools/speed-converter/' },
   },
   {
-    title: '1,500 ft2 → m2',
-    result: '1,500 ft2 = 139.35456 m2',
-    meta: 'm2 139.35456 · ha 0.013935 · km2 0.000139 · ft2 1,500 · acre 0.034435',
+    situation: 'Scaling a plan from square millimetres',
+    advice: 'Enter mm2 for the drawing and read cm2 for the materials list. A 50,000 mm2 plate reads 500 cm2.',
   },
-  {
-    title: '1 ha → acre',
-    result: '1 ha = 2.471054 acre',
-    meta: 'm2 10,000 · ha 1 · km2 0.01 · ft2 107,639.104167 · acre 2.471054',
-  },
-] as const;
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-  <section class="ar-section" aria-labelledby="convert-area">
-    <h2 id="convert-area" tabindex="-1">Enter an area, then choose the two units</h2>
-    <ol class="ar-steps">
-      <li>
-        <span>
-          <strong>Set Area.</strong> Type the measurement. It starts at 100, and this is the
-          only field on the landing stage.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Select Convert Area.</strong> It runs straight away with the starting units —
-          From <strong>m2</strong>, To <strong>ft2</strong> — and opens the workspace, where the
-          From and To dropdowns appear.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Set From and To, then select Convert Area again.</strong> Read the result line,
-          such as “100 m2 = 1,076.391042 ft2”, and the Unit/Value table under it, which lists the
-          same area in all seven units.
-        </span>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="area-default-example">
+    <h2 id="area-default-example" tabindex="-1">Example: 100 m² in all seven units</h2>
+    <p>At the defaults — Area 100, From m2, To ft2 — the result line reads 100 m2 = 1,076.391042 ft2. The table shows the same area as 100,000,000 mm2, 1,000,000 cm2, 100 m2, 0.01 ha, 0.0001 km2, 1,076.391042 ft2, and 0.024711 acre.</p>
+    <p>Only mm2, cm2, m2, ha, km2, ft2, and acre can be picked: no square inches, square yards, or square miles. Clearing Area counts as 0, and negatives convert as negatives.</p>
   </section>
 
-  <section class="ar-section" aria-labelledby="worked-examples">
-    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
-    <p>Set Area, From and To as shown:</p>
-    <ul class="ar-examples">
-      {examples.map((example) => (
-        <li>
-          <h3>{example.title}</h3>
-          <p><strong>{example.result}</strong>.</p>
-          <p class="ar-meta">{example.meta}</p>
-        </li>
-      ))}
-    </ul>
-    <p>
-      The first example is the starting conversion: Area 100, From m2, To ft2. The second is an
-      exact whole-number check — an acre is defined as 43,560 square feet, so it comes back exact.
-      The fourth shows display rounding instead: 1 ha is 10,000 ÷ 4,046.8564224 = 2.47105381…
-      acres, shown as 2.471054. For scale, 1 km2 is exactly 100 ha.
-    </p>
-  </section>
-
-  <section class="ar-section" aria-labelledby="how-conversion-works">
-    <h2 id="how-conversion-works" tabindex="-1">Every conversion goes through square metres</h2>
-    <p>
-      Each unit is stored as the number of square metres in one of it. The calculator multiplies
-      by the From factor to reach square metres, then divides by the To factor. The seven units,
-      in dropdown order, with their square-metre factors, are:
-    </p>
-    <ul class="ar-units">
-      <li><strong>mm2</strong> — square millimetres · 0.000001 m2</li>
-      <li><strong>cm2</strong> — square centimetres · 0.0001 m2</li>
-      <li><strong>m2</strong> — square metres · 1 m2</li>
-      <li><strong>ha</strong> — hectares · 10,000 m2</li>
-      <li><strong>km2</strong> — square kilometres · 1,000,000 m2</li>
-      <li><strong>ft2</strong> — square feet · 0.09290304 m2</li>
-      <li><strong>acre</strong> — acres · 4,046.8564224 m2</li>
-    </ul>
-    <p>
-      None of these coded factors is a rounded shortcut. The metric factors are exact powers of
-      ten, the square-foot factor is 0.3048², and the acre factor is 43,560 × 0.09290304. Choosing
-      the same unit for From and To returns the value unchanged.
-    </p>
-  </section>
-
-  <section class="ar-section" aria-labelledby="limits-and-errors">
-    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and display rounding</h2>
-    <dl class="ar-rows">
-      <div>
-        <dt>Seven units only</dt>
-        <dd>
-          From and To offer only mm2, cm2, m2, ha, km2, ft2 and acre. There are no square inches,
-          square yards or square miles to pick.
-        </dd>
-      </div>
-      <div>
-        <dt>Outputs</dt>
-        <dd>
-          The result line plus a Unit/Value table covering all seven units. Nothing else is shown.
-        </dd>
-      </div>
-    </dl>
-    <details class="ar-technical">
-      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="ar-rows">
-          <div>
-            <dt>Matching units</dt>
-            <dd>
-              A From or To outside the seven units stops with “Select matching source and target
-              units.” The dropdowns offer no other unit, so ordinary use does not reach it.
-            </dd>
-          </div>
-          <div>
-            <dt>Empty, zero and negative</dt>
-            <dd>
-              Clearing Area counts as 0 and converts to 0 in every unit; the field sets no minimum
-              or maximum. Negative values are converted as negatives rather than refused — for
-              example, −10 m2 = −107.639104 ft2.
-            </dd>
-          </div>
-          <div>
-            <dt>Display rounding</dt>
-            <dd>
-              Values show at most 6 decimal places, with thousands separators and trailing zeros
-              dropped. So 1 ha shows as 2.471054 acre, and a tiny result such as 1 mm2 in km2
-              (0.000000000001) shows as 0. The rounding is in the display; the factors above are
-              exact.
-            </dd>
-          </div>
-          <div>
-            <dt>Area factors are squared</dt>
-            <dd>
-              An area factor is the matching length factor squared: 1 ft2 is 0.3048 × 0.3048 =
-              0.09290304 m2, not 0.3048 m2. Do not reuse a length conversion for an area.
-            </dd>
-          </div>
-          <div>
-            <dt>Unmatched source or target unit</dt>
-            <dd>“Select matching source and target units.”</dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
+  <ToolGuideOptions
+    id="area-pick-units"
+    title="Which area units fit each project"
+    intro="Pick the unit on the plan, listing, or deed; every other unit reads off the same table."
+    options={settingChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .ar-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  .ar-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .ar-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .ar-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .ar-section p { margin: 0; max-inline-size: 74ch; }
-  .ar-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .ar-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: ar-step;
-  }
-  .ar-steps li {
-    counter-increment: ar-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .ar-steps li::before {
-    content: counter(ar-step);
-    display: grid;
-    place-items: center;
-    min-inline-size: 2rem;
-    min-block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .ar-steps span { min-inline-size: 0; }
-
-  .ar-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
-  .ar-examples li {
-    display: grid;
-    gap: 4px;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .ar-examples h3 { margin: 0; }
-  .ar-examples p { overflow-wrap: anywhere; }
-  .ar-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
-
-  .ar-units { display: grid; gap: 6px; margin: 0; padding-inline-start: 1.25rem; }
-  .ar-units li { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-
-  .ar-rows { display: grid; margin: 0; }
-  .ar-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .ar-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .ar-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .ar-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  .ar-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .ar-technical summary {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    justify-content: space-between;
-    min-block-size: 44px;
-    padding-block: 16px;
-    border-radius: 0;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-    list-style: none;
-    cursor: pointer;
-  }
-  .ar-technical summary::-webkit-details-marker { display: none; }
-  .ar-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .ar-technical[open] :global(svg) { transform: rotate(90deg); }
-  .ar-technical summary:is(:hover, :focus-visible) {
-    color: var(--primary-pressed, #1c44dc);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-  .ar-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .ar-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .ar-section * { transition: none; }
-  }
-</style>

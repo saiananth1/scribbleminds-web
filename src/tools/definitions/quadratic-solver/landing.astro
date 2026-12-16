@@ -1,0 +1,49 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const quadChoices = [
+  {
+    situation: 'A class problem where the squared term looks hard to verify',
+    advice:
+      'Recheck the square inside the discriminant on its own before trusting the roots. Small slips in that one term flip the whole answer.',
+    next: { label: 'Square the term in Exponent Calculator', href: '/utilities-tools/exponent-calculator/' },
+  },
+  {
+    situation: 'An answer pair that arrives as messy fractions',
+    advice:
+      'Read each root as a numerator over twice the first coefficient. Reducing it to lower terms makes the working easier to mark.',
+    next: { label: 'Reduce the fraction first', href: '/utilities-tools/fraction-calculator/' },
+  },
+  {
+    situation: 'A negative discriminant on a homework sheet',
+    advice:
+      'Expect a complex pair with matching real parts and opposite imaginary parts. Copy both rows so the marker sees the full pair.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="quadratic-solver-example">
+    <h2 id="quadratic-solver-example" tabindex="-1">Example: homework equation with answers 2 and 1</h2>
+    <p>A homework sheet asks for the roots of an equation with leading coefficient 1, middle coefficient minus 3 and constant 2. Enter those three numbers into Coefficient a, Coefficient b and Coefficient c, then select Solve Equation.</p>
+    <p>The discriminant line reports two real roots. The two result rows read 2 and 1, which multiply back to the constant and add to the opposite of the middle coefficient.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="quadratic-solver-decisions"
+    title="Deciding what the discriminant is telling you"
+    intro="Start from the discriminant line, then follow the option that matches it."
+    options={quadChoices}
+  />
+</ToolLandingGuide>

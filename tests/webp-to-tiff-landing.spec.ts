@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -116,142 +116,8 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('webp-to-tiff landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/webp-to-tiff/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/webp-to-tiff\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert WebP to TIFF', level: 1 })).toBeVisible();
-
-  // Section shell: focusable headings, back-to-tool link, technical detail closed.
-  for (const id of ['convert-steps', 'worked-example', 'animation-first-frame', 'zip-alpha-lossy', 'webp-decoding', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  expect(await page.locator('.wtt-technical').evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // No downloadable examples, and none of the banned trust phrases in the visible guide copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // Fixtures: RIFF/WEBP signatures, sizes and sharp-decoded pages/pixels (sharp decodes WebP here).
-  const lossless = await readFile(fixtureLossless);
-  expect(lossless.length).toBe(94);
-  expect(lossless.subarray(0, 4).toString('ascii')).toBe('RIFF');
-  expect(lossless.subarray(8, 12).toString('ascii')).toBe('WEBP');
-  await expect(sharp(lossless).metadata()).resolves.toMatchObject({ format: 'webp', width: 64, height: 32, hasAlpha: false });
-  expect(await pixel(lossless, 40, 24)).toEqual([120, 50, 160, 255]);
-  const lossy = await readFile(fixtureLossy);
-  expect(lossy.length).toBe(138);
-  expect(lossy.subarray(8, 12).toString('ascii')).toBe('WEBP');
-  await expect(sharp(lossy).metadata()).resolves.toMatchObject({ format: 'webp', width: 64, height: 32, hasAlpha: false });
-  expect(await pixel(lossy, 24, 8)).toEqual([34, 85, 220, 255]);
-  const alpha = await readFile(fixtureAlpha);
-  expect(alpha.length).toBe(78);
-  await expect(sharp(alpha).metadata()).resolves.toMatchObject({ format: 'webp', width: 64, height: 32, hasAlpha: true });
-  expect(await pixel(alpha, 40, 16)).toEqual([36, 180, 90, 128]);
-  const animated = await readFile(fixtureAnimated);
-  expect(animated.length).toBe(240);
-  await expect(sharp(animated).metadata()).resolves.toMatchObject({ format: 'webp', width: 64, height: 32, pages: 2 });
-  expect(await pixel(animated, 8, 8, 0)).toEqual([220, 36, 34, 255]);
-  expect(await pixel(animated, 8, 8, 1)).toEqual([12, 34, 56, 255]);
-
-  // Steps quote the real controls; there is no quality slider for TIFF output.
-  const steps = page.locator('.wtt-steps');
-  await expect(steps).toContainText('Source image');
-  await expect(steps).toContainText('Choose WebP');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('Height (px)');
-  await expect(steps).toContainText('no quality slider');
-  await expect(steps).toContainText('Convert WebP to TIFF');
-  await expect(steps).toContainText('photo.tiff');
-
-  // Worked example carries the probe-verified dimensions, bytes, pixels and TIFF tags.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('64 × 32');
-  await expect(worked).toContainText('94 B');
-  await expect(worked).toContainText('370 B');
-  await expect(worked).toContainText('220, 36, 34');
-  await expect(worked).toContainText('120, 50, 160');
-  await expect(worked).toContainText('Width to 32');
-  await expect(worked).toContainText('32 × 16');
-  await expect(worked).toContainText('440 B');
-  await expect(worked).toContainText('Compression 8');
-  await expect(worked).toContainText('Predictor 2');
-  await expect(worked).toContainText('SamplesPerPixel 3');
-  await expect(worked).toContainText('94 bytes');
-
-  // Animation section: first displayed frame only, 2-frame proof, whole-animation caps.
-  const animation = page.locator('section[aria-labelledby="animation-first-frame"]');
-  await expect(animation).toContainText('240 B');
-  await expect(animation).toContainText('12, 34, 56');
-  await expect(animation).toContainText('6,144');
-  await expect(animation).toContainText('byte-identical');
-  await expect(animation).toContainText('48 frames');
-  await expect(animation.locator('a[href="/image-tools/webp-to-gif/"]')).toBeVisible();
-
-  // ZIP/alpha/lossy section: ZIP with no quality choice, opaque 3-sample, partial alpha kept, lossy inherited.
-  const zipAlphaLossy = page.locator('section[aria-labelledby="zip-alpha-lossy"]');
-  await expect(zipAlphaLossy).toContainText('ZIP');
-  await expect(zipAlphaLossy).toContainText('no quality');
-  await expect(zipAlphaLossy).toContainText('three samples');
-  await expect(zipAlphaLossy).toContainText('four samples per pixel');
-  await expect(zipAlphaLossy).toContainText('alpha 128');
-  await expect(zipAlphaLossy).toContainText('78 B');
-  await expect(zipAlphaLossy).toContainText('380 B');
-  await expect(zipAlphaLossy).toContainText('138 B');
-  await expect(zipAlphaLossy).toContainText('688 B');
-  await expect(zipAlphaLossy).toContainText('34, 85, 220');
-  await expect(zipAlphaLossy).toContainText('single page');
-  await expect(zipAlphaLossy.locator('a[href="/image-tools/webp-to-png/"]')).toBeVisible();
-
-  // Decoding section: RIFF/WEBP check, truncated probe, 8-bit sRGB normalization.
-  const decoding = page.locator('section[aria-labelledby="webp-decoding"]');
-  await expect(decoding).toContainText('RIFF');
-  await expect(decoding).toContainText('40 bytes');
-  await expect(decoding).toContainText('8-bit sRGB');
-  await expect(decoding).toContainText('stripped');
-
-  // Limits and refusals live in closed detail until opened, then quote the real messages.
-  const details = page.locator('.wtt-technical');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('48 frames');
-  await expect(details).toContainText('12 million pixels');
-  await expect(details).toContainText('photo.tiff');
-  await expect(details).toContainText('This file could not be read as a supported image. Choose a valid file in one of the listed formats.');
-  await expect(details).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
-  await expect(details).toContainText('Only 8-bit RGB or RGBA TIFF files are supported. Convert this file to 8-bit RGB first and try again.');
-  await expect(details).toContainText('This PSD could not be read. Re-save it as an 8-bit RGB file with Maximize Compatibility enabled, then try again.');
-  await expect(details).toContainText('Check the image settings and try again.');
-  await expect(details).toContainText('The requested image could not be encoded. Try a smaller image or another output format.');
-  await expect(details).toContainText('Processing took too long on this device. Try a smaller image or fewer frames.');
-  await expect(details).toContainText('The image processor could not start. Reload the page or try a current browser.');
-
-  // Visible FAQs and structured data align 1:1.
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity.length).toBeGreaterThan(0);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('webp-to-tiff landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/webp-to-tiff/');
 });
 
 test('webp-to-tiff test fixtures run through the real controls: TIFF header/tags, lossless/lossy/alpha, animated first frame, width fit', async ({ page }, testInfo) => {
@@ -446,7 +312,7 @@ test('webp-to-tiff landing reflows at tablet and desktop widths without horizont
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/webp-to-tiff/');
     await expectPublicGuide(page);
-    await expect(page.locator('.wtt-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

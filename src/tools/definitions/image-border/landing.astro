@@ -1,255 +1,43 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 
-interface Props {
-  marketing: ToolMarketingContent;
-  slug: string;
-  locale: Locale;
-}
+interface Props { slug: string; marketing: ToolMarketingContent }
 
-const { marketing, locale } = Astro.props;
-const sections = [
-  { id: 'border-steps', label: 'Add a border' },
-  { id: 'outside-not-inside', label: 'Outside, not inside' },
-  { id: 'border-limits', label: 'Limits and refusals' },
-] as const;
-const resizeHref = localizedPath('/image-tools/resize-image/', locale);
+const { slug, marketing } = Astro.props;
+const howToSteps = [
+  "Choose an image under Choose image to open it in the framing workspace.",
+  "Set Border width (px) between 2 and 200 and pick a Frame color.",
+  "Select Add Border, check the new dimensions, and download the padded PNG.",
+];
+const thicknessChoices = [
+  {
+    situation: 'Small thumbnail or avatar',
+    advice: 'Stay narrow, around 2 to 12 px. A heavy frame overwhelms a small picture and eats the upload budget a thumbnail form allows.',
+  },
+  {
+    situation: 'Print, certificate, or gallery matte',
+    advice: 'Go heavier, 36 px and up in a dark tone such as #1f2937. The photo shifts inward by the full width, so faces and edges keep breathing room.',
+  },
+  {
+    situation: 'The form demands exact dimensions',
+    advice: 'Frame first, then shape the result: the border grows every side, so a 240 × 120 photo with 36 px becomes 312 × 192. Trim afterward when the portal is strict.',
+    next: { label: 'Crop the framed image to size', href: '/image-tools/crop-image/' },
+  },
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-
-  <section class="ib-section" aria-labelledby="border-steps">
-    <h2 id="border-steps" tabindex="-1">Add a border to an image</h2>
-    <ol class="ib-steps">
-      <li>
-        <h3>Choose image</h3>
-        <p>Select <strong>Choose image</strong> or drag one image file into the area above. One file is framed per run.</p>
-      </li>
-      <li>
-        <h3>Set Border width (px) and Frame color</h3>
-        <p>
-          Defaults are <strong>24 px</strong> and white (<code>#ffffff</code>). The width field runs from
-          <strong>2 to 200 px</strong> in steps of 2, applies equally to all four sides, and uses one solid colour.
-        </p>
-      </li>
-      <li>
-        <h3>Add Border, then download</h3>
-        <p>
-          Select <strong>Add Border</strong> and download <code>name-bordered.png</code>. The result line reads, for
-          example, “Added 24px border (288 × 168 px).”
-        </p>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
+  <section class="guide-tip" aria-labelledby="border-36-frame">
+    <h2 id="border-36-frame" tabindex="-1">Example: 36 px frame on a 240 × 120 photo</h2>
+    <p>A 240 × 120 photo with <strong>Border width (px)</strong> set to 36 and <strong>Frame color</strong> at #1f2937 downloads as <strong>photo-bordered.png</strong> at 312 × 192. The photo moves unchanged to offset (36, 36) — the last border pixel sits at (35, 35) and the first right-edge border pixel at (276, 36).</p>
+    <p>Widths clamp to the 2–200 range: typing 500 acts as 200 for a 640 × 520 result, and 0 acts as 2 for 244 × 124. The confirmation line reports the clamped width, so check the final dimensions when a picture must fit an exact upload size.</p>
   </section>
-
-  <section class="ib-section" aria-labelledby="outside-not-inside">
-    <h2 id="outside-not-inside" tabindex="-1">The frame sits outside the photo — the canvas grows by twice the width</h2>
-    <p class="ib-lede">
-      This border is padding around the picture, not a stripe drawn on its edges. The output is
-      <code>(width + 2 × border width) × (height + 2 × border width)</code>, so an inside-style border that keeps the
-      original dimensions and covers the edge pixels is a different result from the one this tool produces.
-    </p>
-    <dl class="ib-rows">
-      <div>
-        <dt>Worked example</dt>
-        <dd>
-          A <strong>240 × 120 px</strong> photo with the default <strong>24 px</strong> white frame downloads at
-          <strong>288 × 168 px</strong>: (240 + 2 × 24) × (120 + 2 × 24). Width and height each grow by
-          <strong>48 px</strong>.
-        </dd>
-      </div>
-      <div>
-        <dt>Your pixels are not covered or rescaled</dt>
-        <dd>
-          The enlarged canvas is filled with the frame colour first, then the photo is drawn at its natural size,
-          offset by the border width from every edge. In the example the top-left photo pixel sits 24 px in from the
-          top and left edges — no edge strip is painted over, cropped, or scaled down.
-        </dd>
-      </div>
-      <div>
-        <dt>The shape shifts toward square</dt>
-        <dd>
-          The same number of pixels is added to width and height, so a 240 × 120 px photo (2:1) becomes
-          288 × 168 px (about 1.71:1). A square photo stays square; every other shape moves closer to 1:1.
-        </dd>
-      </div>
-      <div>
-        <dt>Hitting an exact final size</dt>
-        <dd>
-          Work backwards: prepare the photo at <code>final size − 2 × border width</code> on each side — for a
-          288 × 168 px result with a 24 px frame, start from 240 × 120 px. Size or crop the photo first with{' '}
-          <a href={resizeHref}>Resize image</a>, and add the border last.
-        </dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="ib-section" aria-labelledby="border-limits">
-    <h2 id="border-limits" tabindex="-1">Limits and refusals</h2>
-    <p class="ib-lede">
-      The enlarged result is capped at 40 megapixels. A photo already near that cap can cross it once the border is
-      added, and the run is then refused with no download.
-    </p>
-    <details class="ib-technical">
-      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="ib-rows">
-          <div>
-            <dt>Output</dt>
-            <dd>
-              Always a PNG named from your file plus <code>-bordered.png</code>, whatever the input format was. One
-              width on all four sides, one solid colour, square corners — there is no per-side width,
-              gradient, pattern, shadow, or corner rounding in this tool.
-            </dd>
-          </div>
-          <div>
-            <dt>Width range</dt>
-            <dd>
-              The field accepts 2–200 px (step 2, default 24). Values typed outside that range are rounded and
-              clamped when the border is drawn: 500 is treated as 200, and anything under 2 as 2.
-            </dd>
-          </div>
-          <div>
-            <dt>40-megapixel output cap</dt>
-            <dd>
-              If the enlarged canvas exceeds 40,000,000 pixels the run stops with “Image dimensions exceed the
-              40-megapixel browser canvas limit.” The border counts toward the total: a 6,300 × 6,300 px photo
-              (39,690,000 px) with a 24 px frame would need 6,348 × 6,348 px (40,297,104 px) and is refused. Shrink
-              the photo first, then frame the smaller copy.
-            </dd>
-          </div>
-          <div>
-            <dt>Transparency in the photo</dt>
-            <dd>
-              The frame colour fills the whole enlarged canvas before the photo is drawn on top, so fully
-              transparent pixels inside a PNG show the frame colour instead of staying transparent.
-            </dd>
-          </div>
-          <div>
-            <dt>“Choose an image file first.”</dt>
-            <dd>No image has been selected yet. Choose one, set the width and colour, then select Add Border again.</dd>
-          </div>
-          <div>
-            <dt>A file that cannot be read</dt>
-            <dd>
-              A damaged download, or a file renamed to an image extension whose contents are something else, is
-              rejected by the decoder and produces no download. Re-export it as an image and check the contents, not
-              just the name.
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
+  <ToolGuideOptions
+    id="frame-thickness"
+    title="How thick should the frame be?"
+    intro="Thin frames suit thumbnails; heavy frames suit prints and certificates."
+    options={thicknessChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .ib-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .ib-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .ib-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .ib-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .ib-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .ib-section a:hover, .ib-section a:focus-visible { text-decoration-thickness: 2px; }
-  .ib-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-  .ib-lede { max-inline-size: 72ch; margin: 0; }
-
-  /* --- steps --- */
-  .ib-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: ib-step;
-  }
-  .ib-steps li {
-    counter-increment: ib-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .ib-steps li::before {
-    content: counter(ib-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .ib-steps p { margin: 0; }
-
-  /* --- labelled rows --- */
-  .ib-rows { display: grid; margin: 0; }
-  .ib-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .ib-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .ib-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .ib-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  /* --- technical details --- */
-  .ib-technical {
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    border-block-end: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-  }
-  .ib-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    list-style: none;
-    cursor: pointer;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-  }
-  .ib-technical summary::-webkit-details-marker { display: none; }
-  .ib-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .ib-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .ib-technical[open] :global(svg) { transform: rotate(90deg); }
-  .ib-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
-  .ib-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (prefers-reduced-motion: reduce) {
-    .ib-section * { transition: none; }
-  }
-</style>

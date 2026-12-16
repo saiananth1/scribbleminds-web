@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import type { Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,291 +10,37 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
 
-const sections = [
-  { id: 'calculate-markup', label: 'Calculate markup' },
-  { id: 'worked-examples', label: 'Worked examples' },
-  { id: 'how-markup-and-margin-differ', label: 'How markup and margin differ' },
-  { id: 'limits-and-errors', label: 'Limits and errors' },
-] as const;
-
-// Outputs verified against the processor code with the node probe in
-// .scratch/markup-calculator-probe/probe.mjs (same arithmetic as
-// src/tools/suite/calc-suite.ts, markup-calculator branch). Percentages
-// trim trailing zeros (40%, not 40.00%); the money rows always show two
-// decimals and carry no currency symbol or code.
-const examples = [
+const markupChoices = [
   {
-    title: 'Defaults left unchanged: a cost of 60 and a sale price of 100',
-    calculation:
-      'Gross profit is 100 − 60 = 40.00. Markup divides that profit by the cost: 40 ÷ 60 × 100 = 66.67%. Margin divides the same 40 by the sale price: 40 ÷ 100 × 100 = 40%.',
-    result: 'Margin 40% · Markup 66.67%',
-    meta: 'Sale Price 100.00 · Cost 60.00 · Gross Profit 40.00 · Gross Margin 40% · Markup 66.67%',
+    situation: 'Pricing from cost upward',
+    advice: 'Cost 60 sold for 100 gives Gross Profit 40.00 with Margin 40% and Markup 66.67%. A keystone double such as cost 25 at price 50 reads Margin 50% with Markup 100%.',
   },
   {
-    title: 'Fractional cents: a cost of 33.33 and a sale price of 50',
-    calculation:
-      'Gross profit is 50 − 33.33 = 16.67. Markup is 16.67 ÷ 33.33 × 100 = 50.02%. Margin is 16.67 ÷ 50 × 100 = 33.34%. The two percentages still describe one profit of 16.67.',
-    result: 'Margin 33.34% · Markup 50.02%',
-    meta: 'Sale Price 50.00 · Cost 33.33 · Gross Profit 16.67 · Gross Margin 33.34% · Markup 50.02%',
+    situation: 'Quoting a markdown from the ticket price',
+    advice: 'When the question starts from a percent off a sticker price rather than cost-plus pricing, compute the saving and final sale price first.',
+    next: { label: 'Price the markdown in Discount Calculator', href: '/business-tools/discount-calculator/' },
   },
   {
-    title: 'Priced below cost: a cost of 80 and a sale price of 60',
-    calculation:
-      'Gross profit is 60 − 80 = −20.00. Markup is −20 ÷ 80 × 100 = −25%. Margin is −20 ÷ 60 × 100 = −33.33%. A loss makes both percentages negative, and they still differ.',
-    result: 'Margin -33.33% · Markup -25%',
-    meta: 'Sale Price 60.00 · Cost 80.00 · Gross Profit -20.00 · Gross Margin -33.33% · Markup -25%',
+    situation: 'Checking whether the markup covers overhead',
+    advice: 'A healthy per-unit markup still needs volume. Divide fixed costs by the unit contribution to find how many units the markup must sell.',
+    next: { label: 'Find the volume in Break-Even Calculator', href: '/business-tools/break-even-calculator/' },
   },
-] as const;
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-  <section class="mc-section" aria-labelledby="calculate-markup">
-    <h2 id="calculate-markup" tabindex="-1">Enter a cost and a sale price, then compare the two percentages</h2>
-    <ol class="mc-steps">
-      <li>
-        <span>
-          <strong>Set Cost.</strong> It starts at 60. Enter the single cost figure for the
-          unit you are pricing, in the same money unit as the sale price below — there is no
-          currency field, and the money rows come back as bare numbers.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Set Sale price.</strong> It starts at 100. On the landing stage only Cost
-          shows — select <strong>Calculate Markup</strong> once to open the workspace, where
-          the Sale price field appears, then set the price you charge or plan to charge.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Select Calculate Markup, then read the meta line and the rows.</strong> The
-          line above the table reads Margin first, then Markup — with the defaults,
-          <strong>Margin 40% · Markup 66.67%</strong>. The rows are
-          <strong>Sale Price</strong>, <strong>Cost</strong>, <strong>Gross Profit</strong>,
-          <strong>Gross Margin</strong> and <strong>Markup</strong>.
-        </span>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="markup-split-example">
+    <h2 id="markup-split-example" tabindex="-1">Example: cost 60 sold for 100 splits 40% and 66.67%</h2>
+    <p>At the defaults—Cost 60 and Sale price 100—the meta line reads Margin 40% first, then Markup 66.67%. The rows show Sale Price 100.00, Cost 60.00, Gross Profit 40.00, Gross Margin 40%, and Markup 66.67%. Fractional cents such as cost 33.33 at price 50 report Margin 33.34% with Markup 50.02%.</p>
+    <p>Cost 0 guards Markup to 0% with Gross Margin 100% instead of Infinity or NaN, and an empty Cost reads as 0 the same way. Sale price floors at 0.01, never zero. Money rows are bare numbers with no currency symbol.</p>
   </section>
 
-  <section class="mc-section" aria-labelledby="worked-examples">
-    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
-    <ul class="mc-examples">
-      {examples.map((example) => (
-        <li>
-          <h3>{example.title}</h3>
-          <p>{example.calculation}</p>
-          <p><strong>{example.result}</strong>.</p>
-          <p class="mc-meta">{example.meta}</p>
-        </li>
-      ))}
-    </ul>
-    <p>
-      Notice the gap in every example. The defaults give one profit of 40.00, yet markup says
-      66.67% and margin says 40%. Neither is a rounding error: the profit is being divided by
-      two different bases, and that base is the whole difference between the numbers.
-    </p>
-  </section>
-
-  <section class="mc-section" aria-labelledby="how-markup-and-margin-differ">
-    <h2 id="how-markup-and-margin-differ" tabindex="-1">Same profit, different divisor: why markup and margin never match</h2>
-    <p>
-      Both percentages start from the same gross profit:
-      <code>Sale price − Cost</code>. Markup then divides that profit by the <strong>Cost</strong>:
-      <code>Gross profit ÷ Cost × 100</code>. Margin divides it by the <strong>Sale price</strong>:
-      <code>Gross profit ÷ Sale price × 100</code>. With a cost of 60 and a sale price of 100 the
-      profit is 40 either way — 40 ÷ 60 gives the 66.67% markup, while 40 ÷ 100 gives the 40%
-      margin. Use markup when you are asking how far the price sits above what the unit cost you;
-      use margin when you are asking how much of each sale-price unit is gross profit. Because a
-      profitable sale price is larger than its cost, margin is always the smaller of the two, and
-      it stays below 100% while the cost is above zero. Markup has no such ceiling: a cost of 10
-      sold for 1000 is a 9,900% markup but a 99% margin. Doubling the price tells the same story —
-      a cost of 25 sold for 50 is a 100% markup and a 50% margin. To turn one into the other, work
-      with decimals: margin is markup ÷ (1 + markup), and markup is margin ÷ (1 − margin).
-    </p>
-  </section>
-
-  <section class="mc-section" aria-labelledby="limits-and-errors">
-    <h2 id="limits-and-errors" tabindex="-1">Limits and errors: a zero cost reads as 0% markup, not as an error</h2>
-    <dl class="mc-rows">
-      <div>
-        <dt>Zero cost is guarded to Markup 0%</dt>
-        <dd>
-          Markup divides by the cost, so a cost of 0 has no finite markup. The calculator does not
-          refuse and does not show Infinity or NaN: it substitutes 0% for the markup. A cost of 0
-          sold for 100 therefore reads Margin 100% · Markup 0%, with a Gross Profit of 100.00.
-          Do not read that 0% as “nothing was added above cost” — it is a guard value for a
-          division that cannot be performed.
-        </dd>
-      </div>
-      <div>
-        <dt>No refusal path</dt>
-        <dd>
-          Equal and below-cost prices are calculated, not rejected. A cost of 50 sold for 50 gives
-          Margin 0% · Markup 0% and a Gross Profit of 0.00; a price below the cost gives negative
-          percentages, as in the third worked example. There is also no field for a target markup
-          or a target margin: this calculator works only from a cost and a sale price you enter,
-          and it never solves backwards to the price a target percentage would need.
-        </dd>
-      </div>
-    </dl>
-    <details class="mc-technical">
-      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="mc-rows">
-          <div>
-            <dt>Rounding and display</dt>
-            <dd>
-              Percentages are shown to at most two decimal places with trailing zeros trimmed —
-              40%, 0%, -25% and 9,900% rather than 40.00% — with a thousands separator once a
-              percentage reaches four figures. The Sale Price, Cost and Gross Profit rows always
-              show two decimals, again with grouping, and no currency symbol or code. The
-              calculation itself uses the unrounded entered amounts and only rounds for display:
-              the 33.33 and 50 example yields a 33.34% margin and a 50.02% markup from the exact
-              profit of 16.67.
-            </dd>
-          </div>
-          <div>
-            <dt>Zero, empty and negative entries</dt>
-            <dd>
-              An empty field is read as 0, not replaced by its starting value. An empty Cost is
-              therefore a zero cost and lands on the Markup 0% guard above: an empty cost with a
-              sale price of 100 gives Margin 100% · Markup 0%. The Sale price is floored at 0.01,
-              so an empty, zero or negative sale price is treated as 0.01 — with a cost of 60 that
-              gives a Gross Profit of -59.99, a Margin of -599,900% and a Markup of -99.98%, an
-              artefact of dividing by that tiny floored price rather than a usable margin. A
-              negative Cost is likewise treated as 0 and takes the same Markup 0% guard.
-            </dd>
-          </div>
-          <div>
-            <dt>One cost, one price, no currency</dt>
-            <dd>
-              A single Cost and a single Sale price describe one unit, with no quantity, fee, tax,
-              discount or currency input. Both percentages are only as complete as the cost you
-              type: leave freight, fees or other per-unit costs out of Cost and the gross profit
-              — and both percentages — will overstate what the sale keeps. Keep the cost and the
-              price in the same money unit, and compare margins only between figures built from
-              the same cost definition.
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
+  <ToolGuideOptions
+    id="markup-pricing-choices"
+    title="Turning a markup into a selling decision"
+    intro="Set the ticket from cost, then verify the discount and volume behind it."
+    options={markupChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .mc-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  .mc-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .mc-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .mc-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .mc-section p { margin: 0; max-inline-size: 74ch; }
-  .mc-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .mc-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: mc-step;
-  }
-  .mc-steps li {
-    counter-increment: mc-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .mc-steps li::before {
-    content: counter(mc-step);
-    display: grid;
-    place-items: center;
-    min-inline-size: 2rem;
-    min-block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .mc-steps span { min-inline-size: 0; }
-
-  .mc-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
-  .mc-examples li {
-    display: grid;
-    gap: 4px;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .mc-examples h3 { margin: 0; }
-  .mc-examples p { overflow-wrap: anywhere; }
-  .mc-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
-
-  .mc-rows { display: grid; margin: 0; }
-  .mc-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .mc-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .mc-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .mc-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  .mc-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .mc-technical summary {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    justify-content: space-between;
-    min-block-size: 44px;
-    padding-block: 16px;
-    border-radius: 0;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-    list-style: none;
-    cursor: pointer;
-  }
-  .mc-technical summary::-webkit-details-marker { display: none; }
-  .mc-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .mc-technical[open] :global(svg) { transform: rotate(90deg); }
-  .mc-technical summary:is(:hover, :focus-visible) {
-    color: var(--primary-pressed, #1c44dc);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-  .mc-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .mc-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .mc-section * { transition: none; }
-  }
-</style>

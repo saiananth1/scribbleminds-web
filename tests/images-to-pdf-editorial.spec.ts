@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -19,19 +19,8 @@ async function buildPdf(page: Page) {
   return pdf.getPages().map((p) => [Math.round(p.getWidth()), Math.round(p.getHeight())]);
 }
 
-test('images-to-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/images-to-pdf/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page).toHaveTitle(/Images to PDF — Combine Photos One per Page, in Your Order/);
-  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
-    'content',
-    /Combine up to 30 JPG, PNG, WebP, HEIC, BMP, GIF, or TIFF photos into one PDF in your browser — one image per page, your order, Fit, A4, or US Letter paper\./,
-  );
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/images-to-pdf\/$/);
-  await expect(page.getByRole('heading', { name: 'Images to PDF', level: 1 })).toBeVisible();
-
+test('images-to-pdf landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/images-to-pdf/');
   const app = await page.goto('/app/images-to-pdf/');
   expect(app?.status()).toBe(200);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /\bnoindex\b/);

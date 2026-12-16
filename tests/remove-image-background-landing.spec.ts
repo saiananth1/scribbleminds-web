@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -37,80 +37,8 @@ async function remove(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('remove-image-background landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/remove-image-background/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/remove-image-background\/$/);
-  await expect(page.getByRole('heading', { name: 'Remove image background', level: 1 })).toBeVisible();
-
-  // Section shell: section headings focusable, back-to-tool links.
-  for (const id of ['remove-steps', 'file-requirements', 'tolerance-edges', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The fixture source and result really show the flood-fill behaviour quoted in the guide.
-  const before = await readFile(exampleSource);
-  const after = await readFile(exampleResult);
-  expect(before.length).toBe(1339);
-  expect(after.length).toBe(1367);
-  await expect(sharp(before).metadata()).resolves.toMatchObject({ format: 'png', width: 240, height: 120 });
-  await expect(sharp(after).metadata()).resolves.toMatchObject({ format: 'png', width: 240, height: 120, hasAlpha: true });
-  expect(await transparentCount(before)).toBe(0);
-  expect(await transparentCount(after)).toBe(23_378);
-  expect(await pixel(before, 120, 54)).toEqual([233, 236, 239, 255]); // enclosed ring interior
-  expect(await pixel(after, 120, 54)).toEqual([233, 236, 239, 255]); // unreachable: stays opaque
-  expect(await pixel(after, 120, 25)).toEqual([207, 23, 23, 255]); // red ring kept
-  expect((await pixel(after, 4, 4))[3]).toBe(0); // sampled-corner backdrop cleared
-  expect((await pixel(after, 60, 94))[3]).toBe(0); // shadow (difference 33) cleared at 15%
-  expect((await pixel(after, 88, 54))[3]).toBe(0); // pale disc over the ring cleared too
-  expect(await pixel(after, 30, 96)).toEqual([180, 186, 192, 255]); // darker patch (53) kept
-
-  // Steps quote the real controls; requirements carry the verified caps; tolerance carries the measured counts.
-  const steps = page.locator('.rb-steps');
-  await expect(steps).toContainText('Choose image');
-  await expect(steps).toContainText('Background color sample');
-  await expect(steps).toContainText('Top left');
-  await expect(steps).toContainText('Color tolerance (%)');
-  await expect(steps).toContainText('Remove image background');
-  await expect(steps).toContainText('name-background.png');
-  const requirements = page.locator('section[aria-labelledby="file-requirements"]');
-  await expect(requirements).toContainText('16 MiB');
-  await expect(requirements).toContainText('4,096 px');
-  await expect(requirements).toContainText('12.5 megapixels');
-  await expect(requirements).toContainText('4,000,000 pixels');
-  await expect(requirements).toContainText('48 frames');
-  await expect(requirements).toContainText('12 million pixels');
-  await expect(requirements).toContainText('first displayed frame');
-  await expect(requirements).toContainText('your-file-background.png');
-  const tolerance = page.locator('section[aria-labelledby="tolerance-edges"]');
-  await expect(tolerance).toContainText('corner that touches the background');
-  await expect(tolerance).toContainText('Raise tolerance gradually');
-  await expect(page.locator('section[aria-labelledby="if-it-fails"]')).toContainText('up to 4 megapixels');
-  await expect(page.locator('section[aria-labelledby="if-it-fails"]')).toContainText('no subject found');
-  await expect(page.locator('section[aria-labelledby="if-it-fails"] a[href="/image-tools/resize-image/"]')).toBeVisible();
-  await expect(page.locator('section[aria-labelledby="if-it-fails"] a[href="/image-tools/crop-image/"]')).toBeVisible();
-
-  // Visible FAQs and structured data align 1:1.
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('remove-image-background landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/remove-image-background/');
 });
 
 test('remove-image-background test fixture runs through the real controls: defaults match the published pixels, tolerance 0 clears less, published limits refuse', async ({ page }) => {
@@ -170,7 +98,7 @@ test('remove-image-background landing reflows at tablet and desktop widths witho
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/remove-image-background/');
     await expectPublicGuide(page);
-    await expect(page.locator('.rb-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

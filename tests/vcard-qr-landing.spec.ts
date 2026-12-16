@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -64,81 +64,8 @@ function svgShape(svg: string) {
   };
 }
 
-test('vcard-qr landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/utilities-tools\/vcard-qr\/$/);
-  await expect(page.getByRole('heading', { name: ACTION, level: 1 })).toBeVisible();
-
-  for (const id of ['make-a-contact-qr', 'worked-example', 'how-the-vcard-is-built', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  const steps = page.locator('.vc-steps');
-  await expect(steps).toContainText('Name, Phone, Email and Organization');
-  await expect(steps).toContainText(ACTION);
-  await expect(steps).toContainText('contact-qr.svg');
-  await expect(steps).toContainText('contact-qr.txt');
-  await expect(steps).toContainText('no PNG download');
-
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  const payloads = worked.locator('pre');
-  expect(await payloads.nth(0).evaluate((el) => el.textContent)).toBe(ADA_PAYLOAD);
-  expect(await payloads.nth(1).evaluate((el) => el.textContent)).toBe(SPECIAL_PAYLOAD);
-  await expect(worked).toContainText('115 bytes');
-  await expect(worked).toContainText('version 7 (45 × 45 modules)');
-  await expect(worked).toContainText('SVG is');
-  await expect(worked).toContainText('424');
-  await expect(worked).toContainText('1,038');
-  await expect(worked).toContainText('101 bytes');
-  await expect(worked).toContainText('version 6 (41 × 41)');
-  await expect(worked).toContainText('392 × 392');
-  await expect(worked).toContainText('no EMAIL line');
-  await expect(worked).toContainText('makes no claim');
-
-  const how = page.locator('section[aria-labelledby="how-the-vcard-is-built"]');
-  await expect(how).toContainText('VERSION:3.0');
-  await expect(how).toContainText('FN:Contact');
-  await expect(how).toContainText('TEL;TYPE=CELL:');
-  await expect(how).toContainText('line-feed');
-  await expect(how).toContainText('adds no escaping');
-  await expect(how).toContainText('no structured');
-
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText(TOO_LONG_ERROR);
-  await expect(limits).toContainText('FN:Contact');
-  await expect(limits).toContainText('328 × 328');
-  await expect(limits).toContainText('180 UTF-8 bytes');
-
-  const details = page.locator('.vc-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await expect(details).toContainText('53 × 53');
-  await expect(details).toContainText('488 × 488');
-
-  // The guide must not present escaping as something the tool adds.
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText('Foo\\, Inc.');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: ACTION, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('vcard-qr landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/utilities-tools/vcard-qr/');
 });
 
 test('vcard-qr replay through the real controls: full and special-character downloads match the verified fixtures', async ({ page }) => {

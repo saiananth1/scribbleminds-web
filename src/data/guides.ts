@@ -143,35 +143,6 @@ export const guideArticles: readonly GuideArticle[] = [
     ],
   },
   {
-    slug: 'protect-and-share-sensitive-pdfs-privately',
-    eyebrow: 'PRIVACY & SHARING',
-    title: 'Locking, Signing, and Sharing Sensitive PDFs Safely',
-    summary: 'Understand when files stay strictly on your device and how recipient-only sharing restricts downloads to one verified email address.',
-    readTime: '4 min read',
-    coverVariant: 'navy-doc',
-    relatedTools: [
-      { label: 'Protect PDF', href: '/pdf-tools/protect-pdf/' },
-      { label: 'Sign PDF', href: '/pdf-tools/sign-pdf/' },
-      { label: 'Unlock PDF', href: '/pdf-tools/unlock-pdf/' },
-      { label: 'Watermark PDF', href: '/pdf-tools/watermark-pdf/' },
-    ],
-    sections: [
-      {
-        heading: 'Local-first processing before anything leaves your browser',
-        paragraphs: [
-          'Every PDF and image tool on Scribbleminds runs directly in your browser using WebAssembly and local Web APIs. Adding a watermark, password-protecting with AES-256 via Protect PDF, or adding your personal signature with Sign PDF never uploads the file to a server during processing.',
-        ],
-      },
-      {
-        heading: 'Explicit recipient-only sharing after download',
-        paragraphs: [
-          'When you deliberately click Share privately on a finished result (or upload a file in Shared files), you enter the single recipient email address and pick an expiration window (24 hours up to 3 months).',
-          'Forwarding the URL alone does not grant access: the recipient must sign in with that exact verified email, and you can revoke access immediately at any time.',
-        ],
-      },
-    ],
-  },
-  {
     slug: 'convert-text-csv-and-html-to-pdf',
     eyebrow: 'DOCUMENT CONVERSIONS',
     title: 'Turning Plain Text, CSV Spreadsheets, and Saved HTML Into PDFs',

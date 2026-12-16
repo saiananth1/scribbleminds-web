@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -66,76 +66,8 @@ async function outputRows(page: Page) {
   );
 }
 
-test('conversion-rate landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const cases = await loadCases();
-  const defaults = cases.find((entry) => entry.name === 'defaults unchanged 5000 visitors 165 conversions')!;
-  expect(defaults.expected!.meta).toBe('Conversion Rate: 3.30%');
-  expect(defaults.expected!.rows).toEqual([
-    ['Visitors', '5,000'],
-    ['Conversions', '165'],
-    ['Conversion Rate', '3.30%'],
-  ]);
-
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/business-tools\/conversion-rate\/$/);
-  await expect(page.getByRole('heading', { name: 'Funnel Conversion Rate Calculator', level: 1 })).toBeVisible();
-
-  for (const id of ['calculate-cvr', 'worked-examples', 'how-cvr-is-counted', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and outputs; there is no example download.
-  const steps = page.locator('.cvr-steps');
-  await expect(steps).toContainText('Total visitors / sessions');
-  await expect(steps).toContainText('Completed conversions');
-  await expect(steps).toContainText('Calculate CVR');
-  await expect(steps).toContainText('Visitors');
-  await expect(steps).toContainText('Conversions');
-  await expect(steps).toContainText('Conversion Rate');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verified outputs for this slug's
-  // defaults (3.30%), a clean larger run, the non-even division, and the
-  // one-pair-at-a-time funnel runs (25.00%, then 20.00%, first-to-last 5.00%).
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('Conversion Rate: 3.30%');
-  await expect(examples).toContainText('Conversion Rate: 5.50%');
-  await expect(examples).toContainText('Conversion Rate: 5.49%');
-  await expect(examples).toContainText('25.00%');
-  await expect(examples).toContainText('20.00%');
-  await expect(examples).toContainText('5.00%');
-
-  // Technical detail stays in a closed disclosure until opened.
-  const details = page.locator('.cvr-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await expect(page.locator('section[aria-labelledby="limits-and-errors"]')).toContainText('16500.00%');
-  await expect(page.locator('section[aria-labelledby="limits-and-errors"]')).toContainText('One pair per run');
-  await details.locator('summary').click();
-  await expect(details).toContainText('250.00%');
-  await expect(details).toContainText('150.00%');
-  await expect(details).toContainText('5,001');
-  await expect(details).toContainText('166');
-  await expect(details).toContainText('3.31%');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Funnel Conversion Rate Calculator', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('conversion-rate landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/business-tools/conversion-rate/');
 });
 
 test('conversion-rate replay with the defaults: 5000 / 165 is 3.30%', async ({ page }) => {
@@ -304,7 +236,6 @@ test('conversion-rate processor-only fractional shapes are asserted from the fix
 
   await page.goto(ROUTE);
   const details = page.locator('.cvr-technical');
-  await details.locator('summary').click();
   await expect(details).toContainText('165.5 conversions from 5,000 visitors gives 3.31%');
   await expect(details).toContainText('Visitors row shows 5,001');
 });

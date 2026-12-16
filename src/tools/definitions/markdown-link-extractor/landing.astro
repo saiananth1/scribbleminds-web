@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import type { Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,388 +10,40 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
 
-const sections = [
-  { id: 'sweep-links', label: 'Sweep a document for links' },
-  { id: 'worked-examples', label: 'Worked example' },
-  { id: 'how-links-are-matched', label: 'How a link is matched' },
-  { id: 'limits-and-edge-cases', label: 'Limits and edge cases' },
-] as const;
-
-// Input, rows, text and meta verified by replicating the markdown-link-extractor
-// branch in src/tools/suite/text-suite.ts (lines 421-428) verbatim in
-// .scratch/markdown-link-extractor-probe/probe.mjs. The pattern is
-// /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g: a non-empty label up to the first
-// closing bracket, then a destination starting http:// or https:// and running
-// to the first closing parenthesis with no spaces inside.
-const workedInput = [
-  '# Weekend reading',
-  '',
-  'Start with the [Trail guide](https://example.com/trails) and the',
-  '[weather notes](https://example.com/weather). The same',
-  '[Trail guide](https://example.com/trails) appears again below.',
-  '',
-  '![Trailhead photo](https://example.com/photo/trailhead.jpg)',
-].join('\n');
-
-const workedRows = [
-  ['Trail guide', 'https://example.com/trails'],
-  ['weather notes', 'https://example.com/weather'],
-  ['Trail guide', 'https://example.com/trails'],
-  ['Trailhead photo', 'https://example.com/photo/trailhead.jpg'],
-] as const;
-
-const workedText = [
-  'Trail guide -> https://example.com/trails',
-  'weather notes -> https://example.com/weather',
-  'Trail guide -> https://example.com/trails',
-  'Trailhead photo -> https://example.com/photo/trailhead.jpg',
-].join('\n');
-
-const patternText = 'input.matchAll(/\\[([^\\]]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)/g)';
-const metaText = '`${links.length} Markdown link(s)`';
+const settingChoices = [
+  {
+    situation: 'Rebuilding page navigation from headings',
+    advice: 'The link table shows destinations, not document structure. Build a nested heading outline when the goal is navigation rather than auditing.',
+    next: { label: 'Build a TOC with Markdown TOC', href: '/text-tools/markdown-toc/' },
+  },
+  {
+    situation: 'Checking how the page renders',
+    advice: 'Extraction lists destinations without showing emphasis, tables, or broken syntax. Render the document to confirm the reading experience.',
+    next: { label: 'Preview with Markdown Preview', href: '/text-tools/markdown-preview/' },
+  },
+  {
+    situation: 'Finding bare URLs in plain prose',
+    advice: 'Autolinks and undecorated http addresses never match this inline-only pattern. Run the general text extractor on the same paste to catch them.',
+  },
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-  <div class="mle-guide">
-    <section class="mle-section" aria-labelledby="sweep-links">
-      <h2 id="sweep-links" tabindex="-1">Paste Markdown, then select Extract Links</h2>
-      <ol class="mle-steps">
-        <li>
-          <span>
-            <strong>Type or paste into Markdown source.</strong> That textarea is the only
-            input this tool defines — there is no setting for link types to choose first.
-          </span>
-        </li>
-        <li>
-          <span>
-            <strong>Select Extract Links.</strong> Read the summary line first, for example
-            “4 Markdown link(s)”. Below it the same pairs appear twice: as a table with
-            Label and URL columns, and as plain text with one <code>Label -&gt; URL</code>
-            pair per line.
-          </span>
-        </li>
-        <li>
-          <span>
-            <strong>Read the pairs in source order.</strong> Every match is listed where it
-            occurs in the Markdown, and a repeated link is listed again each time it occurs —
-            nothing is deduplicated. Copy output copies the plain-text pairs.
-          </span>
-        </li>
-      </ol>
-    </section>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="mle-before-after">
+    <h2 id="mle-before-after" tabindex="-1">Before and after: two links become two pairs</h2>
+    <p>Pasting the line below returns two matches in source order, including the image, which shares the inline pattern:</p>
+    <pre><code>See [Guide](https://example.com/guide) and ![Logo](https://example.com/logo.png).</code></pre>
+    <pre><code>Guide -&gt; https://example.com/guide
+Logo -&gt; https://example.com/logo.png</code></pre>
+    <p>The status line reads 2 Markdown link(s) with the same pairs in a Label and URL table. Reference-style links, autolinks, and bare URLs are missed, and a label always ends at the first closing bracket.</p>
+  </section>
 
-    <section class="mle-section" aria-labelledby="worked-examples">
-      <h2 id="worked-examples" tabindex="-1">Worked example</h2>
-      <p>
-        This document contains four matches. The summary line, the table and the plain-text
-        output below are the exact results for the Markdown shown.
-      </p>
-      <pre class="mle-input">{workedInput}</pre>
-      <p>Summary line: <code>4 Markdown link(s)</code></p>
-      <div class="mle-table-wrap">
-        <table class="mle-table">
-          <thead>
-            <tr>
-              <th scope="col">Label</th>
-              <th scope="col">URL</th>
-            </tr>
-          </thead>
-          <tbody>
-            {workedRows.map((row) => (
-              <tr>
-                <td>{row[0]}</td>
-                <td>{row[1]}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <pre class="mle-output">{workedText}</pre>
-      <p>
-        The second <code>Trail guide</code> row is the repeat of the same link further down
-        the document, kept in place and counted again in the summary. The last row comes
-        from the image syntax on the final line: the leading exclamation mark is ignored,
-        so the alt text becomes the label and the row looks exactly like a page link.
-      </p>
-    </section>
-
-    <section class="mle-section" aria-labelledby="how-links-are-matched">
-      <h2 id="how-links-are-matched" tabindex="-1">How a link is matched</h2>
-      <dl class="mle-rows">
-        <div>
-          <dt>A label in brackets, then the destination in parentheses</dt>
-          <dd>
-            A match is a label in square brackets immediately followed by the destination
-            in parentheses, with nothing between the closing bracket and the opening
-            parenthesis. The label is one or more characters other than a closing bracket,
-            so it always ends at the first <code>]</code> and can never be empty.
-          </dd>
-        </div>
-        <div>
-          <dt>The destination must start with http:// or https://</dt>
-          <dd>
-            After the opening parenthesis the destination must begin with
-            <code>http://</code> or <code>https://</code>. It then continues while its
-            characters are neither whitespace nor a closing parenthesis, and the match
-            ends at that first closing parenthesis. Query strings and fragments inside
-            the destination are kept as written.
-          </dd>
-        </div>
-        <div>
-          <dt>Matches are collected in order, duplicates included</dt>
-          <dd>
-            The whole source is scanned once from start to finish. Every match becomes one
-            row in the Label / URL table and one <code>Label -&gt; URL</code> line in the
-            plain text, in the order the matches occur. There is no deduplication step and
-            no sorting.
-          </dd>
-        </div>
-        <div>
-          <dt>An exclamation mark before the bracket changes nothing</dt>
-          <dd>
-            Image syntax such as <code>![Logo](https://example.com/logo.png)</code> matches
-            from the opening bracket onward, so it produces a normal row whose label is the
-            alt text. Nothing in the output marks that row as an image.
-          </dd>
-        </div>
-      </dl>
-    </section>
-
-    <section class="mle-section" aria-labelledby="limits-and-edge-cases">
-      <h2 id="limits-and-edge-cases" tabindex="-1">Limits and edge cases to check</h2>
-      <dl class="mle-rows">
-        <div>
-          <dt>Only http:// and https:// destinations are found</dt>
-          <dd>
-            A destination that does not start with <code>http://</code> or
-            <code>https://</code> gives no row at all. That covers relative paths such as
-            <code>[Setup](./docs/setup.md)</code>, site-root paths such as
-            <code>[Home](/index)</code> and same-page anchors such as
-            <code>[Jump](#setup)</code>, as well as images whose source is a relative path.
-          </dd>
-        </div>
-        <div>
-          <dt>Titles and angle-bracket destinations are missed entirely</dt>
-          <dd>
-            <code>[Docs](https://example.com/docs "Documentation")</code> produces no row —
-            not even a row without the title — because the destination characters stop at
-            the space and a closing parenthesis is expected there instead. The same applies
-            to <code>[Files](&lt;https://example.com/files&gt;)</code>, where the destination
-            does not start with <code>https://</code>.
-          </dd>
-        </div>
-        <div>
-          <dt>Reference-style links, autolinks and bare URLs are missed</dt>
-          <dd>
-            <code>[spec][gfm]</code> together with its
-            <code>[gfm]: https://example.com/spec</code> definition gives no row, and neither
-            does an autolink such as <code>&lt;https://example.com/auto&gt;</code> or a bare
-            address such as <code>https://example.com/bare</code> written as plain text.
-          </dd>
-        </div>
-        <div>
-          <dt>A closing bracket ends the label</dt>
-          <dd>
-            <code>[](https://example.com/empty)</code> gives no row because the label needs
-            at least one character, and <code>[a [b] c](https://example.com/nested)</code>
-            gives no row because the label stops at the first <code>]</code>, after which a
-            parenthesis is expected but a space is found. In
-            <code>[outer [inner](https://inner.example.com) text](https://outer.example.com)</code>
-            the one row produced has the label <code>outer [inner</code> and the inner
-            destination.
-          </dd>
-        </div>
-        <div>
-          <dt>Parentheses in the destination truncate it</dt>
-          <dd>
-            The destination ends at the first closing parenthesis, so
-            <code>[Wiki](https://en.wikipedia.org/wiki/Foo_(bar))</code> produces the URL
-            <code>https://en.wikipedia.org/wiki/Foo_(bar</code> with the final part cut off.
-          </dd>
-        </div>
-        <div>
-          <dt>Code is not skipped</dt>
-          <dd>
-            The scan has no awareness of fenced code blocks or inline code spans, so a link
-            shown inside a fence or between backticks is extracted like any other match.
-            Remove rows like that by hand if you only wanted links from the prose.
-          </dd>
-        </div>
-      </dl>
-      <details class="mle-technical">
-        <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
-        <div>
-          <dl class="mle-rows">
-            <div>
-              <dt>Exact pipeline</dt>
-              <dd>
-                The branch in <code>src/tools/suite/text-suite.ts</code> (lines 421-428)
-                collects matches with <code>{patternText}</code>, then returns meta
-                <code>{metaText}</code>, rows of <code>[m[1], m[2]]</code> under a
-                <code>Label</code> / <code>URL</code> header, and text joined from
-                <code>{'`${m[1]} -> ${m[2]}`'}</code> lines. The suite coerces the field
-                with <code>String(values.input || '')</code> at line 90, so empty Markdown
-                source is scanned as an empty string. There is no deduplication, sorting or
-                cap on the number of matches.
-              </dd>
-            </div>
-            <div>
-              <dt>Syntax forms missed as coded</dt>
-              <dd>
-                Destinations not starting with <code>http://</code> or
-                <code>https://</code> (relative paths, anchors, other schemes); destinations
-                followed by a title; angle-bracket destinations; an empty label; a label
-                containing <code>]</code>; reference-style links and their definitions;
-                autolinks; bare URLs in plain text. A space inside the parentheses also
-                ends the destination characters, so a spaced destination matches nothing.
-              </dd>
-            </div>
-            <div>
-              <dt>Empty or link-free source</dt>
-              <dd>
-                With nothing in Markdown source, or with text containing no match, the
-                summary reads “0 Markdown link(s)”, the table contains only its
-                <code>Label</code> / <code>URL</code> header row, and the plain-text output
-                is empty. There is no placeholder sentence and no error for empty input.
-              </dd>
-            </div>
-            <div>
-              <dt>Long output preview</dt>
-              <dd>
-                The on-screen text preview is truncated after 600 lines or 120,000
-                characters, with a note naming the total. Copy output still copies the full
-                list, so use it rather than selecting from a truncated preview.
-              </dd>
-            </div>
-          </dl>
-        </div>
-      </details>
-    </section>
-  </div>
+  <ToolGuideOptions
+    id="mle-audit-next"
+    title="Audit links or rebuild structure?"
+    intro="Extract for audits; switch tools for rendering or outlines."
+    options={settingChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .mle-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  .mle-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .mle-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .mle-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .mle-section p { margin: 0; max-inline-size: 74ch; }
-  .mle-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-  .mle-section pre {
-    margin: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-    font-size: 0.92em;
-    line-height: 1.6;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    min-inline-size: 0;
-  }
-
-  .mle-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: mle-step;
-  }
-  .mle-steps li {
-    counter-increment: mle-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .mle-steps li::before {
-    content: counter(mle-step);
-    display: grid;
-    place-items: center;
-    min-inline-size: 2rem;
-    min-block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .mle-steps span { min-inline-size: 0; }
-
-  .mle-table-wrap { min-inline-size: 0; overflow-x: auto; border: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .mle-table { inline-size: 100%; border-collapse: collapse; background: var(--canvas, #fff); }
-  .mle-table th, .mle-table td {
-    padding: 12px 16px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    text-align: start;
-    vertical-align: top;
-    overflow-wrap: anywhere;
-  }
-  .mle-table thead th { border-block-start: 0; background: var(--canvas-soft, #f7f7f7); color: var(--deep-blue, #051c2c); }
-  .mle-table tbody tr:first-child th, .mle-table tbody tr:first-child td { border-block-start-width: 2px; }
-
-  .mle-rows { display: grid; margin: 0; }
-  .mle-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .mle-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .mle-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .mle-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  .mle-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .mle-technical summary {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    justify-content: space-between;
-    min-block-size: 44px;
-    padding-block: 16px;
-    border-radius: 0;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-    list-style: none;
-    cursor: pointer;
-  }
-  .mle-technical summary::-webkit-details-marker { display: none; }
-  .mle-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .mle-technical[open] :global(svg) { transform: rotate(90deg); }
-  .mle-technical summary:is(:hover, :focus-visible) {
-    color: var(--primary-pressed, #1c44dc);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-  .mle-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .mle-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .mle-section * { transition: none; }
-  }
-</style>

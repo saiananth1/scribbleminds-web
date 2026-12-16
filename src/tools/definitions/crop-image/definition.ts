@@ -42,12 +42,11 @@ export default defineTool({
             body: 'Tap to reposition the crop box on phones and tablets or enter exact percentage values in Chrome, Safari, Firefox, and Edge across Windows, Mac, Linux, iOS, and Android—no software installs required.',
           },
           {
-            icon: 'share',
-            title: 'Preview Final Pixels & Share Privately',
-            body: 'Inspect the cropped output image and its exact width × height pixel dimensions before downloading, or click Share privately for an expiring link restricted to one verified recipient email (up to 10 MB).',
+            icon: 'download',
+            title: 'Save the result',
+            body: 'Inspect the cropped output image and its exact width × height pixel dimensions before downloading.',
             links: [
               { label: 'Rotate Image', href: '/image-tools/rotate-image/' },
-              { label: 'Shared files', href: '/shared-files/' },
             ],
           },
         ],
@@ -84,7 +83,7 @@ export default defineTool({
           {
             question: 'Does Crop image send my picture to a server?',
             answer:
-              'No. Both the interactive region preview and final crop run inside local browser Web Workers on your device, and embedded camera or location tags are removed from the exported PNG. Files leave your device only if you choose Share privately after cropping.',
+              'No. Both the interactive region preview and final crop run inside local browser Web Workers on your device, and embedded camera or location tags are removed from the exported PNG. Nothing leaves your device.',
           },
           {
             question: 'How can I resize or compress the cropped image to an exact KB target?',

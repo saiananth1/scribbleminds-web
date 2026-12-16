@@ -1,274 +1,41 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 import type { Locale } from '../../../i18n';
 
-interface Props {
-  marketing: ToolMarketingContent;
-  slug: string;
-  locale: Locale;
-}
+interface Props { slug: string; marketing: ToolMarketingContent; locale: Locale }
 
-const { marketing } = Astro.props;
+const { slug, marketing } = Astro.props;
+const flattenChoices = [
+  {
+    situation: 'Share a finished form nobody should change',
+    advice: 'Keep Make form entries permanent. Answers stay searchable at the same page size, and help links keep working.',
+  },
+  {
+    situation: 'Freeze the exact look of each page',
+    advice: 'Switch to Render pages as images. Each page becomes a picture with no selectable text or clickable links.',
+  },
+  {
+    situation: 'The form is still blank or half done',
+    advice: 'Finish the answers in a form tool first, then flatten the finished copy.',
+    next: { label: 'Complete fields with Fill PDF Form', href: '/pdf-tools/fill-pdf-form/' },
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-
-  <section class="fl-section" aria-labelledby="choose-mode">
-    <h2 id="choose-mode" tabindex="-1">Form mode keeps the page; image mode replaces it with pictures</h2>
-    <p class="fl-lede">
-      Both modes write a separate <code>-flattened.pdf</code> copy and leave your original untouched, but they
-      change very different things. Pick by what the recipient still needs to do with the file.
-    </p>
-
-    <div class="fl-cards">
-      <article class="fl-card">
-        <h3>Make form entries permanent — keeps searchable text and links</h3>
-        <p class="fl-tag">The default mode</p>
-        <dl>
-          <div><dt>Fields</dt><dd>Removed. Completed values are drawn into the page and read back as page text; the copy is no longer fillable</dd></div>
-          <div><dt>Page text</dt><dd>Kept selectable and searchable, at the original page size</dd></div>
-          <div><dt>Links &amp; other annotations</dt><dd>Kept as separate, still-interactive annotations — a link stays a link and a note stays a note</dd></div>
-          <div><dt>Pages</dt><dd>Not redrawn as images. The loaded pages are edited in place and saved</dd></div>
-        </dl>
-        <p><strong>Pick form mode when</strong> you are submitting or sending a completed form and the answers must stay visible and searchable, but nobody should refill them. Separately kept link and note annotations are a feature here, not a miss: they remain clickable and readable as annotations.</p>
-        <p class="fl-watch">Watch for: the mode refuses files with no standard fields, with signature or hidden controls, or whose entries have no saved appearance. The messages below name each stop.</p>
-      </article>
-
-      <article class="fl-card">
-        <h3>Render pages as images — static copy, no selectable text or links</h3>
-        <p class="fl-tag">A fresh, image-only PDF</p>
-        <dl>
-          <div><dt>Fields</dt><dd>Gone — nothing can be refilled</dd></div>
-          <div><dt>Page text</dt><dd>Gone as text. Each page becomes one full-page image, so search, select and copy stop working</dd></div>
-          <div><dt>Links &amp; annotations</dt><dd>Discarded as interactive objects; links no longer open and notes are no longer separate annotations</dd></div>
-          <div><dt>Pages</dt><dd>Rebuilt at the visible size of each original page, rendered at up to 144 dpi</dd></div>
-        </dl>
-        <p><strong>Pick image mode when</strong> form mode refuses the file — for example it tells you to choose this mode for signature fields, hidden controls or a PDF with no standard fields — and you only need to send a static picture of the pages.</p>
-        <p class="fl-watch">Watch for: fine print can soften when a page is only pixels. Open the download and read the smallest text before sending it, and do not use this mode when the recipient must search the text.</p>
-      </article>
-    </div>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="flatten-form-example">
+    <h2 id="flatten-form-example" tabindex="-1">A finished application, locked in place</h2>
+    <p>Open your completed rental application after every answer is typed and ticked. Keep Make form entries permanent and select Flatten PDF.</p>
+    <p>The download keeps the same pages. Answers become ordinary text that nobody can edit. Help links still open.</p>
+    <p>Choose Render pages as images for the same file and each page becomes a picture. Nothing stays selectable or clickable.</p>
   </section>
 
-  <section class="fl-section" aria-labelledby="flatten-steps">
-    <h2 id="flatten-steps" tabindex="-1">Flatten a PDF</h2>
-    <ol class="fl-steps">
-      <li>
-        <h3>Choose PDF</h3>
-        <p>
-          Select <strong>Choose PDF</strong> or drop one unlocked PDF into the area above. The default mode is
-          form mode, described in the tool as “Form mode keeps searchable page text.”
-        </p>
-      </li>
-      <li>
-        <h3>Pick a mode under Flattening mode</h3>
-        <p>
-          Keep <strong>Make form entries permanent — keeps searchable text and links</strong> for a completed
-          form you still want searchable, or switch to
-          <strong>Render pages as images — static copy, no selectable text or links</strong> for an image-only copy.
-        </p>
-      </li>
-      <li>
-        <h3>Flatten PDF, then download and check</h3>
-        <p>
-          Select <strong>Flatten PDF</strong> and download the result shown as
-          <strong>Download PDF</strong> <code>&lt;your-file-stem&gt;-flattened.pdf</code>. Open that download,
-          confirm the answers show correctly, and — form mode only — try selecting a line of text before you send it.
-        </p>
-      </li>
-    </ol>
-  </section>
-
-  <section class="fl-section" aria-labelledby="file-requirements">
-    <h2 id="file-requirements" tabindex="-1">Flatten PDF file requirements</h2>
-    <dl class="fl-rows">
-      <div>
-        <dt>Input file</dt>
-        <dd>One unlocked PDF up to 10 MB and 30 pages. Processing runs on your device, and the download is always a separate copy — your original file is never altered.</dd>
-      </div>
-      <div>
-        <dt>Form mode fields</dt>
-        <dd>Standard PDF form fields with saved appearances. The tool asks for the appearance the page already shows rather than recalculating values, so save the completed form in a PDF reader first if a producer left no appearance. Dynamic XFA forms are refused in both modes.</dd>
-      </div>
-      <div>
-        <dt>Other annotations</dt>
-        <dd>In form mode, annotations that are not form widgets remain interactive — they are not merged into the page. Image mode discards interactive features, including links.</dd>
-      </div>
-      <div>
-        <dt>Image mode</dt>
-        <dd>Each visible page is preserved at up to 144 dpi as an image inside a fresh PDF. Selectable text, links and interactive controls do not carry over.</dd>
-      </div>
-      <div>
-        <dt>Output</dt>
-        <dd>A new PDF named <code>&lt;your-file-stem&gt;-flattened.pdf</code>. Exporting can invalidate existing digital signatures, so keep the untouched original PDF.</dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="fl-section" aria-labelledby="keep-master">
-    <h2 id="keep-master" tabindex="-1">Flatten the copy you send. Keep the fillable master.</h2>
-    <p>
-      Flattening is the step you take when a document is finished: the sent copy should show the answers as
-      fixed page content and offer no boxes to refill. It is not a step backwards-compatible with editing.
-      Once the form dictionary is removed from the copy, you cannot correct an entry in that copy, extract its
-      field values as fields, or turn its controls back on — you go back to your pre-flatten file and flatten
-      a fresh copy. When a filled-but-still-editable file is what you need instead, use
-      <a href="/pdf-tools/fill-pdf-form/">Fill PDF Form</a>, which keeps the fields in the download, and flatten
-      only when you are ready to submit.
-    </p>
-    <p>
-      Flattening is also not protection. This tool adds no password and saves a plain copy; removing form
-      controls does not stop someone editing page content with another editor. And because the rewrite can
-      invalidate an existing digital signature, sign the flattened copy if a signature on the final file
-      matters, rather than expecting a signature made before flattening to survive.
-    </p>
-    <p>Printing to PDF may change the paper size or scale. Check page dimensions in the finished file if they matter for submission.</p>
-  </section>
-
-  <section class="fl-section" aria-labelledby="if-it-fails">
-    <h2 id="if-it-fails" tabindex="-1">If flattening stops, read the message literally</h2>
-    <dl class="fl-rows fl-rows-failures">
-      <div>
-        <dt>“This PDF has no standard form fields. Choose Render pages as images for a static copy.”</dt>
-        <dd>Form mode found no AcroForm fields to make permanent — for example a plain report or a scan. Use the image mode named in the message if a static copy is enough, or keep the original if selectable text matters.</dd>
-      </div>
-      <div>
-        <dt>“This form contains signature fields or hidden controls. Choose Render pages as images for a static copy.”</dt>
-        <dd>Form mode will not touch signature fields or widgets flagged invisible, hidden or no-view. The image mode named in the message avoids editing fields altogether; remember it also removes selectable text and links.</dd>
-      </div>
-      <div>
-        <dt>“Some form entries have no saved appearance. Save the completed form in a PDF reader, then try again.”</dt>
-        <dd>The entries display from values but carry no saved page appearance for the tool to draw permanently. Open the form, save the completed copy in your reader so each entry is written as it displays, then flatten that saved copy.</dd>
-      </div>
-      <div>
-        <dt>“Some form controls could not be flattened. Choose Render pages as images for a static copy.”</dt>
-        <dd>Widget controls remained on a page after the flatten pass, so the tool stops rather than sending a half-flattened copy. Use the image mode named in the message for a static result.</dd>
-      </div>
-      <div>
-        <dt>“Dynamic XFA forms are unsupported. Export a standard PDF from your form reader first.”</dt>
-        <dd>The file is a dynamic XFA form, which neither mode here accepts. Export or save it as a standard PDF in your form reader first, then flatten the exported copy. Keep the XFA original if it must stay dynamic.</dd>
-      </div>
-      <div>
-        <dt>“This PDF is encrypted. Choose an unlocked copy and try again.”</dt>
-        <dd>The PDF is password-protected. Open it with its password elsewhere and save an unlocked copy, then flatten that copy. An unlocked route is also available at <a href="/pdf-tools/unlock-pdf/">Unlock PDF</a>.</dd>
-      </div>
-      <div>
-        <dt>“Use a PDF or selection with no more than 30 pages.”</dt>
-        <dd>The file is over this tool’s 30-page cap, in both modes. Shorten the document or split out the part you need to send, then flatten that smaller file.</dd>
-      </div>
-      <div>
-        <dt>“This PDF could not be read. Try saving a fresh copy in your PDF reader.”</dt>
-        <dd>The file could not be opened as a valid PDF — commonly a damaged download or an incomplete save. Save a fresh copy in your reader and flatten that copy, checking its contents rather than only its <code>.pdf</code> name.</dd>
-      </div>
-    </dl>
-  </section>
+  <ToolGuideOptions
+    id="form-or-image"
+    title="Keep the text, or freeze the look?"
+    intro="The two modes trade searchability for finality. Match the mode to the recipient."
+    options={flattenChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .fl-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .fl-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .fl-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .fl-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .fl-lede { max-inline-size: 72ch; margin: 0; }
-  .fl-section p { max-inline-size: 72ch; margin: 0; }
-  .fl-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .fl-section a:hover, .fl-section a:focus-visible { text-decoration-thickness: 2px; }
-  .fl-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .fl-cards { display: grid; gap: 16px; min-inline-size: 0; }
-  .fl-card {
-    display: grid;
-    gap: 10px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .fl-tag { font-size: 0.875rem; font-weight: 600; color: var(--primary-pressed, #1c44dc); }
-  .fl-card dl { display: grid; gap: 8px; margin: 0; }
-  .fl-card dl div { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 12px; }
-  .fl-card dt { font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .fl-card dd { margin: 0; }
-  .fl-watch { font-size: 0.9375rem; }
-
-  .fl-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: fl-step;
-  }
-  .fl-steps li {
-    counter-increment: fl-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .fl-steps li::before {
-    content: counter(fl-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .fl-steps p { margin: 0; }
-
-  .fl-rows { display: grid; margin: 0; }
-  .fl-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .fl-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .fl-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .fl-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .fl-rows dd { margin: 0; max-inline-size: 76ch; }
-
-  @media (max-width: 640px) {
-    .fl-card dl div { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  }
-  @media (min-width: 641px) {
-    .fl-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .fl-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (min-width: 768px) {
-    .fl-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .fl-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .fl-section * { transition: none; }
-  }
-</style>

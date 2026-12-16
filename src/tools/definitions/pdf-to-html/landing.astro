@@ -1,0 +1,50 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const htmlChoices = [
+  {
+    situation: 'A text handout you want to republish as a page',
+    advice:
+      'Convert when every page holds selectable text. Each section keeps its page heading, so the order survives the move to your template.',
+  },
+  {
+    situation: 'A scan or a photo-heavy leaflet',
+    advice:
+      'Expect placeholder notes where no text layer exists, and no pictures in the output. Keep the original for reading when words are missing.',
+    next: { label: 'Extract plain text instead', href: '/pdf-tools/pdf-to-text/' },
+  },
+  {
+    situation: 'Pages you need as pictures for slides',
+    advice:
+      'HTML carries words, not the visual page. Render the same file as images when the look matters more than the words.',
+    next: { label: 'Render pages as PNG images', href: '/pdf-tools/pdf-to-png/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="pdf-to-html-example">
+    <h2 id="pdf-to-html-example" tabindex="-1">Example: a short handout becomes matching sections</h2>
+    <p>Take a two-page meeting handout with real text on each page. Add it through <strong>Choose file(s)</strong> and select <strong>PDF To HTML</strong>.</p>
+    <p>The summary confirms both pages converted. Each page arrives as its own section with a page heading, ready to paste into a site template.</p>
+    <p>Pictures and styling never carry over, so expect plain markup that takes on your own design.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="pdf-to-html-decisions"
+    title="When page HTML is the right call"
+    intro="Match the tool to what the pages hold and where the words go next."
+    options={htmlChoices}
+  />
+</ToolLandingGuide>

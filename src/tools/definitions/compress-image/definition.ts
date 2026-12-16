@@ -48,7 +48,7 @@ export default defineTool({
           },
           {
             question: 'Does my photo leave my device?',
-            answer: 'Compression happens in your browser. The download keeps the displayed orientation and drops embedded camera and location metadata. If you choose Share privately, the finished file is uploaded for the recipient. Your original stays on your device.',
+            answer: 'Compression happens in your browser. The download keeps the displayed orientation and drops embedded camera and location metadata. Your original stays on your device. Nothing is uploaded.',
           },
         ],
         relatedSlugs: ['resize-image', 'crop-image', 'bulk-resize-images', 'png-to-jpg', 'heic-to-jpg', 'images-to-pdf'],

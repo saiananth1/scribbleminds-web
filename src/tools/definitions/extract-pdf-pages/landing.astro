@@ -1,275 +1,41 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
-interface Props {
-  marketing: ToolMarketingContent;
-  slug: string;
-  locale: Locale;
-}
+interface Props { slug: string; marketing: ToolMarketingContent; locale: Locale }
 
-const { marketing, locale } = Astro.props;
-const splitHref = localizedPath('/pdf-tools/split-pdf/', locale);
-const deleteHref = localizedPath('/pdf-tools/delete-pdf-pages/', locale);
-const organizeHref = localizedPath('/pdf-tools/organize-pdf/', locale);
-const unlockHref = localizedPath('/pdf-tools/unlock-pdf/', locale);
-const imagesHref = localizedPath('/pdf-tools/extract-pdf-images/', locale);
+const { slug, marketing } = Astro.props;
+const extractChoices = [
+  {
+    situation: 'A few pages belong together',
+    advice: 'Stay here. Tick the keepers and save one combined file. For one file per page, pick the separate option.',
+  },
+  {
+    situation: 'The file should fall apart into parts',
+    advice: 'Split once into many downloads instead.',
+    next: { label: 'Break the file with Split PDF', href: '/pdf-tools/split-pdf/' },
+  },
+  {
+    situation: 'Most pages stay, a few go',
+    advice: 'Tick only the pages to drop and keep the rest in place.',
+    next: { label: 'Remove pages with Delete PDF Pages', href: '/pdf-tools/delete-pdf-pages/' },
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-
-  <section class="ep-section" aria-labelledby="choosing-pages">
-    <h2 id="choosing-pages" tabindex="-1">Pick pages by eye: checkboxes, preview, then run</h2>
-    <p class="ep-lede">
-      There is no page-range text box in this tool. Selection is a set of checkboxes next to a previewed page list,
-      and every control below is the one named in the workspace above.
-    </p>
-    <ol class="ep-steps">
-      <li>
-        <h3>Choose PDF</h3>
-        <p>
-          Select <strong>Choose PDF</strong> or drop one <code>.pdf</code> file in. One unlocked PDF at a time, up to
-          20 MB and 100 pages. Pages start <strong>unchecked</strong> — nothing is selected until you tick a row.
-        </p>
-      </li>
-      <li>
-        <h3>Look before you tick</h3>
-        <p>
-          Each row has a <strong>Preview</strong> button, and the preview pane steps with <strong>Previous page</strong> and
-          <strong>Next page</strong> or a typed <strong>Page number</strong>. <strong>Zoom out</strong> and <strong>Zoom in</strong> step the
-          preview from 50% to 500%, with <strong>Fit width</strong> to bring a page back to the pane. Numbering here counts from the
-          first page of the file, cover included — if printed page numbers start later, trust the row’s position, not the footer.
-        </p>
-      </li>
-      <li>
-        <h3>Check the pages to keep</h3>
-        <p>
-          Tick <strong>Select page 2</strong>, <strong>Select page 4</strong>, and so on — the status line counts along (“2 of 5 pages selected.”).
-          <strong>Select all</strong> ticks every row as a starting point and <strong>Clear page selection</strong> unticks them all; unticking one
-          row reverses just that page. If the pages to <em>drop</em> are the short list, <a href={deleteHref}>Delete PDF Pages</a> checks
-          removals instead and saves the rest — reach for it rather than ticking dozens of keepers here.
-        </p>
-      </li>
-      <li>
-        <h3>Choose the output shape, then extract</h3>
-        <p>
-          Under <strong>Output files</strong>, leave <strong>One PDF with all chosen pages</strong> selected for a single combined file, or pick
-          <strong>Separate PDF for each chosen page</strong> for one file per checked page. Select <strong>Extract selected pages</strong>, then download
-          the result and open its first and last pages before sharing it. Changing the selection or the output shape clears the
-          previous downloads, so run it again to rebuild them.
-        </p>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="extracted-order-example">
+    <h2 id="extracted-order-example" tabindex="-1">Tick in any order, keep document order</h2>
+    <p>Say a five-page field report holds the orchard count on one page and the harvest tally on another. Tick the tally first and the count second. The new file still puts the count first, because output follows the document.</p>
+    <p>Each page keeps its original size in the new file. If nothing is ticked, the tool asks you to choose at least one page. Files that are not readable PDFs are refused.</p>
   </section>
 
-  <section aria-labelledby="combined-separate">
-    <h2 id="combined-separate" tabindex="-1">One PDF or separate files?</h2>
-    <p>Choose a combined PDF when the recipient needs a single attachment. Choose separate files to save each selected page individually. Check the page list before downloading and keep the original if you still need the pages you left out.</p>
-  </section>
-
-  <section class="ep-section" aria-labelledby="extract-vs-split">
-    <h2 id="extract-vs-split" tabindex="-1">Extract keeps a selection; split divides the whole file</h2>
-    <p class="ep-lede">
-      The two tools both save copied pages to new files, so the difference is the question each one asks you:
-    </p>
-    <dl class="ep-rows">
-      <div>
-        <dt>“Which pages should travel together?” — stay here</dt>
-        <dd>Checked pages go into one new PDF or separate files. Any page you leave unchecked stays out of the download.</dd>
-      </div>
-      <div>
-        <dt>“Cut the document into parts for different people” — use Split PDF</dt>
-        <dd>
-          <a href={splitHref}>Split PDF</a> divides a file into several PDFs by a rule — every page, every N pages, typed
-          ranges separated by semicolons, or visual breaks — so the parts together cover the document. If every page must
-          end up in <em>some</em> output file, splitting is the job; if most pages should end up in <em>no</em> output, extraction is.
-        </dd>
-      </div>
-      <div>
-        <dt>“Remove a few pages, keep the rest as one file” — use Delete PDF Pages</dt>
-        <dd>
-          <a href={deleteHref}>Delete PDF Pages</a> inverts the checkbox: checked pages are removed and everything else is
-          copied into one download. When the discard list is shorter than the keep list, that is the smaller set of ticks.
-        </dd>
-      </div>
-      <div>
-        <dt>“Same pages, different sequence” — use Reorder PDF Pages</dt>
-        <dd>
-          Extraction always writes checked pages in document order and offers no move handles.
-          <a href={organizeHref}>Reorder PDF Pages</a> resequences pages instead of selecting a subset.
-        </dd>
-      </div>
-      <div>
-        <dt>“Only the stored photo, without its caption” — use Extract Images from PDF</dt>
-        <dd>
-          <a href={imagesHref}>Extract Images from PDF</a> copies embedded JPEG image objects out of page resources. This tool
-          always carries the <em>whole page</em> — heading, caption and all — because it copies pages, not the pictures on them.
-        </dd>
-      </div>
-    </dl>
-    <p>Keep the source PDF so you can export a different selection later.</p>
-  </section>
-
-  <section class="ep-section" aria-labelledby="limits-and-errors">
-    <h2 id="limits-and-errors" tabindex="-1">{marketing.howToHeading}</h2>
-    <ol class="howto-steps ep-howto">
-      {(marketing.howToSteps.length ? marketing.howToSteps : [
-        'Choose an unlocked PDF up to 20 MB and 100 pages.',
-        'Check the pages you want to keep, or use Select all as a starting point.',
-        'Select Extract selected pages, then download the new PDF.',
-      ]).map((step, index) => (
-        <li>
-          <span class="step-num" aria-hidden="true">{index + 1}</span>
-          <span>{step}</span>
-        </li>
-      ))}
-    </ol>
-    {marketing.limitations?.length ? (
-      <div class="tool-limitations ep-limits">
-        <ul class="limit-list">
-          {marketing.limitations.map((limit) => (
-            typeof limit === 'string' ? <li>{limit}</li> : (
-              <li class="limit-row"><strong>{limit.label}</strong><span>{limit.value}</span></li>
-            )
-          ))}
-        </ul>
-      </div>
-    ) : null}
-    <dl class="ep-rows">
-      <div>
-        <dt>Input ceiling</dt>
-        <dd>One unlocked PDF (<code>.pdf</code>) of up to 20 MB and 100 pages. A file with no pages stops with “This PDF has no pages. Choose another file.”; more than 100 pages stops with “Use a PDF or selection with no more than 100 pages.” — split the source into smaller parts first, extract from each part, and merge any pieces you need afterwards.</dd>
-      </div>
-      <div>
-        <dt>Nothing checked</dt>
-        <dd>Running with no page ticked stops with “Select at least one page to continue.” and offers no download. Pages start unchecked when a file opens, so this is the expected first-run message until you check a row.</dd>
-      </div>
-      <div>
-        <dt>Separate-mode ceiling</dt>
-        <dd>Separate output saves at most 30 files in one run — the first 30 checked pages in document order. Tick fewer pages, or run separate extractions over different selections for the rest. Combined output has no 30-file cap (the input itself is at most 100 pages), but every run’s downloads together can reach at most 80 MB.</dd>
-      </div>
-      <div>
-        <dt>Output ceiling</dt>
-        <dd>Downloads totalling more than 80 MB are refused with “The output exceeds 80 MB. Try fewer pages or smaller files.” The combined file is named <code>&lt;your-stem&gt;-extracted.pdf</code>; separate files are <code>&lt;your-stem&gt;-page-&lt;source page number&gt;.pdf</code>, and a multi-file separate run also offers <code>&lt;your-stem&gt;-pages.zip</code> via Download all (.zip). There is no rename field, so rename downloads yourself if a recipient needs descriptive names.</dd>
-      </div>
-      <div>
-        <dt>Locked or unreadable files</dt>
-        <dd>
-          A password-protected file stops with “This PDF is encrypted. Choose an unlocked copy and try again.” — remove the
-          password first with <a href={unlockHref}>Unlock PDF</a>, then extract here. A file that is not a PDF stops with
-          “This file is not a readable PDF. Choose a valid PDF and try again.”, and a damaged PDF that cannot be opened stops
-          with “This PDF could not be opened. Try saving a fresh copy in your PDF reader.” None of these produces a partial download.
-        </dd>
-      </div>
-      <div>
-        <dt>Document-level features</dt>
-        <dd>“Document-level features such as bookmarks, interactive forms and digital signatures may not carry over.” The pages themselves arrive intact, but a bookmark, form field or signature anchored to the document around them is not guaranteed in the copy — open the download and test the features you need before relying on them, and keep the signed original if it matters.</dd>
-      </div>
-      <div>
-        <dt>On your device</dt>
-        <dd>Page preview, selection and copying run locally in this browser tab, and the source file is never modified. Downloading is the normal finish; the optional <strong>Share privately</strong> button on a result of up to 10 MB is a separate step that uploads that one result to the recipient you name.</dd>
-      </div>
-    </dl>
-    <a class="back-to-tool" href="#tool-start">Back to tool</a>
-  </section>
+  <ToolGuideOptions
+    id="extract-or-split"
+    title="One new file, or many?"
+    intro="Extracting gathers keepers into one place. Pick the output shape you need."
+    options={extractChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .ep-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .ep-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .ep-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .ep-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .ep-lede, .ep-section p { max-inline-size: 74ch; margin: 0; }
-  .ep-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .ep-section a:hover, .ep-section a:focus-visible { text-decoration-thickness: 2px; }
-  .ep-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- steps --- */
-  .ep-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: ep-step;
-  }
-  .ep-steps li {
-    counter-increment: ep-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .ep-steps li::before {
-    content: counter(ep-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .ep-steps p { margin: 0; }
-
-  /* --- tables --- */
-  .ep-section table { inline-size: 100%; min-inline-size: 34rem; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  .ep-section table caption { text-align: start; font-weight: 600; color: var(--deep-blue, #051c2c); padding-block-end: 10px; }
-  .ep-section :is(td, th) {
-    text-align: start;
-    vertical-align: top;
-    padding: 14px 16px;
-    border-block-end: 1px solid var(--line, #e6e6e6);
-    line-height: 1.55;
-    font-weight: 400;
-  }
-  .ep-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
-  .ep-section thead { background: var(--hover-gray, #f1f3fd); }
-  .ep-section tbody th { inline-size: 24%; }
-
-  /* --- labelled rows --- */
-  .ep-rows { display: grid; margin: 0; }
-  .ep-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .ep-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .ep-rows dt { font-weight: 600; color: var(--deep-blue, #051c2c); overflow-wrap: anywhere; }
-  .ep-rows dd { margin: 0; max-inline-size: 76ch; }
-  .ep-limits, .ep-howto { min-inline-size: 0; }
-
-  @media (max-width: 639px) {
-    .ep-section table { min-inline-size: 0; }
-  }
-  @media (min-width: 640px) {
-    .ep-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-  @media (min-width: 768px) {
-    .ep-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .ep-section * { transition: none; }
-  }
-</style>

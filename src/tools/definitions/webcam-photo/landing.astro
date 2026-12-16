@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const photoChoices = [
+  {
+    situation: 'Headshot where you want to meet the lens',
+    advice: 'Switch the countdown on, press Take Photo, then lift your eyes to the camera during the pause so the gaze lands straight.',
+  },
+  {
+    situation: 'Quick framing check at your desk',
+    advice: 'Leave the countdown off and take one frame at a time, moving closer or back between shots until the framing holds.',
+    next: { label: 'Tighten the headshot with Crop Image', href: '/image-tools/crop-image/' },
+  },
+  {
+    situation: 'Clip with motion and sound instead of a still',
+    advice: 'Take the still first for a thumbnail, then record the full take with audio in the companion recorder.',
+    next: { label: 'Record with the webcam instead', href: '/media-tools/webcam-recorder/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="webcam-photo-example">
+    <h2 id="webcam-photo-example" tabindex="-1">Example: a headshot for a team page</h2>
+    <p>Open the camera, frame shoulders and face with space above the head, and switch the countdown on. Press Take Photo, look at the lens during the wait, and hold still until the still appears below the preview.</p>
+    <p>The page shows the captured still with a Download PNG link and a status line confirming the capture. Download the file before posing again, since the next shot replaces the preview and the link.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="webcam-photo-decisions"
+    title="Choosing instant or timed capture"
+    intro="Set the countdown to match the shot."
+    options={photoChoices}
+  />
+</ToolLandingGuide>

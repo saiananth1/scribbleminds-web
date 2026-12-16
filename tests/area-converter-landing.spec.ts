@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 // Installed Playwright types lag the runtime option; timers must keep
 // advancing or the workbench stage never opens.
@@ -39,64 +39,8 @@ function rowValue(rows: string[][], unit: string) {
   return rows.find(([label]) => label === unit)?.[1];
 }
 
-test('area-converter landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/utilities-tools\/area-converter\/$/);
-  await expect(page.getByRole('heading', { name: 'Area Converter', level: 1 })).toBeVisible();
-
-  for (const id of ['convert-area', 'worked-examples', 'how-conversion-works', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and outputs; there is no example download.
-  const steps = page.locator('.ar-steps');
-  await expect(steps).toContainText('Area');
-  await expect(steps).toContainText('Convert Area');
-  await expect(steps).toContainText('From');
-  await expect(steps).toContainText('To');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  // Worked examples carry the probe-verified outputs.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('100 m2 = 1,076.391042 ft2');
-  await expect(examples).toContainText('1 acre = 43,560 ft2');
-  await expect(examples).toContainText('1,500 ft2 = 139.35456 m2');
-  await expect(examples).toContainText('1 ha = 2.471054 acre');
-
-  // The full unit list from the code, with square-metre factors.
-  const units = page.locator('section[aria-labelledby="how-conversion-works"]');
-  for (const code of ['mm2', 'cm2', 'm2', 'ha', 'km2', 'ft2', 'acre']) {
-    await expect(units).toContainText(code);
-  }
-  await expect(units).toContainText('0.09290304');
-  await expect(units).toContainText('4,046.8564224');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.ar-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await expect(page.locator('section[aria-labelledby="limits-and-errors"]')).toContainText('Select matching source and target units.');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Area Converter', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('area-converter landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/utilities-tools/area-converter/');
 });
 
 test('area-converter replay with starting values: 100 m2 converts to square feet', async ({ page }) => {

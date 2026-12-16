@@ -1,0 +1,79 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const outputChoices = [
+  {
+    situation: 'Source data is comma- or semicolon-separated',
+    advice: 'This tool always splits on tabs. Convert comma sources to tabs first, then run that output back through here when the destination demands commas.',
+    next: { label: 'Convert CSV rows to tabs first', href: '/data-tools/csv-to-tsv/' },
+  },
+  {
+    situation: 'Destination wants semicolons or pipes',
+    advice: 'Convert tabs to commas here, then switch the result to the separator your importer lists in its settings.',
+    next: { label: 'Switch separators in CSV Delimiter Converter', href: '/data-tools/csv-delimiter-converter/' },
+  },
+  {
+    situation: 'A code such as 00123 must survive the import',
+    advice: 'The CSV text keeps leading zeros verbatim. Set ZIP, SKU, or ID columns to text in the importing app so the spreadsheet does not strip them to numbers.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="tsv-to-csv-example">
+    <h2 id="tsv-to-csv-example" tabindex="-1">Example: tab columns become quoted CSV cells</h2>
+    <p>Two tab-separated rows with the meta <code>Converted 3 row(s).</code> Only the cell holding a comma gains quotes (each gap in the input is a tab):</p>
+    <div class="ttc-example">
+      <p class="ttc-label">Tab input</p>
+      <pre><code>code	city	note
+00123	Porto	Ana, Maria
+Jonas	Oslo	plain</code></pre>
+      <p class="ttc-label">Comma output</p>
+      <pre><code>code,city,note
+00123,Porto,"Ana, Maria"
+Jonas,Oslo,plain</code></pre>
+    </div>
+    <p>There is no delimiter setting: input always splits on tabs, so commas and semicolons inside cells never cause extra columns. Completely blank rows drop, CRLF normalizes to LF with no trailing newline, and <code>00123</code> stays intact in the text. A tab preserved inside a quoted TSV cell writes back literally, since quoting triggers only for commas, quotes, and newlines.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="tsv-to-csv-output-choice"
+    title="Match the CSV to a strict importer"
+    intro="Use comma output for strict CSV importers; detour through another converter when the target wants a different separator."
+    options={outputChoices}
+  />
+</ToolLandingGuide>
+
+<style>
+  .ttc-example {
+    display: grid;
+    gap: 8px 20px;
+    margin-block: 20px;
+    min-inline-size: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ttc-label { font-weight: 600; }
+  .ttc-example pre {
+    margin: 0;
+    padding: 16px;
+    background: var(--canvas-softer);
+    overflow: auto;
+    font-size: .875rem;
+    line-height: 1.6;
+  }
+  @media (min-width: 640px) {
+    .ttc-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ttc-label { grid-row: 1; }
+  }
+</style>

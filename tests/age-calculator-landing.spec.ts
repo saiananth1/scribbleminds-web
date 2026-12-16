@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 // Installed Playwright types lag the runtime option; timers must keep
 // advancing or the workbench stage never opens.
@@ -30,61 +30,8 @@ async function outputRows(page: Page) {
   );
 }
 
-test('age-calculator landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/utilities-tools\/age-calculator\/$/);
-  await expect(page.getByRole('heading', { name: 'Age Calculator', level: 1 })).toBeVisible();
-
-  for (const id of ['calculate-age', 'worked-examples', 'how-age-is-counted', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and outputs; there is no example download.
-  const steps = page.locator('.ac-steps');
-  await expect(steps).toContainText('Date of birth');
-  await expect(steps).toContainText('Calculate Age');
-  await expect(steps).toContainText('Exact Age');
-  await expect(steps).toContainText('Total Days');
-  await expect(steps).toContainText('Total Weeks');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  // Worked examples carry the probe-verified outputs, including the leap-day case.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('15 March 1990');
-  await expect(examples).toContainText('36 years, 2 months, 5 days');
-  await expect(examples).toContainText('13,215');
-  await expect(examples).toContainText('19 years, 3 months, 23 days');
-  await expect(examples).toContainText('7,055');
-  await expect(examples).toContainText('29 February 2000');
-  await expect(examples).toContainText('26 years, 0 months, 0 days');
-  await expect(examples).toContainText('9,497');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.ac-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await expect(page.locator('section[aria-labelledby="limits-and-errors"]')).toContainText('Select a valid birth date.');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Age Calculator', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('age-calculator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/utilities-tools/age-calculator/');
 });
 
 test('age-calculator replay with today frozen at 2026-05-20: 1990-03-15 is 36y 2m 5d', async ({ page }) => {

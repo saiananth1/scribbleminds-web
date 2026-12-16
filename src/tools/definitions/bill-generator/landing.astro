@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'You charge by the hour, not per item',
+    advice: 'List Task | hours rows under one hourly rate so each line multiplies hours by that rate automatically.',
+    next: { label: 'Bill hours with Timesheet to Invoice', href: '/business-tools/invoice-hours/' },
+  },
+  {
+    situation: 'Payment already arrived',
+    advice: 'Record merchant and payer names with currency and tax lines to document money received rather than money owed.',
+    next: { label: 'Confirm payment with Receipt Generator', href: '/business-tools/receipt-generator/' },
+  },
+  {
+    situation: 'You need a formal invoice with business headers',
+    advice: 'Add merchant, customer, and currency headers with the full invoice generator instead of this quick bill.',
+    next: { label: 'Draft invoices with Invoice Generator', href: '/business-tools/invoice-generator/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="bill-generator-line-example">
+    <h2 id="bill-generator-line-example" tabindex="-1">Example: five items total USD 16.20 with tax</h2>
+    <p>Entering <code>Tissue box | 2 | 4.50</code> and <code>Soap | 3 | 2.00</code> at the default Tax rate of 8% sums a USD 15.00 subtotal, adds USD 1.20 of tax, and reports a bill total of USD 16.20. The <code>bill.txt</code> download keeps padded rows plus Subtotal, Tax (8.0%), and TOTAL lines for your files.</p>
+    <p>Names default to Item, missing quantities count as 1, missing prices count as 0, and negatives clamp to zero before the subtotal. Blank lines are skipped, but an empty run still writes USD 0.00 totals, so enter at least one priced line first.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="bill-generator-choices"
+    title="Billing hourly work, items, or paid receipts"
+    intro="Use this bill for priced items; switch when the charge is hourly or already paid."
+    options={settingChoices}
+  />
+</ToolLandingGuide>

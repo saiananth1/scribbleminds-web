@@ -1,0 +1,48 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const cleanupChoices = [
+  {
+    situation: 'An icon or logo export stuffed with editor notes',
+    advice: 'Paste the markup and run the optimizer first. Headers, comments, and metadata blocks drop out while the artwork stays identical.',
+    next: { label: 'Turn the cleaned icon into favicons', href: '/design-tools/favicon-generator/' },
+  },
+  {
+    situation: 'Markup you must embed inside a page',
+    advice: 'Optimize a copy before inlining it. The collapsed spacing keeps the page source shorter while the drawing renders unchanged.',
+    next: { label: 'Compact the surrounding page markup', href: '/developer-tools/html-minifier/' },
+  },
+  {
+    situation: 'An SVG that renders oddly after cleanup',
+    advice: 'Open the original beside the preview to compare them. If a gradient or filter vanished, the source likely referenced something stored outside the file.',
+    next: { label: 'Inspect the drawing structure', href: '/design-tools/svg-inspector/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="svg-optimizer-example">
+    <h2 id="svg-optimizer-example" tabindex="-1">Example: a heart icon carrying editor clutter</h2>
+    <p>Imagine a heart icon saved from a drawing app. The file opens with a header line, two comment lines about layers, and a metadata block naming the editor.</p>
+    <p>Paste the markup into <strong>Or paste SVG markup</strong> and select <strong>Optimize SVG</strong>. The preview shows the same heart, and the summary line reports a smaller byte count than the pasted original.</p>
+    <p>Shapes and colors never change. Only the hidden bulk and spare spacing go, so a drawing that already ships clean shrinks by barely anything.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="svg-optimizer-decisions"
+    title="Getting a clean, shippable file"
+    intro="Decide what the cleaned markup is for before you copy or download it."
+    options={cleanupChoices}
+  />
+</ToolLandingGuide>

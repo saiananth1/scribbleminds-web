@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const orderChoices = [
+  {
+    situation: 'The seller must confirm price before shipment',
+    advice: 'Ask for a proforma invoice with seller and buyer headers that previews the coming shipment instead of requesting it.',
+    next: { label: 'Preview with Proforma Invoice', href: '/business-tools/proforma-invoice/' },
+  },
+  {
+    situation: 'Goods are ready to leave the warehouse',
+    advice: 'List packed lines on a packing slip that counts units per row without money totals.',
+    next: { label: 'List units with Packing Slip', href: '/business-tools/packing-slip/' },
+  },
+  {
+    situation: 'A line is missing its quantity or price',
+    advice: 'Leave it as is, since a missing quantity counts as 1 and a missing price counts as 0 before the TOTAL is summed.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="purchase-order-example">
+    <h2 id="purchase-order-example" tabindex="-1">Example: a café orders beans and milk</h2>
+    <p>A café buyer named <code>Harbor Café</code> orders from supplier <code>Beacon Roasters</code> in USD. Entering <code>Espresso beans | 4 | 12.50</code> and <code>Oat milk | 12 | 2.25</code> builds a PURCHASE ORDER dated today with a USD 77.00 TOTAL.</p>
+    <p>Currency codes normalize to uppercase before printing. Blank lines are skipped, and a name-only row counts as quantity 1 at price 0.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="purchase-order-decisions"
+    title="Ordering, invoicing, or dispatching"
+    intro="Match the document to your side of the trade."
+    options={orderChoices}
+  />
+</ToolLandingGuide>

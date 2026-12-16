@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -43,99 +43,8 @@ async function createAvatar(page: Page, shape: 'circle' | 'square', size: number
   return readFile((await download.path())!);
 }
 
-test('profile-picture-maker landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/social-tools/profile-picture-maker/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/social-tools\/profile-picture-maker\/$/);
-  await expect(page.getByRole('heading', { name: 'Circular Profile Picture Maker', level: 1 })).toBeVisible();
-
-  // No downloadable examples in the guide, and none of the banned trust phrases in the visible copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|stays intact|no uploads? required|zero uploads/i,
-  );
-
-  // Section shell: section headings focusable, back-to-tool link.
-  for (const id of ['profile-steps', 'worked-example', 'shape-and-centre', 'size-choice', 'profile-limits', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Fixture input matches the byte count, dimensions, and opaque source pixels in the worked example.
-  const portrait = await readFile(portraitPng);
-  expect(portrait.length).toBe(3608);
-  await expect(sharp(portrait).metadata()).resolves.toMatchObject({ format: 'png', width: 256, height: 384 });
-  expect(await pixel(portrait, 0, 64)).toEqual(RED); // centred-square corner in the source is opaque red...
-  expect(await pixel(portrait, 128, 192)).toEqual(GREEN); // ...and its centre pixel is green at source (128, 192)
-
-  // Steps quote the real controls: Choose photo, Frame shape, Output size (px), Create Avatar, avatar-<size>px.png.
-  const steps = page.locator('.pp-steps');
-  await expect(steps).toContainText('Choose photo');
-  await expect(steps).toContainText('Frame shape');
-  await expect(steps).toContainText('Output size (px)');
-  await expect(steps).toContainText('Create Avatar');
-  await expect(steps).toContainText('avatar-512px.png');
-  await expect(steps).toContainText('Exported 512 × 512 circle avatar PNG.');
-
-  // Worked example: the same portrait becomes a 512 px circle with transparent corners and a 256 px square keeping them.
-  const table = page.locator('table');
-  await expect(table).toContainText('portrait-photo.png');
-  await expect(table).toContainText('avatar-512px.png');
-  await expect(table).toContainText('avatar-256px.png');
-  await expect(table).toContainText('alpha 0');
-  await expect(page.locator('section[aria-labelledby="worked-example"]')).toContainText('10,488 B');
-  await expect(page.locator('section[aria-labelledby="worked-example"]')).toContainText('2,448 B');
-
-  // Centre-cut semantics: centred min-side square scaled to size, circle corners transparent,
-  // square corners kept, face-safe middle, and the neighbouring tools for pre-centring and fixed-size circles.
-  const shapeSection = page.locator('section[aria-labelledby="shape-and-centre"]');
-  await expect(shapeSection).toContainText('min(width, height)');
-  await expect(shapeSection).toContainText('64 px from the top and 64 px from the bottom');
-  await expect(shapeSection).toContainText('alpha 0');
-  await expect(shapeSection).toContainText('70.7%');
-  await expect(shapeSection.locator('a[href="/image-tools/crop-image/"]')).toBeVisible();
-  await expect(shapeSection.locator('a[href="/image-tools/circle-crop/"]')).toBeVisible();
-
-  // Size choice: the 128-1024 clamp range and the one opened platform figure (X 400x400 under 2MB).
-  const sizeSection = page.locator('section[aria-labelledby="size-choice"]');
-  await expect(sizeSection).toContainText('128–1024 px');
-  await expect(sizeSection).toContainText('400 × 400 px');
-  await expect(sizeSection).toContainText('under 2 MB');
-
-  // Limits and failure detail stay in closed details until opened.
-  const limits = page.locator('details.pp-technical').first();
-  await expect(limits).not.toHaveAttribute('open', '');
-  await expect(limits.locator('> div')).toBeHidden();
-  await limits.locator('summary').click();
-  await expect(limits.locator('> div')).toBeVisible();
-  await expect(limits).toContainText('avatar-128px.png');
-  await expect(limits).toContainText('createImageBitmap(file)');
-  await expect(limits).toContainText('not copied into the download');
-
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  const failureDetails = failures.locator('details.pp-technical');
-  await expect(failureDetails).not.toHaveAttribute('open', '');
-  await failureDetails.locator('summary').click();
-  await expect(failureDetails).toContainText('Choose an image file to frame as a profile picture.');
-  await expect(failureDetails).toContainText('Avatar export failed');
-
-  // This suite tool ships no marketing FAQs: no visible items and no FAQPage structured data.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    expect(graph.find((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBeUndefined();
-  }
-
-  expect(uploads).toEqual([]);
+test('profile-picture-maker landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/social-tools/profile-picture-maker/');
 });
 
 test('profile-picture-maker fixture runs through the real controls: circle at the default 512 and square at 256', async ({ page }) => {
@@ -193,7 +102,7 @@ test('profile-picture-maker landing reflows at tablet and desktop widths without
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/social-tools/profile-picture-maker/');
     await expectPublicGuide(page);
-    await expect(page.locator('.pp-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

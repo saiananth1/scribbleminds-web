@@ -43,11 +43,10 @@ export default defineTool({
           },
           {
             icon: 'devices',
-            title: 'Download Separately, Merge to PDF, or Share',
-            body: 'Save each resized PNG straight to Chrome, Safari, Firefox, or Edge on mobile or desktop, combine finished images with Images to PDF, or click Share privately on any individual result up to 10 MB.',
+            title: 'Download Separately or Merge to PDF',
+            body: 'Save each resized PNG straight to Chrome, Safari, Firefox, or Edge on mobile or desktop, or combine finished images with Images to PDF.',
             links: [
               { label: 'Images to PDF', href: '/pdf-tools/images-to-pdf/' },
-              { label: 'Shared files', href: '/shared-files/' },
             ],
           },
         ],
@@ -84,7 +83,7 @@ export default defineTool({
           {
             question: 'Are my batch photos uploaded to external servers?',
             answer:
-              'Never during resizing. All decoding and Lanczos scaling happen locally in your browser via WebAssembly, and embedded GPS or camera metadata is stripped on export. Only clicking Share privately on an individual output up to 10 MB uploads that file to host a recipient-verified link.',
+              'Never during resizing. All decoding and Lanczos scaling happen locally in your browser via WebAssembly, and embedded GPS or camera metadata is stripped on export. Nothing is uploaded.',
           },
           {
             question: 'When should I use single-image Resize image instead of Bulk resize images?',

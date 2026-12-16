@@ -1,245 +1,41 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
-interface Props {
-  marketing: ToolMarketingContent;
-  slug: string;
-  locale: Locale;
-}
+interface Props { slug: string; marketing: ToolMarketingContent; locale: Locale }
 
-const { marketing, locale } = Astro.props;
-const unlockHref = localizedPath('/pdf-tools/unlock-pdf/', locale);
-const extractHref = localizedPath('/pdf-tools/extract-pdf-pages/', locale);
+const { slug, marketing } = Astro.props;
+const deleteChoices = [
+  {
+    situation: 'Cutting a few pages from a long file',
+    advice: 'Stay here. Ticking the unwanted pages is the fastest path.',
+  },
+  {
+    situation: 'Keeping only a few pages from a long file',
+    advice: 'Save just the pages you want together in one file, in document order.',
+    next: { label: 'Save selected pages with Extract PDF Pages', href: '/pdf-tools/extract-pdf-pages/' },
+  },
+  {
+    situation: 'The trimmed file still feels heavy',
+    advice: 'Delete first, then shrink the saved file.',
+    next: { label: 'Shrink the result with Compress PDF', href: '/pdf-tools/compress-pdf/' },
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-
-  <section class="dp-section" aria-labelledby="delete-steps">
-    <h2 id="delete-steps" tabindex="-1">Delete pages from a PDF</h2>
-    <ol class="dp-steps">
-      <li>
-        <h3>Choose PDF</h3>
-        <p>
-          Under the drop area, select <strong>Choose PDF</strong> or drag one <code>.pdf</code> file in. One unlocked
-          PDF at a time, up to 20 MB and 100 pages (see File requirements below).
-        </p>
-      </li>
-      <li>
-        <h3>Preview each page before you check it</h3>
-        <p>
-          The page list shows one row per page, numbered by its position in the file. Use the row’s
-          <strong>Preview</strong> button to look at that page in the viewer; the zoom controls step from 50% to 500%.
-          Scanned pages preview the same way as text pages — and there is no automatic blank-page detector here, so a
-          blank scan back is removed by checking its row yourself once you can see it is blank.
-        </p>
-      </li>
-      <li>
-        <h3>Check the pages to delete — leave at least one unchecked</h3>
-        <p>
-          Tick <strong>Select page 2</strong>, <strong>Select page 4</strong>, and so on for every page that should go.
-          The status line counts your selection (“2 of 5 pages selected”). <strong>Select all</strong> ticks every page
-          and <strong>Clear page selection</strong> unticks them all; if only a few pages should stay, Select all and
-          then uncheck those keepers. Unchecking any row reverses it — nothing is removed until you run the next step,
-          and your picked file is never overwritten.
-        </p>
-      </li>
-      <li>
-        <h3>Delete selected pages, then download</h3>
-        <p>
-          Select <strong>Delete selected pages</strong>. The download is a new file named after yours with
-          <code>-pages-deleted</code> added before <code>.pdf</code>. Open it and confirm the first and last kept pages are the
-          ones you intended before sharing it.
-        </p>
-      </li>
-    </ol>
-    <p>
-      Keeping only a few pages out of a long file? That is the unchecked side of this tool, and ticking dozens of rows
-      to remove the rest is tedious. <a href={extractHref}>Extract PDF Pages</a> chooses the pages that stay instead —
-      reach for that when the keep-list is the short one.
-    </p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="deleted-pages-example">
+    <h2 id="deleted-pages-example" tabindex="-1">Tick the pages that go</h2>
+    <p>Say your rental contract has blank backs mixed in. Preview each page, then tick the ones you want gone.</p>
+    <p>Select Delete selected pages and save the new file. The pages you kept stay in their original order.</p>
   </section>
 
-  <section class="dp-section" aria-labelledby="file-requirements">
-    <h2 id="file-requirements" tabindex="-1">Delete PDF Pages file requirements</h2>
-    <dl class="dp-rows">
-      <div>
-        <dt>Input file</dt>
-        <dd>One PDF (<code>.pdf</code>), up to 20 MB and 100 pages. A file with no pages, or with more than 100 pages, is refused rather than trimmed down for you.</dd>
-      </div>
-      <div>
-        <dt>Checked pages</dt>
-        <dd>The pages to delete. Checking none stops with “Select at least one page to continue.”; checking every page stops with “Keep at least one page in the PDF.” — a PDF needs at least one page, so an all-deleted download is never produced.</dd>
-      </div>
-      <div>
-        <dt>Kept pages and order</dt>
-        <dd>Every unchecked page, copied into a fresh PDF in its original order. This tool only removes pages — it cannot reorder the survivors. For a new sequence, use Reorder PDF Pages on the result.</dd>
-      </div>
-      <div>
-        <dt>Output</dt>
-        <dd>One new PDF named <code>&lt;your-file-name&gt;-pages-deleted.pdf</code>. The output can be up to 80 MB; a result over that is refused with “The output exceeds 80 MB. Try fewer pages or smaller files.” Your original file stays as it was.</dd>
-      </div>
-      <div>
-        <dt>Locked files</dt>
-        <dd>An encrypted or password-protected PDF is rejected — the tool cannot copy pages out of a file it cannot open unlocked. Remove the password first with <a href={unlockHref}>Unlock PDF</a>, then delete pages from the unlocked copy.</dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="dp-section" aria-labelledby="bookmarks-links">
-    <h2 id="bookmarks-links" tabindex="-1">Bookmarks, links and forms may not carry over</h2>
-    <p>
-      The kept pages are copied <em>as pages</em> into a brand-new PDF — they are not redrawn as pictures, so page
-      visuals and selectable text on kept pages carry over. But the copy step copies pages, not the document around
-      them: as this tool’s own limitations put it, “Document-level features such as bookmarks, interactive forms and
-      digital signatures may not carry over.”
-    </p>
-    <div class="dp-cards">
-      <div class="dp-card">
-        <h3>Do not rely on the outline or links</h3>
-        <p>
-          A bookmark that pointed at a kept page, an internal link whose target shifted when earlier pages were
-          removed, or a form field on a surviving page may be missing, stale or pointing at the wrong place in the
-          download. This tool makes no promise either way — open the finished file and test the bookmarks, links and
-          fields you actually need before you send it on.
-        </p>
-      </div>
-      <div class="dp-card">
-        <h3>Keep the original for anything protective</h3>
-        <p>
-          A digital signature on the source document is a document-level feature, not page content, so treat the
-          trimmed download as an unsigned copy. If the signed original matters, keep it untouched and share the
-          trimmed file as the working copy it is.
-        </p>
-      </div>
-    </div>
-  </section>
-
-  <section class="dp-section" aria-labelledby="if-it-fails">
-    <h2 id="if-it-fails" tabindex="-1">If deletion stops, read the message literally</h2>
-    <dl class="dp-rows dp-rows-failures">
-      <div>
-        <dt>“Keep at least one page in the PDF.”</dt>
-        <dd>Every page is checked. Uncheck at least one page — the one that must remain — and run it again.</dd>
-      </div>
-      <div>
-        <dt>“Select at least one page to continue.”</dt>
-        <dd>Nothing is checked, so there is nothing to delete. Check the pages that should go (remember: checked means deleted here).</dd>
-      </div>
-      <div>
-        <dt>“This PDF is encrypted. Choose an unlocked copy and try again.”</dt>
-        <dd>The file is password-protected or otherwise encrypted. Unlock it with <a href={unlockHref}>Unlock PDF</a> first, then load the unlocked copy here.</dd>
-      </div>
-      <div>
-        <dt>“Use a PDF or selection with no more than 100 pages.”</dt>
-        <dd>The file is over the 100-page limit. Split it into smaller parts first, delete pages from each part, and merge any pieces you need back together afterwards.</dd>
-      </div>
-      <div>
-        <dt>“The output exceeds 80 MB. Try fewer pages or smaller files.”</dt>
-        <dd>The kept pages rebuild to more than the 80 MB output limit. Delete more pages, or start from a smaller source file.</dd>
-      </div>
-    </dl>
-  </section>
+  <ToolGuideOptions
+    id="delete-or-extract"
+    title="Remove the extras, or keep just the best?"
+    intro="Checked means deleted here. Pick the tool that matches the smaller checkbox job."
+    options={deleteChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .dp-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .dp-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .dp-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .dp-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .dp-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .dp-section a:hover, .dp-section a:focus-visible { text-decoration-thickness: 2px; }
-  .dp-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- steps --- */
-  .dp-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: dp-step;
-  }
-  .dp-steps li {
-    counter-increment: dp-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .dp-steps li::before {
-    content: counter(dp-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .dp-steps p { margin: 0; }
-
-  /* --- labelled rows --- */
-  .dp-rows { display: grid; margin: 0; }
-  .dp-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .dp-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .dp-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .dp-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .dp-rows dd { margin: 0; max-inline-size: 76ch; }
-
-  /* --- cards --- */
-  .dp-cards { display: grid; gap: 16px; min-inline-size: 0; }
-  .dp-card {
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .dp-card p { margin: 0; }
-
-  @media (min-width: 640px) {
-    .dp-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .dp-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (min-width: 768px) {
-    .dp-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .dp-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .dp-section * { transition: none; }
-  }
-</style>

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -73,71 +73,8 @@ async function expectOutput(page: Page, expected: { meta: string; text: string }
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('factorial-calculator landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/utilities-tools\/factorial-calculator\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['compute-factorial', 'worked-examples', 'how-the-product-is-built', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real control and outputs; there is no example download.
-  const steps = page.locator('.fc-steps');
-  await expect(steps).toContainText('n (0–170)');
-  await expect(steps).toContainText('Compute n!');
-  await expect(steps).toContainText('10! = 3628800');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verified outputs: defaults, 0! = 1! = 1,
-  // and the precision boundary between 21!, 22! and 23!.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('10! = 3628800');
-  await expect(examples).toContainText('0! = 1! = 1');
-  await expect(examples).toContainText('21! = 51090942171709440000');
-  await expect(examples).toContainText('22! = 1.1240007277776077e+21');
-  await expect(examples).toContainText('25852016738884976640000');
-  await expect(examples).toContainText('23! = 2.585201673888498e+22');
-
-  // The product is a plain ascending Number loop with no exact-integer path.
-  await expect(page.locator('section[aria-labelledby="how-the-product-is-built"]')).toContainText('res *= i');
-  await expect(page.locator('section[aria-labelledby="how-the-product-is-built"]')).toContainText('5.9 becomes 5');
-
-  // Visible limits name the verbatim refusal and the exact-digits boundary;
-  // the rest stays in a closed disclosure until opened.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText(ERROR_TEXT);
-  await expect(limits).toContainText('171 does not overflow to Infinity');
-  await expect(limits).toContainText('Exact digits end at 21!');
-  const details = page.locator('.fc-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('1124000727777607680000');
-  await expect(details).toContainText('9.33262154439441e+157');
-  await expect(details).toContainText('7.257415615307994e+306');
-  await expect(details).toContainText('158-digit');
-  await expect(details).toContainText('307-digit');
-  await expect(details).toContainText('Infinity');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('factorial-calculator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/utilities-tools/factorial-calculator/');
 });
 
 test('factorial-calculator replay with the defaults: 10! is 3628800 with no grouping and no results table', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -72,103 +72,8 @@ async function downloadResult(page: Page, filename: string): Promise<Buffer> {
   return readFile((await download.path())!);
 }
 
-test('encrypt-file landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    const url = new URL(request.url());
-    if (!['http:', 'https:'].includes(url.protocol)) return;
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/files-tools\/encrypt-file\/$/);
-  await expect(page.getByRole('heading', { name: 'Encrypt File', level: 1 })).toBeVisible();
-
-  for (const id of ['encrypt-a-file', 'worked-example', 'file-format', 'passphrase-and-limits']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // No downloadable examples in the guide, and no trust phrases in the guide copy.
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|stays intact|no uploads? required|zero uploads|100% local|never uploaded|not uploaded|leaves your device|stays on (your|this) device/i,
-  );
-
-  // Steps quote the real controls: file picker, Passphrase field, Encrypt File action.
-  const steps = page.locator('.ef-steps');
-  await expect(steps).toContainText('Choose file');
-  await expect(steps).toContainText('Passphrase');
-  await expect(steps).toContainText('Encrypt File');
-  await expect(page.locator('section[aria-labelledby="file-format"] a[href$="/files-tools/decrypt-file/"]').first()).toBeVisible();
-
-  // Worked example is structural: plaintext size/hash, deterministic +51 size,
-  // and the verbatim result line. No ciphertext hash is published.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('memo.txt');
-  await expect(worked).toContainText(`${PLAIN_SIZE} B`);
-  await expect(worked).toContainText(PLAIN_SHA256);
-  await expect(worked).toContainText(`${ENC_SIZE} B`);
-  await expect(worked).toContainText('Encrypted memo.txt with AES-256-GCM (PBKDF2, 120k iterations).');
-  await expect(page.locator('.ef-rows').first()).toContainText('Download');
-
-  // Container layout table matches the code offsets: 0-6 magic, 7-22 salt, 23-34 IV, 35-end segment.
-  const format = page.locator('section[aria-labelledby="file-format"]');
-  await expect(format.locator('.ef-table tbody tr')).toHaveCount(4);
-  await expect(format).toContainText('SMENC1');
-  await expect(format).toContainText('16 bytes');
-  await expect(format).toContainText('12 bytes');
-  await expect(format).toContainText('120,000 iterations');
-  await expect(format).toContainText('memo.txt.enc.enc');
-  await expect(format).toContainText('crypto.getRandomValues');
-
-  // The guide itself never carries the fixture passphrase value.
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(FIXTURE_PASSPHRASE);
-
-  // Main passphrase rows quote the processor message and the no-recovery fact; detail stays closed.
-  const limits = page.locator('section[aria-labelledby="passphrase-and-limits"]');
-  await expect(limits).toContainText('Enter a passphrase of at least 8 characters.');
-  await expect(limits).toContainText('Forgotten passphrase');
-  await expect(limits).toContainText('no confirmation');
-
-  const details = page.locator('.ef-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await expect(details).toContainText('Choose at least one file first.');
-  await expect(details).toContainText('no streaming or chunking');
-  await expect(details).toContainText('51-byte');
-
-  // Plaintext fixture on disk matches the published size and hash.
-  const plain = await readFile(plainFixture);
-  expect(plain.length).toBe(PLAIN_SIZE);
-  expect(sha256(plain)).toBe(PLAIN_SHA256);
-  expect(ENC_SIZE - PLAIN_SIZE).toBe(51);
-  expect(ENC_SIZE - 35).toBe(PLAIN_SIZE + 16);
-
-  // FAQ structured data aligns with any visible FAQs (none expected for this tool).
-  const faqCount = await page.locator('.faq-item').count();
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    const faqNode = graph.find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-    if (faqCount > 0) {
-      expect(faqNode).toBeTruthy();
-      expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-        await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-      );
-      expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-        await page.locator('.faq-answer p').allTextContents(),
-      );
-    } else {
-      expect(faqNode).toBeFalsy();
-    }
-  }
-
-  expect(uploads).toEqual([]);
+test('encrypt-file landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/files-tools/encrypt-file/');
 });
 
 test('encrypt-file replays through the real controls: structure holds and spec-side decrypt recovers the plaintext', async ({ page }) => {

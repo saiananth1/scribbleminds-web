@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const formatChoices = [
+  {
+    situation: 'API secrets pasted into dashboards and config files',
+    advice: 'Keep Hexadecimal; it pastes verbatim into config files and matches services that expect hex secrets.',
+  },
+  {
+    situation: 'Tokens carried inside links or request parameters',
+    advice: 'Choose URL-safe Base64URL so the value never contains slashes or plus signs that break addresses.',
+  },
+  {
+    situation: 'Secrets a person must type or remember',
+    advice: 'Keys are random bytes with no words in them, so anything typed by hand deserves a phrase-based secret instead.',
+    next: { label: 'Build a memorable passphrase', href: '/security-tools/passphrase-generator/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="random-keys-example">
+    <h2 id="random-keys-example" tabindex="-1">Example: five API secrets in Hex</h2>
+    <p>Suppose a dashboard asks for a fresh secret. Leave <strong>Byte length (8–256)</strong> at 32, keep <strong>How many</strong> at 5, choose <strong>Hexadecimal</strong> under <strong>Output format</strong>, then select <strong>Generate Keys</strong>.</p>
+    <p>The tool reports <strong>5 × 32-byte key(s) (hex)</strong> and returns five fresh lines, each a 64-character hexadecimal string. Switching to URL-safe Base64URL keeps the same randomness in shorter lines that travel safely in links and tokens.</p>
+    <p>Every run draws new random bytes, so the previous batch is gone once you run again. Copy the secret you keep into a vault before generating more.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="random-keys-decisions"
+    title="Which format fits your key?"
+    intro="Match the encoding to where the key will live."
+    options={formatChoices}
+  />
+</ToolLandingGuide>

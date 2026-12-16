@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -164,133 +164,8 @@ async function applyEdges(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('edge-detection landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/edge-detection/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/edge-detection\/$/);
-  await expect(page.getByRole('heading', { name: 'Edge Detection', level: 1 })).toBeVisible();
-
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  for (const id of ['edge-steps', 'worked-example', 'how-gradient-works', 'limits-and-output']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Fixtures match the worked example: exact sizes and exact input pixels at the quoted points.
-  for (const fixture of FIXTURES) {
-    const buffer = await readFile(fixturePath(fixture.file));
-    expect(buffer.length, fixture.file).toBe(fixture.bytes);
-    await expect(sharp(buffer).metadata()).resolves.toMatchObject({ format: 'png', width: fixture.width, height: fixture.height });
-    for (const point of fixture.inputs) {
-      expect(await pixel(buffer, point.x, point.y), `${fixture.file} input (${point.x},${point.y})`).toEqual(point.px);
-    }
-  }
-
-  // Steps quote the real controls: one file field with the registry accept list, no other field,
-  // and the run action. The accept attribute on the rendered picker carries the same list.
-  const steps = page.locator('.edge-steps');
-  await expect(steps).toContainText('Choose file');
-  await expect(steps).toContainText('.png');
-  await expect(steps).toContainText('.heic');
-  await expect(steps).toContainText('.tga');
-  await expect(steps).toContainText('no threshold, intensity, blur or kernel-choice');
-  await expect(steps).toContainText('Edge Detection');
-  await expect(steps).toContainText('step-edges.png');
-  await expect(steps).toContainText('step-edges.png (16 × 12).');
-  await expect(page.locator('input[type=file]').first()).toHaveAttribute('accept', /\.png.*\.tga/);
-
-  // Worked example: exact output values for the step, soft step, colour step, flat field and impulse.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  for (const value of [
-    'rgb(0, 0, 0)',
-    'rgb(255, 255, 255)',
-    'rgb(128, 128, 128)',
-    'rgb(189, 189, 189)',
-    'rgb(200, 200, 200)',
-    'rgb(141, 141, 141)',
-    'step.png (16 × 12 px)',
-    'soft-step.png',
-    'colour-step.png',
-    'flat.png (12 × 12 px)',
-    'impulse.png (9 × 9 px)',
-    'both pixels reach',
-  ]) {
-    await expect(worked).toContainText(value);
-  }
-
-  // Gradient: the coded grayscale weights, Sobel kernels, clamped magnitude and clamped borders.
-  const mapping = page.locator('section[aria-labelledby="how-gradient-works"]');
-  await expect(mapping).toContainText('R×0.299 + G×0.587 + B×0.114');
-  await expect(mapping).toContainText('min(255, hypot(gx, gy))');
-  await expect(mapping).toContainText('no threshold step');
-  await expect(mapping).toContainText('no thinning');
-  await expect(mapping).toContainText('no separate blur pass');
-  await expect(mapping).toContainText('clamped to the nearest edge pixel');
-  await expect(mapping).toContainText('alpha written as 255');
-
-  // The hand-worked step, colour-step and impulse arithmetic stays in closed details until opened.
-  const technical = page.locator('details.edge-technical').first();
-  await expect(technical).not.toHaveAttribute('open', '');
-  await expect(technical.locator('> div')).toBeHidden();
-  await technical.locator('summary').click();
-  await expect(technical.locator('> div')).toBeVisible();
-  await expect(technical).toContainText('47.175');
-  await expect(technical).toContainText('188.7');
-  await expect(technical).toContainText('rounds to 189');
-  await expect(technical).toContainText('Float32Array');
-  await expect(technical).toContainText('magnitude of 256');
-  await expect(technical).toContainText('141.42');
-
-  // Limits live in closed detail until opened, with the 40-megapixel cap and verbatim messages.
-  const limits = page.locator('section[aria-labelledby="limits-and-output"]');
-  const limitDetails = limits.locator('details.edge-technical');
-  await expect(limitDetails).not.toHaveAttribute('open', '');
-  await expect(limitDetails.locator('> div')).toBeHidden();
-  await limitDetails.locator('summary').click();
-  await expect(limitDetails.locator('> div')).toBeVisible();
-  await expect(limitDetails).toContainText('40,000,000');
-  await expect(limitDetails).toContainText('39,992,976');
-  await expect(limitDetails).toContainText('40,005,625');
-  await expect(limitDetails).toContainText('Image exceeds the 40-megapixel browser canvas limit.');
-  await expect(limitDetails).toContainText('step-edges.png');
-  await expect(limitDetails).toContainText('step-edges.png (16 × 12).');
-  await expect(limitDetails).toContainText('Choose an image first.');
-  await expect(limitDetails).toContainText('Canvas 2D context is unavailable.');
-  await expect(limitDetails).toContainText('Could not encode image.');
-  await expect(limitDetails).toContainText('no options object to the bitmap decoder');
-
-  // Visible FAQs and structured data align 1:1 when the tool ships FAQs; otherwise neither is present.
-  const faqCount = await page.locator('.faq-item').count();
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    const faqNode = graph.find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-    if (faqCount > 0) {
-      expect(faqNode).toBeTruthy();
-      expect(faqNode.mainEntity).toHaveLength(faqCount);
-      expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-        await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-      );
-      expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-        await page.locator('.faq-answer p').allTextContents(),
-      );
-    } else {
-      expect(faqNode).toBeUndefined();
-    }
-  }
-
-  expect(uploads).toEqual([]);
+test('edge-detection landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/edge-detection/');
 });
 
 test('edge-detection fixtures run through the real controls: exact pixels including borders', async ({ page }) => {
@@ -342,7 +217,7 @@ test('edge-detection landing reflows at tablet and desktop widths without horizo
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/edge-detection/');
     await expectPublicGuide(page);
-    await expect(page.locator('.edge-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

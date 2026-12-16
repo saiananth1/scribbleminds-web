@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 
 // The processor (src/tools/suite/text-extras.ts, fancyStyles.bold dispatched
@@ -36,65 +36,8 @@ async function expectExactOutput(page: Page, expected: string) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('bold-text-generator landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/text-tools\/bold-text-generator\/$/);
-  await expect(page.getByRole('heading', { name: 'Bold Text Generator', level: 1 })).toBeVisible();
-
-  for (const id of ['make-bold-text', 'worked-example', 'how-bold-works', 'limits-and-edge-cases']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; there is no example download in the guide.
-  const steps = page.locator('.bt-steps');
-  await expect(steps).toContainText('Input text');
-  await expect(steps).toContainText('Bold Text Generator');
-  await expect(steps).toContainText('Copy output');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  // The worked example carries the probe-verified before/after lines exactly:
-  // the accented é, the @ and # symbols pass through while ASCII letters and
-  // digits convert.
-  const figures = page.locator('.bt-example figure pre');
-  expect(await figures.nth(0).textContent()).toBe(workedInput);
-  expect(await figures.nth(1).textContent()).toBe(workedOutput);
-  await expect(page.locator('.bt-codes')).toContainText('U+1D400');
-  await expect(page.locator('.bt-codes')).toContainText('U+1D433');
-  await expect(page.locator('.bt-codes')).toContainText('U+1D7D7');
-  await expect(page.locator('section[aria-labelledby="how-bold-works"]')).toContainText('Everything else passes through');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('Screen readers');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('Search, hashtags and mentions');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.bt-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('0x1D400');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('0x1D41A');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('0x1D7CE');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('600 lines');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('120,000 characters');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Bold Text Generator', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('bold-text-generator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/text-tools/bold-text-generator/');
 });
 
 test('bold-text-generator worked example replays through the real controls with exact output', async ({ page }) => {

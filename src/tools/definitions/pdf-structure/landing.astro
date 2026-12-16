@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const structureChoices = [
+  {
+    situation: 'Handing a file to a print shop or office that asks about fonts',
+    advice: 'Read the Fonts found row first and note the family names. Pass those names along so the recipient can check they have the same faces.',
+    next: { label: 'List each font in detail', href: '/pdf-tools/pdf-fonts/' },
+  },
+  {
+    situation: 'Wondering whether a PDF carries extra files inside',
+    advice: 'Read the Attachments row for the bundled file count. When it is not empty, the document carries files beyond its pages.',
+    next: { label: 'List and save attached files', href: '/pdf-tools/pdf-attachments/' },
+  },
+  {
+    situation: 'Opening an unfamiliar file that asks for a password',
+    advice: 'Read the Encrypted row before trying anything else. A yes there explains why a reader asks for a password.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="pdf-structure-example">
+    <h2 id="pdf-structure-example" tabindex="-1">Example: checking a rental packet before sending it on</h2>
+    <p>A landlord sends back a long rental packet and asks whether anything is bundled inside. Add the file through Choose file(s), then select PDF Structure.</p>
+    <p>The result is a single Property and Value table. The Pages row gives the sheet count. The Encrypted row gives a plain yes or no.</p>
+    <p>The Attachments row tells whether bundled files ride along. Fonts found names the families used inside. Metadata title shows the stored title, or marks it unset when the file carries none.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="pdf-structure-decisions"
+    title="Reading the structure report"
+    intro="Match each row to the question you brought to the file."
+    options={structureChoices}
+  />
+</ToolLandingGuide>

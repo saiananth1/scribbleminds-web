@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -47,82 +47,8 @@ const BANNED_TRUST_PHRASES = [
   'zero uploads',
 ];
 
-test('image-dimensions landing presents the guide without sample files, trust phrases or downloads, and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const payload = await loadCases();
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/image-dimensions/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/image-dimensions\/$/);
-  await expect(page.getByRole('heading', { name: 'Image Dimensions', level: 1 })).toBeVisible();
-
-  for (const id of ['measure-steps', 'worked-example', 'reading-results', 'limits', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Fixture bytes match the probe output exactly: IHDR dims and byte counts.
-  for (const c of payload.cases) {
-    const bytes = await readFile(fixture(c.file));
-    expect(bytes.length, c.file).toBe(c.size);
-    expect(bytes.readUInt32BE(16), `${c.file} width`).toBe(c.width);
-    expect(bytes.readUInt32BE(20), `${c.file} height`).toBe(c.height);
-  }
-  expect(payload.cases.map((c) => c.row)).toEqual([
-    ['photo-800x600.png', '800 px', '600 px', '0.48 MP', '4:3'],
-    ['hd-1920x1080.png', '1920 px', '1080 px', '2.07 MP', '16:9'],
-    ['tiny-1x1.png', '1 px', '1 px', '0.00 MP', '1:1'],
-    ['portrait-333x777.png', '333 px', '777 px', '0.26 MP', '3:7'],
-  ]);
-
-  // Steps quote the real controls; the worked example shows the exact output rows.
-  const steps = page.locator('.idim-steps');
-  await expect(steps).toContainText('Choose files');
-  await expect(steps).toContainText('Image Dimensions');
-  await expect(steps).toContainText('4 image(s) measured.');
-  const table = page.locator('section[aria-labelledby="worked-example"] table');
-  await expect(table).toContainText('photo-800x600.png');
-  await expect(table).toContainText('0.48 MP');
-  await expect(table).toContainText('2.07 MP');
-  await expect(table).toContainText('0.00 MP');
-  await expect(table).toContainText('3:7');
-
-  const reading = page.locator('section[aria-labelledby="reading-results"]');
-  await expect(reading).toContainText('no separate orientation label');
-  await expect(reading).toContainText('greatest common divisor');
-
-  // The tool offers no download anywhere on the landing.
-  await expect(page.locator('.idim-section a[href*="download" i]')).toHaveCount(0);
-  await expect(page.locator('.idim-section').getByRole('link', { name: /download/i })).toHaveCount(0);
-
-  // Limits and failure detail stay in closed details until opened.
-  const limits = page.locator('section[aria-labelledby="limits"] details.idim-technical');
-  await expect(limits).not.toHaveAttribute('open', '');
-  await limits.locator('summary').click();
-  await expect(limits).toContainText('createImageBitmap');
-  await expect(limits).toContainText('viewBox');
-  await expect(limits).toContainText('at most 20 files');
-  await expect(limits).toContainText('stops the whole run');
-
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('no partial table');
-  const failureDetails = failures.locator('details.idim-technical');
-  await expect(failureDetails).not.toHaveAttribute('open', '');
-  await failureDetails.locator('summary').click();
-  await expect(failureDetails).toContainText('Choose at least one image first.');
-
-  // No trust phrases in the guide copy.
-  const guideText = (await page.locator('.tool-guide-content').textContent()) ?? '';
-  for (const phrase of BANNED_TRUST_PHRASES) {
-    expect(guideText.toLowerCase(), phrase).not.toContain(phrase);
-  }
-
-  expect(uploads).toEqual([]);
+test('image-dimensions landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/image-dimensions/');
 });
 
 test('image-dimensions fixtures run through the real controls: exact multi-file rows, then a single tiny file', async ({ page }) => {

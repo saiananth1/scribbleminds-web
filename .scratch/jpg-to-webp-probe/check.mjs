@@ -1,0 +1,11 @@
+import sharp from 'sharp';
+import { readFile } from 'node:fs/promises';
+const photoJpg = await readFile(new URL('./photo.jpg', import.meta.url));
+const photoWebp = await readFile(new URL('./photo-default.webp', import.meta.url));
+const a = await sharp(photoJpg).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+const b = await sharp(photoWebp).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+console.log('photo lossless decoded pixels equal:', a.data.equals(b.data), a.data.length, b.data.length);
+console.log('lossless vs jpg x', (202948 / 64758).toFixed(2));
+console.log('q92 change %', ((71886 - 64758) / 64758 * 100).toFixed(1));
+console.log('q80 change %', ((33472 - 64758) / 64758 * 100).toFixed(1));
+console.log('q100 change %', ((111538 - 64758) / 64758 * 100).toFixed(1));

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -63,112 +63,8 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('heic-to-gif landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/heic-to-gif/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/heic-to-gif\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert HEIC to GIF', level: 1 })).toBeVisible();
-
-  // Section shell: focusable headings, back-to-tool link, technical detail closed.
-  for (const id of ['convert-steps', 'worked-example', 'palette-transparency', 'limits-and-failures']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  expect(await page.locator('.hg-technical').evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // No downloadable examples, and none of the banned trust phrases in the visible guide copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // The published HEIC really is the copied fixture, and its GIF pair is the probe output.
-  const heicBytes = await readFile(publishedHeic);
-  const gifBytes = await readFile(publishedGif);
-  expect(heicBytes.equals(await readFile(stillHeic))).toBe(true);
-  expect(heicBytes.length).toBe(514);
-  expect(heicBytes.subarray(8, 12).toString('ascii')).toBe('heic');
-  await expect(sharp(heicBytes).metadata()).resolves.toMatchObject({
-    width: 48, height: 24, hasAlpha: false, mediaType: 'image/heic',
-  });
-
-  expect(gifBytes.length).toBe(148);
-  expect(gifBytes.subarray(0, 6).toString('ascii')).toBe('GIF89a');
-  expect(gifBytes.readUInt16LE(6)).toBe(48);
-  expect(gifBytes.readUInt16LE(8)).toBe(24);
-  expect(gifBytes[10]).toBe(0xf2); // GCT present, 2^((0xf2 & 7) + 1) = 8 entries
-  await expect(sharp(gifBytes).metadata()).resolves.toMatchObject({
-    format: 'gif', width: 48, height: 24, pages: 1, hasAlpha: false, isPalette: true,
-  });
-  expect(await pixel(gifBytes, 8, 12)).toEqual([219, 35, 35, 255]); // red preserved exactly
-  expect(await pixel(gifBytes, 40, 12)).toEqual([255, 255, 253, 255]); // near-whites merged
-
-  // Steps quote the real controls; there is no quality field for GIF output.
-  const steps = page.locator('.hg-steps');
-  await expect(steps).toContainText('Source image');
-  await expect(steps).toContainText('Choose HEIC');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('Height (px)');
-  await expect(steps).toContainText('no quality field');
-  await expect(steps).toContainText('Convert HEIC to GIF');
-  await expect(steps).toContainText('photo.gif');
-
-  // Worked example carries the probe-verified dimensions, bytes and pixel outcomes.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('48 × 24');
-  await expect(worked).toContainText('514 bytes');
-  await expect(worked).toContainText('148-byte GIF89a');
-  await expect(worked).toContainText('219, 35, 35, 255');
-  await expect(worked).toContainText('255, 255, 253, 255');
-  await expect(worked).toContainText('24 × 12');
-  await expect(worked).toContainText('140 bytes');
-  await expect(worked).toContainText('4,733,494');
-  await expect(worked).toContainText('1,033,000');
-
-  // Palette/transparency section: 256-entry ceiling, binary alpha, sRGB mapping, PNG sibling.
-  const palette = page.locator('section[aria-labelledby="palette-transparency"]');
-  await expect(palette).toContainText('up to 256');
-  await expect(palette).toContainText('binary');
-  await expect(palette).toContainText('8-bit sRGB');
-  await expect(palette).toContainText('primary still image');
-  await expect(page.locator('a[href="/image-tools/heic-to-png/"]').first()).toBeVisible();
-
-  // Limits and refusals live in closed detail until opened, then quote the real messages.
-  const details = page.locator('.hg-technical');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('hevc');
-  await expect(details).toContainText('Choose a still PNG, AVIF or HEIC image. Image sequences in these formats are unsupported.');
-  await expect(details).toContainText('This file could not be read as a supported image. Choose a valid file in one of the listed formats.');
-  await expect(details).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
-  await expect(details).toContainText('Check the image settings and try again.');
-  await expect(details).toContainText('The requested image could not be encoded. Try a smaller image or another output format.');
-  await expect(details).toContainText('Processing took too long on this device. Try a smaller image or fewer frames.');
-  await expect(details).toContainText('The image processor could not start. Reload the page or try a current browser.');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('heic-to-gif landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/heic-to-gif/');
 });
 
 test('heic-to-gif test fixture runs through the real controls: GIF89a header, dimensions, merged near-white pixels, width fit', async ({ page }, testInfo) => {
@@ -240,7 +136,7 @@ test('heic-to-gif landing reflows at tablet and desktop widths without horizonta
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/heic-to-gif/');
     await expectPublicGuide(page);
-    await expect(page.locator('.hg-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

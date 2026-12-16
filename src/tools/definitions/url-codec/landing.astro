@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const codecChoices = [
+  {
+    situation: 'Build a query string by hand',
+    advice: 'Set Operation to Encode URI component and convert each value separately, then join them with & yourself. Encoding the whole address would escape its slashes and colons too.',
+    next: { label: 'Inspect a full address with URL Parser', href: '/developer-tools/url-parser/' },
+  },
+  {
+    situation: 'Decode a copied address or token',
+    advice: 'Set Operation to Decode URI component to restore percent escapes to readable text. Plus signs stay as plus signs rather than becoming spaces.',
+  },
+  {
+    situation: 'Decoding reports malformed input',
+    advice: 'Look for a percent sign not followed by two hex digits, such as a trailing % or %zz, and repair or re-copy that segment before converting again.',
+    next: { label: 'Encode binary-safe text with Base64 Codec', href: '/developer-tools/base64-codec/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="url-codec-value-example">
+    <h2 id="url-codec-value-example" tabindex="-1">Example: a search term with accents and spaces</h2>
+    <p>Paste <code>café au lait</code> into URL or text with Operation on Encode URI component. The output is <code>caf%C3%A9%20au%20lait</code>: the accented letter becomes two UTF-8 escapes and each space becomes <code>%20</code>.</p>
+    <p>Switch Operation to Decode URI component and paste that output back to restore the original phrase. Decoding a stray sequence such as <code>%zz</code> stops with a malformed-input message instead.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="url-codec-direction"
+    title="Encode a value or decode a string?"
+    intro="Encode pieces going into an address; decode pieces copied out of one."
+    options={codecChoices}
+  />
+</ToolLandingGuide>

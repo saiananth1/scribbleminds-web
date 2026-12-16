@@ -89,8 +89,8 @@ export default defineTool({
             answer: 'Open the file with Unlock PDF and enter its password. Choose the unlocked copy for splitting.',
           },
           {
-            question: 'What happens when I share a split part privately?',
-            answer: 'Splitting and downloading happen in your browser. Creating a private link uploads only the output you choose, up to 10 MB, for the verified recipient you specify.',
+            question: 'Does splitting a PDF upload the document?',
+            answer: 'Splitting and downloading happen in your browser. Nothing is uploaded.',
           },
         ],
       },

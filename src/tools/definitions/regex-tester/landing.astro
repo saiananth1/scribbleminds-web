@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const flagChoices = [
+  {
+    situation: 'Find every occurrence in pasted text',
+    advice: 'Keep g in Flags so the tester lists each hit with its index. Dropping g runs one search and reports only the first position.',
+  },
+  {
+    situation: 'Reuse part of a match in a rewrite',
+    advice: 'Wrap the reusable part in parentheses, then reference it with $1 in Optional replacement string. The rewritten text appears under a Replaced Output heading.',
+    next: { label: 'Pull matches into a list with Regex Match Extractor', href: '/developer-tools/regex-match-extractor/' },
+  },
+  {
+    situation: 'The pattern reports no matches or an error',
+    advice: 'Confirm the surviving flags are the ones you typed, since only gimsuyd are kept, and shorten the test string. An Invalid regex message names the syntax fault; escape literal dots or brackets when they should match themselves.',
+    next: { label: 'Escape literal text with Regex Escape', href: '/developer-tools/regex-escape/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="regex-positions-example">
+    <h2 id="regex-positions-example" tabindex="-1">Example: two order numbers and a rewrite</h2>
+    <p>Enter <code>\d+</code> with flags <code>g</code> and paste <code>Order 42 ships in 7 days</code> into Test string. The output lists <code>[6] "42"</code> and <code>[18] "7"</code>, and the summary reads <code>2 match(es) for /\d+/g.</code></p>
+    <p>Type <code>$&amp;-confirmed</code> into Optional replacement string to preview <code>Order 42-confirmed ships in 7-confirmed days</code>. Collection stops at 200 matches, so a very loose pattern on a long paste shows the first 200 only.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="regex-tester-flags"
+    title="Which flags and fields should you use?"
+    intro="Match the settings to what you are checking."
+    options={flagChoices}
+  />
+</ToolLandingGuide>

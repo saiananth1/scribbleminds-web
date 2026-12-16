@@ -1,0 +1,22 @@
+import { chromium } from '@playwright/test';
+import { readFile, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
+
+const base = 'http://127.0.0.1:49995';
+const fixture = fileURLToPath(new URL('../tests/fixtures/examples/ico-to-tiff/multi.ico', import.meta.url));
+const browser = await chromium.launch();
+const page = await browser.newPage();
+await page.goto(`${base}/image-tools/ico-to-tiff/`);
+await page.locator('input[type=file]').setInputFiles(fixture);
+await page.locator('[data-wb-run], [data-run]').click();
+const link = page.getByRole('link', { name: 'Download image multi.tiff', exact: true });
+await link.waitFor({ state: 'visible', timeout: 180000 });
+const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
+const bytes = await readFile(await download.path());
+await writeFile('.scratch/ico-to-tiff-probe/browser-148.tiff', bytes);
+console.log('bytes', bytes.length);
+const { data, info } = await sharp(bytes).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+const px = (x, y) => [...data.subarray((y * info.width + x) * info.channels, (y * info.width + x) * info.channels + 4)];
+for (const x of [6, 18, 30, 42]) console.log(x, px(x, 24));
+await browser.close();

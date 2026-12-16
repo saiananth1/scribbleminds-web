@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding } from './public-guide';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { degrees, PDFDocument, StandardFonts } from 'pdf-lib';
@@ -50,44 +50,8 @@ async function readRotationsAndText(bytes: Buffer) {
   }
 }
 
-test('rotate-pdf-pages landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/rotate-pdf-pages/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page).toHaveTitle(/Rotate PDF Pages — Permanently Turn One or More Pages/);
-  await expect(page.getByRole('heading', { name: 'Rotate PDF Pages', level: 1 })).toBeVisible();
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/rotate-pdf-pages\/$/);
-
-  // Every declared guide section is a focusable anchor target and the
-  // orientation lead precedes the steps.
-  for (const id of ['orientation-fix', 'permanent-or-temporary', 'how-to-rotate', 'limits-before-you-run']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-section-links')).toHaveCount(0);
-  await expect(page.getByRole('navigation', { name: 'On this tool page' })).toHaveCount(0);
-  const precedes = await page.evaluate(
-    (ids) => ids.every((id, index) => index === 0 || Boolean(document.getElementById(ids[index - 1])!.compareDocumentPosition(document.getElementById(id)!) & 4)),
-    [...sectionIds],
-  );
-  expect(precedes).toBe(true);
-
-  await expect(page.locator('.rotation-choice')).toContainText('A page tilted by a few degrees is not a quarter-turn problem');
-  await expect(page.locator('.rotation-choice')).toContainText('still skewed by 3°');
-  await expect(page.locator('.rotation-choice table')).toContainText('Rotate view in a reader');
-  await expect(page.locator('.rotate-steps')).toContainText('Clear page selection');
-  await expect(page.locator('.rotate-steps')).toContainText('Select one or more pages and choose Rotate left or Rotate right.');
-
-  // FAQ parity with the definition copy is preserved by ToolLandingGuide.
-  await expect(page.locator('.faq-section')).toContainText('Why did my rotation disappear when I reopened the PDF?');
-  await expect(page.locator('.faq-section')).toContainText('straighten a scan that is tilted by a few degrees');
-
-  for (const width of [768, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  }
-  await page.setViewportSize({ width: 320, height: 568 });
-
+test('rotate-pdf-pages landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/rotate-pdf-pages/');
   const app = await page.goto('/app/rotate-pdf-pages/');
   expect(app?.status()).toBe(200);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /\bnoindex\b/);

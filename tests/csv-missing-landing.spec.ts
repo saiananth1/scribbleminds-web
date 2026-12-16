@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -91,116 +91,8 @@ async function expectRefusal(page: Page, entry: MissingCase) {
   await expect(page.locator('[data-wb-meta]')).toBeHidden();
 }
 
-test('csv-missing landing presents the guide without sample downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const cases = byName(await loadCases());
-  const worked = cases.get('worked example gaps.csv')!;
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/data-tools\/csv-missing\/$/);
-  await expect(page.getByRole('heading', { name: 'CSV Missing', level: 1 })).toBeVisible();
-
-  for (const id of ['missing-steps', 'what-counts-as-empty', 'how-csv-is-read', 'input-and-output', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The guide section itself carries no trust phrases and no sample downloads.
-  // (Scoped to .cm-guide: chrome and definition copy outside this section are
-  // not part of this landing copy.)
-  const guideText = (await page.locator('.cm-guide').textContent())!.toLowerCase();
-  for (const banned of BANNED_PHRASES) {
-    expect(guideText).not.toContain(banned);
-  }
-  await expect(page.locator('.cm-guide a[href^="/examples/"], .cm-guide [href$=".csv"], .cm-guide [href$=".tsv"], .cm-guide [href$=".txt"]')).toHaveCount(0);
-  // Detail stays in closed <details>: unseen rows/columns, parser quirks, page limits.
-  const details = page.locator('.cm-technical');
-  await expect(details).toHaveCount(3);
-  for (const detail of await details.all()) {
-    expect(await detail.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  }
-
-  // Published input really is the probe input: 143 bytes, quoted name, one
-  // missing email, N/A filled, one missing phone, whitespace + trailing empty notes.
-  const publishedCsv = await readFile(exampleCsv);
-  expect(publishedCsv.length).toBe(INPUT_BYTES);
-  expect(publishedCsv.toString('utf-8')).toBe(worked.input);
-  expect(worked.meta).toBe('4 empty cell(s) across 4 row(s).');
-  expect(worked.rows).toEqual([
-    ['Column', 'Empty', 'Filled', 'Missing %'],
-    ['name', '0', '4', '0.0%'],
-    ['email', '1', '3', '25.0%'],
-    ['phone', '1', '3', '25.0%'],
-    ['note', '2', '2', '50.0%'],
-  ]);
-
-  // The guide's worked table is that probe output verbatim.
-  const guideRows = await page.locator('.cm-stats').evaluate((table) =>
-    [...(table as HTMLTableElement).rows].map((row) => [...row.cells].map((cell) => cell.textContent ?? '')),
-  );
-  expect(guideRows).toEqual(worked.rows);
-
-  // Steps quote the real controls: Input text textarea, optional file import
-  // (.csv/.tsv/.txt), and the CSV Missing run button.
-  const steps = page.locator('.cm-steps');
-  await expect(steps).toContainText('Input text');
-  await expect(steps).toContainText('Import file (optional)');
-  await expect(steps).toContainText('.csv');
-  await expect(steps).toContainText('.tsv');
-  await expect(steps).toContainText('.txt');
-  await expect(steps).toContainText('CSV Missing');
-  await expect(steps).toContainText('empty cell(s)');
-  await expect(steps).toContainText('does not fill');
-
-  // Missing rule as coded: trimmed-empty only; sentinels and 0/false are filled.
-  const counted = page.locator('section[aria-labelledby="what-counts-as-empty"]');
-  await expect(counted).toContainText('N/A');
-  await expect(counted).toContainText('null');
-  await expect(counted).toContainText('NaN');
-  await expect(counted).toContainText('33.3%');
-  await expect(counted).toContainText('16.7%');
-  await expect(counted).toContainText('100.0%');
-
-  // Detail carries the probed limits: no per-cell listing, extras ignored.
-  const detailText = (await details.first().textContent()) ?? '';
-  expect(detailText).toContain('no per-cell');
-  expect(detailText).toContain('beyond the last header');
-
-  // Parser truths: first-line-only delimiter, tie order, quoted counting, blank-row drop.
-  const reading = page.locator('section[aria-labelledby="how-csv-is-read"]');
-  await expect(reading).toContainText('first line');
-  await expect(reading).toContainText('comma, then tab, then semicolon, then pipe');
-  await expect(reading).toContainText('"a,b";c');
-  await expect(reading).toContainText('column1');
-  await expect(reading).toContainText('dropped before');
-
-  // Requirements: no processor-side cap, header-only outcome, table-only output.
-  const requirements = page.locator('section[aria-labelledby="input-and-output"]');
-  await expect(requirements).toContainText('no row, column or byte cap');
-  await expect(requirements).toContainText('0 data rows');
-  await expect(requirements).toContainText('Missing %');
-  await expect(requirements).toContainText('no text output, copy button or download');
-  await expect(requirements).toContainText('420px');
-
-  // The only refusal quotes the processor message (data-extras.ts) verbatim.
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('Enter CSV text (or import a .csv file) first.');
-  await expect(failures).toContainText('count as Filled');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'CSV Missing', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('csv-missing landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/data-tools/csv-missing/');
 });
 
 test('csv-missing replay: file import and textarea runs reproduce the probe meta and rows exactly', async ({ page }) => {

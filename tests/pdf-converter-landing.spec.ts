@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -64,98 +64,8 @@ async function downloadConverted(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('pdf-converter landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads = trackUploads(page);
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/pdf-converter/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/pdf-converter\/$/);
-  await expect(page.getByRole('heading', { name: 'PDF Converter', level: 1 })).toBeVisible();
-
-  // Section shell: focusable headings, back-to-tool link.
-  for (const id of ['route-by-type', 'page-choices', 'not-in-this-hub', 'limits-errors', 'convert-steps']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Routing table: every accepted input kind and its real output, plus the refused remainder.
-  const routing = page.locator('.pc-table');
-  await expect(routing).toContainText('PDF');
-  await expect(routing).toContainText('name-page-1.jpg');
-  await expect(routing).toContainText('TXT');
-  await expect(routing).toContainText('CSV');
-  await expect(routing).toContainText('HTML');
-  await expect(routing).toContainText('612 × 792 pt');
-  await expect(routing).toContainText('BMP, WebP, AVIF, GIF, TIFF, HEIC/HEIF, SVG, PSD, CR2, DNG');
-  await expect(page.locator('section[aria-labelledby="route-by-type"]')).toContainText('document.pdf');
-
-  // The published files really are the sources and the PDFs the processors produce from them.
-  expect(await readFile(exampleTxt, 'utf8')).toBe(txtText);
-  expect(Buffer.byteLength(txtText)).toBe(106);
-  expect(await readFile(exampleCsv, 'utf8')).toBe(csvText);
-  expect(Buffer.byteLength(csvText)).toBe(94);
-  const publishedTxtPdf = await readFile(exampleTxtPdf);
-  expect(publishedTxtPdf.length).toBe(1006);
-  const txtInfo = await pdfPages(publishedTxtPdf);
-  expect(txtInfo.pages).toHaveLength(1);
-  expect(txtInfo.sizes).toEqual([[612, 792]]);
-  expect(txtInfo.pages[0]).toContain('PDF Converter check');
-  expect(txtInfo.pages[0]).toContain('The words stay selectable');
-  const publishedCsvPdf = await readFile(exampleCsvPdf);
-  expect(publishedCsvPdf.length).toBe(1401);
-  const csvInfo = await pdfPages(publishedCsvPdf);
-  expect(csvInfo.pages).toHaveLength(1);
-  expect(csvInfo.sizes).toEqual([[612, 792]]);
-  expect(csvInfo.pages[0]).toContain('Item Quantity Price Status');
-  expect(csvInfo.pages[0]).toContain('Folders 8 2.75 Waiting');
-
-  // Steps quote the real controls; page choices name the verified caps.
-  const steps = page.locator('.pc-steps');
-  await expect(steps).toContainText('Choose file');
-  await expect(steps).toContainText('Convert file');
-  await expect(steps).toContainText('Download converted file');
-  await expect(page.locator('section[aria-labelledby="page-choices"]')).toContainText('4,000 px');
-  await expect(page.locator('section[aria-labelledby="page-choices"]')).toContainText('30 pages');
-  await expect(page.locator('section[aria-labelledby="page-choices"]')).toContainText('595.28 × 841.89 pt');
-
-  // Unavailable paths: editable Office exports are not in this hub, and the dedicated server
-  // pages' unconfigured message is quoted verbatim.
-  const notHere = page.locator('section[aria-labelledby="not-in-this-hub"]');
-  await expect(notHere).toContainText('PDF to Word conversion is not configured on this server yet. Your upload is kept temporarily so you can retry later, and no file was produced.');
-  await expect(notHere.locator('a[href="/pdf-tools/pdf-to-word/"]')).toBeVisible();
-  await expect(notHere.locator('a[href="/pdf-tools/pdf-to-excel/"]')).toBeVisible();
-  await expect(notHere.locator('a[href="/pdf-tools/pdf-to-powerpoint/"]')).toBeVisible();
-
-  // Limits carry the verified caps; failures quote the processor messages verbatim.
-  const limits = page.locator('.pc-rows').first();
-  await expect(limits).toContainText('10 MB');
-  await expect(limits).toContainText('256 KiB');
-  await expect(limits).toContainText('262,144 bytes');
-  await expect(limits).toContainText('50 pages');
-  await expect(limits).toContainText('200 rows');
-  await expect(limits).toContainText('24 megapixels');
-  await expect(limits).toContainText('8,192 px');
-  const failures = page.locator('section[aria-labelledby="limits-errors"]');
-  await expect(failures).toContainText('This file could not be converted. Check that it is an unlocked PDF, valid UTF-8 TXT/CSV/HTML, or supported image.');
-  await expect(failures).toContainText('The text document contains characters outside the supported Western European PDF font.');
-  await expect(failures).toContainText('Export up to 30 pages at a time. Enter a smaller page range.');
-  await expect(failures).toContainText('This PDF is encrypted. Choose an unlocked copy and try again.');
-
-  // Visible FAQs and structured data align 1:1.
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('pdf-converter landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/pdf-converter/');
 });
 
 test('pdf-converter test fixture runs through the real controls: TXT becomes a selectable Letter PDF locally, then verbatim refusals', async ({ page }) => {
@@ -203,7 +113,7 @@ test('pdf-converter landing reflows at tablet and desktop widths without horizon
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/pdf-converter/');
     await expectPublicGuide(page);
-    await expect(page.locator('.pc-table')).toBeVisible();
+    await expect(page.locator('.guide-tip')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

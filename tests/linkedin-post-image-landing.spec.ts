@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -48,98 +48,8 @@ async function runPost(page: Page, mode: 'cover' | 'fit') {
   return readFile((await download.path())!);
 }
 
-test('linkedin-post-image landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/social-tools/linkedin-post-image/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/social-tools\/linkedin-post-image\/$/);
-  await expect(page.getByRole('heading', { name: 'Linkedin Post Image', level: 1 })).toBeVisible();
-
-  // No downloadable examples in the guide, and none of the banned trust phrases in the visible copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|stays intact|no uploads? required|zero uploads/i,
-  );
-
-  // Section shell: section headings focusable, back-to-tool link.
-  for (const id of ['feed-steps', 'worked-example', 'cover-vs-fit', 'post-limits']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Fixture input matches the byte count, dimensions, and quadrant pixels in the worked example.
-  const square = await readFile(squarePng);
-  expect(square.length).toBe(1073);
-  await expect(sharp(square).metadata()).resolves.toMatchObject({ format: 'png', width: 240, height: 240 });
-  const squareImg = await decoded(square);
-  expect(pixelAt(squareImg, 0, 0)).toEqual(RED);
-  expect(pixelAt(squareImg, 79, 79)).toEqual(RED);
-  expect(pixelAt(squareImg, 239, 0)).toEqual(GREEN);
-  expect(pixelAt(squareImg, 0, 239)).toEqual(BLUE);
-  expect(pixelAt(squareImg, 120, 120)).toEqual(YELLOW); // source centre, inside the bottom-right quadrant
-  expect(pixelAt(squareImg, 239, 239)).toEqual(YELLOW);
-
-  // Steps quote the real controls: Mode, Background color, Linkedin Post Image, square-graphic-1200x627.png.
-  const steps = page.locator('.lp-steps');
-  await expect(steps).toContainText('Mode');
-  await expect(steps).toContainText('Background color');
-  await expect(steps).toContainText('Linkedin Post Image');
-  await expect(steps).toContainText('square-graphic-1200x627.png');
-  await expect(steps).toContainText('LinkedIn post: resized 240×240 → 1200×627 (cover).');
-
-  // Worked example: cover corners are cropped image edges, fit corners are the #ffffff background.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  const table = worked.locator('table');
-  await expect(table).toContainText('square-graphic.png');
-  await expect(table).toContainText('1073 B');
-  await expect(table).toContainText('square-graphic-1200x627.png');
-  await expect(worked).toContainText('(600, 313) is yellow');
-  await expect(worked).toContainText('255, 255, 255');
-
-  // Geometry table from the probe: exact drawn rects for five synthetic sizes.
-  const geometry = page.locator('section[aria-labelledby="cover-vs-fit"]');
-  await expect(geometry).toContainText('scale 6.27');
-  await expect(geometry).toContainText('1254, 627');
-  await expect(geometry).toContainText('286.5');
-  await expect(geometry).toContainText('scale 24');
-  await expect(geometry.locator('a[href="/image-tools/crop-image/"]')).toBeVisible();
-  await expect(geometry.locator('a[href="/social-tools/social-image-resizer/"]')).toBeVisible();
-
-  // Limits and failure detail stay in closed details until opened.
-  const limitsSection = page.locator('section[aria-labelledby="post-limits"]');
-  const details = limitsSection.locator('details.lp-technical');
-  await expect(details).toHaveCount(2);
-  for (let i = 0; i < 2; i += 1) {
-    await expect(details.nth(i)).not.toHaveAttribute('open', '');
-    await expect(details.nth(i).locator('> div')).toBeHidden();
-  }
-  await details.first().locator('summary').click();
-  await expect(details.first().locator('> div')).toBeVisible();
-  await expect(details.first()).toContainText('image-1200x627.png');
-  await expect(details.first()).toContainText('createImageBitmap(file)');
-  await expect(details.first()).toContainText('not copied into the download');
-  await expect(details.first()).toContainText('transparent source pixels stay transparent');
-  await details.nth(1).locator('summary').click();
-  await expect(details.nth(1).locator('> div')).toBeVisible();
-  await expect(details.nth(1)).toContainText('Choose an image file first.');
-  await expect(details.nth(1)).toContainText('PNG export failed.');
-
-  // This suite tool ships no marketing FAQs: no visible items and no FAQPage structured data.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    expect(graph.find((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBeUndefined();
-  }
-
-  expect(uploads).toEqual([]);
+test('linkedin-post-image landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/social-tools/linkedin-post-image/');
 });
 
 test('linkedin-post-image fixture runs through the real controls: cover crops top and bottom, fit pads the sides', async ({ page }) => {
@@ -195,7 +105,7 @@ test('linkedin-post-image landing reflows at tablet and desktop widths without h
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/social-tools/linkedin-post-image/');
     await expectPublicGuide(page);
-    await expect(page.locator('.lp-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

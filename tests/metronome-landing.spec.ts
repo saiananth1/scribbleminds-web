@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -66,87 +66,8 @@ async function expectClockStable(page: Page, waitMs: number) {
   return before;
 }
 
-test('metronome landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const cases = await loadCases();
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/utilities-tools\/metronome\/$/);
-  await expect(page.getByRole('heading', { name: /Metronome/, level: 1 })).toBeVisible();
-
-  for (const id of ['set-the-tempo', 'worked-examples', 'how-beats-are-counted', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  // Steps quote the real controls: slider, number field, Start/Pause labels.
-  const steps = page.locator('.mn-steps');
-  await expect(steps).toContainText('BPM slider');
-  await expect(steps).toContainText('30 to 240');
-  await expect(steps).toContainText('starts at 100');
-  await expect(steps).toContainText('Beats per minute');
-  await expect(steps).toContainText('Beats per bar');
-  await expect(steps).toContainText('number field, not a dropdown');
-  await expect(steps).toContainText('1 to 12');
-  await expect(steps).toContainText('Start Metronome');
-  await expect(steps).toContainText('Beat 1 / 4');
-  await expect(steps).toContainText('120 BPM');
-  await expect(steps).toContainText('sound plays through your audio output');
-  await expect(steps).toContainText('higher');
-  await expect(steps).toContainText('Pause before changing the settings');
-  await expect(steps).toContainText('Metronome stopped.');
-
-  // Worked examples carry the probe-verified 60000/BPM intervals (the 100 BPM
-  // default interval is phrased as "a beat every 600 ms" below, not listed).
-  const worked = page.locator('section[aria-labelledby="worked-examples"]');
-  for (const timing of cases.filter((c) => c.type === 'timing' && c.bpm !== 100)) {
-    await expect(worked).toContainText(`${timing.intervalMs!.toLocaleString('en-US')} ms between beats`);
-  }
-  await expect(worked).toContainText('120 BPM, 4 beats per bar');
-  await expect(worked).toContainText('One bar lasts 2 seconds');
-  await expect(worked).toContainText('600 ms');
-  await expect(worked).toContainText('24 seconds');
-
-  const how = page.locator('section[aria-labelledby="how-beats-are-counted"]');
-  await expect(how).toContainText('60,000 divided by the BPM');
-  await expect(how).toContainText('1,568 Hz');
-  await expect(how).toContainText('880 Hz');
-  await expect(how).toContainText('0.07 seconds');
-  await expect(how).toContainText('no flashing dot row');
-
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('No sound until Start Metronome is pressed');
-  await expect(limits).toContainText('audio context is created and resumed');
-  await expect(limits).toContainText('no tap tempo');
-  await expect(limits).toContainText('— BPM');
-
-  // Scheduling and envelope detail stays in a closed disclosure.
-  const details = page.locator('.mn-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await expect(details).toContainText('setInterval(beat, 60000 / bpm)');
-  await expect(details).toContainText('no lookahead queue');
-  await expect(details).toContainText('0.18');
-  await expect(details).toContainText('pagehide');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Metronome', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('metronome landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/utilities-tools/metronome/');
 });
 
 test('metronome replay: slider tempo and beats per bar drive the beat counter, Pause freezes it', async ({ page }) => {

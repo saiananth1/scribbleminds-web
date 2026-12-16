@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const shareChoices = [
+  {
+    situation: 'Sharing a link in a message or post',
+    advice: 'Clean it first so readers get a short address that opens the same page. Copy the returned link straight into the chat.',
+  },
+  {
+    situation: 'Measuring clicks on your own campaign',
+    advice: 'Keep the tags on links you publish and clean only copies you share informally. Stripping your own markers removes the attribution you wanted.',
+    next: { label: 'Build tagged links with UTM Builder', href: '/developer-tools/utm-builder/' },
+  },
+  {
+    situation: 'A cleaned address still looks long',
+    advice: 'The leftover parameters carry page choices such as colour or size. Open the cleaned link and confirm it shows the intended selection.',
+    next: { label: 'Inspect leftovers with Query String Parser', href: '/developer-tools/query-string-parser/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="utm-cleaner-example">
+    <h2 id="utm-cleaner-example" tabindex="-1">Example: a newsletter link keeping its colour choice</h2>
+    <p>Paste a product address where <code>color=blue</code> sits beside campaign tags.</p>
+    <p>The tool removes each marker starting with utm and leaves <code>color=blue</code> untouched.</p>
+    <p>The returned address opens the same product page without the campaign clutter.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="utm-cleaner-decisions"
+    title="Share a clean link or keep the tags?"
+    intro="Clean addresses you pass along; keep tags on links whose clicks you measure."
+    options={shareChoices}
+  />
+</ToolLandingGuide>

@@ -49,10 +49,9 @@ export default defineTool({
             ],
           },
           {
-            icon: 'share',
-            title: 'Save Locally or Share Privately With One Email',
-            body: 'Download the extracted PDF straight to your device as soon as it finishes, or use Share privately afterward to host an expiring link restricted to one verified recipient.',
-            links: [{ label: 'Shared files', href: '/shared-files/' }],
+            icon: 'download',
+            title: 'Save the result',
+            body: 'Download the extracted PDF straight to your device as soon as it finishes.',
           },
         ],
         howToHeading: 'How to Convert an HTML File to PDF for Free',
@@ -60,7 +59,7 @@ export default defineTool({
           'Drag a saved UTF-8 .html or .htm file (up to 256 KiB) into the dropzone, or click Choose HTML to select it from your device.',
           'Ensure the page contains readable Western European text and fits within the 50-page PDF ceiling.',
           'Select Convert HTML to PDF to parse the markup safely in your browser while dropping CSS, scripts, and remote media.',
-          'Download your searchable PDF copy right away, or click Share privately to generate a recipient-restricted link.',
+          'Download your searchable PDF copy right away.',
         ],
         artworkVariant: 'convert-pdf',
         faqsHeading: 'HTML to PDF FAQs',
@@ -88,12 +87,12 @@ export default defineTool({
           {
             question: 'Is my saved HTML file ever sent to a server for rendering?',
             answer:
-              'No. Markup parsing and PDF creation run entirely inside your browser tab, and remote resources referenced by the HTML are never fetched. Files are only uploaded if you explicitly choose Share privately after conversion.',
+              'No. Markup parsing and PDF creation run entirely inside your browser tab, and remote resources referenced by the HTML are never fetched. Nothing is uploaded.',
           },
           {
             question: 'Do I need to pay or create an account to convert HTML files?',
             answer:
-              'No. HTML to PDF is free for guests with no sign-up or usage paywall. An account is only used if you choose to send or receive recipient-locked links via Shared files.',
+              'No. HTML to PDF is free for guests with no sign-up or usage paywall.',
           },
         ],
         relatedSlugs: ['pdf-converter', 'txt-to-pdf', 'csv-to-pdf', 'merge-pdf', 'compress-pdf'],

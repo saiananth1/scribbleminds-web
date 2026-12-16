@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const nupChoices = [
+  {
+    situation: 'Slides with large type for a room handout',
+    advice: 'Stay with 2-Up for room handouts. Lines stay comfortable to read from a chair.',
+  },
+  {
+    situation: 'A long reference packet people keep afterwards',
+    advice: 'Switch to 4-Up so the packet uses fewer sheets. Tiny footnotes get harder to read.',
+    next: { label: 'Reorder pages into a foldable booklet', href: '/pdf-tools/pdf-booklet/' },
+  },
+  {
+    situation: 'Pages in the wrong order before combining',
+    advice: 'Fix the sequence first, then impose again. The tool keeps whatever order it receives.',
+    next: { label: 'Reverse the page order first', href: '/pdf-tools/pdf-reverse/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="pdf-n-up-example">
+    <h2 id="pdf-n-up-example" tabindex="-1">Example: a six-page agenda on three sheets</h2>
+    <p>A residents group turns a six-page meeting agenda into a handout for a hall meeting.</p>
+    <p>Open the file with Choose PDF and pick 2-Up in Pages per sheet. Select Create N-Up PDF and the result reports six source pages placed onto three sheets.</p>
+    <p>Each sheet holds two pages side by side in reading order. Print the file and the stack stays easy to follow.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="pdf-n-up-decisions"
+    title="Choosing between fewer sheets and larger type"
+    intro="Match the layout to how people will read the pages."
+    options={nupChoices}
+  />
+</ToolLandingGuide>

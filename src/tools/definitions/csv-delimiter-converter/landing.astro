@@ -1,6 +1,6 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 import type { Locale } from '../../../i18n';
 
@@ -10,349 +10,70 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
 
-// Tab-bearing example kept as string literals so the separator in the output
-// is a real tab character, not spaces (probe case registered in
-// tests/fixtures/examples/csv-delimiter-converter/cases.json).
-const tabExampleInput = 'name,note\nAna,"has\ttab"\nBob,"has,comma"';
-const tabExampleOutput = 'name\tnote\nAna\t"has\ttab"\nBob\thas,comma';
+const delimiterChoices = [
+  {
+    situation: 'European locale Excel or strict CSV importers',
+    advice: 'Keep the default Semicolon (;) when spreadsheets configured for comma decimals expect semicolons between fields. Embedded commas stay unquoted in semicolon output.',
+  },
+  {
+    situation: 'Pasting straight into spreadsheet tabs',
+    advice: 'Select Tab (\\t) and use Copy output to paste rows into a worksheet without splitting quoted commas or semicolon notes.',
+    next: { label: 'Convert directly with CSV to TSV Converter', href: '/data-tools/csv-to-tsv/' },
+  },
+  {
+    situation: 'Extra spaces or ragged columns before import',
+    advice: 'Switching separators preserves cell edge whitespace and short rows as-is. Trim cell spacing or validate column counts before importing.',
+    next: { label: 'Trim cells with CSV Formatter', href: '/data-tools/csv-formatter/' },
+  },
+];
 ---
 
-<ToolLandingGuide
-  {marketing}
-  singleColumn
-  sections={[
-    { id: 'convert-steps', label: 'Convert' },
-    { id: 'source-reading', label: 'Reading the source' },
-    { id: 'output-writing', label: 'Writing the output' },
-    { id: 'file-requirements', label: 'Requirements' },
-    { id: 'if-it-fails', label: 'If it fails' },
-  ]}
->
-  <div class="dc-guide">
-    <section class="dc-section" aria-labelledby="convert-steps">
-      <h2 id="convert-steps" tabindex="-1">Switch the delimiter of delimited text</h2>
-      <ol class="dc-steps">
-        <li>
-          <h3>Paste rows or import a table</h3>
-          <p>
-            Paste into <strong>Delimited input</strong>, or use <strong>Or import table</strong> for a
-            <code>.csv</code>, <code>.tsv</code> or <code>.txt</code> file — the file&rsquo;s text is loaded
-            into the same box and converted from there. There is no source-delimiter field to set: the
-            source separator is detected from the first line (see below).
-          </p>
-        </li>
-        <li>
-          <h3>Choose the Output delimiter</h3>
-          <p>
-            The choices are <strong>Semicolon (;)</strong> (the default), <strong>Pipe (|)</strong>,
-            <strong>Comma (,)</strong> and <strong>Tab (\t)</strong>. The Tab choice writes a real tab
-            character between fields.
-          </p>
-        </li>
-        <li>
-          <h3>Switch Delimiter, then Copy output</h3>
-          <p>
-            Select <strong>Switch Delimiter</strong>. The status line reads
-            <code>Converted 3 row(s).</code> for three kept rows, and the converted text appears in the
-            output panel. Select <strong>Copy output</strong> to copy that text — this tool returns text
-            to copy, not a download file. Check the quoting in the first rows against the rules below
-            before pasting the result anywhere.
-          </p>
-        </li>
-      </ol>
-
-      <div class="dc-example">
-        <h3>Worked example — comma to semicolon</h3>
-        <p class="dc-example-label">Input (comma)</p>
-        <pre class="dc-input"><code>name,city,note
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="csv-delimiter-example">
+    <h2 id="csv-delimiter-example" tabindex="-1">Before and after: comma input to semicolon output</h2>
+    <p>Auto-detection reads the comma header on line one, unquotes <code>"Reyes, Amelia"</code> because commas do not split semicolon columns, and keeps doubled quotes around <code>"ready"</code> intact:</p>
+    <div class="cdelim-example">
+      <p class="cdelim-label">Comma input</p>
+      <pre><code>name,city,note
 "Reyes, Amelia",Lisbon,"Said ""ready"" on Friday"
 Jonas,Oslo,plain</code></pre>
-        <p class="dc-example-label">Output — Semicolon (;)</p>
-        <pre class="dc-output"><code>name;city;note
+      <p class="cdelim-label">Semicolon (;) output</p>
+      <pre><code>name;city;note
 Reyes, Amelia;Lisbon;"Said ""ready"" on Friday"
 Jonas;Oslo;plain</code></pre>
-        <p>
-          <code>Reyes, Amelia</code> loses its quotes because a comma is no longer a separator, while
-          <code>Said "ready" on Friday</code> keeps quotes with each inner quote doubled, because the
-          field contains double quotes. The output ends at <code>plain</code> — there is no trailing
-          newline, even though the input above is shown with one.
-        </p>
-      </div>
+    </div>
+    <p>Completely blank rows drop, CRLF endings normalize to LF without a trailing newline, and Copy output returns the full result even when the text preview truncates past 600 lines or 120,000 characters. Leading zeros such as <code>00123</code> stay unchanged in text, though spreadsheets may strip them unless the column is imported as text.</p>
+  </section>
 
-      <div class="dc-example">
-        <h3>Worked example — semicolon to comma</h3>
-        <p class="dc-example-label">Input (semicolon)</p>
-        <pre class="dc-input"><code>name;city;note
-"Ana; Maria";Porto;"paid, in full"
-Bob;Oslo;plain</code></pre>
-        <p class="dc-example-label">Output — Comma (,)</p>
-        <pre class="dc-output"><code>name,city,note
-Ana; Maria,Porto,"paid, in full"
-Bob,Oslo,plain</code></pre>
-        <p>
-          Quoting is recomputed for the new delimiter, not carried over: <code>Ana; Maria</code> comes
-          out bare, and <code>paid, in full</code> gains quotes because it now contains the separator.
-        </p>
-      </div>
-
-      <div class="dc-example">
-        <h3>Worked example — comma to tab</h3>
-        <p class="dc-example-label">Input (comma)</p>
-        <pre class="dc-input"><code>{tabExampleInput}</code></pre>
-        <p class="dc-example-label">Output — Tab (\t), shown with tab spacing</p>
-        <pre class="dc-output"><code>{tabExampleOutput}</code></pre>
-        <p>
-          Fields are separated by a tab character. The field containing a tab is quoted, and
-          <code>has,comma</code> is written bare because a comma needs no protection once tabs separate
-          the fields.
-        </p>
-      </div>
-    </section>
-
-    <section class="dc-section" aria-labelledby="source-reading">
-      <h2 id="source-reading" tabindex="-1">How the source text is read</h2>
-      <p class="dc-lede">
-        The source delimiter is auto-detected and cannot be chosen. Everything else — quote handling,
-        row filtering and ragged rows — follows the fixed rules below.
-      </p>
-      <dl class="dc-rows">
-        <div>
-          <dt>Source delimiter detection</dt>
-          <dd>Only the <strong>first line</strong> is examined. Comma, tab, semicolon and pipe are each counted on that line and the most frequent wins; ties keep the earlier candidate in the order comma, tab, semicolon, pipe. If none of the four appears — or the first line is blank — the source is read as comma-separated. Later lines play no part in the choice, and there is no source-delimiter setting to override it.</dd>
-        </div>
-        <div>
-          <dt>Quoted fields</dt>
-          <dd>A double quote anywhere enters quoted reading, not only at the start of a field. Inside quotes, two double quotes (<code>""</code>) read as one <code>"</code>, and delimiters and line breaks are ordinary characters. The closing quote is dropped; characters after it, up to the next delimiter, belong to the same field. A quote that is never closed keeps swallowing the rest of the input into that field.</dd>
-        </div>
-        <div>
-          <dt>Line endings</dt>
-          <dd>Outside quotes, CRLF, LF and a lone CR each end a row, and a CRLF pair counts as one ending. Inside a quoted field, line breaks are kept as part of the field.</dd>
-        </div>
-        <div>
-          <dt>Blank rows</dt>
-          <dd>Rows whose cells are all empty or whitespace — blank lines and lines such as <code>,,</code> — are dropped before conversion, and the <code>Converted N row(s).</code> count excludes them. A row with at least one non-empty cell is kept whole.</dd>
-        </div>
-        <div>
-          <dt>Spaces and values as written</dt>
-          <dd>Kept rows are not trimmed: <code>  spaced  </code> stays <code>  spaced  </code> in the output. Values are never retyped — <code>00123</code> stays <code>00123</code>, and dates and numbers keep their written form, because a delimited file is parsed and written back as text.</dd>
-        </div>
-        <div>
-          <dt>Ragged rows</dt>
-          <dd>Rows keep their own field counts. Nothing is padded or truncated to match the first row: a two-field row between three-field rows converts to two fields, and a four-field row converts to four.</dd>
-        </div>
-      </dl>
-      <details class="dc-technical">
-        <summary>Detection traps in the first line <Icon name="chevron" size={20} /></summary>
-        <div>
-          <ul>
-            <li>Counting is not quote-aware. <code>"a,b";name</code> on the first line contains one comma and one semicolon, the tie keeps comma, and the whole source reads as single comma-separated fields — <code>a,b;name</code> becomes one field. If that happens, edit the first line so the intended separator is the most frequent of the four characters on it (delimiters inside quotes in that line still count).</li>
-            <li>A leading blank line makes detection read the source as comma, whatever separator the rows below use.</li>
-            <li>A stray quote in the middle of a value toggles quoted reading until the next quote, swallowing delimiters and line breaks that follow it. Remove stray quotes from the source text and convert again.</li>
-            <li>The parser does not strip a byte-order mark: a leading U+FEFF in pasted text stays attached to the first field and is written back out with it.</li>
-          </ul>
-        </div>
-      </details>
-    </section>
-
-    <section class="dc-section" aria-labelledby="output-writing">
-      <h2 id="output-writing" tabindex="-1">How the output is written</h2>
-      <p class="dc-lede">
-        The parsed fields are written back with the chosen delimiter and a fresh quoting decision for
-        every field. Input quoting is not preserved.
-      </p>
-      <dl class="dc-rows">
-        <div>
-          <dt>Output delimiter</dt>
-          <dd>One of <strong>Semicolon (;)</strong>, <strong>Pipe (|)</strong>, <strong>Comma (,)</strong> or <strong>Tab (\t)</strong>, with semicolon preselected. The Tab choice writes an actual tab character between fields.</dd>
-        </div>
-        <div>
-          <dt>When a field is quoted</dt>
-          <dd>A field is wrapped in double quotes only when it contains the output delimiter, a double quote, or a line feed (<code>\n</code>). Quotes inside a quoted field are doubled. A field containing a different delimiter — a comma when the output is tab-separated, say — is written bare, and empty fields are written bare.</dd>
-        </div>
-        <div>
-          <dt>Line endings</dt>
-          <dd>Rows are joined with a line feed (<code>\n</code>) and there is no trailing line feed after the last row. CRLF and lone-CR row endings in the source therefore become LF in the output. A line break inside a quoted field is written as the line break it was read with.</dd>
-        </div>
-        <div>
-          <dt>Getting the text out</dt>
-          <dd>The converted text is shown in the output panel and <strong>Copy output</strong> copies it in full. No download file is offered for this tool.</dd>
-        </div>
-      </dl>
-      <details class="dc-technical">
-        <summary>Quoting details behind the writer <Icon name="chevron" size={20} /></summary>
-        <div>
-          <ul>
-            <li>The quote check tests for the output delimiter, the double-quote character and <code>\n</code> only. Leading or trailing spaces do not trigger quoting, and a field containing a lone carriage return — with no output delimiter or quote in it — is written without quotes.</li>
-            <li>Converting to the delimiter already in use still rewrites quoting from scratch: unnecessary input quotes are dropped (<code>"has;semicolon"</code> read as comma fields comes out as <code>has;semicolon</code>), and fields that need quotes for the target gain them.</li>
-            <li>On-screen previews are trimmed, the copied text is not: the text preview is cut after 600 lines or 120,000 characters with a truncation note, while <strong>Copy output</strong> still copies the full converted text. The table shown under the text lists only the first 100 parsed rows; the <code>Converted N row(s).</code> status counts every kept row.</li>
-          </ul>
-        </div>
-      </details>
-    </section>
-
-    <section class="dc-section" aria-labelledby="file-requirements">
-      <h2 id="file-requirements" tabindex="-1">Delimiter converter requirements</h2>
-      <dl class="dc-rows">
-        <div>
-          <dt>Input</dt>
-          <dd>Pasted text in <strong>Delimited input</strong>, or a <code>.csv</code>, <code>.tsv</code> or <code>.txt</code> file chosen with <strong>Or import table</strong>; an imported file&rsquo;s text replaces what is in the box and is then converted. The converter applies no row, column or size cap of its own — the limits that exist are the on-screen preview limits listed above.</dd>
-        </div>
-        <div>
-          <dt>Rows counted</dt>
-          <dd>The status line counts rows kept after blank and all-empty rows are dropped, header row included when present. There is no header-row setting: every kept row is converted the same way.</dd>
-        </div>
-        <div>
-          <dt>Output</dt>
-          <dd>Delimited text with LF row endings and no trailing line feed, copied with <strong>Copy output</strong>. Save it under whatever name and extension your receiving tool expects.</dd>
-        </div>
-      </dl>
-    </section>
-
-    <section class="dc-section" aria-labelledby="if-it-fails">
-      <h2 id="if-it-fails" tabindex="-1">If the result looks wrong, read the status literally</h2>
-      <dl class="dc-rows dc-rows-failures">
-        <div>
-          <dt>&ldquo;Converted 0 row(s).&rdquo; with empty output</dt>
-          <dd>This is a completed conversion, not an error: the input was empty, whitespace only, or every row was all-empty (for example <code>,,</code> lines). Add at least one row with a non-empty cell and convert again.</dd>
-        </div>
-        <div>
-          <dt>Everything lands in one column</dt>
-          <dd>The source was read with the wrong separator. Detection uses only the first line, counts quotes-blind, and cannot be overridden on this page. Edit the source so its first line is a typical row — no leading blank line, and the intended separator occurring more often than comma, tab, semicolon or pipe rival characters on that line — then convert again.</dd>
-        </div>
-        <div>
-          <dt>&ldquo;Could not read this file. Choose another file or paste the text.&rdquo;</dt>
-          <dd>The imported file could not be read as text. Choose a different <code>.csv</code>, <code>.tsv</code> or <code>.txt</code> file, or paste its rows into <strong>Delimited input</strong> instead.</dd>
-        </div>
-        <div>
-          <dt>&ldquo;Clipboard access is blocked. Select the output text and copy manually.&rdquo;</dt>
-          <dd><strong>Copy output</strong> could not use the clipboard. Select the converted text in the output panel and copy it by hand.</dd>
-        </div>
-      </dl>
-    </section>
-  </div>
+  <ToolGuideOptions
+    id="csv-delimiter-choice-guide"
+    title="Pick the separator your target app expects"
+    intro="Match Output delimiter to the import rule of your spreadsheet, database, or script."
+    options={delimiterChoices}
+  />
 </ToolLandingGuide>
 
 <style>
-  .dc-guide {
+  .cdelim-example {
     display: grid;
-    gap: 20px;
+    gap: 8px 20px;
+    margin-block: 20px;
     min-inline-size: 0;
-    color: var(--text, #333);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cdelim-label { font-weight: 600; }
+  .cdelim-example pre {
+    margin: 0;
+    padding: 16px;
+    background: var(--canvas-softer);
+    overflow: auto;
+    font-size: .875rem;
     line-height: 1.6;
   }
-  .dc-section { display: grid; gap: 20px; min-inline-size: 0; }
-  .dc-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .dc-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .dc-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .dc-section p { max-inline-size: 72ch; margin: 0; }
-  .dc-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .dc-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: dc-step; }
-  .dc-steps li {
-    counter-increment: dc-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .dc-steps li::before {
-    content: counter(dc-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .dc-steps p { margin: 0; }
-
-  .dc-example {
-    display: grid;
-    gap: 12px;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .dc-example-label {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .dc-example pre {
-    margin: 0;
-    padding: 12px;
-    overflow-x: auto;
-    border: 1px solid var(--line, #e6e6e6);
-    background: var(--canvas, #fff);
-    font-size: 0.8125rem;
-    line-height: 1.5;
-    white-space: pre;
-  }
-
-  .dc-rows { display: grid; margin: 0; }
-  .dc-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .dc-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .dc-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .dc-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .dc-rows dd { margin: 0; max-inline-size: 76ch; }
-
-  .dc-technical { border-block: 1px solid var(--line, #e6e6e6); }
-  .dc-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    font-weight: 600;
-    color: var(--deep-blue, #051c2c);
-    cursor: pointer;
-    list-style: none;
-  }
-  .dc-technical summary::-webkit-details-marker { display: none; }
-  .dc-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .dc-technical[open] summary :global(svg) { transform: rotate(90deg); }
-  .dc-technical summary:hover, .dc-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
-  .dc-technical > div { display: grid; gap: 12px; padding-block-end: 20px; max-inline-size: 76ch; }
-  .dc-technical ul { margin: 0; padding-inline-start: 20px; }
-  .dc-technical li + li { margin-block-start: 8px; }
-  .dc-technical code { overflow-wrap: anywhere; }
-
   @media (min-width: 640px) {
-    .dc-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .dc-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .dc-guide * { transition: none; }
+    .cdelim-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cdelim-label { grid-row: 1; }
   }
 </style>

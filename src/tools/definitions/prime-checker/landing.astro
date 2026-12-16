@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const primeChoices = [
+  {
+    situation: 'Homework asking whether a given number is prime',
+    advice: 'Enter the number and select Check Prime, then quote the verdict line. A composite answer already includes the smallest divisor for your working.',
+  },
+  {
+    situation: 'A composite answer and you need both factors',
+    advice: 'Divide the original number by the reported smallest divisor. That pair gives you the two factors without further guessing.',
+    next: { label: 'Find common factors of two numbers', href: '/utilities-tools/gcd-lcm/' },
+  },
+  {
+    situation: 'Picking small primes for a puzzle or coding exercise',
+    advice: 'Test candidates one at a time and keep the ones reported as prime. Odd candidates are the interesting ones, so start there.',
+    next: { label: 'Compute factorials of the numbers you keep', href: '/utilities-tools/factorial-calculator/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="prime-checker-example">
+    <h2 id="prime-checker-example" tabindex="-1">Example: 91 looks prime until you divide by 7</h2>
+    <p>A homework list asks whether 91 is prime. Type 91 into the number field and select Check Prime.</p>
+    <p>The tool reports <strong>91 is composite (divisible by 7)</strong> and shows <code>Smallest factor: 7 × 13</code>. Try 97 next and the verdict flips to <strong>97 is prime</strong>, with nothing left to factor.</p>
+    <p>The verdict line doubles as the explanation. Copy its wording straight into your working.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="prime-checker-decisions"
+    title="What to do with the verdict"
+    intro="Decide your next step once the tool calls a number prime or composite."
+    options={primeChoices}
+  />
+</ToolLandingGuide>

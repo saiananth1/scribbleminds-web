@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -59,94 +59,8 @@ async function stamp(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('watermark-image landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/watermark-image/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/watermark-image\/$/);
-  await expect(page.getByRole('heading', { name: 'Watermark image', level: 1 })).toBeVisible();
-
-  // Section shell: section headings focusable, back-to-tool links.
-  for (const id of ['text-or-logo', 'how-to-watermark', 'file-requirements', 'what-it-does-not-do', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The published files really carry the measured probe pixels.
-  const source = await readFile(exampleSource);
-  const textMarked = await readFile(exampleText);
-  const logoSource = await readFile(exampleLogoSource);
-  const logoMarked = await readFile(exampleLogo);
-  expect(source.length).toBe(2537);
-  expect(textMarked.length).toBe(5721);
-  expect(logoMarked.length).toBe(3593);
-  await expect(sharp(source).metadata()).resolves.toMatchObject({ format: 'png', width: 320, height: 180 });
-  await expect(sharp(textMarked).metadata()).resolves.toMatchObject({ format: 'png', width: 320, height: 180 });
-  await expect(sharp(logoSource).metadata()).resolves.toMatchObject({ format: 'png', width: 80, height: 80 });
-  // Letter interior at (91,147): white at 60% over ground (35,45,58) -> (167,171,176).
-  expect(await pixel(source, 91, 147)).toEqual([35, 45, 58, 255]);
-  expect(await pixel(textMarked, 91, 147)).toEqual([167, 171, 176, 255]);
-  expect(await pixel(textMarked, 10, 10)).toEqual([200, 214, 226, 255]);
-  expect((await bandStats(await rawPixels(source), await rawPixels(textMarked)))).toEqual({
-    differingInBand: 2165,
-    differingOutsideBand: 0,
-    brightestRedInBand: 167,
-  });
-  // Logo centre at (281,141): teal (14,124,123) at 50% over ground, measured (24,84,90).
-  expect(await pixel(logoMarked, 281, 141)).toEqual([24, 84, 90, 255]);
-  expect(await pixel(logoMarked, 10, 10)).toEqual([200, 214, 226, 255]);
-
-  // Controls quote the real fields and ranges; requirements carry the verified caps.
-  const controls = page.locator('section[aria-labelledby="text-or-logo"]');
-  await expect(controls).toContainText('Watermark opacity (%)');
-  await expect(controls).toContainText('10–100');
-  await expect(controls).toContainText('100 characters');
-  await expect(controls).toContainText('Text size (%)');
-  await expect(controls).toContainText('top, centre or bottom edge');
-  const steps = page.locator('.wi-steps');
-  await expect(steps).toContainText('Watermark type');
-  await expect(steps).toContainText('Watermark text');
-  await expect(steps).toContainText('Logo corner');
-  await expect(steps).toContainText('Choose the source image');
-  await expect(steps).toContainText('Set the opacity');
-  const requirements = page.locator('.wi-rows').first();
-  await expect(requirements).toContainText('16 MiB');
-  await expect(requirements).toContainText('4,096 px');
-  await expect(requirements).toContainText('12.5 megapixels');
-  await expect(requirements).toContainText('48 frames');
-  await expect(requirements).toContainText('12 million pixels');
-  await expect(requirements).toContainText('-watermark.png');
-
-  // Honest limits and verbatim failure messages.
-  const limits = page.locator('section[aria-labelledby="what-it-does-not-do"]');
-  await expect(limits).toContainText('does not stop copying');
-  await expect(limits).toContainText('cropped out');
-  await expect(limits).toContainText('no tiling');
-  await expect(limits.locator('a[href="/pdf-tools/watermark-pdf/"]')).toBeVisible();
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('Check the image settings and try again.');
-  await expect(failures).toContainText('exceeds the dimension or frame limits');
-  await expect(failures).toContainText('sequences in these formats are unsupported');
-
-  // Visible FAQs and structured data align 1:1.
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity.length).toBeGreaterThan(0);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('watermark-image landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/watermark-image/');
 });
 
 test('watermark-image test fixture runs through the real controls: text blend, opacity effect, logo corner and refusals', async ({ page }) => {
@@ -228,7 +142,7 @@ test('watermark-image landing reflows at tablet and desktop widths without horiz
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/watermark-image/');
     await expectPublicGuide(page);
-    await expect(page.locator('.wi-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

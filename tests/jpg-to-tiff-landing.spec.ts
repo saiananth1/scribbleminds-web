@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -107,125 +107,8 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('jpg-to-tiff landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/jpg-to-tiff/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/jpg-to-tiff\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert JPG to TIFF', level: 1 })).toBeVisible();
-
-  // Section shell: focusable headings, back-to-tool link, technical detail closed.
-  for (const id of ['convert-steps', 'worked-example', 'lossless-container', 'orientation', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  expect(await page.locator('.jt-technical').evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // No downloadable examples, and none of the banned trust phrases in the visible guide copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // Test fixtures: JPEG start bytes, stored dimensions and the orientation tag, read with sharp.
-  const bands = await readFile(fixtureBands);
-  expect(bands.length).toBe(355);
-  expect([...bands.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
-  await expect(sharp(bands).metadata()).resolves.toMatchObject({ format: 'jpeg', width: 64, height: 32 });
-  const gradient = await readFile(fixtureGradient);
-  expect(gradient.length).toBe(638);
-  expect([...gradient.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
-  await expect(sharp(gradient).metadata()).resolves.toMatchObject({ format: 'jpeg', width: 64, height: 32 });
-  const oriented = await readFile(fixtureOriented);
-  expect(oriented.length).toBe(987);
-  expect([...oriented.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
-  await expect(sharp(oriented).metadata()).resolves.toMatchObject({ format: 'jpeg', width: 32, height: 64, orientation: 6 });
-
-  // Steps quote the real controls; there is no quality slider for TIFF output.
-  const steps = page.locator('.jt-steps');
-  await expect(steps).toContainText('Source image');
-  await expect(steps).toContainText('Choose JPG');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('Height (px)');
-  await expect(steps).toContainText('no quality slider');
-  await expect(steps).toContainText('Convert JPG to TIFF');
-  await expect(steps).toContainText('photo.tiff');
-
-  // Worked example carries the probe-verified dimensions, bytes, decoded pixels and TIFF tags.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('64 × 32');
-  await expect(worked).toContainText('355 B');
-  await expect(worked).toContainText('368 B');
-  await expect(worked).toContainText('235, 190, 29');
-  await expect(worked).toContainText('150, 41, 160');
-  await expect(worked).toContainText('magenta');
-  await expect(worked).toContainText('Width to 32');
-  await expect(worked).toContainText('32 × 16');
-  await expect(worked).toContainText('454 B');
-  await expect(worked).toContainText('Compression 8');
-  await expect(worked).toContainText('Predictor 2');
-  await expect(worked).toContainText('SamplesPerPixel 3');
-  await expect(worked).toContainText('91 bytes');
-
-  // Lossless-container section: ZIP after decode, opaque three samples, size follows content, one page.
-  const container = page.locator('section[aria-labelledby="lossless-container"]');
-  await expect(container).toContainText('ZIP');
-  await expect(container).toContainText('no quality setting');
-  await expect(container).toContainText('three samples');
-  await expect(container).toContainText('638 B');
-  await expect(container).toContainText('2,344 B');
-  await expect(container).toContainText('2,068-byte strip');
-  await expect(container).toContainText('single page');
-  await expect(container.locator('a[href="/image-tools/jpg-to-png/"]')).toBeVisible();
-
-  // Orientation section: stored 32 x 64 with orientation 6 becomes a 64 x 32 TIFF, turn baked in.
-  const orientation = page.locator('section[aria-labelledby="orientation"]');
-  await expect(orientation).toContainText('32 × 64');
-  await expect(orientation).toContainText('987 B');
-  await expect(orientation).toContainText('64 × 32');
-  await expect(orientation).toContainText('432 B');
-  await expect(orientation).toContainText('30, 81, 199');
-  await expect(orientation).toContainText('210, 40, 40');
-  await expect(orientation).toContainText('reads 1');
-  await expect(orientation).toContainText('8-bit sRGB');
-  await expect(orientation).toContainText('stripped');
-
-  // Limits and refusals live in closed detail until opened, then quote the real messages.
-  const details = page.locator('.jt-technical');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('photo.tiff');
-  await expect(details).toContainText('This file could not be read as a supported image. Choose a valid file in one of the listed formats.');
-  await expect(details).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
-  await expect(details).toContainText('Check the image settings and try again.');
-  await expect(details).toContainText('The requested image could not be encoded. Try a smaller image or another output format.');
-  await expect(details).toContainText('Processing took too long on this device. Try a smaller image or fewer frames.');
-  await expect(details).toContainText('The image processor could not start. Reload the page or try a current browser.');
-  await expect(details).toContainText('FF D8 FF');
-  await expect(details).toContainText('InsufficientImageDataInFile');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('jpg-to-tiff landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/jpg-to-tiff/');
 });
 
 test('jpg-to-tiff test fixtures run through the real controls: TIFF header/tags, decoded pixels exact, gradient strip, orientation swap, width fit', async ({ page }, testInfo) => {
@@ -377,7 +260,7 @@ test('jpg-to-tiff landing reflows at tablet and desktop widths without horizonta
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/jpg-to-tiff/');
     await expectPublicGuide(page);
-    await expect(page.locator('.jt-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

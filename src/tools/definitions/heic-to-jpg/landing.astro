@@ -1,7 +1,8 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -9,171 +10,37 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing, locale } = Astro.props;
-const compressHref = localizedPath('/image-tools/compress-image/', locale);
-const resizeHref = localizedPath('/image-tools/resize-image/', locale);
-const heicPngHref = localizedPath('/image-tools/heic-to-png/', locale);
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'Portal lists JPG or JPEG only',
+    advice: 'Convert at full size with blank fields for quality 92. Upload the downloaded .jpg file, not the original .heic, and confirm it opens upright.',
+  },
+  {
+    situation: 'Portal also enforces a byte or pixel cap',
+    advice: 'Type JPG quality 75 or fit Width (px) to the listed maximum, then compare the download with the printed limit. Pixel dimensions stay full when fields stay blank.',
+    next: { label: 'Shrink the JPG copy', href: '/image-tools/compress-image/' },
+  },
+  {
+    situation: 'Planning edits or need perfect pixels',
+    advice: 'Convert to PNG instead for a lossless base that later saves never degrade. The PNG is larger but preserves the decoded photo exactly.',
+    next: { label: 'Convert HEIC to PNG', href: '/image-tools/heic-to-png/' },
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-
-  <section class="hj-section" aria-labelledby="still-photo-only">
-    <h2 id="still-photo-only" tabindex="-1">One still photo exports; HEVC sequences are refused</h2>
-    <p class="hj-lede">
-      This converter reads a single still HEIC or HEIF photo and exports its primary image. Anything stored
-      alongside that primary photo is left behind, and a multi-frame HEVC sequence is turned away rather than
-      silently reduced to one frame.
-    </p>
-    <dl class="hj-limitlist">
-      <div>
-        <dt>Still HEIC photo</dt>
-        <dd>Choose a HEIC or HEIF file that holds one still photo. Image sequences aren’t supported.</dd>
-      </div>
-      <div>
-        <dt>Live Photo, Portrait depth, HDR</dt>
-        <dd>
-          Only the primary still image becomes the JPG. The motion part of a Live Photo, portrait depth maps and
-          HDR gain maps inside the HEIF file are discarded, because a JPG has nowhere to store them. Keep the
-          HEIC original when you still need those extras.
-        </dd>
-      </div>
-      <div>
-        <dt>HEVC sequence</dt>
-        <dd>
-          Files whose container brands mark an image sequence are rejected with &ldquo;Choose a still PNG, AVIF or
-          HEIC image. Image sequences in these formats are unsupported.&rdquo; Export a single still photo from
-          Photos (or save the frame you want as a still HEIC) and convert that instead.
-        </dd>
-      </div>
-      <div>
-        <dt>On your device</dt>
-        <dd>
-          Decoding and encoding run in this browser tab; your photo is not uploaded to make the JPG. Only the
-          explicit Share privately action on a finished result sends a file anywhere, under that separate flow.
-        </dd>
-      </div>
-    </dl>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="heic-phone-photo-full-size">
+    <h2 id="heic-phone-photo-full-size" tabindex="-1">Example: 12-megapixel iPhone photo at full size</h2>
+    <p>A 4032 × 3024 iPhone photo holds about 12.2 megapixels, inside the 12.5-megapixel cap, so it converts at full dimensions with blank size fields. Recorded orientation is baked into the pixels and GPS metadata is stripped.</p>
+    <p>Leave JPG quality blank for 92, then compare the download with the form limit: efficient HEIC compression means the JPG can outweigh the original. A 48 MP photo exceeds the caps and is refused before encoding, so export a smaller copy from Photos first.</p>
   </section>
 
-  <section aria-labelledby="size-controls">
-    <h2 id="size-controls" tabindex="-1">Fit the photo to the upload form</h2>
-    <p>Leave both size fields empty for the displayed dimensions. Enter one side to scale proportionally, or both to fit inside the specified box. A square box won’t crop a rectangular photo. If the form limits bytes instead, try a lower JPG quality and check the downloaded size.</p>
-  </section>
-
-  <section class="hj-section" aria-labelledby="form-still-rejects">
-    <h2 id="form-still-rejects" tabindex="-1">Still rejected by the form? Separate the three limits</h2>
-    <p class="hj-lede">
-      Most &ldquo;upload failed&rdquo; messages after conversion are the form enforcing its own rules, which are
-      separate from this tool&rsquo;s caps. Match the wording you were given to the row below before converting again.
-    </p>
-    <dl class="hj-limitlist">
-      <div>
-        <dt>&ldquo;Invalid file type&rdquo; on the form</dt>
-        <dd>
-          You probably submitted the original <code>.heic</code>, or a copy renamed to <code>.jpg</code> whose bytes
-          are still HEIF. Convert here, then choose the downloaded <code>.jpg</code> in the form&rsquo;s picker.
-        </dd>
-      </div>
-      <div>
-        <dt>&ldquo;File too large&rdquo; on the form</dt>
-        <dd>
-          That is a byte limit. Lower the JPG quality, or fit Width and Height below, re-convert, and compare the
-          new download&rsquo;s byte size with the printed limit. For a stricter byte ceiling,
-          <a href={compressHref}>Compress Image</a> targets bytes directly; <a href={resizeHref}>Resize Image</a>
-          handles pixel-only reductions. A <a href={heicPngHref}>HEIC to PNG</a> copy keeps tones lossless but is
-          usually larger, not smaller.
-        </dd>
-      </div>
-      <div>
-        <dt>&ldquo;Dimensions too large&rdquo; on the form</dt>
-        <dd>
-          That is a pixel limit, independent of bytes. Set Width and Height to the form&rsquo;s maximums here — the
-          photo keeps its shape inside the box — provided the photo first passes this tool&rsquo;s own caps above.
-        </dd>
-      </div>
-      <div>
-        <dt>Sideways in the form&rsquo;s preview</dt>
-        <dd>
-          Open the downloaded JPG itself first. Because orientation is applied to the pixels during decoding and
-          the tags are then stripped, the downloaded file should already be upright; if it is not, do not submit
-          it as-is — re-check that you opened the JPG this tool produced, not a phone-side copy.
-        </dd>
-      </div>
-      <div>
-        <dt>Refused by this tool instead</dt>
-        <dd>
-          &ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;
-          means the photo is over 4,096&nbsp;px per side or 12.5 megapixels: export a smaller copy from Photos and
-          retry. &ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed
-          formats.&rdquo; means the bytes are not a readable HEIC — re-export the photo rather than renaming it.
-        </dd>
-      </div>
-      <div>
-        <dt>No photo preview after choosing</dt>
-        <dd>
-          Chrome, Edge and Firefox cannot display HEIC in a standard preview, so the workspace shows a neutral
-          file card. Conversion is unaffected, and the finished JPG is previewed with the result; in Safari you
-          may see the photo before converting.
-        </dd>
-      </div>
-    </dl>
-  </section>
+  <ToolGuideOptions
+    id="which-heic-export"
+    title="Which export fits your form?"
+    intro="JPG satisfies most upload portals; PNG suits later editing. Both drop the iPhone-only extras."
+    options={settingChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .hj-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .hj-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .hj-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .hj-lede, .hj-section p { max-inline-size: 74ch; }
-  .hj-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .hj-section a:hover, .hj-section a:focus-visible { text-decoration-thickness: 2px; }
-  .hj-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- stored facts vs downloaded JPG pair --- */
-
-  /* --- upright & format checklist --- */
-
-  .hj-section table { inline-size: 100%; min-inline-size: 34rem; border-collapse: collapse; }
-  .hj-section :is(td, th) {
-    text-align: start;
-    vertical-align: top;
-    padding: 16px;
-    border-block-end: 1px solid var(--line, #e6e6e6);
-    line-height: 1.55;
-    font-weight: 400;
-  }
-  .hj-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
-  .hj-section thead { background: var(--hover-gray, #f1f3fd); }
-  .hj-section tbody th { inline-size: 24%; }
-  .hj-section tbody td:nth-child(2) { font-variant-numeric: tabular-nums; white-space: nowrap; }
-
-  /* --- limits & troubleshooting rows --- */
-  .hj-limitlist { display: grid; margin: 0; }
-  .hj-limitlist > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line-strong, #d0d0d0);
-    min-inline-size: 0;
-  }
-  .hj-limitlist > div:last-child { border-block-end: 1px solid var(--line-strong, #d0d0d0); }
-  .hj-limitlist dt { font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .hj-limitlist dd { margin: 0; max-inline-size: 76ch; }
-
-  @media (min-width: 640px) {
-    .hj-limitlist > div { grid-template-columns: 11rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-</style>

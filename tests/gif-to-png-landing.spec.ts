@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -25,63 +25,8 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('gif-to-png landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/gif-to-png/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/gif-to-png\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert GIF to PNG', level: 1 })).toBeVisible();
-
-  // Section shell: section headings focusable, back-to-tool links.
-  for (const id of ['convert-steps', 'file-requirements', 'keep-animation', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The published PNG beside the strip really is frame 1 of the published GIF.
-  const published = await readFile(examplePng);
-  expect(published.length).toBe(321);
-  await expect(sharp(published).metadata()).resolves.toMatchObject({ format: 'png', width: 240, height: 120, hasAlpha: true });
-  expect(await pixel(published, 0, 0)).toEqual([0, 0, 0, 0]); // transparent corner kept
-  expect(await pixel(published, 48, 40)).toEqual([224, 49, 49, 255]); // frame 1 red ring
-  expect((await pixel(published, 120, 40))[3]).toBe(0); // frame 2 green ring absent
-  expect((await pixel(published, 192, 40))[3]).toBe(0); // frame 3 blue ring absent
-
-  // Steps quote the real controls; requirements carry the verified caps; recovery names the limits.
-  const steps = page.locator('.gt-steps');
-  await expect(steps).toContainText('Choose GIF');
-  await expect(steps).toContainText('Still and animated GIFs are both accepted');
-  await expect(steps).toContainText('Convert GIF to PNG');
-  const requirements = page.locator('.gt-rows').first();
-  await expect(requirements).toContainText('16 MB');
-  await expect(requirements).toContainText('4,096 px');
-  await expect(requirements).toContainText('12.5 megapixels');
-  await expect(requirements).toContainText('48 frames');
-  await expect(requirements).toContainText('12 million pixels');
-  await expect(page.locator('section[aria-labelledby="keep-animation"]')).toContainText('GIF to WebP');
-  await expect(page.locator('a[href="/image-tools/gif-to-webp/"]')).toBeVisible();
-  await expect(page.locator('section[aria-labelledby="keep-animation"]')).toContainText('frame you want plays first');
-  await expect(page.locator('section[aria-labelledby="if-it-fails"]')).toContainText('exceeds the dimension or frame limits');
-
-  // Visible FAQs and structured data align 1:1.
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('gif-to-png landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/gif-to-png/');
 });
 
 test('gif-to-png test fixture runs through the real controls: first frame only, proportional width fit, published limits', async ({ page }) => {

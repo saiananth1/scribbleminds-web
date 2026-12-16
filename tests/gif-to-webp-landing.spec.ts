@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -145,156 +145,8 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('gif-to-webp landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/gif-to-webp/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/gif-to-webp\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert GIF to WebP', level: 1 })).toBeVisible();
-
-  // Section shell: focusable headings, back-to-tool link, technical detail closed.
-  for (const id of ['convert-steps', 'animation-truth', 'worked-example', 'quality-alpha', 'limits-and-failures']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  expect(await page.locator('.gw-technical').evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // No downloadable examples, and none of the banned trust phrases in the visible guide copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // The private fixture set really is the 170-byte static GIF, the 261-byte 2-frame GIF, the 70-byte
-  // still VP8L WebP, and the 182-byte animated WebP (VP8X/ANIM + 2 ANMF, loop 0, 100 ms frames).
-  const staticGif = await readFile(staticGifPath);
-  const animatedGif = await readFile(animatedGifPath);
-  const staticWebp = await readFile(staticWebpPath);
-  const animatedWebp = await readFile(animatedWebpPath);
-  expect(staticGif.length).toBe(170);
-  expect(staticGif.subarray(0, 6).toString('ascii')).toBe('GIF89a');
-  await expect(sharp(staticGif).metadata()).resolves.toMatchObject({ format: 'gif', width: 64, height: 32, pages: 1, hasAlpha: true });
-  expect(await pixel(staticGif, 8, 16)).toEqual([220, 36, 34, 255]);
-  expect(await pixel(staticGif, 40, 8)).toEqual([0, 0, 0, 0]);
-  expect(await pixel(staticGif, 48, 24)).toEqual([32, 120, 208, 255]);
-
-  expect(animatedGif.length).toBe(261);
-  expect(animatedGif.subarray(0, 6).toString('ascii')).toBe('GIF89a');
-  await expect(sharp(animatedGif).metadata()).resolves.toMatchObject({ format: 'gif', width: 64, height: 32, pages: 2, loop: 0, delay: [100, 100], hasAlpha: true });
-  expect(await pixel(animatedGif, 8, 16, 0)).toEqual([220, 36, 34, 255]); // frame 1: red
-  expect(await pixel(animatedGif, 8, 16, 1)).toEqual([36, 180, 90, 255]); // frame 2: solid green
-
-  expect(staticWebp.length).toBe(70);
-  const staticStructure = parseWebP(staticWebp);
-  expect(staticStructure.chunkTypes).toEqual(['VP8L']); // still lossless, no VP8X/ANIM/ANMF
-  expect(staticStructure.frames).toHaveLength(0);
-  const staticMeta = await sharp(staticWebp).metadata();
-  expect(staticMeta).toMatchObject({ format: 'webp', width: 64, height: 32, hasAlpha: true, mediaType: 'image/webp' });
-  expect(staticMeta.pages ?? 1).toBe(1);
-  expect(await pixel(staticWebp, 8, 16)).toEqual([220, 36, 34, 255]);
-  expect(await pixel(staticWebp, 48, 24)).toEqual([32, 120, 208, 255]);
-  expect(await pixel(staticWebp, 40, 8)).toEqual([0, 0, 0, 0]);
-
-  expect(animatedWebp.length).toBe(182);
-  const animatedStructure = parseWebP(animatedWebp);
-  expect(animatedStructure.chunkTypes).toEqual(['VP8X', 'ANIM', 'ANMF', 'ANMF']);
-  expect(animatedStructure.vp8xFlags).toBe(0x12); // animation + alpha flags
-  expect(animatedStructure.canvasWidth).toBe(64);
-  expect(animatedStructure.canvasHeight).toBe(32);
-  expect(animatedStructure.animLoop).toBe(0); // infinite, as in the GIF
-  expect(animatedStructure.animBackground).toEqual([255, 255, 255, 255]);
-  expect(animatedStructure.frames.map((frame) => frame.duration)).toEqual([100, 100]);
-  for (const frame of animatedStructure.frames) {
-    expect(frame).toMatchObject({ x: 0, y: 0, width: 64, height: 32, dispose: 0 });
-    expect(frame.subchunks).toEqual(['VP8L']);
-  }
-  expect(animatedStructure.frames[0].blend).toBe(1);
-  expect(animatedStructure.frames[1].blend).toBe(0);
-  await expect(sharp(animatedWebp).metadata()).resolves.toMatchObject({ format: 'webp', width: 64, height: 32, pages: 2, loop: 0, delay: [100, 100], hasAlpha: true, mediaType: 'image/webp' });
-  expect(await pixel(animatedWebp, 8, 16, 0)).toEqual([220, 36, 34, 255]);
-  expect(await pixel(animatedWebp, 40, 8, 0)).toEqual([0, 0, 0, 0]);
-  expect(await pixel(animatedWebp, 48, 24, 0)).toEqual([32, 120, 208, 255]);
-  expect(await pixel(animatedWebp, 8, 16, 1)).toEqual([36, 180, 90, 255]);
-  expect(await pixel(animatedWebp, 40, 8, 1)).toEqual([36, 180, 90, 255]);
-
-  // Steps quote the real controls; blank quality is the lossless default.
-  const steps = page.locator('.gw-steps');
-  await expect(steps).toContainText('Source image');
-  await expect(steps).toContainText('Choose GIF');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('Height (px)');
-  await expect(steps).toContainText('WebP quality');
-  await expect(steps).toContainText('Convert GIF to WebP');
-  await expect(steps).toContainText('photo.webp');
-
-  // Animation section makes the frame truth prominent: animated in, animated out, timing + loop kept.
-  const animation = page.locator('section[aria-labelledby="animation-truth"]');
-  await expect(animation).toContainText('every frame is kept');
-  await expect(animation).toContainText('261 bytes');
-  await expect(animation).toContainText('182-byte');
-  await expect(animation).toContainText('ANMF');
-  await expect(animation).toContainText('120 ms and 240 ms');
-  await expect(animation).toContainText('loop count of 3');
-  await expect(animation).toContainText('288 bytes');
-  await expect(page.locator('a[href="/image-tools/gif-to-avif/"]').first()).toBeVisible();
-
-  // Worked example carries probe-verified dimensions, bytes, chunks and pixel outcomes.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('64 × 32');
-  await expect(worked).toContainText('170 bytes');
-  await expect(worked).toContainText('70-byte still WebP');
-  await expect(worked).toContainText('VP8L');
-  await expect(worked).toContainText('220, 36, 34, 255');
-  await expect(worked).toContainText('32, 120, 208, 255');
-  await expect(worked).toContainText('182-byte');
-  await expect(worked).toContainText('160-byte lossy still');
-  await expect(worked).toContainText('220, 36, 32, 255');
-  await expect(worked).toContainText('30, 121, 209, 255');
-
-  // Quality/transparency section: blank lossless vs typed lossy per frame, binary source alpha, palette.
-  const quality = page.locator('section[aria-labelledby="quality-alpha"]');
-  await expect(quality).toContainText('Blank quality is lossless per frame');
-  await expect(quality).toContainText('288 bytes');
-  await expect(quality).toContainText('77, 105, 114, 0');
-  await expect(quality).toContainText('256 palette colours');
-  await expect(quality).toContainText('8-bit sRGB');
-  await expect(page.locator('a[href="/image-tools/gif-to-png/"]').first()).toBeVisible();
-
-  // Limits and refusals live in closed detail until opened, then quote the real messages.
-  const details = page.locator('.gw-technical');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('48 frames');
-  await expect(details).toContainText('12 million pixels');
-  await expect(details).toContainText('photo.webp');
-  await expect(details).toContainText('This file could not be read as a supported image. Choose a valid file in one of the listed formats.');
-  await expect(details).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
-  await expect(details).toContainText('Check the image settings and try again.');
-  await expect(details).toContainText('The requested image could not be encoded. Try a smaller image or another output format.');
-  await expect(details).toContainText('Processing took too long on this device. Try a smaller image or fewer frames.');
-  await expect(details).toContainText('The image processor could not start. Reload the page or try a current browser.');
-
-  // Visible FAQs and structured data align 1:1.
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  const visibleQuestions = await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim()));
-  expect(faqNode.mainEntity.length).toBe(visibleQuestions.length);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('gif-to-webp landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/gif-to-webp/');
 });
 
 test('gif-to-webp test fixture runs through the real controls: still VP8L pixels exact, width fit, typed quality is lossy', async ({ page }) => {
@@ -409,7 +261,7 @@ test('gif-to-webp landing reflows at tablet and desktop widths without horizonta
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/gif-to-webp/');
     await expectPublicGuide(page);
-    await expect(page.locator('.gw-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

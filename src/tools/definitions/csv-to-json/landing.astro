@@ -1,7 +1,8 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import type { Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -9,112 +10,80 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
+
+const conversionChoices = [
+  {
+    situation: 'Mixed ZIP codes, IDs, or quoted numbers',
+    advice: 'Set Type inference to Keep all values as strings so columns mixing 00123 and 10001 stay uniformly typed and quoted numbers like "42" do not turn into numbers.',
+  },
+  {
+    situation: 'Rows copied from Excel or Google Sheets',
+    advice: 'Keep Auto-detect or pick Tab (TSV / Excel). If every row merges into one field, a quoted comma on line one likely misled detection, or row widths need checking first.',
+    next: { label: 'Check column widths with CSV Validator', href: '/data-tools/csv-validator/' },
+  },
+  {
+    situation: 'Duplicate headers or headerless exports',
+    advice: 'Rename repeated headers before converting because only the last matching column survives in each object, or switch First row to Data row for a 2D array.',
+    next: { label: 'Deduplicate rows with CSV Cleaner', href: '/data-tools/csv-cleaner/' },
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-
-  <section class="cj-section" aria-labelledby="convert-steps-title">
-    <h2 id="convert-steps-title" tabindex="-1">Convert, then read the status line before you trust it</h2>
-    <ol class="cj-steps">
-      <li>
-        <span>
-          <strong>Paste or import.</strong> Paste rows into <strong>CSV / TSV input</strong>, paste cells copied from a
-          spreadsheet, or use <strong>Import .csv / .tsv file (optional)</strong> for a <code>.csv</code>,
-          <code>.tsv</code> or <code>.txt</code> file.
-        </span>
-      </li>
-      <li>
-        <span><strong>Check the delimiter.</strong> The status line identifies the separator. If your data collapses into a single column, select the separator manually and convert again.</span>
-      </li>
-      <li>
-        <span>
-          <strong>Set the shape.</strong> <strong>First row</strong> decides objects versus arrays, and
-          <strong>Type inference</strong> decides typed versus all-text values. Decide both from what the receiving
-          code expects, not from the default — the comparison below spells out each combination.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Spot-check one record, then copy or download.</strong> Check a leading-zero code, an empty cell and
-          a quoted value in the first object before using the JSON. <strong>Copy output</strong> and
-          <strong>Download data.json</strong> always contain the full JSON; only the on-screen preview is truncated.
-        </span>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="c2j-guide guide-tip" aria-labelledby="csv-json-example">
+    <h2 id="csv-json-example" tabindex="-1">How CSV rows map to JSON objects</h2>
+    <p>With Header row and Type inference enabled, digit codes with leading zeros like <code>00123</code> stay strings while numbers under 16 characters and lowercase booleans convert. Quoted commas stay inside one value, and empty cells become <code>""</code> rather than <code>null</code>.</p>
+    <div class="c2j-example">
+      <p class="c2j-example-label">CSV / TSV input</p>
+      <pre><code>id,name,score,active
+00123,"Reyes, Amelia",98,true
+0456,Kenji Sato,,false</code></pre>
+      <p class="c2j-example-label">JSON output (2 spaces)</p>
+      <pre><code>[
+  &#123;
+    "id": "00123",
+    "name": "Reyes, Amelia",
+    "score": 98,
+    "active": true
+  &#125;,
+  &#123;
+    "id": "0456",
+    "name": "Kenji Sato",
+    "score": "",
+    "active": false
+  &#125;
+]</code></pre>
+    </div>
+    <p>The on-screen preview shortens after 600 lines or 120,000 characters to stay responsive, while Copy output and Download <code>data.json</code> include the full result.</p>
   </section>
-
-  <section aria-labelledby="fix-the-paste-title">
-    <h2 id="fix-the-paste-title" tabindex="-1">What to check if the columns look wrong</h2>
-    <p>If every row becomes a single field, choose the delimiter explicitly. Choose Tab for pasted spreadsheet cells. Give every header a unique name so a later column won’t overwrite an earlier one. Turn off type inference to keep codes and numbers as strings. An empty cell stays an empty string.</p>
-  </section>
-
-  {marketing.comparison && (
-    <section class="tool-comparison cj-section" aria-labelledby="settings-shapes-title">
-      <h2 id="settings-shapes-title" tabindex="-1">{marketing.comparison.title}</h2>
-      <p>
-        First row and Type inference are independent switches, so there are three useful shapes — pick by what the
-        JSON consumer expects, then check the first record against the table before downloading.
-      </p>
-      <div class="comparison-scroll" role="region" aria-labelledby="settings-shapes-title" tabindex="0">
-        <table>
-          <caption class="visually-hidden">{marketing.comparison.title}</caption>
-          <thead>
-            <tr>{marketing.comparison.columns.map((label) => <th scope="col">{label || 'Feature'}</th>)}</tr>
-          </thead>
-          <tbody>
-            {marketing.comparison.rows.map(([label, ...cells]) => (
-              <tr><th scope="row">{label}</th>{cells.map((cell) => <td>{cell}</td>)}</tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  )}
-
-  {marketing.limitations?.length ? (
-    <section class="tool-limitations cj-section" aria-labelledby="tool-limitations-title">
-      <h2 id="tool-limitations-title" tabindex="-1">{marketing.limitationsHeading ?? 'Limits and requirements'}</h2>
-      <ul class="limit-list">
-        {marketing.limitations.map((limit) => (
-          typeof limit === 'string' ? <li>{limit}</li> : (
-            <li class="limit-row"><strong>{limit.label}</strong><span>{limit.value}</span></li>
-          )
-        ))}
-      </ul>
-    </section>
-  ) : null}
+  <ToolGuideOptions
+    id="choose-csv-json-options"
+    title="When to adjust CSV to JSON settings"
+    intro="Pick the header, delimiter, and typing rules that match how your script or API reads the JSON."
+    options={conversionChoices}
+  />
 </ToolLandingGuide>
 
 <style>
-  .cj-section { min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  .cj-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .cj-section p { max-inline-size: 74ch; }
-  .cj-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .cj-steps { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; counter-reset: cjstep; }
-  .cj-steps li {
+  .c2j-example {
     display: grid;
-    gap: 4px;
-    padding-block: 16px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    counter-increment: cjstep;
+    gap: 8px 20px;
+    margin-block: 20px;
     min-inline-size: 0;
+    grid-template-columns: minmax(0, 1fr);
   }
-  .cj-steps li:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .cj-steps li::before {
-    content: counter(cjstep);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
+  .c2j-example-label { font-weight: 600; }
+  .c2j-example pre {
+    margin: 0;
+    padding: 16px;
+    background: var(--canvas-softer);
+    overflow: auto;
+    font-size: .875rem;
+    line-height: 1.6;
   }
-  .cj-steps p { margin: 0; }
-  @media (prefers-reduced-motion: reduce) {
-    .cj-section * { transition: none; }
+  @media (min-width: 640px) {
+    .c2j-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .c2j-example-label { grid-row: 1; }
   }
 </style>

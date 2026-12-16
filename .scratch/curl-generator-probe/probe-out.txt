@@ -1,0 +1,78 @@
+GET without a body
+  input:    {"url":"https://api.example.com/v1/documents","method":"GET","body":""}
+  output:   "curl -X GET \"https://api.example.com/v1/documents\" \\\n  -H \"Content-Type: application/json\""
+POST default method without a body
+  input:    {"url":"https://api.example.com/v1/documents","method":"POST","body":""}
+  output:   "curl -X POST \"https://api.example.com/v1/documents\" \\\n  -H \"Content-Type: application/json\""
+POST with JSON body
+  input:    {"url":"https://api.example.com/v1/documents","method":"POST","body":"{\"format\":\"pdf\",\"local\":true}"}
+  output:   "curl -X POST \"https://api.example.com/v1/documents\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"format\":\"pdf\",\"local\":true}'"
+PUT with JSON body
+  input:    {"url":"https://api.example.com/v1/documents/42","method":"PUT","body":"{\"title\":\"Updated title\",\"published\":true}"}
+  output:   "curl -X PUT \"https://api.example.com/v1/documents/42\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"title\":\"Updated title\",\"published\":true}'"
+PATCH with single quote in body
+  input:    {"url":"https://api.example.com/v1/people/7","method":"PATCH","body":"{\"name\":\"St. Mary's\"}"}
+  output:   "curl -X PATCH \"https://api.example.com/v1/people/7\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"name\":\"St. Mary'\\''s\"}'"
+DELETE with body included
+  input:    {"url":"https://api.example.com/v1/documents/42","method":"DELETE","body":"{\"reason\":\"duplicate upload\"}"}
+  output:   "curl -X DELETE \"https://api.example.com/v1/documents/42\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"reason\":\"duplicate upload\"}'"
+DELETE without a body
+  input:    {"url":"https://api.example.com/v1/documents/42","method":"DELETE","body":""}
+  output:   "curl -X DELETE \"https://api.example.com/v1/documents/42\" \\\n  -H \"Content-Type: application/json\""
+GET with body typed but omitted
+  input:    {"url":"https://api.example.com/v1/status","method":"GET","body":"{\"ignored\":true}"}
+  output:   "curl -X GET \"https://api.example.com/v1/status\" \\\n  -H \"Content-Type: application/json\""
+whitespace-only body omitted on POST
+  input:    {"url":"https://api.example.com/v1/documents","method":"POST","body":"   "}
+  output:   "curl -X POST \"https://api.example.com/v1/documents\" \\\n  -H \"Content-Type: application/json\""
+padded URL and body trimmed
+  input:    {"url":"  https://api.example.com/v1/documents  ","method":"POST","body":"  {\"a\":1}  "}
+  output:   "curl -X POST \"https://api.example.com/v1/documents\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"a\":1}'"
+multiple single quotes in body
+  input:    {"url":"https://api.example.com/v1/notes","method":"POST","body":"{\"a\":\"O'Brien\",\"b\":\"it's fine\"}"}
+  output:   "curl -X POST \"https://api.example.com/v1/notes\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"a\":\"O'\\''Brien\",\"b\":\"it'\\''s fine\"}'"
+dollar and backticks in body kept verbatim
+  input:    {"url":"https://api.example.com/v1/eval","method":"POST","body":"{\"expr\":\"$HOME `date`\"}"}
+  output:   "curl -X POST \"https://api.example.com/v1/eval\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"expr\":\"$HOME `date`\"}'"
+backslash in body kept verbatim
+  input:    {"url":"https://api.example.com/v1/files","method":"POST","body":"{\"path\":\"C:\\temp\"}"}
+  output:   "curl -X POST \"https://api.example.com/v1/files\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"path\":\"C:\\temp\"}'"
+body starting with @ passed through
+  input:    {"url":"https://api.example.com/v1/documents","method":"POST","body":"@payload.txt"}
+  output:   "curl -X POST \"https://api.example.com/v1/documents\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '@payload.txt'"
+multiline body inner newlines kept
+  input:    {"url":"https://api.example.com/v1/documents","method":"POST","body":"{\n  \"format\": \"pdf\"\n}"}
+  output:   "curl -X POST \"https://api.example.com/v1/documents\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n  \"format\": \"pdf\"\n}'"
+double quote and dollar in URL kept verbatim
+  input:    {"url":"https://example.com/search?q=\"open\"&tag=$HOME","method":"GET","body":""}
+  output:   "curl -X GET \"https://example.com/search?q=\"open\"&tag=$HOME\" \\\n  -H \"Content-Type: application/json\""
+single quote in URL kept verbatim
+  input:    {"url":"https://example.com/users/O'Brien","method":"GET","body":""}
+  output:   "curl -X GET \"https://example.com/users/O'Brien\" \\\n  -H \"Content-Type: application/json\""
+URL without scheme kept verbatim
+  input:    {"url":"example.com/v1/items","method":"GET","body":""}
+  output:   "curl -X GET \"example.com/v1/items\" \\\n  -H \"Content-Type: application/json\""
+empty URL refused
+  input:    {"url":"","method":"POST","body":"{\"a\":1}"}
+  output:   "ERROR: Enter a URL."
+whitespace-only URL refused
+  input:    {"url":"   ","method":"GET","body":""}
+  output:   "ERROR: Enter a URL."
+missing method falls back to POST
+  input:    {"url":"https://api.example.com/v1/documents","method":"","body":""}
+  output:   "curl -X POST \"https://api.example.com/v1/documents\" \\\n  -H \"Content-Type: application/json\""
+lowercase method uppercased
+  input:    {"url":"https://api.example.com/v1/documents","method":"post","body":"{\"a\":1}"}
+  output:   "curl -X POST \"https://api.example.com/v1/documents\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"a\":1}'"
+lowercase get uppercased and body omitted
+  input:    {"url":"https://api.example.com/v1/status","method":"get","body":"{\"a\":1}"}
+  output:   "curl -X GET \"https://api.example.com/v1/status\" \\\n  -H \"Content-Type: application/json\""
+HEAD not in select and body omitted
+  input:    {"url":"https://api.example.com/v1/documents","method":"HEAD","body":"{\"a\":1}"}
+  output:   "curl -X HEAD \"https://api.example.com/v1/documents\" \\\n  -H \"Content-Type: application/json\""
+method not trimmed by processor
+  input:    {"url":"https://api.example.com/v1/documents","method":" post","body":""}
+  output:   "curl -X  POST \"https://api.example.com/v1/documents\" \\\n  -H \"Content-Type: application/json\""
+
+All 25 cases match the expectations derived from dev-suite.ts lines 629-637.
+Wrote /Users/sai/Documents/Scribbleminds/tests/fixtures/examples/curl-generator/cases.json

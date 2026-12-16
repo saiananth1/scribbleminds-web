@@ -1,0 +1,122 @@
+--- sharp fixture generation ---
+sharp note: sharp tiff compression options are deflate/lzw/none/... (no "zip" string); deflate writes Compression=8.
+sharp note: toColourspace("b-w") is the sharp path that yields a 1-sample Photometric=1 TIFF; plain grayscale() still writes RGB.
+bands.tiff(sharp deflate RGB) IFD1: W=64 H=32 Bits=[8,8,8] Compression=8 Photometric=2 Samples=3 Planar=1 Predictor=2 ExtraSamples=undefined ColormapCount=undefined
+bands.tiff(sharp deflate RGB) pages=1 bytes=346
+alpha.tiff(sharp deflate RGBA) IFD1: W=64 H=32 Bits=[8,8,8,8] Compression=8 Photometric=2 Samples=4 Planar=1 Predictor=2 ExtraSamples=[2] ColormapCount=undefined
+alpha.tiff(sharp deflate RGBA) pages=1 bytes=394
+gray.tiff(sharp deflate b-w) IFD1: W=64 H=32 Bits=[8] Compression=8 Photometric=1 Samples=1 Planar=1 Predictor=2 ExtraSamples=undefined ColormapCount=undefined
+gray.tiff(sharp deflate b-w) pages=1 bytes=278
+bands.tiff: identify=tiff survey={"pages":1,"photometric":2,"maxBitsPerSample":8} variantError=undefined (worker: from!==expected('tiff') -> variantError ?? 'invalid')
+alpha.tiff: identify=tiff survey={"pages":1,"photometric":2,"maxBitsPerSample":8} variantError=undefined (worker: from!==expected('tiff') -> variantError ?? 'invalid')
+gray.tiff: identify=undefined survey={"pages":1,"photometric":1,"maxBitsPerSample":8} variantError=tiffVariant (worker: from!==expected('tiff') -> variantError ?? 'invalid')
+gray.tiff sharp meta {"format":"tiff","mediaType":"image/tiff","size":278,"width":64,"height":32,"space":"b-w","channels":1,"depth":"uchar","isProgressive":false,"isPalette":false,"bitsPerSample":8,"pages":1,"resolutionUnit":"inch","hasProfile":false,"hasAlpha":false,"orientation":1,"autoOrient":{"width":64,"height":32}}
+alpha.tiff sharp meta hasAlpha/channels true 4
+sharp bitsPerSample:16 attempt with 8-bit input: bytes=346 identicalToBands=true bits=[8,8,8] -> sharp cannot emit the 16-bit fixture here; Magick depth-16 write used below instead.
+palette.tiff(hand-built Class P, Photometric=3, ColorMap 768 SHORTs) IFD1: W=64 H=32 Bits=[8] Compression=1 Photometric=3 Samples=1 Planar=undefined Predictor=undefined ExtraSamples=undefined ColormapCount=768
+palette.tiff(hand-built Class P, Photometric=3, ColorMap 768 SHORTs) pages=1 bytes=3718
+palette.tiff: identify=undefined survey={"pages":1,"photometric":3,"maxBitsPerSample":8} variantError=tiffVariant (worker: from!==expected('tiff') -> variantError ?? 'invalid')
+palette.tiff sharp meta (genuineness sanity, not the tool path) {"format":"tiff","mediaType":"image/tiff","size":3718,"width":64,"height":32,"space":"srgb","channels":3,"depth":"uchar","isProgressive":false,"isPalette":false,"bitsPerSample":8,"pages":1,"hasProfile":false,"hasAlpha":false,"orientation":1,"autoOrient":{"width":64,"height":32}}
+palette.tiff sharp-decoded pixels (8,16)=[220,36,34,255] (24,16)=[34,84,220,255] (40,16)=[36,180,90,255] (56,8)=[240,200,40,255] (56,24)=[30,30,34,255]
+magick x86 init OK (15488888 B)
+rgb16.tiff(magick depth=16 write) IFD1: W=64 H=32 Bits=[16,16,16] Compression=1 Photometric=2 Samples=3 Planar=1 Predictor=undefined ExtraSamples=undefined ColormapCount=undefined
+rgb16.tiff(magick depth=16 write) pages=1 bytes=12644
+rgb16.tiff: identify=tiff survey={"pages":1,"photometric":2,"maxBitsPerSample":16} variantError=tiffVariant (worker: from!==expected('tiff') -> variantError ?? 'invalid')
+rgb16.tiff sharp meta {"format":"tiff","mediaType":"image/tiff","size":12644,"width":64,"height":32,"space":"rgb16","channels":3,"depth":"ushort","isProgressive":false,"isPalette":false,"bitsPerSample":16,"pages":1,"resolutionUnit":"inch","hasProfile":false,"hasAlpha":false,"orientation":1,"autoOrient":{"width":64,"height":32}}
+multipage.tiff(magick collection: bands 64x32 + solid 32x16) IFD1: W=64 H=32 Bits=[8,8,8] Compression=1 Photometric=2 Samples=3 Planar=1 Predictor=undefined ExtraSamples=undefined ColormapCount=undefined
+multipage.tiff(magick collection: bands 64x32 + solid 32x16) IFD2: W=32 H=16 Bits=[8,8,8] Compression=1 Photometric=2 Samples=3 Planar=1 Predictor=undefined ExtraSamples=undefined ColormapCount=undefined
+multipage.tiff(magick collection: bands 64x32 + solid 32x16) pages=2 bytes=8408
+multipage.tiff: identify=tiff survey={"pages":2,"photometric":2,"maxBitsPerSample":8} variantError=undefined (worker: from!==expected('tiff') -> variantError ?? 'invalid')
+multipage.tiff sharp meta {"format":"tiff","mediaType":"image/tiff","size":8408,"width":64,"height":32,"space":"srgb","channels":3,"depth":"uchar","isProgressive":false,"isPalette":false,"bitsPerSample":8,"pages":2,"resolutionUnit":"inch","hasProfile":false,"hasAlpha":false,"orientation":1,"autoOrient":{"width":64,"height":32}}
+multipage all-frames read (no frameCount pin): length=2 [0]=64x32 depth=8 [1]=32x16 depth=8
+multipage page2 decoded pixel (0,0)=[200,30,200,255] (32x16)
+orientation probe: written TIFF Orientation tag=[6] dims=64x32 identify=tiff
+O-orientation6 ping(frameCount:1): len=1 64x32 depth=8 colorSpace=23 profiles=[] hasAlpha=false
+O-orientation6 autoOrient: 64x32 -> 32x64
+O-orientation6 already sRGB, no icc profile
+O-orientation6 after: 32x64 depth=8 hasAlpha=false profiles=[]
+O-orientation6-default85 quality=85 AVIF bytes=362 brand@8='avif' identifyMirror(out)=avif
+O-orientation6 AVIF sharp meta: 32x64 hasAlpha=false (stored 64x32 + tag 6 -> autoOrient display size)
+text bytes: identify=undefined survey=undefined variantError=undefined (worker: from!==expected('tiff') -> variantError ?? 'invalid')
+PNG bytes (misnamed .tiff): identify=png survey=undefined variantError=undefined (worker: from!==expected('tiff') -> variantError ?? 'invalid')
+A-bands ping(frameCount:1): len=1 64x32 depth=8 colorSpace=23 profiles=[] hasAlpha=false
+A-bands autoOrient: 64x32 unchanged
+A-bands already sRGB, no icc profile
+A-bands after: 64x32 depth=8 hasAlpha=false profiles=[]
+A-bands-default85 quality=85 AVIF bytes=368 brand@8='avif' identifyMirror(out)=avif
+A-bands-default85 sharp meta: format=heif mediaType=image/avif 64x32 hasAlpha=false space=srgb depth=uchar
+A-bands-default85 deviation vs source: maxAbsRGB=4 meanAbsRGB=0.559 maxAbsAlpha=0 meanAbsAlpha=0.000
+A-bands-default85 pixel 8,16 source=[220,36,34] got=[220,36,34,255]
+A-bands-default85 pixel 24,16 source=[34,84,220] got=[35,85,220,255]
+A-bands-default85 pixel 40,16 source=[36,180,90] got=[36,181,90,255]
+A-bands-default85 pixel 56,8 source=[240,200,40] got=[240,200,40,255]
+A-bands-default85 pixel 56,24 source=[30,30,34] got=[30,30,32,255]
+B-bands ping(frameCount:1): len=1 64x32 depth=8 colorSpace=23 profiles=[] hasAlpha=false
+B-bands autoOrient: 64x32 unchanged
+B-bands already sRGB, no icc profile
+B-bands after: 64x32 depth=8 hasAlpha=false profiles=[]
+B-bands-w32 resizeConversion fit-inside -> 32x16
+B-bands-w32 quality=85 AVIF bytes=349 brand@8='avif' identifyMirror(out)=avif
+B-bands-w32 sharp meta: format=heif mediaType=image/avif 32x16 hasAlpha=false space=srgb depth=uchar
+B-bands-w32 deviation vs source: maxAbsRGB=208 meanAbsRGB=84.855 maxAbsAlpha=0 meanAbsAlpha=0.000
+B-bands-w32 pixel 4,8 got=[220,36,34,255]
+B-bands-w32 pixel 12,8 got=[35,85,220,255]
+B-bands-w32 pixel 20,8 got=[36,179,89,255]
+B-bands-w32 pixel 28,4 got=[239,199,40,255]
+B-bands-w32 pixel 28,12 got=[30,29,34,255]
+Q100 ping(frameCount:1): len=1 64x32 depth=8 colorSpace=23 profiles=[] hasAlpha=false
+Q100 autoOrient: 64x32 unchanged
+Q100 already sRGB, no icc profile
+Q100 after: 64x32 depth=8 hasAlpha=false profiles=[]
+Q100 quality=100 AVIF bytes=331 brand@8='avif' identifyMirror(out)=avif
+Q100 sharp meta: format=heif mediaType=image/avif 64x32 hasAlpha=false space=srgb depth=uchar
+Q100 deviation vs source: maxAbsRGB=1 meanAbsRGB=0.292 maxAbsAlpha=0 meanAbsAlpha=0.000
+Q100 pixel 8,16 source=[220,36,34] got=[220,36,34,255]
+Q100 pixel 24,16 source=[34,84,220] got=[35,85,220,255]
+Q100 pixel 40,16 source=[36,180,90] got=[36,181,90,255]
+Q100 pixel 56,8 source=[240,200,40] got=[240,200,40,255]
+Q100 pixel 56,24 source=[30,30,34] got=[30,29,34,255]
+Q50 ping(frameCount:1): len=1 64x32 depth=8 colorSpace=23 profiles=[] hasAlpha=false
+Q50 autoOrient: 64x32 unchanged
+Q50 already sRGB, no icc profile
+Q50 after: 64x32 depth=8 hasAlpha=false profiles=[]
+Q50 quality=50 AVIF bytes=328 brand@8='avif' identifyMirror(out)=avif
+Q50 sharp meta: format=heif mediaType=image/avif 64x32 hasAlpha=false space=srgb depth=uchar
+Q50 deviation vs source: maxAbsRGB=4 meanAbsRGB=0.713 maxAbsAlpha=0 meanAbsAlpha=0.000
+Q50 pixel 8,16 source=[220,36,34] got=[220,36,34,255]
+Q50 pixel 24,16 source=[34,84,220] got=[35,85,220,255]
+Q50 pixel 40,16 source=[36,180,90] got=[36,180,92,255]
+Q50 pixel 56,8 source=[240,200,40] got=[242,200,40,255]
+Q50 pixel 56,24 source=[30,30,34] got=[30,29,34,255]
+E-alpha ping(frameCount:1): len=1 64x32 depth=8 colorSpace=23 profiles=[] hasAlpha=false
+E-alpha autoOrient: 64x32 unchanged
+E-alpha already sRGB, no icc profile
+E-alpha after: 64x32 depth=8 hasAlpha=true profiles=[]
+E-alpha-default85 quality=85 AVIF bytes=561 brand@8='avif' identifyMirror(out)=avif
+E-alpha-default85 sharp meta: format=heif mediaType=image/avif 64x32 hasAlpha=true space=srgb depth=uchar
+E-alpha-default85 deviation vs source: maxAbsRGB=4 meanAbsRGB=0.559 maxAbsAlpha=0 meanAbsAlpha=0.000
+E-alpha-default85 pixel 8,16 source=[220,36,34,255] got=[220,36,34,255]
+E-alpha-default85 pixel 24,16 source=[34,84,220,0] got=[35,85,220,0]
+E-alpha-default85 pixel 40,16 source=[36,180,90,128] got=[36,181,90,128]
+E-alpha-default85 pixel 56,8 source=[240,200,40,255] got=[240,200,40,255]
+E-alpha-default85 pixel 56,24 source=[30,30,34,255] got=[30,30,32,255]
+F-multipage ping(frameCount:1): len=1 64x32 depth=8 colorSpace=23 profiles=[] hasAlpha=false
+F-multipage autoOrient: 64x32 unchanged
+F-multipage already sRGB, no icc profile
+F-multipage after: 64x32 depth=8 hasAlpha=false profiles=[]
+F-multipage countTiffPages mirror=2 (worker pageCount; process-image note when >1)
+F-multipage-default85 quality=85 AVIF bytes=368 brand@8='avif' identifyMirror(out)=avif
+F-multipage-default85 sharp meta: format=heif mediaType=image/avif 64x32 hasAlpha=false space=srgb depth=uchar
+F-multipage-default85 deviation vs source: maxAbsRGB=4 meanAbsRGB=0.559 maxAbsAlpha=0 meanAbsAlpha=0.000
+F-multipage-default85 pixel 8,16 source=[220,36,34] got=[220,36,34,255]
+F-multipage-default85 pixel 24,16 source=[34,84,220] got=[35,85,220,255]
+F-multipage-default85 pixel 40,16 source=[36,180,90] got=[36,181,90,255]
+F-multipage-default85 pixel 56,8 source=[240,200,40] got=[240,200,40,255]
+F-multipage-default85 pixel 56,24 source=[30,30,34] got=[30,30,32,255]
+G-rgb16 ping(frameCount:1): len=1 64x32 depth=16 colorSpace=23 profiles=[] hasAlpha=false
+G-rgb16 readMirror threw 'tiffVariant' (validateFrames depth>8 branch after ping)
+H-wide 4097x4 TIFF bytes=316 identify=tiff
+H-wide ping: 4097x4 depth=8
+H-wide mirror validate threw 'dimensions' (width 4097 > maxDimension 4096; browser worker also caps ResourceLimits.width at 4096)
+wrote fixtures: bands.tiff alpha.tiff gray.tiff palette.tiff rgb16.tiff multipage.tiff
+done

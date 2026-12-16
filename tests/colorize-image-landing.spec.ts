@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -70,105 +70,8 @@ async function colorize(page: Page) {
   return readFile((await download.path())!);
 }
 
-test('colorize-image landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/colorize-image/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/colorize-image\/$/);
-  await expect(page.getByRole('heading', { name: 'Colorize Image', level: 1 })).toBeVisible();
-
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  for (const id of ['colorize-steps', 'worked-example', 'tint-math', 'limits-output', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Fixture matches the worked example: 360 x 60 px, six opaque blocks at the quoted centres.
-  const fixture = await readFile(fixturePng);
-  expect(fixture.length).toBe(787);
-  await expect(sharp(fixture).metadata()).resolves.toMatchObject({ format: 'png', width: 360, height: 60 });
-  for (const { x, y, input } of CENTRES) {
-    expect(await pixel(fixture, x, y)).toEqual(input);
-  }
-
-  // Steps quote the real controls: one file field, the Color picker at #2251ff, the typed
-  // Strength number starting at 45, and the run action.
-  const steps = page.locator('.cz-steps');
-  await expect(steps).toContainText('Choose file(s)');
-  await expect(steps).toContainText('Color');
-  await expect(steps).toContainText('#2251ff');
-  await expect(steps).toContainText('Strength');
-  await expect(steps).toContainText('45');
-  await expect(steps).toContainText('typed number, not a slider');
-  await expect(steps).toContainText('no second colour');
-  await expect(steps).toContainText('no mode selector');
-  await expect(steps).toContainText('Colorize Image');
-  await expect(steps).toContainText('swatches-colorized.png');
-
-  // The transform is described as the coded canvas fill, not a restoration or region-aware effect.
-  await expect(page.locator('section[aria-labelledby="colorize-steps"]')).toContainText('no region selection');
-
-  // Worked example: exact output values at #00ff33 / Strength 100, plus the quoted default blue.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  for (const value of ['rgb(0, 125, 25)', 'rgb(0, 246, 49)', 'rgb(0, 46, 9)', 'rgb(0, 209, 42)', 'rgb(0, 0, 0)', 'rgb(255, 255, 255)', 'rgb(0, 11, 194)']) {
-    await expect(worked).toContainText(value);
-  }
-  await expect(worked).toContainText('Black and white do not move');
-
-  // Blend math: the blend mode's own luminosity weights, colour vs grayscale handling, clipping.
-  const math = page.locator('section[aria-labelledby="tint-math"]');
-  await expect(math).toContainText('0.3R + 0.59G + 0.11B');
-  await expect(math).toContainText('SetLum(tint, Lum(input))');
-  await expect(math).toContainText('no hue of its own');
-
-  // The formula detail stays in closed details until opened.
-  const technical = page.locator('details.cz-technical').first();
-  await expect(technical).not.toHaveAttribute('open', '');
-  await expect(technical.locator('> div')).toBeHidden();
-  await technical.locator('summary').click();
-  await expect(technical.locator('> div')).toBeVisible();
-  await expect(technical).toContainText("globalCompositeOperation = 'color'");
-  await expect(technical).toContainText('SetLum(Cs, Lum(Cb))');
-  await expect(technical).toContainText('156.06');
-  await expect(technical).toContainText('no per-pixel JavaScript loop');
-  await expect(technical).toContainText(/falls back to\s*#2251ff/);
-
-  // Limits carry the verified 40-megapixel cap and output naming.
-  const limits = page.locator('section[aria-labelledby="limits-output"]');
-  await expect(limits).toContainText('40,000,000');
-  await expect(limits).toContainText('39,992,976');
-  await expect(limits).toContainText('40,005,625');
-  await expect(limits).toContainText('swatches-colorized.png');
-
-  // Failure detail stays in closed details until opened, with the processor's verbatim messages.
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('Image exceeds the 40-megapixel browser canvas limit.');
-  const failureDetails = failures.locator('details.cz-technical');
-  await expect(failureDetails).not.toHaveAttribute('open', '');
-  await failureDetails.locator('summary').click();
-  await expect(failureDetails).toContainText('Choose an image first.');
-  await expect(failureDetails).toContainText('Canvas 2D context is unavailable.');
-  await expect(failureDetails).toContainText('Could not encode image.');
-
-  // This suite tool ships no marketing FAQs: no visible items and no FAQPage structured data.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    expect(graph.find((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBeUndefined();
-  }
-
-  expect(uploads).toEqual([]);
+test('colorize-image landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/colorize-image/');
 });
 
 test('colorize-image fixture runs through the real controls: exact pixels at default and at #00ff33 / 100', async ({ page }) => {
@@ -252,7 +155,7 @@ test('colorize-image landing reflows at tablet and desktop widths without horizo
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/colorize-image/');
     await expectPublicGuide(page);
-    await expect(page.locator('.cz-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

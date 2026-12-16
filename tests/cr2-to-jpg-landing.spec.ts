@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -61,112 +61,8 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('cr2-to-jpg landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/cr2-to-jpg/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/cr2-to-jpg\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert CR2 to JPG', level: 1 })).toBeVisible();
-
-  // No downloadable examples in the guide, and none of the banned trust phrases in the visible copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|stays intact|no uploads? required|zero uploads/i,
-  );
-
-  // Section shell: section headings focusable, back-to-tool link.
-  for (const id of ['convert-steps', 'worked-example', 'decode-path', 'flatten-quality', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Test fixture: header carries the claimed CR2 signature and raw IFD offset; decoded
-  // pixels and dimensions were probe-verified through Magick (see header comment).
-  const cr2 = await readFile(fixture);
-  expect(cr2.length).toBe(7489116);
-  expect(cr2.subarray(0, 4).toString('latin1')).toBe('II*\x00');
-  expect(cr2.subarray(8, 12).toString('latin1')).toBe('CR\x02\x00');
-  expect(cr2.readUInt32LE(12)).toBe(563216);
-  expect(cr2.indexOf('Canon EOS 20D')).toBeGreaterThanOrEqual(0);
-  expect(cr2.indexOf('Canon EOS 20D')).toBeLessThan(9728); // IFD0 strip offset in the probe walk
-
-  // Steps quote the real controls; the worked example carries the probe-verified numbers.
-  const steps = page.locator('.cj-steps');
-  await expect(steps).toContainText('Choose CR2');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('JPG quality');
-  await expect(steps).toContainText('Convert CR2 to JPG');
-  await expect(steps).toContainText('photo.jpg');
-  const example = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(example).toContainText('Canon EOS 20D');
-  await expect(example).toContainText('7,489,116 B');
-  await expect(example).toContainText('3522 × 2348');
-  await expect(example).toContainText('8,269,656');
-  await expect(example).toContainText('2,891,097 B');
-  await expect(example).toContainText('84, 95, 76');
-  await expect(example).toContainText('77, 93, 82');
-  await expect(example).toContainText('1761 × 1174');
-  await expect(example).toContainText('587,633 B');
-  await expect(example).toContainText('677,412 B');
-
-  // Decode-path truths: CR2 format with one frame and use-camera-wb as the only RAW option,
-  // no preview/thumbnail extraction set in code, the fixture's IFD0 preview (1536 x 1024)
-  // is far smaller than the 3522 x 2348 decoded output, byte-based identification, and the
-  // 8-bit sRGB / strip normalisation with no profile or EXIF in the probe JPG.
-  const decode = page.locator('section[aria-labelledby="decode-path"]');
-  await expect(decode).toContainText('use-camera-wb');
-  await expect(decode).toContainText('1536 × 1024');
-  await expect(decode).toContainText('251,390 B');
-  await expect(decode).toContainText('6,925,228 B');
-  await expect(decode).toContainText('8-bit sRGB');
-  await expect(decode.locator('a[href="/image-tools/photo-editor/"]')).toBeVisible();
-
-  // JPG truths: white background with alpha removed set in code (the probe fixture decoded
-  // with no alpha, so nothing was composited there), blank quality = 92, lossy honesty,
-  // and no sampling/progressive option set in code.
-  const flatten = page.locator('section[aria-labelledby="flatten-quality"]');
-  await expect(flatten).toContainText('background colour to white');
-  await expect(flatten).toContainText('Blank quality means 92');
-  await expect(flatten).toContainText('no chroma-subsampling');
-  await expect(flatten.locator('a[href="/image-tools/cr2-to-png/"]')).toBeVisible();
-
-  // Limits and failure wording live in closed detail until opened.
-  const details = page.locator('.cj-technical');
-  await expect(details).not.toHaveAttribute('open', '');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('canon-eos-20d.jpg');
-  await expect(details).toContainText(
-    'This file could not be read as a supported image. Choose a valid file in one of the listed formats.',
-  );
-  await expect(details).toContainText(
-    'This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.',
-  );
-  await expect(details).toContainText('Check the image settings and try again.');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('cr2-to-jpg landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/cr2-to-jpg/');
 });
 
 test('cr2-to-jpg test fixture runs through the real controls: full-size decode, fitted width and typed quality, published refusal', async ({ page }) => {

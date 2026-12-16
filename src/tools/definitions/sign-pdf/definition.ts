@@ -51,10 +51,9 @@ export default defineTool({
           body: 'The signature floats over the live page preview so placement is exact before export. Three script styles, three ink colours, and upfront checks keep longer names inside the visible page box.',
         },
         {
-          icon: 'share',
-          title: 'Download or Share the Signed PDF Privately',
-          body: 'Save the signed PDF straight to your device, or click Share privately to create an expiring link accessible only to one verified recipient email address.',
-          links: [{ label: 'Shared files', href: '/shared-files/' }],
+          icon: 'download',
+          title: 'Save the result',
+          body: 'Save the signed PDF straight to your device.',
         },
       ],
       howToHeading: 'How to Sign a PDF Online for Free',
@@ -62,7 +61,7 @@ export default defineTool({
         'Choose or drag an unlocked PDF (up to 10 MB and 100 pages) into the drop zone.',
         'Type your full name (up to 80 characters) or draw your signature in the pad.',
         'Select the preview to place the stamp, drag to move it, and adjust the size if needed.',
-        'Select Sign PDF to stamp the chosen page, then download your signed copy or send it via a recipient-only private link.',
+        'Select Sign PDF to stamp the chosen page, then download your signed copy.',
       ],
       artworkVariant: 'pdf-sign',
       faqsHeading: 'Sign PDF FAQs',
@@ -77,7 +76,7 @@ export default defineTool({
         },
         {
           question: 'Are my signed contracts uploaded to Scribbleminds?',
-          answer: 'No. Signing happens completely inside your browser tab, so file contents never travel over the network unless you later opt to use Share privately.',
+          answer: 'No. Signing happens completely inside your browser tab, so file contents never travel over the network.',
         },
         {
           question: 'Which characters work in the Full name field?',

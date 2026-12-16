@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const bumpChoices = [
+  {
+    situation: 'A fix that changes no behavior',
+    advice: 'Take the Next Patch value. It moves only the last number, so readers treat the update as safe to adopt.',
+  },
+  {
+    situation: 'A release candidate still in testing',
+    advice: 'Keep the dash tag until testing passes. The numeric rows and previews stay the same, so release day only drops the tag.',
+    next: { label: 'Find version strings in notes', href: '/developer-tools/regex-tester/' },
+  },
+  {
+    situation: 'A version stored in a project file',
+    advice: 'Copy the summary value into the version field after rechecking the table. Each segment is confirmed before anything is saved.',
+    next: { label: 'Tidy the project file', href: '/developer-tools/json-formatter/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="semver-parser-example">
+    <h2 id="semver-parser-example" tabindex="-1">Example: a release candidate and its next numbers</h2>
+    <p>Paste <code>2.4.0-rc.1</code> into <strong>SemVer string</strong> and select <strong>Parse SemVer</strong> while drafting release notes.</p>
+    <p>The table shows <strong>Major / Minor / Patch</strong> as <code>2 / 4 / 0</code>, <strong>Pre-release</strong> as <code>rc.1</code>, and <strong>Build Metadata</strong> as <code>(none)</code>. The bump rows read <code>2.4.1</code>, <code>2.5.0</code>, and <code>3.0.0</code>. Use the first value when the release only fixes bugs.</p>
+    <p>A leading <code>v</code> changes nothing. Pasting <code>v2.4.0-rc.1</code> gives the same rows, and the summary reads <code>v2.4.0</code> either way.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="semver-parser-decisions"
+    title="Choosing the next version number"
+    intro="Match the bump to the size of the change before you publish."
+    options={bumpChoices}
+  />
+</ToolLandingGuide>

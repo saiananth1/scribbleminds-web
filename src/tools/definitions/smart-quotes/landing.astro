@@ -1,0 +1,48 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const quoteChoices = [
+  {
+    situation: 'Polishing a newsletter or essay typed with plain keyboard marks',
+    advice: 'Keep Direction on Straight → Curly so quoted speech gains matching openers and closers before you paste it into your layout.',
+  },
+  {
+    situation: 'Pasting curly copy into code, forms, or plain-text files',
+    advice: 'Switch Direction to Curly → Straight so every curved mark becomes a plain keyboard mark that strict fields accept.',
+    next: { label: 'Clean leftover spacing and symbols', href: '/text-tools/text-cleaner/' },
+  },
+  {
+    situation: 'Checking a single changed mark across a long draft',
+    advice: 'Convert first, then compare the before and after side by side to spot each changed mark.',
+    next: { label: 'Compare drafts word by word', href: '/text-tools/diff-checker/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="smart-quotes-example">
+    <h2 id="smart-quotes-example" tabindex="-1">Example: a book-club note with plain marks</h2>
+    <p>Paste the line below into Input text with Direction set to Straight → Curly:</p>
+    <pre><code>She said "it's late" and left.</code></pre>
+    <p>Select Convert Quotes and the line returns with an opening double mark before <strong>it</strong>, a closing double mark after <strong>late</strong>, and a curved apostrophe inside <strong>it’s</strong>. Switch Direction to Curly → Straight and the same line flattens back to plain keyboard marks.</p>
+    <p>One detail catches people out: a mark after a space or an opening bracket always opens, so stray spacing can flip which way a quote faces. Tidy the gaps around each quote before converting.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="smart-quotes-decisions"
+    title="Choosing a quote direction"
+    intro="Match the direction to where the text will live next."
+    options={quoteChoices}
+  />
+</ToolLandingGuide>

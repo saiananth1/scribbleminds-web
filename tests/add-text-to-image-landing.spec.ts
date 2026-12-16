@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -63,90 +63,8 @@ async function runAtDefaults(page: Page, text = 'Harbour') {
   await page.locator('[name="text"]').fill(text);
 }
 
-test('add-text-to-image landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/add-text-to-image/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/add-text-to-image\/$/);
-  await expect(page.getByRole('heading', { name: 'Add Text To Image', level: 1 })).toBeVisible();
-
-  // Section shell: section headings focusable, back-to-tool link, technical detail closed.
-  for (const id of ['text-steps', 'placement-fit', 'limits-output', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  expect(await page.locator('.at-technical').evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // No downloadable examples in the guide, and no trust phrases anywhere in the visible guide copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // Steps quote the real controls; the worked example carries the verified geometry.
-  const steps = page.locator('.at-steps');
-  await expect(steps).toContainText('Choose file(s)');
-  await expect(steps).toContainText('Text');
-  await expect(steps).toContainText('Size');
-  await expect(steps).toContainText('Color');
-  await expect(steps).toContainText('Position');
-  await expect(steps).toContainText('Draw outline');
-  await expect(steps).toContainText('Add Text To Image');
-  await expect(steps).toContainText('bottom-center');
-  const worked = page.locator('section[aria-labelledby="placement-fit"]');
-  await expect(worked).toContainText('120 × 80');
-  await expect(worked).toContainText('70.4 px');
-  await expect(worked).toContainText('13.2 px');
-  await expect(worked).toContainText('12 px floor');
-  await expect(worked).toContainText('rgb(207, 23, 23)');
-  await expect(worked).toContainText('Nothing wraps');
-  const limits = page.locator('section[aria-labelledby="limits-output"]');
-  await expect(limits).toContainText('40 megapixels');
-  await expect(limits).toContainText('40,000,000');
-  await expect(limits).toContainText('your-file-text.png');
-  await expect(limits.locator('a[href="/image-tools/add-caption/"]')).toBeVisible();
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('Enter text to place on the image.');
-  await expect(failures).toContainText('Choose an image first.');
-  await expect(failures).toContainText('40-megapixel browser canvas limit');
-
-  // Probe fixtures match the quoted worked example (geometry, preserved pixels, outline).
-  const scene = await readFile(fixtureScene);
-  const bottom = await readFile(fixtureBottom);
-  const top = await readFile(fixtureTop);
-  const noOutline = await readFile(fixtureNoOutline);
-  await expect(sharp(scene).metadata()).resolves.toMatchObject({ format: 'png', width: 120, height: 80 });
-  await expect(sharp(bottom).metadata()).resolves.toMatchObject({ format: 'png', width: 120, height: 80 });
-  expect(await pixel(scene, 50, 35)).toEqual([207, 23, 23, 255]);
-  expect(await pixel(bottom, 50, 35)).toEqual([207, 23, 23, 255]); // picture pixel above the text band
-  expect(await pixel(bottom, 2, 2)).toEqual([233, 236, 239, 255]); // far corner unchanged
-  expect((await bandCounts(scene, 55, 80)).dark).toBe(0); // source band has no dark pixels
-  expect((await bandCounts(bottom, 55, 80)).white).toBeGreaterThan(20); // white glyphs at bottom
-  expect((await bandCounts(bottom, 55, 80)).dark).toBeGreaterThan(50); // outline stroke present
-  expect((await bandCounts(bottom, 0, 25)).white).toBe(0); // nothing landed at the top
-  expect((await bandCounts(top, 0, 25)).white).toBeGreaterThan(20); // top-center variant
-  expect((await bandCounts(noOutline, 55, 80)).white).toBeGreaterThan(20);
-  expect((await bandCounts(noOutline, 55, 80)).dark).toBe(0); // outline off: no stroke pixels
-
-  // Visible FAQs and structured data align 1:1 when an FAQ node is emitted.
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph']?.find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  const visibleFaqs = await page.locator('.faq-item').count();
-  if (faqNode) {
-    expect(faqNode.mainEntity).toHaveLength(visibleFaqs);
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-      await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-    );
-  } else {
-    expect(visibleFaqs).toBe(0);
-  }
-
-  expect(uploads).toEqual([]);
+test('add-text-to-image landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/add-text-to-image/');
 });
 
 test('add-text-to-image fixture runs through the real controls: placement, outline, size clamp, fitting, refusals', async ({ page }) => {
@@ -252,7 +170,7 @@ test('add-text-to-image landing reflows at tablet and desktop widths without hor
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/add-text-to-image/');
     await expectPublicGuide(page);
-    await expect(page.locator('.at-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

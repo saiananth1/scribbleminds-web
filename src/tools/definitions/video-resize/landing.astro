@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const resizeChoices = [
+  {
+    situation: 'Clip too wide for a chat thread or upload form',
+    advice: 'Set a narrower Width and send the smaller-frame copy where the full-size recording was refused.',
+  },
+  {
+    situation: 'Unsure whether the clip will still look right',
+    advice: 'Check the shape and length first so the resize starts from the right source, then return here to scale it.',
+    next: { label: 'Preview duration and shape first', href: '/media-tools/video-inspector/' },
+  },
+  {
+    situation: 'Resized copy still too heavy to send',
+    advice: 'Shrink the resized copy by quality as well as frame size to cut the weight further.',
+    next: { label: 'Compress the resized copy', href: '/media-tools/video-compress/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="video-resize-example">
+    <h2 id="video-resize-example" tabindex="-1">Example: phone clip made upload-friendly</h2>
+    <p>A tall phone recording meant for a form with a strict frame cap goes in with a narrower Width set. Keep the tab visible while the clip replays.</p>
+    <p>The download keeps the same shape and full length, with the soundtrack in sync and no stretched faces.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="video-resize-decisions"
+    title="Pick a narrower frame for the job"
+    intro="Match the output width to where the video will be watched."
+    options={resizeChoices}
+  />
+</ToolLandingGuide>

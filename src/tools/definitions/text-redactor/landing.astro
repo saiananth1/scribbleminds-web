@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'Sharing a ticket but keeping reference numbers',
+    advice: 'Only the checked patterns and your comma-separated terms are masked. An invoice code such as 4821 passes through untouched unless you add it as a custom term.',
+  },
+  {
+    situation: 'Scrubbing a full log before posting it',
+    advice: 'Keep all three pattern toggles checked and add project codenames or user IDs as comma-separated terms. Masking is literal and case-insensitive, so one term covers every capitalisation.',
+  },
+  {
+    situation: 'Non-US phone formats in the text',
+    advice: 'The phone pattern targets US-shaped digit groups with an optional country code. Collect other formats first so nothing slips past the pass.',
+    next: { label: 'Find phone numbers with Extract Phone Numbers', href: '/text-tools/extract-phone-numbers/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="redactor-before-after">
+    <h2 id="redactor-before-after" tabindex="-1">Before and after: a ticket ready to share</h2>
+    <p>Pasting the line below with all three toggles on and the default mask produces three replacements:</p>
+    <pre><code>Contact Reyes, Amelia at hello@example.org or +1 (415) 555-0132 from 192.0.2.10 about invoice 4821.</code></pre>
+    <pre><code>Contact Reyes, Amelia at [REDACTED] or [REDACTED] from [REDACTED] about invoice 4821.</code></pre>
+    <p>The status line reads Redacted 3 match(es). Masking is pattern-based, so unusual spellings can slip through: re-read the redacted copy before sharing it anywhere.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="redact-what-stays"
+    title="What should stay visible?"
+    intro="Mask the identifiers; keep the context readable."
+    options={settingChoices}
+  />
+</ToolLandingGuide>

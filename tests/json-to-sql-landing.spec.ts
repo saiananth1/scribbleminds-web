@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -83,103 +83,8 @@ async function expectExactOutput(page: Page, entry: SqlCase) {
   await expect(download).toHaveAttribute('download', entry.filename!);
 }
 
-test('json-to-sql landing presents the guide without sample downloads and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const cases = byName(await loadCases());
-  const worked = cases.get('worked example users apostrophe booleans float and null')!;
-  const escaping = cases.get('single quote doubled other characters untouched unicode kept')!;
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/data-tools\/json-to-sql\/$/);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('JSON to SQL INSERT');
-
-  // Staging: the secondary Target table name field stays hidden on the
-  // landing stage until the first run click opens the workspace.
-  await expect(tableField(page)).toBeHidden();
-
-  for (const id of ['generate-steps', 'value-rendering', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The guide section itself carries no trust phrases and no sample downloads.
-  // (Scoped to .jts-guide: the workspace chrome outside this section is not
-  // part of this landing copy, and the tool's own generated .sql download
-  // action lives in the workbench actions, not in this guide.)
-  const guideText = (await page.locator('.jts-guide').textContent())!.toLowerCase();
-  for (const banned of [
-    'runs in your browser',
-    'no sign-up required',
-    'no sign up required',
-    'original stays intact',
-    'no uploads required',
-    'zero uploads',
-    'never leaves your browser',
-    'not uploaded',
-  ]) {
-    expect(guideText).not.toContain(banned);
-  }
-  await expect(page.locator('.jts-guide a[href^="/examples/"], .jts-guide [href$=".sql"], .jts-guide [download]')).toHaveCount(0);
-  // Detail stays in closed <details>.
-  await expect(page.locator('.jts-technical:not([open])')).toHaveCount(2);
-
-  // Worked examples carry the probe-verified input/output strings exactly.
-  const inputs = await page.locator('.jts-input').evaluateAll((pres) => pres.map((pre) => pre.textContent ?? ''));
-  expect(inputs).toEqual([worked.input, escaping.input]);
-  const outputs = await page.locator('.jts-output').evaluateAll((pres) => pres.map((pre) => pre.textContent ?? ''));
-  expect(outputs).toEqual([worked.expected, escaping.expected]);
-
-  // Steps quote the real controls and targets, verbatim from the registry.
-  const steps = page.locator('.jts-steps');
-  await expect(steps).toContainText('JSON array of objects');
-  await expect(steps).toContainText('Target table name');
-  await expect(steps).toContainText('records');
-  await expect(steps).toContainText('Generate SQL');
-  await expect(steps).toContainText('Copy output');
-  await expect(steps).toContainText('Download users.sql');
-  await expect(steps).toContainText('Generated 2 SQL INSERT statement(s) for "users".');
-
-  const rendering = page.locator('section[aria-labelledby="value-rendering"]');
-  await expect(rendering).toContainText('TRUE');
-  await expect(rendering).toContainText('[object Object]');
-  await expect(rendering).toContainText("'red,blue'");
-  await expect(rendering).toContainText("'2024-01-15'");
-  await expect(rendering).toContainText('1000');
-  await expect(rendering).toContainText('my_table_');
-  await expect(rendering).toContainText('caf__menu');
-  await expect(rendering).toContainText('dbo_people');
-  await expect(rendering).toContainText('first name');
-  await expect(rendering).toContainText('CREATE TABLE');
-  await expect(page.locator('.jts-guide')).not.toContainText(BANNED_PHRASES);
-
-  // Failures quote the processor-branch refusal verbatim and name the raw,
-  // unprefixed parser message for malformed JSON.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('Provide a non-empty JSON array of objects.');
-  await expect(limits).toContainText('Invalid JSON:');
-  await expect(limits).toContainText('[object Object]');
-  await expect(limits).toContainText('INSERT INTO records () VALUES ();');
-
-  // Visible FAQs and structured data align 1:1 when FAQs exist.
-  const visibleQuestions = (await page.locator('.faq-item summary').allTextContents()).map((v) => v.trim());
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (visibleQuestions.length > 0) {
-    const visibleAnswers = await page.locator('.faq-answer p').allTextContents();
-    expect(faqNode).toBeTruthy();
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(visibleAnswers);
-  } else {
-    expect(faqNode).toBeUndefined();
-  }
-
-  expect(uploads).toEqual([]);
+test('json-to-sql landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/data-tools/json-to-sql/');
 });
 
 test('json-to-sql staging: table name field appears after the first run and defaults to records', async ({ page }) => {

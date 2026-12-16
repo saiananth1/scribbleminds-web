@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -30,68 +30,8 @@ async function outputRows(page: Page) {
   );
 }
 
-test('aspect-ratio landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/utilities-tools\/aspect-ratio\/$/);
-  await expect(page.getByRole('heading', { name: 'Aspect Ratio Calculator', level: 1 })).toBeVisible();
-
-  for (const id of ['calculate-a-ratio', 'worked-examples', 'how-a-ratio-is-simplified', 'limits-and-clamping']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and outputs; there is no example download.
-  const steps = page.locator('.ar-steps');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('Height (px)');
-  await expect(steps).toContainText('Calculate Ratio');
-  await expect(steps).toContainText('Simplified Ratio');
-  await expect(steps).toContainText('Decimal Ratio');
-  await expect(steps).toContainText('Total Pixels');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples and the common-size table carry the probe-verified outputs.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('1920 × 1080');
-  await expect(examples).toContainText('Simplified Ratio 16:9');
-  await expect(examples).toContainText('2,073,600 px (2.07 MP)');
-  await expect(examples).toContainText('1200 × 800');
-  await expect(examples).toContainText('Simplified Ratio 3:2');
-  await expect(examples).toContainText('683:384');
-  await expect(examples).toContainText('1.7786');
-  const table = page.locator('.ar-scroll table');
-  await expect(table).toContainText('2560 × 1440');
-  await expect(table).toContainText('43:18');
-  await expect(table).toContainText('9:16');
-  await expect(table).toContainText('1:1');
-  expect(await table.locator('tr').count()).toBe(9);
-
-  // Technical detail stays in a closed disclosure until opened.
-  const details = page.locator('.ar-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('1920:1081');
-  await expect(details).toContainText('1:1080');
-  await expect(page.locator('section[aria-labelledby="limits-and-clamping"]')).toContainText('1:800');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Aspect Ratio Calculator', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('aspect-ratio landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/utilities-tools/aspect-ratio/');
 });
 
 test('aspect-ratio replay with the defaults: 1920 × 1080 is 16:9', async ({ page }) => {

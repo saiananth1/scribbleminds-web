@@ -1,0 +1,351 @@
+many60 numeric= true meta= Sorted by “score” (ascending), 60 row(s). rowsLen= 50 fullRows= 61 textLines= 61 first= [ 'row01', '1' ] lastPreview= [ 'row49', '49' ]
+localeCompare checks:
+"apple" vs "Apple" = -1
+"Apple" vs "banana" = -1
+"banana" vs "Zed" = -1
+"10" vs "2" = -1
+"" vs "a" = -1
+"Item 2" vs "Item 10" = 1
+"Élan" vs "Zed" = -1
+"a" vs "B" = -1
+Number checks: [
+  [ '', 0, true ],
+  [ ' ', 0, true ],
+  [ '0x10', 16, true ],
+  [ '1e3', 1000, true ],
+  [ 'Infinity', Infinity, false ],
+  [ '-Infinity', -Infinity, false ],
+  [ 'NaN', NaN, false ],
+  [ '12a', NaN, false ],
+  [ '$5', NaN, false ],
+  [ '2024-01-05', NaN, false ],
+  [ ' 42 ', 42, true ],
+  [ '007', 7, true ],
+  [ '010', 10, true ],
+  [ '.5', 0.5, true ],
+  [ '5.', 5, true ],
+  [ '+3', 3, true ],
+  [ '1_000', NaN, false ]
+]
+BOM trim: "name" "name"
+
+=== worked example ===
+values= {"sortColumn":"score","direction":"desc","filterText":"Berlin"}
+numeric= true ci= 2
+meta= Sorted by “score” (descending), 3 row(s) matching “berlin”.
+text="name,city,score\nElena Rossi,Berlin,95\nMaya Chen,Berlin,72\nNoor Haddad,Berlin,58"
+rowsLen= 4
+
+=== worked example no filter ===
+values= {"sortColumn":"score","direction":"desc","filterText":""}
+numeric= true ci= 2
+meta= Sorted by “score” (descending), 5 row(s).
+text="name,city,score\nElena Rossi,Berlin,95\nMarcus Wright,London,91\nPriya Nair,Tokyo,88\nMaya Chen,Berlin,72\nNoor Haddad,Berlin,58"
+rowsLen= 6
+
+=== numeric ascending 9 10 100 2 negative decimal blank ===
+values= {"sortColumn":"score","direction":"asc","filterText":""}
+numeric= true ci= 1
+meta= Sorted by “score” (ascending), 9 row(s).
+text="item,score\nneg,-5\nblank,\nspaces, \nzero,0\ntwo,2\nfrac,2.5\nnine,9\nten,10\nhundred,100"
+rowsLen= 10
+
+=== numeric descending same ===
+values= {"sortColumn":"score","direction":"desc","filterText":""}
+numeric= true ci= 1
+meta= Sorted by “score” (descending), 9 row(s).
+text="item,score\nhundred,100\nten,10\nnine,9\nfrac,2.5\ntwo,2\nblank,\nspaces, \nzero,0\nneg,-5"
+rowsLen= 10
+
+=== text ascending names ===
+values= {"sortColumn":"name","direction":"asc","filterText":""}
+numeric= false ci= 0
+meta= Sorted by “name” (ascending), 4 row(s).
+text="name,score\nApple,2\nbanana,10\ncherry,100\nZed,7"
+rowsLen= 5
+
+=== text descending names ===
+values= {"sortColumn":"name","direction":"desc","filterText":""}
+numeric= false ci= 0
+meta= Sorted by “name” (descending), 4 row(s).
+text="name,score\nZed,7\ncherry,100\nbanana,10\nApple,2"
+rowsLen= 5
+
+=== mixed numeric and text column falls back to text ===
+values= {"sortColumn":"code","direction":"asc","filterText":""}
+numeric= false ci= 1
+meta= Sorted by “code” (ascending), 4 row(s).
+text="item,code\nten,10\ntwo,2\nnine,9\nword,x"
+rowsLen= 5
+
+=== mixed column descending ===
+values= {"sortColumn":"code","direction":"desc","filterText":""}
+numeric= false ci= 1
+meta= Sorted by “code” (descending), 4 row(s).
+text="item,code\nword,x\nnine,9\ntwo,2\nten,10"
+rowsLen= 5
+
+=== one Infinity cell flips column to text ===
+values= {"sortColumn":"score","direction":"asc","filterText":""}
+numeric= false ci= 1
+meta= Sorted by “score” (ascending), 3 row(s).
+text="item,score\nten,10\ntwo,2\nbig,Infinity"
+rowsLen= 4
+
+=== scientific and hex-looking cells are Number-finite ===
+values= {"sortColumn":"score","direction":"asc","filterText":""}
+numeric= true ci= 1
+meta= Sorted by “score” (ascending), 4 row(s).
+text="item,score\ntwo,2\nten,10\nhex,0x10\nkilo,1e3"
+rowsLen= 5
+
+=== dates are text mode ===
+values= {"sortColumn":"day","direction":"asc","filterText":""}
+numeric= false ci= 1
+meta= Sorted by “day” (ascending), 3 row(s).
+text="item,day\nearly,2023-12-31\nmid,2024-01-15\nlater,2024-03-05"
+rowsLen= 4
+
+=== ties ascending keep input order ===
+values= {"sortColumn":"score","direction":"asc","filterText":""}
+numeric= true ci= 2
+meta= Sorted by “score” (ascending), 4 row(s).
+text="name,team,score\nDi,Blue,10\nAna,Red,50\nBo,Blue,50\nCy,Red,50"
+rowsLen= 5
+
+=== ties descending keep input order ===
+values= {"sortColumn":"score","direction":"desc","filterText":""}
+numeric= true ci= 2
+meta= Sorted by “score” (descending), 4 row(s).
+text="name,team,score\nAna,Red,50\nBo,Blue,50\nCy,Red,50\nDi,Blue,10"
+rowsLen= 5
+
+=== text ties with case variants ascending ===
+values= {"sortColumn":"name","direction":"asc","filterText":""}
+numeric= false ci= 0
+meta= Sorted by “name” (ascending), 4 row(s).
+text="name,v\napple,1\nApple,2\nAPPLE,3\nbanana,4"
+rowsLen= 5
+
+=== empty sort column defaults to first column ===
+values= {"sortColumn":"","direction":"asc","filterText":""}
+numeric= true ci= 0
+meta= Sorted by “score” (ascending), 3 row(s).
+text="score,name\n2,Ana\n10,Zed\n100,Bo"
+rowsLen= 4
+
+=== unknown sort column falls back to first column ===
+values= {"sortColumn":"nope","direction":"asc","filterText":""}
+numeric= false ci= 0
+meta= Sorted by “name” (ascending), 3 row(s).
+text="name,score\nAna,2\nBo,100\nZed,10"
+rowsLen= 4
+
+=== case-mismatched sort column falls back to first column ===
+values= {"sortColumn":"Score","direction":"asc","filterText":""}
+numeric= false ci= 0
+meta= Sorted by “name” (ascending), 3 row(s).
+text="name,score\nAna,2\nBo,100\nZed,10"
+rowsLen= 4
+
+=== space-padded sort column falls back to first column ===
+values= {"sortColumn":" score","direction":"asc","filterText":""}
+numeric= false ci= 0
+meta= Sorted by “name” (ascending), 3 row(s).
+text="name,score\nAna,2\nBo,100\nZed,10"
+rowsLen= 4
+
+=== first row is always header excluded from sort and filter ===
+values= {"sortColumn":"","direction":"asc","filterText":"9"}
+numeric= true ci= 0
+meta= Sorted by “9” (ascending), 0 row(s) matching “9”.
+text="9,10"
+rowsLen= 1
+
+=== filter matches only header text gives zero data rows ===
+values= {"sortColumn":"name","direction":"asc","filterText":"city"}
+numeric= false ci= 0
+meta= Sorted by “name” (ascending), 0 row(s) matching “city”.
+text="name,city"
+rowsLen= 1
+
+=== filter case-insensitive substring any column ===
+values= {"sortColumn":"name","direction":"asc","filterText":"READY"}
+numeric= false ci= 0
+meta= Sorted by “name” (ascending), 2 row(s) matching “ready”.
+text="name,city,note\nAna,Porto,Ready\nCy,Porto,READy-now"
+rowsLen= 3
+
+=== filter crosses cell boundary via single-space join ===
+values= {"sortColumn":"first","direction":"asc","filterText":"w Yo"}
+numeric= false ci= 0
+meta= Sorted by “first” (ascending), 1 row(s) matching “w yo”.
+text="first,last\nNew,York"
+rowsLen= 2
+
+=== filter with leading space is not trimmed ===
+values= {"sortColumn":"name","direction":"asc","filterText":" Berlin"}
+numeric= false ci= 0
+meta= Sorted by “name” (ascending), 1 row(s) matching “ berlin”.
+text="name,city\nAna,Berlin"
+rowsLen= 2
+
+=== filter spaces only ===
+values= {"sortColumn":"name","direction":"asc","filterText":" "}
+numeric= false ci= 0
+meta= Sorted by “name” (ascending), 2 row(s) matching “ ”.
+text="name,city\nAna,Berlin\nBo,Paris"
+rowsLen= 3
+
+=== filter no match still outputs header ===
+values= {"sortColumn":"name","direction":"asc","filterText":"zzz"}
+numeric= false ci= 0
+meta= Sorted by “name” (ascending), 0 row(s) matching “zzz”.
+text="name,city"
+rowsLen= 1
+
+=== ragged short and long rows numeric sort ===
+values= {"sortColumn":"score","direction":"asc","filterText":""}
+numeric= true ci= 1
+meta= Sorted by “score” (ascending), 4 row(s).
+text="name,score,extra\nAna\nBo,2,x,y\nCy,5\nZed,10"
+rowsLen= 5
+
+=== ragged short rows text sort ===
+values= {"sortColumn":"city","direction":"asc","filterText":""}
+numeric= false ci= 1
+meta= Sorted by “city” (ascending), 3 row(s).
+text="name,city\nZed\nBo,Lima,extra\nAna,Porto"
+rowsLen= 4
+
+=== header trimming and empty header fallback single ===
+values= {"sortColumn":"score","direction":"asc","filterText":""}
+numeric= true ci= 2
+meta= Sorted by “score” (ascending), 2 row(s).
+text="name,column2,score\nBo,y,2\nAna,x,10"
+rowsLen= 3
+
+=== two empty headers fallback naming ===
+values= {"sortColumn":"score","direction":"asc","filterText":""}
+numeric= true ci= 2
+meta= Sorted by “score” (ascending), 2 row(s).
+text="column1,column1,score\nBo,y,2\nAna,x,10"
+rowsLen= 3
+
+=== duplicate header names indexOf picks first match ===
+values= {"sortColumn":"name","direction":"asc","filterText":""}
+numeric= false ci= 0
+meta= Sorted by “name” (ascending), 2 row(s).
+text="name,name\nAna,2\nZed,10"
+rowsLen= 3
+
+=== semicolon first line comma output ===
+values= {"sortColumn":"score","direction":"asc","filterText":""}
+numeric= true ci= 1
+meta= Sorted by “score” (ascending), 2 row(s).
+text="name,score\nAna,2\nZed,10"
+rowsLen= 3
+
+=== tab first line comma output ===
+values= {"sortColumn":"score","direction":"asc","filterText":""}
+numeric= true ci= 1
+meta= Sorted by “score” (ascending), 2 row(s).
+text="name,score\nAna,2\nZed,10"
+rowsLen= 3
+
+=== blank first line falls back to comma ===
+values= {"sortColumn":"name","direction":"asc","filterText":""}
+numeric= false ci= 0
+meta= Sorted by “name;score” (ascending), 2 row(s).
+text="name;score\nAna;2\nZed;10"
+rowsLen= 3
+
+=== header only ===
+values= {"sortColumn":"score","direction":"asc","filterText":""}
+numeric= true ci= 1
+meta= Sorted by “score” (ascending), 0 row(s).
+text="name,score"
+rowsLen= 1
+
+=== header only with filter ===
+values= {"sortColumn":"score","direction":"asc","filterText":"ana"}
+numeric= true ci= 1
+meta= Sorted by “score” (ascending), 0 row(s) matching “ana”.
+text="name,score"
+rowsLen= 1
+
+=== quoted comma and doubled quote survive sort ===
+values= {"sortColumn":"name","direction":"asc","filterText":""}
+numeric= false ci= 0
+meta= Sorted by “name” (ascending), 2 row(s).
+text="name,note\nAna,plain\n\"Reyes, Amelia\",\"Said \"\"ready\"\"\""
+rowsLen= 3
+
+=== data cell spaces preserved and numeric Number handles spaces ===
+values= {"sortColumn":"score","direction":"asc","filterText":""}
+numeric= true ci= 1
+meta= Sorted by “score” (ascending), 2 row(s).
+text="name,score\nBo,2\n Ana , 10 "
+rowsLen= 3
+
+=== CRLF input LF output ===
+values= {"sortColumn":"score","direction":"asc","filterText":""}
+numeric= true ci= 1
+meta= Sorted by “score” (ascending), 2 row(s).
+text="name,score\nAna,2\nZed,10"
+rowsLen= 3
+
+=== leading-zero and decimal text preserved numeric order ===
+values= {"sortColumn":"code","direction":"asc","filterText":""}
+numeric= true ci= 1
+meta= Sorted by “code” (ascending), 4 row(s).
+text="item,code\nc,1.0\nd,03\na,007\nb,010"
+rowsLen= 5
+
+=== empty input ===
+values= {"sortColumn":"score","direction":"asc","filterText":""}
+ERROR: Enter CSV text (or import a .csv file) first.
+
+=== whitespace only ===
+values= {"sortColumn":"score","direction":"asc","filterText":""}
+ERROR: Enter CSV text (or import a .csv file) first.
+
+=== commas only ===
+values= {"sortColumn":"score","direction":"asc","filterText":""}
+ERROR: Enter CSV text (or import a .csv file) first.
+
+=== stray quote swallows following delimiter ===
+values= {"sortColumn":"","direction":"asc","filterText":""}
+numeric= true ci= 0
+meta= Sorted by “ab,c
+d,e” (ascending), 0 row(s).
+text="\"ab,c\nd,e\""
+rowsLen= 1
+
+=== unclosed quote swallows rest ===
+values= {"sortColumn":"name","direction":"asc","filterText":""}
+numeric= false ci= 0
+meta= Sorted by “name” (ascending), 1 row(s).
+text="name,score\n\"abc,10\nxyz,2\""
+rowsLen= 2
+
+=== invalid direction value treated ascending in processor ===
+values= {"sortColumn":"score","direction":"sideways","filterText":""}
+numeric= true ci= 1
+meta= Sorted by “score” (ascending), 2 row(s).
+text="name,score\nAna,2\nZed,10"
+rowsLen= 3
+
+=== BOM at start header trim check ===
+values= {"sortColumn":"score","direction":"asc","filterText":""}
+numeric= true ci= 1
+meta= Sorted by “score” (ascending), 2 row(s).
+text="name,score\nAna,2\nZed,10"
+rowsLen= 3
+
+=== accessor text Item 2 vs Item 10 localeCompare no numeric option ===
+values= {"sortColumn":"item","direction":"asc","filterText":""}
+numeric= false ci= 0
+meta= Sorted by “item” (ascending), 3 row(s).
+text="item,v\nItem 1,3\nItem 10,1\nItem 2,2"
+rowsLen= 4

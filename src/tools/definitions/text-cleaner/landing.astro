@@ -1,0 +1,56 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const cleanupChoices = [
+  {
+    situation: 'Guest lists or rotas repeating the same entries',
+    advice:
+      'Pick the dedupe choice so the first copy of each cleaned line stays and later repeats drop. Standard trim keeps repeats when they matter.',
+    next: { label: 'Sort the tidied list A to Z', href: '/text-tools/sort-lines/' },
+  },
+  {
+    situation: 'Web pastes still showing markup or link text',
+    advice:
+      'Use the strip tags choice for page markup or the remove links choice for web and email addresses. Surviving words get the same trim as a standard tidy.',
+    next: { label: 'Pull out only the addresses first', href: '/text-tools/extract-from-text/' },
+  },
+  {
+    situation: 'Blank rows breaking a form or list paste',
+    advice:
+      'Stay on the standard trim, which drops every empty line after trimming edges. Paste the result straight into its destination.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="text-cleaner-example">
+    <h2 id="text-cleaner-example" tabindex="-1">Example: an agenda with gaps and blank rows</h2>
+    <p>Agenda notes copied from a chat app often arrive with doubled gaps and empty rows between items. Paste this list with Cleaning mode on the standard trim:</p>
+    <pre><code>  Saturday agenda
+
+Priya   —   hall setup
+Tomas  —  welcome desk
+
+Amara   —   tea station</code></pre>
+    <p>The tool reports <strong>Cleaned to 4 non-empty line(s)</strong> and returns each item trimmed with single gaps. Blank rows vanish and doubled gaps collapse.</p>
+    <p>Words keep their order and spelling throughout. Only spacing and empty lines change.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="text-cleaner-decisions"
+    title="Choosing the right cleanup"
+    intro="Match the mode to what clutters your paste before you copy the result."
+    options={cleanupChoices}
+  />
+</ToolLandingGuide>

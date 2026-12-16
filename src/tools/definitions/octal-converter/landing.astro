@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const octalChoices = [
+  {
+    situation: 'Decoding an octal dump you received',
+    advice: 'Paste the groups into Input text with Mode set to decode. Each trio resolves to one byte, and bytes that belong together return as one character.',
+    next: { label: 'Inspect the characters with Unicode Inspector', href: '/developer-tools/unicode-inspector/' },
+  },
+  {
+    situation: 'Comparing octal with binary output',
+    advice: 'Encode the same word here, then run it through the binary converter. Both outputs describe identical bytes and differ only in base.',
+    next: { label: 'Encode the same text in binary', href: '/developer-tools/binary-converter/' },
+  },
+  {
+    situation: 'Handling words with accented letters',
+    advice: 'Expect several groups per accented letter, since each byte gets its own trio. Decode the full run together rather than converting letters one by one.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="octal-converter-example">
+    <h2 id="octal-converter-example" tabindex="-1">Example: Hi! in both directions</h2>
+    <p>Type <code>Hi!</code> into Input text with Mode set to encode. The tool returns <code>110 151 041</code>, one three-digit group for each letter and the exclamation mark.</p>
+    <p>Switch Mode to decode and paste <code>110 151 041</code> back in. The same groups resolve to <code>Hi!</code> again, which makes round-tripping a quick way to check a conversion.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="octal-converter-decisions"
+    title="Encoding text or decoding octal"
+    intro="Match the direction to your starting material, then compare bases when one view is not enough."
+    options={octalChoices}
+  />
+</ToolLandingGuide>

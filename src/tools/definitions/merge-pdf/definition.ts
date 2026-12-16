@@ -62,7 +62,7 @@ export default defineTool({
           },
           {
             question: 'When are my files uploaded?',
-            answer: 'Merging and downloading run on your device. If you choose Share privately and create a link, the finished PDF is uploaded for the verified recipient you specify. Private sharing accepts files up to 10 MB.',
+            answer: 'Merging and downloading run on your device. Nothing is uploaded.',
           },
         ],
         relatedSlugs: ['split-pdf', 'organize-pdf', 'extract-pdf-pages', 'delete-pdf-pages', 'compress-pdf', 'pdf-converter'],

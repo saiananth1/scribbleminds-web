@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const savingsChoices = [
+  {
+    situation: 'Facing a fixed deadline such as a house deposit date',
+    advice: 'Raise Monthly savings ($) first, since larger deposits cut the count faster than a small rate change. Compare the new Months Needed against the deadline before touching anything else.',
+  },
+  {
+    situation: 'Starting from zero with deposits only',
+    advice: 'Set Already saved ($) to 0 to model a fresh plan funded purely by monthly deposits. When the question is what recurring deposits grow into, project the ending balance instead.',
+    next: { label: 'Project deposits in Monthly SIP Investment Calculator', href: '/utilities-tools/sip-calculator/' },
+  },
+  {
+    situation: 'Saving for something years away',
+    advice: 'A timeline ignores rising prices, so a distant target costs more by the time you arrive. Shrink the goal for inflation before entering it as Target goal ($).',
+    next: { label: 'Adjust for inflation in Inflation Calculator', href: '/utilities-tools/inflation-calculator/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="savings-goal-example">
+    <h2 id="savings-goal-example" tabindex="-1">Example: a 25,000 target from 5,000 saved</h2>
+    <p>At the defaults — Target goal ($) 25,000, Already saved ($) 5,000, Monthly savings ($) 500, and Annual APY (%) 4 — the rows read Remaining Target USD 20,000.00, Months Needed 37, and Years Needed 3.08. The headline reports 37 month(s) (3.1 years) to reach the goal.</p>
+    <p>Set Annual APY (%) to 0 and the same plan needs exactly 40 months, since the balance then grows by deposits alone. Each month the tool credits one twelfth of the APY before adding the deposit, so any positive rate pulls the count below straight division.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="savings-goal-decisions"
+    title="Tuning the plan to reach the date"
+    intro="Adjust deposits, rate, or starting point, then follow up where the numbers lead."
+    options={savingsChoices}
+  />
+</ToolLandingGuide>

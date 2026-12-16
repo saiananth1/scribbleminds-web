@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -104,98 +104,8 @@ async function expectExactResult(page: Page, entry: TsCase) {
   await expect(download).toHaveAttribute('download', entry.downloadFilename);
 }
 
-test('json-to-typescript landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const book = await loadCases();
-  const cases = byName(book.cases);
-  const worked = cases.get('flat and nested object becomes named interfaces, root first')!;
-  const second = cases.get(
-    'array of objects with differing keys keeps only the first element shape, no optional markers',
-  )!;
-  const customRoot = cases.get('custom root name names the root interface')!;
-  expect(worked.input).toBe(book.workedInput);
-  expect(worked.expected).toBe(book.workedOutput);
-  expect(second.input).toBe(book.secondInput);
-  expect(second.expected).toBe(book.secondOutput);
-  expect(customRoot.rootName).toBe('UserProfile');
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/data-tools\/json-to-typescript\/$/);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('JSON to TypeScript');
-
-  for (const id of ['generate-types', 'worked-examples', 'inference-rules', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The root name field starts filled with the registry default, even while
-  // it is stage-hidden on the landing view.
-  await expect(rootField(page)).toHaveValue('Root');
-
-  // Steps quote the real controls; the guide itself carries no trust phrases
-  // and no example download (the workbench .d.ts download offered after a
-  // run is asserted in the replay test below).
-  const steps = page.locator('.jt-steps');
-  await expect(steps).toContainText('JSON payload');
-  await expect(steps).toContainText('Root interface name');
-  await expect(steps).toContainText('Generate Types');
-  await expect(steps).toContainText('Generated TypeScript definitions for Root.');
-  await expect(steps).toContainText('userprofile.d.ts');
-  await expect(page.locator('.jt-guide a[href^="/examples/"], .jt-guide [download]')).toHaveCount(0);
-  await expect(page.locator('.jt-guide')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verified before/after text exactly.
-  const inputs = await page.locator('.jt-input').evaluateAll((pres) => pres.map((pre) => pre.textContent ?? ''));
-  expect(inputs).toEqual([book.workedInput, book.secondInput]);
-  const outputs = await page.locator('.jt-output').evaluateAll((pres) => pres.map((pre) => pre.textContent ?? ''));
-  expect(outputs).toEqual([book.workedOutput, book.secondOutput]);
-
-  const inference = page.locator('section[aria-labelledby="inference-rules"]');
-  await expect(inference).toContainText('no integer distinction');
-  await expect(inference).toContainText('Billing_address');
-  await expect(inference).toContainText('Firstname');
-  await expect(inference).toContainText('(number | string | boolean | null)[]');
-  await expect(inference).toContainText('unknown[]');
-  await expect(inference).toContainText('LinesItem');
-  await expect(inference).toContainText('RootItem');
-  await expect(inference).toContainText('"first-name": string;');
-
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('No optional properties are inferred');
-  await expect(limits).toContainText('giftWrap');
-  await expect(limits).toContainText('first shape wins');
-  await expect(limits).toContainText('myroot');
-  await expect(limits).toContainText('export type my root = string;');
-  await expect(limits).toContainText('Invalid JSON:');
-
-  // Detail stays in a single closed disclosure.
-  const details = page.locator('.jt-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('600 lines');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('120,000 characters');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('.d.ts');
-
-  // Visible FAQs and structured data align 1:1 when FAQs exist.
-  const visibleQuestions = (await page.locator('.faq-item summary').allTextContents()).map((v) => v.trim());
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (visibleQuestions.length > 0) {
-    const visibleAnswers = await page.locator('.faq-answer p').allTextContents();
-    expect(faqNode).toBeTruthy();
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(visibleAnswers);
-  } else {
-    expect(faqNode).toBeUndefined();
-  }
-
-  expect(uploads).toEqual([]);
+test('json-to-typescript landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/data-tools/json-to-typescript/');
 });
 
 test('json-to-typescript replay: every live case produces the exact TypeScript through the real controls, including a custom root name', async ({ page }) => {

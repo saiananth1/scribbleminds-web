@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -51,84 +51,8 @@ async function uploadAlpha(page: Page) {
   await page.locator('input[type=file]').setInputFiles(alphaPng);
 }
 
-test('image-convert landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    const url = new URL(request.url());
-    if (!['http:', 'https:'].includes(url.protocol)) return;
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/image-convert/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/image-convert\/$/);
-  await expect(page.getByRole('heading', { name: 'Image Converter', level: 1 })).toBeVisible();
-
-  for (const id of ['format-consequences', 'worked-example', 'quality-per-format', 'limits-downloads']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-
-  // No trust phrases, and no download affordance in the guide or output stage yet.
-  const stackText = (await page.locator('.tool-marketing-stack').textContent()) ?? '';
-  for (const pattern of BANNED) {
-    expect(stackText, String(pattern)).not.toMatch(pattern);
-  }
-  await expect(page.locator('.tool-marketing-stack').getByRole('link', { name: /Download/ })).toHaveCount(0);
-  await expect(page.locator('[data-wb-output] a')).toHaveCount(0);
-
-  // Fixture matches the probe record quoted in the landed worked example.
-  const cases = JSON.parse(await readFile(casesPath, 'utf8')) as {
-    fixture: { bytes: number; width: number; height: number; pixels: Record<string, number[]> };
-  };
-  expect(cases.fixture).toMatchObject({ bytes: 111, width: 32, height: 24 });
-  expect(cases.fixture.pixels.opaqueRed_8_12).toEqual([204, 32, 32, 255]);
-  expect(cases.fixture.pixels.transparent_20_4).toEqual([255, 0, 255, 0]);
-  expect(cases.fixture.pixels.semiBlue_24_12).toEqual([0, 64, 255, 128]);
-  const fixtureBytes = await readFile(alphaPng);
-  expect(fixtureBytes.length).toBe(cases.fixture.bytes);
-  expect(isPng(fixtureBytes)).toBe(true);
-  await expect(sharp(fixtureBytes).metadata()).resolves.toMatchObject({ format: 'png', width: 32, height: 24, hasAlpha: true });
-
-  // Format consequences, scoped to their sections (strict-mode safe).
-  const consequences = page.locator('section[aria-labelledby="format-consequences"]');
-  await expect(consequences).toContainText('alpha channel');
-  await expect(consequences).toContainText('cannot bring the clear areas back');
-  await expect(consequences.locator('a[href="/image-tools/png-to-jpg/"]')).toBeVisible();
-  await expect(consequences.locator('a[href="/image-tools/png-to-webp/"]')).toBeVisible();
-  await expect(consequences).toContainText('no lossless switch');
-
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  for (const text of ['probe-alpha.png', '32 × 24', '111', '204, 32, 32', 'probe-alpha.webp', 'probe-alpha.jpg', 'paints no fill', 'chosen by the encoder']) {
-    await expect(worked).toContainText(text);
-  }
-
-  const quality = page.locator('section[aria-labelledby="quality-per-format"]');
-  await expect(quality).toContainText('starts at 85');
-  await expect(quality).toContainText('rounded and clamped to 1–100');
-  await expect(quality).toContainText('encodes as 1');
-  await expect(quality).toContainText('does not shrink a PNG output');
-  await expect(quality).toContainText('no lossless WebP mode');
-  await expect(quality).toContainText('adds another lossy generation');
-
-  // Limits stay in a closed disclosure until opened.
-  const limits = page.locator('section[aria-labelledby="limits-downloads"]');
-  const details = limits.locator('details.ic-technical');
-  await expect(details).not.toHaveAttribute('open', '');
-  await expect(details.locator('summary')).toContainText('Technical details and limits');
-  const limitsText = (await limits.textContent()) ?? '';
-  expect(limitsText).toContain('40,000,000 pixels');
-  expect(limitsText).toContain('archive.tar.webp');
-  expect(limitsText).toContain('not renumbered');
-  expect(limitsText).toContain('converted-images.zip');
-  await details.locator('summary').click();
-  await expect(details).toContainText('Choose at least one image first.');
-  await expect(details).toContainText('Image exceeds the 40-megapixel browser canvas limit.');
-
-  expect(uploads).toEqual([]);
+test('image-convert landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/image-convert/');
 });
 
 test('image-convert replays the probe fixture to PNG, JPG and WebP at unchanged dimensions', async ({ page }) => {

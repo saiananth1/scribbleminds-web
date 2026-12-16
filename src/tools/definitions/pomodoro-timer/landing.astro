@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const pomodoroChoices = [
+  {
+    situation: 'Standard 25 / 5 sprint vs. deep 50 / 10 block',
+    advice: 'Keep the default 25 and 5 minutes for rapid tasks, or set Focus (min) to 60 (shown as 1:00:00) and Break (min) to 10 for longer writing or coding blocks.',
+  },
+  {
+    situation: 'You only need a single countdown with seconds',
+    advice: 'Switch to a plain countdown when you do not want an automatic break phase or need sub-minute second precision.',
+    next: { label: 'Set one countdown with Countdown Timer', href: '/utilities-tools/timer/' },
+  },
+  {
+    situation: 'You want to track total open-ended session time',
+    advice: 'Measure how long a task actually takes without fixed interval alarms, using checkpoints as you switch subtasks.',
+    next: { label: 'Time open work with Stopwatch', href: '/utilities-tools/stopwatch/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="pomodoro-cycle-timeline">
+    <h2 id="pomodoro-cycle-timeline" tabindex="-1">How one focus-and-break cycle plays out</h2>
+    <p>With the defaults of <strong>25</strong> minutes focus and <strong>5</strong> minutes break, selecting <strong>Start Timer</strong> begins at <strong>25:00</strong> with status <em>Focus session — cycle 1.</em> When focus reaches zero, a single 880 Hz chime sounds and the clock switches immediately to <strong>05:00</strong> for your break. When the break finishes at <strong>00:00</strong>, two 880 Hz tones sound and status reads <em>Time is up!</em></p>
+    <p>Keep this tab open with device volume on so you hear the focus-to-break transition. Note that <strong>Pause</strong> freezes the clock, and clicking <strong>Start Timer</strong> afterward restarts the Focus interval from the full <strong>Focus (min)</strong> field rather than resuming mid-session; there is no automatic cycle counter across breaks.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="pomodoro-session-options"
+    title="Picking focus lengths and switching timers"
+    intro="Adjust Focus (min) and Break (min) to match your task rhythm, or switch tools when your session style changes."
+    options={pomodoroChoices}
+  />
+</ToolLandingGuide>

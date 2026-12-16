@@ -1,0 +1,54 @@
+Catalogue parsed from dev-suite.ts http-status CODES literal: 17 entries
+Range: 200-504; classes: {"2xx":3,"3xx":3,"4xx":7,"5xx":4}
+  0: 200 — OK — Standard success response
+  1: 201 — Created — Resource created successfully
+  2: 204 — No Content — Success with empty response body
+  3: 301 — Moved Permanently — Permanent URL redirect
+  4: 302 — Found — Temporary URL redirect
+  5: 304 — Not Modified — Cached copy is still valid
+  6: 400 — Bad Request — Malformed syntax or invalid parameters
+  7: 401 — Unauthorized — Authentication required or failed
+  8: 403 — Forbidden — Authenticated but lacks permission
+  9: 404 — Not Found — Requested resource does not exist
+  10: 409 — Conflict — State conflict (e.g. duplicate resource)
+  11: 422 — Unprocessable Entity — Validation error on well-formed payload
+  12: 429 — Too Many Requests — Rate limit exceeded
+  13: 500 — Internal Server Error — Unhandled server-side failure
+  14: 502 — Bad Gateway — Invalid response from upstream server
+  15: 503 — Service Unavailable — Server overloaded or under maintenance
+  16: 504 — Gateway Timeout — Upstream server did not respond in time
+OK 34 cases; 17 coded entries probed
+empty query returns full table :: query="" :: 17 matching status code(s) :: rows=17
+whitespace-only query returns full table (trimmed empty) :: query="   " :: 17 matching status code(s) :: rows=17
+exact code 200 finds OK :: query="200" :: 1 matching status code(s) :: rows=1
+exact code 301 finds Moved Permanently :: query="301" :: 1 matching status code(s) :: rows=1
+exact code 404 finds Not Found :: query="404" :: 1 matching status code(s) :: rows=1
+exact code 429 finds Too Many Requests :: query="429" :: 1 matching status code(s) :: rows=1
+exact code 504 finds Gateway Timeout :: query="504" :: 1 matching status code(s) :: rows=1
+uppercase NOT FOUND normalised :: query="NOT FOUND" :: 1 matching status code(s) :: rows=1
+meaning words Rate limit find Too Many Requests :: query="Rate limit" :: 1 matching status code(s) :: rows=1
+gateway word finds Bad Gateway and Gateway Timeout :: query="gateway" :: 2 matching status code(s) :: rows=2
+timeout word finds only Gateway Timeout among coded rows :: query="timeout" :: 1 matching status code(s) :: rows=1
+server word widens to four coded 5xx rows :: query="server" :: 4 matching status code(s) :: rows=4
+redirect word finds permanent and temporary rows :: query="redirect" :: 2 matching status code(s) :: rows=2
+two-digit prefix 40 finds five coded 4xx rows :: query="40" :: 5 matching status code(s) :: rows=5
+two-digit prefix 50 finds four coded 5xx rows :: query="50" :: 4 matching status code(s) :: rows=4
+single digit 2 catches every coded code containing a 2 :: query="2" :: 7 matching status code(s) :: rows=7
+auth fragment finds Unauthorized and Forbidden rows :: query="auth" :: 2 matching status code(s) :: rows=2
+padded 429 trimmed to exact code :: query="  429  " :: 1 matching status code(s) :: rows=1
+uppercase GATEWAY normalised :: query="GATEWAY" :: 2 matching status code(s) :: rows=2
+cross-boundary code and status 404 Not matches :: query="404 Not" :: 1 matching status code(s) :: rows=1
+cross-boundary status and meaning Not Found Requested matches :: query="Not Found Requested" :: 1 matching status code(s) :: rows=1
+cross-boundary name and meaning Gateway Timeout Upstream matches :: query="Gateway Timeout Upstream" :: 1 matching status code(s) :: rows=1
+partial name creat finds Created :: query="creat" :: 1 matching status code(s) :: rows=1
+error word finds validation error and Internal Server Error :: query="error" :: 2 matching status code(s) :: rows=2
+double space inside text finds nothing :: query="404  Not" :: 0 matching status code(s) :: rows=0
+class text 5xx is not a filter and finds nothing :: query="5xx" :: 0 matching status code(s) :: rows=0
+class text 4xx is not a filter and finds nothing :: query="4xx" :: 0 matching status code(s) :: rows=0
+unknown code 999 returns header only :: query="999" :: 0 matching status code(s) :: rows=0
+uncoded code 418 returns header only :: query="418" :: 0 matching status code(s) :: rows=0
+uncoded code 202 returns header only :: query="202" :: 0 matching status code(s) :: rows=0
+uncoded code 100 returns header only :: query="100" :: 0 matching status code(s) :: rows=0
+uncoded code 501 returns header only :: query="501" :: 0 matching status code(s) :: rows=0
+uncoded code 405 returns header only :: query="405" :: 0 matching status code(s) :: rows=0
+unknown text returns header only :: query="zzzz-not-a-code" :: 0 matching status code(s) :: rows=0

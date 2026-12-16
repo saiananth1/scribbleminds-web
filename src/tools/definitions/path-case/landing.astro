@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const pathDecisions = [
+  {
+    situation: 'Naming nested routes or folders',
+    advice: 'Paste the multi-word label and copy the slash-joined result as one route. Each segment stays lowercase, so the address reads the same everywhere it appears.',
+    next: { label: 'Turn the same words into dotted keys', href: '/developer-tools/dot-case/' },
+  },
+  {
+    situation: 'Tidying labels that mix capitals and separators',
+    advice: 'Leave mixed input as it is. Camel humps split like spaces do, and runs of separators collapse into a single slash.',
+  },
+  {
+    situation: 'Building a web address from a heading',
+    advice: 'Use the path output for the section structure. When the title holds accents, generate the final piece separately so marks strip away cleanly.',
+    next: { label: 'Generate clean URL slugs', href: '/developer-tools/slug-generator/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="path-case-example">
+    <h2 id="path-case-example" tabindex="-1">Example: from a feature name to route segments</h2>
+    <p>Paste <code>User Profile Settings</code> into <strong>Input text</strong> and select <strong>Path Case</strong>. Each word drops to lowercase and slashes join the segments:</p>
+    <pre><code>user/profile/settings</code></pre>
+    <p>Mixed input follows the same path. Pasting <code>userProfile_Settings-Page</code> returns <code>user/profile/settings/page</code>, because camel humps and separator runs each start a new segment.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="path-case-decisions"
+    title="Choosing slash-joined segments"
+    intro="Match the output to where the path will live before copying it."
+    options={pathDecisions}
+  />
+</ToolLandingGuide>

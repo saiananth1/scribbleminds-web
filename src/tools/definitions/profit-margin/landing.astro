@@ -1,0 +1,45 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const marginChoices = [
+  {
+    situation: 'Reading the two percentages together',
+    advice: 'Margin divides profit by Selling price while markup divides by Unit cost. Cost 60 sold for 100 reports Margin 40% with Markup 66.67% on Gross Profit 40.00, and both read 0% only when price equals cost.',
+  },
+  {
+    situation: 'Sanity-checking a doubling keystone price',
+    advice: 'Cost 25 sold for 50 reports Margin 50% with Markup 100%. Below-cost pricing stays negative instead of erroring, such as cost 80 at price 60 reading Margin -33.33% with Markup -25%.',
+  },
+  {
+    situation: 'Turning a margin target into units to sell',
+    advice: 'Once the per-unit profit is acceptable, convert fixed overhead into a unit target and the revenue that target produces.',
+    next: { label: 'Convert overhead in Break-Even Calculator', href: '/business-tools/break-even-calculator/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="profit-margin-reading-example">
+    <h2 id="profit-margin-reading-example" tabindex="-1">Example: 100 price on 60 cost keeps 40.00 profit</h2>
+    <p>At the defaults—Selling price 100 and Unit cost 60—the rows read Sale Price 100.00, Cost 60.00, Gross Profit 40.00, Gross Margin 40%, and Markup 66.67%, with the meta line showing Margin 40% first. Money rows carry two decimals with no currency prefix, and whole percents trim to 40% rather than 40.00%.</p>
+    <p>A zero Unit cost guards Markup to 0% instead of infinity, with Gross Margin 100%. Selling price floors at 0.01, so an empty or zero price on cost 60 collapses to extreme negative margin. There is no target-price solver here.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="profit-margin-decision-choices"
+    title="Deciding what the margin pair tells you"
+    intro="Use each percentage for its own job, then carry the profit into a volume plan."
+    options={marginChoices}
+  />
+</ToolLandingGuide>

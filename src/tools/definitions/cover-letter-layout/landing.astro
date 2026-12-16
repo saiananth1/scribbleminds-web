@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import type { Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,345 +10,37 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
 
-const sections = [
-  { id: 'format-letter', label: 'Format the letter' },
-  { id: 'worked-example', label: 'Worked example' },
-  { id: 'how-letter-is-assembled', label: 'How the letter is assembled' },
-  { id: 'limits-and-blank-fields', label: 'Limits and blank fields' },
-] as const;
-
-// Probe-verified against the processor in src/tools/suite/social-suite.ts
-// (cover-letter-layout branch) with .scratch/cover-letter-layout-probe/probe.mjs.
-// The date line is substituted: the tool writes today's UTC date as
-// YYYY-MM-DD (2026-05-20 in this example), so a run on another day changes
-// only that line. The full output below is 273 bytes.
-const workedInput = {
-  name: 'Jordan Patel',
-  recipient: 'Ms Amara Okafor',
-  body: 'I am applying for the Senior Product Engineer role. Over four years I have built offline-first reporting tools used by 12,000 clinic staff, cutting monthly reporting time from two days to three hours.',
-  date: '2026-05-20',
-} as const;
-
-const workedOutput = [
-  workedInput.name,
-  workedInput.date,
-  '',
-  `Dear ${workedInput.recipient},`,
-  '',
-  workedInput.body,
-  '',
-  'Sincerely,',
-  workedInput.name,
-].join('\n');
+const letterChecks = [
+  {
+    situation: 'Body pasted from a draft with extra spacing',
+    advice: 'Only the body ends are trimmed; internal paragraph breaks stay, so collapse each section to single blank lines before formatting.',
+    next: { label: 'Shape the matching resume in Resume Layout', href: '/career-tools/resume-layout/' },
+  },
+  {
+    situation: 'Letter must mirror the posting language',
+    advice: 'After the nine-line layout reads correctly, compare your resume text against the posting keywords before sending the pair.',
+    next: { label: 'Check posting keywords in Keyword Match', href: '/career-tools/keyword-match/' },
+  },
+  {
+    situation: 'Reusing a draft from another day',
+    advice: 'The date line is the automatic UTC date with no manual field, so select Format Cover Letter again on sending day to refresh it.',
+  },
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-  <section class="cl-section" aria-labelledby="format-letter">
-    <h2 id="format-letter" tabindex="-1">Fill in the three fields, then select Format Cover Letter</h2>
-    <ol class="cl-steps">
-      <li>
-        <span>
-          <strong>Type the Letter body.</strong> That textarea is shown first on this page. The other
-          two fields — <strong>Your name</strong> and <strong>Recipient or company</strong> — appear
-          in the workspace after your first <strong>Format Cover Letter</strong> selection, so fill
-          the body first if the name fields are not yet visible.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Select Format Cover Letter.</strong> The result shows the meta line
-          “Formatted printable cover letter (use Print / Save as PDF).” above a plain-text preview
-          of the whole letter, with a <strong>Download cover-letter.txt</strong> link and a
-          <strong>Print / Save as PDF</strong> button beside it. There is no Copy output button on
-          this result — take the text from the preview or the download.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Check the date line before sending.</strong> The second line is today’s date,
-          written automatically. There is no date field to correct it in, so re-run the letter on
-          the day you send it if the date matters.
-        </span>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="nine-line-letter-example">
+    <h2 id="nine-line-letter-example" tabindex="-1">Example: Jordan Patel letter dated 2026-05-20</h2>
+    <p>Entering <strong>Your name</strong> <code>Jordan Patel</code>, <strong>Recipient or company</strong> <code>Ms Amara Okafor</code>, and a body about the Senior Product Engineer role, then selecting <strong>Format Cover Letter</strong>, builds a nine-line preview and a <code>cover-letter.txt</code> download of 273 bytes dated <code>2026-05-20</code>. The summary confirms <code>Formatted printable cover letter (use Print / Save as PDF).</code></p>
+    <p>An empty recipient falls back to <code>Hiring Manager</code> and an empty body inserts a starter sentence, while name and recipient keep every space. There are no templates, fonts, margins, spellcheck, or rewriting passes, so re-run on sending day to keep the automatic date current.</p>
   </section>
 
-  <section class="cl-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">Worked example: name, date, greeting, body, sign-off</h2>
-    <p>
-      Name <strong>Jordan Patel</strong>, recipient <strong>Ms Amara Okafor</strong>, and the body
-      below, run on 2026-05-20, produce exactly this nine-line letter. The same text is the
-      preview and the content of <code>cover-letter.txt</code> (273 bytes).
-    </p>
-    <figure class="cl-example">
-      <figcaption>Output — cover-letter.txt</figcaption>
-      <pre>{workedOutput}</pre>
-    </figure>
-    <p>
-      Read top to bottom: your name, the date, a blank line, the greeting with its comma, a blank
-      line, the body as typed, a blank line, <code>Sincerely,</code>, then your name again. Nothing
-      else is added — no address block, subject line or contact details, because the tool has no
-      fields for them.
-    </p>
-  </section>
-
-  <section class="cl-section" aria-labelledby="how-letter-is-assembled">
-    <h2 id="how-letter-is-assembled" tabindex="-1">How each line is assembled</h2>
-    <p>
-      The tool defines exactly three fields, in this order: <strong>Your name</strong> (single-line
-      text), <strong>Recipient or company</strong> (single-line text) and <strong>Letter body</strong>
-      (an 8-row textarea). The processor joins nine parts with line breaks in a fixed order:
-    </p>
-    <dl class="cl-rows">
-      <div>
-        <dt>Your name, twice</dt>
-        <dd>
-          Line 1 is <strong>Your name</strong> exactly as typed — it is not trimmed and has no
-          fallback value. The last line repeats the same text under <code>Sincerely,</code>. Leading
-          or trailing spaces in the name field are kept in both places, and an empty name leaves a
-          blank first line and a blank closing line.
-        </dd>
-      </div>
-      <div>
-        <dt>Date line, automatic only</dt>
-        <dd>
-          Line 2 is today’s date in <code>YYYY-MM-DD</code> form (for example <code>2026-05-20</code>),
-          taken from the current UTC date when the letter is formatted. There is no manual date,
-          date picker or date-format choice, and the month is never spelled out.
-        </dd>
-      </div>
-      <div>
-        <dt>Greeting from Recipient or company</dt>
-        <dd>
-          After one blank line comes <code>Dear …,</code> built from the recipient text plus a
-          comma. An empty recipient field falls back to <code>Hiring Manager</code>, giving
-          <code>Dear Hiring Manager,</code>. A recipient holding only spaces is not empty for this
-          fallback, so it prints as typed: <code>Dear  ,</code>.
-        </dd>
-      </div>
-      <div>
-        <dt>Letter body, trimmed at the ends only</dt>
-        <dd>
-          After another blank line comes the body with leading and trailing whitespace removed.
-          Blank lines and paragraph breaks inside the body are kept exactly as typed, including a
-          blank line between paragraphs. An exactly empty body falls back to the sentence
-          “I am excited to apply for the Product Engineer role...” A body of only spaces is not
-          empty for that fallback — it trims to nothing and leaves the body block blank.
-        </dd>
-      </div>
-      <div>
-        <dt>Sign-off block</dt>
-        <dd>
-          One blank line, then <code>Sincerely,</code> on its own line, then your name again with
-          no blank lines between them. There is no space left for a hand-written signature, enclosure line, phone number or
-          email slot in the output.
-        </dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="cl-section" aria-labelledby="limits-and-blank-fields">
-    <h2 id="limits-and-blank-fields" tabindex="-1">Limits and blank fields</h2>
-    <dl class="cl-rows">
-      <div>
-        <dt>Plain text download only</dt>
-        <dd>
-          The download is always named <code>cover-letter.txt</code> and contains the same plain text
-          as the preview. No PDF or word-processor file is generated by the formatter itself; the
-          <strong>Print / Save as PDF</strong> button opens the browser print view of the page, where
-          saving as PDF depends on that print dialog.
-        </dd>
-      </div>
-      <div>
-        <dt>No templates, fonts or margins to set</dt>
-        <dd>
-          There is one fixed layout and no choice of design template, font, font size, margins, page
-          size or alignment. The text file carries line breaks only, so any page appearance comes from
-          wherever you open or print the text afterwards, not from settings in this tool.
-        </dd>
-      </div>
-      <div>
-        <dt>No writing correction</dt>
-        <dd>
-          The body is carried through apart from trimming its ends. There is no spellcheck, grammar
-          check, rewording, paragraph splitting or joining, and no word-count limit is applied by this
-          branch — a long body stays one long block unless you add blank lines yourself.
-        </dd>
-      </div>
-      <div>
-        <dt>Blank fields still produce a letter</dt>
-        <dd>
-          The processor defines no refusal for this tool. With all three fields empty, the result is
-          102 bytes on 2026-05-20: a blank name line, the date, <code>Dear Hiring Manager,</code>, the
-          fallback body sentence, <code>Sincerely,</code> and a blank closing name line.
-        </dd>
-      </div>
-    </dl>
-    <details class="cl-technical">
-      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="cl-rows">
-          <div>
-            <dt>Assembly, verbatim order</dt>
-            <dd>
-              Name, date, blank, greeting, blank, trimmed body, blank, <code>Sincerely,</code>, name —
-              joined with <code>\n</code> and nothing else. The greeting is the word
-              <code>Dear</code>, a space, the recipient text and a comma, so a recipient that already
-              ends with a comma prints with two commas.
-            </dd>
-          </div>
-          <div>
-            <dt>Characters are kept as text</dt>
-            <dd>
-              Name, recipient and body characters are placed into the letter unchanged, including
-              <code>&lt;</code>, <code>&gt;</code> and <code>&amp;</code> typed into a field. In the
-              preview they are shown as text rather than markup, and in the download they are the same
-              characters.
-            </dd>
-          </div>
-          <div>
-            <dt>Date near midnight UTC</dt>
-            <dd>
-              The date line uses the UTC calendar date at the moment of formatting, so an evening run
-              in a timezone ahead of UTC (or an early-morning run behind it) can show the neighbouring
-              UTC day rather than the local calendar date.
-            </dd>
-          </div>
-          <div>
-            <dt>Preview and download match</dt>
-            <dd>
-              The preview is the document string itself, and the <code>cover-letter.txt</code> download
-              is built from that same string with the fixed filename, whatever name was typed. Rename
-              the file yourself if your filing needs your name in it.
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
+  <ToolGuideOptions
+    id="check-letter-before-sending"
+    title="Checking the letter before sending"
+    intro="Tidy the body spacing, mirror the posting language, and refresh the date on sending day."
+    options={letterChecks}
+  />
 </ToolLandingGuide>
-
-<style>
-  .cl-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  .cl-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .cl-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .cl-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .cl-section p { margin: 0; max-inline-size: 74ch; }
-  .cl-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .cl-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: cl-step;
-  }
-  .cl-steps li {
-    counter-increment: cl-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .cl-steps li::before {
-    content: counter(cl-step);
-    display: grid;
-    place-items: center;
-    min-inline-size: 2rem;
-    min-block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .cl-steps span { min-inline-size: 0; }
-
-  .cl-example { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
-  .cl-example figcaption {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .cl-example pre {
-    margin: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas-soft, #f7f7f7);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 0.875rem;
-    line-height: 1.6;
-    overflow-x: auto;
-    min-inline-size: 0;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-
-  .cl-rows { display: grid; margin: 0; }
-  .cl-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .cl-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .cl-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .cl-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  .cl-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .cl-technical summary {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    justify-content: space-between;
-    min-block-size: 44px;
-    padding-block: 16px;
-    border-radius: 0;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-    list-style: none;
-    cursor: pointer;
-  }
-  .cl-technical summary::-webkit-details-marker { display: none; }
-  .cl-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .cl-technical[open] :global(svg) { transform: rotate(90deg); }
-  .cl-technical summary:is(:hover, :focus-visible) {
-    color: var(--primary-pressed, #1c44dc);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-  .cl-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .cl-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .cl-section * { transition: none; }
-  }
-</style>

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -118,97 +118,8 @@ async function expectExact(page: Page, entry: MockCase, expected: string) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('mock-json landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const book = await loadBook();
-  const frozen = byName(book.exactFrozenCases);
-
-  // Pin the live recomputation to the hand-derived frozen texts.
-  const frozenMs = Date.parse(book.frozenNowIso);
-  expect(expectedText(frozen.get('count 3 frozen exact')!.expectedCount, frozenMs)).toBe(
-    frozen.get('count 3 frozen exact')!.expectedText,
-  );
-  expect(expectedText(frozen.get('count 5 frozen exact')!.expectedCount, frozenMs)).toBe(
-    frozen.get('count 5 frozen exact')!.expectedText,
-  );
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/developer-tools\/mock-json\/$/);
-  await expect(page.getByRole('heading', { name: 'Mock JSON Generator', level: 1 })).toBeVisible();
-
-  for (const id of ['generate-mock-records', 'worked-example', 'record-schema', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; the guide itself carries no trust phrase
-  // and no example download.
-  const steps = page.locator('section[aria-labelledby="generate-mock-records"]').locator('.mj-steps');
-  await expect(steps).toContainText('Count');
-  await expect(steps).toContainText('Mock JSON Generator');
-  await expect(steps).toContainText('Generated 3 mock record(s).');
-  await expect(steps).toContainText('Copy output');
-  await expect(page.locator('.mj-guide a[href^="/examples/"], .mj-guide [download]')).toHaveCount(0);
-  await expect(page.locator('.mj-guide')).not.toContainText(BANNED_PHRASES);
-
-  // The worked example is the exact probe text for its stated frozen date.
-  const outputs = await page.locator('.mj-output').evaluateAll((pres) => pres.map((pre) => pre.textContent ?? ''));
-  expect(outputs).toEqual([book.workedExample.text]);
-  expect(book.workedExample.marked).toBe('exact for the stated frozen date');
-  expect(book.workedExample.meta).toBe('Generated 3 mock record(s).');
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('2026-12-15');
-  await expect(worked).toContainText('50, 87, 74');
-
-  // The schema section states every key, in order, with its rule.
-  const schema = page.locator('section[aria-labelledby="record-schema"]');
-  for (const key of book.schema.keys) {
-    await expect(schema).toContainText(key);
-  }
-  await expect(schema).toContainText('starting at 1');
-  await expect(schema).toContainText('true / true / false');
-  await expect(schema).toContainText('50 to 99');
-  await expect(schema).toContainText('YYYY-MM-DD');
-  await expect(schema).not.toContainText('amount');
-
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('Deterministic apart from created_at');
-  await expect(limits).toContainText('Count is rounded and clamped to 1–200');
-  await expect(limits).toContainText('means one built-in schema');
-  await expect(limits).toContainText('Plain placeholders, not realistic people');
-
-  // Technical detail stays in a single closed disclosure.
-  const details = page.locator('.mj-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  const detailsText = await details.evaluate((el) => el.textContent ?? '');
-  expect(detailsText).toContain('src/tools/suite/dev-extras.ts');
-  expect(detailsText).toContain('548-560');
-  expect(detailsText).toContain('3947');
-  expect(detailsText).toContain('src/tools/suite/data-extras.ts');
-  expect(detailsText).toContain('Math.max(1, Math.min(200, Math.round(...)))');
-  expect(detailsText).toContain('Generated N mock record(s).');
-
-  // Visible FAQs and structured data align 1:1 when FAQs exist.
-  const visibleQuestions = (await page.locator('.faq-item summary').allTextContents()).map((v) => v.trim());
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (visibleQuestions.length > 0) {
-    const visibleAnswers = await page.locator('.faq-answer p').allTextContents();
-    expect(faqNode).toBeTruthy();
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(visibleAnswers);
-  } else {
-    expect(faqNode).toBeUndefined();
-  }
-
-  expect(uploads).toEqual([]);
+test('mock-json landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/developer-tools/mock-json/');
 });
 
 test('mock-json replay: every live case produces the exact recomputed text, meta and record structure through the real controls', async ({ page }) => {

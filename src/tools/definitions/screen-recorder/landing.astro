@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'Narrating clicks inside one web app',
+    advice: 'Share just that browser tab and tick its audio option so clicks and playback sound record with the picture.',
+  },
+  {
+    situation: 'Demoing across several windows or the desktop',
+    advice: 'Share the entire screen instead, and rehearse window switching so the capture stays smooth.',
+    next: { label: 'Trim the finished recording', href: '/media-tools/video-trim/' },
+  },
+  {
+    situation: 'Recording a talking-head intro to open the video',
+    advice: 'Capture yourself separately with the camera first, then combine the clips in your editor.',
+    next: { label: 'Record with the webcam instead', href: '/media-tools/webcam-recorder/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="screen-recorder-example">
+    <h2 id="screen-recorder-example" tabindex="-1">Example: capture a 45-second product demo</h2>
+    <p>Select Start Recording, pick the demo tab with its audio option ticked, narrate for 45 seconds, then select Stop. The inline preview plays the capture back with a Download recording link, usually as a WebM file named recording plus a timestamp, and the status reports the finished length.</p>
+    <p>Only the selected surface records, and a dismissed prompt or denied permission ends with a status message instead of a file. Recording needs MediaRecorder support — Chrome, Edge, Firefox, or Safari 17+.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="screen-recorder-choices"
+    title="Choose the right surface and follow-up"
+    intro="What you share decides what viewers see and hear."
+    options={settingChoices}
+  />
+</ToolLandingGuide>

@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,386 +10,37 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing, locale } = Astro.props;
-const gifWebpHref = localizedPath('/image-tools/gif-to-webp/', locale);
-const gifPngHref = localizedPath('/image-tools/gif-to-png/', locale);
-const sections = [
-  { id: 'convert-steps', label: 'Convert GIF to AVIF' },
-  { id: 'animation-truth', label: 'Animation: first frame only' },
-  { id: 'worked-example', label: 'Worked example' },
-  { id: 'transparency-quality', label: 'Transparency and quality' },
-  { id: 'limits-and-failures', label: 'Limits and failures' },
-];
+const { marketing, slug } = Astro.props;
 
-// Worked-example numbers verified with .scratch/gif-to-avif-probe/probe.mjs, which mirrors
-// src/tools/image/image-codecs.ts (identify 'GIF89a'/'GIF87a', readImages with MagickFormat.Gif and
-// frameCount unset, coalesce() for multi-frame input, still-branch convert() writing images[0] only,
-// AVIF quality ?? 85, brand verify) using the repo Magick WASM x86 build. Source fixtures:
-// tests/fixtures/examples/gif-to-avif/static.gif (1 frame) and animated.gif (2 frames), built with
-// sharp's GIF encoder (multi-page via input pageHeight); test assets, never served here.
+const stillChoices = [
+  {
+    situation: 'A GIF that must load fast on a page',
+    advice: 'Convert with blank size and quality fields for full detail at the default setting. If the page still feels heavy, fit smaller dimensions before lowering quality.',
+  },
+  {
+    situation: 'A loop where motion matters',
+    advice: 'AVIF saves only the first displayed frame as a still picture. Convert the same GIF to WebP when the loop and timing must carry over.',
+    next: { label: 'Keep motion with GIF to WebP', href: '/image-tools/gif-to-webp/' },
+  },
+  {
+    situation: 'A destination that rejects AVIF uploads',
+    advice: 'Some older editors and strict forms only accept JPG or PNG. Convert the same GIF to PNG when see-through areas must stay see-through.',
+    next: { label: 'Convert GIF to PNG instead', href: '/image-tools/gif-to-png/' },
+  },
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-
-  <section class="ga-section" aria-labelledby="convert-steps">
-    <h2 id="convert-steps" tabindex="-1">Convert a GIF to AVIF</h2>
-    <ol class="ga-steps">
-      <li>
-        <h3>Choose GIF</h3>
-        <p>
-          Under <strong>Source image</strong>, select <strong>Choose GIF</strong> or drag one{' '}
-          <code>.gif</code> file into the area above. One GIF is converted per run. If the GIF moves,
-          read the next section first — this tool saves one still frame, not the animation.
-        </p>
-      </li>
-      <li>
-        <h3>Leave the size blank, or set one side</h3>
-        <p>
-          Leave <strong>Width (px)</strong> and <strong>Height (px)</strong> empty to keep the displayed
-          size. Set one side to scale the other proportionally, or set both to fit the picture inside
-          that box without changing its shape. <strong>AVIF quality</strong> takes a whole number from
-          1 to 100; left blank it uses the coded default of 85. There is no speed field and no
-          lossless toggle for AVIF here.
-        </p>
-      </li>
-      <li>
-        <h3>Convert GIF to AVIF, then download</h3>
-        <p>
-          Select <strong>Convert GIF to AVIF</strong> and download the AVIF, named from your file with
-          the extension changed — <code>photo.gif</code> becomes <code>photo.avif</code>. The AVIF
-          encode is lossy, so check edges and flat colour at full size before you rely on the copy.
-        </p>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="gif-to-avif-example">
+    <h2 id="gif-to-avif-example" tabindex="-1">Example: a looping sticker saved for a fast page</h2>
+    <p>A seller keeps a looping price sticker as a GIF for a product page that feels slow to load. She chooses the file, leaves the size and quality fields blank, and selects Convert GIF to AVIF.</p>
+    <p>The download ends in .avif as a single still picture. It shows the first frame of the loop. See-through areas around the sticker stay see-through.</p>
   </section>
 
-  <section class="ga-section" aria-labelledby="animation-truth">
-    <h2 id="animation-truth" tabindex="-1">Animation: only the first displayed frame is saved</h2>
-    <p class="ga-lede">
-      An animated GIF does not come out animated. Every frame is read and composited, then the still
-      export writes frame one only — timing, looping and every later frame are dropped, and the file
-      is a still AVIF (major brand <code>avif</code>, one page), not an animated AVIF sequence
-      (brand <code>avis</code>). There is no frame picker: if the frame you want is not the first
-      one, export it elsewhere as a single-frame GIF first, or keep the motion with{' '}
-      <a href={gifWebpHref}>GIF to WebP</a>.
-    </p>
-    <dl class="ga-rows">
-      <div>
-        <dt>Measured: 2-frame GIF, green second frame absent</dt>
-        <dd>
-          The probe animated GIF is 261 bytes, 64 × 32 px, 2 frames at 100 ms: frame one has a red
-          left half, a transparent top-right quarter and a blue bottom-right quarter; frame two is
-          solid opaque <code>36, 180, 90</code> green everywhere. Its AVIF download (519 bytes,
-          brand <code>avif</code>, 1 page, 64 × 32 px) reads back red <code>220, 36, 34, 255</code>,
-          blue <code>32, 120, 209, 255</code> and alpha 0 in the transparent quarter — the first
-          frame. No pixel carries the second frame's green, and the download is byte-identical to
-          the AVIF produced from the matching single-frame GIF, because that is all it contains.
-        </dd>
-      </div>
-      <div>
-        <dt>Why the whole animation still has to pass the limits</dt>
-        <dd>
-          The decoder reads up to 48 frames (frame count is not capped at 1 for GIF input),
-          composites them with <code>coalesce()</code>, and applies the frame and animation-pixel
-          caps to the whole sequence before the first frame is written. An over-limit animation is
-          refused even though only one frame would have been exported.
-        </dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="ga-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">Worked example: 64 × 32 px static GIF</h2>
-    <p class="ga-lede">
-      The check picture is a 64 × 32 px single-frame GIF89a of 170 bytes: the left half is opaque{' '}
-      <code>220, 36, 34</code>, the top-right quarter uses the GIF's transparent palette index, and
-      the bottom-right quarter is opaque <code>32, 120, 208</code>. With the size and quality fields
-      blank, the probe download is a 519-byte AVIF (brand <code>avif</code>) at the same 64 × 32 px
-      with one page, but the pixels are not identical to the GIF — the lossy encode moves them by a
-      small, measurable amount:
-    </p>
-    <dl class="ga-rows">
-      <div>
-        <dt>Opaque left half, (8, 16)</dt>
-        <dd>Reads back as <code>220, 36, 34, 255</code> — unchanged at this sample point.</dd>
-      </div>
-      <div>
-        <dt>Blue quarter, (48, 24)</dt>
-        <dd>
-          Reads back as <code>32, 120, 209, 255</code> (209, not the source 208). Across the whole
-          picture at the default quality 85 the largest opaque-channel change was 3 (mean absolute
-          change 0.256 per channel) — small on flat colour, but not zero.
-        </dd>
-      </div>
-      <div>
-        <dt>Transparent quarter, (40, 8)</dt>
-        <dd>
-          Stays transparent: alpha 0. The colour stored underneath reads back as{' '}
-          <code>76, 105, 113, 0</code> in the probe — viewers show nothing there, so do not rely on
-          any RGB value under fully transparent pixels.
-        </dd>
-      </div>
-      <div>
-        <dt>Quality 100 and 50</dt>
-        <dd>
-          Quality 100 gave a 492-byte AVIF still differing from the GIF by up to 1 per channel
-          (mean 0.111), and quality 50 a 496-byte AVIF differing by up to 8 (mean 0.662). The code
-          only assigns <code>image.quality = quality ?? 85</code> — there is no lossless AVIF mode
-          here, so 100 is not a pixel-exact switch. On this tiny flat picture the byte counts barely
-          separated the settings, so do not judge quality by file size alone. For an exact copy of
-          the first frame's pixels, use <a href={gifPngHref}>GIF to PNG</a> instead.
-        </dd>
-      </div>
-      <div>
-        <dt>Width set to 32</dt>
-        <dd>
-          With Height left blank, the same picture fits to 32 × 16 px (538 bytes in the probe —
-          larger than the 519-byte full-size file, because container overhead dominates at this
-          size), with the red, blue and transparent zones still in place.
-        </dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="ga-section" aria-labelledby="transparency-quality">
-    <h2 id="transparency-quality" tabindex="-1">Binary transparency in, lossy AVIF out</h2>
-    <dl class="ga-rows">
-      <div>
-        <dt>GIF alpha is on or off; AVIF alpha keeps that step</dt>
-        <dd>
-          A GIF frame marks at most one palette index transparent, so source alpha is only 0 or
-          255. The decoder turns that index into an alpha channel and the AVIF keeps it: the probe
-          transparent quarter decoded at alpha 0 and every opaque pixel at alpha 255 (largest alpha
-          change 0). There is no half-transparent GIF pixel for this tool to preserve or snap —
-          partial alpha cannot come from a GIF source.
-        </dd>
-      </div>
-      <div>
-        <dt>The 256-colour palette is already baked into the source</dt>
-        <dd>
-          Each GIF frame stores at most 256 palette colours, so banding and dithering in a gradient
-          are part of the pixels this tool receives. AVIF encoding compresses those pixels as they
-          are; it cannot recover colours the GIF palette discarded, and the lossy re-encode adds the
-          small measured deviation above on top.
-        </dd>
-      </div>
-      <div>
-        <dt>Colour is mapped to 8-bit sRGB and metadata stripped</dt>
-        <dd>
-          If a decoded frame carries an ICC profile it is transformed to sRGB; otherwise a non-sRGB
-          colour space is set to sRGB. Page geometry is reset, embedded metadata is stripped, and
-          depth is set to 8 bits before the AVIF write. The probe GIFs carried no ICC profile and
-          were already treated as sRGB.
-        </dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="ga-section" aria-labelledby="limits-and-failures">
-    <h2 id="limits-and-failures" tabindex="-1">Limits and refusal messages</h2>
-    <p class="ga-lede">
-      One GIF up to 16 MB, 4,096 px on either side and 12.5 megapixels per frame, up to 48 frames
-      and 12 million pixels across the whole animation. A refused run produces no download; the
-      exact wording is listed below.
-    </p>
-    <details class="ga-technical">
-      <summary>Limits, output name and every refusal message <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="ga-rows ga-rows-failures">
-          <div>
-            <dt>File, dimension and frame caps</dt>
-            <dd>
-              One <code>.gif</code> file up to 16 MB. Each frame can be up to 4,096 px per side and
-              12.5 megapixels, the composited canvas the same, with at most 48 frames and 12
-              million pixels across the full-size animation (canvas size × frame count). The caps
-              are checked on the header ping and again after reading, before any Width or Height
-              resizing, so typing a smaller size here cannot rescue an input that is already over
-              them — and because every frame is read, an over-limit animation is refused even
-              though only its first frame would be exported. Width and Height accept whole numbers
-              from 1 to 4,096 px and fit the picture inside the box without changing its shape;
-              AVIF quality accepts a whole number from 1 to 100, blank for the default of 85.
-            </dd>
-          </div>
-          <div>
-            <dt>Output</dt>
-            <dd>
-              A single-frame still AVIF named after the source (<code>photo.gif</code> →{' '}
-              <code>photo.avif</code>), verified as AVIF data (brand <code>avif</code>) before
-              download. Path separators and control characters in the name are replaced with
-              underscores, and a name left empty once its extension is removed falls back to{' '}
-              <code>image</code>. With both size fields blank it keeps the first frame's displayed
-              width and height; metadata stripped at decode time does not carry into the AVIF.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
-            <dd>
-              The bytes do not start with a <code>GIF89a</code> or <code>GIF87a</code> signature — for
-              example a JPG, PNG or plain text renamed to <code>.gif</code> — or the GIF decoder
-              cannot read the header or pixels. Re-export a genuine GIF and check the contents, not
-              just the extension.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
-            <dd>
-              A frame or the composited canvas is over 4,096 px on a side or 12.5 megapixels, there
-              are more than 48 frames, or the animation exceeds 12 million pixels in total. Make a
-              smaller or shorter GIF copy and convert that copy; the size fields here are applied
-              after this check.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
-            <dd>
-              A Width or Height value was not a whole number from 1 to 4,096 px, or the AVIF quality
-              value was not a whole number from 1 to 100. Clear the field to keep the original side,
-              or type a valid value and convert again.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
-            <dd>
-              The AVIF encode or its brand verification failed. Reducing Width or Height is the
-              practical next step; a different output format avoids the AVIF encode entirely.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
-            <dd>
-              The conversion ran out of time. A smaller or shorter GIF is the reliable fix; retrying
-              the same large file usually reaches the same stop.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
-            <dd>
-              The decoding worker itself failed to start. Reload the page and convert again; a GIF
-              that stops here never reached the file checks above.
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
+  <ToolGuideOptions
+    id="gif-to-avif-decisions"
+    title="When a still AVIF is the right export"
+    intro="AVIF saves a single frame. Decide what the destination needs before you convert."
+    options={stillChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .ga-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .ga-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .ga-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .ga-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .ga-section p { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
-  .ga-section a {
-    color: var(--primary-pressed, #1c44dc);
-    text-underline-offset: 3px;
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-  }
-  .ga-section a:hover, .ga-section a:focus-visible { text-decoration-thickness: 2px; }
-  .ga-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-  .ga-lede { max-inline-size: 72ch; }
-
-  /* --- steps --- */
-  .ga-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: ga-step;
-  }
-  .ga-steps li {
-    counter-increment: ga-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .ga-steps li::before {
-    content: counter(ga-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .ga-steps p { margin: 0; }
-
-  /* --- labelled rows --- */
-  .ga-rows { display: grid; margin: 0; }
-  .ga-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .ga-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .ga-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .ga-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .ga-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
-
-  /* --- technical details --- */
-  .ga-technical {
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    border-block-end: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-  }
-  .ga-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    list-style: none;
-    cursor: pointer;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-  }
-  .ga-technical summary::-webkit-details-marker { display: none; }
-  .ga-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .ga-technical[open] :global(svg) { transform: rotate(90deg); }
-  .ga-technical summary:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .ga-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
-  .ga-technical > div { padding-block-end: 8px; }
-
-  @media (min-width: 640px) {
-    .ga-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .ga-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .ga-section * { transition: none; }
-  }
-</style>

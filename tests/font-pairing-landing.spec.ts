@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -77,83 +77,8 @@ async function outputText(page: Page) {
   return page.evaluate(() => document.querySelector('[data-wb-output] pre')?.textContent ?? '');
 }
 
-test('font-pairing landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/design-tools\/font-pairing\/$/);
-  await expect(page.getByRole('heading', { name: 'Font Pairing', level: 1 })).toBeVisible();
-
-  for (const id of ['pick-a-style', 'the-twelve-pairs', 'heading-body-and-why', 'limits-and-output']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real single control and outputs; there is no example download.
-  const steps = page.locator('.fpair-steps');
-  await expect(steps).toContainText('Style');
-  await expect(steps).toContainText('modern');
-  await expect(steps).toContainText('classic');
-  await expect(steps).toContainText('editorial');
-  await expect(steps).toContainText('playful');
-  await expect(steps).toContainText('Font Pairing');
-  await expect(steps).toContainText('Classic font pairings.');
-  await expect(steps).toContainText('Heading font');
-  await expect(steps).toContainText('Why it works');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of [BANNED_PHRASES]) expect(guideText).not.toMatch(phrase);
-
-  // Worked examples carry the probe-verified catalogue: 12 pairs in
-  // total, three per style, with Inter as every modern body font.
-  const examples = page.locator('section[aria-labelledby="the-twelve-pairs"]');
-  await expect(examples).toContainText('12 pairs in total');
-  await expect(examples).toContainText('Modern font pairings.');
-  await expect(examples).toContainText('Inter + Inter — Clean geometric sans for product UI and marketing.');
-  await expect(examples).toContainText('Space Grotesk + Inter');
-  await expect(examples).toContainText('Classic font pairings.');
-  await expect(examples).toContainText('Playfair Display + Source Serif — Editorial serif headlines with readable serif body.');
-  await expect(examples).toContainText('Fraunces + Work Sans');
-  await expect(examples).toContainText('Editorial font pairings.');
-  await expect(examples).toContainText('Instrument Serif + Instrument Sans');
-  await expect(examples).toContainText('Editorial New-style serif + Neue Haas Grotesk mix');
-  await expect(examples).toContainText('Cormorant Garamond + Jost');
-  await expect(examples).toContainText('Playful font pairings.');
-  await expect(examples).toContainText('Baloo 2 + Nunito');
-  await expect(examples).toContainText('Fredoka + Nunito Sans');
-  await expect(examples).toContainText('Quicksand + Karla — Rounded geometric pairing.');
-
-  // Role order, the no-weights catalogue shape and the name-list (not a
-  // rendered specimen) limits are stated as implemented; technical
-  // detail stays closed.
-  const how = page.locator('section[aria-labelledby="heading-body-and-why"]');
-  await expect(how).toContainText('Playfair Display + Source Serif');
-  await expect(how).toContainText('no numeric type');
-  await expect(how).toContainText('not drawn in the named families');
-  const limits = page.locator('section[aria-labelledby="limits-and-output"]');
-  await expect(limits).toContainText('No CSS is emitted');
-  await expect(limits).toContainText('Exactly three pairs per style');
-  const details = page.locator('.fpair-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('Bogus font pairings.');
-  await expect(details).toContainText('throws no error');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Font Pairing', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('font-pairing landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/design-tools/font-pairing/');
 });
 
 test('font-pairing replay with starting values: default modern style gives the three Inter-body pairs', async ({ page }) => {

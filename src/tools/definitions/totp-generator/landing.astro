@@ -1,0 +1,45 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const totpChoices = [
+  {
+    situation: 'Setting up two-factor login on a new phone',
+    advice: 'Paste the secret shown during setup and compare the displayed code with your authenticator app. Matching codes confirm the secret was copied correctly.',
+    next: { label: 'Create a strong password for the same account', href: '/security-tools/password-generator/' },
+  },
+  {
+    situation: 'Codes rejected at the login screen',
+    advice: 'Re-paste the full secret and check your device clock. Small copying slips and slow clocks are the usual cause of mismatches.',
+  },
+  {
+    situation: 'Testing a login flow beside the form',
+    advice: 'Generate the code beside the form and enter it before the countdown ends. A fresh run after expiry gives the next code without retyping the secret.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="totp-generator-example">
+    <h2 id="totp-generator-example" tabindex="-1">Example: checking a copied setup secret</h2>
+    <p>Paste the setup secret with its spaces into Base32 secret key and select Generate TOTP. The tool shows the current login code with a note of how long it stays valid.</p>
+    <p>Type the code into the login form before the countdown ends. Run again after expiry to see the code change while the secret stays the same.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="totp-generator-decisions"
+    title="Getting a code the service accepts"
+    intro="Match your situation to the right check before you type the code."
+    options={totpChoices}
+  />
+</ToolLandingGuide>

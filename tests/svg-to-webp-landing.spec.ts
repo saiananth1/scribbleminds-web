@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -106,119 +106,8 @@ async function convert(page: Page, filename: string) {
 const INVALID = 'This file could not be read as a supported image. Choose a valid file in one of the listed formats.';
 const DIMENSIONS = 'This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.';
 
-test('svg-to-webp landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/svg-to-webp/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/svg-to-webp\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert SVG to WebP', level: 1 })).toBeVisible();
-
-  // No downloadable examples in the guide, and none of the banned trust phrases in the visible copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|stays intact|no uploads? required|zero uploads/i,
-  );
-
-  // Section shell: section headings focusable, back-to-tool link.
-  for (const id of ['convert-steps', 'sizing', 'worked-example', 'quality-alpha-links', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The fixtures themselves: root-tag sizing declarations matching the probe cases.
-  const rootTag = async (path: string) => (await readFile(path, 'utf8')).match(/<svg\b[^>]*>/)![0];
-  expect(await rootTag(bandsViewBox)).toContain('viewBox="0 0 64 32"');
-  expect(await rootTag(bandsViewBox)).not.toMatch(/\swidth=/);
-  expect(await rootTag(bandsAttrs)).toContain('width="32"');
-  expect(await rootTag(bandsAttrs)).toContain('height="16"');
-  expect(await rootTag(bandsAttrs)).toContain('viewBox="0 0 64 32"');
-  expect(await rootTag(bandsPercent)).toContain('width="100%"');
-  expect(await rootTag(bandsPercent)).toContain('height="100%"');
-  expect(await rootTag(widthOnly)).toContain('width="48"');
-  expect(await rootTag(widthOnly)).not.toMatch(/\sheight=/);
-  expect(await rootTag(widthOnly)).toContain('viewBox="0 0 64 32"');
-  expect(await readFile(textFixture, 'utf8')).toContain('<text');
-  expect(await readFile(externalFixture, 'utf8')).toContain('https://example.invalid/logo.png');
-
-  // Steps quote the real controls.
-  const steps = page.locator('.sw-steps');
-  await expect(steps).toContainText('Choose SVG');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('WebP quality');
-  await expect(steps).toContainText('Convert SVG to WebP');
-  await expect(steps).toContainText('logo.webp');
-
-  // Sizing honesty: per-side table with the probe-verified cases.
-  const sizing = page.locator('section[aria-labelledby="sizing"]');
-  await expect(sizing).toContainText('64 × 32 px');
-  await expect(sizing).toContainText('32 × 16 px');
-  await expect(sizing).toContainText('48 × 32 px');
-  await expect(sizing).toContainText('48 × 15 px');
-  await expect(sizing).toContainText('25mm');
-  await expect(sizing).toContainText('Refused');
-  await expect(sizing).toContainText('no density or DPI step');
-
-  // Worked example carries the probe-verified lossless/lossy distinction.
-  const example = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(example).toContainText('64 × 32');
-  await expect(example).toContainText('VP8L');
-  await expect(example).toContainText('220, 36, 34, 255');
-  await expect(example).toContainText('34, 84, 220, 255');
-  await expect(example).toContainText('35, 179, 89, 128');
-  await expect(example).toContainText('34, 85, 220, 255');
-  await expect(example).toContainText('0, 0, 2, 0');
-  await expect(example).toContainText('78 B');
-  await expect(example).toContainText('Width to 32');
-  await expect(example).toContainText('32 × 16');
-  await expect(example).toContainText('114 B');
-  await expect(example).toContainText('quality 75');
-  await expect(example).toContainText('VP8X');
-  await expect(example).toContainText('176 B');
-  await expect(example).toContainText('quality 100 is still lossy');
-
-  // Blank=lossless / typed=lossy, alpha/text/link truths and SMIL strip.
-  const truths = page.locator('section[aria-labelledby="quality-alpha-links"]');
-  await expect(truths).toContainText('lossless flag only when the field is blank');
-  await expect(truths).toContainText('alpha 128');
-  await expect(truths).toContainText('locally available font');
-  await expect(truths).toContainText('Some linked images, fonts, or styles were omitted.');
-  await expect(truths).toContainText('stripped before rendering');
-  await expect(page.locator('section[aria-labelledby="worked-example"] a[href="/image-tools/svg-to-png/"]')).toBeVisible();
-  await expect(truths.locator('a[href="/image-tools/resize-image/"]')).toBeVisible();
-
-  // Limits and failure wording live in closed detail until opened.
-  const details = page.locator('.sw-technical');
-  await expect(details).not.toHaveAttribute('open', '');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('method 3');
-  await expect(details).toContainText(INVALID);
-  await expect(details).toContainText(DIMENSIONS);
-  await expect(details).toContainText('Check the image settings and try again.');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('svg-to-webp landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/svg-to-webp/');
 });
 
 test('svg-to-webp fixtures run through the real controls: size per sizing case, blank lossless exact, typed quality lossy, text and omission notice', async ({ page }) => {

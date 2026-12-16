@@ -4,7 +4,7 @@ import Icon from '../../../components/Icon.astro';
 import ToolGlyph from '../../../components/ToolGlyph.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
 import { COMPRESS_LEVELS } from '../../pdf/compress-levels';
-import type { ToolMarketingContent } from '../../types';
+import type { IconName, ToolMarketingContent } from '../../types';
 import LevelArt from './LevelArt.astro';
 import workspace from './workspace.png';
 import strength from './strength.png';
@@ -20,11 +20,21 @@ const levels = [
 const tools = [
   { slug: 'delete-pdf-pages', name: 'Delete PDF Pages', use: 'Remove blank or unwanted pages.' },
   { slug: 'split-pdf', name: 'Split PDF', use: 'Send sections as separate files.' },
+  { slug: 'extract-pdf-pages', name: 'Extract Pages', use: 'Keep only the pages you need.' },
   { slug: 'unlock-pdf', name: 'Unlock PDF', use: 'Use your password before compressing.' },
+  { slug: 'flatten-pdf', name: 'Flatten PDF', use: 'Make form fields permanent for upload.' },
 ];
 const guides = [
   { slug: 'compress-pdf-for-portal-limits', art: 'compress-pdf', title: 'How to meet a PDF upload limit' },
   { slug: 'combine-scans-and-photos-into-one-pdf', art: 'images-to-pdf', title: 'Turn phone photos and scans into one PDF' },
+];
+const needs: { icon: IconName; title: string; body: string }[] = [
+  { icon: 'zap', title: 'No installs, no sign-ups', body: 'Opens straight in your browser. No accounts, no downloads, no learning curve — pick a file and compress.' },
+  { icon: 'sliders', title: 'All three levels free', body: 'Basic, Moderate and Strong are all free here, with a live size estimate before you commit. Nothing paywalled.' },
+  { icon: 'shield', title: 'Private by design', body: 'Files never leave your device. Compression runs locally, so sensitive reports and scans stay with you.' },
+  { icon: 'devices', title: 'Any device, same tool', body: 'Desktop, tablet or phone — the same workspace, preview and estimate in any modern browser.' },
+  { icon: 'eye', title: 'Know the size first', body: 'A live estimate predicts the finished size as you switch levels, so there are no surprise downloads.' },
+  { icon: 'download', title: 'Ready to send', body: 'Download the finished PDF, print it, or export pages as JPG or PNG images when you need pictures instead.' },
 ];
 ---
 
@@ -42,22 +52,26 @@ const guides = [
     </div>
   </section>
 
-  <section aria-labelledby="compress-steps">
-    <h2 id="compress-steps" tabindex="-1">{marketing.howToHeading}</h2>
-    <ol class="howto-steps">
-      {marketing.howToSteps.map((step, index) => (
-        <li><span class="step-num" aria-hidden="true">{index + 1}</span><span>{step}</span></li>
-      ))}
-    </ol>
-    <figure class="screen">
-      <figcaption>After you choose a PDF</figcaption>
-      <picture>
-        <source media="(max-width: 35.99rem)" srcset={mobile.src} width={strength.width} height={strength.height} />
-        <Image src={workspace} widths={[480, 800, 1200, 1500]} sizes="(max-width: 800px) 90vw, 680px"
-          format="webp" quality={90} loading="lazy"
-          alt="Compression strength settings with Basic selected above Moderate and Strong." />
-      </picture>
-    </figure>
+  <section class="howto-band" aria-labelledby="compress-steps">
+    <div class="howto-grid">
+      <div>
+        <h2 id="compress-steps" tabindex="-1">{marketing.howToHeading}</h2>
+        <ol class="howto-steps">
+          {marketing.howToSteps.map((step, index) => (
+            <li><span class="step-num" aria-hidden="true">{index + 1}</span><span>{step}</span></li>
+          ))}
+        </ol>
+      </div>
+      <figure class="screen mac">
+        <div class="mac-bar" aria-hidden="true"><i></i><i></i><i></i></div>
+        <picture>
+          <source media="(max-width: 35.99rem)" srcset={mobile.src} width={strength.width} height={strength.height} />
+          <Image src={workspace} widths={[480, 800, 1200, 1500]} sizes="(max-width: 800px) 90vw, 680px"
+            format="webp" quality={90} loading="lazy"
+            alt="Compression strength settings with Basic selected above Moderate and Strong." />
+        </picture>
+      </figure>
+    </div>
   </section>
 
   <section aria-labelledby="how-it-works">
@@ -80,31 +94,41 @@ const guides = [
         Moderate &amp; Strong
       </div>
     </div>
-    <details class="technical">
-      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
-      <div>
-        <p><strong>Basic</strong> uses qpdf to remove unused data and compress the PDF structure without redrawing pages.</p>
-        <ul>
-          {Object.values(COMPRESS_LEVELS).map(({ label, maxSide, quality }) => (
-            <li><strong>{label}</strong> uses JPEG at {Math.round(quality * 100)}% quality, up to {maxSide.toLocaleString('en-US')} px on the long edge.</li>
-          ))}
-        </ul>
-        <p>Both image settings estimate size from the first page. They remove searchable text, working links, bookmarks and interactive form fields. Any level can invalidate a digital signature.</p>
-      </div>
-    </details>
+    <div class="technical">
+      <h3 id="technical-title" tabindex="-1">Technical details and limits</h3>
+      <p><strong>Basic</strong> uses qpdf to remove unused data and compress the PDF structure without redrawing pages. {Object.values(COMPRESS_LEVELS).map(({ label, maxSide, quality }) => `${label} rebuilds every page as a JPEG at ${Math.round(quality * 100)}% quality, up to ${maxSide.toLocaleString('en-US')} px on the long edge.`).join(' ')}</p>
+      <p>Both image settings estimate the finished size from the first page. They remove searchable text, working links, bookmarks and interactive form fields — and any level can invalidate a digital signature.</p>
+    </div>
+  </section>
+
+  <section class="guide-tip" aria-labelledby="level-result-example">
+    <h2 id="level-result-example" tabindex="-1">What each level does to one file</h2>
+    <p>Take a six-page report with selectable text. Basic rewrites the file structure and keeps every word selectable. On a scanned six-page handout, Moderate rebuilds each page as an image, while Strong compresses harder and can soften fine print.</p>
+    <p>Both image levels remove searchable text, links, bookmarks, and form fields, and any level can invalidate a digital signature. After downloading, zoom in on small print and compare the size with your upload limit. Remove blank sheets first with <a href="/pdf-tools/delete-pdf-pages/">Delete PDF Pages</a>, or send sections separately with <a href="/pdf-tools/split-pdf/">Split PDF</a>.</p>
   </section>
 
   <section aria-labelledby="portal-limit">
     <h2 id="portal-limit" tabindex="-1">Preparing a PDF for upload?</h2>
     <p>If the PDF still exceeds the limit, remove extra pages or split it into smaller files.</p>
-    <ul class="tool-links">
+    <ul class="tool-cards">
       {tools.map(({ slug, name, use }) => (
         <li>
           <a href={`/pdf-tools/${slug}/`}>
-            <ToolGlyph {slug} size={40} loading="lazy" />
-            <span><strong>{name}</strong>{use}</span>
-            <Icon name="arrow" size={20} />
+            <ToolGlyph {slug} size={36} loading="lazy" />
+            <span><strong>{name}</strong><small>{use}</small></span>
           </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section aria-labelledby="everything">
+    <h2 id="everything" tabindex="-1">Everything you need in a PDF compressor</h2>
+    <ul class="need-grid">
+      {needs.map(({ icon, title, body }) => (
+        <li>
+          <span class="need-icon" aria-hidden="true"><Icon name={icon} size={22} /></span>
+          <span><strong>{title}</strong><small>{body}</small></span>
         </li>
       ))}
     </ul>
@@ -127,11 +151,11 @@ const guides = [
 
 <style>
   .levels {
-    margin: clamp(8px, 2vw, 24px) auto 0;
-    max-inline-size: 66rem;
-    text-align: center;
+    margin: clamp(8px, 2vw, 24px) 0 0;
+    max-inline-size: none;
+    text-align: start;
   }
-  .levels > .sub-lead { margin: 12px auto 0; max-inline-size: 52ch; text-wrap: balance; }
+  .levels > .sub-lead { margin: 12px 0 0; max-inline-size: none; }
   .level-guide {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -139,21 +163,48 @@ const guides = [
     margin-block: 28px 12px;
   }
   .art { inline-size: min(100%, 184px); margin: 0 auto 16px; }
+  .level-card { text-align: center; }
   .level-card h3 { font-size: 1.375rem; margin-block-end: 8px; }
   .level-card p { max-inline-size: 32ch; margin-inline: auto; text-wrap: pretty; }
-  .howto-steps, .screen, .technical, .tool-links, .guides { margin-block-start: 24px; }
+  .howto-steps, .screen, .technical, .tool-cards, .guides { margin-block-start: 24px; }
+  .howto-band {
+    background: var(--canvas-softer);
+    padding: clamp(16px, 2.4vw, 24px);
+  }
+  .howto-grid { display: grid; gap: 24px; margin-block-start: 24px; align-items: start; }
+  .howto-grid > :is(.howto-steps, .screen) { margin-block-start: 0; }
+  @media (min-width: 768px) {
+    .howto-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
+  }
   .screen {
     margin-inline: 0;
-    padding: clamp(16px, 2.4vw, 24px);
-    background: #e4edff;
+    padding: 0;
+    background: none;
   }
-  .screen figcaption {
-    margin-block-end: 10px;
-    font-size: .875rem;
-    font-weight: 550;
-    text-align: center;
-    color: var(--deep-blue);
+  .screen.mac {
+    background: var(--canvas);
+    border: 1px solid var(--line-strong);
+    border-radius: 12px;
+    overflow: clip;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 80%);
   }
+  .mac-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px;
+    background: var(--canvas-soft);
+    border-block-end: 1px solid var(--line);
+  }
+  .mac-bar i {
+    inline-size: 12px;
+    block-size: 12px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 2px rgb(0 0 0 / 15%);
+  }
+  .mac-bar i:nth-child(1) { background: #ff605c; }
+  .mac-bar i:nth-child(2) { background: #ffbd44; }
+  .mac-bar i:nth-child(3) { background: #00ca4e; }
   .screen img { display: block; width: 100%; }
   .zoom {
     display: grid;
@@ -169,9 +220,12 @@ const guides = [
   }
   .zoom svg { display: block; margin: 0 auto 12px; }
   .zoom div + div { border-inline-start: 1px solid var(--line); }
-  .technical, .tool-links { border-block-start: 1px solid var(--line); }
-  .technical, .tool-links li { border-block-end: 1px solid var(--line); }
-  .technical summary, .guide-label, .tool-links a {
+  .technical { border-block-start: 1px solid var(--line); padding-block-start: 20px; }
+  .technical h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue); margin: 0 0 12px; }
+  .technical p { margin: 0; max-inline-size: 76ch; }
+  .technical p + p { margin-block-start: 12px; }
+  .technical strong { color: var(--deep-blue); }
+  .guide-label {
     display: flex;
     align-items: center;
     gap: 16px;
@@ -182,16 +236,53 @@ const guides = [
     padding-block: 16px;
     list-style: none;
   }
-  .technical summary::-webkit-details-marker { display: none; }
-  .technical :global(svg), a :global(svg) { color: var(--primary); }
-  .technical[open] :global(svg) { transform: rotate(90deg); }
-  .technical div { display: grid; gap: 12px; padding-block-end: 20px; }
-  .technical li + li { margin-block-start: 8px; }
-  .tool-links a, .guides a { text-decoration: none; }
-  .tool-links span { flex: 1; font-weight: 400; font-size: .9375rem; color: var(--muted); }
-  .tool-links strong { display: block; font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue); }
-  .technical summary:is(:hover, :focus-visible),
-  .tool-links a:is(:hover, :focus-visible) strong,
+  a :global(svg) { color: var(--primary); }
+  .guides a { text-decoration: none; }
+  .tool-cards { display: grid; gap: 12px; margin-block-start: 24px; padding: 0; list-style: none; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); }
+  .tool-cards a {
+    display: grid;
+    gap: 12px;
+    align-content: start;
+    min-block-size: 100%;
+    padding: 16px;
+    border: 1px solid var(--line);
+    background: var(--canvas);
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .tool-cards a:hover, .tool-cards a:focus-visible { border-color: var(--primary); background: var(--hover); }
+  .tool-cards a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .tool-cards span { display: grid; gap: 4px; align-content: start; }
+  .tool-cards strong { font-size: 1rem; font-weight: 600; color: var(--deep-blue); }
+  .tool-cards a:is(:hover, :focus-visible) strong { color: var(--primary-pressed); text-decoration: underline; text-underline-offset: .2em; }
+  .tool-cards small { font-size: .875rem; line-height: 1.5; color: var(--muted); }
+  .need-grid { display: grid; gap: 12px; margin: 24px 0 0; padding: 0; list-style: none; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 640px) {
+    .need-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (min-width: 1024px) {
+    .need-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  .need-grid li {
+    display: grid;
+    gap: 12px;
+    align-content: start;
+    padding: 20px 16px;
+    border-block-start: 3px solid var(--primary);
+    background: var(--canvas);
+  }
+  .need-icon {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 40px;
+    block-size: 40px;
+    border-radius: 50%;
+    background: var(--primary-tint);
+    color: var(--primary-pressed);
+  }
+  .need-grid span:not(.need-icon) { display: grid; gap: 6px; align-content: start; }
+  .need-grid strong { font-size: 1rem; font-weight: 600; color: var(--deep-blue); }
+  .need-grid small { font-size: .875rem; line-height: 1.5; color: var(--muted); }
   .guides a:is(:hover, :focus-visible) .guide-label {
     color: var(--primary-pressed);
     text-decoration: underline;
@@ -209,10 +300,9 @@ const guides = [
   .cover :global(img) { transform: rotate(-8deg); }
   .guide-label { padding-block-end: 0; }
   @media (max-width: 47.99rem) {
-    .levels { text-align: start; }
-    .levels > .sub-lead { margin-inline: 0; text-wrap: pretty; }
+    .levels > .sub-lead { text-wrap: pretty; }
     .level-guide { grid-template-columns: 1fr; gap: 24px; margin-block: 24px 0; }
-    .level-card { display: flex; align-items: center; gap: 12px; }
+    .level-card { display: flex; align-items: center; gap: 12px; text-align: start; }
     .level-card h3 { font-size: 1.1875rem; margin-block-end: 4px; }
     .level-card p { max-inline-size: 46ch; margin: 0; }
     .art { flex: none; inline-size: clamp(72px, 22vw, 128px); margin: 0; }

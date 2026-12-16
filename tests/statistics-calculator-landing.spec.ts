@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -83,80 +83,8 @@ async function expectExactStats(page: Page, entry: StatCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('statistics-calculator landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const cases = byName(await loadCases());
-  expect(cases.get('even count sample')!.expected!.meta).toBe('Analyzed 8 numeric value(s).');
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/data-tools\/statistics-calculator\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['enter-the-numbers', 'worked-examples', 'how-each-statistic-is-counted', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and outputs; there is no example download.
-  const steps = page.locator('.sc-steps');
-  await expect(steps).toContainText(FIELD_LABEL);
-  await expect(steps).toContainText('Calculate Stats');
-  await expect(steps).toContainText('Count');
-  await expect(steps).toContainText('Sum');
-  await expect(steps).toContainText('Mean (Average)');
-  await expect(steps).toContainText('Median');
-  await expect(steps).toContainText('Min / Max');
-  await expect(steps).toContainText('Std. Deviation (pop)');
-  await expect(steps).toContainText('95th Percentile (P95)');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verified outputs: even count with an
-  // averaged median, odd count entered out of order, repeated values with
-  // population deviation exactly 2, and the single-value case.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('36.75');
-  await expect(examples).toContainText('36.5');
-  await expect(examples).toContainText('16.9982');
-  await expect(examples).toContainText('Analyzed 8 numeric value(s).');
-  await expect(examples).toContainText('2.8');
-  await expect(examples).toContainText('Std. Deviation (pop) 2');
-  await expect(examples).toContainText('Analyzed 1 numeric value(s).');
-  await expect(examples).toContainText('42 / 42');
-
-  // The counting section states the population divisor and nearest-rank P95.
-  const how = page.locator('section[aria-labelledby="how-each-statistic-is-counted"]');
-  await expect(how).toContainText('never by Count − 1');
-  await expect(how).toContainText('nearest-rank');
-
-  // Limits rows quote the refusal and the thousands-comma reading.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('Enter numbers separated by commas, spaces, or newlines.');
-  await expect(limits).toContainText('1,000');
-
-  // Technical detail stays in a closed disclosure until opened.
-  const details = page.locator('.sc-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('2.1381');
-  await expect(details).toContainText('0.00001 / 0.00002');
-  await expect(details).toContainText('1.6667');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('statistics-calculator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/data-tools/statistics-calculator/');
 });
 
 test('statistics-calculator replay: every fixture dataset produces the exact meta line and rows', async ({ page }) => {

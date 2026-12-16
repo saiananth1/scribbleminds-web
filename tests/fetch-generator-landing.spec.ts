@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -85,81 +85,8 @@ async function expectExactOutput(page: Page, entry: FetchCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('fetch-generator landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const cases = byName(await loadCases());
-  const workedNames = [
-    'POST with pretty JSON body',
-    'GET without a body',
-    'GET with body typed but omitted',
-  ];
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/developer-tools\/fetch-generator\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['build-the-snippet', 'worked-examples', 'how-the-snippet-is-assembled', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; there is no example download in the guide.
-  const steps = page.locator('.fg-steps');
-  await expect(steps).toContainText('Endpoint URL');
-  await expect(steps).toContainText(ACTION);
-  await expect(steps).toContainText('HTTP method');
-  await expect(steps).toContainText('JSON payload (optional)');
-  await expect(steps).toContainText('Copy output');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // The worked examples carry the probe-verified snippets exactly, including
-  // the verbatim pretty-payload lines that are not re-indented.
-  const snippets = await page.locator('.fg-snippet').evaluateAll((pres) => pres.map((pre) => pre.textContent ?? ''));
-  expect(snippets).toEqual(workedNames.map((name) => cases.get(name)!.expected));
-
-  // Assembly rows state the verified template, header and body rules.
-  const assembly = page.locator('section[aria-labelledby="how-the-snippet-is-assembled"]');
-  await expect(assembly).toContainText('const response = await fetch(');
-  await expect(assembly).toContainText('headers:');
-  await expect(assembly).toContainText('"Content-Type": "application/json"');
-  await expect(assembly).toContainText('body: JSON.stringify(');
-  await expect(assembly).toContainText('const data = await response.json();');
-  await expect(assembly).toContainText('no trailing newline');
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText(ERROR_TEXT);
-  await expect(limits).toContainText('emitted verbatim');
-  await expect(limits).toContainText('Fixed shape');
-
-  // Technical detail stays in a closed disclosure, and the template
-  // placeholders render with a single $ each.
-  const details = page.locator('.fg-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  const detailsText = await details.evaluate((el) => el.textContent ?? '');
-  expect(detailsText).toContain('${method}');
-  expect(detailsText).toContain('${url}');
-  expect(detailsText).toContain('${body}');
-  expect(detailsText).not.toContain('$${');
-  expect(detailsText).toContain('no meta line');
-  expect(detailsText).toContain('Copy output button');
-  expect(detailsText).toContain('120,000 characters');
-  expect(detailsText).toContain('HEAD');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('fetch-generator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/developer-tools/fetch-generator/');
 });
 
 test('fetch-generator replay: every method, body on/off, GET omission, trimming and URL edges produce the exact snippet', async ({ page }) => {

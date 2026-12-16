@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
@@ -48,60 +48,8 @@ function stampOn(items: { text: string; x: number; y: number }[], text: string) 
   return stamp!;
 }
 
-test('number-pdf-pages landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/number-pdf-pages/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/number-pdf-pages\/$/);
-  await expect(page.getByRole('heading', { name: 'Number PDF Pages', level: 1 })).toBeVisible();
-
-  // Section shell: section headings focusable, back-to-tool links.
-  for (const id of ['position-margin', 'start-number', 'number-steps', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  await expect(page.locator('#position-margin').locator('..')).toContainText('Bottom center is selected by default');
-  await expect(page.locator('section[aria-labelledby="position-margin"]')).toContainText('Close is 12 pt');
-  await expect(page.locator('section[aria-labelledby="position-margin"]')).toContainText('Standard 24 pt');
-  await expect(page.locator('section[aria-labelledby="position-margin"]')).toContainText('Generous 40 pt');
-  await expect(page.locator('section[aria-labelledby="position-margin"]')).toContainText('no size, font or colour field');
-
-  // Start offset: no skip switch, plain digits only, offset probe numbers.
-  await expect(page.locator('section[aria-labelledby="start-number"]')).toContainText('first page receives the chosen number');
-  await expect(page.locator('section[aria-labelledby="start-number"]')).toContainText('each following page increases by one');
-
-  // Steps quote the real controls; recovery names the locked and limit messages.
-  const steps = page.locator('.np-steps');
-  await expect(steps).toContainText('Choose PDF');
-  await expect(steps).toContainText('Where should numbers appear?');
-  await expect(steps).toContainText('First page number');
-  await expect(steps).toContainText('Add page numbers');
-  await expect(steps).toContainText('Check the first and last numbers');
-  await expect(page.locator('section[aria-labelledby="if-it-fails"]')).toContainText('This PDF is encrypted. Choose an unlocked copy and try again.');
-  await expect(page.locator('section[aria-labelledby="if-it-fails"]')).toContainText('The output exceeds 80 MB.');
-  await expect(page.locator('section[aria-labelledby="if-it-fails"] a[href="/pdf-tools/unlock-pdf/"]')).toBeVisible();
-  await expect(page.locator('section[aria-labelledby="if-it-fails"]')).toContainText('Enter a starting number from 1 to 999,999.');
-
-  // Visible FAQs and structured data align 1:1.
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('number-pdf-pages landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/number-pdf-pages/');
 });
 
 test('private fixture files match the probe: input has no stamps, output carries 1-3 at the probed position', async () => {
@@ -189,7 +137,7 @@ test('number-pdf-pages landing reflows at tablet and desktop widths without hori
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/number-pdf-pages/');
     await expectPublicGuide(page);
-    await expect(page.locator('#position-margin')).toBeVisible();
+    await expect(page.locator('.guide-tip')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

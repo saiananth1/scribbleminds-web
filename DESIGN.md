@@ -117,7 +117,7 @@ Use the 8px spacing scale, with 4px for compact label and tag spacing. Buttons, 
 | Under 768px | Single column, 16px side gutters, full-width search. | Stack file input, settings, preview, and result in task order. Show management actions beneath the file metadata. |
 | 768–1023px | Two columns with 24px gutters. | Use one wide panel or split the workspace when controls and preview both remain usable. |
 | 1024–1311px | Up to three columns with 32px outer gutters. | Place settings and preview side by side for editing tools. Simple converters use one panel. |
-| 1312px and wider | Center the catalog in the max-width container. | Cap the workspace width. Keep sign-in and share forms at the narrow width. |
+| 1312px and wider | Center the catalog in the max-width container. | Cap the workspace width. |
 
 Arrange the visual layout in the same order as keyboard navigation. Allow a file preview to pan or zoom inside its own region. Keep the page itself free of horizontal scrolling on narrow screens.
 
@@ -147,7 +147,7 @@ Arrange the visual layout in the same order as keyboard navigation. Allow a file
 
 ## Accessibility and review
 
-- Use the public tool and sharing workflows in the product spec as the review surface. Check the catalog, file selection, processing, download, sign-in, and recipient access on both desktop and mobile.
+- Use the public tool workflows in the product spec as the review surface. Check the catalog, file selection, processing, and download on both desktop and mobile.
 - Aim for WCAG 2.2 AA. Verify at least 4.5:1 contrast for normal text and 3:1 for large text and necessary control boundaries or state indicators. Give focus a high-contrast ring that remains visible alongside borders and beneath sticky regions. Blue works on clear light surfaces. Use a light focus indication on navy and a two-color treatment where one ring would blend into the control. [W3C WCAG 2.2](https://www.w3.org/TR/WCAG22/)
 - Provide text for status, selection, and errors. Give icon-only controls accessible names. Use empty alternative text for decorative images and describe images that convey necessary information.
 - Test reflow at 320px, common mobile and tablet widths, and desktop. Check long filenames, longer translated labels, keyboard navigation, and the flow with motion reduced. Keep animation limited to short state transitions and respect the user's motion preference.

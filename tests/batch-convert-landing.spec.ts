@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -49,63 +49,8 @@ async function downloadNamed(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('batch-convert landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/batch-convert/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/batch-convert\/$/);
-  await expect(page.getByRole('heading', { name: 'Batch Convert', level: 1 })).toBeVisible();
-
-  for (const id of ['convert-steps', 'worked-example', 'format-choice', 'limits-downloads', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  // This suite tool carries no marketing FAQs, so no FAQ list is rendered.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-
-  // Fixture inputs match the byte counts in the worked-example table.
-  expect((await readFile(sunsetJpg)).length).toBe(2212);
-  expect((await readFile(iconPng)).length).toBe(609);
-  expect((await readFile(diagramWebp)).length).toBe(494);
-  await expect(sharp(await readFile(iconPng)).metadata()).resolves.toMatchObject({ format: 'png', width: 160, height: 160, hasAlpha: true });
-
-  // Steps quote the real controls and the ZIP-only multi-file download.
-  const steps = page.locator('.bc-steps');
-  await expect(steps).toContainText('Choose files');
-  await expect(steps).toContainText('Batch Convert');
-  await expect(steps).toContainText('Download converted-images.zip');
-  await expect(page.locator('table')).toContainText('sunset.jpg');
-  await expect(page.locator('table')).toContainText('icon-alpha.webp');
-  await expect(page.locator('table')).toContainText('re-encoded');
-
-  const formatChoice = page.locator('section[aria-labelledby="format-choice"]');
-  await expect(formatChoice).toContainText('no alpha channel');
-  await expect(formatChoice).toContainText('first frame only');
-  await expect(formatChoice.locator('a[href="/image-tools/bulk-resize-images/"]')).toBeVisible();
-
-  // Limits and failure detail stay in closed details until opened.
-  const limits = page.locator('details.bc-technical').first();
-  await expect(limits).not.toHaveAttribute('open', '');
-  await limits.locator('summary').click();
-  await expect(limits).toContainText('40,000,000 pixels');
-  await expect(limits).toContainText('not renumbered');
-  await expect(limits).toContainText('stored uncompressed');
-
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('no partial ZIP');
-  const failureDetails = failures.locator('details.bc-technical');
-  await failureDetails.locator('summary').click();
-  await expect(failureDetails).toContainText('Image exceeds the 40-megapixel browser canvas limit.');
-  await expect(failureDetails).toContainText('Choose at least one image first.');
-  await expect(failureDetails).toContainText('Could not encode image.');
-
-  expect(uploads).toEqual([]);
+test('batch-convert landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/batch-convert/');
 });
 
 test('batch-convert fixtures run through the real controls: mixed batch to one ZIP, then a single file alone', async ({ page }) => {

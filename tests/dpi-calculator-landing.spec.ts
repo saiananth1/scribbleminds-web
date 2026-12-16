@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 
 // The processor (src/tools/suite/design-suite.ts, dpi-calculator branch)
@@ -40,70 +40,8 @@ async function outputRows(page: Page) {
   );
 }
 
-test('dpi-calculator landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/design-tools\/dpi-calculator\/$/);
-  await expect(page.getByRole('heading', { name: 'DPI & Print Size Calculator', level: 1 })).toBeVisible();
-
-  for (const id of ['calculate-print-size', 'worked-examples', 'how-print-size-is-counted', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and outputs; there is no example download.
-  const steps = page.locator('.dpi-steps');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('Height (px)');
-  await expect(steps).toContainText('Print DPI');
-  await expect(steps).toContainText('Calculate Print Size');
-  await expect(steps).toContainText('Print Size (Inches)');
-  await expect(steps).toContainText('Print Size (cm)');
-  await expect(steps).toContainText('Print Size (mm)');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verified outputs, including the
-  // defaults, the 300 vs 150 DPI comparison and the rounding edge where
-  // both sides display as 3.33 in but the cm/mm rows differ.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('10.00" × 6.67" @ 300 DPI');
-  await expect(examples).toContainText('25.40 cm × 16.93 cm');
-  await expect(examples).toContainText('254.0 mm × 169.3 mm');
-  await expect(examples).toContainText('8.27" × 11.69" @ 300 DPI');
-  await expect(examples).toContainText('21.00 cm × 29.70 cm');
-  await expect(examples).toContainText('210.0 mm × 297.0 mm');
-  await expect(examples).toContainText('16.53" × 23.39" @ 150 DPI');
-  await expect(examples).toContainText('41.99 cm × 59.40 cm');
-  await expect(examples).toContainText('419.9 mm × 594.0 mm');
-  await expect(examples).toContainText('8.47 cm × 8.46 cm');
-  await expect(examples).toContainText('84.7 mm × 84.6 mm');
-
-  // Technical detail stays in a closed disclosure until opened.
-  const details = page.locator('.dpi-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await expect(page.locator('section[aria-labelledby="limits-and-errors"]')).toContainText('1.00" × 1.00" @ 1 DPI');
-  await details.locator('summary').click();
-  await expect(details).toContainText('0.01 cm and 0.1 mm');
-  await expect(details).toContainText('299.5 DPI');
-  await expect(details).toContainText('7620.00 cm × 5080.00 cm');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'DPI & Print Size Calculator', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('dpi-calculator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/design-tools/dpi-calculator/');
 });
 
 test('dpi-calculator replay with the defaults: 3000 × 2000 at 300 DPI is 10.00" × 6.67"', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -93,78 +93,8 @@ async function generate(page: Page, values: NeoCase['values']) {
   await page.locator('[data-wb-run]').click();
 }
 
-test('neo-brutalism-generator landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/design-tools\/neo-brutalism-generator\/$/);
-  await expect(page.getByRole('heading', { name: 'Neo-Brutalism CSS Card Generator', level: 1 })).toBeVisible();
-
-  for (const id of ['generate-neo-brutal-css', 'worked-examples', 'how-output-is-assembled', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls, starting values and output artefacts;
-  // there is no example download.
-  const steps = page.locator('.nbg-steps');
-  await expect(steps).toContainText('Surface fill');
-  await expect(steps).toContainText('#fadd7c');
-  await expect(steps).toContainText('Border & shadow ink');
-  await expect(steps).toContainText('#111111');
-  await expect(steps).toContainText('Shadow offset (px)');
-  await expect(steps).toContainText('Generate Neo-Brutal CSS');
-  await expect(steps).toContainText('6px offset neo-brutal card');
-  await expect(steps).toContainText('Copy output');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verified four-line blocks.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('background: #fadd7c;');
-  await expect(examples).toContainText('border: 2px solid #111111;');
-  await expect(examples).toContainText('box-shadow: 6px 6px 0 #111111;');
-  await expect(examples).toContainText('border-radius: 4px;');
-  await expect(examples).toContainText('box-shadow: 2px 2px 0 #111111;');
-  await expect(examples).toContainText('box-shadow: 20px 20px 0 #111111;');
-  await expect(examples).toContainText('background: #ff6b6b;');
-  await expect(examples).toContainText('box-shadow: 8px 8px 0 #051c2c;');
-
-  // Each control is described in the order the code assembles it.
-  const assembled = page.locator('section[aria-labelledby="how-output-is-assembled"]');
-  for (const label of ['Surface fill', 'Border & shadow ink', 'Shadow offset (px)', 'Border radius']) {
-    await expect(assembled).toContainText(label);
-  }
-  await expect(assembled).toContainText('border-radius: 4px;');
-
-  // Limits state the fixed lines and the hard-shadow-only output.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('never contains a second comma-separated shadow');
-  await expect(limits).toContainText('never contains');
-  await expect(limits).toContainText('There is no download and no table');
-
-  // Technical detail stays in a closed disclosure until opened.
-  const details = page.locator('.nbg-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('held at 2 or above after rounding');
-  await expect(details).toContainText('Clipboard access is blocked. Select the output text and copy manually.');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Neo-Brutalism CSS Card Generator', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('neo-brutalism-generator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/design-tools/neo-brutalism-generator/');
 });
 
 test('neo-brutalism-generator replay with starting values: defaults emit the four-line block, a swatch and the offset meta', async ({ page }) => {

@@ -38,8 +38,8 @@
   min-inline-size: 0;
 }
 .tool-guide-content.single-column {
-  inline-size: min(100%, var(--reading));
-  margin-inline: auto;
+  max-inline-size: none;
+  margin-inline: 0;
   gap: clamp(32px, 4vw, 48px);
 }
 :where(.tool-guide-content figure) { margin: 0; }
@@ -47,18 +47,6 @@
   margin-block-start: 10px;
   max-inline-size: var(--reading);
 }
-.tool-marketing-stack .back-to-tool {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-block-size: var(--touch);
-  inline-size: fit-content;
-  color: var(--primary-pressed);
-  font-size: 0.875rem;
-  font-weight: 550;
-}
-.tool-marketing-stack .back-to-tool svg { transform: rotate(-90deg); }
-.tool-marketing-stack .tool-guide-return { margin-block-start: calc(-0.5 * var(--section-space)); }
 .tool-marketing-stack .howto-card,
 .tool-marketing-stack .howto-copy,
 .tool-marketing-stack .tool-limitations,
@@ -148,43 +136,56 @@
 .tool-marketing-stack .tool-comparison thead { background: var(--hover); }
 .tool-marketing-stack .tool-comparison tbody th { inline-size: 25%; }
 .tool-marketing-stack .faq-section { align-items: start; }
-.tool-marketing-stack .faq-list { border-block-start: 1px solid var(--line-strong); }
-.tool-marketing-stack .faq-item { border-block-end: 1px solid var(--line-strong); }
+.tool-marketing-stack .faq-list { display: grid; gap: 12px; }
+.tool-marketing-stack .faq-item {
+  border: 1px solid var(--line);
+  background: var(--canvas);
+  transition: border-color var(--ease), background-color var(--ease);
+}
+.tool-marketing-stack .faq-item[open] { border-color: #c9ced6; background: #f4f5f7; }
 .tool-marketing-stack .faq-item summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  min-block-size: 64px;
-  padding-block: 16px;
+  min-block-size: 60px;
+  padding: 14px 14px 14px 20px;
   font-size: clamp(1rem, 1.4vw, 1.125rem);
   line-height: 1.45;
   font-weight: 500;
   color: var(--deep-blue);
   list-style: none;
-  transition: color var(--ease);
+  transition: color var(--ease), background-color var(--ease);
 }
 .tool-marketing-stack .faq-item summary::-webkit-details-marker { display: none; }
-.tool-marketing-stack .faq-item summary:is(:hover, :focus-visible) { color: var(--primary-pressed); }
+.tool-marketing-stack .faq-item summary:is(:hover, :focus-visible) { color: var(--ink); background: #eef0f3; }
+.tool-marketing-stack .faq-item[open] summary { color: var(--ink); font-weight: 600; }
 .tool-marketing-stack .faq-toggle {
   display: grid;
   place-items: center;
   flex: none;
-  inline-size: 24px;
-  block-size: 24px;
-  color: var(--primary-pressed);
+  inline-size: 32px;
+  block-size: 32px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: #e8ebef;
+  color: var(--ink);
+  transition: background-color var(--ease), border-color var(--ease), color var(--ease), transform var(--ease);
 }
+.tool-marketing-stack .faq-item summary:is(:hover, :focus-visible) .faq-toggle { border-color: #9aa1ad; transform: scale(1.06); }
+.tool-marketing-stack .faq-item[open] .faq-toggle { background: #394660; border-color: #394660; color: var(--canvas); }
 .tool-marketing-stack .faq-toggle::before,
 .tool-marketing-stack .faq-toggle::after {
   content: '';
   grid-area: 1 / 1;
-  inline-size: 16px;
+  inline-size: 14px;
   block-size: 2px;
   background: currentColor;
 }
 .tool-marketing-stack .faq-toggle::after { transform: rotate(90deg); transition: transform var(--ease); }
 .tool-marketing-stack .faq-item[open] .faq-toggle::after { transform: rotate(0); }
-.tool-marketing-stack .faq-answer { padding-block-end: 24px; max-inline-size: var(--reading); }
+.tool-marketing-stack .faq-answer { padding: 0 20px 20px; max-inline-size: var(--reading); }
+.tool-marketing-stack .faq-item[open] .faq-answer { border-top: 1px solid var(--line); margin: 0 20px; padding: 16px 0 20px; }
 
 @media (min-width: 640px) {
   .tool-marketing-stack .limit-list .limit-row { grid-template-columns: 8rem minmax(0, 1fr); }
@@ -192,18 +193,9 @@
 }
 @media (min-width: 768px) {
   .tool-marketing-stack .sub-lead {
-    margin-inline: auto;
+    margin-inline: 0;
     max-inline-size: 72ch;
-    text-align: center;
-    text-wrap: balance;
-  }
-  .tool-marketing-stack .howto-card:not(.without-artwork) {
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  }
-  .tool-marketing-stack .howto-card.without-artwork .howto-copy,
-  .tool-marketing-stack .tool-guide-content:not(.single-column) .faq-section {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-    align-items: start;
+    text-align: start;
   }
   .tool-marketing-stack .features-grid:has(li + li) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tool-marketing-stack .features-grid > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
@@ -217,4 +209,177 @@
     grid-template-columns: minmax(0, 1fr);
     grid-column: auto;
   }
+}
+
+/* Shared public tool layout. Keep long examples and tables inside their own tracks. */
+.tool-marketing-stack,
+.tool-marketing-stack .tool-guide-content.single-column {
+  gap: var(--section-space);
+  inline-size: 100%;
+  grid-template-columns: minmax(0, 1fr);
+}
+.tool-marketing-stack .tool-guide-content > section,
+.tool-marketing-stack .tool-guide-content > section > :is(h2, p, dl),
+.tool-marketing-stack .sub-lead,
+.tool-marketing-stack .faq-answer {
+  max-inline-size: none;
+}
+.tool-marketing-stack :is(.landing-overview, .landing-related, .landing-strengths, .landing-guides) > h2 + p {
+  margin-block-start: 10px;
+}
+.tool-marketing-stack :is(.overview-cards, .landing-related ul, .landing-strengths ul, .landing-guides ul) {
+  display: grid;
+  gap: 16px;
+  margin-block-start: 24px;
+}
+.overview-cards article { display: flex; gap: 16px; align-items: center; min-inline-size: 0; }
+.overview-cards h3 { margin-block-end: 6px; }
+.overview-art {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 72px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #e4edff;
+  color: var(--deep-blue);
+}
+.overview-cards article:nth-child(2) .overview-art { background: #ffebd9; }
+.overview-cards article:nth-child(3) .overview-art { background: #ddf6ef; }
+.landing-howto {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+  padding: clamp(16px, 2.4vw, 24px);
+  background: var(--canvas-softer);
+  scroll-margin-top: 84px;
+}
+.tool-marketing-stack .landing-howto > section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  max-inline-size: none;
+  margin: 0;
+}
+.tool-marketing-stack .landing-howto ol { margin: 0; font-variant-numeric: tabular-nums; }
+.workspace-shot {
+  margin: 0;
+  min-inline-size: 0;
+  background: var(--canvas);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  overflow: clip;
+}
+.workspace-shot > div {
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px;
+  background: var(--canvas-soft);
+  border-block-end: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 80%);
+}
+.workspace-shot i { width: 12px; height: 12px; border-radius: 50%; background: #ff605c; }
+.workspace-shot i:nth-child(2) { background: #ffbd44; }
+.workspace-shot i:last-child { background: #00ca4e; }
+.workspace-shot img { display: block; inline-size: 100%; block-size: auto; }
+.tool-marketing-stack [data-technical] { margin-block-start: 16px; padding-block-start: 20px; }
+.tool-marketing-stack [data-technical] > h3 { margin-block-end: 16px; }
+.limit-prose { display: grid; gap: 12px; }
+.landing-related ul { grid-template-columns: 1fr; }
+.landing-related a, .landing-guides a {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  block-size: 100%;
+  color: var(--deep-blue);
+  text-decoration: none;
+}
+.landing-related a, .landing-strengths li { padding: 16px; border: 1px solid var(--line-strong); }
+.landing-related a:is(:hover, :focus-visible) { background: var(--hover); border-color: var(--primary); }
+.landing-related a span, .landing-strengths p { font-size: .875rem; line-height: 1.5; color: var(--text); }
+.landing-related a span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.landing-strengths li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; }
+.landing-strengths li > span {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 50%;
+  background: var(--primary-tint);
+  color: var(--primary);
+}
+.tool-marketing-stack .landing-strengths h3 { font-size: 1rem; margin-block-end: 6px; }
+.landing-guides a span { display: grid; place-items: center; min-height: 112px; background: #ffebd9; }
+.landing-guides li + li a span { background: #ddf6ef; }
+.landing-guides img { transform: rotate(-8deg); }
+.landing-guides a:is(:hover, :focus-visible) strong { text-decoration: underline; color: var(--primary-pressed); }
+@media (min-width: 768px) {
+  .landing-howto, .landing-guides ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .overview-cards, .landing-strengths ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .overview-cards article { display: block; text-align: center; }
+  .overview-art { inline-size: 96px; margin: 0 auto 16px; }
+  .overview-cards p { max-inline-size: 36ch; margin-inline: auto; }
+  .landing-related ul { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+}
+@media (min-width: 1060px) {
+  .landing-related ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* Older editorial lists use counters. Give them the same number column as the shared steps. */
+.tool-marketing-stack .landing-howto section ol[class*="steps"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 0;
+  counter-reset: instruction;
+}
+.tool-marketing-stack .landing-howto section ol[class*="steps"] > li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 4px 12px;
+  align-items: baseline;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  counter-increment: instruction;
+}
+.tool-marketing-stack .landing-howto section ol[class*="steps"] > li:not(:has(.step-num))::before {
+  content: counter(instruction);
+  grid-area: 1 / 1;
+  display: grid;
+  place-items: center;
+  min-inline-size: 0;
+  min-block-size: 0;
+  inline-size: 28px;
+  block-size: 28px;
+  background: var(--hover);
+  color: var(--primary-pressed);
+  font-size: .875rem;
+  font-weight: 600;
+}
+.tool-marketing-stack .landing-howto ol[class*="steps"] > li > :not(.step-num) { grid-column: 2; }
+.tool-marketing-stack > :is(.formats, .counts, .order-overview),
+.tool-marketing-stack > :is(.formats, .counts, .order-overview) > .sub-lead {
+  text-align: start;
+  margin-inline: 0;
+  max-inline-size: none;
+  text-wrap: pretty;
+}
+.tool-guide-content .landing-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 20px;
+  margin-block-start: 20px;
+  padding: 24px;
+  background: var(--canvas-softer);
+}
+.landing-controls dt { font-weight: 600; color: var(--deep-blue); }
+.landing-controls dd { margin: 6px 0 0; }
+
+.guide-tip, .limits-guide { overflow-wrap: anywhere; }
+.guide-tip p + p, .limits-guide p + p { margin-block-start: .75rem; }
+@media (min-width: 768px) {
+  .landing-strengths ul { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
 }

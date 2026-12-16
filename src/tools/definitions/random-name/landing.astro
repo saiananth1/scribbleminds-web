@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const nameChoices = [
+  {
+    situation: 'Sample accounts or demo profiles needing believable people',
+    advice: 'Choose Kind person for full two-part names, or first and last separately when a form has split fields.',
+    next: { label: 'Build fuller test rows', href: '/data-tools/mock-data-generator/' },
+  },
+  {
+    situation: 'Placeholder brands, features, or places in a mockup',
+    advice: 'Use company, product, or city for single ready labels that read like the real thing.',
+    next: { label: 'Add filler body copy', href: '/text-tools/lorem-ipsum/' },
+  },
+  {
+    situation: 'Secret keys or tokens rather than readable names',
+    advice: 'These names are memorable placeholders, not high-entropy secrets, so generate tokens with a dedicated tool.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="random-name-example">
+    <h2 id="random-name-example" tabindex="-1">Example: five handles for sample accounts</h2>
+    <p>A tester setting up sample accounts needs five believable usernames. They pick Kind username and set Count to 5.</p>
+    <p>Selecting Random Name Generator returns five handles, in the style of quietfox42 or tidalbyte. A short line above the list reports the batch that was drawn.</p>
+    <p>Running the same settings again returns a different mix, since every run draws fresh. Kind person works the same way, except each line pairs a first name with a family name.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="random-name-decisions"
+    title="Choosing the right kind of name"
+    intro="Match the Kind setting to what the names are for before you copy the list."
+    options={nameChoices}
+  />
+</ToolLandingGuide>

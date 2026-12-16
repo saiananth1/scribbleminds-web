@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -77,112 +77,8 @@ const BANNED = [
   /100% local/i,
 ];
 
-test('image-palette landing presents the guide without sample files, trust phrases or downloads, and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const payload = await loadCases();
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/image-palette\/$/);
-  await expect(page.getByRole('heading', { name: 'Image Palette', level: 1 })).toBeVisible();
-
-  for (const id of ['palette-steps', 'worked-example', 'how-counting-works', 'limits-output']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Fixtures match the probe cases byte-for-byte in size and IHDR dims, and
-  // the recorded hex order is the worked-example order.
-  for (const c of payload.cases) {
-    const bytes = await readFile(fixture(c.file));
-    expect(bytes.length, c.file).toBe(c.size);
-    expect(bytes.readUInt32BE(16), `${c.file} width`).toBe(c.width);
-    expect(bytes.readUInt32BE(20), `${c.file} height`).toBe(c.height);
-  }
-  expect(payload.cases.map((c) => c.hexes)).toEqual([
-    ['#cc2018', '#18a048', '#2040c0'],
-    ['#1290cf'],
-    ['#101010', '#303030', '#505050', '#707070', '#909090', '#b0b0b0', '#d0d0d0', '#f0f0f0'],
-    [],
-  ]);
-  expect(payload.header).toEqual(['Color', 'HEX', 'RGB']);
-  expect(payload.cases[0].counts).toEqual([600, 300, 100]);
-
-  // Steps quote the real controls and outputs: one file field, the fixed
-  // Image Palette action, and CSS variable lines only.
-  const steps = page.locator('.ipal-steps');
-  await expect(steps).toContainText('Choose file(s)');
-  await expect(steps).toContainText('PNG');
-  await expect(steps).toContainText('Image Palette');
-  await expect(steps).toContainText('Dominant palette (3 colors).');
-  await expect(steps).toContainText('--palette-1: #cc2018;');
-  await expect(steps).toContainText(':root');
-
-  // Worked example: exact table order/hex/RGB and exact CSS text for the
-  // 60/30/10 fixture, plus the single-colour collapse.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  const table = worked.locator('table');
-  await expect(table).toContainText('#cc2018');
-  await expect(table).toContainText('#18a048');
-  await expect(table).toContainText('#2040c0');
-  await expect(table).toContainText('204, 32, 24');
-  await expect(table).toContainText('24, 160, 72');
-  await expect(table).toContainText('32, 64, 192');
-  await expect(worked).toContainText('--palette-1: #cc2018;');
-  await expect(worked).toContainText('--palette-2: #18a048;');
-  await expect(worked).toContainText('--palette-3: #2040c0;');
-  await expect(worked).toContainText('#1290cf');
-  await expect(worked).toContainText('Dominant palette (1 colors).');
-
-  // Counting rules as implemented: native size, every 4th pixel, >>5
-  // buckets (no median-cut / k-means), bucket averages, top 8 by count,
-  // alpha threshold 128.
-  const how = page.locator('section[aria-labelledby="how-counting-works"]');
-  await expect(how).toContainText('every fourth pixel');
-  await expect(how).toContainText('no downscale');
-  await expect(how).toContainText(/r\s*>>\s*5/);
-  await expect(how).toContainText('no median-cut');
-  await expect(how).toContainText('no k-means');
-  await expect(how).toContainText('alpha under 128');
-  await expect(how).toContainText('eight');
-
-  // Limits: 40-megapixel cap arithmetic, no file output, and the one
-  // cross-link to the differently-counted sibling tool.
-  const limits = page.locator('section[aria-labelledby="limits-output"]');
-  await expect(limits).toContainText('40,000,000');
-  await expect(limits).toContainText('39,992,976');
-  await expect(limits).toContainText('40,005,625');
-  await expect(limits).toContainText('At most eight colours');
-  await expect(limits.locator('a[href="/image-tools/color-extractor/"]')).toContainText('Extract Dominant Colors');
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  await expect(page.locator('.ipal-section a[href*="download" i]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack').getByRole('link', { name: /download/i })).toHaveCount(0);
-
-  // Technical detail stays in closed details until opened: formatting, the
-  // grey-gradient tie order, the all-transparent empty result, and the
-  // processor's verbatim stop messages.
-  const details = limits.locator('details.ipal-technical');
-  await expect(details).not.toHaveAttribute('open', '');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').click();
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('#101010');
-  await expect(details).toContainText('#f0f0f0');
-  await expect(details).toContainText('Dominant palette (0 colors).');
-  await expect(details).toContainText('Choose an image file for palette extraction first.');
-  await expect(details).toContainText('Image exceeds the 40-megapixel browser canvas limit.');
-  await expect(details).toContainText('Canvas 2D context is unavailable.');
-
-  // No trust phrases in the guide copy.
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  expect(uploads).toEqual([]);
+test('image-palette landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/image-palette/');
 });
 
 test('image-palette fixture runs through the real controls: exact meta, CSS text and table for the 60/30/10 blocks', async ({ page }) => {
@@ -213,7 +109,7 @@ test('image-palette landing reflows at tablet and desktop widths without horizon
     await page.setViewportSize({ width, height: 900 });
     await page.goto(ROUTE);
     await expectPublicGuide(page);
-    await expect(page.locator('.ipal-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

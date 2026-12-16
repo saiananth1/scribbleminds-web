@@ -1,6 +1,6 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 import type { Locale } from '../../../i18n';
 
@@ -10,325 +10,38 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
 
-// Exact meta line and table row below were produced by replicating the
-// duplicate-files branch of src/tools/suite/files-extras.ts (lines 201-217,
-// with sha256Hex at lines 45-48 and formatBytes at lines 4-8) in
-// .scratch/duplicate-files-probe/probe.mjs, against the fixture files in
-// tests/fixtures/examples/duplicate-files/. Node's crypto.subtle SHA-256
-// digests the same bytes to the same hex as the browser API.
+const duplicateChoices = [
+  {
+    situation: 'Two files share a name or size but report as unique',
+    advice: 'Duplicate File Finder only confirms exact matches. Compare the pair side by side to locate the first differing byte offset.',
+    next: { label: 'Find the first differing byte in Compare Files', href: '/files-tools/file-compare/' },
+  },
+  {
+    situation: 'Want to prioritize the largest files to review first',
+    advice: 'When no duplicates appear—or after finding several groups—rank all files from heaviest to lightest by byte share.',
+    next: { label: 'Rank sizes in File Size Analyzer', href: '/files-tools/file-size-analyzer/' },
+  },
+  {
+    situation: 'Check folder-level counts across dropped batches',
+    advice: 'Group files by subfolder and extension before deciding which directory holds redundant exports.',
+    next: { label: 'Summarize paths in Folder Overview', href: '/files-tools/folder-inspector/' },
+  },
+];
 ---
 
-<ToolLandingGuide
-  marketing={marketing}
-  sections={[
-    { id: 'find-duplicates', label: 'Find duplicates' },
-    { id: 'what-counts-as-duplicate', label: 'What counts as a duplicate' },
-    { id: 'input-and-output', label: 'Input and output' },
-    { id: 'if-it-fails', label: 'If it fails' },
-  ]}
-  singleColumn
->
-  <div class="df-guide">
-    <section class="df-section" aria-labelledby="find-duplicates">
-      <h2 id="find-duplicates" tabindex="-1">Find byte-identical copies among chosen files</h2>
-      <ol class="df-steps">
-        <li>
-          <h3>Choose the files to compare</h3>
-          <p>
-            The single input is a multiple-file field, <strong>Choose file(s)</strong>, accepting any file
-            type. Select several files together with <strong>Choose files</strong>, or drop them onto the
-            field. Choosing files opens the workspace and fills in the selection — it does not run the
-            check on its own, and choosing again replaces the set rather than adding to it.
-          </p>
-        </li>
-        <li>
-          <h3>Select Duplicate File Finder</h3>
-          <p>
-            Select <strong>Duplicate File Finder</strong> to run the check over the current selection.
-            There are no settings to adjust first: no hash choice, no size threshold, no name or extension
-            filter. Change the selection, then select the button again to recheck the new set.
-          </p>
-        </li>
-        <li>
-          <h3>Read the meta line, then the groups table</h3>
-          <p>
-            The line above the output reads
-            <code>&lt;N&gt; duplicate group(s) — &lt;size&gt; reclaimable by deleting extra copies.</code>,
-            followed by one row per duplicate group: <code>SHA-256 (short)</code>, <code>Copies</code>,
-            <code>Each</code>, <code>Files</code>. When nothing repeats, the meta line is
-            <code>No byte-identical duplicates found.</code> and the table is a single
-            <code>Result / All files are unique by SHA-256.</code> row. This is a report only — it deletes,
-            moves and renames nothing, and it produces no copy button and no download for the result.
-          </p>
-        </li>
-      </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="sha256-duplicate-example">
+    <h2 id="sha256-duplicate-example" tabindex="-1">Example: spotting renamed copies while ignoring edited files</h2>
+    <p>Selecting <code>invoice-a.txt</code> (70 B), an identical copy <code>invoice-b.txt</code> (70 B), and <code>invoice-other.txt</code> (also 70 B, with one reference digit changed) reports <code>1 duplicate group(s) — 70 B reclaimable by deleting extra copies.</code> The table lists <strong>SHA-256 (short)</strong> <code>52a08cd95f0a…</code>, <strong>Copies</strong> <code>2</code>, <strong>Each</strong> <code>70 B</code>, and <strong>Files</strong> <code>invoice-a.txt, invoice-b.txt</code>.</p>
+    <p>Every file is hashed concurrently in full with no size pre-filter, so group and filename listing order can vary across runs. Because browser access is read-only, delete unwanted copies yourself after verifying which filenames to keep.</p>
+  </section>
 
-      <div class="df-example">
-        <h3>Worked example</h3>
-        <pre><code>invoice-a.txt       (70 bytes)
-invoice-b.txt       (70 bytes, same bytes as invoice-a.txt)
-invoice-other.txt   (70 bytes, different bytes: invoice 9183)</code></pre>
-        <p>
-          The meta line reads
-          <code>1 duplicate group(s) — 70 B reclaimable by deleting extra copies.</code> and the table is
-          exactly:
-        </p>
-        <div class="df-stats-wrap" role="region" aria-labelledby="find-duplicates" tabindex="0">
-          <table class="df-stats">
-            <thead>
-              <tr><th scope="col">SHA-256 (short)</th><th scope="col">Copies</th><th scope="col">Each</th><th scope="col">Files</th></tr>
-            </thead>
-            <tbody>
-              <tr><td>52a08cd95f0a…</td><td>2</td><td>70 B</td><td>invoice-a.txt, invoice-b.txt</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p>
-          <code>invoice-a.txt</code> and <code>invoice-b.txt</code> group together because their bytes are
-          identical, even though their names differ. <code>invoice-other.txt</code> is the same 70-byte size
-          but its contents differ, so it gets a different hash, forms no group, and is not listed at all.
-          With two copies of a 70-byte file, deleting one extra copy would reclaim 70 B — the amount in the
-          meta line.
-        </p>
-      </div>
-    </section>
-
-    <section class="df-section" aria-labelledby="what-counts-as-duplicate">
-      <h2 id="what-counts-as-duplicate" tabindex="-1">What counts as a duplicate</h2>
-      <p class="df-lede">
-        Two files are duplicates only when the SHA-256 hash of their <strong>entire contents</strong> is the
-        same. That hash — and nothing else — decides the grouping.
-      </p>
-      <dl class="df-rows">
-        <div>
-          <dt>Whole-file SHA-256, name never consulted</dt>
-          <dd>Each chosen file is read in full and hashed byte for byte with SHA-256; the hex digest is the grouping key. Different names with identical bytes group together, and the same name on two files with different bytes does not group them. A one-byte difference anywhere — an edited character, an added trailing newline — produces a different hash and a different outcome.</dd>
-        </div>
-        <div>
-          <dt>No size pre-filter, no partial hash</dt>
-          <dd>There is no size-grouping step before hashing on this page: a file whose size is unique among the selection is still read in full and hashed, and only then dropped for forming a group of one. The hash always covers every byte of the file — there is no prefix, suffix or sampled hash for large files.</dd>
-        </div>
-        <div>
-          <dt>Copies and Each</dt>
-          <dd><code>Copies</code> is how many chosen files share the hash; <code>Each</code> is the size of one file in the group (identical bytes necessarily mean identical size). Groups of one are filtered out, so a file that appears nowhere in the table has a hash no other chosen file shares. Three identical 53-byte files report Copies 3 and Each 53 B.</dd>
-        </div>
-        <div>
-          <dt>Reclaimable space</dt>
-          <dd>The meta-line total adds up, group by group, the size of one file multiplied by (Copies − 1) — the space that deleting every copy except one per group would free. The worked example’s pair of 70-byte files contributes 70 B; three identical 53-byte files contribute 106 B. Sizes print as bytes below 1024 (<code>70 B</code>), with one decimal in KB below 1 MiB (<code>2.0 KB</code> for a 2048-byte pair), and with two decimals in MB at 1 MiB and above (<code>1.00 MB</code>).</dd>
-        </div>
-        <div>
-          <dt>Empty files group too</dt>
-          <dd>Two 0-byte files have the same hash of empty contents, so they form a group: Each reads <code>0 B</code> and the group adds 0 B to the reclaimable total, giving a meta line of <code>1 duplicate group(s) — 0 B reclaimable by deleting extra copies.</code> There is no minimum-size setting to exclude them.</dd>
-        </div>
-      </dl>
-      <details class="df-technical">
-        <summary>How the displayed hash and listing order are produced <Icon name="chevron" size={20} /></summary>
-        <div>
-          <ul>
-            <li>Grouping uses the full 64-character SHA-256 hex digest as the key; the table shows only its first 12 characters followed by <code>…</code> (for example <code>52a08cd95f0a…</code>). Two contents grouping together always means their full digests matched, never merely that the first 12 characters did.</li>
-            <li>Groups are listed in the order their hashes finish, and names inside a Files cell follow the same completion order — the code hashes files concurrently and does not sort either level. Membership of each group is exact; the sequence groups and names appear in is not a sorting promise.</li>
-            <li>Because the key is the digest alone (there is no separate size key), files are grouped purely by content hash. Different-sized files can only group if their full contents hash alike, which different byte strings do not do in any case exercised here.</li>
-          </ul>
-        </div>
-      </details>
-    </section>
-
-    <section class="df-section" aria-labelledby="input-and-output">
-      <h2 id="input-and-output" tabindex="-1">Input and output requirements</h2>
-      <dl class="df-rows">
-        <div>
-          <dt>Input controls</dt>
-          <dd>One multiple-file field, <strong>Choose file(s)</strong>, accepting every file type, with a <strong>Choose files</strong> button and a drop area. That field is the only input: there is no second field for a minimum size, an extension filter, a hash algorithm choice, or a folder path — comparing a folder means choosing its files in the picker or dropping them together.</dd>
-        </div>
-        <div>
-          <dt>Limits</dt>
-          <dd>The registry, the workbench client and the processor set no maximum file count and no per-file or total size cap for this tool: every chosen file is collected and hashed. Each file is read whole into memory and hashed in one digest call — there is no chunked or streaming read — so very large files are bounded by what the browser will hold and process, not by a limit stated on this page.</dd>
-        </div>
-        <div>
-          <dt>Output</dt>
-          <dd>The meta line and a table with the four headings listed under step 3 — SHA-256 (short), Copies, Each, Files — one row per group of two or more identical files. Unique files are not listed. The duplicate-files branch returns that meta line and table only: no text output, copy button or download is produced for it, and no file is deleted, moved or renamed by running the check.</dd>
-        </div>
-      </dl>
-      <details class="df-technical">
-        <summary>Limits behind the page <Icon name="chevron" size={20} /></summary>
-        <div>
-          <ul>
-            <li>Every duplicate group is rendered as a table row; the workbench table area scrolls at a maximum height of 420px rather than truncating rows.</li>
-            <li>Hashing starts concurrently for every file in the selection. That concurrency is also why listing order follows completion rather than selection, as noted above.</li>
-          </ul>
-        </div>
-      </details>
-    </section>
-
-    <section class="df-section" aria-labelledby="if-it-fails">
-      <h2 id="if-it-fails" tabindex="-1">If the check stops, or the groups look wrong</h2>
-      <dl class="df-rows df-rows-failures">
-        <div>
-          <dt>&ldquo;Choose at least one file first.&rdquo;</dt>
-          <dd>You selected Duplicate File Finder with no files chosen. Choose at least one file, then select the button again. A single file is enough to run — it simply cannot form a group, so it reports <code>No byte-identical duplicates found.</code></dd>
-        </div>
-        <div>
-          <dt>Files you expected to match report no duplicates</dt>
-          <dd>The comparison is byte-exact over the whole file. Files that look the same but differ anywhere — different content at the same size, or one extra trailing newline — hash differently and stay ungrouped. So do two files that merely share a name: identical names with different bytes never group.</dd>
-        </div>
-        <div>
-          <dt>Empty files appear as a duplicate group</dt>
-          <dd>Zero-byte files all hash the same empty contents, so two or more of them form a group with Each <code>0 B</code> and no contribution to the reclaimable total. This page has no minimum-size setting to leave empty files out; simply disregard that group, or leave the empty files out of the selection.</dd>
-        </div>
-        <div>
-          <dt>The reclaimable total is smaller than the group sizes suggest</dt>
-          <dd>Each group contributes only its extra copies: one file’s size multiplied by (Copies − 1), summed over groups. A pair of 70-byte files contributes 70 B, not 140 B, because one copy is counted as kept. Unique files contribute nothing, however large they are.</dd>
-        </div>
-      </dl>
-    </section>
-  </div>
+  <ToolGuideOptions
+    id="duplicate-check-options"
+    title="When to use Duplicate File Finder vs. related file checks"
+    intro="Combine hash matching with byte comparison or size ranking depending on what your files show."
+    options={duplicateChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .df-guide {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .df-section { display: grid; gap: 20px; min-inline-size: 0; }
-  .df-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .df-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .df-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .df-section p { max-inline-size: 72ch; margin: 0; }
-  .df-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .df-section a:hover, .df-section a:focus-visible { text-decoration-thickness: 2px; }
-  .df-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .df-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: df-step; }
-  .df-steps li {
-    counter-increment: df-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .df-steps li::before {
-    content: counter(df-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .df-steps p { margin: 0; }
-
-  .df-example {
-    display: grid;
-    gap: 12px;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .df-example pre {
-    margin: 0;
-    padding: 12px;
-    overflow-x: auto;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-    font-size: 0.8125rem;
-    line-height: 1.5;
-    white-space: pre;
-  }
-  .df-stats-wrap {
-    overflow-x: auto;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-    min-inline-size: 0;
-  }
-  .df-stats-wrap:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
-  .df-stats {
-    border-collapse: collapse;
-    font-size: 0.875rem;
-    font-variant-numeric: tabular-nums;
-  }
-  .df-stats th, .df-stats td {
-    padding: 8px 12px;
-    border-block-end: 1px solid var(--line, #e6e6e6);
-    text-align: start;
-    white-space: nowrap;
-  }
-  .df-stats thead th {
-    background: var(--canvas-soft, #f7f7f7);
-    font-weight: 700;
-    color: var(--deep-blue, #051c2c);
-  }
-  .df-stats tbody th { font-weight: 600; }
-
-  .df-rows { display: grid; margin: 0; }
-  .df-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .df-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .df-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .df-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .df-rows dd { margin: 0; max-inline-size: 76ch; }
-
-  .df-technical { border-block: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .df-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    font-weight: 600;
-    color: var(--deep-blue, #051c2c);
-    cursor: pointer;
-    list-style: none;
-  }
-  .df-technical summary::-webkit-details-marker { display: none; }
-  .df-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .df-technical[open] summary :global(svg) { transform: rotate(90deg); }
-  .df-technical summary:hover, .df-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
-  .df-technical > div { display: grid; gap: 12px; padding-block-end: 20px; max-inline-size: 76ch; }
-  .df-technical ul { margin: 0; padding-inline-start: 20px; }
-  .df-technical li + li { margin-block-start: 8px; }
-  .df-technical code { overflow-wrap: anywhere; }
-
-  @media (min-width: 640px) {
-    .df-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .df-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .df-guide * { transition: none; }
-  }
-</style>

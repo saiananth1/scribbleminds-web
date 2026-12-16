@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'Everyday encryption and testing',
+    advice: 'Stay with 2048 — the fastest option, accepted almost everywhere RSA-OAEP is used.',
+  },
+  {
+    situation: 'Policies demanding larger moduli',
+    advice: 'Choose 3072 or 4096 when a counterpart requires it, and allow extra time for the run to finish.',
+    next: { label: 'Compare with an SSH-format key', href: '/developer-tools/ssh-key-generator/' },
+  },
+  {
+    situation: 'Storing the private block',
+    advice: 'Save the PRIVATE KEY block in a manager or restricted file and share only the PUBLIC KEY block; closing the tab discards both.',
+    next: { label: 'Make a key pair for signing with Key Pair Generator', href: '/developer-tools/key-pair-generator/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="rsa-pem-output">
+    <h2 id="rsa-pem-output" tabindex="-1">What the PEM output contains</h2>
+    <p>A 2048-bit run prints an RSA-2048 OAEP (SHA-256) heading, a PUBLIC KEY block in SPKI form, and a PRIVATE KEY block in PKCS#8 form, plus a download named rsa-2048.pem. Larger sizes only change the modulus and output length.</p>
+    <p>Only 2048, 3072, and 4096 are accepted; any other number quietly falls back to 2048, so confirm the heading shows the size you wanted. Generation runs longer at 4096.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="rsa-which-size"
+    title="Which key size should you generate?"
+    intro="Balance compatibility, policy, and generation time."
+    options={settingChoices}
+  />
+</ToolLandingGuide>

@@ -1,6 +1,6 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 import type { Locale } from '../../../i18n';
 
@@ -10,308 +10,74 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
+
+const trimChoices = [
+  {
+    situation: 'Padded cells but spacing inside values matters',
+    advice: 'Only leading and trailing spaces are removed. Triple spaces inside Ana   Ruiz survive exactly, so spacing variants never merge into one row.',
+  },
+  {
+    situation: 'Same name in different letter cases',
+    advice: 'Matching is case-sensitive, so Ana, ana, and ANA are three separate records. Normalize case in your editor first when variants should merge.',
+    next: { label: 'Collapse spacing variants in CSV Cleaner', href: '/data-tools/csv-cleaner/' },
+  },
+  {
+    situation: 'Trimmed rows that still fail an import',
+    advice: 'Studio never checks row widths or header repeats beyond dropping them. Confirm the structure separately before uploading.',
+    next: { label: 'Check row widths in CSV Validator', href: '/data-tools/csv-validator/' },
+  },
+];
 ---
 
-<ToolLandingGuide
-  {marketing}
-  singleColumn
-  sections={[
-    { id: 'trim-and-dedupe-steps', label: 'Trim and de-duplicate' },
-    { id: 'how-trimming-works', label: 'How trimming works' },
-    { id: 'input-and-output', label: 'Input and output' },
-    { id: 'if-it-fails', label: 'If it fails' },
-  ]}
->
-  <div class="cs-guide">
-    <section class="cs-section" aria-labelledby="trim-and-dedupe-steps">
-      <h2 id="trim-and-dedupe-steps" tabindex="-1">Trim every cell, then drop exact repeat rows</h2>
-      <p class="cs-lede">
-        Despite the studio name, there is no grid to edit and no menu of operations to chain here. The
-        page runs one fixed pass: parse the rows, trim spaces from both ends of every cell, drop rows that
-        repeat an earlier trimmed row exactly, and write comma-separated text. There is no sort, filter,
-        merge, split, column choice or de-duplication switch to set.
-      </p>
-      <ol class="cs-steps">
-        <li>
-          <h3>Paste rows, or import a file into the same box</h3>
-          <p>
-            Paste delimited text into <strong>Input text</strong>, or use <strong>Import file (optional)</strong>
-            for a <code>.csv</code>, <code>.tsv</code> or <code>.txt</code> file — dropping such a file on the
-            input panel does the same thing. Importing reads the file as text into that box and runs the
-            pass straight away. There is no delimiter field and no header on/off choice.
-          </p>
-        </li>
-        <li>
-          <h3>Select CSV Studio</h3>
-          <p>
-            Select <strong>CSV Studio</strong>. Editing the text afterwards does not re-run the pass — select
-            the button again to recompute from the current box contents.
-          </p>
-        </li>
-        <li>
-          <h3>Read the counts line, then copy or download</h3>
-          <p>
-            The counts line reads
-            <code>Studio clean: &lt;before&gt; → &lt;after&gt; data row(s), trimmed + de-duplicated.</code>
-            The cleaned text appears as text and as a table preview. Then select <strong>Copy output</strong>
-            or <strong>Download cleaned.csv</strong> — the download is always named <code>cleaned.csv</code>,
-            whatever the imported file was called.
-          </p>
-        </li>
-      </ol>
-
-      <div class="cs-example">
-        <h3>Worked example</h3>
-        <p class="cs-example-label">Input</p>
-        <pre><code> name , city , score 
-  Ana   Ruiz ,  Lisbon ,  88  
-Ana   Ruiz,Lisbon,88
-ana   Ruiz,Lisbon,88
-
-,,
-"Ruiz, Ana",Porto,91</code></pre>
-        <p class="cs-example-label">Output — the downloaded <code>cleaned.csv</code></p>
-        <pre><code>name,city,score
+<ToolLandingGuide {slug} {marketing}>
+  <section class="studio-guide guide-tip" aria-labelledby="studio-example">
+    <h2 id="studio-example" tabindex="-1">Example: padded Ana row and its clean repeat</h2>
+    <p>Every cell edge is trimmed, then exact repeats are dropped keeping the first copy. Deduplication always runs here, unlike CSV Cleaner where it can be switched off.</p>
+    <div class="studio-example">
+      <p class="studio-example-label">Pasted input</p>
+      <pre><code> name , city , score
+  Ana   Ruiz ,  Lisbon ,  88
 Ana   Ruiz,Lisbon,88
 ana   Ruiz,Lisbon,88
 "Ruiz, Ana",Porto,91</code></pre>
-        <p>
-          The parser drops the blank line and the <code>,,</code> line before counting, leaving a header and
-          four data rows, so the counts line reads
-          <code>Studio clean: 4 → 3 data row(s), trimmed + de-duplicated.</code> Spaces at the ends of the
-          header and of the first Ana row are trimmed. The three spaces <em>inside</em>
-          <code>Ana   Ruiz</code> stay exactly as written — only the ends of a cell are trimmed — so the
-          second Ana row, identical once its surrounding spaces are gone, is the one repeat removed.
-          <code>ana   Ruiz</code> is kept: repeat matching is case-sensitive. <code>Ruiz, Ana</code> stays
-          one cell because its comma is inside quotes, and it is quoted again on output for the same reason.
-        </p>
-      </div>
-    </section>
+      <p class="studio-example-label">Cleaned output</p>
+      <pre><code>name,city,score
+Ana   Ruiz,Lisbon,88
+ana   Ruiz,Lisbon,88
+"Ruiz, Ana",Porto,91</code></pre>
+    </div>
+    <p>The padded second row matches the trimmed first row and is dropped, while the lowercase ana row stays because matching is case-sensitive. Inner triple spaces survive trimming exactly, and “Ruiz, Ana” stays in one cell. The counts line reads Studio clean: 4 → 3 data row(s), trimmed + de-duplicated, with Copy output and cleaned.csv beside it.</p>
+    <p>Blank lines never reach the comparison, and a repeated header line counts as a repeat row rather than a protected title. Codes like 007 keep their zeros since cells are never parsed as numbers.</p>
+  </section>
 
-    <section class="cs-section" aria-labelledby="how-trimming-works">
-      <h2 id="how-trimming-works" tabindex="-1">How trimming and de-duplication work</h2>
-      <p class="cs-lede">
-        The order is fixed: choose the input delimiter from the first line, parse and drop all-empty rows,
-        trim both ends of every cell, drop exact repeat rows keeping the first, then write comma-separated
-        output. Nothing on the page changes that order or turns a step off.
-      </p>
-      <dl class="cs-rows">
-        <div>
-          <dt>Trimming touches the ends only</dt>
-          <dd>Every cell in every row, header included, loses leading and trailing whitespace. Runs of spaces or tabs <em>inside</em> a cell are kept exactly, so <code>Ana   Ruiz</code> and <code>Ana Ruiz</code> are different values and the rows holding them are not repeats of each other. A line break inside a quoted cell is interior text here, so it is kept too and quoted again on output, rather than being collapsed to a space.</dd>
-        </div>
-        <div>
-          <dt>Repeat rows, matched whole and exactly</dt>
-          <dd>A row is dropped only when its whole trimmed row — every cell, in order, at the same cell count — exactly matches an earlier row. The first copy is kept and row order never changes; there is no sorting. Matching is case-sensitive, so <code>Ana</code>, <code>ana</code> and <code>ANA</code> rows all stay. Rows that merely share a name, or differ by one cell, are both kept.</dd>
-        </div>
-        <div>
-          <dt>Cell count is part of the match</dt>
-          <dd>Rows keep their own number of cells: a short row is not padded and a long row is not truncated. A trailing empty cell makes a different row, so <code>x,y</code> and <code>x,y,</code> are not repeats of each other and both are written.</dd>
-        </div>
-        <div>
-          <dt>Header row: counted, trimmed, de-duplicated</dt>
-          <dd>There is no header detection and no header exemption. The first remaining row is trimmed and de-duplicated like every other row, so a repeated header line later in the file is removed as a repeat, as is a data row identical to the header. The counts line still subtracts that first row when it reports &ldquo;data row(s)&rdquo; on both sides, even though the row itself is written out. An empty header cell stays empty on output — it is not renamed.</dd>
-        </div>
-        <div>
-          <dt>Values and order otherwise untouched</dt>
-          <dd>Letter case, inner spacing and the written form of values are unchanged apart from the end-trimming: <code>007</code>, <code>1.0</code> and dates stay as text, exactly as typed. Rows are never reordered, so a list entered as Zoe, Ana, Bob comes out in that same order.</dd>
-        </div>
-      </dl>
-      <details class="cs-technical">
-        <summary>How the CSV is read <Icon name="chevron" size={20} /></summary>
-        <div>
-          <dl class="cs-rows">
-            <div>
-              <dt>Delimiter, from line one only</dt>
-              <dd>Only the first physical line is inspected. Comma, tab, semicolon and pipe are counted there; the most frequent wins, a tie keeps the earlier candidate (comma, then tab, then semicolon, then pipe), and no candidate means comma. A blank first line therefore falls back to comma and semicolons on later lines stay as text. The output is always comma-separated, whatever the input used.</dd>
-            </div>
-            <div>
-              <dt>Quotes and blank rows</dt>
-              <dd>A double quote anywhere in a field toggles quoted reading; the quote characters are not kept. Inside a quoted field the delimiter and line breaks are ordinary characters, and <code>""</code> reads as one <code>"</code>. CRLF, LF and CR line endings all end a row. Empty lines, whitespace-only lines and rows whose cells are all empty — including <code>,,</code> lines — are dropped by the parser before trimming, de-duplication or counting, and there is no switch to keep them. A BOM at the very start is removed when the first cell is trimmed.</dd>
-            </div>
-          </dl>
-          <ul>
-            <li>Delimiter counting reads the raw first line, quotes included. <code>"a;b;c",x</code> has two semicolons against one comma, so semicolon is picked, each line reads as a single cell, and the output cells are <code>"a;b;c,x"</code> and <code>"1,2"</code>. Keep quoted separators out of the first line, or make the intended separator the most frequent one there.</li>
-            <li>A stray quote toggles quoted reading just like an opening quote. The stray quote in <code>a"b,c</code> swallows the following comma and line break, so that line plus <code>d,e</code> on the next line becomes the single cell <code>ab,c</code> followed by a line break and <code>d,e</code>, written out quoted. Remove stray quotes from the source and run again.</li>
-            <li>An unclosed quote is not refused: the rest of the input becomes one cell. <code>"abc,def</code> followed by <code>xyz,123</code> becomes one cell holding both lines, written out quoted — and the counts line reads <code>0 → 0</code>, because the single remaining row is the row subtracted on both sides.</li>
-          </ul>
-        </div>
-      </details>
-    </section>
-
-    <section class="cs-section" aria-labelledby="input-and-output">
-      <h2 id="input-and-output" tabindex="-1">Input and output</h2>
-      <dl class="cs-rows">
-        <div>
-          <dt>Input controls</dt>
-          <dd>An <strong>Input text</strong> box (9 rows) holding the delimited text, plus an optional file import accepting <code>.csv</code>, <code>.tsv</code> or <code>.txt</code>. Choosing a file — or dropping one onto the input panel — reads it as text into the box and runs the pass straight away. Those are the only fields: no delimiter choice, no mode, no checkbox.</dd>
-        </div>
-        <div>
-          <dt>Output file</dt>
-          <dd>Always named <code>cleaned.csv</code>, regardless of the imported file&rsquo;s name. Rows are joined with line feeds and there is no trailing line feed after the last row. The same cleaned text is shown in the output, copied by <strong>Copy output</strong>, and written to the download. The table preview beside the text is built from the first 50 cleaned rows returned; <strong>Copy output</strong> and the download are not cut to those 50.</dd>
-        </div>
-        <div>
-          <dt>Quoting on output</dt>
-          <dd>A cell is wrapped in double quotes only when the trimmed cell contains a comma, a double quote or a line break, with internal quotes doubled. A quoted line break kept inside a cell therefore re-quotes that cell around the break. Quotes from the input that the trimmed cell does not need are dropped.</dd>
-        </div>
-        <div>
-          <dt>Counts line</dt>
-          <dd><code>Studio clean: &lt;before&gt; → &lt;after&gt; data row(s), trimmed + de-duplicated.</code> &ldquo;Before&rdquo; counts the parsed rows after the first one, so all-empty rows dropped by the parser are not in it. &ldquo;After&rdquo; counts the written rows after the first. A header-only file is enough: it reads <code>Studio clean: 0 → 0 data row(s), trimmed + de-duplicated.</code> and writes the trimmed header row.</dd>
-        </div>
-      </dl>
-      <details class="cs-technical">
-        <summary>Limits behind the previews <Icon name="chevron" size={20} /></summary>
-        <div>
-          <ul>
-            <li>The text preview is shortened after 600 lines or 120,000 characters, with a note saying so. <strong>Copy output</strong> and the downloaded <code>cleaned.csv</code> contain the full cleaned text either way. The table preview covers only the first 50 cleaned rows.</li>
-            <li>This pass sets no byte, row or column limit of its own; what fits is bounded by the page holding the text and by those preview cuts.</li>
-            <li>Repeat matching joins a row&rsquo;s cells with a control character (U+0001) into one key. Two different rows can therefore collide if a cell itself contains that character: a row whose first cell is <code>a</code> plus U+0001 plus <code>b</code> and whose second cell is <code>c</code> has the same key as a row whose first cell is <code>a</code> and whose second cell is <code>b</code> plus U+0001 plus <code>c</code>, so the later row is dropped as a repeat. Such characters are invisible in the input box, so check copied text for them if rows vanish unexpectedly.</li>
-            <li>There is no sorting, filtering, searching, find-and-replace, case change, column picking, merging of files or splitting into parts on this page, and no way to keep repeats: de-duplication always runs.</li>
-          </ul>
-        </div>
-      </details>
-    </section>
-
-    <section class="cs-section" aria-labelledby="if-it-fails">
-      <h2 id="if-it-fails" tabindex="-1">If the pass stops, or rows stay that look duplicated</h2>
-      <dl class="cs-rows cs-rows-failures">
-        <div>
-          <dt>&ldquo;Enter CSV text (or import a .csv file) first.&rdquo;</dt>
-          <dd>No rows remain after all-empty rows are dropped: the box is empty, holds only whitespace, or holds only blank and comma-only lines such as <code>,,</code>. Add at least one non-empty row — a header row alone is enough — then select CSV Studio again. Commas-only input is refused here rather than producing an empty file.</dd>
-        </div>
-        <div>
-          <dt>Rows that look like repeats are kept</dt>
-          <dd>Matching is exact after end-trimming only. Rows differing in letter case, in inner spacing (<code>Ana   Ruiz</code> against <code>Ana Ruiz</code>), in any one cell, or only by a trailing empty cell (<code>x,y</code> against <code>x,y,</code>) are different rows and all stay. Trim the source values themselves, or accept both rows.</dd>
-        </div>
-        <div>
-          <dt>Everything lands in one column</dt>
-          <dd>The delimiter comes from the first line alone, quotes counted and ties going to comma, and a blank first line falls back to comma. Check that the intended separator is the most frequent candidate on the first line and that the first line is the header row you mean. There is no delimiter setting on this page to fall back on, so fix the first line in the source text and run again.</dd>
-        </div>
-        <div>
-          <dt>No quoting or delimiter error</dt>
-          <dd>This pass defines no refusal for an unclosed quote, a stray quote, ragged rows or an unexpected delimiter: those inputs are read under the rules above instead of stopping, even when they collapse to a single row. If the output looks wrong, check the first line&rsquo;s delimiter counts and remove stray quotes in the source, then run again.</dd>
-        </div>
-      </dl>
-    </section>
-  </div>
+  <ToolGuideOptions
+    id="studio-trim-choice"
+    title="What survives a Studio clean?"
+    intro="Edges go, inner spacing stays, and only byte-identical trimmed rows merge."
+    options={trimChoices}
+  />
 </ToolLandingGuide>
 
 <style>
-  .cs-guide {
+  .studio-example {
     display: grid;
-    gap: 20px;
+    gap: 8px 20px;
+    margin-block: 20px;
     min-inline-size: 0;
-    color: var(--text, #333);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .studio-example-label { font-weight: 600; }
+  .studio-example pre {
+    margin: 0;
+    padding: 16px;
+    background: var(--canvas-softer);
+    overflow: auto;
+    font-size: .875rem;
     line-height: 1.6;
   }
-  .cs-section { display: grid; gap: 20px; min-inline-size: 0; }
-  .cs-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .cs-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .cs-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .cs-section p { max-inline-size: 72ch; margin: 0; }
-  .cs-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-  .cs-lede { max-inline-size: 72ch; }
-
-  .cs-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: cs-step; }
-  .cs-steps li {
-    counter-increment: cs-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .cs-steps li::before {
-    content: counter(cs-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .cs-steps p { margin: 0; }
-
-  .cs-example {
-    display: grid;
-    gap: 12px;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .cs-example-label { font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .cs-example pre {
-    margin: 0;
-    padding: 12px;
-    overflow-x: auto;
-    border: 1px solid var(--line, #e6e6e6);
-    background: var(--canvas, #fff);
-    font-size: 0.8125rem;
-    line-height: 1.5;
-    white-space: pre;
-  }
-  .cs-example pre code { overflow-wrap: normal; }
-
-  .cs-rows { display: grid; margin: 0; }
-  .cs-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .cs-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .cs-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .cs-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .cs-rows dd { margin: 0; max-inline-size: 76ch; }
-
-  .cs-technical { border-block: 1px solid var(--line, #e6e6e6); }
-  .cs-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    font-weight: 600;
-    color: var(--deep-blue, #051c2c);
-    cursor: pointer;
-    list-style: none;
-  }
-  .cs-technical summary::-webkit-details-marker { display: none; }
-  .cs-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .cs-technical[open] summary :global(svg) { transform: rotate(90deg); }
-  .cs-technical summary:hover, .cs-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
-  .cs-technical > div { display: grid; gap: 12px; padding-block-end: 20px; max-inline-size: 76ch; }
-  .cs-technical ul { margin: 0; padding-inline-start: 20px; }
-  .cs-technical li + li { margin-block-start: 8px; }
-  .cs-technical code { overflow-wrap: anywhere; }
-
   @media (min-width: 640px) {
-    .cs-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .cs-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .cs-guide * { transition: none; }
+    .studio-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .studio-example-label { grid-row: 1; }
   }
 </style>

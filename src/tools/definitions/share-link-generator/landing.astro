@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const platformChoices = [
+  {
+    situation: 'Inviting regulars through chats or group threads',
+    advice: 'Pick WhatsApp so the note and the page travel as one ready-to-send text. Tapping the link opens a chat with both filled in.',
+  },
+  {
+    situation: 'Posting a company or portfolio update',
+    advice: 'Pick LinkedIn and write the context in the post itself. The link carries the page address alone, so the post does the explaining.',
+    next: { label: 'Check the announcement length', href: '/social-tools/social-count/' },
+  },
+  {
+    situation: 'Announcing the same page as a multi-post thread',
+    advice: 'Draft the announcement first, then reuse its opening line as the share text so the link and the thread match.',
+    next: { label: 'Split a long announcement into posts', href: '/social-tools/thread-splitter/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="share-link-generator-example">
+    <h2 id="share-link-generator-example" tabindex="-1">Example: inviting regulars to a new menu page</h2>
+    <p>A bakery owner wants regulars to share the new weekend menu page. She pastes the page address into Target URL and types a short invitation in Default share text.</p>
+    <p>With Platform set to WhatsApp, selecting Build Share Link returns a ready address carrying the invitation and the page together. Tapping it opens a chat with both filled in, ready to send.</p>
+    <p>Switching Platform to X keeps the same inputs but returns a compose link instead. Switching to LinkedIn returns a link built from the page address alone, since that network takes no message.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="share-link-generator-decisions"
+    title="Picking the right platform option"
+    intro="Match the platform choice to where the link will be opened before you copy it."
+    options={platformChoices}
+  />
+</ToolLandingGuide>

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -67,94 +67,8 @@ async function decodePeaks(page: Page, buffer: Buffer) {
   }, buffer.toString('base64'));
 }
 
-test('audio-fade landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/media-tools/audio-fade/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/media-tools\/audio-fade\/$/);
-  await expect(page.getByRole('heading', { name: 'Audio Fade', level: 1 })).toBeVisible();
-
-  for (const id of ['fade-steps', 'worked-example', 'curve-and-overlap', 'file-requirements', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The probe clip really is the recorded mono 22,050 Hz tone.
-  const fixture = await readFile(tone);
-  expect(fixture.length).toBe(176444);
-  expect(parseWav(fixture)).toMatchObject({ channels: 1, sampleRate: 22050, bits: 16, frames: 88200, duration: 4 });
-
-  // Steps quote the real controls; the worked example carries the probe numbers.
-  const steps = page.locator('.af-steps');
-  await expect(steps).toContainText('Choose file');
-  await expect(steps).toContainText('Fade in (seconds)');
-  await expect(steps).toContainText('Fade out (seconds)');
-  await expect(steps).toContainText('Audio Fade');
-  await expect(steps).toContainText('-fade.wav');
-  await expect(steps).toContainText('.mp3');
-
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('88,200');
-  await expect(worked).toContainText('0.3535');
-  await expect(worked).toContainText('0.2567');
-  await expect(worked).toContainText('16,383');
-  await expect(worked).toContainText('176,444');
-  await expect(worked).toContainText('0.01 at 0.50 s');
-
-  // Curve truth: exponential both ends, 0.0001 floor, unity ceiling, overlap,
-  // with the neighbouring tools linked.
-  const curve = page.locator('section[aria-labelledby="curve-and-overlap"]');
-  await expect(curve).toContainText('no curve choice');
-  await expect(curve).toContainText('exponential');
-  await expect(curve).toContainText('0.0001');
-  await expect(curve).toContainText('not exact silence');
-  await expect(curve).toContainText('never goes above 1');
-  await expect(curve).toContainText('Overlapping fades');
-  await expect(curve.locator('a[href="/media-tools/audio-joiner/"]')).toBeVisible();
-  await expect(curve.locator('a[href="/media-tools/audio-volume/"]')).toBeVisible();
-
-  // Requirement detail stays in a closed disclosure, with the verified caps inside it.
-  const details = page.locator('.af-technical');
-  expect(await details.evaluate((el: HTMLDetailsElement) => el.open)).toBe(false);
-  const requirementsText = await page.locator('section[aria-labelledby="file-requirements"]').textContent();
-  expect(requirementsText).toContain('50 MB');
-  expect(requirementsText).toContain('100 MB');
-  expect(requirementsText).toContain('0–30');
-  expect(requirementsText).toContain('0.05 s');
-  expect(requirementsText).toContain('16-bit PCM WAV');
-  expect(requirementsText).toContain('-fade.wav');
-
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('Choose an audio file first.');
-  await expect(failures).toContainText('Choose an audio/media file up to 50 MB.');
-  await expect(failures).toContainText('Could not decode audio in this browser.');
-  await expect(failures).toContainText('Output WAV exceeds the 100 MB browser memory ceiling.');
-
-  // The guide itself makes none of the banned trust claims.
-  const guideText = (await page.locator('.tool-marketing-stack').textContent()) ?? '';
-  expect(guideText).not.toMatch(/runs in your browser|no sign-?up required|original stays intact|no uploads required|zero uploads/i);
-
-  // Visible FAQs and structured data align (this slug currently has no FAQ entries).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (faqNode) {
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-      await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-    );
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-      await page.locator('.faq-answer p').allTextContents(),
-    );
-  } else {
-    await expect(page.locator('.faq-item')).toHaveCount(0);
-  }
-
-  expect(uploads).toEqual([]);
+test('audio-fade landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/media-tools/audio-fade/');
 });
 
 test('audio-fade fixture runs through the real controls: 4.00 s out, exponential endpoints near silence', async ({ page }) => {

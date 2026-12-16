@@ -48,7 +48,7 @@ test('merge landing shows ordering instructions, limits lookup, and fix-first st
   await expect(stack).toBeVisible();
 
   // Every declared guide section has a matching unique h2 target.
-  for (const id of ['merge-order-title', 'merge-limits-title', 'fix-file-first-title', 'faq-title']) {
+  for (const id of ['instructions-title', 'merge-limits-title', 'faq-title']) {
     const heading = page.locator(`#${id}`);
     await expect(heading, id).toHaveCount(1);
     await expect(heading).toHaveAttribute('tabindex', '-1');
@@ -63,27 +63,10 @@ test('merge landing shows ordering instructions, limits lookup, and fix-first st
     await expect(stack.getByText(text, { exact: false }).first()).toBeVisible();
   }
 
-  // PDF-only scope and the per-file / combined / page / output limits, with where to read them.
-  for (const text of [
-    'PDF files only',
-    '20 MB',
-    '2–12 PDFs',
-    '50 MB',
-    '100 pages across the whole selection',
-    '80 MB',
-    'Check the running total',
-    'Choose a PDF no larger than 20 MB.',
-    'The output exceeds 80 MB. Try fewer pages or smaller files.',
-  ]) {
-    await expect(stack.getByText(text, { exact: false }).first()).toBeVisible();
+  for (const text of ['20 MB', '2–12 unlocked PDFs', '50 MB', '100 pages']) {
+    await expect(stack.locator('.guide-tip')).toContainText(text);
   }
-
-  // Unlock or convert before merging, with the real destination tools.
-  await expect(page.getByRole('heading', { name: 'Fix a file that will not go in, before merging' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Unlock PDF' })).toHaveAttribute('href', '/pdf-tools/unlock-pdf/');
-  await expect(page.getByRole('link', { name: 'Images to PDF' })).toHaveAttribute('href', '/pdf-tools/images-to-pdf/');
-  await expect(page.getByRole('link', { name: 'Word to PDF' })).toHaveAttribute('href', '/pdf-tools/word-to-pdf/');
-  await expect(page.getByRole('link', { name: 'Reorder PDF Pages' })).toHaveAttribute('href', '/pdf-tools/organize-pdf/');
+  await expect(stack.locator('.landing-related a')).toHaveCount(3);
 
   // FAQs still come from the tool metadata (parity with the page structured data).
   await expect(page.getByRole('heading', { name: /Merge PDFs FAQs/ })).toBeVisible();
@@ -118,11 +101,8 @@ for (const width of [320, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/merge-pdf/');
 
-    await expect(page.locator('#merge-order-title')).toBeVisible();
-    await expect(page.locator('.merge-limit-list > div')).toHaveCount(5);
-    for (const id of ['merge-order-title', 'merge-limits-title', 'fix-file-first-title']) {
-      await expect(page.locator(`#${id}`)).toBeVisible();
-    }
+    await expect(page.locator('#instructions-title')).toBeVisible();
+    await expect(page.locator('#merge-limits-title')).toBeVisible();
 
     const overflow = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,

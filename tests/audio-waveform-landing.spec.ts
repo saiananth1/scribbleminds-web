@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -120,113 +120,8 @@ async function renderDownload(page: Page, fixture: string, downloadName: string)
   return readFile((await download.path())!);
 }
 
-test('audio-waveform landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/media-tools/audio-waveform/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/media-tools\/audio-waveform\/$/);
-  await expect(page.getByRole('heading', { name: 'Audio Waveform', level: 1 })).toBeVisible();
-
-  for (const id of ['waveform-steps', 'worked-example', 'reading-columns', 'file-requirements', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The probe files really are the recorded PCM fixtures.
-  const segBytes = await readFile(segments);
-  const stereoBytes = await readFile(stereo);
-  const shortBytes = await readFile(short);
-  expect(segBytes.length).toBe(115244);
-  expect(stereoBytes.length).toBe(115244);
-  expect(shortBytes.length).toBe(1244);
-  expect(parseWav(segBytes)).toMatchObject({ channels: 1, sampleRate: 48000, bits: 16, frames: 57600, duration: 1.2 });
-  expect(parseWav(stereoBytes)).toMatchObject({ channels: 2, sampleRate: 48000, bits: 16, frames: 28800, duration: 0.6 });
-  expect(parseWav(shortBytes)).toMatchObject({ channels: 1, sampleRate: 48000, bits: 16, frames: 600, duration: 0.0125 });
-
-  // The mirror pins the worked-example columns to the stored samples.
-  expect(expectedColumn(segBytes, 150)).toMatchObject({ count: 48, min: -0.25, max: 0.25, yTop: 91.5, yBottom: 148.5 });
-  expect(expectedColumn(segBytes, 450)).toMatchObject({ count: 48, min: -0.5, max: 0.5, yTop: 63, yBottom: 177 });
-  expect(expectedColumn(segBytes, 750)).toMatchObject({ min: 0, max: 0, yTop: 120, yBottom: 120 });
-  expect(expectedColumn(segBytes, 1050)).toMatchObject({ min: -0.75, max: 0.75, yTop: 34.5, yBottom: 205.5 });
-  expect(expectedColumn(stereoBytes, 600)).toMatchObject({ min: -0.25, max: 0.25 });
-  expect(expectedColumn(shortBytes, 1199)).toMatchObject({ count: 0, min: 1, max: -1, yTop: 234, yBottom: 6 });
-
-  // Steps quote the real controls and picker extensions; no colour/size controls exist.
-  const steps = page.locator('.aw-steps');
-  await expect(steps).toContainText('Choose file');
-  await expect(steps).toContainText('Audio Waveform');
-  await expect(steps).toContainText('1200 × 240');
-  await expect(steps).toContainText('-waveform.png');
-  await expect(steps).toContainText('.mp3');
-  await expect(steps).toContainText('.mkv');
-
-  // The worked example carries the probe arithmetic, the channel-0 rule and
-  // the honest decode-resampling note.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('57,600 ÷ 1200');
-  await expect(worked).toContainText('0.001 s');
-  await expect(worked).toContainText('91.5 → 148.5');
-  await expect(worked).toContainText('34.5 → 205.5');
-  await expect(worked).toContainText('171 px');
-  await expect(worked).toContainText('stereo-left-48000.wav');
-  await expect(worked).toContainText('right channel');
-  await expect(worked).toContainText('resampled');
-
-  // Reading: time across the fitted columns, amplitude from min/max, extremes
-  // not RMS, no normalisation, with neighbouring tools linked.
-  const reading = page.locator('section[aria-labelledby="reading-columns"]');
-  await expect(reading).toContainText('1200 columns');
-  await expect(reading).toContainText('max × 114');
-  await expect(reading).toContainText('Extremes, not RMS');
-  await expect(reading).toContainText('Nothing is normalised');
-  await expect(reading).toContainText('no minimum height');
-  await expect(reading.locator('a[href="/media-tools/audio-spectrogram/"]')).toBeVisible();
-  await expect(reading.locator('a[href="/media-tools/audio-inspector/"]')).toBeVisible();
-
-  // Requirement detail stays in a closed disclosure, with the verified caps inside it.
-  const details = page.locator('.aw-technical');
-  expect(await details.evaluate((el: HTMLDetailsElement) => el.open)).toBe(false);
-  const requirementsText = await page.locator('section[aria-labelledby="file-requirements"]').textContent();
-  expect(requirementsText).toContain('50 MB');
-  expect(requirementsText).toContain('decodeAudioData');
-  expect(requirementsText).toContain('#051c2c');
-  expect(requirementsText).toContain('#2251ff');
-  expect(requirementsText).toContain('channel 0');
-  expect(requirementsText).toContain('full-height line');
-  expect(requirementsText).toContain('short-600frames.wav');
-
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('Choose an audio file first.');
-  await expect(failures).toContainText('Choose an audio/media file up to 50 MB.');
-  await expect(failures).toContainText('Could not decode audio in this browser.');
-  await expect(failures).toContainText('Canvas unavailable.');
-  await expect(failures).toContainText('PNG export failed.');
-
-  // The guide itself makes none of the banned trust claims.
-  const guideText = (await page.locator('.tool-marketing-stack').textContent()) ?? '';
-  expect(guideText).not.toMatch(/runs in your browser|no sign-?up required|original stays intact|no uploads required|zero uploads/i);
-
-  // Visible FAQs and structured data align (this slug currently has no FAQ entries).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (faqNode) {
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-      await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-    );
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-      await page.locator('.faq-answer p').allTextContents(),
-    );
-  } else {
-    await expect(page.locator('.faq-item')).toHaveCount(0);
-  }
-
-  expect(uploads).toEqual([]);
+test('audio-waveform landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/media-tools/audio-waveform/');
 });
 
 test('audio-waveform fixtures run through the real controls: 1200x240 PNG with the mirrored column peaks', async ({ page }) => {

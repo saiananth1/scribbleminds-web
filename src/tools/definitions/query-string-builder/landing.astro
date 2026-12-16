@@ -1,0 +1,51 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const builderChoices = [
+  {
+    situation: 'A shop link that needs campaign tags as well as search filters',
+    advice: 'Build only the content pairs here, such as the search term and sort order. Add campaign tags separately so tracking stays distinct from content.',
+    next: { label: 'Build the campaign URL next', href: '/developer-tools/utm-builder/' },
+  },
+  {
+    situation: 'A long address pasted from elsewhere that you want to check first',
+    advice: 'Decode the address into readable pairs before retyping clean lines. Rebuilding from the decoded list avoids carrying stale or duplicated pairs across.',
+    next: { label: 'Decode the address into pairs', href: '/developer-tools/query-string-parser/' },
+  },
+  {
+    situation: 'A value containing tricky marks, such as an ampersand in a title',
+    advice: 'Type the value exactly as it should read on one line. The builder escapes the marks, while pre-escaped text gets escaped a second time.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="query-string-builder-example">
+    <h2 id="query-string-builder-example" tabindex="-1">Example: a bookshop search link</h2>
+    <p>A bookshop search page needs a link for bedtime stories in picture books, sorted by low price, with gift wrap flagged. Paste these four lines, one pair per line:</p>
+    <pre><code>q=bedtime stories
+category=picture books
+sort=price low
+gift wrap</code></pre>
+    <p>The tool reports <strong>4 pair(s) encoded</strong> and returns <code>q=bedtime+stories&amp;category=picture+books&amp;sort=price+low&amp;gift+wrap=</code>. Spaces become plus signs, so each multi-word value travels as one value.</p>
+    <p>Two details catch people out: blank lines are skipped before counting, and a line without an equals sign still counts as one pair with an empty value.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="query-string-builder-decisions"
+    title="Deciding what belongs in the string"
+    intro="Keep content pairs, tracking tags, and tricky values in the right place before you copy the result."
+    options={builderChoices}
+  />
+</ToolLandingGuide>

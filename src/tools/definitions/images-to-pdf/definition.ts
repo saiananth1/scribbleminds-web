@@ -83,7 +83,7 @@ export default {
           },
           {
             question: 'Is my PDF uploaded anywhere?',
-            answer: 'No. Decoding, conversion, rotation, and PDF assembly run in your browser tab, with a running combined-size total against the 50 MB limit. The finished PDF (up to 80 MB) is uploaded only if you choose Share privately, subject to the share size limit.',
+            answer: 'No. Decoding, conversion, rotation, and PDF assembly run in your browser tab, with a running combined-size total against the 50 MB limit. Nothing is uploaded.',
           },
         ],
         relatedSlugs: ['scan-to-pdf', 'merge-pdf', 'pdf-converter', 'heic-to-jpg', 'compress-pdf'],

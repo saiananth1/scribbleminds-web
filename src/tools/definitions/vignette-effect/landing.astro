@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const strengthChoices = [
+  {
+    situation: 'Portraits where the subject should stand out',
+    advice: 'Keep the strength modest so the face stays bright and the corners melt away. A gentle edge flatters skin tones better than a heavy frame.',
+    next: { label: 'Warm the same portrait with a sepia tone', href: '/image-tools/sepia-filter/' },
+  },
+  {
+    situation: 'Product or still-life shots with messy edges',
+    advice: 'Raise the strength a little to quiet bright backgrounds at the corners. The middle of the frame stays clear, so labels and detail remain readable.',
+  },
+  {
+    situation: 'Photos that need a softer finish first',
+    advice: 'Calm a busy photo before vignetting when the look needs it. A muted base image takes the darkened corners more gracefully.',
+    next: { label: 'Soften a busy background first', href: '/image-tools/blur-image/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="vignette-effect-example">
+    <h2 id="vignette-effect-example" tabindex="-1">Example: a portrait with bright, busy corners</h2>
+    <p>A head-and-shoulders portrait looks fine except for bright corners that pull the eye outward. Choose the photo and leave Vignette strength near its middle setting.</p>
+    <p>Select Apply Vignette and the corners sink into a soft shadow while the face keeps its brightness. Raise the strength and run again for a deeper frame, or lower it for a barely-there edge.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="vignette-effect-decisions"
+    title="Choosing the right strength"
+    intro="Match the darkening to the photo before you download the PNG."
+    options={strengthChoices}
+  />
+</ToolLandingGuide>

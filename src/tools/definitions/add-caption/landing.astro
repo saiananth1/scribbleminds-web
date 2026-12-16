@@ -1,304 +1,44 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 
-interface Props {
-  marketing: ToolMarketingContent;
-  slug: string;
-  locale: Locale;
-}
+interface Props { slug: string; marketing: ToolMarketingContent }
 
-const { marketing, locale } = Astro.props;
-const textOnImageHref = localizedPath('/image-tools/add-text-to-image/', locale);
-const sections = [
-  { id: 'caption-steps', label: 'Add a caption' },
-  { id: 'caption-bar', label: 'The caption bar' },
-  { id: 'limits-output', label: 'Limits and output' },
-  { id: 'if-it-fails', label: 'If it stops' },
+const { slug, marketing } = Astro.props;
+const howToSteps = [
+  "Choose an image to open it in the caption workspace.",
+  "Type the words under Caption text and pick Position top or bottom.",
+  "Select Add Caption and download the captioned PNG.",
+];
+const captionChoices = [
+  {
+    situation: 'Simple readable label',
+    advice: 'Keep the caption under a dozen words and use the default bottom bar. White type on the dark #111827 bar stays legible over busy photos.',
+  },
+  {
+    situation: 'Styled words inside the picture',
+    advice: 'When you need custom color, size, or placement over the image itself, stamp the text directly instead of adding a bar.',
+    next: { label: 'Stamp text with custom style', href: '/image-tools/add-text-to-image/' },
+  },
+  {
+    situation: 'Ownership or credit mark',
+    advice: 'A caption bar labels content but is easy to crop away. For a mark that resists cropping, center a translucent overlay on the photo itself.',
+    next: { label: 'Stamp a permanent watermark', href: '/image-tools/watermark-image/' },
+  },
 ];
 ---
 
-<ToolLandingGuide {marketing} {sections} singleColumn>
-
-  <section class="ac-section" aria-labelledby="caption-steps">
-    <h2 id="caption-steps" tabindex="-1">Add a caption above or below a picture</h2>
-    <p>
-      The caption goes in a new dark bar added outside the picture — above it or below it — so no part of the
-      photo is covered. The canvas grows taller by the height of the bar; the picture itself is drawn unchanged.
-    </p>
-    <ol class="ac-steps">
-      <li>
-        <h3>Choose an image</h3>
-        <p>
-          Under <strong>Source image</strong>, select <strong>Choose file(s)</strong> or drag one image file into
-          the area above. PNG, JPG, JPEG, WebP, GIF, AVIF, BMP, SVG, TIFF, HEIC, ICO and TGA files are accepted,
-          subject to the limits below.
-        </p>
-      </li>
-      <li>
-        <h3>Type the caption</h3>
-        <p>
-          Enter the words in <strong>Caption text</strong>. The caption is drawn on one centred line and is cut
-          off after 90 characters, so keep it to a short line that fits the width of your picture.
-        </p>
-      </li>
-      <li>
-        <h3>Pick a position, then add the caption</h3>
-        <p>
-          <strong>Position</strong> starts at <code>bottom</code>; choose <code>top</code> to put the bar above
-          the picture instead. Select <strong>Add Caption</strong>, check the preview, then download the result.
-        </p>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
+  <section class="guide-tip" aria-labelledby="caption-harbour-bar">
+    <h2 id="caption-harbour-bar" tabindex="-1">Example: “Harbour” on a 120 × 80 scene</h2>
+    <p>Typing <strong>Harbour</strong> with <strong>Position</strong> at the default bottom adds a 35 px dark bar — round(80 × 0.14) + 24 — and downloads <strong>scene-captioned.png</strong> at 120 × 115. The bar is #111827 with white centered type, and a red picture pixel at (50, 35) survives untouched.</p>
+    <p>Switching Position to top puts the same 35 px bar first and shifts the photo down by that height. Running with empty Caption text is refused with “Enter a caption.”, drawing stops at 90 characters, and a captioned canvas past 40 megapixels is refused outright.</p>
   </section>
-
-  <section class="ac-section" aria-labelledby="caption-bar">
-    <h2 id="caption-bar" tabindex="-1">What the bar looks like</h2>
-    <p>
-      There are no colour, font or size controls: the bar is always the same dark shade with white medium-weight
-      text, centred on one line. Bar height and text size grow with the picture height, so the caption keeps the
-      same proportion on a small thumbnail and a full-size photo.
-    </p>
-    <figure class="ac-diagram" aria-labelledby="ac-diagram-caption">
-      <svg viewBox="0 0 240 230" role="img" aria-label="Diagram: a 120 by 80 picture with a 35 pixel caption bar added below it, making a 120 by 115 image">
-        <rect x="20" y="10" width="200" height="133" fill="var(--canvas-softer, #f7f7f7)" stroke="var(--line, #e6e6e6)" />
-        <rect x="20" y="143" width="200" height="59" fill="#111827" />
-        <text x="120" y="172" text-anchor="middle" fill="#ffffff" font-size="16" font-weight="500" font-family="Inter, sans-serif">Harbour</text>
-        <text x="120" y="80" text-anchor="middle" fill="var(--muted, #555)" font-size="13" font-family="Inter, sans-serif">your picture, unchanged</text>
-        <text x="120" y="222" text-anchor="middle" fill="var(--muted, #555)" font-size="12" font-family="Inter, sans-serif">120 × 80 → 120 × 115 (35 px bar)</text>
-      </svg>
-      <figcaption id="ac-diagram-caption">
-        Worked example: the 120 × 80 px test scene with the caption “Harbour” at the bottom. The bar is
-        35 px tall in solid <code>#111827</code>, the white text is set at 16 px, and the output is
-        120 × 115 px. Picture pixels are copied as they are — the scene’s centre pixel stays
-        <code>rgb(207, 23, 23)</code> before and after.
-      </figcaption>
-    </figure>
-    <p>
-      The caption stays on one line. Long captions shrink to fit the bar. On a narrow picture,
-      use fewer words so the caption stays easy to read.
-    </p>
-    <details class="ac-technical">
-      <summary>Technical details <Icon name="chevron" size={20} /></summary>
-      <div>
-        <p>
-          Bar height is <code>round(picture height × 0.14) + 24</code> px, and the text size is
-          <code>max(16, round(bar height × 0.36))</code> px. For common heights:
-        </p>
-        <ul>
-          <li>80 px tall picture → 35 px bar, 16 px text, output 35 px taller.</li>
-          <li>300 px tall picture → 66 px bar, 24 px text, output 66 px taller.</li>
-          <li>1080 px tall picture → 175 px bar, 63 px text, output 175 px taller.</li>
-        </ul>
-        <p>
-          The bar spans the full picture width. With <strong>Position</strong> at the top, the bar sits above
-          the picture and the picture moves down by the bar height; the output height grows by the same amount
-          either way. The result line reads, for example, “Caption “Harbour” added at the bottom.”
-        </p>
-      </div>
-    </details>
-  </section>
-
-  <section class="ac-section" aria-labelledby="limits-output">
-    <h2 id="limits-output" tabindex="-1">Limits, formats and what the download is</h2>
-    <dl class="ac-rows">
-      <div>
-        <dt>Input file</dt>
-        <dd>
-          One image: PNG, JPG, JPEG, WebP, GIF, AVIF, BMP, SVG, TIFF, HEIC, ICO or TGA. The picture is decoded
-          by the browser, so animated and layered formats contribute the single image the browser displays when
-          the file is opened.
-        </dd>
-      </div>
-      <div>
-        <dt>Canvas limit</dt>
-        <dd>
-          The output canvas — picture plus bar — is capped at 40 megapixels. A picture whose captioned canvas
-          would pass that limit is refused rather than shrunk.
-        </dd>
-      </div>
-      <div>
-        <dt>Output</dt>
-        <dd>
-          A PNG named <code>your-file-captioned.png</code>, at the picture’s width and its height plus the bar:
-          a 120 × 80 px source downloads at 120 × 115 px. The picture area is not cropped, resized or
-          recoloured; the file is written fresh as a PNG from the decoded picture.
-        </dd>
-      </div>
-      <div>
-        <dt>Caption text</dt>
-        <dd>
-          One line, centred, white on the fixed dark bar. Leading and trailing spaces are trimmed, and text
-          past 90 characters is cut off before it is drawn.
-        </dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="ac-section" aria-labelledby="if-it-fails">
-    <h2 id="if-it-fails" tabindex="-1">If adding the caption stops, read the message literally</h2>
-    <dl class="ac-rows ac-rows-failures">
-      <div>
-        <dt>“Enter a caption.”</dt>
-        <dd>
-          The <strong>Caption text</strong> box is empty or holds only spaces. Type the caption, then select
-          <strong>Add Caption</strong> again.
-        </dd>
-      </div>
-      <div>
-        <dt>“Choose an image first.”</dt>
-        <dd>
-          No image has been supplied yet. Choose a file first, then add the caption.
-        </dd>
-      </div>
-      <div>
-        <dt>“Image exceeds the 40-megapixel browser canvas limit.”</dt>
-        <dd>
-          The picture plus its caption bar would exceed 40 megapixels. Resize a copy of the picture first, then
-          caption the smaller copy.
-        </dd>
-      </div>
-      <div>
-        <dt>The file cannot be decoded</dt>
-        <dd>
-          The bytes are not a readable image — commonly a damaged download, or a file renamed to an image
-          extension whose contents are something else. Re-export it in one of the listed formats and check the
-          contents, not just the extension.
-        </dd>
-      </div>
-    </dl>
-    <p>
-      Want words on the picture itself instead of in a bar beside it?
-      <a href={textOnImageHref}>Add Text to Image</a> places text over the photo with size, colour and outline
-      controls.
-    </p>
-  </section>
+  <ToolGuideOptions
+    id="bar-or-overlay"
+    title="Caption bar or text on the photo?"
+    intro="Bars label cleanly outside the picture; overlaid text styles words inside it."
+    options={captionChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .ac-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .ac-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .ac-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .ac-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .ac-section a {
-    color: var(--primary-pressed, #1c44dc);
-    text-underline-offset: 3px;
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-  }
-  .ac-section a:hover, .ac-section a:focus-visible { text-decoration-thickness: 2px; }
-  .ac-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-  .ac-section p { margin: 0; overflow-wrap: break-word; }
-
-  /* --- steps --- */
-  .ac-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: ac-step;
-  }
-  .ac-steps li {
-    counter-increment: ac-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .ac-steps li::before {
-    content: counter(ac-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* --- diagram --- */
-  .ac-diagram {
-    display: grid;
-    gap: 12px;
-    justify-items: center;
-    margin: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    background: var(--canvas, #fff);
-    min-inline-size: 0;
-  }
-  .ac-diagram svg { inline-size: min(100%, 320px); block-size: auto; }
-  .ac-diagram figcaption { max-inline-size: 62ch; text-align: center; }
-
-  /* --- labelled rows --- */
-  .ac-rows { display: grid; margin: 0; }
-  .ac-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .ac-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .ac-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .ac-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .ac-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
-
-  /* --- technical details --- */
-  .ac-technical { border-block: 1px solid var(--line, #e6e6e6); }
-  .ac-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    cursor: pointer;
-    list-style: none;
-  }
-  .ac-technical summary::-webkit-details-marker { display: none; }
-  .ac-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .ac-technical[open] summary :global(svg) { transform: rotate(90deg); }
-  .ac-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
-  .ac-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-  .ac-technical ul { margin: 0; padding-inline-start: 1.25rem; }
-  .ac-technical li + li { margin-block-start: 8px; }
-
-  @media (min-width: 640px) {
-    .ac-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .ac-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .ac-section * { transition: none; }
-  }
-</style>

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -106,109 +106,8 @@ async function expectExactOutput(page: Page, entry: HtmlCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('html-minifier landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const cases = byName(await loadCases());
-  const workedNames = ['formatted snippet with comment', 'formatted document with list', 'attributes and text space runs'];
-  const limitNames = [
-    'invalid missing closing tags',
-    'space between inline elements removed',
-    'pre content flattened',
-    'script line comment swallows next line',
-    'style content runs collapsed but css kept',
-    'conditional comment removed',
-    'attribute value space runs collapsed',
-  ];
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/developer-tools\/html-minifier\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['minify-the-html', 'worked-examples', 'how-the-minification-works', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; there is no example download in the guide.
-  const steps = page.locator('.hm-steps');
-  await expect(steps).toContainText('HTML markup');
-  await expect(steps).toContainText('Minify HTML');
-  await expect(steps).toContainText('Copy output');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // The worked examples carry the probe-verified input/output pairs exactly,
-  // in order: input <pre> then minified <pre> per example, with the counts
-  // from the per-run meta line in each caption.
-  const pairText = await page.locator('.hm-example pre').evaluateAll((pres) =>
-    pres.map((pre) => pre.textContent ?? ''),
-  );
-  expect(pairText).toEqual(
-    workedNames.flatMap((name) => [cases.get(name)!.input, cases.get(name)!.expected]),
-  );
-  const worked = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(worked).toContainText('66 → 46');
-  await expect(worked).toContainText('144 → 119');
-  await expect(worked).toContainText('71 → 61');
-
-  // The rules rows state the verified quirks: every comment goes (even
-  // conditional ones), whitespace between > and < is deleted outright,
-  // runs of 2+ collapse but a single whitespace character survives, and
-  // quotes and optional tags are never rewritten.
-  const how = page.locator('section[aria-labelledby="how-the-minification-works"]');
-  await expect(how).toContainText('All comments are removed first');
-  await expect(how).toContainText('Runs of two or more whitespace characters collapse to one space');
-  await expect(how).toContainText('single whitespace character is otherwise left exactly as typed');
-  await expect(how).toContainText('never rewritten');
-  await expect(how).toContainText('class="note"');
-  await expect(how).toContainText('An unterminated comment is left in place');
-
-  // The limits rows quote the exact damaged outputs for invalid HTML, the
-  // inline-element space, flattened pre content, the script line comment,
-  // un-minified style content, the conditional comment and attribute
-  // value runs, in that order.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('Minified N → M chars.');
-  await expect(limits).toContainText('Missing closing tags stay missing');
-  await expect(limits).toContainText('space between two tags is removed even between inline elements');
-  await expect(limits).toContainText('Formatted content in pre (and textarea) is flattened');
-  await expect(limits).toContainText('A script line comment swallows the next line of code');
-  await expect(limits).toContainText('Minified 0 → 0 chars.');
-  const limitSnippets = await limits.locator('.hm-limit-snippet').evaluateAll((pres) =>
-    pres.map((pre) => pre.textContent ?? ''),
-  );
-  expect(limitSnippets.slice(0, limitNames.length)).toEqual(
-    limitNames.map((name) => cases.get(name)!.expected),
-  );
-
-  // Technical detail stays in a closed disclosure, including the exact
-  // replacement chain and the returned meta line.
-  const details = page.locator('.hm-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  const detailsText = await details.evaluate((el) => el.textContent ?? '');
-  expect(detailsText).toContain(String.raw`.replace(/<!--[\s\S]*?-->/g`);
-  expect(detailsText).toContain(".replace(/>\\s+</g, '><')");
-  expect(detailsText).toContain(".replace(/\\s{2,}/g, ' ')");
-  expect(detailsText).toContain("format: 'code'");
-  expect(detailsText).toContain('Minified ${input.length} → ${min.length} chars.');
-  expect(detailsText).toContain('String(values.input');
-  expect(detailsText).toContain('html-minifier');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('html-minifier landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/developer-tools/html-minifier/');
 });
 
 test('html-minifier replay: formatted, document, attribute, comment and already-minified HTML produce the exact output', async ({ page }) => {

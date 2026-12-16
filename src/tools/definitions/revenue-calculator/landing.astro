@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const revenueChoices = [
+  {
+    situation: 'Testing a lower price against higher volume',
+    advice: 'Run price 49 with 250 units, then price 39 with 320 units. The totals report USD 12,250.00 against USD 12,480.00, showing whether extra volume covers the cut.',
+  },
+  {
+    situation: 'Reading the total as gross, not profit',
+    advice: 'Total Revenue equals price times volume with nothing subtracted. Carry the total forward to subtract unit cost there.',
+    next: { label: 'Subtract cost in Profit Margin Calculator', href: '/business-tools/profit-margin/' },
+  },
+  {
+    situation: 'Turning a revenue target into units to sell',
+    advice: 'Divide the target by the unit price to get the required volume. Enter that volume here to confirm the total.',
+    next: { label: 'Cover costs in Break-Even Calculator', href: '/business-tools/break-even-calculator/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="revenue-calculator-example">
+    <h2 id="revenue-calculator-example" tabindex="-1">Example: mugs at 49 each with 250 buyers</h2>
+    <p>A potter prices a mug at 49 and expects 250 buyers. Entering 49 in Unit price ($) and 250 in Units sold, then selecting Calculate Revenue, reports Unit Price USD 49.00, Units Sold 250, and Total Revenue USD 12,250.00.</p>
+    <p>Clearing either field floors it to zero and the total reads USD 0.00. The total is gross revenue only, with no costs or tax removed.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="revenue-calculator-decisions"
+    title="Deciding what to do with the total"
+    intro="Use the total for its own job, then carry it into a cost or margin plan."
+    options={revenueChoices}
+  />
+</ToolLandingGuide>

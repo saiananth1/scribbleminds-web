@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import type { Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,383 +10,38 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
 
-const sections = [
-  { id: 'make-a-contact-qr', label: 'Make a contact QR code' },
-  { id: 'worked-example', label: 'Worked example' },
-  { id: 'how-the-vcard-is-built', label: 'How the vCard is built' },
-  { id: 'limits-and-errors', label: 'Limits and errors' },
-] as const;
-
-// Payloads, sizes and rect counts below were verified against the tool's own
-// code (src/tools/suite/calc-extras.ts vcard-qr branch and qrOutput, plus
-// src/tools/suite/qr-code.ts) in .scratch/vcard-qr-probe/probe.mjs, which
-// reproduced the .txt and .svg downloads for these exact inputs. The probe
-// fixtures live in tests/fixtures/examples/vcard-qr/.
-const adaLines = [
-  'BEGIN:VCARD',
-  'VERSION:3.0',
-  'FN:Ada Lovelace',
-  'ORG:Scribbleminds',
-  'TEL;TYPE=CELL:+1-555-0100',
-  'EMAIL:ada@example.com',
-  'END:VCARD',
-];
-const specialLines = [
-  'BEGIN:VCARD',
-  'VERSION:3.0',
-  'FN:Doe, Jane; Ops',
-  'ORG:Foo, Inc.; Ltd \\ Co',
-  'TEL;TYPE=CELL:+1-555-0100',
-  'END:VCARD',
+const settingChoices = [
+  {
+    situation: 'You need to share Wi-Fi instead of a person',
+    advice: 'Encode a WIFI: payload with network name, security type, and hidden flag so guests join by scanning rather than typing.',
+    next: { label: 'Share logins with Wi-Fi QR Code', href: '/utilities-tools/wifi-qr/' },
+  },
+  {
+    situation: 'You only need a link or a short message',
+    advice: 'Encode plain text directly with automatic version sizing and matching SVG plus payload-text downloads.',
+    next: { label: 'Encode text with QR Generator', href: '/utilities-tools/qr-generator/' },
+  },
+  {
+    situation: 'You want to verify a printed card still scans',
+    advice: 'Decode the printed SVG and compare it against contact-qr.txt, which stores the exact encoded lines byte-for-byte.',
+    next: { label: 'Decode printed codes with QR Scanner', href: '/utilities-tools/qr-scanner/' },
+  },
 ];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-  <section class="vc-section" aria-labelledby="make-a-contact-qr">
-    <h2 id="make-a-contact-qr" tabindex="-1">Fill in four fields, then generate the vCard QR code</h2>
-    <ol class="vc-steps">
-      <li>
-        <span>
-          <strong>Enter Name, Phone, Email and Organization.</strong> Those are the only
-          four fields, in that order on the form. There is no separate first-name and
-          last-name pair. Leading and trailing whitespace is trimmed from each field;
-          spaces inside a value stay as typed.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Select Contact QR Code (vCard).</strong> The result line reads
-          “vCard for ⟨Name⟩ QR (⟨size⟩×⟨size⟩, version ⟨n⟩). Payload: …” and the
-          output shows the SVG source and a preview of the squares.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Download contact-qr.svg or contact-qr.txt.</strong> The SVG carries the
-          QR squares; the .txt file holds the exact vCard lines the QR encodes, so you
-          can read them back before printing. There is no PNG download and no setting
-          for size, colour or quiet zone.
-        </span>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="vcard-qr-ada-example">
+    <h2 id="vcard-qr-ada-example" tabindex="-1">Example: Ada Lovelace encodes seven lines at version 7</h2>
+    <p>Entering Name <code>Ada Lovelace</code>, Phone <code>+1-555-0100</code>, Email <code>ada@example.com</code>, and Organization <code>Scribbleminds</code> builds seven lines in fixed order — FN, then ORG, TEL;TYPE=CELL, and EMAIL — reported as a 45×45 symbol at version 7 with a 424 by 424 SVG. The result line names the size, version, and payload start.</p>
+    <p>Version stays 3.0 with BEGIN and END lines, a blank Email leaves no EMAIL line at all, and commas or semicolons pass through exactly as typed. All payloads share the 180-byte ECC-medium ceiling, and <code>contact-qr.txt</code> holds the exact bytes the modules encode.</p>
   </section>
 
-  <section class="vc-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">Worked example: Ada Lovelace</h2>
-    <p>
-      With Name <code>Ada Lovelace</code>, Phone <code>+1-555-0100</code>, Email
-      <code>ada@example.com</code> and Organization <code>Scribbleminds</code>, the
-      tool builds these seven lines, in this order, and encodes exactly this text
-      into the QR code:
-    </p>
-    <pre class="vc-payload">{adaLines.join('\n')}</pre>
-    <ul class="vc-examples">
-      <li>
-        <p>
-          115 bytes, so QR version 7 (45 × 45 modules). The SVG is
-          (45 + 8) × 8 = 424 units wide and high — the 8 is the 4-module blank border
-          on each side, at 8 units per module.
-        </p>
-        <p class="vc-meta">
-          Dark squares: 1,038 one-module rects, plus one full-canvas background rect ·
-          SVG 424 × 424 · contact-qr.svg and contact-qr.txt
-        </p>
-      </li>
-      <li>
-        <h3>Comma, semicolon and backslash, as typed</h3>
-        <p>
-          Name <code>Doe, Jane; Ops</code>, Organization <code>Foo, Inc.; Ltd \ Co</code>,
-          Phone <code>+1-555-0100</code>, Email left blank. Nothing is escaped and the
-          blank Email line is omitted entirely:
-        </p>
-        <pre class="vc-payload vc-payload-nested">{specialLines.join('\n')}</pre>
-        <p class="vc-meta">
-          101 bytes · version 6 (41 × 41) · SVG 392 × 392 · 858 dark rects · no EMAIL line
-        </p>
-      </li>
-    </ul>
-    <p>
-      The payload contains only the lines above. What a phone or scanner does with
-      them — showing a contact prompt, showing raw text, or setting a line aside —
-      is decided by that reader, not by this tool, and this page makes no claim
-      about any particular phone or scanner. The .txt download is the check that
-      applies here: it is byte-for-byte the text encoded in the QR code.
-    </p>
-  </section>
-
-  <section class="vc-section" aria-labelledby="how-the-vcard-is-built">
-    <h2 id="how-the-vcard-is-built" tabindex="-1">How the vCard is built, line by line</h2>
-    <dl class="vc-rows">
-      <div>
-        <dt>BEGIN and VERSION</dt>
-        <dd>
-          The first two lines are always <code>BEGIN:VCARD</code> and
-          <code>VERSION:3.0</code>. The version is fixed at 3.0 — there is no
-          2.1 or 4.0 choice.
-        </dd>
-      </div>
-      <div>
-        <dt>FN from Name</dt>
-        <dd>
-          The whole trimmed Name goes on one <code>FN:</code> line. The name is not
-          split into family and given parts, and no structured <code>N:</code> line
-          is built. A blank or whitespace-only Name becomes <code>FN:Contact</code>.
-        </dd>
-      </div>
-      <div>
-        <dt>ORG, then TEL, then EMAIL</dt>
-        <dd>
-          Organization is the fourth field on the form but the first data line after
-          FN: it appears as <code>ORG:</code> only when non-blank. Phone follows as
-          <code>TEL;TYPE=CELL:</code> — always the <code>TYPE=CELL</code> parameter —
-          and Email last as plain <code>EMAIL:</code> with no parameter. Blank
-          fields leave no line at all, and <code>END:VCARD</code> always closes the card.
-        </dd>
-      </div>
-      <div>
-        <dt>Joining and escaping</dt>
-        <dd>
-          Lines are joined with a single line-feed (<code>\n</code>) between them —
-          no carriage return, and no trailing line-feed. The tool adds no escaping:
-          a comma, semicolon, colon or backslash typed into a field is encoded
-          exactly as typed, after the end-trimming described above. A backslash you
-          type yourself therefore stays in the payload; the tool neither adds one
-          nor removes one.
-        </dd>
-      </div>
-      <div>
-        <dt>No other fields</dt>
-        <dd>
-          There is no job title, website, address, note, second phone number or
-          second email address anywhere in the form or the payload. Phone and Email
-          values are not format-checked: any trimmed text is written as-is.
-        </dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="vc-section" aria-labelledby="limits-and-errors">
-    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and a blank form</h2>
-    <dl class="vc-rows">
-      <div>
-        <dt>180-byte ceiling</dt>
-        <dd>
-          The QR encoder accepts at most 180 UTF-8 bytes at error-correction level M.
-          Longer text stops with “Text is too long for a local QR code (max 180 bytes
-          at ECC medium). Shorten it or split it across codes.” The limit counts
-          bytes, not characters, so a non-ASCII letter counts for more than one.
-        </dd>
-      </div>
-      <div>
-        <dt>Blank form still encodes</dt>
-        <dd>
-          With every field empty the result is a four-line card —
-          <code>FN:Contact</code> and nothing else (44 bytes, version 4, SVG
-          328 × 328). Read the result line before downloading, so the placeholder
-          name does not end up on a printed code.
-        </dd>
-      </div>
-      <div>
-        <dt>Fixed drawing</dt>
-        <dd>
-          Every SVG uses the same drawing: 8 units per module, a 4-module blank
-          border already included in the width and height, dark squares in
-          <code>#051c2c</code> on a <code>#ffffff</code> background, and one rect
-          per dark module. Longer text raises the QR version and widens the SVG;
-          it does not shrink the modules.
-        </dd>
-      </div>
-      <div>
-        <dt>Result line truncation</dt>
-        <dd>
-          The result line quotes only the first 120 characters of the payload,
-          followed by an ellipsis when the payload is longer. The .txt download
-          always carries the full payload.
-        </dd>
-      </div>
-    </dl>
-    <details class="vc-technical">
-      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="vc-rows">
-          <div>
-            <dt>Version selection</dt>
-            <dd>
-              Byte mode, error-correction level M, fixed mask 0, versions 1–9. The
-              version is the smallest whose capacity fits the payload’s UTF-8 byte
-              length: 14, 26, 42, 62, 84, 106, 122, 152, 180 bytes. Module count is
-              version × 4 + 17 — so the 44-byte blank card is version 4 (33 × 33),
-              the 101-byte special-character card is version 6 (41 × 41), the
-              115-byte Ada card is version 7 (45 × 45), and exactly 180 bytes is
-              version 9 (53 × 53, SVG 488 × 488). One byte more refuses with the
-              message above.
-            </dd>
-          </div>
-          <div>
-            <dt>Trimming, kept spaces</dt>
-            <dd>
-              Each field is trimmed at both ends before use, and nothing else is
-              normalized: “&nbsp;&nbsp;Ada&nbsp;&nbsp;Lovelace&nbsp;&nbsp;” keeps its
-              double internal space in <code>FN:</code>. A whitespace-only
-              Organization, Phone or Email trims to blank and its line is omitted;
-              a whitespace-only Name falls back to Contact.
-            </dd>
-          </div>
-          <div>
-            <dt>Fixed filenames</dt>
-            <dd>
-              Both downloads always use the same names — <code>contact-qr.svg</code>
-              (image/svg+xml) and <code>contact-qr.txt</code> (text/plain). The
-              Name value does not enter the filename, unlike the result line, where
-              it appears as “vCard for ⟨Name⟩ QR …”.
-            </dd>
-          </div>
-          <div>
-            <dt>Unescaped characters, checked in the .txt</dt>
-            <dd>
-              Because no escaping or line folding is applied, a semicolon typed into
-              Organization appears in the <code>ORG:</code> value exactly as typed,
-              and the whole payload is a single LF-joined block with no folded
-              continuation lines, whatever its length within the 180-byte ceiling.
-              If a value contains punctuation you care about, read the .txt
-              download and confirm the lines match what you typed before printing
-              the SVG.
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
+  <ToolGuideOptions
+    id="vcard-qr-choices"
+    title="When a contact code needs a different tool"
+    intro="Use Contact QR Code for contact cards; switch when the payload is network access or plain text."
+    options={settingChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .vc-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  .vc-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .vc-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .vc-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .vc-section p { margin: 0; max-inline-size: 74ch; }
-  .vc-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .vc-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: vc-step;
-  }
-  .vc-steps li {
-    counter-increment: vc-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .vc-steps li::before {
-    content: counter(vc-step);
-    display: grid;
-    place-items: center;
-    min-inline-size: 2rem;
-    min-block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .vc-steps span { min-inline-size: 0; }
-
-  .vc-payload {
-    margin: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-    color: var(--deep-blue, #051c2c);
-    font-size: 0.875rem;
-    line-height: 1.55;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    min-inline-size: 0;
-  }
-  .vc-payload-nested { background: var(--canvas-soft, #f7f7f7); }
-
-  .vc-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
-  .vc-examples li {
-    display: grid;
-    gap: 12px;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .vc-examples h3 { margin: 0; }
-  .vc-examples p { overflow-wrap: anywhere; }
-  .vc-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
-
-  .vc-rows { display: grid; margin: 0; }
-  .vc-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .vc-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .vc-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .vc-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  .vc-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .vc-technical summary {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    justify-content: space-between;
-    min-block-size: 44px;
-    padding-block: 16px;
-    border-radius: 0;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-    list-style: none;
-    cursor: pointer;
-  }
-  .vc-technical summary::-webkit-details-marker { display: none; }
-  .vc-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .vc-technical[open] :global(svg) { transform: rotate(90deg); }
-  .vc-technical summary:is(:hover, :focus-visible) {
-    color: var(--primary-pressed, #1c44dc);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-  .vc-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .vc-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .vc-section * { transition: none; }
-  }
-</style>

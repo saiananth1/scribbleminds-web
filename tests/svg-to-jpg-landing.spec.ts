@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -71,122 +71,8 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('svg-to-jpg landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/svg-to-jpg/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/svg-to-jpg\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert SVG to JPG', level: 1 })).toBeVisible();
-
-  // No downloadable examples in the guide, and none of the banned trust phrases in the visible copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|stays intact|no uploads? required|zero uploads/i,
-  );
-
-  // Section shell: section headings focusable, back-to-tool link.
-  for (const id of ['convert-steps', 'worked-example', 'size-rules', 'flatten-quality', 'svg-inputs', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Test fixtures carry the claimed declarations exactly.
-  const bands = await readFile(bandsFixture, 'utf8');
-  expect(Buffer.byteLength(bands)).toBe(280);
-  expect(bands).toContain('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 32">');
-  expect(bands).toContain('fill-opacity="0.5"');
-  const sized = await readFile(sizedFixture, 'utf8');
-  expect(Buffer.byteLength(sized)).toBe(216);
-  expect(sized).toContain('width="48" height="24" viewBox="0 0 24 12"');
-  const text = await readFile(textFixture, 'utf8');
-  expect(Buffer.byteLength(text)).toBe(219);
-  expect(text).toContain('<text x="8" y="22"');
-  expect(text).toContain('>Ag</text>');
-
-  // Steps quote the real controls; the worked example carries the probe-verified numbers.
-  const steps = page.locator('.sj-steps');
-  await expect(steps).toContainText('Choose SVG');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('JPG quality');
-  await expect(steps).toContainText('Convert SVG to JPG');
-  await expect(steps).toContainText('artwork.jpg');
-  const example = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(example).toContainText('64 × 32');
-  await expect(example).toContainText('280 B');
-  await expect(example).toContainText('372 B');
-  await expect(example).toContainText('220, 36, 34');
-  await expect(example).toContainText('145, 216, 172');
-  await expect(example).toContainText('255, 255, 255');
-  await expect(example).toContainText('48 × 24');
-  await expect(example).toContainText('334 B');
-  await expect(example).toContainText('Width to 32');
-  await expect(example).toContainText('389 B');
-  await expect(example).toContainText('321 B');
-
-  // Size truths: declared size wins, missing/percentage sides fall back to the viewBox side,
-  // other units are not converted, and Width/Height resize the drawn raster rather than
-  // re-rendering the vector (Width 128 probe -> 128 × 64).
-  const sizes = page.locator('section[aria-labelledby="size-rules"]');
-  await expect(sizes).toContainText('Declared width and height win');
-  await expect(sizes).toContainText('width="100%"');
-  await expect(sizes).toContainText('Other units are not converted');
-  await expect(sizes).toContainText('2in');
-  await expect(sizes).toContainText('128 × 64');
-
-  // Flatten/quality truths: white background with alpha removed, blank quality = 92,
-  // lossy honesty, and no sampling/progressive option set in code.
-  const flatten = page.locator('section[aria-labelledby="flatten-quality"]');
-  await expect(flatten).toContainText('255, 255, 255');
-  await expect(flatten).toContainText('Blank quality means 92');
-  await expect(flatten).toContainText('no chroma-subsampling');
-  await expect(flatten.locator('a[href="/image-tools/svg-to-png/"]')).toBeVisible();
-
-  // Input truths: linked resources omitted with the verbatim notice, animation elements
-  // removed, text drawn at raster size, 8-bit sRGB normalization of the intermediate bitmap.
-  const inputs = page.locator('section[aria-labelledby="svg-inputs"]');
-  await expect(inputs).toContainText(
-    'Some linked images, fonts, or styles were omitted. Only artwork stored inside this file was converted.',
-  );
-  await expect(inputs).toContainText('animateMotion');
-  await expect(inputs).toContainText('8-bit sRGB');
-
-  // Limits and failure wording live in closed detail until opened.
-  const details = page.locator('.sj-technical');
-  await expect(details).not.toHaveAttribute('open', '');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('artwork.jpg');
-  await expect(details).toContainText(
-    'This file could not be read as a supported image. Choose a valid file in one of the listed formats.',
-  );
-  await expect(details).toContainText(
-    'This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.',
-  );
-  await expect(details).toContainText('Check the image settings and try again.');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('svg-to-jpg landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/svg-to-jpg/');
 });
 
 test('svg-to-jpg test fixtures run through the real controls: viewBox size, declared size, white flattening, fitted width, typed quality, text glyphs, published refusals', async ({ page }) => {

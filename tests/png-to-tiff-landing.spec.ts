@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -157,165 +157,8 @@ function withActlChunk(png: Buffer): Buffer {
   throw new Error('no IDAT chunk found');
 }
 
-test('png-to-tiff landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/png-to-tiff/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/png-to-tiff\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert PNG to TIFF', level: 1 })).toBeVisible();
-
-  // Section shell: focusable headings, back-to-tool link, technical detail closed.
-  for (const id of ['convert-steps', 'worked-example', 'zip-alpha-one-page', 'png-variants', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  expect(await page.locator('.ptt-technical').evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // No downloadable examples, and none of the banned trust phrases in the visible guide copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // Fixtures: IHDR fields, chunk lists and sharp-decoded pixels pinned directly.
-  const bands = await readFile(fixtureBands);
-  expect(bands.length).toBe(205);
-  expect(bands.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
-  expect(bands.readUInt32BE(16)).toBe(64);
-  expect(bands.readUInt32BE(20)).toBe(32);
-  expect(bands[24]).toBe(8); // bit depth
-  expect(bands[25]).toBe(6); // colour type: truecolour with alpha
-  expect(bands[28]).toBe(0); // not interlaced
-  expect(pngChunkTypes(bands)).toEqual(['IHDR', 'pHYs', 'IDAT', 'IEND']);
-  expect(await pixel(bands, 8, 16)).toEqual([220, 36, 34, 255]);
-  expect(await pixel(bands, 24, 16)).toEqual([10, 20, 30, 0]);
-  expect(await pixel(bands, 40, 16)).toEqual([36, 180, 90, 128]);
-  expect(await pixel(bands, 56, 16)).toEqual([240, 200, 40, 255]);
-
-  const palette = await readFile(fixturePalette);
-  expect(palette.length).toBe(131);
-  expect(palette.readUInt32BE(16)).toBe(64);
-  expect(palette.readUInt32BE(20)).toBe(32);
-  expect(palette[24]).toBe(4); // bit depth: palette indices
-  expect(palette[25]).toBe(3); // colour type: indexed
-  expect(pngChunkTypes(palette)).toContain('PLTE');
-  expect(pngChunkTypes(palette)).toContain('IDAT');
-  expect(await pixel(palette, 8, 16)).toEqual([220, 36, 34, 255]);
-  expect(await pixel(palette, 24, 16)).toEqual([34, 84, 220, 255]);
-  expect(await pixel(palette, 40, 16)).toEqual([36, 180, 90, 255]);
-  expect(await pixel(palette, 56, 16)).toEqual([240, 200, 40, 255]);
-
-  const gray = await readFile(fixtureGray);
-  expect(gray.length).toBe(127);
-  expect(gray[24]).toBe(8);
-  expect(gray[25]).toBe(0); // colour type: grayscale
-  expect(pngChunkTypes(gray)).toContain('IDAT');
-  expect(await pixel(gray, 8, 16)).toEqual([40, 40, 40, 255]);
-  expect(await pixel(gray, 24, 16)).toEqual([110, 110, 110, 255]);
-  expect(await pixel(gray, 40, 16)).toEqual([180, 180, 180, 255]);
-  expect(await pixel(gray, 56, 16)).toEqual([230, 230, 230, 255]);
-
-  const opaqueRgb = await readFile(fixtureOpaqueRgb);
-  expect(opaqueRgb.length).toBe(184);
-  expect(opaqueRgb.readUInt32BE(16)).toBe(64);
-  expect(opaqueRgb.readUInt32BE(20)).toBe(32);
-  expect(opaqueRgb[24]).toBe(8);
-  expect(opaqueRgb[25]).toBe(2); // colour type: truecolour, no alpha
-  await expect(sharp(opaqueRgb).metadata()).resolves.toMatchObject({ format: 'png', width: 64, height: 32, hasAlpha: false });
-  expect(await pixel(opaqueRgb, 8, 16)).toEqual([220, 36, 34, 255]);
-  expect(await pixel(opaqueRgb, 24, 16)).toEqual([34, 84, 220, 255]);
-  expect(await pixel(opaqueRgb, 40, 16)).toEqual([36, 180, 90, 255]);
-  expect(await pixel(opaqueRgb, 56, 16)).toEqual([240, 200, 40, 255]);
-
-  // Steps quote the real controls; there is no quality slider for TIFF output.
-  const steps = page.locator('.ptt-steps');
-  await expect(steps).toContainText('Source image');
-  await expect(steps).toContainText('Choose PNG');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('Height (px)');
-  await expect(steps).toContainText('no quality slider');
-  await expect(steps).toContainText('Convert PNG to TIFF');
-  await expect(steps).toContainText('photo.tiff');
-
-  // Worked example carries the probe-verified dimensions, bytes, pixels and TIFF tags.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('64 × 32');
-  await expect(worked).toContainText('205 B');
-  await expect(worked).toContainText('474 B');
-  await expect(worked).toContainText('220, 36, 34');
-  await expect(worked).toContainText('10, 20, 30');
-  await expect(worked).toContainText('Compression 8');
-  await expect(worked).toContainText('Predictor 2');
-  await expect(worked).toContainText('SamplesPerPixel 4');
-  await expect(worked).toContainText('ExtraSamples 2');
-  await expect(worked).toContainText('92-byte strip');
-  await expect(worked).toContainText('Width to 32');
-  await expect(worked).toContainText('32 × 16');
-  await expect(worked).toContainText('470 B');
-  await expect(worked).toContainText('0, 0, 0, 0');
-
-  // ZIP/alpha section: ZIP only with Predictor 2, unassociated alpha, opaque RGB, one page.
-  const zipAlpha = page.locator('section[aria-labelledby="zip-alpha-one-page"]');
-  await expect(zipAlpha).toContainText('ZIP');
-  await expect(zipAlpha).toContainText('no quality');
-  await expect(zipAlpha).toContainText('horizontal differencing');
-  await expect(zipAlpha).toContainText('four samples per pixel');
-  await expect(zipAlpha).toContainText('unassociated');
-  await expect(zipAlpha).toContainText('184 B');
-  await expect(zipAlpha).toContainText('446 B');
-  await expect(zipAlpha).toContainText('SamplesPerPixel 3');
-  await expect(zipAlpha).toContainText('single page');
-
-  // Variants section: signature walk, palette/gray re-check refusals, interlace + eXIf probes, sRGB.
-  const variants = page.locator('section[aria-labelledby="png-variants"]');
-  await expect(variants).toContainText('acTL');
-  await expect(variants).toContainText('PLTE');
-  await expect(variants).toContainText('Photometric 3');
-  await expect(variants).toContainText('412 B');
-  await expect(variants).toContainText('Photometric 1');
-  await expect(variants).toContainText('398 B');
-  await expect(variants).toContainText('Adam7');
-  await expect(variants).toContainText('230 B');
-  await expect(variants).toContainText('eXIf');
-  await expect(variants).toContainText('32 × 64');
-  await expect(variants).toContainText('8-bit sRGB');
-  await expect(variants).toContainText('stripped');
-
-  // Limits and refusals live in closed detail until opened, then quote the real messages.
-  const details = page.locator('.ptt-technical');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('photo.tiff');
-  await expect(details).toContainText('This file could not be read as a supported image. Choose a valid file in one of the listed formats.');
-  await expect(details).toContainText('Choose a still PNG, AVIF or HEIC image. Image sequences in these formats are unsupported.');
-  await expect(details).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
-  await expect(details).toContainText('Check the image settings and try again.');
-  await expect(details).toContainText('The requested image could not be encoded. Try a smaller image or another output format.');
-  await expect(details).toContainText('Processing took too long on this device. Try a smaller image or fewer frames.');
-  await expect(details).toContainText('The image processor could not start. Reload the page or try a current browser.');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('png-to-tiff landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/png-to-tiff/');
 });
 
 test('png-to-tiff fixtures run through the real controls: TIFF header/tags, exact RGBA and opaque RGB pixels, width fit', async ({ page }, testInfo) => {
@@ -478,7 +321,7 @@ test('png-to-tiff landing reflows at tablet and desktop widths without horizonta
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/png-to-tiff/');
     await expectPublicGuide(page);
-    await expect(page.locator('.ptt-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const averageChoices = [
+  {
+    situation: 'Scores or readings where every value counts equally',
+    advice: 'Paste the full set here. Each entry carries the same weight in the mean.',
+  },
+  {
+    situation: 'Grades or holdings that carry different weights',
+    advice: 'A plain mean overstates light tasks. Enter each value with its weight to get the correct blended figure.',
+    next: { label: 'Blend scores in Weighted Average Calculator', href: '/utilities-tools/weighted-average/' },
+  },
+  {
+    situation: 'Reading the mean as a share of the total possible',
+    advice: 'Divide the mean by the maximum score, then scale it to compare bands across tests of different lengths.',
+    next: { label: 'Convert the mean in Percentage Calculator', href: '/utilities-tools/percentage-calculator/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="average-calculator-example">
+    <h2 id="average-calculator-example" tabindex="-1">Example: five quiz scores averaging 86.8</h2>
+    <p>Type 82, 91, 78, 88, 95 into Numbers, with any mix of commas, spaces, or line breaks between them.</p>
+    <p>The results table reads Count 5, Sum 434, Mean 86.8, Min 78, and Max 95. Min and Max frame the spread while the mean sits between them.</p>
+    <p>Adding a label such as a name beside a score leaves the table unchanged. Only recognized numbers enter the count.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="average-calculator-decisions"
+    title="Knowing when a plain average fits"
+    intro="Use this tool for equal values, then move on when weights or shares matter."
+    options={averageChoices}
+  />
+</ToolLandingGuide>

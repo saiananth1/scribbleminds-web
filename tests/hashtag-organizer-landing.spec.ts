@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -65,77 +65,8 @@ async function expectTags(page: Page, expected: HashtagCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('hashtag-organizer landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/social-tools\/hashtag-organizer\/$/);
-  await expect(page.getByRole('heading', { name: 'Hashtag Cleaner & Organizer', level: 1 })).toBeVisible();
-
-  for (const id of ['paste-tags-organize', 'worked-examples', 'how-a-token-becomes-a-hashtag', 'limits-and-edge-cases']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real control and summary wording; there is no example download.
-  const steps = page.locator('.ho-steps');
-  await expect(steps).toContainText('Keywords or hashtags');
-  await expect(steps).toContainText('Organize Hashtags');
-  await expect(steps).toContainText('4 unique hashtag(s)');
-  await expect(steps).toContainText('separated by single spaces');
-  await expect(steps).toContainText('no sort, lowercase, grouping or');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  // The worked table carries the probe-verified results exactly, including
-  // the bare-word, case-duplicate, double-# and prose-becomes-tags rows.
-  const guideRows = await page.locator('.ho-table tbody tr').evaluateAll((trs) =>
-    trs.map((tr) => [...tr.querySelectorAll('th, td')].map((cell) => cell.textContent?.trim() ?? '')),
-  );
-  expect(guideRows).toEqual([
-    ['webdev, #Privacy, browserTools, #webdev, offlineFirst', '4 unique hashtag(s)', '#webdev #Privacy #browserTools #offlineFirst'],
-    ['#GoldenHour #goldenhour GOLDENHOUR GoldenHour #CityLights', '2 unique hashtag(s)', '#GoldenHour #CityLights'],
-    ['##HiddenGems, nightMarket street-photography #2026!', '5 unique hashtag(s)', '#HiddenGems #nightMarket #street #photography #2026'],
-    ['hello brave new world', '4 unique hashtag(s)', '#hello #brave #new #world'],
-    ['#Café #CAFÉ café #naïve2 #٣tags #日本語', '4 unique hashtag(s)', '#Café #naïve2 #٣tags #日本語'],
-  ]);
-  await expect(page.locator('section[aria-labelledby="how-a-token-becomes-a-hashtag"]')).toContainText('nothing is checked before the');
-  await expect(page.locator('section[aria-labelledby="how-a-token-becomes-a-hashtag"]')).toContainText('#self-care');
-  await expect(page.locator('section[aria-labelledby="how-a-token-becomes-a-hashtag"]')).toContainText('gives nothing');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('No sorting and no grouping');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('Every word counts');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('ana@example.com');
-  await expect(page.locator('section[aria-labelledby="limits-and-edge-cases"]')).toContainText('3.14');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.ho-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('input.match(/#?[\\p{L}\\p{N}_]+/gu)');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain("token.replace(/^#+/, '')");
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('clean.toLowerCase()');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain("tags.join(' ')");
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('clean.length > 1');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('combining acute U+0301');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('600 lines');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('120,000 characters');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Hashtag Cleaner & Organizer', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('hashtag-organizer landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/social-tools/hashtag-organizer/');
 });
 
 test('hashtag-organizer worked examples replay through the real controls with exact meta and text', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -78,76 +78,8 @@ async function outputText(page: Page) {
   return page.evaluate(() => document.querySelector('[data-wb-output] pre')?.textContent ?? '');
 }
 
-test('css-noise-generator landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/design-tools\/css-noise-generator\/$/);
-  await expect(page.getByRole('heading', { name: 'CSS Noise Generator', level: 1 })).toBeVisible();
-
-  for (const id of ['generate-noise', 'worked-examples', 'how-two-values-work', 'limits-and-output']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and outputs; there is no example download.
-  const steps = page.locator('.cnoise-steps');
-  await expect(steps).toContainText('Opacity');
-  await expect(steps).toContainText('Frequency');
-  await expect(steps).toContainText('0.35');
-  await expect(steps).toContainText('0.8');
-  await expect(steps).toContainText('CSS Noise Generator');
-  await expect(steps).toContainText('SVG noise tile (opacity 0.35, frequency 0.8).');
-  await expect(steps).toContainText('.noise {');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of [BANNED_PHRASES]) expect(guideText).not.toMatch(phrase);
-  await expect(page.locator('.tool-marketing-stack')).toContainText('no random draw');
-
-  // Worked examples carry the probe-verified CSS for defaults, a changed
-  // pair, the clamped-up zeros and the clamped-down large values.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('SVG noise tile (opacity 0.35, frequency 0.8).');
-  await expect(examples).toContainText('SVG noise tile (opacity 0.12, frequency 1.7).');
-  await expect(examples).toContainText("baseFrequency%3D'1.7'");
-  await expect(examples).toContainText('opacity: 0.12');
-  await expect(examples).toContainText('%2523n');
-  await expect(examples).toContainText('SVG noise tile (opacity 0.02, frequency 0.1).');
-  await expect(examples).toContainText('SVG noise tile (opacity 1, frequency 5).');
-
-  // The two-value semantics and the double-encoded filter reference are
-  // stated as implemented; technical detail stays closed.
-  const how = page.locator('section[aria-labelledby="how-two-values-work"]');
-  await expect(how).toContainText("baseFrequency='1.7'");
-  await expect(how).toContainText('written three times');
-  await expect(how).toContainText("numOctaves='3'");
-  await expect(how).toContainText("stitchTiles='stitch'");
-  await expect(how).toContainText('url(%2523n)');
-  const limits = page.locator('section[aria-labelledby="limits-and-output"]');
-  await expect(limits).toContainText('SVG noise tile (opacity 0.02, frequency 0.1).');
-  await expect(limits).toContainText('SVG noise tile (opacity 1, frequency 5).');
-  await expect(limits).toContainText('sets no position');
-  const details = page.locator('.cnoise-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('Math.max(0.02, Math.min(1');
-  await expect(details).toContainText('encodeURIComponent(svg)');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'CSS Noise Generator', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('css-noise-generator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/design-tools/css-noise-generator/');
 });
 
 test('css-noise-generator replay with starting values: opacity 0.35 at frequency 0.8 gives the default tile', async ({ page }) => {

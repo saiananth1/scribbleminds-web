@@ -1,5 +1,6 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 import type { Locale } from '../../../i18n';
 
@@ -9,192 +10,36 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
-const comparison = marketing.comparison;
+const { marketing, slug } = Astro.props;
+
+const unlockChoices = [
+  {
+    situation: 'The file opens but blocks printing, copying, or editing',
+    advice: 'That is the owner password at work: the file opens yet greys out actions. Enter the owner password in PDF password — the field hint says exactly this — to clear those restrictions.',
+  },
+  {
+    situation: 'The message says the PDF already opens without encryption',
+    advice: 'There is no password layer to strip, so unlocking stops here with no download. Send the file straight into merging, compression, or editing instead.',
+    next: { label: 'Continue with Merge PDFs', href: '/pdf-tools/merge-pdf/' },
+  },
+  {
+    situation: 'No typed password is accepted at all',
+    advice: 'Certificate-encrypted files never take a typed password and need their original reader or certificate. A damaged standard file usually needs a fresh copy saved by a PDF reader first.',
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-  <section aria-labelledby="which-password">
-    <h2 id="which-password" tabindex="-1">Use the password you were given — open or owner</h2>
-    <p>
-      This page is for a recipient who already knows the PDF&rsquo;s password — the sender shared
-      it, or it is in your password manager — and needs a copy they can open and work with
-      without typing it again. You do not need a new password, and there is nothing to reset:
-      the tool simply checks the password you type against the file. If you do not know it, ask
-      the sender. PDF encryption has no “forgot password” reset, and this tool does not try to
-      recover, guess, or crack one.
-    </p>
-    <p>
-      A protected PDF carries two different passwords, and either one you legitimately hold
-      works here. The browser worker checks whether what you entered matches the owner password
-      or the open (user) password, and only then writes the copy:
-    </p>
-    {comparison && (
-      <div class="tool-comparison password-comparison">
-        <div class="comparison-scroll" role="region" aria-labelledby="which-password" tabindex="0">
-          <table>
-            <caption>{comparison.title}</caption>
-            <thead>
-              <tr>{comparison.columns.map((label) => <th scope="col">{label || 'Feature'}</th>)}</tr>
-            </thead>
-            <tbody>
-              {comparison.rows.map(([label, ...cells]) => (
-                <tr>
-                  <th scope="row">{label}</th>
-                  {cells.map((cell, index) => (
-                    <td data-label={comparison.columns[index + 1]}>{cell}</td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    )}
-    <p>
-      In practice: if your reader stops at a password prompt before showing any page, you have
-      the <strong>open (user) password</strong>. If the file opens to read but refuses printing,
-      copying, or editing, you have — or need — the <strong>owner password</strong>. The field
-      hint above the tool-panel password box says the same. Whichever one you enter, the result
-      is the same kind of file: a copy with no encryption and no permission restrictions left on it.
-    </p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="unlock-live-run">
+    <h2 id="unlock-live-run" tabindex="-1">Wrong password first, then the right one</h2>
+    <p>Open a locked three-page file and type a wrong string into <strong>PDF password</strong>, then select <strong>Unlock PDF</strong>. The message reads “Enter the correct PDF password.” and no download appears. Type the correct password — such as “test1234” on a file locked with it — run <strong>Unlock PDF</strong> again, and download <code>statement-unlocked.pdf</code>.</p>
+    <p>Reopen the download to confirm it shows all three pages with no prompt. The original locked file stays untouched, and an already-open file is refused with “This PDF already opens without encryption.”</p>
   </section>
 
-  <section aria-labelledby="copy-vs-original">
-    <h2 id="copy-vs-original" tabindex="-1">Your original stays protected — only the copy is unlocked</h2>
-    <div class="keep-grid">
-      <div>
-        <h3>What the run writes</h3>
-        <p>The new file ends in <code>-unlocked.pdf</code>. Your original stays encrypted. Store the unlocked copy only where you intend to allow access.</p>
-      </div>
-      <div>
-        <h3>What the copy no longer has</h3>
-        <p>
-          No encryption and no permission restrictions. Anyone who receives the unlocked copy
-          can open, print, copy, and edit it without a password, so store and send it as an
-          unprotected document. If the next recipient should still need a password, protect a
-          copy for them with <a href="/pdf-tools/protect-pdf/">Password Protect PDF</a> instead
-          of relying on the original&rsquo;s password.
-        </p>
-      </div>
-    </div>
-    <p>
-      Keep the locked original as your protected record. It is also the file to return to if a
-      recipient&rsquo;s copy is lost or the sender reissues the document. Decryption runs locally —
-      neither the encrypted file nor your password is uploaded unless you separately choose
-      “Share privately” on the finished copy, which sends that copy, not your password.
-    </p>
-  </section>
-
-  <section aria-labelledby="limits-and-errors">
-    <h2 id="limits-and-errors" tabindex="-1">Limits, and the messages that tell you what to fix</h2>
-    <dl class="limit-list-own">
-      <div>
-        <dt>Input</dt>
-        <dd>One PDF, up to 10 MB and 100 pages. A file with no pages or more than 100 pages is
-          turned away before any download is offered.</dd>
-      </div>
-      <div>
-        <dt>Password</dt>
-        <dd>1 to 127 UTF-8 bytes, as typed — passwords are case-sensitive, and accented
-          characters count as more than one byte each. An empty or over-long entry stops with
-          “Enter a password of 1 to 127 UTF-8 bytes.”</dd>
-      </div>
-      <div>
-        <dt>Standard passwords only</dt>
-        <dd>Standard PDF password encryption is supported, with the open or owner password.
-          Certificate-encrypted (public-key) PDFs are a different scheme: they need the reader
-          or certificate they were issued for, and a typed password cannot unlock them here.</dd>
-      </div>
-      <div>
-        <dt>“Enter the correct PDF password.”</dt>
-        <dd>The password you typed matches neither the open nor the owner password. Nothing is
-          downloaded and the file stays selected — check the spelling, then run Unlock PDF again.</dd>
-      </div>
-      <div>
-        <dt>“This PDF already opens without encryption.”</dt>
-        <dd>The file has no standard password encryption, so there is nothing to remove. Use it
-          directly in <a href="/pdf-tools/merge-pdf/">Merge PDFs</a>,
-          <a href="/pdf-tools/compress-pdf/">Compress PDF</a>, or another tool.</dd>
-      </div>
-      <div>
-        <dt>“This PDF could not be processed…”</dt>
-        <dd>A damaged or unusual file the engine cannot read. Save a fresh copy in your PDF
-          reader — where you can still open it — then try that copy.</dd>
-      </div>
-      <div>
-        <dt>Preview while locked</dt>
-        <dd>The preview pane stays blank until a correct password produces
-          the unlocked copy. That empty preview is expected, not a failed upload.</dd>
-      </div>
-    </dl>
-  </section>
-
-  <section aria-labelledby="unlock-steps">
-    <h2 id="unlock-steps" tabindex="-1">Make your unencrypted copy step by step</h2>
-    <ol class="howto-steps">
-      <li>
-        <span class="step-num" aria-hidden="true">1</span>
-        <span>Choose one password-protected PDF with <strong>Choose PDF</strong> — up to 10 MB
-          and 100 pages. Do not worry that the preview is unavailable while it is locked.</span>
-      </li>
-      <li>
-        <span class="step-num" aria-hidden="true">2</span>
-        <span>Enter the password you were given in <strong>PDF password</strong>: the open
-          password if the file will not open, the owner password if it opens but blocks
-          printing, copying, or editing.</span>
-      </li>
-      <li>
-        <span class="step-num" aria-hidden="true">3</span>
-        <span>Select <strong>Unlock PDF</strong>. If it is wrong, you will see “Enter the
-          correct PDF password.” with no download — correct the field and run again.</span>
-      </li>
-      <li>
-        <span class="step-num" aria-hidden="true">4</span>
-        <span>Download <code>&lt;name&gt;-unlocked.pdf</code> and open it yourself. Confirm it
-          opens with no prompt, then treat it as an unprotected document from there on.</span>
-      </li>
-    </ol>
-  </section>
+  <ToolGuideOptions
+    id="unlock-password-path"
+    title="Pick the right password for the symptom"
+    intro="Two different passwords produce two different lock symptoms. Match what you see to the field."
+    options={unlockChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  section p { max-inline-size: 68ch; }
-  section a { color: var(--primary-pressed, #1c44dc); font-weight: 550; }
-  code { font-size: 0.9em; overflow-wrap: anywhere; }
-
-  .password-comparison { margin-block-start: 20px; }
-  .password-comparison caption { text-align: start; font-weight: 600; color: var(--deep-blue, #051c2c); padding-block-end: 10px; }
-
-  @media (max-width: 767px) {
-    .password-comparison .comparison-scroll { overflow-x: visible; }
-    .password-comparison table,
-    .password-comparison tbody,
-    .password-comparison tr,
-    .password-comparison td { display: block; inline-size: 100%; }
-    .password-comparison thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-    .password-comparison tr { padding-block: 8px; border-block-end: 2px solid var(--line-strong, #d0d0d0); }
-    .password-comparison tbody th { inline-size: auto; border-block-end: 0; padding-block-end: 4px; }
-    .password-comparison td { border-block-end: 0; padding-block: 6px 10px; }
-    .password-comparison td::before {
-      content: attr(data-label);
-      display: block;
-      font-size: 0.75rem;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--primary-pressed, #1c44dc);
-      margin-block-end: 2px;
-    }
-  }
-
-  .keep-grid { display: grid; gap: 20px; margin-block-end: 16px; }
-  @media (min-width: 768px) { .keep-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; } }
-
-  .limit-list-own { display: grid; margin: 0; }
-  .limit-list-own > div { display: grid; gap: 4px 20px; padding-block: 14px; border-block-start: 1px solid var(--line, #e6e6e6); }
-  .limit-list-own > div:first-child { border-block-start: 0; padding-block-start: 0; }
-  .limit-list-own dt { color: var(--deep-blue, #051c2c); font-weight: 550; }
-  .limit-list-own dd { margin: 0; max-inline-size: 68ch; }
-  @media (min-width: 640px) { .limit-list-own > div { grid-template-columns: 13rem minmax(0, 1fr); } }
-</style>

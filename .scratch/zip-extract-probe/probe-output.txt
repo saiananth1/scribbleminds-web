@@ -1,0 +1,149 @@
+worked zip length 519 crc readme 5d8f5d2e csv 57dbfa16 bin d4edfe45
+
+=== worked-example.zip ===
+meta: Extracted 3 file(s) from worked-example.zip (128 B total).
+rows: [["File","Method","Compressed","Uncompressed"],["docs/readme.txt","Store","58 B","58 B"],["docs/data.csv","Deflate","31 B","62 B"],["media/bytes.bin","Store","8 B","8 B"]]
+downloads: [
+  {
+    filename: 'readme.txt',
+    length: 58,
+    text: 'Read me first. Stored entries keep their bytes unchanged.\n',
+    hex: '52656164206d652066697273742e2053746f72656420656e7472696573206b65657020746865697220627974657320756e6368616e6765642e0a'
+  },
+  {
+    filename: 'data.csv',
+    length: 62,
+    text: 'name,score\nalpha,10\nbeta,20\nalpha,10\nbeta,20\nalpha,10\nbeta,20\n',
+    hex: '6e616d652c73636f72650a616c7068612c31300a626574612c32300a616c7068612c31300a626574612c32300a616c7068612c31300a626574612c32300a'
+  },
+  {
+    filename: 'bytes.bin',
+    length: 8,
+    text: '\x00\x01\x02\x7F���\n',
+    hex: '0001027f80feff0a'
+  }
+]
+
+paths zip length 616
+
+=== paths.zip ===
+meta: Extracted 5 file(s) from paths.zip (86 B total).
+rows: [["File","Method","Compressed","Uncompressed"],["../evil.txt","Store","31 B","31 B"],["a/b/report.txt","Store","14 B","14 B"],["other/report.txt","Deflate","27 B","25 B"],["win\\notes.txt","Store","16 B","16 B"],["empty.txt","Store","0 B","0 B"]]
+downloads: [
+  {
+    filename: 'evil.txt',
+    length: 31,
+    text: 'Traversal name, leaf download.\n',
+    hex: '54726176657273616c206e616d652c206c65616620646f776e6c6f61642e0a'
+  },
+  {
+    filename: 'report.txt',
+    length: 14,
+    text: 'First report.\n',
+    hex: '4669727374207265706f72742e0a'
+  },
+  {
+    filename: 'report.txt',
+    length: 25,
+    text: 'Second report, deflated.\n',
+    hex: '5365636f6e64207265706f72742c206465666c617465642e0a'
+  },
+  {
+    filename: 'notes.txt',
+    length: 16,
+    text: 'Backslash path.\n',
+    hex: '4261636b736c61736820706174682e0a'
+  },
+  { filename: 'empty.txt', length: 0, text: '', hex: '' }
+]
+
+=== name edge cases (cleanName only) ===
+meta: Extracted 7 file(s) from edge.zip (64 B total).
+rows: [["File","Method","Compressed","Uncompressed"],["..","Store","7 B","7 B"],["folder/..","Store","14 B","14 B"],[".","Store","4 B","4 B"],["folder\\","Store","19 B","19 B"],["a\u0001b.txt","Store","8 B","8 B"],["résumé.txt","Store","3 B","3 B"],["/abs/path/file.txt","Store","9 B","9 B"]]
+downloads: [
+  {
+    filename: '..',
+    length: 7,
+    text: 'dotdot\n',
+    hex: '646f74646f740a'
+  },
+  {
+    filename: '..',
+    length: 14,
+    text: 'folder dotdot\n',
+    hex: '666f6c64657220646f74646f740a'
+  },
+  { filename: '.', length: 4, text: 'dot\n', hex: '646f740a' },
+  {
+    filename: 'file.bin',
+    length: 19,
+    text: 'backslash dir name\n',
+    hex: '6261636b736c61736820646972206e616d650a'
+  },
+  {
+    filename: 'ab.txt',
+    length: 8,
+    text: 'control\n',
+    hex: '636f6e74726f6c0a'
+  },
+  { filename: 'résumé.txt', length: 3, text: 'cv\n', hex: '63760a' },
+  {
+    filename: 'file.txt',
+    length: 9,
+    text: 'absolute\n',
+    hex: '6162736f6c7574650a'
+  }
+]
+sanitize direct: [
+  [ '".."', '".."' ],
+  [ '"folder/.."', '".."' ],
+  [ '"."', '"."' ],
+  [ '"folder\\\\"', '"file.bin"' ],
+  [ '"a\\u0001b.txt"', '"ab.txt"' ],
+  [ '"../evil.txt"', '"evil.txt"' ],
+  [ '"a/b/report.txt"', '"report.txt"' ],
+  [ '"win\\\\notes.txt"', '"notes.txt"' ],
+  [ '"/abs/path/file.txt"', '"file.txt"' ],
+  [ '"docs/"', '"file.bin"' ],
+  [ '""', '"file.bin"' ]
+]
+
+empty zip length 22 504b0506000000000000000000000000000000000000
+
+=== empty.zip ===
+meta: Extracted 0 file(s) from empty.zip (0 B total).
+rows: [["File","Method","Compressed","Uncompressed"]]
+downloads: []
+
+=== dir-only ===
+meta: Extracted 0 file(s) from only.zip (0 B total).
+rows: [["File","Method","Compressed","Uncompressed"]]
+downloads: []
+
+=== not-a-zip bytes === ERROR: Not a valid ZIP archive (missing End of Central Directory).
+
+=== encrypted flag bit0 === ERROR: Encrypted ZIP archives are not supported.
+
+=== encrypted directory entry === ERROR: Encrypted ZIP archives are not supported.
+
+=== unsupported method 12 === ERROR: Unsupported ZIP compression method (12) for weird.txt.
+
+=== declared uncompressed >100MB (central override) === ERROR: Extracted archive contents exceed the 100 MB browser limit.
+
+=== wrong CRC stored entry ===
+meta: Extracted 1 file(s) from crc.zip (12 B total).
+rows: [["File","Method","Compressed","Uncompressed"],["crc.txt","Store","12 B","12 B"]]
+downloads: [
+  {
+    filename: 'crc.txt',
+    length: 12,
+    text: 'crc ignored\n',
+    hex: '6372632069676e6f7265640a'
+  }
+]
+
+=== zip64 sentinel EOCD (count FFFF offset FFFFFFFF) === ERROR: Corrupted ZIP central directory.
+
+=== bad central sig === ERROR: Invalid ZIP central directory entry.
+
+wrote fixtures to tests/fixtures/examples/zip-extract

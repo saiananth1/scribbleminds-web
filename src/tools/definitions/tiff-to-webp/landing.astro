@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,291 +10,37 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing, locale } = Astro.props;
-const tiffPngHref = localizedPath('/image-tools/tiff-to-png/', locale);
-const resizeHref = localizedPath('/image-tools/resize-image/', locale);
-const sections = [
-  { id: 'convert-steps', label: 'Convert a TIFF' },
-  { id: 'worked-example', label: 'Worked example' },
-  { id: 'pages-and-encoding', label: 'Pages, photometric gate and encoding' },
-  { id: 'limits-and-failures', label: 'Limits and failures' },
-];
+const { marketing, slug } = Astro.props;
 
-// Worked-example numbers verified with .scratch/tiff-to-webp-probe/probe.mjs, which mirrors
-// src/tools/image/image-codecs.ts + image-worker.ts (identify: IFD0 photometric tag 262 must be
-// RGB (2); surveyTiff page count/photometric/bits gate -> tiffVariant; readImages frameCount 1,
-// depth>8 (TIFF) -> tiffVariant, autoOrient, ICC to sRGB, strip, depth 8; WebP prepareOutput:
-// quality = typed value ?? 100, lossless define only when quality is undefined, method 3)
-// using the repo Magick WASM x86 build. Fixtures: a 64 x 32 px, 394-byte 8-bit RGBA TIFF
-// (sharp, deflate) of four 16 px bands, and a 938-byte two-page TIFF whose page 1 is those
-// bands and whose page 2 is solid 12, 200, 90, 255. Test assets only, never served here.
+const convertChoices = [
+  {
+    situation: 'Heavy TIFF proof slowing a web page',
+    advice: 'Convert with blank size and quality fields for a lossless WebP that looks identical. The page serves the same artwork from a far smaller file.',
+  },
+  {
+    situation: 'Transparent TIFF artwork for a page',
+    advice: 'Leave quality blank so see-through areas and soft edges survive. Check the download against a plain backdrop before publishing.',
+    next: { label: 'Shrink the WebP further', href: '/image-tools/compress-image/' },
+  },
+  {
+    situation: 'Uploader rejects the WebP file',
+    advice: 'Some older forms still accept only classic formats. Convert the same TIFF straight to JPG or PNG instead of re-encoding the WebP.',
+    next: { label: 'Convert TIFF to JPG', href: '/image-tools/tiff-to-jpg/' },
+  },
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-
-  <section class="tw-section" aria-labelledby="convert-steps">
-    <h2 id="convert-steps" tabindex="-1">Convert a TIFF to WebP</h2>
-    <ol class="tw-steps">
-      <li>
-        <h3>Choose TIFF</h3>
-        <p>Under <strong>Source image</strong>, select <strong>Choose TIFF</strong> or drag one <code>.tif</code> or <code>.tiff</code> file into the area above. It has to be an 8-bit RGB or RGBA file, and only its first page is converted — both rules are spelled out below.</p>
-      </li>
-      <li>
-        <h3>Leave the size blank, or set one side</h3>
-        <p><strong>Width (px)</strong> and <strong>Height (px)</strong> blank keep the displayed size. One side set scales the other proportionally; both set fit the picture inside them without changing its shape.</p>
-      </li>
-      <li>
-        <h3>Leave WebP quality blank for lossless, or type 1–100</h3>
-        <p>Clearing <strong>WebP quality</strong> gives the lossless encode described below. Typing any value from 1 to 100 switches that encode to lossy WebP at that quality — including 100.</p>
-      </li>
-      <li>
-        <h3>Convert TIFF to WebP, then download</h3>
-        <p>Select <strong>Convert TIFF to WebP</strong>, then use <strong>Download image</strong> for the <code>.webp</code> file. The name keeps the source base name — <code>photo.tiff</code> downloads as <code>photo.webp</code>.</p>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="tiff-to-webp-example">
+    <h2 id="tiff-to-webp-example" tabindex="-1">Example: a print scan ready for a fast page</h2>
+    <p>A print vendor sends a TIFF proof that looks perfect but loads slowly as a page asset. Drop it into the tool with the size fields blank and the download keeps the same artwork with transparency intact.</p>
+    <p>Blank quality means lossless WebP, so the result looks identical next to the original while weighing far less. Only the opening page travels, so check a multi-page file before converting.</p>
   </section>
 
-  <section class="tw-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">Worked example: four bands, half transparency included</h2>
-    <p>
-      The measured test file is a 64 × 32 px TIFF of 394 bytes made of four 16 px vertical bands: opaque red
-      <code>220, 36, 34, 255</code>, opaque blue <code>34, 84, 220, 255</code>, half-transparent green
-      <code>36, 180, 90, 128</code> and fully transparent <code>0, 0, 0, 0</code>. With size and quality blank,
-      its download is a 78-byte WebP (RIFF/WEBP with a <code>VP8L</code> lossless chunk) at 64 × 32 px, and
-      every decoded pixel matches the decoded TIFF exactly — maximum difference 0 across all four channels.
-    </p>
-    <dl class="tw-rows">
-      <div>
-        <dt>Band centres at full size</dt>
-        <dd>Red <code>220, 36, 34, 255</code>, blue <code>34, 84, 220, 255</code>, green <code>36, 180, 90, 128</code> and transparent <code>0, 0, 0, 0</code> at (8, 16), (24, 16), (40, 16) and (56, 16) — the same values in the TIFF and the WebP, band edges included.</dd>
-      </div>
-      <div>
-        <dt>Width set to 32, quality still blank</dt>
-        <dd>The same file downloads at 32 × 16 px (114 bytes in the measured probe). The red, blue and half-transparent green centres keep their values, and the transparent centre keeps alpha 0.</dd>
-      </div>
-      <div>
-        <dt>Quality set to 75 instead</dt>
-        <dd>A lossy WebP (178 bytes, <code>VP8X</code> chunk) at the same 64 × 32 px. Alpha values were unchanged in this run, interior colours moved by at most a couple of units, and pixels on the sharp band edges shifted by up to 49 units in one channel.</dd>
-      </div>
-    </dl>
-    <p>
-      Byte counts are for this flat-band picture in the measured probe, not a promise for photographs: a
-      different picture lands at a different size. Lossless here means lossless against the pixels after TIFF
-      decoding and the colour mapping below — pages past the first, extra bit depth and tags the TIFF never
-      carried into those pixels are not restored.
-    </p>
-  </section>
-
-  <section class="tw-section" aria-labelledby="pages-and-encoding">
-    <h2 id="pages-and-encoding" tabindex="-1">First page only, RGB photometric only: blank is lossless, typed is lossy</h2>
-    <p>
-      A multi-page TIFF is not an error and not an animation. Conversion reads the first page and omits the
-      rest, and the result says so: <strong>Exported page 1 of 2 — extra pages were omitted.</strong> In the
-      measured two-page probe (938 bytes), page 1 is the four bands above and page 2 is solid
-      <code>12, 200, 90, 255</code>; the download matched page 1 pixel for pixel and was byte-identical to
-      the single-page bands download. If you need page 2 as a WebP, save that page as its own TIFF first —
-      there is no page picker here.
-    </p>
-    <p>
-      Acceptance is decided before decoding. The first page directory must carry the RGB photometric tag
-      (value 2) at 8 bits per sample. Measured refusals: a grayscale TIFF (photometric 1), a CMYK TIFF
-      (photometric 5) and a 16-bit RGB TIFF all stop with the 8-bit RGB message in the limits detail below,
-      before any WebP is produced. Palette and other non-RGB photometrics fall under the same gate. Re-export
-      an 8-bit RGB or RGBA copy from the program that wrote the file and convert that instead.
-    </p>
-    <p>
-      The encode is chosen by whether the quality field has a value, not by which number you type. Blank sets
-      quality 100 with the WebP lossless setting on and method 3. Entering 1–100 sets that quality with
-      lossless off and method 3 — so a typed 100 (184 bytes in the probe, still a <code>VP8X</code> lossy
-      file, maximum difference 49, alpha unchanged) is still the lossy encoder, just at its highest setting.
-    </p>
-    <p>
-      Transparency is not removed for WebP. Fully transparent pixels stay at alpha 0 and the half-transparent
-      band keeps alpha 128, in the lossless example and in the measured quality-75 run. Nothing is filled
-      white or black behind the picture, which is the difference from <code>TIFF to JPG</code>, where JPG has
-      no alpha channel. When exact pixels matter more than WebP support, <a href={tiffPngHref}>TIFF to PNG</a> is the closer copy.
-    </p>
-    <p>
-      Colour is normalised while the TIFF is decoded: recorded orientation is applied to the pixels, an ICC
-      profile is mapped to 8-bit sRGB (otherwise the sRGB space is set), depth becomes 8 bits, and embedded
-      metadata is stripped. Wide-gamut and print-oriented values can change in that mapping, before either
-      the lossless or the lossy WebP encode runs.
-    </p>
-  </section>
-
-  <section class="tw-section" aria-labelledby="limits-and-failures">
-    <h2 id="limits-and-failures" tabindex="-1">Limits, page count and refusal messages</h2>
-    <p>
-      One 8-bit RGB or RGBA TIFF up to 16 MB, 4,096 px on either side and 12.5 megapixels. Only the first
-      page is exported; a second page is omitted with the note quoted above, never silently merged in.
-    </p>
-    <details class="tw-technical">
-      <summary>Limits, output name and every refusal message <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="tw-rows tw-rows-failures">
-          <div>
-            <dt>Input file and caps</dt>
-            <dd>
-              One <code>.tif</code> or <code>.tiff</code> up to 16 MB whose first page is 8-bit RGB or RGBA.
-              The picture can be up to 4,096 px per side and 12.5 megapixels; those caps are checked before
-              any resizing, so setting a smaller Width cannot rescue an input that is already over them.
-              Width and Height accept whole numbers from 1 to 4,096 px and fit the picture inside the box
-              without changing its shape. WebP quality accepts a whole number from 1 to 100; clear it to
-              return to the blank-field lossless encode. For an exact output size first, use
-              <a href={resizeHref}>Resize Image</a> on a copy.
-            </dd>
-          </div>
-          <div>
-            <dt>Output</dt>
-            <dd>
-              A single-page WebP named after the source (<code>photo.tiff</code> → <code>photo.webp</code>),
-              verified as WebP data before download. Path separators and control characters in the name are
-              replaced with underscores, and a name left empty once its extension is removed falls back to
-              <code>image</code>. With both size fields blank it keeps the decoded width and height; metadata
-              stripped at decode time does not carry into the WebP. When the TIFF holds more than one page,
-              the result carries the page-count note quoted above.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;Only 8-bit RGB or RGBA TIFF files are supported. Convert this file to 8-bit RGB first and try again.&rdquo;</dt>
-            <dd>The TIFF is readable but outside the gate: its first page photometric tag is not RGB (measured: grayscale 1, CMYK 5), or its samples are deeper than 8 bits (measured: a 16-bit RGB file). Re-export an 8-bit RGB or RGBA TIFF — check the encoding itself, not just the <code>.tiff</code> extension — and convert that.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
-            <dd>The bytes are not a readable TIFF — commonly a damaged download, or a JPG, PNG or WebP renamed to <code>.tiff</code>. Re-export a genuine TIFF and check the contents, not just the extension.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
-            <dd>The first page is over 4,096 px on a side or over 12.5 megapixels. Make a smaller TIFF copy and retry; the size fields here are applied after this check.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
-            <dd>A Width, Height or WebP quality value was not a whole number in range (1–4,096 px, or 1–100 for quality). Clear the field to keep the original side — clearing quality returns you to the lossless encode — or type a valid value and convert again.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
-            <dd>The WebP encode failed on this device. Reducing Width or Height is the practical next step; clearing a typed quality also changes the encode from lossy to lossless.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
-            <dd>Conversion ran out of time on this device. A smaller TIFF is the reliable fix; retrying the same large file usually reaches the same stop.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
-            <dd>The decoding worker itself failed to start on this device. Reload the page and convert again; a file that stops here never reached the file checks above.</dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
+  <ToolGuideOptions
+    id="tiff-to-webp-decisions"
+    title="Matching the export to your destination"
+    intro="One conversion covers most scans; pick the path that matches your destination."
+    options={convertChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .tw-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .tw-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .tw-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .tw-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .tw-section p { margin: 0; max-inline-size: 74ch; overflow-wrap: break-word; }
-  .tw-section a {
-    color: var(--primary-pressed, #1c44dc);
-    text-underline-offset: 3px;
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-  }
-  .tw-section a:hover, .tw-section a:focus-visible { text-decoration-thickness: 2px; }
-  .tw-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- steps --- */
-  .tw-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: tw-step;
-  }
-  .tw-steps li {
-    counter-increment: tw-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .tw-steps li::before {
-    content: counter(tw-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-variant-numeric: tabular-nums;
-  }
-  .tw-steps p { margin: 0; }
-
-  /* --- labelled rows --- */
-  .tw-rows { display: grid; margin: 0; }
-  .tw-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .tw-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .tw-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .tw-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .tw-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
-
-  /* --- technical details --- */
-  .tw-technical { border-block: 1px solid var(--line, #e6e6e6); }
-  .tw-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    cursor: pointer;
-    list-style: none;
-  }
-  .tw-technical summary::-webkit-details-marker { display: none; }
-  .tw-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .tw-technical[open] summary :global(svg) { transform: rotate(90deg); }
-  .tw-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
-  .tw-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .tw-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .tw-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .tw-section * { transition: none; }
-  }
-</style>

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -69,112 +69,8 @@ async function downloadCleaned(page: Page) {
   return readFile((await download.path())!);
 }
 
-test('csv-cleaner landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    const url = new URL(request.url());
-    if (!['http:', 'https:'].includes(url.protocol)) return;
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/data-tools\/csv-cleaner\/$/);
-  await expect(page.getByRole('heading', { name: 'CSV Cleaner & Deduplicator', level: 1 })).toBeVisible();
-
-  for (const id of ['clean-steps', 'how-cleaning-works', 'input-and-output', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The guide section itself carries no trust phrases and no sample downloads.
-  const guideText = (await page.locator('.cln-guide').textContent())!.toLowerCase();
-  for (const banned of [
-    'runs in your browser',
-    'no sign-up required',
-    'no sign up required',
-    'original stays intact',
-    'no uploads required',
-    'zero uploads',
-    'never leaves your browser',
-    'not uploaded',
-    '100% local',
-  ]) {
-    expect(guideText).not.toContain(banned);
-  }
-  await expect(page.locator('.cln-guide a[href^="/examples/"], .cln-guide [href$=".csv"]')).toHaveCount(0);
-  // Detail stays in closed <details>.
-  const details = page.locator('.cln-technical');
-  await expect(details).toHaveCount(2);
-  expect(await details.nth(0).evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.nth(1).evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await expect(page.locator('.cln-technical:not([open])')).toHaveCount(2);
-
-  // Published fixtures really are the probe input and output, byte for byte;
-  // the output has no trailing newline.
-  const publishedInput = await readFile(messyCsv);
-  expect(publishedInput.length).toBe(INPUT_BYTES);
-  expect(publishedInput.toString('utf-8')).toBe(WORKED_INPUT);
-  const publishedOutput = await readFile(cleanedCsv);
-  expect(publishedOutput.length).toBe(OUTPUT_BYTES);
-  expect(publishedOutput.toString('utf-8')).toBe(WORKED_OUTPUT);
-  expect(WORKED_OUTPUT.endsWith('\n')).toBe(false);
-
-  // The worked example shows both texts; the input pre keeps its leading
-  // spaces per line (compared trimmed line-by-line, trailing spaces aside).
-  const pres = page.locator('.cln-example pre');
-  await expect(pres).toHaveCount(2);
-  const inputLines = ((await pres.nth(0).textContent()) ?? '').split('\n').map((line) => line.trim());
-  expect(inputLines).toEqual(WORKED_INPUT.split('\n').map((line) => line.trim()));
-  expect(await pres.nth(1).textContent()).toBe(WORKED_OUTPUT);
-  await expect(page.locator('.cln-example')).toContainText(META_ON);
-
-  // Steps quote the real controls; the dedupe switch defaults to checked and
-  // the import control accepts only the registered extensions.
-  const steps = page.locator('.cln-steps');
-  await expect(steps).toContainText('CSV input');
-  await expect(steps).toContainText('Import CSV (optional)');
-  await expect(steps).toContainText('Clean CSV');
-  await expect(steps).toContainText('Remove duplicate rows');
-  await expect(steps).toContainText('Download cleaned.csv');
-  expect(await page.locator('input[name="dedupe"]').evaluate((el) => (el as HTMLInputElement).checked)).toBe(true);
-  await expect(page.locator('input[data-wb-import]')).toHaveAttribute('accept', '.csv,.tsv,.txt');
-
-  // Rule rows carry the verified truths from the processor branch.
-  const how = page.locator('section[aria-labelledby="how-cleaning-works"]');
-  await expect(how).toContainText('first physical line');
-  await expect(how).toContainText('always comma-separated');
-  await expect(how).toContainText('case-sensitive');
-  await expect(how).toContainText('first copy is kept');
-  await expect(how).toContainText('no header detection');
-  await expect(how).toContainText('not padded');
-
-  const io = page.locator('section[aria-labelledby="input-and-output"]');
-  await expect(io).toContainText('cleaned.csv');
-  await expect(io).toContainText('no trailing line feed');
-  await expect(io).toContainText('removed 0 duplicate(s)');
-
-  // Closed detail carries the preview limits and the commas-only outcome.
-  const detailsText = (await details.nth(1).evaluate((el) => el.textContent ?? '')).toLowerCase();
-  expect(detailsText).toContain('first 100 kept rows');
-  expect(detailsText).toContain('600 lines');
-  expect(detailsText).toContain('120,000 characters');
-  expect(detailsText).toContain('kept 0 clean row(s) (removed 0 duplicate(s))');
-
-  // Failures quote the processor message (data-suite.ts) verbatim.
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('Paste CSV/TSV data to clean.');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'CSV Cleaner & Deduplicator', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('csv-cleaner landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/data-tools/csv-cleaner/');
 });
 
 test('csv-cleaner worked example replays through the real controls: exact download, meta, dedupe toggle, import, and rule cases', async ({ page }) => {

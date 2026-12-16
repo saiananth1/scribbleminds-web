@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'Sharing in chat or on a slow connection',
+    advice: 'Choose Width 480 with Quality low; the file stays small and still reads clearly on a phone screen.',
+  },
+  {
+    situation: 'Uploading to a video platform or portfolio',
+    advice: 'Choose Width 1280 or higher with Quality high so recompression by the platform starts from clean detail.',
+    next: { label: 'Check the video metadata first', href: '/media-tools/video-inspector/' },
+  },
+  {
+    situation: 'Clip runs past two minutes or the tab was hidden',
+    advice: 'Re-runs stop at 120 seconds per run and hidden tabs can stall capture, so trim the highlight first and keep the tab visible.',
+    next: { label: 'Cut the highlight with Trim Video', href: '/media-tools/video-trim/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="video-compress-example">
+    <h2 id="video-compress-example" tabindex="-1">Example: 1920 px wide clip at medium quality</h2>
+    <p>A 1920 × 1080 MP4 set to Width 854 and Quality medium re-encodes around 1.5 Mbps and downloads as clip-compress.webm, roughly a third of the source pixels. Switching Quality to low drops the target to about 0.6 Mbps for an even smaller file.</p>
+    <p>Output height follows the source aspect ratio (854 wide from 16:9 gives 480 px tall), both dimensions snap to even numbers, and clips longer than 120 seconds stop at the cap. Audio carries over automatically.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="video-compress-settings"
+    title="Pick a width and quality for the job"
+    intro="Match the settings to where the video will be watched."
+    options={settingChoices}
+  />
+</ToolLandingGuide>

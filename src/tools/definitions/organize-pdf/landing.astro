@@ -1,224 +1,57 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 import type { Locale } from '../../../i18n';
 
-interface Props {
-  marketing: ToolMarketingContent;
-  slug: string;
-  locale: Locale;
-}
+interface Props { slug: string; marketing: ToolMarketingContent; locale: Locale }
 
-const { marketing } = Astro.props;
+const { slug, marketing } = Astro.props;
+const requirementChoices = [
+  {
+    situation: 'A scanned packet under the limits',
+    advice: 'Open one unlocked PDF up to 20 MB and 100 pages; the saved file can weigh up to 80 MB.',
+  },
+  {
+    situation: 'The file asks for a password',
+    advice: 'Locked files are refused with a message to unlock first — open the copy in Unlock PDF, then organize it.',
+  },
+  {
+    situation: 'Some pages should go, not move',
+    advice: 'Drop extras first so fewer rows need arranging, then return with the trimmed file.',
+    next: { label: 'Remove pages with Delete PDF Pages', href: '/pdf-tools/delete-pdf-pages/' },
+  },
+];
+const failureChoices = [
+  {
+    situation: 'Moves look wrong after saving',
+    advice: 'Reopen the download and read the first and last pages. Printed numbers never change, so confirm by content.',
+  },
+  {
+    situation: 'Bookmarks or form entries are missing',
+    advice: 'The saved copy rebuilds the page stream for appearance. Keep the original for bookmark trees, fillable controls, and signatures.',
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-
-  <section class="org-section" aria-labelledby="reorder-steps">
-    <h2 id="reorder-steps" tabindex="-1">Reorder the pages</h2>
-    <ol class="org-steps">
-      <li>
-        <h3>Choose PDF</h3>
-        <p>Choose one unlocked PDF. Select Preview on any row to inspect the page before moving it.</p>
-      </li>
-      <li>
-        <h3>Move a page up or down — or drag it</h3>
-        <p>
-          Use the <strong>Move up</strong> and <strong>Move down</strong> buttons on the row, or drag the row by its grip.
-          Each button press moves the page one position, and the status line confirms the new position. Move up is unavailable on the first row and Move down on the last.
-          Changed your mind before saving? <strong>Reset order</strong> restores the original sequence and the status line
-          reads “Page order reset to the original sequence.”
-        </p>
-      </li>
-      <li>
-        <h3>Save page order, then download</h3>
-        <p>Select <strong>Save page order</strong>. The new file ends in <code>-reordered.pdf</code> and follows the order shown in the list.</p>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="reorder-steps">
+    <h2 id="reorder-steps" tabindex="-1">Move the cover to the front</h2>
+    <p>Open a four-page packet that reads Alpha, Beta, Appendix, Cover. Select Move page 4 up three times — the status line reports Page 4 moved to position 1 — then select Save page order and download the file, which reads Cover, Alpha, Beta, Appendix.</p>
+    <p>The first thumbnail becomes page one of the download. Press Reset pages to original order any time before saving to undo every move at once, then reopen the download to confirm the new order.</p>
   </section>
 
-  <section class="org-section" aria-labelledby="file-requirements">
-    <h2 id="file-requirements" tabindex="-1">File requirements</h2>
-    <dl class="org-rows">
-      <div>
-        <dt>Input file</dt>
-        <dd>One unlocked PDF (<code>.pdf</code>) up to <strong>20 MB</strong> and <strong>100 pages</strong>. Choosing more than one file is refused with “Choose one PDF.”</dd>
-      </div>
-      <div>
-        <dt>Saved file</dt>
-        <dd>The reordered PDF can be up to <strong>80 MB</strong>. Past that, saving stops with “The output exceeds 80 MB. Try fewer pages or smaller files.”</dd>
-      </div>
-      <div>
-        <dt>What saving does</dt>
-        <dd>Pages are copied into a new PDF in the order in the list. Page content moves with the page — a heading or a number already printed on a page keeps saying the same thing, so check printed page numbers after a big move. Document-level features such as bookmarks, interactive forms and digital signatures may not carry over into the copy.</dd>
-      </div>
-      <div>
-        <dt>Other page changes</dt>
-        <dd>This tool only resequences pages. To drop a page, use <a href="/pdf-tools/delete-pdf-pages/">Delete PDF Pages</a>; to turn a page sideways, use <a href="/pdf-tools/rotate-pdf-pages/">Rotate PDF Pages</a>; to keep only some pages, use <a href="/pdf-tools/extract-pdf-pages/">Extract PDF Pages</a>.</dd>
-      </div>
-    </dl>
-  </section>
+  <ToolGuideOptions
+    id="file-requirements"
+    title="Check the file before reordering"
+    intro="One unlocked document per run. Match the file to the limits first."
+    options={requirementChoices}
+  />
 
-  <section class="org-section" aria-labelledby="check-the-download">
-    <h2 id="check-the-download" tabindex="-1">Check the download, not just the list</h2>
-    <div class="org-cards">
-      <div class="org-card">
-        <h3>Same pages, new order</h3>
-        <p>The download should have the same page count as the original. Check both sides of each move to confirm the new sequence.</p>
-      </div>
-      <div class="org-card">
-        <h3>Only the moved page changes place</h3>
-        <p>
-          Moving Cover up three times left Alpha before Beta before Appendix, as they were. The same holds for a drag:
-          the other pages keep their relative order and just shift to fill the gap. Use <strong>Reset order</strong> to
-          return to the file’s original sequence at any point before you save.
-        </p>
-      </div>
-      <div class="org-card">
-        <h3>Keep the original until you have checked</h3>
-        <p>Keep the original and check bookmarks, fillable forms and signatures in the saved file. These may not carry over.</p>
-      </div>
-    </div>
-  </section>
-
-  <section class="org-section" aria-labelledby="if-it-fails">
-    <h2 id="if-it-fails" tabindex="-1">If it stops, read the message literally</h2>
-    <dl class="org-rows org-rows-failures">
-      <div>
-        <dt>“This PDF is password-protected. Unlock it first, then try again.”</dt>
-        <dd>
-          The file is locked, so no page list is built. Unlock a copy first with <a href="/pdf-tools/unlock-pdf/">Unlock PDF</a>,
-          using a password you know, then choose that unlocked copy here. There is no password field in this tool.
-        </dd>
-      </div>
-      <div>
-        <dt>“This file is not a readable PDF. Choose a valid PDF and try again.”</dt>
-        <dd>The contents are not a PDF — often a damaged download, or another file renamed to <code>.pdf</code>. Save a fresh copy from your PDF reader and check the contents, not just the extension.</dd>
-      </div>
-      <div>
-        <dt>“Use a PDF or selection with no more than 100 pages.”</dt>
-        <dd>The file is over the 100-page limit above. Shorten it first — for example <a href="/pdf-tools/split-pdf/">Split PDF</a> — then reorder the part you need.</dd>
-      </div>
-      <div>
-        <dt>“The output exceeds 80 MB. Try fewer pages or smaller files.”</dt>
-        <dd>The reordered copy would pass the 80 MB saved-file limit. Reorder a shorter document, or <a href="/pdf-tools/compress-pdf/">Compress PDF</a> first and reorder the smaller file.</dd>
-      </div>
-    </dl>
-    <a class="back-to-tool org-back" href="#tool-start">Back to tool</a>
-  </section>
+  <ToolGuideOptions
+    id="if-it-fails"
+    title="If the saved order surprises you"
+    intro="Two common mismatches and what to do about each."
+    options={failureChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .org-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--ink);
-    line-height: 1.6;
-    border-radius: 0;
-  }
-  .org-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--ink);
-    text-wrap: balance;
-    border-radius: 0;
-  }
-  .org-section h2:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; }
-  .org-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--ink); border-radius: 0; }
-  .org-section p { max-inline-size: 72ch; margin: 0; }
-  .org-section a { color: var(--primary); text-underline-offset: 3px; border-radius: 0; }
-  .org-section a:hover, .org-section a:focus-visible { text-decoration-thickness: 2px; }
-  .org-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-  .org-back {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-    justify-self: start;
-  }
-
-  /* --- before / after order --- */
-
-  /* --- steps --- */
-  .org-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: org-step;
-  }
-  .org-steps li {
-    counter-increment: org-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line-strong);
-    border-block-start: 3px solid var(--primary);
-    background: var(--canvas);
-    border-radius: 0;
-  }
-  .org-steps li::before {
-    content: counter(org-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2.75rem;
-    block-size: 2.75rem;
-    min-block-size: 44px;
-    background: var(--primary);
-    color: var(--canvas);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    border-radius: 0;
-  }
-
-  /* --- labelled rows --- */
-  .org-rows { display: grid; margin: 0; }
-  .org-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line-strong);
-    min-block-size: 44px;
-    border-radius: 0;
-  }
-  .org-rows > div:last-child { border-block-end: 1px solid var(--line-strong); }
-  .org-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--ink);
-  }
-  .org-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .org-rows dd { margin: 0; max-inline-size: 76ch; }
-
-  /* --- check cards --- */
-  .org-cards { display: grid; gap: 16px; min-inline-size: 0; }
-  .org-card {
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line-strong);
-    background: var(--hover);
-    border-radius: 0;
-  }
-
-  @media (min-width: 640px) {
-    .org-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .org-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (min-width: 768px) {
-    .org-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .org-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .org-section * { transition: none; }
-  }
-</style>

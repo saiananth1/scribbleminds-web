@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -83,131 +83,8 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('dng-to-avif landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/dng-to-avif/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/dng-to-avif\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert DNG to AVIF', level: 1 })).toBeVisible();
-
-  // Section shell: focusable headings, back-to-tool link, technical detail closed.
-  for (const id of ['convert-steps', 'worked-example', 'dng-raw-decode', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  expect(await page.locator('.da-technical').evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // No downloadable examples, and none of the banned trust phrases in the visible guide copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // The private fixture really is the repo's 12,691-byte uncompressed Bayer DNG, tags and strip included.
-  const dng = await readFile(dngFixture);
-  expect(dng.length).toBe(12_691);
-  expect(dng.subarray(0, 4).toString('latin1')).toBe('II*\0'); // little-endian TIFF magic
-  expect(dng.readUInt32LE(4)).toBe(8); // first IFD offset
-  expect(dng.readUInt16LE(8)).toBe(23); // IFD0 entry count
-  expect(dng.readUInt32LE(10 + 23 * 12)).toBe(0); // next IFD: none (no preview IFD chain)
-  expect(tiffTag(dng, 256)?.count).toBe(1);
-  expect(dng.readUInt32LE(tiffTag(dng, 256)!.at + 8)).toBe(96); // ImageWidth
-  expect(dng.readUInt32LE(tiffTag(dng, 257)!.at + 8)).toBe(64); // ImageLength
-  expect(dng.readUInt16LE(tiffTag(dng, 258)!.at + 8)).toBe(16); // BitsPerSample
-  expect(dng.readUInt16LE(tiffTag(dng, 259)!.at + 8)).toBe(1); // Compression: uncompressed
-  expect(dng.readUInt16LE(tiffTag(dng, 262)!.at + 8)).toBe(32803); // Photometric: CFA
-  expect(dng.readUInt16LE(tiffTag(dng, 274)!.at + 8)).toBe(1); // Orientation
-  expect([...dng.subarray(tiffTag(dng, 33422)!.at + 8, tiffTag(dng, 33422)!.at + 12)]).toEqual([0, 1, 1, 2]); // CFAPattern R,G,G,B
-  expect([...dng.subarray(tiffTag(dng, 50706)!.at + 8, tiffTag(dng, 50706)!.at + 12)]).toEqual([1, 4, 0, 0]); // DNGVersion 1.4.0.0
-  expect(tiffTag(dng, 330)).toBeUndefined(); // no SubIFDs tag: no preview IFD
-  expect(dng.readUInt32LE(tiffTag(dng, 273)!.at + 8)).toBe(403); // StripOffsets
-  expect(dng.readUInt32LE(tiffTag(dng, 279)!.at + 8)).toBe(12_288); // StripByteCounts
-  const rawAt = (x: number, y: number) => dng.readUInt16LE(403 + (y * 96 + x) * 2);
-  expect([rawAt(0, 0), rawAt(1, 0), rawAt(0, 1), rawAt(1, 1)]).toEqual([3600, 500, 500, 400]); // band 1 R,G,G,B samples
-  expect([rawAt(32, 0), rawAt(33, 0), rawAt(33, 1)]).toEqual([620, 3400, 370]); // band 2
-  expect([rawAt(64, 0), rawAt(65, 0), rawAt(65, 1)]).toEqual([400, 600, 3300]); // band 3
-  // RGGB pattern: (even, even) is an R site, (even, odd) a G site — band 1
-  // channel values are the same on the last rows as on the first.
-  expect(rawAt(16, 62)).toBe(3600); // R site, band 1
-  expect(rawAt(16, 63)).toBe(500); // G site, band 1
-
-  // Steps quote the real controls, including the AVIF quality default and the missing toggles.
-  const steps = page.locator('.da-steps');
-  await expect(steps).toContainText('Source image');
-  await expect(steps).toContainText('Choose DNG');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('Height (px)');
-  await expect(steps).toContainText('AVIF quality');
-  await expect(steps).toContainText('default of 85');
-  await expect(steps).toContainText('no speed field');
-  await expect(steps).toContainText('no lossless toggle');
-  await expect(steps).toContainText('Convert DNG to AVIF');
-  await expect(steps).toContainText('photo.avif');
-
-  // Worked example carries the probe-verified dimensions, bytes, blend columns and deviation split.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('96 × 64');
-  await expect(worked).toContainText('12,691 B');
-  await expect(worked).toContainText('456 B AVIF');
-  await expect(worked).toContainText('255, 0, 95');
-  await expect(worked).toContainText('255, 0, 94');
-  await expect(worked).toContainText('0, 255, 1');
-  await expect(worked).toContainText('0, 125, 255');
-  await expect(worked).toContainText('135, 73, 78'); // join-column blend x31 at y=32
-  await expect(worked).toContainText('maximum change of 106');
-  await expect(worked).toContainText('48 × 32');
-  await expect(worked).toContainText('444 B');
-  await expect(worked).toContainText('not a lossless switch');
-  await expect(page.locator('a[href="/image-tools/dng-to-png/"]').first()).toBeVisible();
-
-  // Decode section: DNGVersion-in-TIFF identification, pinned DNG read + use-camera-wb,
-  // no preview IFD in the fixture, conditional colour handling, unproven DNG variants.
-  const decode = page.locator('section[aria-labelledby="dng-raw-decode"]');
-  await expect(decode).toContainText('49 49 2A 00');
-  await expect(decode).toContainText('50706');
-  await expect(decode).toContainText('use-camera-wb');
-  await expect(decode).toContainText('no preview IFD at all');
-  await expect(decode).toContainText('autoOrient()');
-  await expect(decode).toContainText('already sRGB');
-  await expect(decode).toContainText('depth');
-  await expect(decode).toContainText('8 bits');
-  await expect(decode).toContainText('JPEG-compressed');
-
-  // Limits and refusals live in closed detail until opened, then quote the real messages.
-  const details = page.locator('.da-technical');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('default of 85');
-  await expect(details).toContainText('This file could not be read as a supported image. Choose a valid file in one of the listed formats.');
-  await expect(details).toContainText('Only 8-bit RGB or RGBA TIFF files are supported. Convert this file to 8-bit RGB first and try again.');
-  await expect(details).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
-  await expect(details).toContainText('Check the image settings and try again.');
-  await expect(details).toContainText('The requested image could not be encoded. Try a smaller image or another output format.');
-  await expect(details).toContainText('Processing took too long on this device. Try a smaller image or fewer frames.');
-  await expect(details).toContainText('The image processor could not start. Reload the page or try a current browser.');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('dng-to-avif landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/dng-to-avif/');
 });
 
 test('dng-to-avif test fixture runs through the real controls: AVIF brand, dimensions, interior pixels within probe tolerance, width fit, quality 100', async ({ page }) => {
@@ -312,7 +189,7 @@ test('dng-to-avif landing reflows at tablet and desktop widths without horizonta
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/dng-to-avif/');
     await expectPublicGuide(page);
-    await expect(page.locator('.da-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

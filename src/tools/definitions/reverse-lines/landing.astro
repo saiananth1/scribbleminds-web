@@ -1,0 +1,54 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'Needing alphabetical order instead',
+    advice: 'Reversing only mirrors the current arrangement without comparing lines. Sort when the goal is A–Z, Z–A, or length order with a count line.',
+    next: { label: 'Alphabetize with Sort Lines', href: '/text-tools/sort-lines/' },
+  },
+  {
+    situation: 'Needing a random draw order',
+    advice: 'A mirror is still predictable: first becomes last every time. Shuffle when each run should produce a fresh random arrangement.',
+    next: { label: 'Randomize with Shuffle Lines', href: '/text-tools/shuffle-lines/' },
+  },
+  {
+    situation: 'Reversed list looks gappy',
+    advice: 'Blank lines flip along with content into mirror positions. Strip them first when the reversed list should read compactly.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="reverse-mirror">
+    <h2 id="reverse-mirror" tabindex="-1">A four-step agenda mirrored</h2>
+    <p>Pasting the steps below and selecting Reverse Lines flips the block with every line intact:</p>
+    <pre><code>1. Welcome and introductions
+2. Progress review
+3. Roadmap debate
+4. Action items and close</code></pre>
+    <pre><code>4. Action items and close
+3. Roadmap debate
+2. Progress review
+1. Welcome and introductions</code></pre>
+    <p>Only the order changes: numbering, punctuation, and spacing inside each line survive exactly. The tool returns text only with no count line, so confirm the flip by comparing the endpoints.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="mirror-sort-shuffle"
+    title="Mirror, sort, or shuffle this list?"
+    intro="Mirror keeps the sequence; the alternatives reorder it."
+    options={settingChoices}
+  />
+</ToolLandingGuide>

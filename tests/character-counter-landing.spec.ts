@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 
 // The processor (src/tools/suite/text-suite.ts, character-counter branch) is:
@@ -38,68 +38,8 @@ async function expectCount(page: Page, meta: string, total: string, noWhitespace
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('character-counter landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/text-tools\/character-counter\/$/);
-  await expect(page.getByRole('heading', { name: 'Detailed Character Counter', level: 1 })).toBeVisible();
-
-  for (const id of ['count-characters', 'worked-examples', 'how-characters-are-counted', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and row labels; there is no example download.
-  const steps = page.locator('.cc-steps');
-  await expect(steps).toContainText('Text to measure');
-  await expect(steps).toContainText('Count Characters');
-  await expect(steps).toContainText('Characters (total)');
-  await expect(steps).toContainText('Characters (no whitespace)');
-  await expect(steps).toContainText('Bytes (UTF-8)');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  // The worked table carries the probe-verified counts exactly, including the
-  // tab/line-break example and the precomposed vs decomposed pair.
-  const guideRows = await page.locator('.cc-table tbody tr').evaluateAll((trs) =>
-    trs.map((tr) => [...tr.querySelectorAll('td')].map((cell) => cell.textContent?.trim() ?? '')),
-  );
-  expect(guideRows).toEqual([
-    ['Hello world!', '12', '11', '12'],
-    ['a\tb\nc  d', '8', '4', '8'],
-    ['café 😀!', '8', '7', '11'],
-    ['cafe\u0301 😀!', '9', '8', '12'],
-  ]);
-  await expect(page.locator('section[aria-labelledby="worked-examples"]')).toContainText('Wait... really?!');
-  await expect(page.locator('section[aria-labelledby="how-characters-are-counted"]')).toContainText('UTF-16');
-  await expect(page.locator('section[aria-labelledby="limits-and-errors"]')).toContainText('👍🏽');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.cc-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('input.replace(/\\s/g');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('TextEncoder().encode(input).byteLength');
-  // The surrogate-pair wording lives in the visible sections, not the technical details.
-  await expect(page.locator('section[aria-labelledby="how-characters-are-counted"]')).toContainText('surrogate pair');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Detailed Character Counter', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('character-counter landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/text-tools/character-counter/');
 });
 
 test('character-counter worked examples replay through the real controls with exact meta and rows', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -96,89 +96,8 @@ async function expectExactOutput(page: Page, entry: HtmlCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('html-formatter landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const cases = byName(await loadCases());
-  const workedNames = ['minified nested blocks', 'full page with doctype', 'already formatted input'];
-  const limitNames = [
-    'invalid unclosed element',
-    'attribute value containing greater-than',
-    'script containing less-than comparison',
-  ];
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/developer-tools\/html-formatter\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['format-the-html', 'worked-examples', 'how-the-formatting-works', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; there is no example download in the guide.
-  const steps = page.locator('.hf-steps');
-  await expect(steps).toContainText('Input text');
-  await expect(steps).toContainText('HTML Formatter');
-  await expect(steps).toContainText('Copy output');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // The worked examples carry the probe-verified input/output pairs exactly,
-  // in order: input <pre> then formatted <pre> per example.
-  const pairText = await page.locator('.hf-example pre').evaluateAll((pres) =>
-    pres.map((pre) => pre.textContent ?? ''),
-  );
-  expect(pairText).toEqual(
-    workedNames.flatMap((name) => [cases.get(name)!.input, cases.get(name)!.expected]),
-  );
-
-  // The rules rows state the verified quirks: inline elements are split onto
-  // their own lines, void tags do not deepen following lines, and doctype
-  // lines stay at the current depth.
-  const how = page.locator('section[aria-labelledby="how-the-formatting-works"]');
-  await expect(how).toContainText('Inline elements are not kept inline');
-  await expect(how).toContainText('<meta charset="utf-8">');
-  await expect(how).toContainText('<custom-card>');
-  await expect(how).toContainText('trimmed only at token ends');
-
-  // The limits rows quote the exact damaged outputs for invalid HTML, a '>'
-  // inside an attribute value and a '<' inside a script body.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText(META);
-  await expect(limits).toContainText('stays unclosed');
-  await expect(limits).toContainText('swallowed into the following text token');
-  const limitSnippets = await limits.locator('.hf-limit-snippet').evaluateAll((pres) =>
-    pres.map((pre) => pre.textContent ?? ''),
-  );
-  expect(limitSnippets.slice(0, limitNames.length)).toEqual(
-    limitNames.map((name) => cases.get(name)!.expected),
-  );
-
-  // Technical detail stays in a closed disclosure, including the tokenizer
-  // steps and the returned meta line.
-  const details = page.locator('.hf-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  const detailsText = await details.evaluate((el) => el.textContent ?? '');
-  expect(detailsText).toContain("const voidTags = new Set(['area'");
-  expect(detailsText).toContain("format: 'code'");
-  expect(detailsText).toContain(META);
-  expect(detailsText).toContain('String(values.input');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('html-formatter landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/developer-tools/html-formatter/');
 });
 
 test('html-formatter replay: nested, doctype, inline, void, comment, script/style and already-formatted HTML produce the exact output', async ({ page }) => {

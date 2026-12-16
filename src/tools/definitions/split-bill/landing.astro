@@ -1,0 +1,45 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const splitChoices = [
+  {
+    situation: 'Splitting dinner evenly across the table',
+    advice: 'Keep People splitting at the headcount and read the Per Person row. A 120 bill at 10 for four reads 33.00 each, and raising the rate to 15 moves each share to 34.50.',
+    next: { label: 'Check the tip in Tip Calculator', href: '/utilities-tools/tip-calculator/' },
+  },
+  {
+    situation: 'Checking what the rate adds before you pay',
+    advice: 'Compare the Tip row at 10 against 15 on the same bill. The gap on a 120 check is 6.00, which shows exactly what extra generosity costs.',
+  },
+  {
+    situation: 'Previewing a solo check',
+    advice: 'Set People splitting to 1 and Per Person matches the total. A 120 bill at 10 then reads 132.00 for one, which confirms the math before inviting others.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="split-bill-example">
+    <h2 id="split-bill-example" tabindex="-1">Example: dinner for four with a 10 percent tip</h2>
+    <p>Start with Total bill 120, Tip (%) 10, and People splitting 4. The headline reads 33.00 per person.</p>
+    <p>The table shows Subtotal 120.00, Tip (10%) 12.00, Total Bill 132.00, and Per Person (4) 33.00. Raise the rate to 15 and the same bill gives an 18.00 tip with a 138.00 total, or 34.50 each for four.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="split-bill-decisions"
+    title="Deciding the rate and reading each share"
+    intro="Set the rate for the service, then read the row that answers who pays what."
+    options={splitChoices}
+  />
+</ToolLandingGuide>

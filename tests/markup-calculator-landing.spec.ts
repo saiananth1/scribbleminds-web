@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -85,81 +85,8 @@ async function expectExact(page: Page, entry: MarkupCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('markup-calculator landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const cases = byName(await loadCases());
-  expect(cases.get('defaults unchanged cost 60 price 100')!.expected!.meta).toBe('Margin 40% · Markup 66.67%');
-  expect(cases.get('zero cost 0 100')!.expected!.meta).toBe('Margin 100% · Markup 0%');
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/business-tools\/markup-calculator\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['calculate-markup', 'worked-examples', 'how-markup-and-margin-differ', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Staging: on the landing stage only the primary Cost field shows;
-  // Sale price is secondary and stays hidden until the first run.
-  await expect(costField(page)).toBeVisible();
-  await expect(salePriceField(page)).toBeHidden();
-
-  // Steps quote the real controls, meta line and rows; no example download.
-  const steps = page.locator('.mc-steps');
-  await expect(steps).toContainText('Cost');
-  await expect(steps).toContainText('Sale price');
-  await expect(steps).toContainText('Calculate Markup');
-  await expect(steps).toContainText('Margin 40% · Markup 66.67%');
-  await expect(steps).toContainText('Sale Price');
-  await expect(steps).toContainText('Gross Profit');
-  await expect(steps).toContainText('Gross Margin');
-  await expect(steps).toContainText('Markup');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verified outputs: the defaults, the
-  // fractional-cents case and the below-cost case.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('Margin 40% · Markup 66.67%');
-  await expect(examples).toContainText('Margin 33.34% · Markup 50.02%');
-  await expect(examples).toContainText('Margin -33.33% · Markup -25%');
-  await expect(examples).toContainText('16.67');
-
-  // The how section states both formulas against their different bases.
-  const how = page.locator('section[aria-labelledby="how-markup-and-margin-differ"]');
-  await expect(how).toContainText('Gross profit ÷ Cost × 100');
-  await expect(how).toContainText('Gross profit ÷ Sale price × 100');
-  await expect(how).toContainText('9,900%');
-
-  // Limits rows quote the zero-cost guard and the refusal-free behaviour.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('Markup 0%');
-  await expect(limits).toContainText('Margin 100% · Markup 0%');
-
-  // Technical detail stays in a closed disclosure until opened.
-  const details = page.locator('.mc-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('-599,900%');
-  await expect(details).toContainText('-99.98%');
-  await expect(details).toContainText('50.02%');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('markup-calculator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/business-tools/markup-calculator/');
 });
 
 test('markup-calculator replay with untouched defaults: cost 60 sold for 100', async ({ page }) => {

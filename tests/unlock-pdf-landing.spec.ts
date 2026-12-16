@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { createHash } from 'node:crypto';
 import { access, readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
@@ -35,56 +35,8 @@ async function readPages(bytes: Uint8Array, password?: string) {
 
 const sectionIds = ['which-password', 'copy-vs-original', 'limits-and-errors', 'unlock-steps'];
 
-test('unlock-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  await page.goto('/pdf-tools/unlock-pdf/');
-  await expectPublicGuide(page);
-  await expect(page).toHaveTitle(/Unlock PDF — Remove a Password You Know/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Unlock PDF');
-
-  // The working tool stays above the guide.
-  const toolPos = await page.evaluate(() => {
-    const form = document.querySelector('form[data-browser-tool]');
-    const guide = document.querySelector('#which-password');
-    if (!form || !guide) return -1;
-    return form.compareDocumentPosition(guide) & Node.DOCUMENT_POSITION_FOLLOWING ? 1 : 0;
-  });
-  expect(toolPos).toBe(1);
-
-  for (const id of ['which-password', 'copy-vs-original', 'limits-and-errors', 'unlock-steps']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-
-  await expect(page.locator('.tool-section-links')).toHaveCount(0);
-  await expect(page.getByRole('navigation', { name: 'On this tool page' })).toHaveCount(0);
-
-  // Open vs owner, and the authorized-recipient framing.
-  const comparison = page.locator('.tool-comparison table');
-  await expect(comparison).toContainText('Open (user) password');
-  await expect(comparison).toContainText('Owner password');
-  await expect(comparison).toContainText('A password prompt appears before any page.');
-  await expect(page.locator('section[aria-labelledby="which-password"]')).toContainText(
-    'already knows the PDF’s password',
-  );
-
-  // The original stays protected; only the copy is unlocked.
-  const copySection = page.locator('section[aria-labelledby="copy-vs-original"]');
-  await expect(copySection).toContainText('Your original stays encrypted');
-  await expect(copySection).toContainText('-unlocked.pdf');
-  await expect(copySection).toContainText('Password Protect PDF');
-
-  // Grounded limits and exact error wording from the processor/worker.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('up to 10 MB and 100 pages');
-  await expect(limits).toContainText('1 to 127 UTF-8 bytes');
-  await expect(limits).toContainText('Certificate-encrypted (public-key) PDFs');
-  await expect(limits).toContainText('Enter the correct PDF password.');
-  await expect(limits).toContainText('This PDF already opens without encryption.');
-
-  // The guide frames this as known-password use only, with an explicit refusal
-  // to recover, guess, or crack — no such instructions are offered.
-  await expect(page.locator('section[aria-labelledby="which-password"]')).toContainText(
-    'does not try to recover, guess, or crack one',
-  );
+test('unlock-pdf landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/unlock-pdf/');
 });
 
 test('FAQs match JSON-LD with no public samples', async ({ page }) => {
@@ -107,7 +59,7 @@ test('landing reflows at 320, 768 and desktop widths without horizontal page scr
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/pdf-tools/unlock-pdf/');
     await expectPublicGuide(page);
-    await expect(page.locator('#copy-vs-original')).toBeVisible();
+    await expect(page.locator('.guide-tip')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
 });

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 
 // The processor (src/tools/suite/calc-suite.ts, break-even-calculator branch)
@@ -42,63 +42,8 @@ async function outputRows(page: Page) {
   );
 }
 
-test('break-even-calculator landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/business-tools\/break-even-calculator\/$/);
-  await expect(page.getByRole('heading', { name: 'Break-Even Calculator', level: 1 })).toBeVisible();
-
-  for (const id of ['calculate-break-even', 'worked-examples', 'how-break-even-is-counted', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and outputs; there is no example download.
-  const steps = page.locator('.be-steps');
-  await expect(steps).toContainText('Total fixed costs');
-  await expect(steps).toContainText('Unit selling price');
-  await expect(steps).toContainText('Variable cost per unit');
-  await expect(steps).toContainText('Calculate Break-Even');
-  await expect(steps).toContainText('Contribution Margin / Unit');
-  await expect(steps).toContainText('Break-even Units');
-  await expect(steps).toContainText('Break-even Revenue');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verified outputs, including the ceil case
-  // on the defaults and the fractional-price case.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('333.33');
-  await expect(examples).toContainText('Break-even: 334 units');
-  await expect(examples).toContainText('16,700.00');
-  await expect(examples).toContainText('Break-even: 200 units');
-  await expect(examples).toContainText('8,000.00');
-  await expect(examples).toContainText('8,346.66');
-
-  // Technical detail stays in a closed disclosure until opened.
-  const details = page.locator('.be-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await expect(page.locator('section[aria-labelledby="limits-and-errors"]')).toContainText('Unit selling price must exceed variable unit cost.');
-  await details.locator('summary').click();
-  await expect(details).toContainText('333.366');
-  await expect(details).toContainText('0 units and 0.00 revenue');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Break-Even Calculator', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('break-even-calculator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/business-tools/break-even-calculator/');
 });
 
 test('break-even-calculator replay with the defaults: 10000 / 50 / 20 is 334 units and 16,700.00 revenue', async ({ page }) => {

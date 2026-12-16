@@ -1,5 +1,6 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 import type { Locale } from '../../../i18n';
 
@@ -9,222 +10,36 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
+
+const txtChoices = [
+  {
+    situation: 'Meeting minutes with long lines and indents',
+    advice: 'Keep the file as UTF-8 text: tabs widen to four spaces, long lines fold at spaces, and blank lines hold paragraphs apart. Windows, Mac, and Unix endings all normalise to the same breaks.',
+  },
+  {
+    situation: 'A log that may run past 50 pages',
+    advice: 'Pages fill top to bottom — 2,401 short lines exceed the cap and are refused rather than cut. Split the log first, then convert each part and check the boundary lines.',
+    next: { label: 'Join the parts with Merge PDFs', href: '/pdf-tools/merge-pdf/' },
+  },
+  {
+    situation: 'Accents, symbols, or pasted rich text',
+    advice: 'Only Western European characters convert; an emoji stops the whole file with a font notice and whitespace-only files are refused as empty. Strip symbols before converting.',
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-
-  <section aria-labelledby="wrap-and-page">
-    <h2 id="wrap-and-page" tabindex="-1">How plain text fits on the page</h2>
-    <p>Text wraps to the available width in Helvetica. Wide characters take more room than narrow ones, so a fixed number of characters per line won’t predict the page count. Keep intentional line breaks in the text and avoid aligning columns with spaces. Check the final page for any lines that moved onto a new sheet.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="txt-example">
+    <h2 id="txt-example" tabindex="-1">Example: meeting-notes across two pages</h2>
+    <p>Choose a <code>meeting-notes.txt</code> with a “Café meeting notes” title, one 200-character harbour line, a tab-indented action, and Notes 1–50. Select <strong>Convert TXT to PDF</strong> and <code>meeting-notes.pdf</code> opens as two 612 × 792 pt pages: the long line folds into two wrapped runs, the tab keeps its indent, and Note 43 closes page 1 while Notes 44–50 continue on page 2.</p>
+    <p>Every line stays selectable. A file with an emoji, or one with only spaces and tabs, stops with its own notice and offers no download.</p>
   </section>
 
-  <section class="tp-section" aria-labelledby="txt-steps">
-    <h2 id="txt-steps" tabindex="-1">Convert TXT to PDF</h2>
-    <ol class="tp-steps">
-      <li>
-        <h3>Choose TXT</h3>
-        <p>
-          Select <strong>Choose TXT</strong> or drop one <code>.txt</code> file into the area above. The choice is
-          limited to a single UTF-8 text file up to 256 KiB, and the tool panel states that it processes files on
-          your device.
-        </p>
-      </li>
-      <li>
-        <h3>Convert TXT to PDF — no settings to set</h3>
-        <p>
-          Go straight to <strong>Convert TXT to PDF</strong>. Page size, font, margins and line spacing are fixed as
-          described above; there is no field to change them, so if the fixed US Letter layout is wrong for your
-          purpose, stop here rather than converting and hoping.
-        </p>
-      </li>
-      <li>
-        <h3>Download PDF, then check the download</h3>
-        <p>Select <strong>Download PDF</strong>. Review line wrapping, accents and page breaks in the saved file.</p>
-      </li>
-    </ol>
-  </section>
-
-  <section class="tp-section" aria-labelledby="file-requirements">
-    <h2 id="file-requirements" tabindex="-1">TXT to PDF file requirements</h2>
-    <dl class="tp-rows">
-      <div>
-        <dt>Input file</dt>
-        <dd>One nonempty UTF-8 <code>.txt</code> file up to 256 KiB (262,144 bytes). A file larger than that is stopped when chosen, before conversion. A file containing only whitespace passes the size check but is refused at conversion.</dd>
-      </div>
-      <div>
-        <dt>Line endings</dt>
-        <dd>Windows, Mac and Unix line endings are normalized before the PDF is laid out.</dd>
-      </div>
-      <div>
-        <dt>Characters</dt>
-        <dd>Text is set in the built-in Helvetica font, so only characters in that font's Western European set can be drawn.</dd>
-      </div>
-      <div>
-        <dt>Control characters</dt>
-        <dd>Remove control characters other than tabs and line breaks. Save the file as UTF-8 plain text before trying again.</dd>
-      </div>
-      <div>
-        <dt>Pages</dt>
-        <dd>Up to 50 pages. At the fixed layout a page holds 48 wrapped lines, blank lines included, so the ceiling is 2,400 wrapped lines.</dd>
-      </div>
-      <div>
-        <dt>Output</dt>
-        <dd>A PDF named from your file's stem with only the last extension replaced — <code>meeting-notes.txt</code> downloads as <code>meeting-notes.pdf</code>, and <code>my.notes.txt</code> as <code>my.notes.pdf</code>. Text is written as selectable Helvetica text on US Letter portrait pages, not flattened into page pictures.</dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="tp-section" aria-labelledby="fixed-layout">
-    <h2 id="fixed-layout" tabindex="-1">Need A4, larger type or aligned columns? This download will not do that</h2>
-    <p>The converter uses a fixed size and font for the entire document. If headings need a different style, format the document in a word processor before exporting.</p>
-    <div class="tp-cards">
-      <div class="tp-card">
-        <h3>Tables and typed columns</h3>
-        <p>
-          Tabs turn into four spaces in a proportional font, so columns typed to line up in a text editor will not
-          hold their positions. If your data is comma-separated rows, use <a href="/pdf-tools/csv-to-pdf/">CSV to PDF</a>
-          instead, which builds a table from the rows. If the structure you need is headings and paragraphs, start
-          from markup and use <a href="/pdf-tools/html-to-pdf/">HTML to PDF</a>.
-        </p>
-      </div>
-      <div class="tp-card">
-        <h3>Long logs and oversized files</h3>
-        <p>
-          A file over 256 KiB, or one that would wrap past 50 pages, is refused rather than truncated. Split the
-          text into smaller files at a line break, convert each part here, and join the PDFs afterwards with
-          <a href="/pdf-tools/merge-pdf/">Merge PDF</a> if you need one document. Keep the original <code>.txt</code>:
-          the PDF is a fixed-layout snapshot, so corrections belong in the text file, followed by a fresh conversion.
-        </p>
-      </div>
-    </div>
-  </section>
-
-  <section class="tp-section" aria-labelledby="if-it-fails">
-    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
-    <dl class="tp-rows tp-rows-failures">
-      <div>
-        <dt>“Choose a nonempty, valid UTF-8 document.”</dt>
-        <dd>The file decoded as empty or whitespace-only, was not valid UTF-8, or contained a refused control character. Re-save the text as UTF-8 and remove stray control bytes, then convert again.</dd>
-      </div>
-      <div>
-        <dt>“The document contains characters outside the supported Western European font.”</dt>
-        <dd>The built-in Helvetica font cannot represent every character. If the document uses unsupported scripts or symbols, export with a font that includes them in a word processor.</dd>
-      </div>
-      <div>
-        <dt>“This document would exceed 50 PDF pages. Split it into smaller files.”</dt>
-        <dd>Your wrapped lines, blank lines included, run past 50 pages at 48 lines per page. Split the text and convert the parts separately, as described above.</dd>
-      </div>
-      <div>
-        <dt>“&lt;filename&gt;” exceeds 256 KB. Choose a smaller file.</dt>
-        <dd>This stop happens when the file is chosen, before conversion ever runs: the text file is over the 256 KiB input limit. Split it into smaller files and convert one part at a time.</dd>
-      </div>
-    </dl>
-  </section>
+  <ToolGuideOptions
+    id="txt-format-choice"
+    title="How does plain text land on the page?"
+    intro="Fixed type, fixed size, predictable flow — a few rules cover every file."
+    options={txtChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .tp-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .tp-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .tp-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .tp-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .tp-section p { max-inline-size: 72ch; margin: 0; }
-  .tp-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .tp-section a:hover, .tp-section a:focus-visible { text-decoration-thickness: 2px; }
-  .tp-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .tp-cards { display: grid; gap: 16px; min-inline-size: 0; }
-  .tp-card {
-    display: grid;
-    gap: 10px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .tp-card dl { display: grid; gap: 8px; margin: 0; }
-  .tp-card dl div { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 12px; }
-  .tp-card dt { font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .tp-card dd { margin: 0; }
-
-  .tp-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: tp-step;
-  }
-  .tp-steps li {
-    counter-increment: tp-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .tp-steps li::before {
-    content: counter(tp-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .tp-steps p { margin: 0; }
-
-  .tp-rows { display: grid; margin: 0; }
-  .tp-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .tp-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .tp-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .tp-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .tp-rows dd { margin: 0; max-inline-size: 76ch; }
-
-  @media (max-width: 640px) {
-    .tp-card dl div { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  }
-  @media (min-width: 641px) {
-    .tp-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .tp-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (min-width: 768px) {
-    .tp-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .tp-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .tp-section * { transition: none; }
-  }
-</style>

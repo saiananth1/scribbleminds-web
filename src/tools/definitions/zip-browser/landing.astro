@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const nextWorkflows = [
+  {
+    situation: 'Create a new ZIP package from loose files',
+    advice: 'When you want to bundle files instead of inspecting an archive, switch to the pack/unpack tool.',
+    next: { label: 'Bundle files with ZIP Extractor', href: '/files-tools/zip-tool/' },
+  },
+  {
+    situation: 'Suspect a disguised file extension inside the archive',
+    advice: 'Save the suspicious entry and check its leading magic bytes against its filename.',
+    next: { label: 'Verify headers with File Type Detector', href: '/files-tools/file-type-detector/' },
+  },
+  {
+    situation: 'Need uncompressed sizes across extracted files',
+    advice: 'The ZIP browser reports compressed byte counts only. Compare extracted files together to measure real disk sizes.',
+    next: { label: 'Compare sizes in File Size Analyzer', href: '/files-tools/file-size-analyzer/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="zip-browser-table-readout">
+    <h2 id="zip-browser-table-readout" tabindex="-1">Reading entry paths, compressed sizes, and methods</h2>
+    <p>Opening <code>release-assets.zip</code> holding <code>docs/guide.txt</code> (612 B, <code>DEFLATE</code>), <code>images/banner.png</code> (48.2 KB, <code>Stored</code>), and <code>manifest.json</code> (198 B, <code>DEFLATE</code>) prints <code>3 entries · 49.0 KB compressed</code> and numbers rows <strong>#1</strong> to <strong>#3</strong> with full internal paths.</p>
+    <p>Download buttons strip subfolder paths to basenames (<code>guide.txt</code>, <code>banner.png</code>, <code>manifest.json</code>). Keep two bounds in mind: only the first 30 file entries receive download buttons even when the table lists more, and password-encrypted archives or unsupported compression methods raise an error.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="zip-browser-next-steps"
+    title="Next steps after inspecting a ZIP"
+    intro="Use the table to decide whether to download entries, pack a fresh archive, or verify extracted files."
+    options={nextWorkflows}
+  />
+</ToolLandingGuide>

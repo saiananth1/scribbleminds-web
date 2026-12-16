@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
@@ -54,59 +54,8 @@ async function manyPagesPdf(pages: number) {
   return pdf.save();
 }
 
-test('pdf-ocr landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/pdf-ocr/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/pdf-ocr\/$/);
-  await expect(page.getByRole('heading', { name: 'Make PDF Searchable', level: 1 })).toBeVisible();
-
-  // Section shell: section headings focusable, back-to-tool link.
-  for (const id of ['already-searchable', 'accuracy-limits', 'settings-limits', 'ocr-steps']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The published example really is a picture-only scan: 960x240 page image, no text layer.
-  await expect(sharp(await readFile(examplePng)).metadata()).resolves.toMatchObject({ format: 'png', width: 960, height: 240 });
-  const published = await readFile(examplePdf);
-  expect(published.length).toBeGreaterThan(0);
-  expect(await readText(published)).toEqual(['']);
-  const task = getDocument({ data: new Uint8Array(published) });
-  try {
-    expect((await task.promise).numPages).toBe(1);
-  } finally {
-    await task.destroy();
-  }
-
-  // Already-searchable rule, accuracy caveats and fixed settings quote the tool's own limits.
-  await expect(page.locator('section[aria-labelledby="already-searchable"]')).toContainText('already contain selectable text');
-  await expect(page.locator('section[aria-labelledby="accuracy-limits"]')).toContainText('Handwriting');
-  await expect(page.locator('section[aria-labelledby="accuracy-limits"]')).toContainText('Silent errors');
-  const limits = page.locator('section[aria-labelledby="settings-limits"] .ocr-rows');
-  await expect(limits).toContainText('10 MB');
-  await expect(limits).toContainText('10 pages');
-  await expect(limits).toContainText('English only');
-  await expect(limits).toContainText('216 dpi');
-  await expect(limits).toContainText('2,800 px');
-  await expect(limits).toContainText('120 seconds');
-  const steps = page.locator('.ocr-steps');
-  await expect(steps).toContainText('Choose PDF');
-  await expect(steps).toContainText('Recognize text');
-  await expect(steps).toContainText('Download PDF');
-
-  // This tool defines no FAQs: no visible FAQ list and no FAQPage structured data.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  expect(jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBeUndefined();
-
-  expect(uploads).toEqual([]);
+test('pdf-ocr landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/pdf-ocr/');
 });
 
 test('pdf-ocr test fixture runs through the real controls: invisible text layer, already-searchable and page-cap refusals', async ({ page }) => {
@@ -159,7 +108,7 @@ test('pdf-ocr landing reflows at tablet and desktop widths without horizontal sc
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/pdf-ocr/');
     await expectPublicGuide(page);
-    await expect(page.locator('.ocr-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

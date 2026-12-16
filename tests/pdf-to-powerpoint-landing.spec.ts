@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -47,89 +47,8 @@ async function pdfPages(bytes: Buffer) {
   }
 }
 
-test('pdf-to-powerpoint landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/pdf-to-powerpoint/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  // Provider tools are noindex with no canonical/structured data until
-  // OFFICE_CONVERT_API_KEY + provider URL are set (src/tools/tool-seo.ts).
-  await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /\bnoindex\b/);
-  await expect(page.getByRole('heading', { name: 'Convert PDF to PowerPoint', level: 1 })).toBeVisible();
-
-  for (const id of ['convert-steps', 'file-requirements', 'upload-and-retention', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The fixture on disk really is the probed 3-page text PDF.
-  const fixture = await readFile(examplePdf);
-  expect(fixture.length).toBe(1626);
-  expect(fixture.subarray(0, 5).toString('latin1')).toBe('%PDF-');
-  const loaded = await PDFDocument.load(new Uint8Array(fixture));
-  expect(loaded.getPageCount()).toBe(3);
-  const probed = await pdfPages(fixture);
-  expect(probed.sizes).toEqual([
-    [612, 792],
-    [612, 792],
-    [612, 792],
-  ]);
-  expect(probed.pages[0]).toContain('Scribbleminds PDF Slides');
-  expect(probed.pages[1]).toContain('Second page heading');
-  expect(probed.pages[2]).toContain('Closing page');
-
-  // Steps quote the real controls and state the unconfigured behaviour plainly.
-  const steps = page.locator('.ppt-steps');
-  await expect(steps).toContainText('Choose PDF');
-  await expect(steps).toContainText('one unlocked PDF up to 10 MB');
-  await expect(steps).toContainText('Upload and convert');
-  await expect(steps).toContainText('not configured on this server yet');
-  await expect(steps).toContainText(UNCONFIGURED);
-  await expect(steps).toContainText('Retry conversion');
-  await expect(steps).toContainText('slides.pptx');
-
-  const requirements = page.locator('section[aria-labelledby="file-requirements"] .ppt-rows').first();
-  await expect(requirements).toContainText('10 MB');
-  await expect(requirements).toContainText('%PDF-');
-  await expect(requirements).toContainText('unlocked');
-  await expect(requirements).toContainText('Make searchable (OCR)');
-
-  const retention = page.locator('section[aria-labelledby="upload-and-retention"]');
-  await expect(retention).toContainText(DISCLOSURE);
-  await expect(retention).toContainText('kept temporarily');
-  await expect(retention).toContainText('scheduled cleanup');
-
-  // Failure detail stays in closed <details>; the guide copy itself carries no
-  // trust phrases (definition marketing FAQs are outside .ppt-guide and not
-  // asserted here).
-  const failureText = await page
-    .locator('section[aria-labelledby="if-it-fails"] .ppt-technical')
-    .evaluate((el) => el.textContent ?? '');
-  expect(failureText).toContain(UNCONFIGURED);
-  expect(failureText).toContain('Conversions are busy right now. Try again in a moment.');
-  expect(failureText).toContain('This file is not a valid PDF. Choose an unlocked .pdf file.');
-  const allClosed = await page.locator('.ppt-technical').evaluateAll((els) => els.every((el) => !el.hasAttribute('open')));
-  expect(allClosed).toBe(true);
-  const guideText = (await page.locator('.ppt-guide').textContent()) ?? '';
-  expect(guideText).not.toMatch(/runs in your browser/i);
-  expect(guideText).not.toMatch(/no sign-?up required/i);
-  expect(guideText).not.toMatch(/original stays intact/i);
-  expect(guideText).not.toMatch(/no uploads? required/i);
-  expect(guideText).not.toMatch(/zero uploads/i);
-  expect(guideText).not.toMatch(/never leaves/i);
-
-  // Provider tools carry no structured data while unconfigured (tool-seo.ts):
-  // visible FAQs render, but no FAQPage JSON-LD is emitted.
-  await expect(page.locator('.faq-item summary').first()).toBeVisible();
-  await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(0);
-
-  expect(uploads).toEqual([]);
+test('pdf-to-powerpoint landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/pdf-to-powerpoint/');
 });
 
 test('pdf-to-powerpoint live replay: PDF -> Upload and convert -> verbatim unavailable, no download', async ({ page }) => {

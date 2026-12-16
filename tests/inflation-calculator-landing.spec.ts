@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -93,83 +93,8 @@ async function expectExact(page: Page, entry: InflationCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('inflation-calculator landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const cases = byName(await loadCases());
-  expect(cases.get('defaults unchanged 1000 at 3.5% for 10 years')!.expected!.meta).toBe(
-    "USD 1,000.00 → USD 708.92 today's power in 10y",
-  );
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/utilities-tools\/inflation-calculator\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['calculate-purchasing-power', 'worked-examples', 'how-purchasing-power-is-counted', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and outputs, and warn that the meta
-  // line's right-hand figure is today's buying power, not future price.
-  const steps = page.locator('.ic-steps');
-  await expect(steps).toContainText('Today amount ($)');
-  await expect(steps).toContainText('Annual inflation (%)');
-  await expect(steps).toContainText('Years');
-  await expect(steps).toContainText(ACTION);
-  await expect(steps).toContainText("USD 1,000.00 → USD 708.92 today's power in 10y");
-  await expect(steps).toContainText('Cost after inflation');
-  await expect(steps).toContainText('Real purchasing power of fixed amount');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples are a table of separate probe-verified runs: the
-  // defaults, five years, zero rate, a high rate over a long span, a
-  // negative (deflation) rate and the hundred-year span.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('USD 1,410.60');
-  await expect(examples).toContainText('USD 708.92');
-  await expect(examples).toContainText('USD 1,187.69');
-  await expect(examples).toContainText('USD 841.97');
-  await expect(examples).toContainText('USD 17,449.40');
-  await expect(examples).toContainText('USD 57.31');
-  await expect(examples).toContainText('USD 904.38');
-  await expect(examples).toContainText('USD 1,105.73');
-  await expect(examples).toContainText('USD 31,191.41');
-  await expect(examples).toContainText('USD 32.06');
-
-  // The how section states the single-factor formula in both directions.
-  const how = page.locator('section[aria-labelledby="how-purchasing-power-is-counted"]');
-  await expect(how).toContainText('Cost after inflation');
-  await expect(how).toContainText('Real purchasing power of fixed amount');
-  await expect(how).toContainText('not financial advice');
-
-  // Limits rows quote the floored/empty behaviour and the output shape.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText("USD 0.00 → USD 0.00 today's power in 0y");
-  await expect(limits).toContainText('no year-by-year table');
-
-  // Technical detail stays in a closed disclosure until opened.
-  const details = page.locator('.ic-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('in 100y');
-  await expect(details).toContainText('maximum of 100');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('inflation-calculator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/utilities-tools/inflation-calculator/');
 });
 
 test('inflation-calculator replay with untouched defaults: 1000 at 3.5% for 10 years', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -52,122 +52,8 @@ async function simulate(page: Page, type: string) {
   return readFile((await download.path())!);
 }
 
-test('image-color-blindness landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/image-color-blindness/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/image-color-blindness\/$/);
-  await expect(page.getByRole('heading', { name: 'Image Color Blindness', level: 1 })).toBeVisible();
-
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  for (const id of ['chart-steps', 'worked-example', 'reading-the-simulation', 'limits-output', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Fixture matches the worked example: 300 x 60 px, five opaque blocks at the quoted centres.
-  const fixture = await readFile(fixturePng);
-  await expect(sharp(fixture).metadata()).resolves.toMatchObject({ format: 'png', width: 300, height: 60 });
-  for (const { x, y, input } of CENTRES) {
-    expect(await pixel(fixture, x, y)).toEqual(input);
-  }
-
-  // Steps quote the real controls: the Choose file(s) label/Choose file button, the Type select
-  // starting at deuteranopia, and the Image Color Blindness run action.
-  const steps = page.locator('section[aria-labelledby="chart-steps"]');
-  await expect(steps.locator('.icb-steps')).toContainText('Choose file(s)');
-  await expect(steps.locator('.icb-steps')).toContainText('Choose file');
-  await expect(steps.locator('.icb-steps')).toContainText('Or drop a file here');
-  await expect(steps.locator('.icb-steps')).toContainText('Type');
-  await expect(steps.locator('.icb-steps')).toContainText('deuteranopia');
-  await expect(steps.locator('.icb-steps')).toContainText('protanopia');
-  await expect(steps.locator('.icb-steps')).toContainText('achromatopsia');
-  await expect(steps.locator('.icb-steps')).toContainText('Image Color Blindness');
-  await expect(steps.locator('.icb-steps')).toContainText('swatches-deuteranopia.png');
-  await expect(steps.locator('.icb-steps')).toContainText('300 × 60');
-  await expect(steps.locator('.icb-steps')).toContainText('no color-picker or palette field');
-
-  // Worked example: exact simulated values per type, grey unchanged everywhere.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  for (const value of [
-    'rgb(145, 142, 0)',
-    'rgb(159, 178, 0)',
-    'rgb(96, 76, 76)',
-    'rgb(0, 145, 134)',
-    'rgb(255, 110, 121)',
-    'rgb(255, 255, 62)',
-    'rgb(255, 255, 76)',
-    'rgb(226, 226, 226)',
-    'rgb(128, 128, 128)',
-  ]) {
-    await expect(worked).toContainText(value);
-  }
-  await expect(worked).toContainText('each matrix row sums to 1');
-
-  // Reading the simulation: precise pair outcomes (hue opposition collapses, values not identical).
-  const reading = page.locator('section[aria-labelledby="reading-the-simulation"]');
-  await expect(reading).toContainText('rgb(159, 178, 0)');
-  await expect(reading).toContainText('rgb(96, 76, 76)');
-  await expect(reading).toContainText('0.7 × 255 = 178.5');
-  await expect(reading).toContainText('stored as 178');
-  await expect(reading).toContainText('rgb(0, 145, 134)');
-  await expect(reading).toContainText('rgb(255, 110, 121)');
-  await expect(reading).toContainText('0.299R + 0.587G + 0.114B');
-  await expect(reading).toContainText('rgb(150, 150, 150)');
-  await expect(reading).toContainText('no severity slider');
-  await expect(reading).toContainText('does not test or diagnose');
-
-  // Limits stay in closed details until opened, with the verified cap, alpha and matrix facts.
-  const limits = page.locator('section[aria-labelledby="limits-output"]');
-  const limitDetails = limits.locator('details.icb-technical');
-  await expect(limitDetails).not.toHaveAttribute('open', '');
-  await expect(limitDetails.locator('> div')).toBeHidden();
-  await limitDetails.locator('summary').click();
-  await expect(limitDetails.locator('> div')).toBeVisible();
-  await expect(limitDetails).toContainText('40,000,000');
-  await expect(limitDetails).toContainText('39,992,976');
-  await expect(limitDetails).toContainText('40,005,625');
-  await expect(limitDetails).toContainText('per-pixel');
-  await expect(limitDetails).toContainText('alpha 128');
-  await expect(limits).toContainText('swatches-tritanopia.png');
-  await expect(limitDetails).toContainText('0.567, 0.433, 0');
-  await expect(limitDetails).toContainText('0.625, 0.375, 0');
-  await expect(limitDetails).toContainText('0.95, 0.05, 0');
-  await expect(limitDetails).toContainText('0.299, 0.587, 0.114');
-  await expect(limitDetails).toContainText(/falls back to the\s*deuteranopia matrix/);
-  await expect(limitDetails.locator('a[href="/image-tools/color-blindness-simulator/"]')).toBeVisible();
-
-  // Failure detail stays in closed details until opened, with the processor's verbatim messages.
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('Image exceeds the 40-megapixel browser canvas limit.');
-  const failureDetails = failures.locator('details.icb-technical');
-  await expect(failureDetails).not.toHaveAttribute('open', '');
-  await expect(failureDetails.locator('> div')).toBeHidden();
-  await failureDetails.locator('summary').click();
-  await expect(failureDetails.locator('> div')).toBeVisible();
-  await expect(failureDetails).toContainText('Choose an image first.');
-  await expect(failureDetails).toContainText('Canvas 2D context is unavailable.');
-  await expect(failureDetails).toContainText('Could not encode image.');
-
-  // This suite tool ships no marketing FAQs: no visible items and no FAQPage structured data.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    expect(graph.find((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBeUndefined();
-  }
-
-  expect(uploads).toEqual([]);
+test('image-color-blindness landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/image-color-blindness/');
 });
 
 test('image-color-blindness fixture runs through the real controls: exact simulated pixels per type', async ({ page }) => {

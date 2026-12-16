@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import type { Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,325 +10,42 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
 
-const sections = [
-  { id: 'generate-radius', label: 'Generate radius' },
-  { id: 'worked-examples', label: 'Worked examples' },
-  { id: 'how-the-radius-is-written', label: 'How the radius is written' },
-  { id: 'limits-and-errors', label: 'Limits and errors' },
-] as const;
-
-// CSS strings verified against the slug === 'border-radius-generator' branch
-// of src/tools/suite/design-suite.ts in
-// .scratch/border-radius-generator-probe/probe.mjs (plain-JS replication).
-const examples = [
+const settingChoices = [
   {
-    title: 'Starting values — every corner 16px',
-    values: 'Top-Left 16px · Top-Right 16px · Bottom-Right 16px · Bottom-Left 16px',
-    css: 'border-radius: 16px 16px 16px 16px;',
-    note: 'The tool always writes four values. Read by hand, this is the same as border-radius: 16px;',
+    situation: 'Uniform soft cards',
+    advice: 'Set all four corners to the same value, such as 16, for a calm consistent radius across the interface.',
   },
   {
-    title: 'Uniform 24px',
-    values: 'Top-Left 24px · Top-Right 24px · Bottom-Right 24px · Bottom-Left 24px',
-    css: 'border-radius: 24px 24px 24px 24px;',
-    note: 'All four corners equal, so the shorter hand-written form is border-radius: 24px;',
+    situation: 'Pills and round avatars',
+    advice: 'Raise every corner past half the element height; without a cap, the shape naturally becomes a pill or circle.',
   },
   {
-    title: 'Diagonal pairs — 20px and 8px',
-    values: 'Top-Left 20px · Top-Right 8px · Bottom-Right 20px · Bottom-Left 8px',
-    css: 'border-radius: 20px 8px 20px 8px;',
-    note: 'Top-Left matches Bottom-Right and Top-Right matches Bottom-Left, which CSS also accepts as border-radius: 20px 8px;',
+    situation: 'Depth to match the shape',
+    advice: 'Pair the finished radius with a soft outer shadow so the card reads as elevated, not just rounded.',
+    next: { label: 'Add a soft outer shadow', href: '/design-tools/css-shadow-generator/' },
   },
-  {
-    title: 'Asymmetric — 20px, 8px, 0px, 12px',
-    values: 'Top-Left 20px · Top-Right 8px · Bottom-Right 0px · Bottom-Left 12px',
-    css: 'border-radius: 20px 8px 0px 12px;',
-    note: 'No two corners line up diagonally, so all four values stay. The square corner is written 0px, not a bare 0.',
-  },
-  {
-    title: 'Rounded top only — 32px, 32px, 0px, 0px',
-    values: 'Top-Left 32px · Top-Right 32px · Bottom-Right 0px · Bottom-Left 0px',
-    css: 'border-radius: 32px 32px 0px 0px;',
-    note: 'Only the top corners curve; the bottom corners keep their square 0px values.',
-  },
-  {
-    title: 'All square — 0px everywhere',
-    values: 'Top-Left 0px · Top-Right 0px · Bottom-Right 0px · Bottom-Left 0px',
-    css: 'border-radius: 0px 0px 0px 0px;',
-    note: 'Every corner is square. By hand this reads the same as border-radius: 0px;',
-  },
-] as const;
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-  <section class="brg-section" aria-labelledby="generate-radius">
-    <h2 id="generate-radius" tabindex="-1">Set the four corners, then select Generate Radius</h2>
-    <ol class="brg-steps">
-      <li>
-        <span>
-          <strong>Set Top-Left (px).</strong> It starts at 16 and is the one corner field shown
-          before the first run. There is no slider, unit choice or link-corners switch to set.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Select Generate Radius.</strong> The workspace opens with the other three
-          fields: <strong>Top-Right (px)</strong>, <strong>Bottom-Right (px)</strong> and
-          <strong>Bottom-Left (px)</strong>, each also starting at 16. Set each corner in whole
-          pixels, then select Generate Radius again.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Read the CSS line, then use Copy output.</strong> The result is one line such as
-          <code>border-radius: 16px 16px 16px 16px;</code>, with a blue preview box above it
-          rounded by the same four values. Paste the line into a stylesheet as it stands.
-        </span>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="radius-diagonal-example">
+    <h2 id="radius-diagonal-example" tabindex="-1">Example: alternating 24px and 12px corners</h2>
+    <p>Entering 24, 12, 24, 12 from the top-left gives border-radius: 24px 12px 24px 12px; — larger curves on one diagonal and tighter curves on the other, a lively card treatment.</p>
+    <p>There is no upper limit, so very large values turn a box into a pill or circle. Square corners need an explicit zero rather than an empty field.</p>
   </section>
 
-  <section class="brg-section" aria-labelledby="worked-examples">
-    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
-    <p>Set the four corner fields as shown. The CSS line is always written in the same order:</p>
-    <ul class="brg-examples">
-      {examples.map((example) => (
-        <li>
-          <h3>{example.title}</h3>
-          <p class="brg-meta">{example.values}</p>
-          <p><code class="brg-snippet">{example.css}</code></p>
-          <p>{example.note}</p>
-        </li>
-      ))}
-    </ul>
-    <p>
-      Notice what never changes across the examples: four pixel values, in Top-Left, Top-Right,
-      Bottom-Right, Bottom-Left order, with no slash and no percent sign. Equal corners are
-      repeated rather than shortened, and a square corner is written <code>0px</code>.
-    </p>
-  </section>
+  <ToolGuideOptions
+    id="radius-corner-choice"
+    title="Which corner treatment fits?"
+    intro="Four independent fields support everything from uniform softness to directional accents."
+    options={settingChoices}
+  />
 
-  <section class="brg-section" aria-labelledby="how-the-radius-is-written">
-    <h2 id="how-the-radius-is-written" tabindex="-1">Four values clockwise from the top-left</h2>
-    <p>
-      The generator writes one template every time: <code>border-radius:</code> followed by the
-      Top-Left, Top-Right, Bottom-Right and Bottom-Left values in that order, each with
-      <code>px</code> attached, then a semicolon. Each field value is rounded to a whole number
-      and any negative result is raised to 0 before it is written.
-    </p>
-    <p>
-      CSS itself allows shorter shorthand forms, and they mean the same thing as the tool's
-      four-value line: one value rounds all four corners, two values set the Top-Left/Bottom-Right
-      pair and then the Top-Right/Bottom-Left pair, and three values set Top-Left, the
-      Top-Right/Bottom-Left pair, then Bottom-Right. This tool does not shorten its output, so
-      those shorter forms are only something to recognise when reading your own stylesheets.
-    </p>
-    <p>
-      CSS also allows elliptical corners with a slash: values before the slash are the horizontal
-      radii and values after it are the vertical radii, for example a hand-written
-      <code>border-radius: 40px 20px / 20px 40px;</code>. This generator has no vertical-radius
-      fields, so it never writes a slash — every curve it produces is a circular arc. An
-      elliptical shape has to be written by hand in that slash form.
-    </p>
-  </section>
-
-  <section class="brg-section" aria-labelledby="limits-and-errors">
-    <h2 id="limits-and-errors" tabindex="-1">Limits, errors and square corners</h2>
-    <dl class="brg-rows">
-      <div>
-        <dt>Four number fields, pixels only</dt>
-        <dd>
-          Top-Left (px), Top-Right (px), Bottom-Right (px) and Bottom-Left (px) are the only
-          controls. There is no percent, rem or em unit toggle, no link-corners toggle and no
-          presets — corners that should match have to be given the same number four times.
-        </dd>
-      </div>
-      <div>
-        <dt>No upper limit on the numbers</dt>
-        <dd>
-          The fields set a minimum of 0 and no maximum, and the generator writes large values
-          unchanged: 999 in every field gives <code>border-radius: 999px 999px 999px 999px;</code>.
-          The preview box is fixed at 160px by 84px, so very large radii visually reach the
-          preview's own size while the copied number stays as set.
-        </dd>
-      </div>
-      <div>
-        <dt>Output</dt>
-        <dd>
-          One CSS line — <code>border-radius</code> with four pixel values — shown as the result
-          line and as copyable code text, plus the blue preview box. No stylesheet file, no
-          longhand properties and no slash (elliptical) form are produced.
-        </dd>
-      </div>
-    </dl>
-    <details class="brg-technical">
-      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="brg-rows">
-          <div>
-            <dt>Assembly, step by step</dt>
-            <dd>
-              For each corner the value is <code>Math.max(0, Math.round(Number(value)))</code>,
-              with 16 as the fallback when a value is missing or not a number. The line is then
-              assembled as <code>{'border-radius: ${tl}px ${tr}px ${br}px ${bl}px;'}</code> —
-              always four values, never collapsed, never followed by a slash group.
-            </dd>
-          </div>
-          <div>
-            <dt>Shorter forms are equivalent, not emitted</dt>
-            <dd>
-              Verified equivalents: the defaults collapse to <code>border-radius: 16px 16px 16px 16px;</code> =
-              <code> border-radius: 16px;</code>; the diagonal-pairs example
-              <code>border-radius: 20px 8px 20px 8px;</code> =
-              <code> border-radius: 20px 8px;</code>. Shortening rules follow CSS: drop the fourth
-              value when it repeats the second, then the third when it repeats the first, then the
-              rest when all four match. The asymmetric examples (20px 8px 0px 12px and
-              32px 32px 0px 0px) cannot be shortened this way.
-            </dd>
-          </div>
-          <div>
-            <dt>Rounding and clamping edges</dt>
-            <dd>
-              Processor-level checks: 16.6, 8.4, 12.5 and 0.4 round to 17px, 8px, 13px and 0px;
-              −5 and −1 clamp to 0px; a non-numeric Top-Left falls back to 16px. On this page the
-              fields step by 1 from a minimum of 0, so the reachable values are whole pixels.
-            </dd>
-          </div>
-          <div>
-            <dt>Preview</dt>
-            <dd>
-              The preview is a 160px by 84px box filled #2251ff, with the same four pixel values
-              applied as its border radius. It changes no numbers; it only shows the curve each
-              corner produces at that fixed size.
-            </dd>
-          </div>
-          <div>
-            <dt>Errors</dt>
-            <dd>
-              This branch throws no error: there is no refusal message for an empty or invalid
-              corner. Every run produces the one-line CSS declaration, with unusable values
-              falling back to 16 and negative values raised to 0 as described above.
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </details>
+  <section class="limits-guide" aria-labelledby="limits-and-errors">
+    <h2 id="limits-and-errors" tabindex="-1">Border radius limits</h2>
+    <p>Pixels only: no percent unit, no slash-separated elliptical form, and no shorthand collapsing, even when all four corners match.</p>
+    <p>Negatives clamp to zero, fractions round to whole pixels, and non-numeric entries fall back to 16 rather than erroring.</p>
   </section>
 </ToolLandingGuide>
-
-<style>
-  .brg-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  .brg-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .brg-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .brg-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .brg-section p { margin: 0; max-inline-size: 74ch; }
-  .brg-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .brg-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: brg-step;
-  }
-  .brg-steps li {
-    counter-increment: brg-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .brg-steps li::before {
-    content: counter(brg-step);
-    display: grid;
-    place-items: center;
-    min-inline-size: 2rem;
-    min-block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .brg-steps span { min-inline-size: 0; }
-
-  .brg-examples { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
-  .brg-examples li {
-    display: grid;
-    gap: 4px;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .brg-examples h3 { margin: 0; }
-  .brg-examples p { overflow-wrap: anywhere; }
-  .brg-meta { color: var(--muted, #5a6b7a); font-variant-numeric: tabular-nums; }
-  .brg-snippet { overflow-wrap: anywhere; }
-
-  .brg-rows { display: grid; margin: 0; }
-  .brg-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .brg-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .brg-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .brg-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  .brg-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .brg-technical summary {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    justify-content: space-between;
-    min-block-size: 44px;
-    padding-block: 16px;
-    border-radius: 0;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-    list-style: none;
-    cursor: pointer;
-  }
-  .brg-technical summary::-webkit-details-marker { display: none; }
-  .brg-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .brg-technical[open] :global(svg) { transform: rotate(90deg); }
-  .brg-technical summary:is(:hover, :focus-visible) {
-    color: var(--primary-pressed, #1c44dc);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-  .brg-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .brg-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .brg-section * { transition: none; }
-  }
-</style>

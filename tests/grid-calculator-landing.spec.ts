@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -41,58 +41,8 @@ async function outputRows(page: Page) {
   );
 }
 
-test('grid-calculator landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/developer-tools\/grid-calculator\/$/);
-  await expect(page.getByRole('heading', { name: '8px Grid Calculator', level: 1 })).toBeVisible();
-
-  for (const id of ['calculate-a-grid', 'worked-examples', 'how-column-width-is-counted', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and outputs; there is no example download.
-  const steps = page.locator('.gc-steps');
-  await expect(steps).toContainText('Container width (px)');
-  await expect(steps).toContainText('Columns');
-  await expect(steps).toContainText('Gap (px)');
-  await expect(steps).toContainText('8px Grid Calculator');
-  await expect(steps).toContainText('Column width');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verified outputs.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('78.00px');
-  await expect(examples).toContainText('61.67px');
-  await expect(examples).toContainText('188.00px');
-  expect((await page.locator('.gc-example pre').textContent()) ?? '').toBe(await readFile(defaultCss, 'utf8'));
-
-  // Technical detail stays in a closed disclosure until opened.
-  const details = page.locator('.gc-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('18.83px');
-  await expect(details).toContainText('12.6');
-  await expect(page.locator('section[aria-labelledby="limits-and-errors"]')).toContainText('at least 100px');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: '8px Grid Calculator', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('grid-calculator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/developer-tools/grid-calculator/');
 });
 
 test('grid-calculator replay with the defaults: 1200px / 12 columns / 24px gap is 78.00px', async ({ page }) => {

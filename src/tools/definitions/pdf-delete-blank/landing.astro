@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const cleanupChoices = [
+  {
+    situation: 'Scanned handouts with stray empty sheets between sections',
+    advice: 'Leave Mode on its blank-page setting so sheets with no readable text drop out on their own. Check the kept-page count to confirm the right sheets went.',
+  },
+  {
+    situation: 'A file where you know exactly which sheets must go',
+    advice: 'Switch Mode to ranges and type the page numbers into the Pages field. Everything you did not list stays in order.',
+    next: { label: 'Keep only one slice instead', href: '/pdf-tools/extract-pdf-pages/' },
+  },
+  {
+    situation: 'Pages that need moving rather than removing',
+    advice: 'Trimming cannot reorder sheets, so finish deleting first and then rearrange the survivors. The cleaned copy keeps the original order until you change it.',
+    next: { label: 'Reorder the kept pages', href: '/pdf-tools/organize-pdf/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="pdf-delete-blank-example">
+    <h2 id="pdf-delete-blank-example" tabindex="-1">Example: a newsletter with two empty sheets</h2>
+    <p>A volunteer scans a seven-page club newsletter, and two separator sheets come out with no text on them. With Mode left on its blank-page setting, running the tool drops those two sheets.</p>
+    <p>The result reports 7 → 5 page(s) kept, and the cleaned download holds only the five readable pages in their original order. Skim the copy before sharing it to confirm nothing you wanted is missing.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="pdf-delete-blank-decisions"
+    title="Choosing blank cleanup or listed pages"
+    intro="Pick the removal style that matches what you know about the file."
+    options={cleanupChoices}
+  />
+</ToolLandingGuide>

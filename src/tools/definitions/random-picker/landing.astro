@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const pickChoices = [
+  {
+    situation: 'Raffle list copied from a chat with gaps between names',
+    advice: 'Paste it as it stands and run the draw. Blank rows are skipped, so tidying the spacing changes nothing about the odds.',
+  },
+  {
+    situation: 'Choosing a number instead of a name, such as a row in a printed roster',
+    advice: 'Draw the number separately so the range stays exact, then count down the roster to that row.',
+    next: { label: 'Generate a random number in a range', href: '/utilities-tools/random-number/' },
+  },
+  {
+    situation: 'Settling a game-night dispute that needs dice instead of names',
+    advice: 'Roll the dice with the matching sides and use the total shown. Keep the name picker for deciding who goes first.',
+    next: { label: 'Roll dice with custom sides', href: '/utilities-tools/dice-roller/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="random-picker-example">
+    <h2 id="random-picker-example" tabindex="-1">Example: picking Friday presenter from six volunteers</h2>
+    <p>A teacher pastes six student names, one per line, with a couple of blank rows left over from the sign-up sheet.</p>
+    <p>After selecting Pick Random, the result names one of the six students and reports <strong>Selected from 6 choice(s)</strong>. The blank rows can never appear as the winner, because only filled rows enter the draw.</p>
+    <p>To choose a second presenter without repeats, delete the first winner from the list and run the draw again.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="random-picker-decisions"
+    title="Choosing the right kind of draw"
+    intro="Match the tool to what you are deciding: names, numbers, or dice."
+    options={pickChoices}
+  />
+</ToolLandingGuide>

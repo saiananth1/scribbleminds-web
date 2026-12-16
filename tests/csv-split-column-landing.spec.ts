@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -61,128 +61,8 @@ async function expectSplit(page: Page, expected: string, meta: string) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('csv-split-column landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    const url = new URL(request.url());
-    if (!['http:', 'https:'].includes(url.protocol)) return;
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/data-tools\/csv-split-column\/$/);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('CSV Split Column');
-
-  for (const id of ['split-steps', 'how-splitting-works', 'input-and-output', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The guide section itself carries no trust phrases and no sample downloads.
-  const guideText = (await page.locator('.spc-guide').textContent())!.toLowerCase();
-  for (const banned of [
-    'runs in your browser',
-    'no sign-up required',
-    'no sign up required',
-    'original stays intact',
-    'no uploads required',
-    'zero uploads',
-    'never leaves your browser',
-    'not uploaded',
-    '100% local',
-  ]) {
-    expect(guideText).not.toContain(banned);
-  }
-  await expect(page.locator('.spc-guide a[href^="/examples/"], .spc-guide [href$=".csv"]')).toHaveCount(0);
-  // Detail stays in closed <details>.
-  const details = page.locator('.spc-technical');
-  await expect(details).toHaveCount(2);
-  expect(await details.nth(0).evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.nth(1).evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await expect(page.locator('.spc-technical:not([open])')).toHaveCount(2);
-
-  // Published fixtures really are the probe input and output, byte for byte;
-  // the output has no trailing newline.
-  const publishedInput = await readFile(peopleCsv);
-  expect(publishedInput.length).toBe(63);
-  expect(publishedInput.toString('utf-8')).toBe(WORKED_INPUT);
-  const publishedOutput = await readFile(peopleSplitCsv);
-  expect(publishedOutput.length).toBe(77);
-  expect(publishedOutput.toString('utf-8')).toBe(WORKED_OUTPUT);
-  expect(WORKED_OUTPUT.endsWith('\n')).toBe(false);
-
-  // The worked example shows both texts exactly as probed.
-  const pres = page.locator('.spc-example pre');
-  await expect(pres).toHaveCount(2);
-  expect(await pres.nth(0).textContent()).toBe(WORKED_INPUT);
-  expect(await pres.nth(1).textContent()).toBe(WORKED_OUTPUT);
-  await expect(page.locator('.spc-example')).toContainText(WORKED_META);
-
-  // Steps quote the real controls: Input text, Column name (blank default),
-  // Parts (2 by default), the CSV Split Column action, and Copy output.
-  // There is no import control for this tool.
-  const steps = page.locator('.spc-steps');
-  await expect(steps).toContainText('Input text');
-  await expect(steps).toContainText('Column name');
-  await expect(steps).toContainText('Parts');
-  await expect(steps).toContainText('CSV Split Column');
-  await expect(steps).toContainText('Copy output');
-  expect(await page.locator('input[name="column"]').evaluate((el) => (el as HTMLInputElement).value)).toBe('');
-  expect(await page.locator('input[name="parts"]').evaluate((el) => (el as HTMLInputElement).value)).toBe('2');
-  await expect(page.locator('input[data-wb-import]')).toHaveCount(0);
-
-  // Rule rows carry the verified truths from the processor branch:
-  // no delimiter field, exact column matching with first-column fallback,
-  // dropped extra chunks, mid-word chopping, and punctuation kept attached.
-  const how = page.locator('section[aria-labelledby="how-splitting-works"]');
-  await expect(how).toContainText('no delimiter field');
-  await expect(how).toContainText('match a trimmed header name exactly');
-  await expect(how).toContainText('splits the first column');
-  await expect(how).toContainText('clamped to between 2 and 6');
-  await expect(how).toContainText('Mado');
-  await expect(how).toContainText('Only the first Parts chunks are kept');
-  await expect(how).toContainText('dropped, not merged');
-  await expect(how).toContainText('red|blu');
-  await expect(how).toContainText('full_name_1');
-  await expect(how).toContainText('always comma-separated');
-
-  const io = page.locator('section[aria-labelledby="input-and-output"]');
-  await expect(io).toContainText('no trailing line feed');
-  await expect(io).toContainText('No download file is offered');
-  await expect(io).toContainText('Copy output');
-
-  // Closed detail carries the cutting quirks and the preview limits.
-  const cutText = (await details.nth(0).evaluate((el) => el.textContent ?? '')).toLowerCase();
-  expect(cutText).toContain('only spaces');
-  expect(cutText).toContain('column1');
-  expect(cutText).toContain('tab');
-  const limitsText = (await details.nth(1).evaluate((el) => el.textContent ?? '')).toLowerCase();
-  expect(limitsText).toContain('first 50 output rows');
-  expect(limitsText).toContain('600 lines');
-  expect(limitsText).toContain('120,000 characters');
-  expect(limitsText).toContain('name_1,name_2,city');
-
-  // Failures quote the processor message (data-suite via data-extras) verbatim.
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText(ERROR_TEXT);
-
-  // Visible FAQs and structured data align 1:1 when FAQs exist.
-  const visibleQuestions = (await page.locator('.faq-item summary').allTextContents()).map((v) => v.trim());
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (visibleQuestions.length > 0) {
-    const visibleAnswers = await page.locator('.faq-answer p').allTextContents();
-    expect(faqNode).toBeTruthy();
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(visibleAnswers);
-  } else {
-    expect(faqNode).toBeUndefined();
-  }
-
-  expect(uploads).toEqual([]);
+test('csv-split-column landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/data-tools/csv-split-column/');
 });
 
 test('csv-split-column replay: exact split output and meta across column, parts, and ragged cases', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -86,81 +86,8 @@ async function generate(page: Page, values: ShadowCase['values']) {
   await page.locator('[data-wb-run]').click();
 }
 
-test('css-shadow-generator landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/design-tools\/css-shadow-generator\/$/);
-  await expect(page.getByRole('heading', { name: 'CSS Box Shadow Generator', level: 1 })).toBeVisible();
-
-  for (const id of ['generate-shadow', 'worked-examples', 'how-output-is-assembled', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and output; there is no example download.
-  const steps = page.locator('.csg-steps');
-  await expect(steps).toContainText('Offset X (px)');
-  await expect(steps).toContainText('Offset Y (px)');
-  await expect(steps).toContainText('Blur (px)');
-  await expect(steps).toContainText('Spread (px)');
-  await expect(steps).toContainText('Shadow color');
-  await expect(steps).toContainText('Opacity (0–1)');
-  await expect(steps).toContainText('Generate Shadow');
-  await expect(steps).toContainText('Copy output');
-  await expect(steps).toContainText('box-shadow: 0px 12px 28px -4px rgba(5, 28, 44, 0.22);');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  // Worked examples carry the probe-verified declarations, including the
-  // negative-offset cases and the plain 0.5 alpha form.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('box-shadow: 0px 12px 28px -4px rgba(5, 28, 44, 0.22);');
-  await expect(examples).toContainText('box-shadow: 8px 18px 40px 2px rgba(255, 87, 51, 0.35);');
-  await expect(examples).toContainText('box-shadow: -6px 24px 16px 0px rgba(26, 115, 232, 0.5);');
-  await expect(examples).toContainText('box-shadow: -10px -8px 20px -2px rgba(34, 81, 255, 0.3);');
-  await expect(examples).toContainText('rgba(5, 28, 44, 0)');
-  await expect(examples).toContainText('rgba(5, 28, 44, 1)');
-
-  // Each parameter is described in the order the code assembles it.
-  const assembled = page.locator('section[aria-labelledby="how-output-is-assembled"]');
-  for (const label of ['Offset X (px)', 'Offset Y (px)', 'Blur (px)', 'Spread (px)', 'Shadow color', 'Opacity (0–1)']) {
-    await expect(assembled).toContainText(label);
-  }
-  await expect(assembled).toContainText('no fixed decimal places');
-
-  // Limits are visible without opening the disclosure: no inset or second
-  // shadow, and the black-picker channel fallback stated verbatim.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('never contains');
-  await expect(limits).toContainText('#000000 therefore produces');
-  await expect(limits).toContainText('rgba(5, 28, 44, 0.22)');
-  await expect(limits).toContainText('There is no download');
-
-  // Technical detail stays in a closed disclosure until opened.
-  const details = page.locator('.csg-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('0.123');
-  await expect(details).toContainText('Clipboard access is blocked. Select the output text and copy manually.');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'CSS Box Shadow Generator', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('css-shadow-generator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/design-tools/css-shadow-generator/');
 });
 
 test('css-shadow-generator replay with starting values: defaults produce the starting declaration', async ({ page }) => {

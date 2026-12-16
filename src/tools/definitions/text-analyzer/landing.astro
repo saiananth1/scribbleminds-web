@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const interpretationChoices = [
+  {
+    situation: 'Checking a strict form or file upload limit',
+    advice: 'Use Word & Character Counter if you need to import a .txt or .md file directly instead of pasting text into the box.',
+    next: { label: 'Open Word & Character Counter', href: '/text-tools/word-count/' },
+  },
+  {
+    situation: 'Hunting down overused terms beyond the top eight',
+    advice: 'Text Analyzer shows only the eight most frequent normalized words. Run Duplicate Word Finder to see up to 50 repeated words ranked by count.',
+    next: { label: 'List up to 50 repeated words', href: '/text-tools/duplicate-word-finder/' },
+  },
+  {
+    situation: 'Planning a spoken script or custom reading speed',
+    advice: 'Text Analyzer rounds reading time up at a fixed 220 WPM. Switch to the estimator when you want exact minutes and seconds at 60–500 WPM.',
+    next: { label: 'Set a custom WPM speed', href: '/text-tools/reading-time/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="text-analyzer-example">
+    <h2 id="text-analyzer-example" tabindex="-1">What Text Analyzer measures on a short draft</h2>
+    <p>Paste <code>Fast checks save time. Fast drafts ship.</code> and Text Analyzer reports <strong>7 words</strong>, <strong>6 unique words</strong>, <strong>40 characters</strong> (34 without spaces), <strong>2 sentences</strong>, <strong>1 paragraph</strong>, and <strong>~1 min</strong> reading time, with <code>Word “fast” → 2×</code> leading the frequency rows.</p>
+    <p>Notice two edge behaviors when reading the table: <strong>Average word length</strong> (<code>4.9 chars</code> here) and <strong>Longest word</strong> (<code>checks</code>, keeping the first tie) measure raw whitespace-delimited tokens including attached periods or commas, while abbreviations such as <code>U.S.</code> split at each dot and raise the sentence count. Output appears as a table only with no Copy output button.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="text-analyzer-next-steps"
+    title="When to pair Text Analyzer with a focused tool"
+    intro="Use Text Analyzer for a quick multi-metric snapshot, then switch when you need file import, deeper repetition lists, or custom pacing."
+    options={interpretationChoices}
+  />
+</ToolLandingGuide>

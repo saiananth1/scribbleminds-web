@@ -42,12 +42,11 @@ export default defineTool({
             body: 'Fix image orientation immediately in Safari, Chrome, Firefox, or Edge on iOS, Android, Mac, Windows, or Linux—with no desktop software or login needed.',
           },
           {
-            icon: 'share',
-            title: 'Verify Final Dimensions & Share Privately',
-            body: 'Confirm the rotated result preview and updated width × height pixel dimensions before saving locally, or send an expiring recipient-only download link with Share privately (up to 10 MB).',
+            icon: 'download',
+            title: 'Save the result',
+            body: 'Confirm the rotated result preview and updated width × height pixel dimensions before saving locally.',
             links: [
               { label: 'Resize Image', href: '/image-tools/resize-image/' },
-              { label: 'Shared files', href: '/shared-files/' },
             ],
           },
         ],
@@ -56,7 +55,7 @@ export default defineTool({
           'Click Choose image or drag a JPG, PNG, WebP, AVIF, GIF, TIFF, or HEIC photo (up to 16 MiB) into the dropzone.',
           'Check the Original image preview to see its current upright state after EXIF orientation is read.',
           'Select 90° clockwise, 90° counterclockwise, or 180° under Rotation.',
-          'Click Rotate image to inspect the updated pixel dimensions and download your PNG locally or share privately.',
+          'Click Rotate image to inspect the updated pixel dimensions and download your PNG locally.',
         ],
         artworkVariant: 'image-edit',
         faqsHeading: 'Rotate Image FAQs',
@@ -84,7 +83,7 @@ export default defineTool({
           {
             question: 'Are my photos uploaded to a server when I rotate them?',
             answer:
-              'No. Decoding and rotation happen locally inside a browser Web Worker on your hardware, and embedded camera or GPS tags are stripped from the PNG download. Files leave your device only if you choose Share privately on a finished result.',
+              'No. Decoding and rotation happen locally inside a browser Web Worker on your hardware, and embedded camera or GPS tags are stripped from the PNG download. Nothing leaves your device.',
           },
           {
             question: 'How do I mirror an image horizontally or convert the rotated PNG to JPG?',

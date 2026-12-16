@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 // Installed Playwright types lag the runtime option; timers must keep
 // advancing or the workbench stage never opens.
@@ -59,71 +59,8 @@ async function outputRows(page: Page) {
   );
 }
 
-test('palette-generator landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/design-tools\/palette-generator\/$/);
-  await expect(page.getByRole('heading', { name: 'Color Tint & Shade Scale Generator', level: 1 })).toBeVisible();
-
-  for (const id of ['generate-palette', 'worked-examples', 'how-mixing-works', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real control and outputs; there is no example download.
-  const steps = page.locator('.pg-steps');
-  await expect(steps).toContainText('Brand base hex');
-  await expect(steps).toContainText('Generate Palette');
-  await expect(steps).toContainText('#2251ff');
-  await expect(steps).toContainText('5-step tonal ramp from #2251FF');
-  await expect(steps).toContainText('Stop/HEX');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  // Worked examples carry the probe-verified full hex sequences.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('#D7E0FF');
-  await expect(examples).toContainText('#91A8FF');
-  await expect(examples).toContainText('#2251FF');
-  await expect(examples).toContainText('#1635A6');
-  await expect(examples).toContainText('#0B1A52');
-  await expect(examples).toContainText('#A6A6A6');
-  await expect(examples).toContainText('#525252');
-  await expect(examples).toContainText('#E8E8E8');
-  await expect(examples).toContainText('#292929');
-
-  // The five fixed stops and their mix fractions from the code.
-  const mixed = page.locator('section[aria-labelledby="how-mixing-works"]');
-  for (const label of ['100 (Lightest)', '82%', '300 (Tint)', '50%', '500 (Base)', '700 (Shade)', '35%', '900 (Darkest)', '68%']) {
-    await expect(mixed).toContainText(label);
-  }
-
-  // Technical detail stays in a closed disclosure; the black-base limit is
-  // visible without opening it.
-  const details = page.locator('.pg-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await expect(page.locator('section[aria-labelledby="limits-and-errors"]')).toContainText('#000000 therefore produces');
-  await details.locator('summary').click();
-  await expect(details).toContainText('throws no error');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Color Tint & Shade Scale Generator', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('palette-generator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/design-tools/palette-generator/');
 });
 
 test('palette-generator replay with starting values: #2251ff builds the brand ramp', async ({ page }) => {

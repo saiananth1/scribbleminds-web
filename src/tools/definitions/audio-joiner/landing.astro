@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,281 +10,38 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing, locale } = Astro.props;
-const inspectorHref = localizedPath('/media-tools/audio-inspector/', locale);
-const fadeHref = localizedPath('/media-tools/audio-fade/', locale);
-const sections = [
-  { id: 'join-steps', label: 'Join the files' },
-  { id: 'worked-example', label: 'Worked example' },
-  { id: 'order-and-mismatches', label: 'Order and mismatched clips' },
-  { id: 'file-requirements', label: 'File requirements' },
-  { id: 'if-it-fails', label: 'If the run stops' },
-] as const;
+const { marketing, slug } = Astro.props;
+
+const joinerPrep = [
+  {
+    situation: 'Combining mono voice with a stereo clip',
+    advice: 'When a mono clip joins a stereo clip, the mono track fills only the left channel. Convert the stereo track to mono first so both clips stay centered.',
+    next: { label: 'Convert stereo clips to mono', href: '/media-tools/stereo-to-mono/' },
+  },
+  {
+    situation: 'Need tighter cuts before or after merging',
+    advice: 'Clips join back to back with no gaps. Trim extra silence from individual clips before joining them together.',
+    next: { label: 'Trim clip ends before joining', href: '/media-tools/audio-trim/' },
+  },
+  {
+    situation: 'Loudness jumps between segments',
+    advice: 'If one recording is much quieter than the next, raise its peak level first so transitions sound even.',
+    next: { label: 'Normalize clip volume first', href: '/media-tools/normalize-audio/' },
+  },
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-
-  <section class="aj-section" aria-labelledby="join-steps">
-    <h2 id="join-steps" tabindex="-1">Join the files in the order you choose them</h2>
-    <ol class="aj-steps">
-      <li>
-        <h3>Choose files</h3>
-        <p>
-          Under <strong>Choose files</strong>, select at least two audio files, or drop them into the same area.
-          The picker lists <code>.mp3</code>, <code>.wav</code>, <code>.ogg</code>, <code>.m4a</code>,
-          <code>.flac</code> and <code>.webm</code> files and accepts more than one at a time. The status line
-          then shows the count, such as “2 files”.
-        </p>
-      </li>
-      <li>
-        <h3>Select Audio Joiner, then download joined-audio.wav</h3>
-        <p>
-          Select <strong>Audio Joiner</strong>. The output line reports the count, channel count and total
-          duration — for example, “Joined 2 file(s) into 1-channel WAV (2.50s)”. Download
-          <code>joined-audio.wav</code>; every run uses that name, whatever the chosen files were called.
-        </p>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="audio-joiner-example">
+    <h2 id="audio-joiner-example" tabindex="-1">Example: joining 1.00 s and 1.50 s clips into one WAV</h2>
+    <p>Selecting <code>part-1-440hz.wav</code> (1.00 s) followed by <code>part-2-880hz.wav</code> (1.50 s) produces one 2.50-second file named <code>joined-audio.wav</code>, and the status line confirms <code>Joined 2 file(s) into 1-channel WAV (2.50s).</code> Selecting the second clip first reverses the playback order.</p>
+    <p>Up to 20 files (MP3, WAV, Ogg, M4A, FLAC, or WebM, 50 MB max each) are decoded per run, up to a 100 MB WAV ceiling. There is no drag-to-reorder list, gap duration, or crossfade setting, and every output downloads as <code>joined-audio.wav</code>.</p>
   </section>
 
-  <section class="aj-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">Worked example: 1.00 s + 1.50 s = 2.50 s</h2>
-    <p>
-      Two mono probe clips at 22,050 Hz — a 440 Hz tone for 1.00 s (22,050 frames) and an 880 Hz tone for
-      1.50 s (33,075 frames) — join to 22,050 + 33,075 = 55,125 frames, which is 2.50 s at that rate. No time
-      is added between the clips and none is cut from either end, so the joined duration is the sum of the
-      clip durations. Play the result and check the seam at 1.00 s: the 440 Hz clip ends there and the
-      880 Hz clip begins.
-    </p>
-    <div class="aj-strip" aria-hidden="true">
-      <span class="aj-seg aj-seg-1">440 Hz · 1.00 s</span>
-      <span class="aj-seg aj-seg-2">880 Hz · 1.50 s</span>
-    </div>
-    <dl class="aj-rows">
-      <div>
-        <dt>Joined duration</dt>
-        <dd>1.00 s + 1.50 s = <strong>2.50 s</strong>. With more clips, add each clip’s duration; the output line gives the same total.</dd>
-      </div>
-      <div>
-        <dt>File written</dt>
-        <dd><code>joined-audio.wav</code>, 16-bit PCM WAV. In the probe arithmetic the two clips make 110,294 bytes (44-byte header + 55,125 frames × 2 bytes, mono).</dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="aj-section" aria-labelledby="order-and-mismatches">
-    <h2 id="order-and-mismatches" tabindex="-1">Order, gaps and mismatched clips</h2>
-    <ul class="aj-points">
-      <li>
-        <strong>Order is the order files were chosen.</strong> This workspace has no move or drag reorder
-        control, so to change the sequence, choose the files again in the new order. Reversing the two probe
-        clips reverses the joined segments.
-      </li>
-      <li>
-        <strong>Clips butt directly.</strong> There is no gap or crossfade setting here, and the join adds
-        neither silence nor overlap between clips. A pause has to be inside a clip itself. End and start levels
-        meet as they are, with no fade added at the seam — soften a clip end first with
-        <a href={fadeHref}>Audio Fade</a> if a hard join sounds abrupt.
-      </li>
-      <li>
-        <strong>Channels: the widest clip sets the count.</strong> If any used clip is stereo, the output is
-        stereo. A mono clip inside a stereo output is silent in the channel it does not have — it is not
-        duplicated into both channels. If every clip is mono, the output stays mono. Check a clip first with
-        <a href={inspectorHref}>Audio Inspector</a>.
-      </li>
-      <li>
-        <strong>Sample rates: decoding sets the grid first.</strong> Each file is decoded with
-        <code>decodeAudioData</code>, which presents audio at the decoding context’s sample rate. The joiner
-        then takes the first decoded buffer’s rate as the output rate and copies each later buffer onto that
-        grid, picking the nearest source sample by index. No level matching is done, so a quiet clip stays
-        quiet next to a loud one.
-      </li>
-    </ul>
-  </section>
-
-  <section class="aj-section" aria-labelledby="file-requirements">
-    <h2 id="file-requirements" tabindex="-1">File requirements</h2>
-    <p>Two or more files are needed. Only the first 20 chosen files are used.</p>
-    <details class="aj-technical">
-      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="aj-rows">
-          <div>
-            <dt>Files used</dt>
-            <dd>The first 20 files in the chosen order. Files after the 20th are ignored, and the output line counts only the files used.</dd>
-          </div>
-          <div>
-            <dt>Each file</dt>
-            <dd>A chosen file over 50 MB stops the run with “Choose an audio/media file up to 50 MB.” The picker’s extension list does not guarantee decoding: a file still has to decode in this browser, or the run stops with “Could not decode audio in this browser.”</dd>
-          </div>
-          <div>
-            <dt>Output ceiling</dt>
-            <dd>The joined PCM data — frames × channels × 2 bytes — must stay within 100 MB. Past that, the run stops with “Joined audio would exceed the 100 MB output ceiling.” Shorten a clip, drop a clip, or use fewer channels to bring the data size down.</dd>
-          </div>
-          <div>
-            <dt>Output format</dt>
-            <dd>16-bit PCM WAV named <code>joined-audio.wav</code>, at the first decoded buffer’s sample rate and with the largest channel count among the used clips. The WAV writer writes only the RIFF header and PCM data, so titles and artwork from the source files are not carried into the download.</dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
-
-  <section class="aj-section" aria-labelledby="if-it-fails">
-    <h2 id="if-it-fails" tabindex="-1">If the run stops, read the message literally</h2>
-    <dl class="aj-rows aj-rows-failures">
-      <div>
-        <dt>“Choose two or more audio files to join.”</dt>
-        <dd>Zero or one file was chosen. Choose at least two files, in the order they should play, then select <strong>Audio Joiner</strong> again.</dd>
-      </div>
-      <div>
-        <dt>“Choose an audio/media file up to 50 MB.”</dt>
-        <dd>One chosen file is over the 50 MB per-file limit. Shorten or re-export that file, then choose the set again.</dd>
-      </div>
-      <div>
-        <dt>“Could not decode audio in this browser.”</dt>
-        <dd>A chosen file could not be decoded — it may be damaged, or a format this browser’s decoder cannot read, whatever its extension. Replace or re-export that file and choose the set again without the unreadable copy.</dd>
-      </div>
-      <div>
-        <dt>“Joined audio would exceed the 100 MB output ceiling.”</dt>
-        <dd>The clips together pass the 100 MB joined-data limit above. Remove or shorten clips, then run again; the limit is on the joined WAV data, not on each source file.</dd>
-      </div>
-    </dl>
-  </section>
+  <ToolGuideOptions
+    id="audio-joiner-prep"
+    title="Preparing clips before joining them"
+    intro="Audio Joiner keeps each track’s timing intact and matches later files to the first track’s Hz rate."
+    options={joinerPrep}
+  />
 </ToolLandingGuide>
-
-<style>
-  .aj-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .aj-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .aj-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .aj-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .aj-section p { margin: 0; max-inline-size: 76ch; }
-  .aj-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .aj-section a:hover, .aj-section a:focus-visible { text-decoration-thickness: 2px; }
-  .aj-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- steps --- */
-  .aj-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: aj-step;
-  }
-  .aj-steps li {
-    counter-increment: aj-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .aj-steps li::before {
-    content: counter(aj-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .aj-steps p { margin: 0; }
-
-  /* --- worked example strip --- */
-  .aj-strip {
-    display: flex;
-    max-inline-size: 36rem;
-    border: 1px solid var(--line-strong, #d4d4d4);
-    border-radius: 0;
-    overflow: hidden;
-  }
-  .aj-seg {
-    display: grid;
-    place-items: center;
-    min-block-size: 44px;
-    padding: 8px;
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.02em;
-    text-align: center;
-    overflow-wrap: anywhere;
-  }
-  .aj-seg-1 { flex: 2 1 0; background: #3333cc; color: #fff; }
-  .aj-seg-2 { flex: 3 1 0; background: #009965; color: #fff; }
-
-  /* --- points --- */
-  .aj-points { display: grid; gap: 12px; margin: 0; padding-inline-start: 20px; max-inline-size: 76ch; }
-  .aj-points li::marker { color: var(--primary, #2251ff); }
-
-  /* --- labelled rows --- */
-  .aj-rows { display: grid; margin: 0; }
-  .aj-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .aj-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .aj-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .aj-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .aj-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  /* --- technical details --- */
-  .aj-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-block-end: 1px solid var(--line, #e6e6e6); }
-  .aj-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-    cursor: pointer;
-  }
-  .aj-technical summary::-webkit-details-marker { display: none; }
-  .aj-technical summary:hover, .aj-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
-  .aj-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .aj-technical[open] :global(svg) { transform: rotate(90deg); }
-  .aj-technical > div { padding-block-end: 8px; }
-
-  @media (min-width: 640px) {
-    .aj-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .aj-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (min-width: 768px) {
-    .aj-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .aj-section * { transition: none; }
-  }
-</style>

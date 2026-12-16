@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const modeChoices = [
+  {
+    situation: 'Bundle photos, PDFs, or reports into one download',
+    advice: 'Leave Mode on create, enter a name in Archive filename (without .zip), and select ZIP Extractor. Characters outside letters, digits, dots, underscores, and hyphens become hyphens.',
+  },
+  {
+    situation: 'Preview archive entries before downloading files',
+    advice: 'If you want entry indices and total compressed size before saving individual items, inspect the archive directory first.',
+    next: { label: 'Preview entries in ZIP Archive Browser', href: '/files-tools/zip-browser/' },
+  },
+  {
+    situation: 'Cut wasted bytes before packaging a batch',
+    advice: 'Stored ZIP archives do not deduplicate identical files. Check for repeated copies before bundling a folder.',
+    next: { label: 'Check for copies with Duplicate File Finder', href: '/files-tools/duplicate-files/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="zip-pack-vs-extract">
+    <h2 id="zip-pack-vs-extract" tabindex="-1">Pack stored files vs. unpack up to 30 entries</h2>
+    <p>In <strong>create</strong> mode, choosing <code>notes.txt</code>, <code>photo.jpg</code>, and <code>report.pdf</code> with <code>q3-pack</code> in <strong>Archive filename (without .zip)</strong> builds <code>q3-pack.zip</code> as a single download containing all three files at the archive root with Stored (uncompressed) entries.</p>
+    <p>Switch <strong>Mode</strong> to <strong>extract</strong> on a <code>.zip</code> file to inspect its central directory: the table shows <strong>Entry</strong>, <strong>Compressed</strong>, and <strong>Method</strong> (<code>DEFLATE</code> or <code>Stored</code>) for every file, while download buttons extract up to the first 30 entries stripped to their basenames. Only the first file runs in extract mode, and password-encrypted archives stop with an error.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="zip-mode-choices"
+    title="When to use ZIP Extractor vs. companion tools"
+    intro="Pick create to bundle files, extract to unpack up to 30 entries, or switch tools for inspection and cleanup."
+    options={modeChoices}
+  />
+</ToolLandingGuide>

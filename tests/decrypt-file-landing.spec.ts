@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -52,106 +52,8 @@ async function downloadResult(page: Page, filename: string): Promise<Buffer> {
   return readFile((await download.path())!);
 }
 
-test('decrypt-file landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    const url = new URL(request.url());
-    if (!['http:', 'https:'].includes(url.protocol)) return;
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/files-tools\/decrypt-file\/$/);
-  await expect(page.getByRole('heading', { name: 'Decrypt File', level: 1 })).toBeVisible();
-
-  for (const id of ['open-encrypted-file', 'worked-example', 'file-format', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // No downloadable examples in the guide, and no trust phrases in the guide copy.
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|stays intact|no uploads? required|zero uploads|100% local|never uploaded|not uploaded|leaves your device|stays on (your|this) device/i,
-  );
-
-  // Steps quote the real controls: file picker, Passphrase field, Decrypt File action.
-  const steps = page.locator('.df-steps');
-  await expect(steps).toContainText('Choose file');
-  await expect(steps).toContainText('Passphrase');
-  await expect(steps).toContainText('Decrypt File');
-  await expect(page.locator('section[aria-labelledby="open-encrypted-file"] a[href$="/files-tools/encrypt-file/"]')).toBeVisible();
-
-  // Worked example carries the probe-verified sizes and hashes exactly.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('notes.txt.enc');
-  await expect(worked).toContainText(`${ENC_SIZE} bytes`);
-  await expect(worked).toContainText(ENC_SHA256);
-  await expect(worked).toContainText('Decrypted to notes.txt (108 B).');
-  await expect(worked).toContainText(PLAIN_SHA256);
-  await expect(page.locator('.df-rows').first()).toContainText('Download');
-
-  // Format layout table matches the code offsets: 0-6 magic, 7-22 salt, 23-34 IV, 35-end segment.
-  const format = page.locator('section[aria-labelledby="file-format"]');
-  await expect(format.locator('.df-table tbody tr')).toHaveCount(4);
-  await expect(format).toContainText('SMENC1');
-  await expect(format).toContainText('16 bytes');
-  await expect(format).toContainText('12 bytes');
-  await expect(format).toContainText('120,000 iterations');
-  await expect(format).toContainText('encrypted-notes.txt.enc');
-  await expect(format).toContainText('notes.txt');
-
-  // The guide itself never carries the fixture passphrase value.
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(FIXTURE_PASSPHRASE);
-
-  // Main error rows quote the processor messages verbatim; detail stays closed.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('Decryption failed — wrong passphrase or corrupted file.');
-  await expect(limits).toContainText('This file does not start with the Scribbleminds SMENC1 header. Choose a file produced by Encrypt File.');
-  await expect(limits).toContainText('Enter the passphrase used to encrypt the file.');
-
-  const details = page.locator('.df-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await expect(details).toContainText('Choose at least one file first.');
-  await expect(details).toContainText('no streaming or chunking');
-  await expect(details).toContainText('51-byte');
-
-  // Fixture pair on disk matches the published sizes, hashes and layout.
-  const plain = await readFile(plainFixture);
-  const enc = await readFile(encFixture);
-  expect(plain.length).toBe(PLAIN_SIZE);
-  expect(sha256(plain)).toBe(PLAIN_SHA256);
-  expect(enc.length).toBe(ENC_SIZE);
-  expect(sha256(enc)).toBe(ENC_SHA256);
-  expect(enc.subarray(0, 7).toString('utf8')).toBe('SMENC1\n');
-  expect(enc.length - 35).toBe(PLAIN_SIZE + 16);
-  expect(enc.includes(Buffer.from('worked-example', 'utf8'))).toBe(false);
-
-  // FAQ structured data aligns with any visible FAQs (none expected for this tool).
-  const faqCount = await page.locator('.faq-item').count();
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    const faqNode = graph.find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-    if (faqCount > 0) {
-      expect(faqNode).toBeTruthy();
-      expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-        await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-      );
-      expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-        await page.locator('.faq-answer p').allTextContents(),
-      );
-    } else {
-      expect(faqNode).toBeFalsy();
-    }
-  }
-
-  expect(uploads).toEqual([]);
+test('decrypt-file landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/files-tools/decrypt-file/');
 });
 
 test('decrypt-file fixture pair replays through the real controls: byte-equal recovery and verbatim refusals', async ({ page }) => {

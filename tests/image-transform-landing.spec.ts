@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -79,112 +79,8 @@ async function runAndDownload(page: Page, expectedMeta: string) {
   return readFile((await download.path())!);
 }
 
-test('image-transform landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/image-transform/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/image-transform\/$/);
-  await expect(page.getByRole('heading', { name: 'Image Transform', level: 1 })).toBeVisible();
-
-  for (const id of ['transform-steps', 'pipeline-order', 'worked-example', 'crop-frame-math', 'limits-downloads', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  await expect(page.locator('.tool-guide-content a[download], .tool-guide-content a[href$=".zip"]')).toHaveCount(0);
-
-  const guideText = (await page.locator('.itf-section').allTextContents()).join('\n');
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // Fixture matches the worked example: 80 x 40 px, 189 B, eight blocks.
-  const fixture = await readFile(fixturePng);
-  expect(fixture.length).toBe(189);
-  await expect(sharp(fixture).metadata()).resolves.toMatchObject({ format: 'png', width: 80, height: 40, hasAlpha: true });
-  expect(await corners(fixture)).toEqual([RED, BLUE, VIOLET, YELLOW]);
-  expect(await pixel(fixture, 40, 20)).toEqual(CYAN);
-  expect(await pixel(fixture, 39, 19)).toEqual(ORANGE);
-
-  // Steps quote the real controls, defaults, staging and download names.
-  const steps = page.locator('.itf-steps');
-  await expect(steps).toContainText('Choose files');
-  await expect(steps).toContainText('Degrees');
-  await expect(steps).toContainText('Flip');
-  await expect(steps).toContainText('Crop ratio');
-  await expect(steps).toContainText('Frame thickness (px)');
-  await expect(steps).toContainText('Frame color');
-  await expect(steps).toContainText('#ffffff');
-  await expect(steps).toContainText('secondary fields');
-  await expect(steps).toContainText('Image Transform');
-  await expect(steps).toContainText(OUTPUT);
-  await expect(steps).toContainText('transformed-images.zip');
-  await expect(steps).toContainText('Transformed image (90°, flip horizontal, crop 1:1, 4px frame).');
-
-  // Pipeline order section: flip in source axes, turn, crop on rotated dims, frame outside.
-  const pipeline = page.locator('section[aria-labelledby="pipeline-order"]');
-  await expect(pipeline).toContainText('flip, turn, crop, then frame');
-  await expect(pipeline).toContainText('scale(-1, 1)');
-  await expect(pipeline).toContainText('scale(1, -1)');
-  await expect(pipeline).toContainText('computed from the rotated width and height');
-  await expect(pipeline).toContainText('crop width + 2 × frame');
-
-  // Worked example quotes probe dims and pixels exactly, incl. the cyan track.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('189 B');
-  await expect(worked).toContainText('rgb(224, 49, 49)');
-  await expect(worked).toContainText('rgb(124, 58, 237)');
-  await expect(worked).toContainText('40 × 80');
-  await expect(worked).toContainText('92 × 52');
-  await expect(worked).toContainText('48 × 48');
-  await expect(worked).toContainText('(24, 24) is orange');
-  await expect(worked).toContainText('(4, 4) to (23, 23)');
-  await expect(worked).toContainText('yellow does not appear in the combined output');
-
-  // Maths section: snap rule, no 9:16, rounding/half-pixel starts, frame clamp.
-  const math = page.locator('section[aria-labelledby="crop-frame-math"]');
-  await expect(math).toContainText('89.6 rounds');
-  await expect(math).toContainText('there is no 9:16 here');
-  await expect(math).toContainText('356 × 200');
-  await expect(math).toContainText('333 × 187');
-  await expect(math).toContainText('x 66.5');
-  await expect(math).toContainText('y 180.5');
-  await expect(math).toContainText('clamped between 0 and 120');
-  await expect(math.locator('a[href="/image-tools/flip-image/"]')).toBeVisible();
-  await expect(math.locator('a[href="/image-tools/crop-image/"]')).toBeVisible();
-
-  // Limits stay in closed details until opened, incl. the hundreds-vs-20 flag.
-  const limits = page.locator('section[aria-labelledby="limits-downloads"]');
-  const limitDetails = limits.locator('details.itf-technical');
-  await expect(limitDetails).not.toHaveAttribute('open', '');
-  await expect(limitDetails.locator('> div')).toBeHidden();
-  await limitDetails.locator('summary').click();
-  await expect(limitDetails.locator('> div')).toBeVisible();
-  await expect(limitDetails).toContainText('40,000,000 pixels');
-  await expect(limitDetails).toContainText('one image or hundreds');
-  await expect(limitDetails).toContainText('at most the first 20');
-  await expect(limitDetails).toContainText('archive.tar-transformed.png');
-  await expect(limitDetails).toContainText('not renumbered');
-  await expect(limitDetails).toContainText('stored uncompressed');
-
-  // Failure detail stays in closed details until opened, with verbatim messages.
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('no partial ZIP');
-  const failureDetails = failures.locator('details.itf-technical');
-  await expect(failureDetails).not.toHaveAttribute('open', '');
-  await expect(failureDetails.locator('> div')).toBeHidden();
-  await failureDetails.locator('summary').click();
-  await expect(failureDetails.locator('> div')).toBeVisible();
-  await expect(failureDetails).toContainText('Choose at least one image first.');
-  await expect(failureDetails).toContainText('Image exceeds the 40-megapixel browser canvas limit.');
-  await expect(failureDetails).toContainText('Could not encode image.');
-  await expect(failureDetails).toContainText('Canvas 2D context is unavailable.');
-
-  expect(uploads).toEqual([]);
+test('image-transform landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/image-transform/');
 });
 
 test('image-transform fixture runs through the real controls: (a) rotate 90 at defaults, (b) flip horizontal, (c) crop 1:1, (d) 6px frame', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -126,108 +126,8 @@ async function downloadAll(page: Page, book: CaseBook, cornerPixel: number[]) {
   }
 }
 
-test('favicon-generator landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/design-tools\/favicon-generator\/$/);
-  await expect(page.getByRole('heading', { name: 'Letter & Emoji Favicon Generator', level: 1 })).toBeVisible();
-
-  for (const id of ['generate-steps', 'sizes-and-files', 'how-the-letter-is-drawn', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // No downloadable examples in the guide, and none of the banned trust phrases.
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // Steps quote the real controls, the verbatim meta line and the three
-  // separate download links — explicitly not a ZIP.
-  const steps = page.locator('.fgen-steps');
-  await expect(steps).toContainText('Letter or emoji (1–2 chars)');
-  await expect(steps).toContainText('Background color');
-  await expect(steps).toContainText('Text color');
-  await expect(steps).toContainText('Generate Favicons');
-  await expect(steps).toContainText(META);
-  await expect(steps).toContainText('Download favicon-32x32.png');
-  await expect(steps).toContainText('Download icon-192.png');
-  await expect(steps).toContainText('Download icon-512.png');
-  await expect(steps).toContainText('There is no ZIP');
-
-  // Fixture geometry matches the published size table.
-  const book = await loadCases();
-  expect(book.meta).toBe(META);
-  expect(book.delivery).toBe('separate-download-links');
-  expect(book.sizes.map((row) => row.size)).toEqual([32, 192, 512]);
-  expect(book.sizes.map((row) => row.fontSizePx)).toEqual([18, 108, 287]);
-  expect(book.downloads.map((row) => row.filename)).toEqual([
-    'favicon-32x32.png',
-    'icon-192.png',
-    'icon-512.png',
-  ]);
-  const emojiCase = book.cases.find((entry) => entry.name === 'single-emoji-surrogate-pair');
-  expect(emojiCase).toMatchObject({ normalizedText: '🚀', textLengthUnits: 2 });
-  const emptyCase = book.cases.find((entry) => entry.name === 'empty-falls-back-to-S');
-  expect(emptyCase?.normalizedText).toBe('S');
-
-  const tableSection = page.locator('section[aria-labelledby="sizes-and-files"]');
-  await expect(tableSection).toContainText('favicon-32x32.png');
-  await expect(tableSection).toContainText('icon-192.png');
-  await expect(tableSection).toContainText('icon-512.png');
-  await expect(tableSection).toContainText('32 × 32');
-  await expect(tableSection).toContainText('192 × 192');
-  await expect(tableSection).toContainText('512 × 512');
-  await expect(tableSection).toContainText('18 px');
-  await expect(tableSection).toContainText('108 px');
-  await expect(tableSection).toContainText('287 px');
-  await expect(tableSection).toContainText('No favicon.ico is written');
-
-  // Fixed font fraction, full-square background, emoji-font note and the
-  // distinction from the ICO-writing sibling tool.
-  const drawn = page.locator('section[aria-labelledby="how-the-letter-is-drawn"]');
-  await expect(drawn).toContainText('56% of the canvas side');
-  await expect(drawn).toContainText('One character and two characters use the same size');
-  await expect(drawn).toContainText('painted over the entire square');
-  await expect(drawn).toContainText('emoji font on the device');
-  await expect(drawn).toContainText('64 px PNG');
-
-  // Visible limits: two characters, empty falls back to S, three fields only.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('falls back to the letter S');
-  await expect(limits).toContainText('Three controls only');
-
-  // Technical detail (UTF-16 counting, drawing position, the one error
-  // message) stays in a closed disclosure until opened.
-  const details = page.locator('.fgen-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').click();
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('UTF-16');
-  await expect(details).toContainText('maxlength 2');
-  await expect(details).toContainText('ABC becomes AB');
-  await expect(details).toContainText('16.96');
-  await expect(details).toContainText('Canvas failed');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    expect(graph.find((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBeUndefined();
-  }
-
-  expect(uploads).toEqual([]);
+test('favicon-generator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/design-tools/favicon-generator/');
 });
 
 test('favicon-generator replay: defaults produce the three PNGs at 32, 192 and 512 with the blue background corner', async ({ page }) => {
@@ -300,7 +200,7 @@ test('favicon-generator landing reflows at tablet and desktop widths without hor
     await page.setViewportSize({ width, height: 900 });
     await page.goto(ROUTE);
     await expectPublicGuide(page);
-    await expect(page.locator('.fgen-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

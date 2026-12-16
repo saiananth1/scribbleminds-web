@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -100,65 +100,8 @@ async function loadBoth(page: Page) {
   await fileInput(page).setInputFiles([redFixture, blueFixture]);
 }
 
-test('image-viewer landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const book = await loadCases();
-  const cases = byName(book.cases);
-  const worked = cases.get('worked example cumulative sequence')!.rows!;
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/image-viewer\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['choose-and-step', 'worked-example', 'how-the-preview-transforms', 'limits-and-preview']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  const steps = page.locator('section[aria-labelledby="choose-and-step"]');
-  await expect(steps).toContainText('Choose images');
-  await expect(steps).toContainText('← Previous');
-  await expect(steps).toContainText('Next →');
-  await expect(steps).toContainText('Zoom −');
-  await expect(steps).toContainText('Zoom +');
-  await expect(steps).toContainText('Rotate 90°');
-  await expect(steps).toContainText('Flip horizontal');
-  await expect(steps).toContainText('Flip vertical');
-  await expect(steps).toContainText('aria-current');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // The worked table carries the probe-verified counter/transform states.
-  const example = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(example.locator('tbody tr')).toHaveCount(worked.length);
-  for (const row of worked) {
-    await expect(example).toContainText(row.counter);
-    await expect(example).toContainText(row.transform);
-  }
-
-  const how = page.locator('section[aria-labelledby="how-the-preview-transforms"]');
-  await expect(how).toContainText('scale(x, y)');
-  await expect(how).toContainText('1.25');
-  await expect(how).toContainText('0.2 and 6');
-  await expect(how).toContainText('0, 90, 180, 270');
-
-  const limits = page.locator('section[aria-labelledby="limits-and-preview"]');
-  await expect(limits).toContainText('No save, download or export');
-  await expect(limits).toContainText('No dimensions, size or format readout');
-  await expect(limits).toContainText('No pan, wheel zoom, pinch zoom or percentage readout');
-  await expect(limits).toContainText('No images found. Choose an image file to try again.');
-
-  const details = limits.locator('details.iv-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
+test('image-viewer landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/image-viewer/');
 });
 
 test('image-viewer live replay: load, worked sequence, wrap, thumbnail, zoom clamps, rotate, flips, preview click and arrow keys', async ({ page }) => {

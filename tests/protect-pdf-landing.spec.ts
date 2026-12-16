@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { createHash } from 'node:crypto';
 import { access, readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
@@ -44,54 +44,8 @@ async function readText(bytes: Uint8Array, password?: string) {
   }
 }
 
-test('protect-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  await page.goto('/pdf-tools/protect-pdf/');
-  await expectPublicGuide(page);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/protect-pdf\/$/);
-  await expect(page.getByRole('heading', { name: 'Password Protect PDF', level: 1 })).toBeVisible();
-
-  // The working tool stays above the guide.
-  const toolPos = await page.evaluate(() => {
-    const form = document.querySelector('form[data-browser-tool]');
-    const guide = document.querySelector('#open-vs-owner');
-    if (!form || !guide) return -1;
-    return form.compareDocumentPosition(guide) & Node.DOCUMENT_POSITION_FOLLOWING ? 1 : 0;
-  });
-  expect(toolPos).toBe(1);
-
-  for (const id of ['open-vs-owner', 'password-limits', 'verify-protection', 'protect-steps']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Open vs owner, as the worker actually implements it.
-  const openSection = page.locator('section[aria-labelledby="open-vs-owner"]');
-  await expect(openSection).toContainText('open (user) password');
-  await expect(openSection).toContainText('random owner password');
-  await expect(openSection).toContainText('never shown to you and is not saved anywhere');
-  await expect(openSection).toContainText('does not set print, copy or edit restrictions');
-  // Verified encryption facts (qpdf-wasm --bits=256; probe showed V5/R6/AESv3).
-  await expect(openSection).toContainText('owner password is random and discarded');
-  await expect(openSection).toContainText('open password');
-  await expect(openSection).toContainText('AES-256');
-
-  // Grounded limits and verbatim error wording from qpdf-client.ts / qpdf-worker.ts.
-  const limits = page.locator('section[aria-labelledby="password-limits"]');
-  await expect(limits).toContainText('up to 10 MB and 100 pages');
-  await expect(limits).toContainText('-protected.pdf');
-  await expect(limits).toContainText('1 to 127 UTF-8 bytes');
-  await expect(limits).toContainText('Enter a password of 1 to 127 UTF-8 bytes.');
-  await expect(limits).toContainText('Passwords do not match. Re-enter the same password in both fields.');
-  await expect(limits).toContainText('Choose an unlocked PDF to protect.');
-
-  // Post-download verification guidance.
-  const verify = page.locator('section[aria-labelledby="verify-protection"]');
-  await expect(verify).toContainText('opening without a password means it failed');
-  await expect(verify).toContainText('Try a wrong password');
-
-  await expect(page.locator('.howto-steps > li')).toHaveCount(4);
-  await expect(page.locator('section[aria-labelledby="protect-steps"]')).toContainText('Protect PDF');
-  await expect(page.locator('section[aria-labelledby="protect-steps"]')).toContainText('Choose an unlocked PDF to protect.');
+test('protect-pdf landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/protect-pdf/');
 });
 
 test('FAQs match JSON-LD with no public samples', async ({ page }) => {
@@ -121,7 +75,7 @@ test('landing reflows at 320, 768 and desktop widths without horizontal page scr
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/pdf-tools/protect-pdf/');
     await expectPublicGuide(page);
-    await expect(page.locator('#verify-protection')).toBeVisible();
+    await expect(page.locator('.guide-tip')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
 });

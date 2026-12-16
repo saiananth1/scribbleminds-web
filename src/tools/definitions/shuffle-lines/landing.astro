@@ -1,0 +1,52 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const shuffleChoices = [
+  {
+    situation: 'Prize draws and team picks where every name must stay in the draw',
+    advice: 'Shuffle the full list exactly as pasted so each entry keeps its chance. Repeated names stay in, so dedupe first when each person should appear only once.',
+  },
+  {
+    situation: 'Blank rows scattering gaps through the shuffled result',
+    advice: 'Clear empty lines before shuffling so the result reads as one compact list.',
+    next: { label: 'Delete blank lines first', href: '/text-tools/remove-empty-lines/' },
+  },
+  {
+    situation: 'A shuffled list you want to tidy back into order',
+    advice: 'Sort the shuffled result A to Z to recover an ordered list for checking or printing.',
+    next: { label: 'Sort the list A to Z', href: '/text-tools/sort-lines/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="shuffle-lines-example">
+    <h2 id="shuffle-lines-example" tabindex="-1">Example: setting a fair quiz night order</h2>
+    <p>Paste these five names, one per line, to draw a speaking order:</p>
+    <pre><code>Ana
+Ben
+Chloe
+Dev
+Elif</code></pre>
+    <p>The tool reports <strong>Shuffled 5 line(s)</strong> and returns the same five names in a new random order. No name is added, removed, or edited.</p>
+    <p>Select Shuffle Lines again for another order. Short lists can land near the original sequence, so deal again until the mix feels fair.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="shuffle-lines-decisions"
+    title="Getting a useful shuffle"
+    intro="Decide what the list should look like before and after the random order."
+    options={shuffleChoices}
+  />
+</ToolLandingGuide>

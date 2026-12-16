@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,290 +10,37 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing, locale } = Astro.props;
-const bmpPngHref = localizedPath('/image-tools/bmp-to-png/', locale);
-const resizeHref = localizedPath('/image-tools/resize-image/', locale);
-const sections = [
-  { id: 'convert-steps', label: 'Convert BMP to WebP' },
-  { id: 'worked-example', label: 'Worked example' },
-  { id: 'quality-alpha', label: 'WebP quality and transparency' },
-  { id: 'limits-and-failures', label: 'Limits and failures' },
-];
+const { marketing, slug } = Astro.props;
 
-// Worked-example numbers verified with .scratch/bmp-to-webp-probe/probe.mjs, which mirrors
-// src/tools/image/image-codecs.ts (identify: BM and length > 54; readImages frameCount 1, ping
-// then read with dimension checks, autoOrient, ICC to sRGB, strip, depth 8; resize fit-inside
-// Lanczos; WebP prepareOutput: quality = typed value ?? 100, lossless define only when quality
-// is undefined, method 3, no alpha removal) using the repo Magick WASM x86 build. Source BMPs
-// are the hand-built test assets under tests/fixtures/examples/bmp-to-webp/ (copied from the
-// bmp-to-png fixtures), never served here. Equivalence limit: sharp cannot decode BMP in this
-// environment, so outputs were cross-checked by sharp decoding the probe WebPs against the
-// hand-built logical pixels, not a second BMP decoder. Animated GIF/WebP inputs are not BMP
-// sources; probe variant results beyond the plain 24-bit and 32-bit files are noted as probes.
+const convertChoices = [
+  {
+    situation: 'Bitmap feels too heavy for a web page',
+    advice: 'Convert with blank size and quality fields for a lossless WebP that looks identical. The page serves the same artwork from a far smaller file.',
+  },
+  {
+    situation: 'Transparent logo saved as BMP',
+    advice: 'Leave quality blank so see-through areas and soft edges survive. Check the download against a plain backdrop before publishing.',
+    next: { label: 'Shrink the WebP further', href: '/image-tools/compress-image/' },
+  },
+  {
+    situation: 'Uploader rejects the WebP file',
+    advice: 'Some older forms still accept only classic formats. Convert the same BMP straight to JPG or PNG instead of re-encoding the WebP.',
+    next: { label: 'Convert BMP to JPG', href: '/image-tools/bmp-to-jpg/' },
+  },
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-
-  <section class="bw-section" aria-labelledby="convert-steps">
-    <h2 id="convert-steps" tabindex="-1">Convert a BMP to WebP</h2>
-    <ol class="bw-steps">
-      <li>
-        <h3>Choose BMP</h3>
-        <p>Under <strong>Source image</strong>, select <strong>Choose BMP</strong> or drag one <code>.bmp</code> file into the area above. One BMP is converted per run; the check reads the <code>BM</code> header inside the file, not just the extension.</p>
-      </li>
-      <li>
-        <h3>Leave the size blank, or set one side</h3>
-        <p><strong>Width (px)</strong> and <strong>Height (px)</strong> blank keep the decoded size. One side set scales the other proportionally; both set fit the picture inside them without changing its shape.</p>
-      </li>
-      <li>
-        <h3>Leave WebP quality blank for lossless, or type 1–100</h3>
-        <p>Clearing <strong>WebP quality</strong> gives the lossless encode described below. Typing any value from 1 to 100 switches that encode to lossy WebP at that quality — including 100.</p>
-      </li>
-      <li>
-        <h3>Convert BMP to WebP, then download</h3>
-        <p>Select <strong>Convert BMP to WebP</strong>, then use <strong>Download image</strong> for the <code>.webp</code> file. The name keeps the source base name — <code>photo.bmp</code> downloads as <code>photo.webp</code>.</p>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="bmp-to-webp-example">
+    <h2 id="bmp-to-webp-example" tabindex="-1">Example: a bulky bitmap ready for the web</h2>
+    <p>A bitmap saved by an older paint program opens fine on the desktop but feels heavy as a page asset. Convert it here with the size fields blank and the download keeps the same artwork with transparency intact.</p>
+    <p>Blank quality means lossless WebP, so the result looks identical next to the original while weighing far less. Use that file directly in a page or hand it to any uploader that accepts WebP.</p>
   </section>
 
-  <section class="bw-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">Worked example: bottom-up rows, then a VP8L file</h2>
-    <p>
-      The measured test file is a 64 × 32 px, 6,198-byte, 24-bit BMP in four 16 px vertical bands: red
-      <code>220, 36, 34</code>, blue <code>34, 84, 220</code>, a third band that is green
-      <code>36, 180, 90</code> in its top half and purple <code>120, 50, 160</code> in its bottom half,
-      and amber <code>240, 200, 40</code>. BMP rows are stored bottom row first, so that split band is
-      the tell: a decoder that ignored the row order would swap the green and purple. With size and
-      quality blank, the download is a 94-byte WebP (<code>RIFF</code>/<code>WEBP</code> with a
-      <code>VP8L</code> lossless chunk) at 64 × 32 px, and every decoded pixel matches the BMP pixels
-      exactly — maximum difference 0, band edges included. A 24-bit BMP has no alpha, so that file is
-      fully opaque and its WebP carries no alpha channel.
-    </p>
-    <dl class="bw-rows">
-      <div>
-        <dt>Band centres at full size</dt>
-        <dd>Red <code>220, 36, 34, 255</code>, blue <code>34, 84, 220, 255</code>, green <code>36, 180, 90, 255</code> at (40, 8), purple <code>120, 50, 160, 255</code> at (40, 24) and amber <code>240, 200, 40, 255</code> at (56, 8) — green on top and purple below, in both the logical BMP and the lossless WebP.</dd>
-      </div>
-      <div>
-        <dt>Width set to 32, quality still blank</dt>
-        <dd>The same file downloads at 32 × 16 px (170 bytes in the measured probe, still <code>VP8L</code>). The red, blue, green and amber centres keep their values, and purple stays in the bottom half of the third band.</dd>
-      </div>
-      <div>
-        <dt>Quality set to 75 instead</dt>
-        <dd>A lossy WebP (130 bytes, a simple <code>VP8</code> chunk with no <code>VP8X</code> header, because this source has no alpha) at the same 64 × 32 px. Interior centres moved by at most 2 units in one channel, the whole-image average difference was about 2.71 units per channel, and pixels on the sharp band edges shifted by up to 78 units in one channel.</dd>
-      </div>
-    </dl>
-    <p>
-      Byte counts are for this flat-band picture in the measured probe, not a promise for photographs:
-      a detailed BMP lands at a different size in either mode. Lossless here means lossless against the
-      pixels after BMP decoding and the colour mapping below — the BMP stores its pixels uncompressed,
-      so nothing was discarded before that mapping unless the source depth itself was lower.
-    </p>
-  </section>
-
-  <section class="bw-section" aria-labelledby="quality-alpha">
-    <h2 id="quality-alpha" tabindex="-1">Blank quality is lossless; a typed quality is lossy, with alpha kept either way</h2>
-    <p>
-      The encode is chosen by whether the quality field has a value, not by which number you type. Blank sets
-      quality 100 with the WebP lossless setting on and method 3. Entering 1–100 sets that quality with
-      lossless off and method 3 — so a typed 100 is still the lossy encoder, just at its highest setting
-      (142 bytes and the same maximum edge difference in the probe for this file).
-    </p>
-    <p>
-      Transparency is not removed for WebP. A second check picture — 64 × 32 px, 8,246 bytes, 32-bit with a
-      plain 40-byte header and four bands at alpha 255, 255, 128 and 0 — downloads with quality blank as a
-      78-byte <code>VP8L</code> WebP keeping those levels exactly, including alpha 128 on the third band
-      and alpha 0 with RGB <code>0, 0, 0</code> on the fourth, with nothing filled behind the picture. At
-      typed quality 75 that file instead becomes a 178-byte lossy WebP with a <code>VP8X</code> header plus
-      an alpha chunk: alpha stayed unchanged in the probe, interiors moved by at most a few units, and the
-      maximum channel difference was 49. That <code>VP8X</code> header appears only when the picture carries
-      alpha — the opaque example above stayed a simple lossy file. Nothing is filled white or black behind
-      the picture, which is the difference from <code>BMP to JPG</code>, where JPG has no alpha channel.
-      When the receiving program does not read WebP at all, <a href={bmpPngHref}>BMP to PNG</a> is the
-      closer copy.
-    </p>
-    <p>
-      Colour is normalised while the BMP is decoded: recorded orientation is applied to the pixels, an ICC
-      profile is mapped to 8-bit sRGB (otherwise the sRGB space is set), depth becomes 8 bits, and embedded
-      metadata is stripped. Rows are also read in BMP order — blue, green, red per pixel, each row padded
-      to a multiple of four bytes — so a 5 × 3 px probe BMP (102 bytes, one padding byte per 15-byte row)
-      became a 118-byte <code>VP8L</code> WebP with distinct corners such as top-left
-      <code>255, 0, 0, 255</code> and bottom-left <code>200, 100, 50, 255</code> still in place. One BMP
-      caveat to check: in decoder probes, 32-bit files whose newer V4 or V5 header declares colour masks
-      kept the alpha levels above, while a 40-byte header followed by trailing colour masks lost them.
-      BMP's fourth byte is officially unused in a plain header and readers differ on it, so treat the
-      transparency of an unfamiliar BMP as a file to verify before relying on it.
-    </p>
-  </section>
-
-  <section class="bw-section" aria-labelledby="limits-and-failures">
-    <h2 id="limits-and-failures" tabindex="-1">Limits and refusal messages</h2>
-    <p>
-      One BMP up to 16 MB, 4,096 px on either side and 12.5 megapixels. A refused run produces no download.
-    </p>
-    <details class="bw-technical">
-      <summary>Limits, output name and every refusal message <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="bw-rows bw-rows-failures">
-          <div>
-            <dt>Input file and caps</dt>
-            <dd>
-              One <code>.bmp</code> up to 16 MB. The picture can be up to 4,096 px per side and
-              12.5 megapixels; those caps are checked before any resizing, so setting a smaller Width cannot
-              rescue an input that is already over them. Width and Height accept whole numbers from 1 to
-              4,096 px and fit the picture inside the box without changing its shape. WebP quality accepts a
-              whole number from 1 to 100; clear it to return to the blank-field lossless encode. For an exact
-              output size first, use <a href={resizeHref}>Resize Image</a> on a copy.
-            </dd>
-          </div>
-          <div>
-            <dt>Output</dt>
-            <dd>
-              A single-frame WebP named after the source (<code>photo.bmp</code> → <code>photo.webp</code>),
-              verified as WebP data before download. Path separators and control characters in the name are
-              replaced with underscores, and a name left empty once its extension is removed falls back to
-              <code>image</code>. With both size fields blank it keeps the decoded width and height; metadata
-              stripped at decode time does not carry into the WebP.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
-            <dd>The bytes are not a readable BMP — commonly a different format renamed to <code>.bmp</code>, a file of 54 bytes or fewer (the check requires the <code>BM</code> header on a longer file), or a BMP whose header or pixel rows are damaged or truncated (a probe file cut to its first 100 bytes stopped with this message). Re-export a genuine BMP and check that it opens outside this tool.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
-            <dd>The picture is over 4,096 px on a side or over 12.5 megapixels. Make a smaller BMP copy and retry; the size fields here are applied after this check. A BMP over the side cap can be stopped earlier by the decoder's opening size read with the could-not-be-read message above instead — in the probe the 4,097 px-wide file failed there — and either way there is no download and resizing cannot rescue it.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
-            <dd>A Width, Height or WebP quality value was not a whole number in range (1–4,096 px, or 1–100 for quality). Clear the field to keep the original side — clearing quality returns you to the lossless encode — or type a valid value and convert again.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
-            <dd>The WebP encode failed on this device. Reducing Width or Height is the practical next step; clearing a typed quality also changes the encode from lossy to lossless.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
-            <dd>Conversion ran out of time on this device. A smaller BMP is the reliable fix; retrying the same large file usually reaches the same stop.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
-            <dd>The decoding worker itself failed to start on this device. Reload the page and convert again; a file that stops here never reached the file checks above.</dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
+  <ToolGuideOptions
+    id="bmp-to-webp-decisions"
+    title="Getting a web-ready result"
+    intro="One conversion covers most bitmaps; pick the path that matches your destination."
+    options={convertChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .bw-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .bw-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .bw-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .bw-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .bw-section p { margin: 0; max-inline-size: 74ch; overflow-wrap: break-word; }
-  .bw-section a {
-    color: var(--primary-pressed, #1c44dc);
-    text-underline-offset: 3px;
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-  }
-  .bw-section a:hover, .bw-section a:focus-visible { text-decoration-thickness: 2px; }
-  .bw-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- steps --- */
-  .bw-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: bw-step;
-  }
-  .bw-steps li {
-    counter-increment: bw-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .bw-steps li::before {
-    content: counter(bw-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-variant-numeric: tabular-nums;
-  }
-  .bw-steps p { margin: 0; }
-
-  /* --- labelled rows --- */
-  .bw-rows { display: grid; margin: 0; }
-  .bw-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .bw-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .bw-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .bw-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .bw-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
-
-  /* --- technical details --- */
-  .bw-technical { border-block: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .bw-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    cursor: pointer;
-    list-style: none;
-  }
-  .bw-technical summary::-webkit-details-marker { display: none; }
-  .bw-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .bw-technical[open] summary :global(svg) { transform: rotate(90deg); }
-  .bw-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
-  .bw-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .bw-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .bw-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .bw-section * { transition: none; }
-  }
-</style>

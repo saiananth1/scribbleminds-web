@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -42,63 +42,8 @@ async function generate(page: Page) {
   return readFile((await download.path())!);
 }
 
-test('app-icon-generator landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/app-icon-generator/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/app-icon-generator\/$/);
-  await expect(page.getByRole('heading', { name: 'App Icon Generator', level: 1 })).toBeVisible();
-
-  for (const id of ['generate-steps', 'sizes-in-zip', 'crop-and-transparency', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  expect(await page.locator('.ai-technical').evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // The published fixture is the 512 × 512 source the worked example describes.
-  const published = await readFile(examplePng);
-  await expect(sharp(published).metadata()).resolves.toMatchObject({ format: 'png', width: 512, height: 512 });
-  expect(await pixel(published, 4, 4)).toEqual([220, 38, 38, 255]); // top-left red quadrant
-  expect(await pixel(published, 508, 4)).toEqual([22, 163, 74, 255]); // top-right green quadrant
-  expect(await pixel(published, 256, 256)).toEqual([255, 255, 255, 255]); // white centre
-
-  // Steps quote the real controls; the table lists the exact ZIP contents.
-  const steps = page.locator('.ai-steps');
-  await expect(steps).toContainText('Choose file');
-  await expect(steps).toContainText('App Icon Generator');
-  await expect(steps).toContainText('Generated 12 app-icon sizes as ZIP.');
-  await expect(steps).toContainText('app-icons.zip');
-  const rows = page.locator('.ai-table tbody tr');
-  await expect(rows).toHaveCount(12);
-  for (const size of SIZES) {
-    await expect(page.locator('.ai-table')).toContainText(`icon-${size}.png`);
-    await expect(page.locator('.ai-table')).toContainText(`${size} × ${size}`);
-  }
-  await expect(page.locator('section[aria-labelledby="crop-and-transparency"]')).toContainText('no padding added');
-  await expect(page.locator('section[aria-labelledby="crop-and-transparency"]')).toContainText('centre kept');
-  await expect(page.locator('section[aria-labelledby="crop-and-transparency"]')).toContainText('transparent corners stay transparent in all twelve PNGs');
-  await expect(page.locator('section[aria-labelledby="if-it-fails"]')).toContainText('Choose a square logo image first.');
-
-  // Visible FAQs and structured data align 1:1 (this tool currently ships none).
-  const visibleFaqs = await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim()));
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = (jsonLd['@graph'] ?? []).find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (faqNode) {
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleFaqs);
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-      await page.locator('.faq-answer p').allTextContents(),
-    );
-  } else {
-    expect(visibleFaqs).toEqual([]);
-  }
-
-  expect(uploads).toEqual([]);
+test('app-icon-generator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/app-icon-generator/');
 });
 
 test('app-icon-generator fixture runs through the real controls: 12 square PNGs in one ZIP, centre-crop, refusals', async ({ page }) => {

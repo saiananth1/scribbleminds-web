@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -83,109 +83,8 @@ function wideBmp() {
   return buffer;
 }
 
-test('bmp-to-png landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/bmp-to-png/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/bmp-to-png\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert BMP to PNG', level: 1 })).toBeVisible();
-
-  // No downloadable examples in the guide, and none of the banned trust phrases in the visible copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|stays intact|no uploads? required|zero uploads/i,
-  );
-
-  // Section shell: section headings focusable, back-to-tool link.
-  for (const id of ['convert-steps', 'worked-example', 'alpha-rows-color', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Test fixtures: hand-built BMP headers (sharp has no BMP decoder here, so source pixels are
-  // asserted through the converted PNGs in the live replay, not by decoding the BMP again).
-  const bands = await readFile(fixtureBands);
-  expect(bands.length).toBe(6198);
-  expect(bands.subarray(0, 2).toString('ascii')).toBe('BM');
-  expect(bands.readInt32LE(18)).toBe(64);
-  expect(bands.readInt32LE(22)).toBe(32); // positive height: bottom-up row order
-  expect(bands.readUInt16LE(28)).toBe(24);
-  const padded = await readFile(fixturePadded);
-  expect(padded.length).toBe(102); // 54 header + 3 rows x 16-byte stride (15 pixel bytes + 1 pad)
-  expect(padded.subarray(0, 2).toString('ascii')).toBe('BM');
-  expect(padded.readInt32LE(18)).toBe(5);
-  expect(padded.readInt32LE(22)).toBe(3);
-  const bandsAlpha = await readFile(fixtureBandsAlpha);
-  expect(bandsAlpha.length).toBe(8246);
-  expect(bandsAlpha.readUInt32LE(14)).toBe(40); // plain BITMAPINFOHEADER, no trailing masks
-  expect(bandsAlpha.readUInt16LE(28)).toBe(32);
-
-  // Steps quote the real controls; the worked example carries the probe-verified numbers.
-  const steps = page.locator('.bp-steps');
-  await expect(steps).toContainText('Choose BMP');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('Convert BMP to PNG');
-  await expect(steps).toContainText('photo.png');
-  const example = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(example).toContainText('64 × 32');
-  await expect(example).toContainText('6,198 B');
-  await expect(example).toContainText('129 B');
-  await expect(example).toContainText('220, 36, 34');
-  await expect(example).toContainText('120, 50, 160');
-  await expect(example).toContainText('bottom row first');
-  await expect(example).toContainText('Width to 32');
-  await expect(example).toContainText('355 B');
-  await expect(example).toContainText('192 B');
-
-  // Alpha/rows/colour truths: plain 32-bit alpha exact (incl. 128 and 0), header-form caveat,
-  // 24-bit opacity, BGR + padding probe, 8-bit sRGB mapping.
-  const alpha = page.locator('section[aria-labelledby="alpha-rows-color"]');
-  await expect(alpha).toContainText('alpha 128');
-  await expect(alpha).toContainText('8,246 B');
-  await expect(alpha).toContainText('trailing colour masks');
-  await expect(alpha).toContainText('24-bit BMP has no alpha');
-  await expect(alpha).toContainText('102 B');
-  await expect(alpha).toContainText('147 B');
-  await expect(alpha).toContainText('8-bit sRGB');
-  await expect(alpha.locator('a[href="/image-tools/bmp-to-jpg/"]')).toBeVisible();
-  await expect(alpha.locator('a[href="/image-tools/resize-image/"]')).toBeVisible();
-
-  // Limits and failure wording live in closed detail until opened.
-  const details = page.locator('.bp-technical');
-  await expect(details).not.toHaveAttribute('open', '');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText(
-    'This file could not be read as a supported image. Choose a valid file in one of the listed formats.',
-  );
-  await expect(details).toContainText(
-    'This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.',
-  );
-  await expect(details).toContainText('Check the image settings and try again.');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('bmp-to-png landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/bmp-to-png/');
 });
 
 test('bmp-to-png test fixtures run through the real controls: bottom-up and padded rows exact, 32-bit alpha preserved, published refusals', async ({ page }) => {

@@ -1,0 +1,90 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const conversionChoices = [
+  {
+    situation: 'Validate or minify the generated JSON',
+    advice: 'YAML → JSON always outputs 2-space formatted JSON. Open the JSON formatter when you need key sorting, minification, or a formatted.json download.',
+    next: { label: 'Format or minify in JSON Formatter', href: '/developer-tools/json-formatter/' },
+  },
+  {
+    situation: 'YAML with anchors, | blocks, or flow arrays',
+    advice: 'The built-in YAML parser covers indented mappings and - lists only. Inspect complex multi-document YAML in the YAML formatter first.',
+    next: { label: 'Check YAML syntax in YAML Formatter', href: '/developer-tools/yaml-formatter/' },
+  },
+  {
+    situation: 'Compare nested configuration keys flatly',
+    advice: 'After converting YAML settings to JSON, flatten nested sections into dot-notation paths for quick key comparisons or environment variables.',
+    next: { label: 'Flatten keys in Flatten Nested JSON', href: '/data-tools/json-flatten/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="yaml-json-example">
+    <h2 id="yaml-json-example" tabindex="-1">Example: YAML service block to 2-space JSON</h2>
+    <p>Indented mappings, typed scalars (<code>8080</code>, <code>true</code>), and hyphenated list items convert to typed JSON properties, while <code>#</code> comment lines are skipped:</p>
+    <div class="yj-example">
+      <p class="yj-label">YAML input</p>
+      <pre><code># service config
+service: catalog
+port: 8080
+enabled: true
+regions:
+  - us-east
+  - eu-west</code></pre>
+      <p class="yj-label">JSON output</p>
+      <pre><code>&#123;
+  "service": "catalog",
+  "port": 8080,
+  "enabled": true,
+  "regions": [
+    "us-east",
+    "eu-west"
+  ]
+&#125;</code></pre>
+    </div>
+    <p>In the reverse direction, <strong>JSON → YAML</strong> indents nested maps by two spaces and quotes strings that contain colons, hashes, quotes, newlines, or leading/trailing spaces. Inline YAML flow literals such as <code>[a, b]</code> remain plain strings when converting YAML to JSON, and blank input raises <code>Enter YAML or JSON to convert.</code></p>
+  </section>
+
+  <ToolGuideOptions
+    id="yaml-json-next-steps"
+    title="Follow up on converted config files"
+    intro="Use a validator or flattener depending on whether you need strict YAML parsing, minified JSON, or flat keys."
+    options={conversionChoices}
+  />
+</ToolLandingGuide>
+
+<style>
+  .yj-example {
+    display: grid;
+    gap: 8px 20px;
+    margin-block: 20px;
+    min-inline-size: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .yj-label { font-weight: 600; }
+  .yj-example pre {
+    margin: 0;
+    padding: 16px;
+    background: var(--canvas-softer);
+    overflow: auto;
+    font-size: .875rem;
+    line-height: 1.6;
+  }
+  @media (min-width: 640px) {
+    .yj-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .yj-label { grid-row: 1; }
+  }
+</style>

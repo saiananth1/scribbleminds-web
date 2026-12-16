@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -94,86 +94,8 @@ async function expectExactModulo(page: Page, entry: ModuloCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('modulo-calculator landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const cases = byName(await loadCases());
-  expect(cases.get('defaults unchanged 173 mod 12')!.expected!.meta).toBe('173 mod 12 = 5');
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/utilities-tools\/modulo-calculator\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['compute-modulo', 'worked-examples', 'how-the-signs-work', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and outputs; there is no example download.
-  const steps = page.locator('section[aria-labelledby="compute-modulo"] .mc-steps');
-  await expect(steps).toContainText('Dividend (A)');
-  await expect(steps).toContainText('Divisor (B)');
-  await expect(steps).toContainText('Compute Modulo');
-  await expect(steps).toContainText('173 mod 12 = 5');
-  await expect(steps).toContainText('Quotient (floor)');
-  await expect(steps).toContainText('Remainder (mod)');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verified outputs: the defaults, the
-  // negative dividend where trunc differs from floor, and fractions kept.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('173 mod 12 = 5');
-  await expect(examples).toContainText('Quotient (floor): 14');
-  await expect(examples).toContainText('Remainder (mod): 5');
-  await expect(examples).toContainText('-173 mod 12 = -5');
-  await expect(examples).toContainText('Quotient (floor): -14');
-  await expect(examples).toContainText('Remainder (mod): -5');
-  await expect(examples).toContainText('7.5 mod 2 = 1.5');
-  await expect(examples).toContainText('Remainder (mod): 1.5');
-  await expect(examples).toContainText('24 mod 12 = 0');
-  await expect(examples).toContainText('5 mod 12 = 5');
-  await expect(examples).toContainText('0 mod 12 = 0');
-
-  // The how section states the dividend-sign rule and the trunc check.
-  const how = page.locator('section[aria-labelledby="how-the-signs-work"]');
-  await expect(how).toContainText('cut off toward zero');
-  await expect(how).toContainText('sign of the dividend');
-  await expect(how).toContainText('173 mod -12 = 5');
-  await expect(how).toContainText('-173 mod -12 = -5');
-  await expect(how).toContainText('a remainder of 7');
-  await expect(how).toContainText('7.5 mod 2.5 = 0');
-
-  // Limits quote the refusal, the empty-dividend reading and kept decimals.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('Divisor cannot be zero.');
-  await expect(limits).toContainText('reports 0 mod 12 = 0');
-  await expect(limits).toContainText('7.5 mod 2 behaves as 7.5, not');
-  await expect(limits).toContainText('Remainder (mod): 1.5');
-
-  // Technical detail stays in a closed disclosure until opened.
-  const details = page.locator('section[aria-labelledby="limits-and-errors"] .mc-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('173 mod -12 = 5 (Quotient (floor): -14)');
-  await expect(details).toContainText('-5 mod 12 = -5');
-  await expect(details).toContainText('-24 mod 12 = 0');
-  await expect(details).toContainText('floors to -15 but is shown as -14');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('modulo-calculator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/utilities-tools/modulo-calculator/');
 });
 
 test('modulo-calculator replay: every live fixture case produces the exact meta line and rows', async ({ page }) => {

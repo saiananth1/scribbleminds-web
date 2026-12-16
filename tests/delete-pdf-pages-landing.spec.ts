@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
@@ -40,72 +40,8 @@ async function pick(page: Page, path: string) {
   await picker.setFiles(path);
 }
 
-test('delete-pdf-pages landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/delete-pdf-pages/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/delete-pdf-pages\/$/);
-  await expect(page.getByRole('heading', { name: 'Delete PDF Pages', level: 1 })).toBeVisible();
-
-  // Section shell: section headings focusable, back-to-tool links.
-  for (const id of ['delete-steps', 'file-requirements', 'bookmarks-links', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Example numbers match the probe-generated files; printed text does not renumber.
-  const input = await readFile(exampleInput);
-  const output = await readFile(exampleOutput);
-  expect(input.length).toBe(1983);
-  expect(output.length).toBe(1460);
-  expect(output.length).toBeLessThan(input.length);
-  expect(await readTexts(output)).toEqual(expectedKeptTexts);
-
-  // Steps quote the real controls and checked-means-delete semantics.
-  const steps = page.locator('.dp-steps');
-  await expect(steps).toContainText('Choose PDF');
-  await expect(steps).toContainText('Preview');
-  await expect(steps).toContainText('50% to 500%');
-  await expect(steps).toContainText('Select page 2');
-  await expect(steps).toContainText('Clear page selection');
-  await expect(steps).toContainText('Delete selected pages');
-  await expect(steps).toContainText('-pages-deleted');
-
-  // Requirements carry the verified caps; recovery names the verbatim errors.
-  const requirements = page.locator('.dp-rows').first();
-  await expect(requirements).toContainText('20 MB');
-  await expect(requirements).toContainText('100 pages');
-  await expect(requirements).toContainText('80 MB');
-  await expect(requirements).toContainText('Select at least one page to continue.');
-  await expect(requirements).toContainText('Keep at least one page in the PDF.');
-  await expect(page.locator('section[aria-labelledby="bookmarks-links"]')).toContainText(
-    'Document-level features such as bookmarks, interactive forms and digital signatures may not carry over',
-  );
-  await expect(page.locator('section[aria-labelledby="if-it-fails"] a[href="/pdf-tools/unlock-pdf/"]')).toBeVisible();
-  await expect(page.locator('section[aria-labelledby="delete-steps"] a[href="/pdf-tools/extract-pdf-pages/"]')).toBeVisible();
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('Keep at least one page in the PDF.');
-  await expect(failures).toContainText('This PDF is encrypted. Choose an unlocked copy and try again.');
-  await expect(failures).toContainText('The output exceeds 80 MB. Try fewer pages or smaller files.');
-
-  // Visible FAQs and structured data align 1:1.
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('delete-pdf-pages landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/delete-pdf-pages/');
 });
 
 test('delete-pdf-pages test fixture runs through the real controls: check pages 2 and 4, keep P1/P3/P5', async ({ page }) => {
@@ -147,7 +83,7 @@ test('delete-pdf-pages landing reflows at tablet and desktop widths without hori
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/delete-pdf-pages/');
     await expectPublicGuide(page);
-    await expect(page.locator('.dp-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

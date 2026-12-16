@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -68,140 +68,8 @@ async function applyGrayscale(page: Page) {
   return readFile((await download.path())!);
 }
 
-test('grayscale-image landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/grayscale-image/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/grayscale-image\/$/);
-  await expect(page.getByRole('heading', { name: 'Grayscale Black & White Filter', level: 1 })).toBeVisible();
-
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  for (const id of ['grayscale-steps', 'worked-example', 'how-grayscale-works', 'limits-and-output']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Fixture matches the worked example: 480 x 60 px, eight opaque blocks at the quoted centres.
-  const fixture = await readFile(fixturePng);
-  expect(fixture.length).toBe(1061);
-  await expect(sharp(fixture).metadata()).resolves.toMatchObject({ format: 'png', width: 480, height: 60 });
-  for (const { x, y, input } of CENTRES) {
-    expect(await pixel(fixture, x, y)).toEqual(input);
-  }
-
-  // Steps quote the real controls: the single file field (no strength control exists for this slug),
-  // the fixed 100% filter string, the run action, the download name and the processor's result line.
-  const steps = page.locator('.gs-steps');
-  await expect(steps).toContainText('Choose image');
-  await expect(steps).toContainText('image/*');
-  await expect(steps).toContainText('only field this tool registers');
-  await expect(steps).toContainText('Convert Grayscale');
-  await expect(steps).toContainText('no slider, number or colour choice');
-  await expect(steps).toContainText('grayscale(100%)');
-  await expect(steps).toContainText('swatches-grayscale-image.png');
-  await expect(steps).toContainText('Applied grayscale filter.');
-
-  // Worked example: exact output values, the distinguishing sums, and the rival-formula fingerprints.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  for (const value of [
-    'rgb(0, 0, 0)',
-    'rgb(54, 54, 54)',
-    'rgb(182, 182, 182)',
-    'rgb(18, 18, 18)',
-    'rgb(133, 133, 133)',
-    'rgb(146, 146, 146)',
-    'rgb(255, 255, 255)',
-    '54.213',
-    '182.376',
-    '18.411',
-    '132.676',
-    '145.759',
-    '(R + G + B) / 3',
-    '76 / 150 / 29',
-    '54 / 182 / 18',
-  ]) {
-    await expect(worked).toContainText(value);
-  }
-  await expect(worked).toContainText('weights add to exactly 1');
-
-  // Equivalence: our code sets only the filter string; Chromium matches the CSS matrix exactly,
-  // while the Playwright WebKit build measured unfiltered.
-  await expect(worked).toContainText('Equivalence, stated plainly');
-  await expect(worked).toContainText('contains no weights at all');
-  await expect(worked).toContainText('round(0.2126R + 0.7152G + 0.0722B)');
-  await expect(worked).toContainText('Playwright WebKit build');
-  await expect(worked).toContainText('came out unfiltered');
-
-  // Mechanism: the single ctx.filter assignment, no pixel loop, fixed points, same size, alpha note.
-  const how = page.locator('section[aria-labelledby="how-grayscale-works"]');
-  await expect(how).toContainText("ctx.filter = 'grayscale(100%)'");
-  await expect(how).toContainText('no per-pixel loop');
-  await expect(how).toContainText('round(0.2126R + 0.7152G + 0.0722B)');
-  await expect(how).toContainText('weights sum to 1');
-  await expect(how).toContainText('alpha byte stayed 255');
-
-  // Hand arithmetic, the unused shared radius variable and the alpha probe stay in closed details.
-  const technical = page.locator('details.gs-technical').first();
-  await expect(technical).not.toHaveAttribute('open', '');
-  await expect(technical.locator('> div')).toBeHidden();
-  await technical.locator('summary').click();
-  await expect(technical.locator('> div')).toBeVisible();
-  await expect(technical).toContainText('132.676');
-  await expect(technical).toContainText('not truncation');
-  await expect(technical).toContainText("Math.max(1, Math.min(40, Math.round(num('radius', 8))))");
-  await expect(technical).toContainText('never uses it');
-  await expect(technical).toContainText('183');
-  await expect(technical).toContainText('opaque pixels only');
-
-  // Limits live in closed detail until opened, with the 40-megapixel cap and verbatim messages.
-  const limits = page.locator('section[aria-labelledby="limits-and-output"]');
-  const limitDetails = limits.locator('details.gs-technical');
-  await expect(limitDetails).not.toHaveAttribute('open', '');
-  await expect(limitDetails.locator('> div')).toBeHidden();
-  await limitDetails.locator('summary').click();
-  await expect(limitDetails.locator('> div')).toBeVisible();
-  await expect(limitDetails).toContainText('40,000,000');
-  await expect(limitDetails).toContainText('39,992,976');
-  await expect(limitDetails).toContainText('40,005,625');
-  await expect(limitDetails).toContainText('Image dimensions exceed the 40-megapixel browser canvas limit.');
-  await expect(limitDetails).toContainText('swatches-grayscale-image.png');
-  await expect(limitDetails).toContainText('Applied grayscale filter.');
-  await expect(limitDetails).toContainText('Choose an image file first.');
-  await expect(limitDetails).toContainText('Canvas 2D context is unavailable.');
-  await expect(limitDetails).toContainText('Could not encode image.');
-  await expect(limitDetails).toContainText('no options object to the bitmap decoder');
-
-  // Visible FAQs and structured data align 1:1 when the tool ships FAQs; otherwise neither is present.
-  const faqCount = await page.locator('.faq-item').count();
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    const faqNode = graph.find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-    if (faqCount > 0) {
-      expect(faqNode).toBeTruthy();
-      expect(faqNode.mainEntity).toHaveLength(faqCount);
-      expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-        await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-      );
-      expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-        await page.locator('.faq-answer p').allTextContents(),
-      );
-    } else {
-      expect(faqNode).toBeUndefined();
-    }
-  }
-
-  expect(uploads).toEqual([]);
+test('grayscale-image landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/grayscale-image/');
 });
 
 // Live replay through the real controls. No strength control exists to touch, so one run at the
@@ -256,7 +124,7 @@ test('grayscale-image landing reflows at tablet and desktop widths without horiz
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/grayscale-image/');
     await expectPublicGuide(page);
-    await expect(page.locator('.gs-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

@@ -1,6 +1,6 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 import type { Locale } from '../../../i18n';
 
@@ -10,299 +10,70 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
 
+const splitChoices = [
+  {
+    situation: 'A full name into first and last',
+    advice: 'Set Column name to the exact header, such as full_name, and Parts to 2. Alice Smith becomes Alice and Smith in full_name_1 and full_name_2.',
+  },
+  {
+    situation: 'A value with more words than Parts',
+    advice: 'Only the first Parts chunks are kept, so New York City with Parts 2 becomes New and York while City is dropped. Raise Parts or shorten values first when every word matters.',
+    next: { label: 'Join columns back together in CSV Merge Columns', href: '/data-tools/csv-merge-columns/' },
+  },
+  {
+    situation: 'Single words or coded values',
+    advice: 'One word is chopped mid-word at an even width, so check the status line and preview before importing. Codes and IDs belong in text columns elsewhere.',
+    next: { label: 'Check row widths in CSV Validator', href: '/data-tools/csv-validator/' },
+  },
+];
 ---
 
-<ToolLandingGuide
-  {marketing}
-  singleColumn
-  sections={[
-    { id: 'split-steps', label: 'Split' },
-    { id: 'how-splitting-works', label: 'How splitting works' },
-    { id: 'input-and-output', label: 'Input and output' },
-    { id: 'if-it-fails', label: 'If it fails' },
-  ]}
->
-  <div class="spc-guide">
-    <section class="spc-section" aria-labelledby="split-steps">
-      <h2 id="split-steps" tabindex="-1">Split one column into several</h2>
-      <ol class="spc-steps">
-        <li>
-          <h3>Paste rows into Input text</h3>
-          <p>
-            Paste delimited text into <strong>Input text</strong>. The first parsed row is the header row,
-            and its trimmed names are what <strong>Column name</strong> is matched against in step 2.
-            This page has no file-import control — paste the rows here.
-          </p>
-        </li>
-        <li>
-          <h3>Open the workspace, then set Column name and Parts</h3>
-          <p>
-            Select <strong>CSV Split Column</strong> to open the workspace; <strong>Column name</strong>
-            and <strong>Parts</strong> appear there. Type the exact header name to split in
-            <strong>Column name</strong> — leave it blank to split the first column — and set
-            <strong>Parts</strong> to the number of new columns (2 by default). Changing either field
-            in the workspace re-runs the split.
-          </p>
-        </li>
-        <li>
-          <h3>Read the status line, then Copy output</h3>
-          <p>
-            The status line names the column actually split, such as
-            <code>Split &ldquo;full_name&rdquo; into 2 column(s).</code> The split columns replace the
-            original column at its position. Select <strong>Copy output</strong> to copy the result text —
-            this tool offers no download file.
-          </p>
-        </li>
-      </ol>
-
-      <div class="spc-example">
-        <h3>Worked example</h3>
-        <p class="spc-example-label">Input — Column name <code>full_name</code>, Parts 2</p>
-        <pre><code>full_name,city,score
+<ToolLandingGuide {slug} {marketing}>
+  <section class="split-guide guide-tip" aria-labelledby="split-example">
+    <h2 id="split-example" tabindex="-1">Example: full_name becomes full_name_1 and full_name_2</h2>
+    <p>Each cell is divided into non-space chunks of even width and written to new columns named after the source, such as full_name_1. There is no delimiter setting: spaces are skipped between chunks, and punctuation stays attached to its chunk.</p>
+    <div class="split-example">
+      <p class="split-example-label">Pasted input</p>
+      <pre><code>full_name,city,score
 Alice Smith,New York,98
 Bob Jones,Tokyo,85</code></pre>
-        <p class="spc-example-label">Split output</p>
-        <pre><code>full_name_1,full_name_2,city,score
+      <p class="split-example-label">Split output</p>
+      <pre><code>full_name_1,full_name_2,city,score
 Alice,Smith,New York,98
 Bob,Jones,Tokyo,85</code></pre>
-        <p>
-          Each <code>full_name</code> cell becomes two cells: <code>Alice Smith</code> gives
-          <code>Alice</code> and <code>Smith</code>, and <code>Bob Jones</code> gives
-          <code>Bob</code> and <code>Jones</code>. The new headers are the original name with
-          <code>_1</code>, <code>_2</code> appended, in the same position the original column occupied.
-          <code>New York</code> is untouched because <code>city</code> is not the split column.
-          The status line reads <code>Split &ldquo;full_name&rdquo; into 2 column(s).</code>
-        </p>
-      </div>
-    </section>
+    </div>
+    <p>Other columns pass through untouched, including surrounding spaces. Cells with fewer chunks than Parts gain empty cells, while extra chunks are dropped rather than merged. A blank or unmatched Column name silently splits the first column, and the status line names the column actually split.</p>
+  </section>
 
-    <section class="spc-section" aria-labelledby="how-splitting-works">
-      <h2 tabindex="-1" id="how-splitting-works">How splitting works</h2>
-      <p class="spc-lede">
-        There is no delimiter field on this page: the split does not cut on a comma, pipe, hyphen or
-        slash you choose. Whitespace inside the chosen cell breaks it into word-sized chunks, a long
-        run of non-whitespace is chopped into equal pieces, and only the first <strong>Parts</strong>
-        chunks are kept. Read the next three rules before trusting a result.
-      </p>
-      <dl class="spc-rows">
-        <div>
-          <dt>Column name</dt>
-          <dd><strong>Column name</strong> is a text field, not a picker. It must match a trimmed header name exactly, including letter case — the typed name itself is not trimmed. Blank splits the first column. A name that matches nothing (wrong case, a trailing space, a typo) also splits the first column, with no error; the status line names the column that was split, so check it. If a header name repeats, the first occurrence is the one split.</dd>
-        </div>
-        <div>
-          <dt>Parts</dt>
-          <dd><strong>Parts</strong> defaults to 2 and is rounded, then clamped to between 2 and 6. Entering 1 gives 2 columns; entering 9 gives 6; an empty or 0 value gives 2. That number is always the count of new columns, for every row.</dd>
-        </div>
-        <div>
-          <dt>How a cell is cut</dt>
-          <dd>Each cell in the chosen column is cut with a chunk width of the cell length divided by Parts, rounded up. Runs of non-whitespace characters up to that width become chunks, and spaces, tabs and line breaks inside the cell are skipped between chunks. A two-word cell such as <code>Alice Smith</code> at Parts 2 therefore gives <code>Alice</code> and <code>Smith</code>, while a single long word is chopped mid-word: <code>Madonna</code> at Parts 2 gives <code>Mado</code> and <code>nna</code>, and <code>ABCDEFGHIJ</code> at Parts 3 gives <code>ABCD</code>, <code>EFGH</code> and <code>IJ</code>.</dd>
-        </div>
-        <div>
-          <dt>More chunks than Parts</dt>
-          <dd>Only the first Parts chunks are kept — the rest are dropped, not merged into the last column. <code>New York City</code> at Parts 2 gives <code>New</code> and <code>York</code>; <code>City</code> is gone. Middle names and extra words in a cell are lost the same way, so check the first rows before copying the output anywhere.</dd>
-        </div>
-        <div>
-          <dt>Fewer chunks than Parts</dt>
-          <dd>Missing pieces are padded with empty cells so every split row still has Parts cells. <code>Al Bo</code> at Parts 3 gives <code>Al</code>, <code>Bo</code> and an empty third cell. An empty cell in the split column gives empty pieces in every new column.</dd>
-        </div>
-        <div>
-          <dt>Punctuation is not a separator</dt>
-          <dd>Commas, pipes, hyphens and slashes inside a cell are ordinary non-whitespace characters: they stay attached to their chunk and a chunk boundary can fall inside them. <code>red|blue|green</code> at Parts 2 gives <code>red|blu</code> and <code>e|green</code>, not three tag columns. A comma inside a quoted source field behaves the same way: <code>"Reyes, Amelia"</code> at Parts 2 gives <code>"Reyes,"</code> and <code>Amelia</code>.</dd>
-        </div>
-        <div>
-          <dt>New header names</dt>
-          <dd>The split column is replaced in place by the original (trimmed) header with <code>_1</code> to <code>_N</code> appended — <code>full_name_1</code>, <code>full_name_2</code> at Parts 2. There is no field for custom names, and the original column is not kept alongside. Other headers are kept, trimmed of surrounding spaces.</dd>
-        </div>
-        <div>
-          <dt>Source parsing and other cells</dt>
-          <dd>Before splitting, the pasted text is parsed as delimited rows: the separator is detected from the first physical line only (comma, tab, semicolon or pipe, most frequent wins, ties keep comma), quoted fields may contain the separator, and blank or all-empty rows are dropped. That detected separator reads the file; it is not the split cut. Output is always comma-separated. Only the chosen column is cut — other cells keep their written form, including surrounding spaces, and rows keep their own cell counts apart from the split expansion: a row too short to contain the split column stays short, and extra cells beyond the header are kept.</dd>
-        </div>
-      </dl>
-      <details class="spc-technical">
-        <summary>Cutting details to check in your source <Icon name="chevron" size={20} /></summary>
-        <div>
-          <ul>
-            <li>A cell containing only spaces behaves differently from an empty cell: no non-whitespace chunk is found, so the spaces themselves become the first piece and the remaining pieces are empty. Trim such cells in the source if that is not wanted.</li>
-            <li>An empty header cell is renamed <code>column1</code> at the first position; two empty headers both become <code>column1</code>, because the fallback name is derived from the first cell with that empty value.</li>
-            <li>A tab or line break inside a quoted field counts as whitespace for the cut, so that cell splits at the tab or break like a space.</li>
-            <li>Delimiter detection reads the raw first line, quotes included, and a leading blank line falls back to comma — a semicolon file whose first line is blank is parsed as single comma fields, so the header row is one whole line and the split still cuts inside each whole-line cell, semicolons attached.</li>
-          </ul>
-        </div>
-      </details>
-    </section>
-
-    <section class="spc-section" aria-labelledby="input-and-output">
-      <h2 tabindex="-1" id="input-and-output">Input and output</h2>
-      <dl class="spc-rows">
-        <div>
-          <dt>Input</dt>
-          <dd>Pasted text in <strong>Input text</strong> whose first parsed row supplies the header names. There is no import control on this page. The split step sets no byte or row limit of its own; what fits is bounded by the text box holding the input.</dd>
-        </div>
-        <div>
-          <dt>Output text</dt>
-          <dd>Comma-separated rows joined with line feeds, with no trailing line feed after the last row. The same text is shown in the output panel and copied in full by <strong>Copy output</strong>. No download file is offered for this tool — save the copied text under whatever name your receiving tool expects.</dd>
-        </div>
-        <div>
-          <dt>Quoting on output</dt>
-          <dd>A cell is wrapped in double quotes only when it contains a comma, a double quote or a line feed, with internal quotes doubled. Quotes from the input that the output cell does not need are dropped.</dd>
-        </div>
-        <div>
-          <dt>Status line</dt>
-          <dd><code>Split &ldquo;&lt;header&gt;&rdquo; into &lt;n&gt; column(s).</code> The header named here is the column actually split after any fallback to the first column, and <code>&lt;n&gt;</code> is Parts after rounding and clamping to 2&ndash;6.</dd>
-        </div>
-      </dl>
-      <details class="spc-technical">
-        <summary>Output limits behind the preview</summary>
-        <div>
-          <ul>
-            <li>The table preview under the output text shows only the first 50 output rows, header included. The text preview is also shortened after 600 lines or 120,000 characters, with a note saying so — <strong>Copy output</strong> still copies the full split text either way.</li>
-            <li>A header-only input is not refused: it produces the single expanded header row, such as <code>name_1,name_2,city</code>, with no data rows.</li>
-            <li>Only one column is split per run, and the original column is replaced rather than kept. To split another column, copy the output back into <strong>Input text</strong> and split again.</li>
-          </ul>
-        </div>
-      </details>
-    </section>
-
-    <section class="spc-section" aria-labelledby="if-it-fails">
-      <h2 tabindex="-1" id="if-it-fails">If it fails, read the message literally</h2>
-      <dl class="spc-rows spc-rows-failures">
-        <div>
-          <dt>&ldquo;Enter CSV text (or import a .csv file) first.&rdquo;</dt>
-          <dd><strong>Input text</strong> produced no parsed rows: it is empty, whitespace only, or every line is all-empty such as <code>,,</code> lines. Paste at least one row containing a non-empty cell, then select <strong>CSV Split Column</strong> again. The message mentions importing a file, but this page has no import control — pasting is the way in here.</dd>
-        </div>
-        <div>
-          <dt>The wrong column was split</dt>
-          <dd>An unmatched <strong>Column name</strong> — different letter case, extra spaces, or a misspelled header — quietly falls back to the first column instead of stopping. Read the status line (<code>Split &ldquo;name&rdquo; into 2 column(s).</code>) to see which column was actually split, then correct the name to the exact trimmed header and split again.</dd>
-        </div>
-        <div>
-          <dt>Words are missing from the output</dt>
-          <dd>Chunks beyond Parts are dropped, not refused and not merged into the last column. Raise <strong>Parts</strong> (up to 6) so the widest cells fit, or shorten the source cells. There is no warning line for dropped chunks.</dd>
-        </div>
-        <div>
-          <dt>&ldquo;Clipboard access is blocked. Select the output text and copy manually.&rdquo;</dt>
-          <dd><strong>Copy output</strong> could not use the clipboard. Select the split text in the output panel and copy it by hand.</dd>
-        </div>
-      </dl>
-    </section>
-  </div>
+  <ToolGuideOptions
+    id="split-parts-choice"
+    title="How many parts should you ask for?"
+    intro="Parts accepts 2 through 6 and rounds decimals; the right value depends on your longest cell."
+    options={splitChoices}
+  />
 </ToolLandingGuide>
 
 <style>
-  .spc-guide {
+  .split-example {
     display: grid;
-    gap: 20px;
+    gap: 8px 20px;
+    margin-block: 20px;
     min-inline-size: 0;
-    color: var(--text, #333);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .split-example-label { font-weight: 600; }
+  .split-example pre {
+    margin: 0;
+    padding: 16px;
+    background: var(--canvas-softer);
+    overflow: auto;
+    font-size: .875rem;
     line-height: 1.6;
   }
-  .spc-section { display: grid; gap: 20px; min-inline-size: 0; }
-  .spc-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .spc-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .spc-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .spc-section p { max-inline-size: 72ch; margin: 0; }
-  .spc-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .spc-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: spc-step; }
-  .spc-steps li {
-    counter-increment: spc-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .spc-steps li::before {
-    content: counter(spc-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .spc-steps p { margin: 0; }
-
-  .spc-example {
-    display: grid;
-    gap: 12px;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .spc-example-label { font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .spc-example pre {
-    margin: 0;
-    padding: 12px;
-    overflow-x: auto;
-    border: 1px solid var(--line, #e6e6e6);
-    background: var(--canvas, #fff);
-    font-size: 0.8125rem;
-    line-height: 1.5;
-    white-space: pre;
-  }
-  .spc-example pre code { overflow-wrap: normal; }
-
-  .spc-rows { display: grid; margin: 0; }
-  .spc-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .spc-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .spc-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .spc-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .spc-rows dd { margin: 0; max-inline-size: 76ch; }
-
-  .spc-technical { border-block: 1px solid var(--line, #e6e6e6); }
-  .spc-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    font-weight: 600;
-    color: var(--deep-blue, #051c2c);
-    cursor: pointer;
-    list-style: none;
-  }
-  .spc-technical summary::-webkit-details-marker { display: none; }
-  .spc-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .spc-technical[open] summary :global(svg) { transform: rotate(90deg); }
-  .spc-technical summary:hover, .spc-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
-  .spc-technical > div { display: grid; gap: 12px; padding-block-end: 20px; max-inline-size: 76ch; }
-  .spc-technical ul { margin: 0; padding-inline-start: 20px; }
-  .spc-technical li + li { margin-block-start: 8px; }
-  .spc-technical code { overflow-wrap: anywhere; }
-
   @media (min-width: 640px) {
-    .spc-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .spc-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .spc-guide * { transition: none; }
+    .split-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .split-example-label { grid-row: 1; }
   }
 </style>

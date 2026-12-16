@@ -1,7 +1,8 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -9,280 +10,37 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing, locale } = Astro.props;
-const jpgHref = localizedPath('/image-tools/heic-to-jpg/', locale);
-const pngHref = localizedPath('/image-tools/heic-to-png/', locale);
-const resizeHref = localizedPath('/image-tools/resize-image/', locale);
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'Adding the photo to a website or blog',
+    advice: 'Convert with blank size and quality fields for a lossless WebP that keeps the current display size.',
+  },
+  {
+    situation: 'Form or app still refuses the WebP',
+    advice: 'Some older portals accept JPG or PNG but not WebP. Convert the same photo to JPG for those destinations.',
+    next: { label: 'Convert HEIC to JPG', href: '/image-tools/heic-to-jpg/' },
+  },
+  {
+    situation: 'Planning edits before publishing',
+    advice: 'Convert to PNG first and edit that copy, since later saves of the lossless base add no fresh damage.',
+    next: { label: 'Convert HEIC to PNG', href: '/image-tools/heic-to-png/' },
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-
-  <section class="hw-section" aria-labelledby="convert-steps">
-    <h2 id="convert-steps" tabindex="-1">Convert a HEIC to WebP</h2>
-    <ol class="hw-steps">
-      <li>
-        <h3>Choose HEIC</h3>
-        <p>
-          Under <strong>Source image</strong>, select <strong>Choose HEIC</strong>, or drag one
-          <code>.heic</code> or <code>.heif</code> still photo into the area above. Your original file is never
-          altered — this tool writes a new WebP and only downloads it.
-        </p>
-      </li>
-      <li>
-        <h3>Decide lossless or lossy before you convert</h3>
-        <p>
-          Leave <strong>WebP quality</strong> blank for lossless output, or type a whole number from 1 to 100 for a
-          lossy file. <strong>Width (px)</strong> and <strong>Height (px)</strong> blank keep the photo&rsquo;s
-          display size. Set one side to scale proportionally. Quality and
-          dimensions are separate levers — neither is a byte target, so read the actual download size afterwards.
-        </p>
-      </li>
-      <li>
-        <h3>Convert HEIC to WebP, then download</h3>
-        <p>
-          Select <strong>Convert HEIC to WebP</strong> and download the result shown as
-          <strong>Download image</strong> <code>name.webp</code>. Decoding and encoding run in this browser tab;
-          your photo is not uploaded to make the WebP. Keep the HEIC original: HEVC already discarded detail when
-          the photo was taken, and a lossy WebP discards more.
-        </p>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="heic-to-webp-example">
+    <h2 id="heic-to-webp-example" tabindex="-1">Example: iPhone photo prepared for a website</h2>
+    <p>A family photo arrives from an iPhone set to High Efficiency, and the site builder accepts WebP but has no HEIC option. Converting exports the main still photo as WebP at the current display size. Location and camera metadata is stripped during the export.</p>
+    <p>Leave the size and quality fields blank for a lossless result that matches the source. Open the download once to confirm faces look right, then place the WebP where the HEIC was refused.</p>
   </section>
 
-  <section class="hw-section" aria-labelledby="file-requirements">
-    <h2 id="file-requirements" tabindex="-1">HEIC to WebP file requirements</h2>
-    <dl class="hw-rows">
-      <div>
-        <dt>Input file</dt>
-        <dd>One still HEIC or HEIF photo up to 16 MB (<code>.heic</code>, <code>.heif</code>). The primary photo is what converts; a multi-frame HEVC sequence is refused rather than reduced to one frame.</dd>
-      </div>
-      <div>
-        <dt>Dimensions</dt>
-        <dd>Up to 4,096 px on either side and 12.5 megapixels in total, checked before any resizing. The optional Width and Height fields accept 1–4,096 px per side and fit the photo inside them without changing its shape. A photo over the caps is refused even if you set a smaller Width — export a smaller copy from Photos first, or reduce dimensions with <a href={resizeHref}>Resize Image</a> on a converted copy.</dd>
-      </div>
-      <div>
-        <dt>Primary image only</dt>
-        <dd>Only the primary still image becomes the WebP. The motion part of a Live Photo, portrait depth maps, HDR gain maps and other auxiliary images stored in the same HEIC file are discarded, because a single still WebP of the photo has nowhere to put them. Keep the HEIC original when you still need those extras.</dd>
-      </div>
-      <div>
-        <dt>Orientation, colour and metadata</dt>
-        <dd>Recorded orientation is applied to the pixels while the HEIC is decoded, so a portrait phone shot downloads upright. Colour is normalised to 8-bit sRGB (an embedded ICC profile is transformed to sRGB; otherwise the sRGB space is set), bit depth is reduced to 8 bits, and embedded metadata such as location, camera details and colour profiles is then stripped from the WebP.</dd>
-      </div>
-      <div>
-        <dt>Output and transparency</dt>
-        <dd>A still WebP image. Leave quality blank for lossless encoding or enter a number for lossy compression. Transparency is retained where present.</dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="hw-section" aria-labelledby="webp-or-jpg">
-    <h2 id="webp-or-jpg" tabindex="-1">WebP or JPG? Check what the destination accepts, then the bytes</h2>
-    <p class="hw-lede">
-      The sibling <a href={jpgHref}>HEIC to JPG</a> tool always re-encodes lossily (quality 92 by default) and
-      flattens any transparency onto white, but JPG is accepted almost everywhere. This WebP tool defaults the
-      other way — blank quality is lossless and usually larger — and only beats the JPG on size once you type a
-      lossy quality. Destination first: a form, photo lab, email client or older app that lists JPG or JPEG only
-      will refuse a smaller WebP just as firmly as it refused the HEIC.
-    </p>
-
-    <div class="hw-cards">
-      <div class="hw-card">
-        <h3>Choose WebP when</h3>
-        <p>
-          Choose WebP when the destination accepts it. Leave quality blank for lossless encoding or enter a quality value for a smaller file. If you need a lossless format with wider support, try <a href={pngHref}>HEIC to PNG</a>.
-        </p>
-      </div>
-      <div class="hw-card">
-        <h3>Choose JPG when</h3>
-        <p>
-          A form, portal, print service or email recipient asks for JPG/JPEG, or the receiving software is old
-          enough that you cannot confirm it opens WebP. <a href={jpgHref}>HEIC to JPG</a> still re-encodes
-          lossily, so keep the HEIC original for any later exact work either way.
-        </p>
-      </div>
-    </div>
-
-      </section>
-
-  <section class="hw-section" aria-labelledby="if-it-fails">
-    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
-    <dl class="hw-rows hw-rows-failures">
-      <div>
-        <dt>&ldquo;Choose a still PNG, AVIF or HEIC image. Image sequences in these formats are unsupported.&rdquo;</dt>
-        <dd>
-          The file&rsquo;s container brands mark it as an image sequence (<code>avis</code>, <code>hevc</code>,
-          <code>hevx</code> or <code>msf1</code>) rather than a still photo. Export a single still photo from
-          Photos — or save the frame you want as a still HEIC — and convert that instead. A Live Photo&rsquo;s
-          still image is fine; its video part simply does not come across.
-        </dd>
-      </div>
-      <div>
-        <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
-        <dd>
-          The photo is over 4,096 px on a side or over 12.5 megapixels in total. Export
-          a smaller copy from Photos and retry; setting Width, Height or quality here cannot rescue an input that
-          is already over the caps, because they are checked first.
-        </dd>
-      </div>
-      <div>
-        <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
-        <dd>
-          The bytes are not a readable still HEIC — commonly a damaged download, or a JPG or PNG renamed to
-          <code>.heic</code>. Re-export the photo and check the contents, not just the extension.
-        </dd>
-      </div>
-      <div>
-        <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
-        <dd>
-          A Width, Height or WebP quality value was not a whole number in range (1–4,096 px, or 1–100 for
-          quality). Clear the field to keep the original side — clearing quality returns you to lossless — or
-          type a valid value and convert again.
-        </dd>
-      </div>
-      <div>
-        <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
-        <dd>
-          Try reducing Width or Height. If the destination also accepts JPEG, try <a href={jpgHref}>HEIC to JPG</a>.
-        </dd>
-      </div>
-      <div>
-        <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
-        <dd>
-          Decoding ran out of time on this device. A photo closer to the caps — or a resized copy exported from
-          Photos at a smaller pixel size — is the reliable fix; retrying the same large file usually reaches the
-          same stop.
-        </dd>
-      </div>
-      <div>
-        <dt>No photo preview after choosing</dt>
-        <dd>
-          Chrome, Edge and Firefox cannot display HEIC in a standard preview, so the workspace shows a neutral
-          file card. Conversion is unaffected, and the finished WebP is previewed with the result; in Safari you
-          may see the photo before converting.
-        </dd>
-      </div>
-    </dl>
-  </section>
+  <ToolGuideOptions
+    id="heic-to-webp-decisions"
+    title="Which WebP export fits your need?"
+    intro="Match the export to where the image will appear."
+    options={settingChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .hw-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .hw-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .hw-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .hw-lede { max-inline-size: 74ch; margin: 0; }
-  .hw-section p { max-inline-size: 74ch; }
-  .hw-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .hw-section a:hover, .hw-section a:focus-visible { text-decoration-thickness: 2px; }
-  .hw-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- stored facts vs downloaded WebP pair --- */
-
-  /* --- quality mode cases --- */
-
-  /* --- steps --- */
-  .hw-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: hw-step;
-  }
-  .hw-steps li {
-    counter-increment: hw-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .hw-steps li::before {
-    content: counter(hw-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .hw-steps p { margin: 0; }
-  .hw-steps h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-
-  /* --- labelled rows --- */
-  .hw-rows { display: grid; margin: 0; }
-  .hw-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .hw-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .hw-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .hw-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .hw-rows dd { margin: 0; max-inline-size: 76ch; }
-
-  /* --- decision cards --- */
-  .hw-cards { display: grid; gap: 16px; min-inline-size: 0; }
-  .hw-card {
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .hw-card h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .hw-card p { margin: 0; }
-
-  .hw-section table { inline-size: 100%; min-inline-size: 34rem; border-collapse: collapse; }
-  .hw-section :is(td, th) {
-    text-align: start;
-    vertical-align: top;
-    padding: 16px;
-    border-block-end: 1px solid var(--line, #e6e6e6);
-    line-height: 1.55;
-    font-weight: 400;
-  }
-  .hw-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
-  .hw-section thead { background: var(--hover-gray, #f1f3fd); }
-  .hw-section tbody th { inline-size: 24%; }
-  .hw-section tbody td:nth-child(2) { font-variant-numeric: tabular-nums; white-space: nowrap; }
-
-  @media (min-width: 640px) {
-    .hw-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .hw-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (min-width: 768px) {
-    .hw-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .hw-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .hw-section * { transition: none; }
-  }
-</style>

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -103,122 +103,8 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('psd-to-tiff landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/psd-to-tiff/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/psd-to-tiff\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert PSD to TIFF', level: 1 })).toBeVisible();
-
-  // Section shell: focusable headings, back-to-tool link, technical detail closed.
-  for (const id of ['convert-steps', 'worked-example', 'zip-composite', 'reading-psd', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  expect(await page.locator('.ptt-technical').evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // No downloadable examples, and none of the banned trust phrases in the visible guide copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // Fixture provenance: byte-identical to the suite PSD, with the 8BPS v1 / 8-bit RGB header
-  // the identify() gate requires (sharp has no PSD decoder here, so source pixels are asserted
-  // through the converted TIFFs in the live replay, not by decoding PSD again).
-  const psd = await readFile(fixturePsd);
-  expect(psd.equals(await readFile(suitePsd))).toBe(true);
-  expect(psd.length).toBe(908);
-  const header = new DataView(psd.buffer, psd.byteOffset, psd.byteLength);
-  expect(psd.subarray(0, 4).toString('ascii')).toBe('8BPS');
-  expect(header.getUint16(4)).toBe(1); // version 1: PSD, not PSB
-  expect(header.getUint16(12)).toBe(4); // channels
-  expect(header.getUint32(14)).toBe(24); // height
-  expect(header.getUint32(18)).toBe(48); // width
-  expect(header.getUint16(22)).toBe(8); // depth
-  expect(header.getUint16(24)).toBe(3); // colour mode: RGB
-
-  // Steps quote the real controls; there is no quality slider for TIFF output.
-  const steps = page.locator('.ptt-steps');
-  await expect(steps).toContainText('Source image');
-  await expect(steps).toContainText('Choose PSD');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('Height (px)');
-  await expect(steps).toContainText('no quality slider');
-  await expect(steps).toContainText('Convert PSD to TIFF');
-  await expect(steps).toContainText('photo.tiff');
-
-  // Worked example carries the probe-verified dimensions, bytes, pixels and TIFF tags,
-  // and states the composite-vs-layer truth bounded to this fixture.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('48 × 24');
-  await expect(worked).toContainText('908 B');
-  await expect(worked).toContainText('346 B');
-  await expect(worked).toContainText('220, 35, 35, 255');
-  await expect(worked).toContainText('0, 0, 0, 0');
-  await expect(worked).toContainText('layer, L1');
-  await expect(worked).toContainText('Width to 24');
-  await expect(worked).toContainText('24 × 12');
-  await expect(worked).toContainText('334 B');
-  await expect(worked).toContainText('alpha 241');
-  await expect(worked).toContainText('Compression 8');
-  await expect(worked).toContainText('Predictor 2');
-  await expect(worked).toContainText('SamplesPerPixel 4');
-  await expect(worked).toContainText('ExtraSamples 2');
-  await expect(worked).toContainText('56 bytes');
-
-  // ZIP/composite section: ZIP with no quality choice, one page from the composite,
-  // alpha kept as a fourth sample, sibling PNG link for web display.
-  const zipComposite = page.locator('section[aria-labelledby="zip-composite"]');
-  await expect(zipComposite).toContainText('ZIP');
-  await expect(zipComposite).toContainText('no quality');
-  await expect(zipComposite).toContainText('single page');
-  await expect(zipComposite).toContainText('four samples per pixel');
-  await expect(zipComposite).toContainText('stays transparent');
-  await expect(zipComposite.locator('a[href="/image-tools/psd-to-png/"]')).toBeVisible();
-
-  // Reading section: 8BPS v1/8-bit/RGB gate, then 8-bit sRGB normalization of the composite.
-  const reading = page.locator('section[aria-labelledby="reading-psd"]');
-  await expect(reading).toContainText('8BPS');
-  await expect(reading).toContainText('version 1');
-  await expect(reading).toContainText('8-bit sRGB');
-  await expect(reading).toContainText('stripped');
-
-  // Limits and refusals live in closed detail until opened, then quote the real messages.
-  const details = page.locator('.ptt-technical');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('photo.tiff');
-  await expect(details).toContainText('This PSD could not be read. Re-save it as an 8-bit RGB file with Maximize Compatibility enabled, then try again.');
-  await expect(details).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
-  await expect(details).toContainText('Check the image settings and try again.');
-  await expect(details).toContainText('The requested image could not be encoded. Try a smaller image or another output format.');
-  await expect(details).toContainText('Processing took too long on this device. Try a smaller image or fewer frames.');
-  await expect(details).toContainText('The image processor could not start. Reload the page or try a current browser.');
-  await expect(details).toContainText('WidthOrHeightExceedsLimit');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('psd-to-tiff landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/psd-to-tiff/');
 });
 
 test('psd-to-tiff test fixture runs through the real controls: TIFF header/tags, composite pixels, width fit', async ({ page }, testInfo) => {
@@ -346,7 +232,7 @@ test('psd-to-tiff landing reflows at tablet and desktop widths without horizonta
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/psd-to-tiff/');
     await expectPublicGuide(page);
-    await expect(page.locator('.ptt-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

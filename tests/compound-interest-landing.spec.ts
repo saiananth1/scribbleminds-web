@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 
 // The processor (src/tools/suite/calc-suite.ts, compound-interest branch)
@@ -51,69 +51,8 @@ async function outputRows(page: Page) {
   );
 }
 
-test('compound-interest landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/utilities-tools\/compound-interest\/$/);
-  await expect(page.getByRole('heading', { name: 'Compound Interest Calculator', level: 1 })).toBeVisible();
-
-  for (const id of ['project-growth', 'worked-examples', 'how-compound-interest-is-counted', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and outputs; there is no example download.
-  const steps = page.locator('.ci-steps');
-  await expect(steps).toContainText('Initial principal');
-  await expect(steps).toContainText('Annual interest rate (%)');
-  await expect(steps).toContainText('Years');
-  await expect(steps).toContainText('Monthly contribution');
-  await expect(steps).toContainText('Compounding');
-  await expect(steps).toContainText('Project Growth');
-  await expect(steps).toContainText('Future Balance');
-  await expect(steps).toContainText('Total Contributions');
-  await expect(steps).toContainText('Total Interest Earned');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verified outputs: the defaults, the
-  // frequency comparison with a monthly contribution, the zero-rate case,
-  // and the lump-sum ordering paragraph.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('Future value: 107,143.85');
-  await expect(examples).toContainText('37,143.85');
-  await expect(examples).toContainText('Future value (Annually): 108,373.11');
-  await expect(examples).toContainText('107,369.57');
-  await expect(examples).toContainText('70,000.00');
-  await expect(examples).toContainText('16,470.09');
-  await expect(examples).toContainText('16,436.19');
-  await expect(examples).toContainText('16,288.95');
-  await expect(examples).toContainText('28,342.36');
-
-  // Technical detail stays in a closed disclosure until opened.
-  const details = page.locator('.ci-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await expect(page.locator('section[aria-labelledby="limits-and-errors"]')).toContainText('16,955.34');
-  await details.locator('summary').click();
-  await expect(details).toContainText('34.8');
-  await expect(details).toContainText('cannot be used to model withdrawals');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Compound Interest Calculator', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('compound-interest landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/utilities-tools/compound-interest/');
 });
 
 test('compound-interest replay with the defaults: 10000 / 7 / 10 / 500 / Monthly is 107,143.85', async ({ page }) => {

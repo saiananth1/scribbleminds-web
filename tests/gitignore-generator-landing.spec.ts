@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -38,55 +38,8 @@ async function expectOutput(page: Page, stack: string, expected: string) {
   await expect(page.locator('[data-wb-meta]')).toHaveText(`.gitignore template (${stack})`);
 }
 
-test('gitignore-generator landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/developer-tools/gitignore-generator/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/developer-tools\/gitignore-generator\/$/);
-  await expect(page.getByRole('heading', { name: '.gitignore Template Generator', level: 1 })).toBeVisible();
-
-  // Section shell: section headings focusable, back-to-tool link.
-  for (const id of ['pick-one-stack', 'worked-example', 'template-lines', 'combining-stacks', 'before-commit', 'reading-lines']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // No example downloads and no banned trust phrases in the guide copy.
-  await expect(page.locator('.gg-section a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED_PHRASES) {
-    expect(guideText).not.toMatch(phrase);
-  }
-
-  // Worked example quotes the real control and the exact python output lines.
-  const example = page.locator('.gg-example pre');
-  await expect(example).toContainText('__pycache__/');
-  await expect(example).toContainText('*.py[cod]');
-  await expect(example).toContainText('.pytest_cache/');
-  const exampleSection = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(exampleSection).toContainText('Tech stack');
-  await expect(exampleSection).toContainText('Generate .gitignore');
-  await expect(exampleSection).toContainText('Copy output');
-
-  // Template list carries the verified line counts for all six stacks.
-  const templateLines = page.locator('section[aria-labelledby="template-lines"]');
-  await expect(templateLines).toContainText('node — 7 lines');
-  await expect(templateLines).toContainText('python — 7 lines');
-  await expect(templateLines).toContainText('go — 6 lines');
-  await expect(templateLines).toContainText('rust — 4 lines');
-  await expect(templateLines).toContainText('java — 7 lines');
-  await expect(templateLines).toContainText('macos — 4 lines');
-  await expect(page.locator('section[aria-labelledby="pick-one-stack"]')).toContainText('six templates are defined');
-  await expect(page.locator('section[aria-labelledby="combining-stacks"]')).toContainText('14 lines');
-
-  // Technical detail stays in a closed <details> until opened.
-  const details = page.locator('details.gg-technical');
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('Negation overrides earlier lines');
-  await expect(details).toContainText('!keep.log');
-  await expect(details).toContainText('git check-ignore -v <path>');
+test('gitignore-generator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/developer-tools/gitignore-generator/');
 });
 
 test('gitignore-generator selections replay through the real controls: all six templates, copy only', async ({ page }) => {

@@ -1,196 +1,49 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
   slug: string;
+  locale: Locale;
 }
 
-const { marketing } = Astro.props;
-const comparison = marketing.comparison;
+const { marketing, slug } = Astro.props;
+
+const editChoices = [
+  {
+    situation: 'You must remove names or numbers for good',
+    advice: 'A Cover box only hides text. The words stay in the file and can still be found.',
+    next: { label: 'Remove text fully with Redact PDF', href: '/pdf-tools/redact-pdf/' },
+  },
+  {
+    situation: 'The PDF already has fillable boxes or tick boxes',
+    advice: 'Floating text boxes sit on top and leave the built-in fields empty. Fill the fields themselves instead.',
+    next: { label: 'Fill the fields with Fill PDF Form', href: '/pdf-tools/fill-pdf-form/' },
+  },
+  {
+    situation: 'You only need to sign and date the document',
+    advice: 'Type or draw a signature with an automatic date instead of building one from separate shapes.',
+    next: { label: 'Add a signature with Sign PDF', href: '/pdf-tools/sign-pdf/' },
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-
-  <section class="ep-section tool-comparison" aria-labelledby="which-job">
-    <h2 id="which-job" tabindex="-1">{comparison?.title ?? 'Adding something new, or changing what is already there?'}</h2>
-    <p class="ep-lede">
-      Start from the outcome you need, not from the word “edit”. If the old wording merely needs to stop being the
-      thing a reader sees, a cover plus new text is enough. If it needs to stop existing in the file, neither a cover
-      box nor a filled rectangle here accomplishes that.
-    </p>
-    {comparison && (
-      <div class="comparison-scroll ep-scroll" role="region" aria-labelledby="which-job" tabindex="0">
-        <table>
-          <thead>
-            <tr>{comparison.columns.map((label) => <th scope="col">{label || 'Feature'}</th>)}</tr>
-          </thead>
-          <tbody>
-            {comparison.rows.map(([label, ...cells]) => (
-              <tr><th scope="row">{label}</th>{cells.map((cell) => <td>{cell}</td>)}</tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    )}
-    <ul class="ep-decisions">
-      <li>
-        <strong>Scanned page?</strong>
-        <span>
-          The scanned page is shown as a picture, so you can still draw text, an image or a shape over it. There is
-          no hidden text layer to reflow — a correction still means cover first, replacement text second.
-        </span>
-      </li>
-      <li>
-        <strong>Form field or signature?</strong>
-        <span>
-          Drawn-on text is not a form value and not a signature placed by a signing flow. Use
-          <a href="/pdf-tools/fill-pdf-form/">Fill PDF Form</a> for interactive fields and
-          <a href="/pdf-tools/sign-pdf/">Sign PDF</a> for a signature.
-        </span>
-      </li>
-      <li>
-        <strong>After saving, prove which job you did.</strong>
-        <span>
-          Open the download, search for the covered wording and try selecting it. If it is found you made a visual correction, not a redaction. Keep the original file until that check passes.
-        </span>
-      </li>
-    </ul>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="guide-tip">
+    <h2 id="guide-tip" tabindex="-1">Fixing wording without retyping the page</h2>
+    <p>Say the first page of a draft agreement shows an old heading. Cover that line with a <strong>Cover box</strong>.</p>
+    <p>Place a <strong>Text box</strong> with the new wording on a clear spot nearby. Drag it onto the cover.</p>
+    <p>Select <strong>Save PDF</strong>, then download the edited copy.</p>
+    <p>A cover only hides words visually. The original stays searchable or selectable underneath. Use Redact PDF when details must be gone for good.</p>
   </section>
 
-  <section class="ep-section" aria-labelledby="placing-and-moving">
-    <h2 id="placing-and-moving" tabindex="-1">{marketing.howToHeading}</h2>
-    <ol class="howto-steps">
-      {marketing.howToSteps.map((step, index) => (
-        <li>
-          <span class="step-num" aria-hidden="true">{index + 1}</span>
-          <span>{step}</span>
-        </li>
-      ))}
-    </ol>
-
-    <aside class="ep-controls" aria-label="Controls on this page">
-      <h3>What this public page actually offers</h3>
-      <ul>
-        <li>
-          <strong>Item to place</strong> — five radio choices: Text box (selected by default), Cover box, Image,
-          Rectangle and Line. The kind block below the radios changes to match the choice.
-        </li>
-        <li>
-          <strong>Text box settings</strong> — “Text to add” (placeholder “Approved by Dana”, maximum 200 characters),
-          Font (Helvetica, Helvetica bold, Times or Typewriter), Text size as a number from 8 to 72 pt (default 18),
-          and Text colour: Ink black, Signing blue or Signature red. A cover box is always white.
-        </li>
-        <li>
-          <strong>Image settings</strong> — <strong>Choose image</strong> loads one PNG or JPEG up to 5 MB. It must be
-          chosen before placement; placing first prompts “Choose a PNG or JPEG image first, then select the preview
-          to place it.”
-        </li>
-        <li>
-          <strong>Shape settings</strong> — Rectangle adds a Filled rectangle checkbox; Line adds Line direction
-          (Horizontal or Vertical). Shape colour offers Black, Blue, Red or White for both.
-        </li>
-        <li>
-          <strong>Placing</strong> — click or tap the preview where the item should go, or focus the preview and press
-          Enter or Space to place it near the centre (35% across, 40% down, staggered on repeated placements). A text
-          box needs text typed first; an empty one prompts “Type the text you want to add first.”
-        </li>
-        <li>
-          <strong>Moving</strong> — drag the placed item, or focus it and use the arrow keys: 1% of the page per press,
-          5% with Shift held.
-        </li>
-        <li>
-          <strong>Resizing</strong> — drag the blue ↘ handle at the item&rsquo;s corner, or press + / = and − / _ with
-          the item focused. Each press changes the requested text size by 2 pt within 8–72 pt. Long lines shrink to fit the page. Boxes and lines scale by about
-          ×1.15 per press. Delete or Backspace removes
-          the focused item.
-        </li>
-        <li>
-          <strong>Checking placements</strong> — Placed items lists every item with Select and Delete buttons; Select
-          jumps to its page and focuses it. The line under the preview announces the selected item&rsquo;s kind, left
-          and top percentages and page. Page controls step between pages, and zoom runs from 50% to 500% in 25%
-          steps with a Fit width button.
-        </li>
-        <li>
-          <strong>The cover trap, and the way around it</strong> — clicking an already placed cover selects it instead
-          of placing a new item there. Place the replacement text on an open spot nearby first, then drag or
-          arrow-key it onto the cover, as the steps above describe.
-        </li>
-      </ul>
-      <p>
-        Saving needs at least one placed item — with none, the tool says “Add at least one text box, cover, image, or
-        shape before saving.” <strong>Save PDF</strong> then downloads a file named from yours with
-        <code>-edited.pdf</code> appended.
-      </p>
-    </aside>
-  </section>
-
-  <section class="ep-section tool-limitations" aria-labelledby="limits-and-checks">
-    <h2 id="limits-and-checks" tabindex="-1">Limits and checks before you save</h2>
-    <ul class="limit-list">
-      {marketing.limitations?.map((limit) => (
-        typeof limit === 'string' ? <li>{limit}</li> : (
-          <li class="limit-row"><strong>{limit.label}</strong><span>{limit.value}</span></li>
-        )
-      ))}
-    </ul>
-    <ul class="ep-checks">
-      <li>
-        <strong>Counts</strong> — one unlocked PDF up to 10 MB and 100 pages; up to 100 added items across the whole
-        document, after which the tool asks you to delete an item before adding another; a saved file up to 80 MB.
-      </li>
-      <li>
-        <strong>Text</strong> — a single line of up to 200 characters with no automatic wrapping, so long notes need
-        splitting into separate text boxes. Only the four built-in Latin fonts at 8–72 pt are offered, and emoji or
-        non-Latin scripts are flagged before saving rather than drawn as substitutes.
-      </li>
-      <li>
-        <strong>Images</strong> — PNG or JPEG only, up to 5 MB each. Other formats are rejected with guidance to
-        convert first.
-      </li>
-      <li>
-        <strong>Encrypted PDFs</strong> are not opened here. Use an unlocked copy — <a href="/pdf-tools/unlock-pdf/">Unlock PDF</a>
-        helps if you hold your own file&rsquo;s password.
-      </li>
-      <li>
-        <strong>On your device</strong> — previewing, placing and saving run in this browser tab. Only the optional
-        Share privately step for a finished PDF (up to 10 MB, one verified recipient) uploads anything.
-      </li>
-      <li>
-        <strong>Read the download back</strong> — open it, check the covered area reads as intended, search for the
-        original wording to confirm whether it survived, and confirm untouched pages are untouched before sending it on.
-      </li>
-    </ul>
-  </section>
+  <ToolGuideOptions
+    id="choose-pdf-editing-path"
+    title="When to edit on top vs. switch tools"
+    intro="Edit PDF places new content on top of the page. Switch tools if you need permanent deletion, fillable entries, or a dated signature."
+    options={editChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .ep-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  .ep-section h2 { font-size: clamp(1.5rem, 2.5vw, 2rem); font-weight: 500; letter-spacing: -0.025em; line-height: 1.24; color: var(--deep-blue, #051c2c); text-wrap: balance; }
-  .ep-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .ep-lede, .ep-section p { max-inline-size: 74ch; }
-  .ep-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .ep-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- comparison --- */
-  .ep-scroll { overflow-x: auto; min-inline-size: 0; }
-  .ep-scroll:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
-  .ep-section table { inline-size: 100%; min-inline-size: 34rem; border-collapse: collapse; }
-  .ep-section :is(td, th) { text-align: start; vertical-align: top; padding: 16px; border-block-end: 1px solid var(--line, #e6e6e6); line-height: 1.55; }
-  .ep-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
-  .ep-section thead { background: var(--hover-gray, #f1f3fd); }
-  .ep-decisions, .ep-checks { display: grid; gap: 12px; margin: 0; padding-inline-start: 20px; max-inline-size: 78ch; }
-  .ep-decisions li, .ep-checks li { display: grid; gap: 2px; }
-
-  /* --- controls --- */
-  .ep-controls { border-block-start: 2px solid var(--control-border, #737c87); background: var(--canvas-soft, #f7f7f7); padding: clamp(16px, 2vw, 24px); display: grid; gap: 12px; min-inline-size: 0; }
-  .ep-controls h3 { margin: 0; font-size: 1.125rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .ep-controls ul { display: grid; gap: 10px; margin: 0; }
-  .ep-controls li { position: relative; padding-inline-start: 20px; }
-  .ep-controls li::before { content: ''; position: absolute; inset-block-start: 0.65em; inset-inline-start: 0; inline-size: 6px; block-size: 6px; background: var(--primary, #2251ff); }
-  .ep-controls p { margin: 0; }
-  @media (max-width: 767px) {
-    .ep-section table { min-inline-size: 0; }
-  }
-</style>

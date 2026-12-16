@@ -1,5 +1,4 @@
 import { fileSize, messages, type Locale } from '../../i18n';
-import { canShareResult, openShareResult } from '../../sharing/share-client';
 import { ToolError, type ToolResult } from '../types';
 import { createZipArchive, zipFilename } from '../zip';
 import { continueHref, continueTargetsFor, imagesContinueTargets, scanContinueTargets, type ContinueTarget } from '../continue-links';
@@ -263,11 +262,6 @@ export function attachPdfWorkspace(root: HTMLElement) {
       const actions = document.createElement('div');
       actions.className = 'pdf-actions';
       actions.append(link);
-      const artifact = { blob, filename };
-      if (canShareResult(artifact)) {
-        const text = messages(locale).shareResult;
-        actions.append(button(text, `${text} ${filename}`, () => openShareResult(artifact)));
-      }
       row.append(label, actions);
       downloads.append(row);
     }

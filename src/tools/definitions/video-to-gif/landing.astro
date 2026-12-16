@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'Posting a quick reaction or logo loop',
+    advice: 'Keep 8 fps at 420 px wide; motion stays readable and the file stays light enough to attach anywhere.',
+  },
+  {
+    situation: 'Showing a UI interaction or sports move',
+    advice: 'Raise Frames per second toward 15 and keep Seconds short so fast motion reads without hundreds of frames.',
+    next: { label: 'Cut the exact moment first', href: '/media-tools/video-trim/' },
+  },
+  {
+    situation: 'Needing stills instead of motion',
+    advice: 'Save evenly spaced PNG frames across the whole clip rather than encoding a looping GIF.',
+    next: { label: 'Extract evenly spaced frames', href: '/media-tools/video-frames/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="video-to-gif-example">
+    <h2 id="video-to-gif-example" tabindex="-1">Example: 6 seconds at 8 fps and 420 px</h2>
+    <p>A 30-second 1280 × 720 MP4 with the defaults captures 48 frames from the opening 6 seconds and downloads as clip.gif at 420 px wide with proportional height. Raising Frames per second to 15 smooths motion but roughly doubles the encoded frames.</p>
+    <p>Encoding seeks through the video instead of replaying it in real time, so long sources still finish quickly. Only the opening span up to Seconds converts — cut a later moment with Trim Video first.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="video-to-gif-balance"
+    title="Balance smoothness against GIF size"
+    intro="Three numbers control how the GIF moves and how heavy it gets."
+    options={settingChoices}
+  />
+</ToolLandingGuide>

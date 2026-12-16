@@ -75,10 +75,9 @@ export default defineTool({
           ],
         },
         {
-          icon: 'share',
-          title: 'Download Instantly or Share Privately',
-          body: 'Save each finished PDF straight to your device, bundle them with Download all, or click Share privately afterward to generate an expiring link locked to a single verified email address.',
-          links: [{ label: 'Shared files', href: '/shared-files/' }],
+          icon: 'download',
+          title: 'Save the result',
+          body: 'Save each finished PDF straight to your device, bundle them with Download all.',
         },
       ],
       howToHeading: 'How to Convert ZIP Files to PDF for Free',
@@ -112,7 +111,7 @@ export default defineTool({
         },
         {
           question: 'Is this ZIP to PDF converter free?',
-          answer: 'Yes. Batch conversion is completely free for guests with no watermark, daily limit, or account. Sign-in is only needed if you create a private recipient-only link.',
+          answer: 'Yes. Batch conversion is completely free for guests with no watermark, daily limit, or account. No sign-in needed.',
         },
       ],
       relatedSlugs: ['word-to-pdf', 'excel-to-pdf', 'odt-to-pdf', 'merge-pdf'],

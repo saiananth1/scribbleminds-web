@@ -1,242 +1,50 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
   slug: string;
-  locale?: string;
+  locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
+
+const signChoices = [
+  {
+    situation: 'You want fast, crisp lettering in Latin characters',
+    advice: 'Use Typed name with Classic italic, Handwritten, or Bold mark in Ink black, Signing blue, or Signature red. The PDF records both your name and “Signed by [Name] on YYYY-MM-DD”.',
+  },
+  {
+    situation: 'Your signature uses cursive strokes or non-Latin scripts',
+    advice: 'Switch to Drawn signature, sketch on the pad, and adjust Signature size (50%–150%). It embeds a transparent PNG image above a “Signed on YYYY-MM-DD” line.',
+  },
+  {
+    situation: 'The document also has text boxes or checkboxes to fill',
+    advice: 'Complete interactive form boxes first before adding your signature, since saving a signed file does not populate AcroForm controls.',
+    next: { label: 'Fill fields first with Fill PDF Form', href: '/pdf-tools/fill-pdf-form/' },
+  },
+  {
+    situation: 'You need a password on the signed copy before emailing',
+    advice: 'Download the signed file and apply AES-256 open protection if the recipient needs a passphrase to view it.',
+    next: { label: 'Lock the signed copy with Password Protect PDF', href: '/pdf-tools/protect-pdf/' },
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-
-  <section class="sp-section" aria-labelledby="visible-mark-not-certificate">
-    <h2 id="visible-mark-not-certificate" tabindex="-1">A visible mark is not a certificate-based digital signature</h2>
-    <p class="sp-lede">
-      “Sign PDF” here stamps visible content onto one chosen page. It does not create the cryptographic signature
-      that a certificate-based (PKI/X.509) signing flow creates, and this page makes no claim that any recipient
-      must accept the result. If the organisation receiving the document requires a certified digital signature,
-      ask them before you rely on this stamp.
-    </p>
-    <div class="sp-compare">
-      <article>
-        <h3>What this tool adds</h3>
-        <ul>
-          <li>
-            <strong>Typed:</strong> your typed name in the chosen style and colour, a short line under it, and
-            “Signed by [name] on YYYY-MM-DD” using the export day&rsquo;s date.
-          </li>
-          <li>
-            <strong>Drawn:</strong> your pad drawing embedded as a picture on the page, with “Signed on YYYY-MM-DD”
-            underneath. The drawn name itself is not text in the file.
-          </li>
-          <li>The mark is drawn over the visible page, inside that page&rsquo;s visible area.</li>
-        </ul>
-      </article>
-      <article>
-        <h3>What it does not add</h3>
-        <ul>
-          <li>No certificate, signature field, identity check or tamper-evident seal — nothing in the file proves who typed or drew the mark.</li>
-          <li>Style and ink colour change appearance only. A blue “handwritten” style is not stronger evidence than black text.</li>
-          <li>Exporting rewrites the PDF as a new file, which can invalidate certificate signatures already on it — see Limits below.</li>
-        </ul>
-      </article>
-    </div>
-    <p>A typed signature adds your name and date. A drawn signature appears as an image with a date. Inspect the saved page to check placement.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="sign-stamp-example">
+    <h2 id="sign-stamp-example" tabindex="-1">What gets stamped on the signed page</h2>
+    <p>Open a 3-page PDF, switch <strong>Page number</strong> to <code>1</code>, enter “Amelia Reyes” under <strong>Full name</strong> (12/80 characters), pick <strong>Handwritten</strong> and <strong>Signing blue</strong>, and click near the top-left margin. Selecting <strong>Sign PDF</strong> exports <code>input-signed.pdf</code> with italic blue text, an underline rule, and “Signed by Amelia Reyes on” today’s ISO date on page 1 only, leaving pages 2 and 3 untouched.</p>
+    <p>Each run places one visual signature on one page. It does not create an X.509 digital certificate, and saving a copy can invalidate pre-existing cryptographic signatures—check with the recipient first if a verified certificate is required.</p>
   </section>
 
-  <section class="sp-section" aria-labelledby="placing-the-mark">
-    <h2 id="placing-the-mark" tabindex="-1">{marketing.howToHeading}</h2>
-    <ol class="howto-steps">
-      <li>
-        <span class="step-num" aria-hidden="true">1</span>
-        <span>
-          Choose one unlocked PDF up to 10 MB and 100 pages with <strong>Choose PDF</strong>, or drop it on the panel.
-          A fresh upload opens on the <strong>last page</strong> with the stamp near the bottom left — treat that as a
-          starting point, not as the place your signature line is.
-        </span>
-      </li>
-      <li>
-        <span class="step-num" aria-hidden="true">2</span>
-        <span>
-          Go to the page that actually has the signature line: use the previous/next arrows or type the page number
-          and press Enter. Zoom runs from 50% to 500% in 25% steps, with a <strong>Fit width</strong> button, and the
-          status under the preview confirms the page it rendered, such as “Page 2 ready.”
-        </span>
-      </li>
-      <li>
-        <span class="step-num" aria-hidden="true">3</span>
-        <span>
-          Choose <strong>Typed name</strong> or <strong>Drawn signature</strong> and prepare the mark (next section).
-          The dashed chip floating on the preview is the stamp-to-be: its wording and colour follow your settings as
-          you change them.
-        </span>
-      </li>
-      <li>
-        <span class="step-num" aria-hidden="true">4</span>
-        <span>Click or tap the preview to place the mark. Move it until it fits the signature line without covering nearby text.</span>
-      </li>
-      <li>
-        <span class="step-num" aria-hidden="true">5</span>
-        <span>
-          Set the <strong>Signature size</strong> slider from 50% to 150% and select <strong>Sign PDF</strong>. Only
-          the page shown in the preview at that moment receives the stamp, and the download is named from your file
-          with <code>-signed.pdf</code> appended.
-        </span>
-      </li>
-    </ol>
-  </section>
-
-  <section class="sp-section" aria-labelledby="typed-or-drawn-controls">
-    <h2 id="typed-or-drawn-controls" tabindex="-1">Typed or drawn: what each control changes</h2>
-    <aside class="sp-controls" aria-label="Controls on this page">
-      <h3>What this public page actually offers</h3>
-      <ul>
-        <li>
-          <strong>Signature type</strong> — two radios: Typed name (selected by default) or Drawn signature.
-          Switching hides the other block; typed style choices do not apply to a drawing.
-        </li>
-        <li>
-          <strong>Full name</strong> (typed only) — up to 80 characters, with a live counter showing characters
-          entered against that 80-character limit.
-          Latin letters, numbers and common punctuation are supported. An empty name stops signing with
-          “Enter the name you want to sign with.”, and characters the font cannot draw are flagged while you type
-          with “Use Latin letters, numbers and common punctuation so the signature font can draw every character.”
-        </li>
-        <li>
-          <strong>Signature style</strong> (typed only) — Classic italic, Handwritten or Bold mark. The preview
-          lettering is an approximation of the embedded font used in the export, so judge the downloaded page, not
-          only the chip.
-        </li>
-        <li>
-          <strong>Signature colour</strong> — Ink black, Signing blue or Signature red. For typed text it recolours
-          the preview mark immediately. For a drawing, pick the colour <em>before</em> drawing: it is applied when
-          each stroke is drawn, so changing it afterwards recolours new strokes only — use
-          <strong>Clear drawing</strong> and redraw to change a finished drawing&rsquo;s colour.
-        </li>
-        <li>
-          <strong>Drawing pad</strong> (drawn only) — draw inside the box with a pointer. Signing with nothing drawn
-          stops with “Draw your signature in the pad before signing.” and focuses the pad. There is no undo; clear
-          and redraw instead.
-        </li>
-        <li>
-          <strong>Signature size</strong> — a 50% to 150% slider in 5% steps with a percentage readout, applied to
-          both the preview chip and the export. Placement is kept inside the visible page area, and a typed name
-          that would shrink below a readable size is refused with “Name too long for this page — shorten it or pick
-          another page.”
-        </li>
-        <li>
-          <strong>After signing</strong> — <strong>Download PDF</strong> is the primary action, <strong>Adjust
-          signature</strong> returns to the same preview and settings so you can move or restyle the mark and sign
-          again, <strong>Choose another PDF</strong> replaces the file, and <strong>Start over</strong> clears the
-          workspace. Re-signing after Adjust stamps the loaded file again rather than stacking a second mark beside
-          the first.
-        </li>
-      </ul>
-      <p>
-        There is no date field and no form-field filling here: the small date in the export is generated from the
-        signing day, and a printed “Date:” line on your form stays whatever the original page already shows.
-      </p>
-    </aside>
-  </section>
-
-  <section class="sp-section" aria-labelledby="checking-the-download">
-    <h2 id="checking-the-download" tabindex="-1">Check the signed copy before you send it</h2>
-    <ul class="sp-checks">
-      <li><strong>Open the download.</strong> Check the mark on the intended signature line and make sure surrounding text is still legible.</li>
-      <li><strong>Confirm the page.</strong> Check the page number before saving and reopen the file to verify the mark landed in the right place.</li>
-      <li>
-        <strong>Search according to the mark type.</strong> For a typed mark, searching the download for the name
-        finds it on the signed page, including inside “Signed by [name] on …”. For a drawn mark, searching for a
-        name correctly finds nothing — search for “Signed on” instead and look at the embedded drawing itself.
-      </li>
-      <li>
-        <strong>Keep the original until the check passes.</strong> Signing reads your chosen file in the browser and
-        downloads a separate <code>-signed.pdf</code> copy; the file you picked is not overwritten. If the mark
-        landed on the wrong page or over text, discard the copy, use <strong>Adjust signature</strong>, and sign
-        again from the untouched original.
-      </li>
-      <li>
-        <strong>Download locally, or share deliberately.</strong> Downloading stays on your device. The separate
-        <strong>Share privately</strong> button — shown only when the finished PDF is eligible to share — uploads the
-        signed copy to create a link for one verified recipient email with an expiry you choose; that upload is the
-        step that sends the file out of your browser, and it asks you to sign in first if you have not.
-      </li>
-    </ul>
-  </section>
-
-  <section class="sp-section tool-limitations" aria-labelledby="limits-and-sharing">
-    <h2 id="limits-and-sharing" tabindex="-1">Limits, the original file, and sharing</h2>
-    <ul class="limit-list">
-      {marketing.limitations?.map((limit) => (
-        typeof limit === 'string' ? <li>{limit}</li> : (
-          <li class="limit-row"><strong>{limit.label}</strong><span>{limit.value}</span></li>
-        )
-      ))}
-    </ul>
-    <ul class="sp-checks">
-      <li>
-        <strong>One mark, one page, per run.</strong> Each signing stamps a single chosen page of a single PDF.
-        Signing a multi-signer form needs a separate run per signer on a fresh copy — and each export rewrites the
-        file, so keep every signer&rsquo;s untouched copy until their page is verified.
-      </li>
-      <li>
-        <strong>Existing certificate signatures.</strong> Because export rewrites the PDF, certificate-based
-        signatures already on the file can be invalidated by adding this visible mark. Do not use this tool to add a
-        mark to a file whose existing digital signature must remain intact.
-      </li>
-      <li>
-        <strong>Password-protected PDFs</strong> are not opened here. Unlock your own file first with
-        <a href="/pdf-tools/unlock-pdf/">Unlock PDF</a>; afterwards, <a href="/pdf-tools/protect-pdf/">Protect PDF</a>
-        can add a password to the finished copy if the recipient needs one.
-      </li>
-      <li>
-        <strong>On your device, until you share.</strong> Previewing, placing and downloading run in this browser
-        tab. Only the optional
-        Share privately step uploads anything: the finished PDF (up to the 10 MB sharing limit, so an oversized
-        export offers download only), hosted for the one verified recipient email you enter, until the expiry you
-        pick.
-      </li>
-      <li>
-        <strong>The original stays as it was.</strong> The result is always a new <code>-signed.pdf</code> download,
-        never a save-over of the file you chose. Send the signed copy onward, and keep the original for comparison
-        if the recipient queries the mark, the page, or the generated date line.
-      </li>
-    </ul>
-  </section>
+  <ToolGuideOptions
+    id="choose-signature-method"
+    title="Choose a signature method and follow-up"
+    intro="Pick typed or drawn input based on your script, and complete form entries or encryption in the right order."
+    options={signChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .sp-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  .sp-section h2 { font-size: clamp(1.5rem, 2.5vw, 2rem); font-weight: 500; letter-spacing: -0.025em; line-height: 1.24; color: var(--deep-blue, #051c2c); text-wrap: balance; }
-  .sp-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .sp-lede, .sp-section p { max-inline-size: 74ch; }
-  .sp-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .sp-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- visible vs certificate --- */
-  .sp-compare { display: grid; gap: 16px; min-inline-size: 0; }
-  .sp-compare article { border-block-start: 2px solid var(--control-border, #737c87); background: var(--canvas-soft, #f7f7f7); padding: clamp(16px, 2vw, 24px); min-inline-size: 0; }
-  .sp-compare article + article { border-block-start-color: var(--primary, #2251ff); background: var(--hover-gray, #f1f3fd); }
-  .sp-compare h3 { margin: 0 0 10px; font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .sp-compare ul { display: grid; gap: 10px; margin: 0; }
-  .sp-compare li { position: relative; padding-inline-start: 20px; overflow-wrap: anywhere; }
-  .sp-compare li::before { content: ''; position: absolute; inset-block-start: 0.65em; inset-inline-start: 0; inline-size: 6px; block-size: 6px; background: var(--primary, #2251ff); }
-
-  /* --- controls & checks --- */
-  .sp-controls { border-block-start: 2px solid var(--control-border, #737c87); background: var(--canvas-soft, #f7f7f7); padding: clamp(16px, 2vw, 24px); display: grid; gap: 12px; min-inline-size: 0; }
-  .sp-controls h3 { margin: 0; font-size: 1.125rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .sp-controls ul { display: grid; gap: 10px; margin: 0; }
-  .sp-controls li { position: relative; padding-inline-start: 20px; overflow-wrap: anywhere; }
-  .sp-controls li::before { content: ''; position: absolute; inset-block-start: 0.65em; inset-inline-start: 0; inline-size: 6px; block-size: 6px; background: var(--primary, #2251ff); }
-  .sp-controls p { margin: 0; }
-  .sp-checks { display: grid; gap: 12px; margin: 0; padding-inline-start: 20px; max-inline-size: 80ch; }
-  .sp-checks li { display: grid; gap: 2px; overflow-wrap: anywhere; }
-
-  @media (min-width: 768px) {
-    .sp-compare { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-</style>

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -25,107 +25,8 @@ async function renderMockup(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('browser-mockup landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/browser-mockup/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/browser-mockup\/$/);
-  await expect(page.getByRole('heading', { name: 'Browser Window Screenshot Mockup', level: 1 })).toBeVisible();
-
-  // No downloadable examples in the guide, and none of the banned trust phrases in the visible copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|stays intact|no uploads? required|zero uploads/i,
-  );
-
-  // Section shell: section headings focusable, back-to-tool link.
-  for (const id of ['mockup-steps', 'worked-example', 'chrome-elements', 'limits-and-failures']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The test fixture itself: 240 × 120 px screenshot markers used by the worked example.
-  const screenshot = await readFile(exampleScreenshot);
-  expect(screenshot.length).toBe(577);
-  await expect(sharp(screenshot).metadata()).resolves.toMatchObject({ format: 'png', width: 240, height: 120 });
-  expect(await pixel(screenshot, 0, 0)).toEqual([255, 0, 0, 255]);
-  expect(await pixel(screenshot, 239, 119)).toEqual([0, 0, 255, 255]);
-  expect(await pixel(screenshot, 120, 60)).toEqual([0, 0, 0, 255]);
-  expect(await pixel(screenshot, 239, 0)).toEqual([255, 255, 255, 255]);
-
-  // Steps quote the real controls and defaults: screenshot file, backdrop colour, Render Mockup.
-  const steps = page.locator('.bm-steps');
-  await expect(steps).toContainText('Screenshot image');
-  await expect(steps).toContainText('Choose file');
-  await expect(steps).toContainText('Backdrop color');
-  await expect(steps).toContainText('#f1f3fd');
-  await expect(steps).toContainText('Render Mockup');
-  await expect(steps).toContainText('name-browser-mockup.png');
-  await expect(steps).toContainText('Framed screenshot inside browser mockup.');
-
-  // Worked example carries the probe-verified dimension math and placement.
-  const example = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(example).toContainText('336 × 258 px');
-  await expect(example).toContainText('(width + 96) × (height + 138)');
-  await expect(example).toContainText('1536 × 1038 px');
-  await expect(example).toContainText('(48, 90)');
-  await expect(example).toContainText('(287, 209)');
-  await expect(example).toContainText('final width − 96');
-
-  // Chrome section: the drawn frame/bar/dots by hex, and the honest absence of an address bar
-  // and of any browser or theme choice.
-  const chrome = page.locator('section[aria-labelledby="chrome-elements"]');
-  await expect(chrome).toContainText('#051c2c');
-  await expect(chrome).toContainText('#1b2b3a');
-  await expect(chrome).toContainText('#ff5f56');
-  await expect(chrome).toContainText('#ffbd2e');
-  await expect(chrome).toContainText('#27c93f');
-  await expect(chrome).toContainText('no URL or address bar');
-  await expect(chrome).toContainText('no tab strip');
-  await expect(chrome).toContainText('no light/dark switch');
-  await expect(page.locator('a[href="/image-tools/phone-mockup/"]')).toBeVisible();
-
-  // Limits live in closed detail until opened.
-  const details = page.locator('.bm-technical');
-  await expect(details).not.toHaveAttribute('open', '');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('40,000,000');
-  await expect(details).toContainText('Image dimensions exceed the 40-megapixel browser canvas limit.');
-  await expect(details).toContainText('6,300 × 6,300');
-  await expect(details).toContainText('39,690,000');
-  await expect(details).toContainText('41,177,448');
-  await expect(details).toContainText('Choose an image file first.');
-
-  // Visible FAQs and structured data align 1:1 when the tool ships FAQs; otherwise neither is present.
-  const faqCount = await page.locator('.faq-item').count();
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    const faqNode = graph.find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-    if (faqCount > 0) {
-      expect(faqNode).toBeTruthy();
-      expect(faqNode.mainEntity).toHaveLength(faqCount);
-      expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-        await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-      );
-      expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-        await page.locator('.faq-answer p').allTextContents(),
-      );
-    } else {
-      expect(faqNode).toBeUndefined();
-    }
-  }
-
-  expect(uploads).toEqual([]);
+test('browser-mockup landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/browser-mockup/');
 });
 
 test('browser-mockup test fixture runs through the real controls: framed dimensions, chrome pixels, backdrop and refusals', async ({ page }) => {
@@ -196,7 +97,7 @@ test('browser-mockup landing reflows at tablet and desktop widths without horizo
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/browser-mockup/');
     await expectPublicGuide(page);
-    await expect(page.locator('.bm-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -72,101 +72,8 @@ async function decodeTone(page: Page, buffer: Buffer) {
   }, buffer.toString('base64'));
 }
 
-test('audio-tempo landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/media-tools/audio-tempo/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/media-tools\/audio-tempo\/$/);
-  await expect(page.getByRole('heading', { name: 'Audio Tempo', level: 1 })).toBeVisible();
-
-  for (const id of ['tempo-steps', 'worked-example', 'pitch-truth', 'file-requirements', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The probe clip really is the recorded mono 22,050 Hz tone.
-  const fixture = await readFile(tone);
-  expect(fixture.length).toBe(176444);
-  expect(parseWav(fixture)).toMatchObject({ channels: 1, sampleRate: 22050, bits: 16, frames: 88200, duration: 4 });
-
-  // Steps quote the real controls; the worked example carries the probe numbers.
-  const steps = page.locator('.tempo-steps');
-  await expect(steps).toContainText('Choose file(s)');
-  await expect(steps).toContainText('Factor');
-  await expect(steps).toContainText('Audio Tempo');
-  await expect(steps).toContainText('-tempo.wav');
-  await expect(steps).toContainText('.mp3');
-
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('88,200');
-  await expect(worked).toContainText('44,100');
-  await expect(worked).toContainText('2.00 s');
-  await expect(worked).toContainText('880 Hz');
-  await expect(worked).toContainText('550 Hz');
-  await expect(worked).toContainText('220 Hz');
-  await expect(worked).toContainText('0.3535');
-  await expect(worked).toContainText('16,382');
-  await expect(worked).toContainText('88,244');
-  await expect(worked).toContainText('70,560');
-  await expect(worked).toContainText('3.20 s');
-  await expect(worked).toContainText('176,400');
-  await expect(worked).toContainText('8.00 s');
-
-  // Pitch truth from code: playback-rate change, pitch multiplies with the
-  // factor, no phase vocoder; neighbouring tools linked for the other jobs.
-  const pitch = page.locator('section[aria-labelledby="pitch-truth"]');
-  await expect(pitch).toContainText('Pitch shifts with tempo');
-  await expect(pitch).toContainText('playback rate');
-  await expect(pitch).toContainText('no phase vocoder');
-  await expect(pitch).toContainText('pitch shifts too — true pitch-preserving stretch needs a phase vocoder');
-  await expect(pitch).toContainText('Factor 1 is the identity');
-  await expect(pitch.locator('a[href="/media-tools/audio-pitch/"]')).toBeVisible();
-  await expect(pitch.locator('a[href="/media-tools/audio-speed/"]')).toBeVisible();
-
-  // Requirement detail stays in a closed disclosure, with the verified caps inside it.
-  const details = page.locator('.tempo-technical');
-  expect(await details.evaluate((el: HTMLDetailsElement) => el.open)).toBe(false);
-  const requirementsText = await page.locator('section[aria-labelledby="file-requirements"]').textContent();
-  expect(requirementsText).toContain('50 MB');
-  expect(requirementsText).toContain('100 MB');
-  expect(requirementsText).toContain('0.1–4');
-  expect(requirementsText).toContain('1.25');
-  expect(requirementsText).toContain('×10');
-  expect(requirementsText).toContain('16-bit PCM WAV');
-  expect(requirementsText).toContain('-tempo.wav');
-  expect(requirementsText).toContain('1,760 Hz');
-
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('Choose an audio file first.');
-  await expect(failures).toContainText('Choose an audio/media file up to 50 MB.');
-  await expect(failures).toContainText('Could not decode audio in this browser.');
-  await expect(failures).toContainText('Output WAV exceeds the 100 MB browser memory ceiling.');
-
-  // The guide itself makes none of the banned trust claims.
-  const guideText = (await page.locator('.tool-marketing-stack').textContent()) ?? '';
-  expect(guideText).not.toMatch(/runs in your browser|no sign-?up required|original stays intact|no uploads required|zero uploads/i);
-
-  // Visible FAQs and structured data align (this slug currently has no FAQ entries).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (faqNode) {
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-      await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-    );
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-      await page.locator('.faq-answer p').allTextContents(),
-    );
-  } else {
-    await expect(page.locator('.faq-item')).toHaveCount(0);
-  }
-
-  expect(uploads).toEqual([]);
+test('audio-tempo landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/media-tools/audio-tempo/');
 });
 
 test('audio-tempo fixture runs through the real controls: duration divides by Factor and pitch multiplies with it', async ({ page }) => {

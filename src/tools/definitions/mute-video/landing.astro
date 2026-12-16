@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,321 +10,38 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing, locale } = Astro.props;
-const extractHref = localizedPath('/media-tools/extract-audio/', locale);
-const inspectorHref = localizedPath('/media-tools/video-inspector/', locale);
-const sections = [
-  { id: 'mute-steps', label: 'Remove the sound' },
-  { id: 'worked-example', label: 'Worked example' },
-  { id: 'no-audio-track', label: 'No sound track at all' },
-  { id: 'file-requirements', label: 'File requirements' },
-  { id: 'if-it-fails', label: 'If the run stops' },
-] as const;
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'Need the removed sound as its own file',
+    advice: 'Capture the soundtrack separately from the same source, then keep whichever track the edit needs.',
+    next: { label: 'Extract the soundtrack instead', href: '/media-tools/extract-audio/' },
+  },
+  {
+    situation: 'Silent clip must play in a strict MP4-only player',
+    advice: 'Run the muted copy through Video Converter with Format set to mp4 and confirm the download ends in .mp4.',
+    next: { label: 'Convert the silent copy to MP4', href: '/media-tools/video-converter/' },
+  },
+  {
+    situation: 'Only one noisy section needs cutting',
+    advice: 'Cut the highlight first so the real-time recorder handles seconds of footage instead of the whole upload.',
+    next: { label: 'Trim the noisy section first', href: '/media-tools/video-trim/' },
+  },
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-
-  <section class="mv-section" aria-labelledby="mute-steps">
-    <h2 id="mute-steps" tabindex="-1">Keep the picture, drop the sound track</h2>
-    <ol class="mv-steps">
-      <li>
-        <h3>Choose file</h3>
-        <p>
-          Under <strong>Choose file</strong>, select one video file or drop it into the same area.
-          The picker lists <code>.mp4</code>, <code>.webm</code>, <code>.mov</code> and
-          <code>.mkv</code> files. The file line then shows the chosen name and size. Only the first
-          chosen file is used, and there are no other fields: no format choice, no volume slider,
-          no start or end time.
-        </p>
-      </li>
-      <li>
-        <h3>Select Mute Video, then wait for the clip to play through</h3>
-        <p>
-          Select <strong>Mute Video</strong>. The clip is loaded as a video, positioned at the
-          start and played at normal speed while its picture is recorded as a new file. The output
-          line reads “Removed the audio track (re-recorded video only).” A completed run downloads
-          as <code>&lt;name&gt;-mute-video.webm</code> — or <code>&lt;name&gt;-mute-video.mp4</code>
-          when the recorder in use can only record the MP4 type (see the type order below). Because
-          recording follows playback, a 60-second clip takes about 60 seconds to process.
-        </p>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="mute-video-example">
+    <h2 id="mute-video-example" tabindex="-1">Remove sound but keep the picture</h2>
+    <p>A 320 × 180 clip.mp4 with background noise replays once and downloads as clip-mute-video.webm — or .mp4 where the recorder only supports MP4 — with the audio track removed and the status confirming the silent copy.</p>
+    <p>Processing follows playback, so a 60-second clip takes about 60 seconds and needs the tab visible. There are no format or trim choices, and silent sources simply stay silent.</p>
   </section>
 
-  <section class="mv-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">Worked example: clip.mp4 at 320×180</h2>
-    <p>
-      Take a chosen file named <code>clip.mp4</code> whose picture is 320×180. The recording canvas
-      is sized from the picture itself, rounded to even numbers, so 320×180 stays 320×180. The clip
-      is sought to 0, played at 1× while each frame is drawn to that canvas at 30 frames per
-      second, and the canvas stream is recorded. With a WebM recorder type the download is
-      <code>clip-mute-video.webm</code> and the output line reads “Removed the audio track
-      (re-recorded video only).” The new file holds that canvas recording only — no sound track was
-      passed to the recorder.
-    </p>
-    <div class="mv-strip" aria-hidden="true">
-      <span class="mv-seg mv-seg-src">clip.mp4 · 320×180</span>
-      <span class="mv-seg mv-seg-play">Play at 1× · record canvas</span>
-      <span class="mv-seg mv-seg-out">clip-mute-video.webm · no audio track</span>
-    </div>
-    <dl class="mv-rows">
-      <div>
-        <dt>Odd picture sizes are rounded to even canvas sizes</dt>
-        <dd>
-          Each canvas side is the picture side rounded to the nearest even number (with a minimum
-          of 2): a 321×181 picture is recorded on a 322×182 canvas, and 639×479 on a 640×480
-          canvas. Even sizes such as 320×180 and 1280×720 are recorded at exactly their own size.
-        </dd>
-      </div>
-      <div>
-        <dt>The output line and name do not change with the input container</dt>
-        <dd>
-          Whether the chosen file was named <code>.mp4</code>, <code>.webm</code>, <code>.mov</code>
-          or <code>.mkv</code>, a completed run reports the same line — “Removed the audio track
-          (re-recorded video only).” — and the download keeps the chosen name without its final
-          extension, plus <code>-mute-video</code> and the recorder’s extension. Only that final
-          extension is stripped: <code>archive.tar.mp4</code> becomes
-          <code>archive.tar-mute-video.webm</code> (or <code>.mp4</code> in the MP4-only case).
-        </dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="mv-section" aria-labelledby="no-audio-track">
-    <h2 id="no-audio-track" tabindex="-1">No audio track at all — not a quieter file, and not a copy of the picture stream</h2>
-    <ul class="mv-points">
-      <li>
-        <strong>The sound is left out of the new file, not turned down.</strong> The recorder is
-        given the canvas stream only. For this tool the source video’s audio tracks are never added
-        to that stream, so the download has no audio track at all — not a silent one, and there is
-        no volume setting to undo. Voices, music and background noise mixed into the original
-        track go together; keeping a voice while dropping music behind it is not a setting here.
-        For the opposite job, keeping the sound and dropping the picture, use
-        <a href={extractHref}>Extract Audio</a>.
-      </li>
-      <li>
-        <strong>The picture is newly encoded, at a fixed recorder bitrate.</strong> Each played
-        frame is drawn to a canvas and captured at 30 frames per second; the recorder is asked for
-        2,500,000 bits per second of video unless a different value is supplied by the calling
-        path — this tool supplies none. The picture is therefore re-encoded rather than copied from
-        the chosen file, so detail or compression losses already in the recording stay, and a
-        high-bitrate original is written again at the recorder’s rate.
-      </li>
-      <li>
-        <strong>Recording takes the clip’s length, up to 120 seconds.</strong> Playback starts at
-        0 at normal speed and the run stops when the clip ends or when 120 seconds of elapsed time
-        have passed, whichever comes first. A clip longer than 120 seconds comes out truncated at
-        that stop; trimming a shorter section first is the way to keep a later part of a long
-        recording. To read a chosen file’s duration and picture size before deciding, run it
-        through <a href={inspectorHref}>Video Inspector</a>.
-      </li>
-      <li>
-        <strong>An already-silent clip takes the same path.</strong> This tool does not inspect
-        whether the chosen file has a sound track. A clip with no audio, or with its sound already
-        muted, is played and re-recorded in the same way and produces the same kind of download —
-        picture only, with the same output line and the same <code>-mute-video</code> name. There
-        is no separate “already silent” notice.
-      </li>
-    </ul>
-  </section>
-
-  <section class="mv-section" aria-labelledby="file-requirements">
-    <h2 id="file-requirements" tabindex="-1">File requirements</h2>
-    <p>One video file per run. The picture must load and play as a video in the current setup, and recording stops at 120 seconds.</p>
-    <details class="mv-technical">
-      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="mv-rows">
-          <div>
-            <dt>Chosen files</dt>
-            <dd>The picker lists <code>.mp4</code>, <code>.webm</code>, <code>.mov</code> and <code>.mkv</code> files, and only the first chosen file is used. Listing an extension is not a promise the file will load: it still has to decode as a video with a picture track, or the run stops with one of the messages below. This path checks no file-size limit before loading.</dd>
-          </div>
-          <div>
-            <dt>Output type and name</dt>
-            <dd>The recorder tries <code>video/webm;codecs=vp9,opus</code>, then <code>video/webm;codecs=vp8,opus</code>, then <code>video/webm</code>, then <code>video/mp4</code>, and uses the first type it reports as supported. A WebM choice is downloaded as <code>&lt;name&gt;-mute-video.webm</code>; only the MP4 choice gives <code>&lt;name&gt;-mute-video.mp4</code>. An MP4, MOV or MKV original therefore usually comes back as WebM — check the destination player accepts it. The recorder stream is the canvas only, so the file contains a video track and no audio track.</dd>
-          </div>
-          <div>
-            <dt>Length, size and rate</dt>
-            <dd>Recording follows playback from the start at 1× and stops at the earlier of the clip ending and 120 seconds elapsed. The canvas is the picture size rounded to even numbers (minimum 2 per side), frames are captured at 30 per second, and the recorder is asked for 2,500,000 bits per second of video. There is no field on this page to change the size, rate, type or section recorded.</dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
-
-  <section class="mv-section" aria-labelledby="if-it-fails">
-    <h2 id="if-it-fails" tabindex="-1">If the run stops, read the message literally</h2>
-    <dl class="mv-rows mv-rows-failures">
-      <div>
-        <dt>“Choose a video file first.”</dt>
-        <dd>No file was chosen. Choose one video file, then select <strong>Mute Video</strong> again.</dd>
-      </div>
-      <div>
-        <dt>“Could not decode this media file in the current browser.”</dt>
-        <dd>The chosen file did not load as a playable video — it may be damaged, a non-video file renamed to a video extension, or a container or codec the current setup cannot decode. Re-export it as a common playable video such as MP4 or WebM, then choose it again.</dd>
-      </div>
-      <div>
-        <dt>“Selected file has no video track.”</dt>
-        <dd>The file loaded without a picture track, so there is nothing to record. Choose a file that contains video, not an audio-only file.</dd>
-      </div>
-      <div>
-        <dt>“This browser has no MediaRecorder — video export needs Chrome, Edge, Firefox, or Safari 17+.”</dt>
-        <dd>The recorder this tool records with is unavailable in the current setup, so no file is produced. Run the same clip in a setup with MediaRecorder available.</dd>
-      </div>
-      <div>
-        <dt>“Canvas unavailable.”</dt>
-        <dd>The drawing surface used to capture each frame could not be created, so recording never started. Reload the page and run the clip again.</dd>
-      </div>
-      <div>
-        <dt>“Playback was blocked — interact with the page, then run again.”</dt>
-        <dd>The clip loaded but playback could not start. Interact with the page first, then select <strong>Mute Video</strong> again.</dd>
-      </div>
-      <div>
-        <dt>“Recording produced no data.”</dt>
-        <dd>Recording stopped without producing any file data — commonly a very short or stalled clip. Choose a clip that plays through cleanly, then run again.</dd>
-      </div>
-      <div>
-        <dt>“Could not seek to 0.00s.”</dt>
-        <dd>The video loaded but could not be positioned at the start for the recording. Choose a copy whose first frame loads cleanly, or re-export the clip, then run again.</dd>
-      </div>
-    </dl>
-  </section>
+  <ToolGuideOptions
+    id="mute-video-followups"
+    title="Decide what the silent copy is for"
+    intro="A muted clip is a starting point — route it to the next job."
+    options={settingChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .mv-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .mv-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .mv-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .mv-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .mv-section p { margin: 0; max-inline-size: 76ch; }
-  .mv-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .mv-section a:hover, .mv-section a:focus-visible { text-decoration-thickness: 2px; }
-  .mv-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- steps --- */
-  .mv-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: mv-step;
-  }
-  .mv-steps li {
-    counter-increment: mv-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .mv-steps li::before {
-    content: counter(mv-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .mv-steps p { margin: 0; }
-
-  /* --- worked example strip --- */
-  .mv-strip {
-    display: flex;
-    flex-wrap: wrap;
-    max-inline-size: 36rem;
-    border: 1px solid var(--line-strong, #d4d4d4);
-    border-radius: 0;
-    overflow: hidden;
-  }
-  .mv-seg {
-    display: grid;
-    place-items: center;
-    min-block-size: 44px;
-    padding: 8px;
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.02em;
-    text-align: center;
-    overflow-wrap: anywhere;
-  }
-  .mv-seg-src { flex: 1 1 0; background: #3333cc; color: #fff; }
-  .mv-seg-play { flex: 1 1 0; background: #595959; color: #fff; }
-  .mv-seg-out { flex: 1 1 0; background: #009965; color: #fff; }
-
-  /* --- points --- */
-  .mv-points { display: grid; gap: 12px; margin: 0; padding-inline-start: 20px; max-inline-size: 76ch; }
-  .mv-points li::marker { color: var(--primary, #2251ff); }
-
-  /* --- labelled rows --- */
-  .mv-rows { display: grid; margin: 0; }
-  .mv-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .mv-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .mv-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .mv-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .mv-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  /* --- technical details --- */
-  .mv-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-block-end: 1px solid var(--line, #e6e6e6); }
-  .mv-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-    cursor: pointer;
-  }
-  .mv-technical summary::-webkit-details-marker { display: none; }
-  .mv-technical summary:hover, .mv-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
-  .mv-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .mv-technical[open] :global(svg) { transform: rotate(90deg); }
-  .mv-technical > div { padding-block-end: 8px; }
-
-  @media (min-width: 640px) {
-    .mv-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .mv-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (min-width: 768px) {
-    .mv-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .mv-section * { transition: none; }
-  }
-</style>

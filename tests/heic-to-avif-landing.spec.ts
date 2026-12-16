@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -70,105 +70,8 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('heic-to-avif landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/heic-to-avif/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/heic-to-avif\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert HEIC to AVIF', level: 1 })).toBeVisible();
-
-  // Section shell: focusable headings, back-to-tool link, technical detail closed.
-  for (const id of ['convert-steps', 'worked-example', 'heic-input-alpha', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  expect(await page.locator('.ba-technical').evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // No downloadable examples, and none of the banned trust phrases in the visible guide copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // The private fixture really is the repo's real 514-byte still HEIC, brands included.
-  const heic = await readFile(stillHeic);
-  expect(heic.equals(await readFile(sourceHeic))).toBe(true);
-  expect(heic.length).toBe(514);
-  expect(heic.subarray(4, 8).toString('ascii')).toBe('ftyp');
-  expect(heic.readUInt32BE(0)).toBe(36); // ftyp box size
-  expect(heic.subarray(8, 12).toString('ascii')).toBe('heic'); // major brand
-  expect(heic.subarray(16, 20).toString('ascii')).toBe('mif1'); // first compatible brand
-
-  // Steps quote the real controls, including the AVIF quality default and the missing toggles.
-  const steps = page.locator('.ba-steps');
-  await expect(steps).toContainText('Source image');
-  await expect(steps).toContainText('Choose HEIC');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('Height (px)');
-  await expect(steps).toContainText('AVIF quality');
-  await expect(steps).toContainText('default of 85');
-  await expect(steps).toContainText('no speed field');
-  await expect(steps).toContainText('no lossless toggle');
-  await expect(steps).toContainText('Convert HEIC to AVIF');
-  await expect(steps).toContainText('photo.avif');
-
-  // Worked example carries the probe-verified dimensions, bytes, deviation and quality truth.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('48 × 24');
-  await expect(worked).toContainText('514 B');
-  await expect(worked).toContainText('361 B AVIF');
-  await expect(worked).toContainText('219, 35, 35');
-  await expect(worked).toContainText('255, 255, 251');
-  await expect(worked).toContainText('largest channel change against the decoded HEIC was 3');
-  await expect(worked).toContainText('24 × 12');
-  await expect(worked).toContainText('831,105 B AVIF');
-  await expect(worked).toContainText('not a lossless switch');
-  await expect(page.locator('a[href="/image-tools/heic-to-png/"]').first()).toBeVisible();
-
-  // Brand section: sequence-first refusal, accepted still brands, mif1-alone gate, autoOrient, alpha bound.
-  const input = page.locator('section[aria-labelledby="heic-input-alpha"]');
-  await expect(input).toContainText('avis');
-  await expect(input).toContainText('heix');
-  await expect(input).toContainText('mif1');
-  await expect(input).toContainText('autoOrient()');
-  await expect(input).toContainText('8-bit sRGB');
-  await expect(input).toContainText('makes no claim that a HEIC alpha auxiliary plane');
-
-  // Limits and refusals live in closed detail until opened, then quote the real messages.
-  const details = page.locator('.ba-technical');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('default of 85');
-  await expect(details).toContainText('Choose a still PNG, AVIF or HEIC image. Image sequences in these formats are unsupported.');
-  await expect(details).toContainText('This file could not be read as a supported image. Choose a valid file in one of the listed formats.');
-  await expect(details).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
-  await expect(details).toContainText('Check the image settings and try again.');
-  await expect(details).toContainText('The requested image could not be encoded. Try a smaller image or another output format.');
-  await expect(details).toContainText('Processing took too long on this device. Try a smaller image or fewer frames.');
-  await expect(details).toContainText('The image processor could not start. Reload the page or try a current browser.');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('heic-to-avif landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/heic-to-avif/');
 });
 
 test('heic-to-avif test fixture runs through the real controls: AVIF brand, dimensions, pixels within probe tolerance, width fit, quality 100', async ({ page }) => {
@@ -248,7 +151,7 @@ test('heic-to-avif landing reflows at tablet and desktop widths without horizont
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/heic-to-avif/');
     await expectPublicGuide(page);
-    await expect(page.locator('.ba-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

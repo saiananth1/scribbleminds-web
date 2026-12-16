@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const unitChoices = [
+  {
+    situation: 'Stylesheets tied to the browser default',
+    advice: 'Leave the root at 16 so rem values match what browsers compute out of the box.',
+  },
+  {
+    situation: 'A project with a custom root size',
+    advice: 'Type the project root first, then convert, so copied values already reflect the live setup.',
+    next: { label: 'Build a scale from your base size', href: '/design-tools/type-scale/' },
+  },
+  {
+    situation: 'Headings that must stretch between screen sizes',
+    advice: 'Convert the endpoint sizes here, then feed them into the fluid formula generator.',
+    next: { label: 'Generate a fluid clamp() line', href: '/design-tools/clamp-generator/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="px-to-rem-example">
+    <h2 id="px-to-rem-example" tabindex="-1">Example: a heading size at the defaults</h2>
+    <p>Leave Pixels at 24 and Root font-size at 16, then run Convert Units. The table returns 1.5rem and 1.5em with 18.00pt beside them for print.</p>
+    <p>Raise the root and both relative values shrink, since every row divides by the root you set. That single relationship is the whole conversion.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="px-to-rem-decisions"
+    title="Which root size should you convert against?"
+    intro="Match the root to the project before copying values into stylesheets."
+    options={unitChoices}
+  />
+</ToolLandingGuide>

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -69,96 +69,8 @@ async function generate(page: Page) {
   return readFile((await download.path())!);
 }
 
-test('dtmf-generator landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/media-tools/dtmf-generator/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/media-tools\/dtmf-generator\/$/);
-  await expect(page.getByRole('heading', { name: 'DTMF Telephone Tone Generator', level: 1 })).toBeVisible();
-
-  for (const id of ['generate-steps', 'worked-example', 'frequency-pairs', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The probe fixture really is the recorded mono 22,050 Hz render.
-  const fixture = await readFile(fixturePath);
-  expect(fixture.length).toBe(35324);
-  const fixtureWav = parseWav(fixture);
-  expect(fixtureWav).toMatchObject({ channels: 1, sampleRate: 22050, bits: 16, frames: 17640, duration: 0.8 });
-
-  // Steps quote the real single field, its default and the fixed output name.
-  const steps = page.locator('.dt-steps');
-  await expect(steps).toContainText('Digits (0–9, *, #, A–D)');
-  await expect(steps).toContainText('1234567890#*');
-  await expect(steps).toContainText('no duration, gap or volume control');
-  await expect(steps).toContainText('Generate DTMF');
-  await expect(steps).toContainText('dtmf-sequence.wav');
-
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('5#*A');
-  await expect(worked).toContainText('770 + 1336');
-  await expect(worked).toContainText('941 + 1477');
-  await expect(worked).toContainText('941 + 1209');
-  await expect(worked).toContainText('697 + 1633');
-  await expect(worked).toContainText('17,640');
-  await expect(worked).toContainText('35,324');
-  await expect(worked).toContainText('52,920');
-  await expect(worked).toContainText('105,884');
-  await expect(worked).toContainText('0.244');
-  await expect(worked).toContainText('0.250');
-  await expect(worked).toContainText('110 samples');
-
-  // The full 4x4 pair matrix from the code table, plus the sibling tone tool.
-  const matrix = page.locator('section[aria-labelledby="frequency-pairs"]');
-  await expect(matrix).toContainText('697 Hz row');
-  await expect(matrix).toContainText('770 Hz row');
-  await expect(matrix).toContainText('852 Hz row');
-  await expect(matrix).toContainText('941 Hz row');
-  await expect(matrix).toContainText('697 + 1633');
-  await expect(matrix).toContainText('941 + 1209');
-  await expect(matrix).toContainText('941 + 1633');
-  await expect(matrix.locator('a[href="/media-tools/tone-generator/"]')).toBeVisible();
-
-  // Size/level detail stays in a closed disclosure, with the caps inside it.
-  const details = page.locator('.dt-technical');
-  expect(await details.evaluate((el: HTMLDetailsElement) => el.open)).toBe(false);
-  const limitsText = await page.locator('section[aria-labelledby="limits-and-errors"]').textContent();
-  expect(limitsText).toContain('8,820');
-  expect(limitsText).toContain('104,852,204');
-  expect(limitsText).toContain('11,889');
-  expect(limitsText).toContain('no volume');
-
-  const failures = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(failures).toContainText('Enter valid DTMF digits (0–9, *, #, A–D).');
-  await expect(failures).toContainText('AB3#');
-  await expect(failures).toContainText('Output WAV exceeds the 100 MB browser memory ceiling.');
-
-  // The guide itself makes none of the banned trust claims.
-  const guideText = (await page.locator('.tool-marketing-stack').textContent()) ?? '';
-  expect(guideText).not.toMatch(/runs in your browser|no sign-?up required|original stays intact|no uploads required|zero uploads/i);
-
-  // Visible FAQs and structured data align (this slug currently has no FAQ entries).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (faqNode) {
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-      await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-    );
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-      await page.locator('.faq-answer p').allTextContents(),
-    );
-  } else {
-    await expect(page.locator('.faq-item')).toHaveCount(0);
-  }
-
-  expect(uploads).toEqual([]);
+test('dtmf-generator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/media-tools/dtmf-generator/');
 });
 
 test('dtmf-generator runs through the real controls: 5#*A mono WAV with the coded tone pair per segment', async ({ page }) => {

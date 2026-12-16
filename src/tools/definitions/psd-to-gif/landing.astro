@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,253 +10,37 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing, locale } = Astro.props;
-const psdPngHref = localizedPath('/image-tools/psd-to-png/', locale);
-const sections = [
-  { id: 'convert-steps', label: 'Convert a PSD' },
-  { id: 'worked-example', label: 'Worked example' },
-  { id: 'palette-transparency', label: 'Composite, palette, transparency' },
-  { id: 'limits-and-failures', label: 'Limits and failures' },
+const { marketing, slug } = Astro.props;
+
+const gifChoices = [
+  {
+    situation: 'Flat logo or badge for a page that only accepts GIF',
+    advice: 'Convert with both size fields blank so edges stay exact. Check lettering and borders in the preview before downloading.',
+    next: { label: 'Keep soft transparency instead', href: '/image-tools/psd-to-png/' },
+  },
+  {
+    situation: 'Retouched photo saved as a PSD',
+    advice: 'Smooth skin and skies band in GIF, so export the same file as JPG for sharing.',
+    next: { label: 'Convert the PSD to JPG', href: '/image-tools/psd-to-jpg/' },
+  },
+  {
+    situation: 'File refused or layers missing from the result',
+    advice: 'Open the file in Photoshop and save a standard RGB copy with the compatibility preview enabled, then convert that copy.',
+  },
 ];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-
-  <section class="pg-section" aria-labelledby="convert-steps">
-    <h2 id="convert-steps" tabindex="-1">Convert a PSD to GIF</h2>
-    <ol class="pg-steps">
-      <li>
-        <h3>Choose PSD</h3>
-        <p>Under <strong>Source image</strong>, select <strong>Choose PSD</strong> or drag one <code>.psd</code> file into the area above. The picture that converts is the flattened preview saved inside the file — its saved composite — not the separate editable layers.</p>
-      </li>
-      <li>
-        <h3>Leave the size blank, or set one side</h3>
-        <p><strong>Width (px)</strong> and <strong>Height (px)</strong> blank keep the composite size. One side set scales the other proportionally; both set fit the picture inside them without changing its shape. There is no quality field for a GIF download.</p>
-      </li>
-      <li>
-        <h3>Convert PSD to GIF, then download</h3>
-        <p>Select <strong>Convert PSD to GIF</strong>, then use <strong>Download image</strong> for the <code>.gif</code> file. The name keeps the source base name — <code>design.psd</code> downloads as <code>design.gif</code> — as a single still frame.</p>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="psd-to-gif-example">
+    <h2 id="psd-to-gif-example" tabindex="-1">Example: a flat-color badge headed for a forum upload</h2>
+    <p>A club badge built in Photoshop uses solid fills and bold lettering on a plain background. The club forum accepts GIF uploads only, so the artwork must leave the editor format behind.</p>
+    <p>Convert it here with both size fields blank. The download keeps the layout and crisp edges as a still GIF, while layers merge and any soft shadow turns hard.</p>
   </section>
 
-  <section class="pg-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">Worked example: 48 × 24 px, opaque red beside transparent</h2>
-    <p>
-      The measured test file is a 48 × 24 px PSD of 908 bytes (signature <code>8BPS</code>, version 1, four channels,
-      8-bit depth, RGB colour mode): the left half is opaque <code>220, 35, 35</code> and the right half is fully
-      transparent. Its download is a 112-byte GIF89a at 48 × 24 px with one frame and a two-entry palette table.
-    </p>
-    <dl class="pg-rows">
-      <div>
-        <dt>Opaque left half</dt>
-        <dd>Reads back as <code>220, 35, 35, 255</code> — the same colour at the same size, because two colours fit the GIF palette exactly.</dd>
-      </div>
-      <div>
-        <dt>Fully transparent right half</dt>
-        <dd>Stays transparent: <code>0, 0, 0, 0</code>. It is not filled with white or black.</dd>
-      </div>
-      <div>
-        <dt>Editable layers</dt>
-        <dd>Ignored. The download follows the saved composite measured above; layers, masks and effects stored alongside it do not convert as separate pictures.</dd>
-      </div>
-      <div>
-        <dt>Width set to 24</dt>
-        <dd>With Height left blank, the same file downloads at 24 × 12 px (72 bytes in the measured probe), colours still exact.</dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="pg-section" aria-labelledby="palette-transparency">
-    <h2 id="palette-transparency" tabindex="-1">Saved composite only, at most 256 colours, transparency on or off</h2>
-    <p>
-      Only the composite stored in the file is read. If a PSD was saved without that flattened preview, there is
-      nothing for this tool to convert — re-save it as an 8-bit RGB file with Maximize Compatibility enabled so the
-      composite is written, then try again. Keep the PSD itself when you still need editable layers.
-    </p>
-    <p>
-      A GIF stores pixels as indices into a palette of up to 256 entries. Smooth photo gradients, skin tones and
-      subtle shading are matched to those entries and can break into visible bands. This tool gives you no
-      palette-size, dither or quality control to trade against it — Width and Height are the only settings — so for
-      exact colours or feathered alpha, <a href={psdPngHref}>PSD to PNG</a> is the closer copy.
-    </p>
-    <p>
-      Transparency is binary. Fully transparent pixels stay transparent, as the right half above shows, and a partly
-      transparent pixel cannot stay partly transparent: in the GIF it is transparent or opaque. Feathered shadows
-      and anti-aliased edges therefore harden instead of fading, and the colour of a partly transparent area depends
-      on how the composite stored it.
-    </p>
-    <p>
-      Colour is normalised while the PSD is decoded: an embedded ICC profile is mapped to 8-bit sRGB (otherwise the
-      sRGB space is set), depth becomes 8 bits, and embedded metadata is stripped. Saturated or wide-gamut colours
-      can shift in that mapping.
-    </p>
-  </section>
-
-  <section class="pg-section" aria-labelledby="limits-and-failures">
-    <h2 id="limits-and-failures" tabindex="-1">Limits, the accepted PSD variant and refusal messages</h2>
-    <p>
-      One 8-bit RGB PSD up to 16 MB, 4,096 px on either side and 12.5 megapixels. The download is always one still
-      GIF frame of the saved composite — this tool does not export layers as animation frames.
-    </p>
-    <details class="pg-technical">
-      <summary>Limits, output name and every refusal message <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="pg-rows pg-rows-failures">
-          <div>
-            <dt>Input file and caps</dt>
-            <dd>
-              One <code>.psd</code> up to 16 MB whose header announces version 1, 8 bits per channel and RGB colour
-              mode. The picture can be up to 4,096 px per side and 12.5 megapixels; those caps are checked before
-              any resizing, so setting a smaller Width cannot rescue a composite that is already over them. Width
-              and Height accept whole numbers from 1 to 4,096 px and fit the picture inside the box without changing
-              its shape.
-            </dd>
-          </div>
-          <div>
-            <dt>Output</dt>
-            <dd>
-              A single-frame GIF named after the source (<code>design.psd</code> → <code>design.gif</code>), verified
-              as GIF data before download. With both size fields blank it keeps the decoded width and height;
-              metadata stripped at decode time does not carry into the GIF.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;This PSD could not be read. Re-save it as an 8-bit RGB file with Maximize Compatibility enabled, then try again.&rdquo;</dt>
-            <dd>The file is not an 8-bit RGB PSD the tool can read — commonly a 16-bit, CMYK, grayscale or PSB (large-document) save, a PSD saved without its flattened composite, or bytes that are not a PSD at all. Re-save a copy as 8-bit RGB with Maximize Compatibility enabled so the composite is stored, then try again. Renaming the file does not change its header.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
-            <dd>The saved composite is over 4,096 px on a side or over 12.5 megapixels. Resize or flatten a copy in Photoshop and retry; the size fields here are applied after this check.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
-            <dd>A Width or Height value was not a whole number between 1 and 4,096. Clear the field to keep the original side, or type a valid size and convert again.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
-            <dd>The GIF encode failed on this device. Reducing Width or Height is the practical next step; <a href={psdPngHref}>PSD to PNG</a> avoids the palette encode entirely.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
-            <dd>Conversion ran out of time on this device. A smaller composite is the reliable fix; retrying the same large file usually reaches the same stop.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
-            <dd>The decoding worker itself failed to start on this device. Reload the page and convert again; a file that stops here never reached the header checks above.</dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
+  <ToolGuideOptions
+    id="psd-to-gif-decisions"
+    title="When does GIF beat the other exports?"
+    intro="GIF suits flat art and places that only accept it. Other formats handle photos and soft transparency better."
+    options={gifChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .pg-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .pg-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .pg-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .pg-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .pg-section p { margin: 0; max-inline-size: 74ch; overflow-wrap: break-word; }
-  .pg-section a {
-    color: var(--primary-pressed, #1c44dc);
-    text-underline-offset: 3px;
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-  }
-  .pg-section a:hover, .pg-section a:focus-visible { text-decoration-thickness: 2px; }
-  .pg-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- steps --- */
-  .pg-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: pg-step;
-  }
-  .pg-steps li {
-    counter-increment: pg-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .pg-steps li::before {
-    content: counter(pg-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-variant-numeric: tabular-nums;
-  }
-  .pg-steps p { margin: 0; }
-
-  /* --- labelled rows --- */
-  .pg-rows { display: grid; margin: 0; }
-  .pg-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .pg-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .pg-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .pg-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .pg-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
-
-  /* --- technical details --- */
-  .pg-technical { border-block: 1px solid var(--line, #e6e6e6); }
-  .pg-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    cursor: pointer;
-    list-style: none;
-  }
-  .pg-technical summary::-webkit-details-marker { display: none; }
-  .pg-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .pg-technical[open] summary :global(svg) { transform: rotate(90deg); }
-  .pg-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
-  .pg-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .pg-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .pg-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .pg-section * { transition: none; }
-  }
-</style>

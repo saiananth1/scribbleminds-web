@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 
 // key-pair-generator defines no fields and liveRun: false (registry.ts:3967).
@@ -38,55 +38,8 @@ function b64urlBytes(value: unknown): number {
   return Buffer.from(value as string, 'base64url').length;
 }
 
-test('key-pair-generator landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/developer-tools\/key-pair-generator\/$/);
-  await expect(page.getByRole('heading', { name: 'Key Pair Generator', level: 1 })).toBeVisible();
-
-  for (const id of ['generate-a-pair', 'output-anatomy', 'limits']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and the verbatim meta line.
-  const steps = page.locator('.kpg-steps');
-  await expect(steps).toContainText('Open tool');
-  await expect(steps).toContainText('Key Pair Generator');
-  await expect(steps).toContainText(META);
-
-  // The guide names the code-verified anatomy and flags the missing formats.
-  const anatomy = page.locator('section[aria-labelledby="output-anatomy"]');
-  for (const label of ['Public (JWK)', 'Private (JWK) — keep secret:', '-----BEGIN PUBLIC KEY-----', '-----END PUBLIC KEY-----']) {
-    await expect(anatomy).toContainText(label);
-  }
-  await expect(anatomy).toContainText('no PEM private-key block');
-  await expect(anatomy).toContainText('never commit a generated private key');
-  await expect(page.locator('section[aria-labelledby="limits"]')).toContainText('no private PEM');
-
-  // No example download anywhere in the guide.
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-guide-content')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.kpg-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Key Pair Generator', isAccessibleForFree: true });
-
-  expect(uploads).toEqual([]);
+test('key-pair-generator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/developer-tools/key-pair-generator/');
 });
 
 test('key-pair-generator live replay: one run emits ECDSA P-256 JWK public/private and PEM SPKI public only, and a second run differs', async ({ page }) => {

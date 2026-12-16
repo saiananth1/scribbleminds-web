@@ -50,9 +50,8 @@ export default defineTool({
           },
           {
             icon: 'share',
-            title: 'Fast Local Download or Recipient-Locked Sharing',
-            body: 'Save your newly generated PDF table right away, or use Share privately after conversion to send an expiring link that only one verified email recipient can open.',
-            links: [{ label: 'Shared files', href: '/shared-files/' }],
+            title: 'Fast Local Download',
+            body: 'Save your newly generated PDF table right away.',
           },
         ],
         howToHeading: 'How to Convert a CSV Spreadsheet to PDF for Free',
@@ -60,7 +59,7 @@ export default defineTool({
           'Drop a valid UTF-8 .csv file (up to 256 KiB) into the upload box, or click Choose CSV to browse your device.',
           'Check that your spreadsheet contains up to 200 non-empty rows, 12 or fewer columns, and Western European characters.',
           'Click Convert CSV to PDF to parse quoted cells and lay out the bordered table locally in your browser.',
-          'Download your printable PDF table immediately, or choose Share privately to protect access for one recipient.',
+          'Download your printable PDF table immediately.',
         ],
         artworkVariant: 'convert-pdf',
         faqsHeading: 'CSV to PDF FAQs',
@@ -88,7 +87,7 @@ export default defineTool({
           {
             question: 'Does Scribbleminds upload my CSV data to the cloud?',
             answer:
-              'Never during conversion. Parsing and table rendering happen exclusively inside your browser tab. Data is only uploaded if you choose to create a private recipient-only share link after your PDF is generated.',
+              'Never during conversion. Parsing and table rendering happen exclusively inside your browser tab. Data is never uploaded.',
           },
           {
             question: 'Can I edit or merge the resulting PDF table afterward?',

@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const presentChoices = [
+  {
+    situation: 'A meeting room with a shared display',
+    advice: 'Start fullscreen from the first slide so latecomers land on the opening. Step only with the Right arrow to keep the pace steady.',
+  },
+  {
+    situation: 'A long handout where only one part matters',
+    advice: 'Pull that section into its own file first, so the counter matches the talk from start to finish.',
+    next: { label: 'Extract the pages to present', href: '/pdf-tools/extract-pdf-pages/' },
+  },
+  {
+    situation: 'Two decks that belong in one talk',
+    advice: 'Join them in order before presenting, so there is a single counter running through both.',
+    next: { label: 'Merge the decks first', href: '/pdf-tools/merge-pdf/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="pdf-presentation-example">
+    <h2 id="pdf-presentation-example" tabindex="-1">Example: a teacher opening the class slideshow</h2>
+    <p>Picture a teacher opening the class slideshow on a laptop at the front of the room.</p>
+    <p>After choosing the file, the first slide appears with a counter beside the controls. Selecting Present Fullscreen fills the display, and the Right arrow steps forward while the counter follows along.</p>
+    <p>Stepping back with the Left arrow returns to the earlier slide. Pressing Escape drops out of fullscreen, with the same slide still showing on the page.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="pdf-presentation-decisions"
+    title="Setting up a smooth read-through"
+    intro="Match the setup to the room before you start stepping through slides."
+    options={presentChoices}
+  />
+</ToolLandingGuide>

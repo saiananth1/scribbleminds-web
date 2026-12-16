@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const fontChoices = [
+  {
+    situation: 'A printer or reader shows different letterforms than your copy',
+    advice: 'Look down the Embedded column first. A row without a marker means that face is substituted on other computers, so request a copy with the face embedded.',
+    next: { label: 'See what else travels with the file', href: '/pdf-tools/pdf-structure/' },
+  },
+  {
+    situation: 'You need to name the main face versus one-off faces',
+    advice: 'Compare the References counts. The highest count usually marks the body face, while low counts belong to headings or single graphics.',
+  },
+  {
+    situation: 'The run reports no fonts at all',
+    advice: 'The pages are likely image-only scans with no text layer, so there is no list to show. Check whether the words select as text, and keep this check for files with real text.',
+    next: { label: 'See what drives the file size instead', href: '/pdf-tools/pdf-size-analyzer/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="pdf-fonts-example">
+    <h2 id="pdf-fonts-example" tabindex="-1">Example: a newsletter that prints with different spacing</h2>
+    <p>A volunteer sends a community newsletter, and the print shop copy spaces the headlines differently. Open the file through the tool and select PDF Fonts.</p>
+    <p>The summary reports two distinct fonts. The body face shows an embedded marker of yes with the higher reference count. The headline face shows no embedded marker, which explains why another computer substitutes its own version.</p>
+    <p>Ask the sender for a copy with that headline face embedded, then run the check again. When both rows show yes, the file carries its own letterforms.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="pdf-fonts-decisions"
+    title="Reading the font table with confidence"
+    intro="Match your situation before you ask the sender for a new file."
+    options={fontChoices}
+  />
+</ToolLandingGuide>

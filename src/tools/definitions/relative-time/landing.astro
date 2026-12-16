@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const timeChoices = [
+  {
+    situation: 'A raw timestamp copied from an app or log',
+    advice: 'Paste it exactly as copied. Both second and millisecond forms are read with no conversion step on your side.',
+  },
+  {
+    situation: 'A future date for a reminder or announcement',
+    advice: 'Type the upcoming date to get forward-looking wording for your note.',
+    next: { label: 'Count exact days between two dates', href: '/utilities-tools/date-difference/' },
+  },
+  {
+    situation: 'A date that also needs a formal standard form',
+    advice: 'Keep this friendly wording for readers and grab a fixed stamp for systems and records.',
+    next: { label: 'Normalize the date to ISO and RFC forms', href: '/utilities-tools/iso-8601-formatter/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="relative-time-example">
+    <h2 id="relative-time-example" tabindex="-1">Example: a comment from days back, a meeting hours ahead</h2>
+    <p>Take a comment stamped with a date from three days back. Paste that date, select Format Relative, and the tool answers <strong>3 days ago</strong>.</p>
+    <p>Now paste a meeting time set two hours ahead. The same field answers <strong>in 2 hours</strong>, ready to drop into your reminder.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="relative-time-decisions"
+    title="Getting the wording you need"
+    intro="Match your situation to the right input before you copy the result."
+    options={timeChoices}
+  />
+</ToolLandingGuide>

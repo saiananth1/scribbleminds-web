@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -121,140 +121,8 @@ function withActlChunk(png: Buffer): Buffer {
   throw new Error('no IDAT chunk found');
 }
 
-test('png-to-avif landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/png-to-avif/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/png-to-avif\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert PNG to AVIF', level: 1 })).toBeVisible();
-
-  // Section shell: focusable headings, back-to-tool link, technical detail closed.
-  for (const id of ['convert-steps', 'worked-example', 'png-input-alpha', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  expect(await page.locator('.pa-technical').evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // No downloadable examples, and none of the banned trust phrases in the visible guide copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // The private RGBA fixture really is the 205-byte 8-bit RGBA PNG, header and pixels included.
-  const bands = await readFile(bandsPng);
-  expect(bands.length).toBe(205);
-  expect(bands.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
-  expect(bands.readUInt32BE(16)).toBe(64);
-  expect(bands.readUInt32BE(20)).toBe(32);
-  expect(bands[24]).toBe(8); // bit depth
-  expect(bands[25]).toBe(6); // colour type: truecolour with alpha
-  expect(bands[28]).toBe(0); // not interlaced
-  expect(pngChunkTypes(bands)).toEqual(['IHDR', 'pHYs', 'IDAT', 'IEND']);
-  expect(await pixel(bands, 8, 16)).toEqual([220, 36, 34, 255]);
-  expect(await pixel(bands, 24, 16)).toEqual([10, 20, 30, 0]);
-  expect(await pixel(bands, 40, 16)).toEqual([36, 180, 90, 128]);
-  expect(await pixel(bands, 56, 16)).toEqual([240, 200, 40, 255]);
-
-  // The palette fixture is indexed-colour (PLTE) and the gray fixture is true grayscale (colour type 0).
-  const palette = await readFile(palettePng);
-  expect(palette.length).toBe(131);
-  expect(palette.readUInt32BE(16)).toBe(64);
-  expect(palette.readUInt32BE(20)).toBe(32);
-  expect(palette[24]).toBe(4); // bit depth: palette indices
-  expect(palette[25]).toBe(3); // colour type: indexed
-  expect(pngChunkTypes(palette)).toContain('PLTE');
-  expect(pngChunkTypes(palette)).toContain('IDAT');
-  expect(await pixel(palette, 8, 16)).toEqual([220, 36, 34, 255]);
-  expect(await pixel(palette, 24, 16)).toEqual([34, 84, 220, 255]);
-  expect(await pixel(palette, 40, 16)).toEqual([36, 180, 90, 255]);
-  expect(await pixel(palette, 56, 16)).toEqual([240, 200, 40, 255]);
-
-  const gray = await readFile(grayPng);
-  expect(gray.length).toBe(127);
-  expect(gray[24]).toBe(8);
-  expect(gray[25]).toBe(0); // colour type: grayscale
-  expect(await pixel(gray, 8, 16)).toEqual([40, 40, 40, 255]);
-  expect(await pixel(gray, 24, 16)).toEqual([110, 110, 110, 255]);
-  expect(await pixel(gray, 40, 16)).toEqual([180, 180, 180, 255]);
-  expect(await pixel(gray, 56, 16)).toEqual([230, 230, 230, 255]);
-
-  // Steps quote the real controls, including the AVIF quality default and the missing toggles.
-  const steps = page.locator('.pa-steps');
-  await expect(steps).toContainText('Source image');
-  await expect(steps).toContainText('Choose PNG');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('Height (px)');
-  await expect(steps).toContainText('AVIF quality');
-  await expect(steps).toContainText('default of 85');
-  await expect(steps).toContainText('no speed field');
-  await expect(steps).toContainText('no lossless toggle');
-  await expect(steps).toContainText('Convert PNG to AVIF');
-  await expect(steps).toContainText('photo.avif');
-
-  // Worked example carries the probe-verified dimensions, bytes, deviation and quality truth.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('64 × 32');
-  await expect(worked).toContainText('205 B');
-  await expect(worked).toContainText('530 B AVIF');
-  await expect(worked).toContainText('220, 36, 34');
-  await expect(worked).toContainText('36, 181, 90');
-  await expect(worked).toContainText('220, 36, 36');
-  await expect(worked).toContainText('largest channel change was 2');
-  await expect(worked).toContainText('32 × 16');
-  await expect(worked).toContainText('522 B');
-  await expect(worked).toContainText('not a lossless switch');
-  await expect(worked).toContainText('512 B at 100');
-
-  // PNG input section: signature + IDAT walk, acTL refusal, palette/grayscale/interlaced probes,
-  // eXIf autoOrient probe, depth 8, and the measured alpha behaviour.
-  const input = page.locator('section[aria-labelledby="png-input-alpha"]');
-  await expect(input).toContainText('acTL');
-  await expect(input).toContainText('PLTE');
-  await expect(input).toContainText('356 B');
-  await expect(input).toContainText('colour type 0');
-  await expect(input).toContainText('Adam7');
-  await expect(input).toContainText('autoOrient()');
-  await expect(input).toContainText('eXIf');
-  await expect(input).toContainText('32 × 64');
-  await expect(input).toContainText('8 bits');
-  await expect(input).toContainText('at every pixel in the probe');
-
-  // Limits and refusals live in closed detail until opened, then quote the real messages.
-  const details = page.locator('.pa-technical');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('default of 85');
-  await expect(details).toContainText('This file could not be read as a supported image. Choose a valid file in one of the listed formats.');
-  await expect(details).toContainText('Choose a still PNG, AVIF or HEIC image. Image sequences in these formats are unsupported.');
-  await expect(details).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
-  await expect(details).toContainText('Check the image settings and try again.');
-  await expect(details).toContainText('The requested image could not be encoded. Try a smaller image or another output format.');
-  await expect(details).toContainText('Processing took too long on this device. Try a smaller image or fewer frames.');
-  await expect(details).toContainText('The image processor could not start. Reload the page or try a current browser.');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('png-to-avif landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/png-to-avif/');
 });
 
 test('png-to-avif test fixture runs through the real controls: AVIF brand, dimensions, pixels within probe tolerance, alpha exact, width fit, quality 100', async ({ page }) => {
@@ -377,7 +245,7 @@ test('png-to-avif landing reflows at tablet and desktop widths without horizonta
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/png-to-avif/');
     await expectPublicGuide(page);
-    await expect(page.locator('.pa-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

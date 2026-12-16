@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -73,62 +73,8 @@ async function expectCase(page: Page, entry: DdCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('date-difference landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/utilities-tools\/date-difference\/$/);
-  await expect(page.getByRole('heading', { name: 'Date Difference Calculator', level: 1 })).toBeVisible();
-
-  for (const id of ['compare-dates', 'worked-examples', 'how-days-are-counted', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and output rows; there is no example download.
-  const steps = page.locator('.dd-steps');
-  await expect(steps).toContainText('Start date');
-  await expect(steps).toContainText('End date');
-  await expect(steps).toContainText('Compare Dates');
-  await expect(steps).toContainText('Calendar days');
-  await expect(steps).toContainText('Working days (Mon–Fri, inclusive)');
-  await expect(steps).toContainText('Weekend days');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  // Worked examples carry the probe-verified outputs.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('Monday 6 January 2025');
-  await expect(examples).toContainText('14 calendar day(s) · 11 weekday(s)');
-  await expect(examples).toContainText('2.00 weeks');
-  await expect(examples).toContainText('28 February 2024');
-  await expect(examples).toContainText('29 February 2024');
-  await expect(examples).toContainText('16 March 2026');
-  await expect(examples).toContainText('0 calendar day(s) · 1 weekday(s)');
-
-  // The counting method is stated in words, with technical detail closed away.
-  await expect(page.locator('section[aria-labelledby="how-days-are-counted"]')).toContainText('midnight UTC');
-  const details = page.locator('.dd-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await expect(page.locator('section[aria-labelledby="limits-and-errors"]')).toContainText(ERROR_TEXT);
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Date Difference Calculator', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('date-difference landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/utilities-tools/date-difference/');
 });
 
 test('date-difference replay under a frozen clock: 2025-01-06 to 2025-01-20 is 14 calendar days, 11 working, 4 weekend', async ({ page }) => {

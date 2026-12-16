@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -85,79 +85,8 @@ async function generate(page: Page, values: ShadowCase['values']) {
   await page.locator('[data-wb-run]').click();
 }
 
-test('text-shadow-generator landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/design-tools\/text-shadow-generator\/$/);
-  await expect(page.getByRole('heading', { name: 'CSS Text Shadow Generator', level: 1 })).toBeVisible();
-
-  for (const id of ['generate-text-shadow', 'worked-examples', 'how-output-is-assembled', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and output; there is no example download.
-  const steps = page.locator('.tsg-steps');
-  await expect(steps).toContainText('X offset (px)');
-  await expect(steps).toContainText('Y offset (px)');
-  await expect(steps).toContainText('Blur radius (px)');
-  await expect(steps).toContainText('Shadow color');
-  await expect(steps).toContainText('Generate Text Shadow');
-  await expect(steps).toContainText('Copy output');
-  await expect(steps).toContainText('text-shadow: 2px 3px 6px #051c2c;');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  // Worked examples carry the probe-verified declarations, including the
-  // sharp blur-0 case and the verbatim black colour.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('text-shadow: 2px 3px 6px #051c2c;');
-  await expect(examples).toContainText('text-shadow: 8px 12px 18px #d92662;');
-  await expect(examples).toContainText('text-shadow: -6px 3px 0px #1a73e8;');
-  await expect(examples).toContainText('text-shadow: -4px -5px 12px #2251ff;');
-  await expect(examples).toContainText('text-shadow: 2px 3px 6px #000000;');
-
-  // Each parameter is described in the order the code assembles it.
-  const assembled = page.locator('section[aria-labelledby="how-output-is-assembled"]');
-  for (const label of ['X offset (px)', 'Y offset (px)', 'Blur radius (px)', 'Shadow color']) {
-    await expect(assembled).toContainText(label);
-  }
-  await expect(assembled).toContainText('not converted to rgba()');
-
-  // Limits are visible without opening the disclosure: no spread, inset
-  // or second shadow, and the verbatim colour stated.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('never contains');
-  await expect(limits).toContainText('#000000 therefore produces');
-  await expect(limits).toContainText('text-shadow: 2px 3px 6px #000000;');
-  await expect(limits).toContainText('no download');
-
-  // Technical detail stays in a closed disclosure until opened.
-  const details = page.locator('.tsg-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('text-shadow: 100px -80px 120px #051c2c;');
-  await expect(details).toContainText('text-shadow: 9px 18px 0px #ff5733;');
-  await expect(details).toContainText('Clipboard access is blocked. Select the output text and copy manually.');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'CSS Text Shadow Generator', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('text-shadow-generator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/design-tools/text-shadow-generator/');
 });
 
 test('text-shadow-generator replay with starting values: defaults produce the starting declaration', async ({ page }) => {

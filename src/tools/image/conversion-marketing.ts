@@ -292,28 +292,6 @@ function buildSubtitle(from: InputFormat, to: OutputFormat): string {
   return `Convert ${src.pluralNoun} to ${dst.label}. Keep the original dimensions or set a new size before saving.`;
 }
 
-function buildAlphaNote(from: InputFormat, to: OutputFormat): string {
-  const src = inputProfiles[from];
-  const dst = outputProfiles[to];
-
-  if (src.hasAlpha && to === 'jpg') {
-    return `Since JPEG has no alpha channel, transparent pixels in your ${src.label} are composited onto a solid white canvas so edges export cleanly without dark halos.`;
-  }
-  if (src.hasAlpha && to === 'gif') {
-    return `GIF supports only binary 1-bit transparency across a 256-color palette, so semi-transparent shadows or anti-aliased edges snap to either fully clear or fully solid pixels.`;
-  }
-  if (src.hasAlpha && dst.supportsAlpha === true) {
-    return `Transparent areas in your ${src.label} stay transparent in the ${dst.label}. An opaque background stays opaque.`;
-  }
-  if (!src.hasAlpha && dst.supportsAlpha === true) {
-    return `Your ${src.label} starts without an alpha channel, so the converted ${dst.label} opens opaquely—ready for background removal or compositing afterward without extra compression loss.`;
-  }
-  if (!src.hasAlpha && to === 'gif') {
-    return `Opaque ${src.label} imagery maps across an adaptive 256-color GIF palette; choose PNG or WebP if you need smooth photographic gradients or alpha transparency.`;
-  }
-  return `Pixels from your opaque ${src.label} convert cleanly into 8-bit sRGB ${dst.label} without unexpected color shifts across desktop and mobile viewers.`;
-}
-
 function buildTransparencyFaq(from: InputFormat, to: OutputFormat): { question: string; answer: string } {
   const src = inputProfiles[from];
   const dst = outputProfiles[to];
@@ -387,22 +365,6 @@ function buildRelatedSlugs(from: InputFormat, to: OutputFormat): string[] {
   return deduped;
 }
 
-function altRecommendation(from: InputFormat, to: OutputFormat): string {
-  const sibling = existingTargetsByInput[from].find((candidate) => candidate !== to);
-  if (!sibling) return '';
-  if (to === 'jpg') {
-    return ` Need alpha transparency or lossless edges instead? Try ${inputProfiles[from].label} to ${outputProfiles[sibling].label}.`;
-  }
-  if (to === 'png' && from !== 'cr2') {
-    const compactAlt = from === 'jpg' ? 'WebP' : 'JPG or WebP';
-    return ` Need a smaller web file instead? Try ${inputProfiles[from].label} to ${compactAlt}.`;
-  }
-  return ` Want a different trade-off between size and compatibility? Try ${inputProfiles[from].label} to ${outputProfiles[sibling].label}.`;
-}
-
-/**
- * Generates format-pair-specific marketing content for any supported image conversion tool.
- */
 export function conversionMarketing(from: InputFormat, to: OutputFormat): ToolMarketingContent {
   const src = inputProfiles[from];
   const dst = outputProfiles[to];
@@ -411,35 +373,9 @@ export function conversionMarketing(from: InputFormat, to: OutputFormat): ToolMa
   // `png-to-jpg` has higher standalone Canvas limits (20 MB, 8,192 px, 16 MP) than the magick-wasm worker conversions.
   const maxFileText = pngToJpg ? '20 MB' : '16 MB';
   const maxDimText = pngToJpg ? '8,192 px per side and 16 MP' : '4,096 px per side and 12.5 MP';
-  const animatedBoth = src.isAnimated && dst.supportsAnimation;
-  const animatedTruncated = src.isAnimated && !dst.supportsAnimation;
-
-  const compressionFeatureBody = animatedBoth
-    ? `Frames from your ${src.label} animation are coalesced first so overlapping transparent regions stay clean. Loop counts and per-frame delays transfer directly into ${dst.label}${to === 'gif' ? ' (rounded to the nearest centisecond)' : ''}, up to 48 frames and 12 million pixels across frames.`
-    : animatedTruncated
-      ? `${dst.encodingDetail} To keep the animation, use ${src.label} to ${from === 'gif' ? 'WebP' : 'GIF'} instead.`
-      : `${dst.encodingDetail} Best suited for ${dst.bestFor}.`;
-
   return {
     subtitle: buildSubtitle(from, to),
-    limitationsHeading: `${src.label} to ${dst.label} file requirements`,
-    features: [
-      {
-        icon: 'image',
-        title: `Reading the ${src.label} file`,
-        body: src.decodeSummary,
-      },
-      {
-        icon: 'layers',
-        title: `Color and transparency in ${dst.label}`,
-        body: buildAlphaNote(from, to),
-      },
-      {
-        icon: 'sliders',
-        title: animatedBoth ? 'Frame timing and looping' : `${dst.label} quality and file size`,
-        body: compressionFeatureBody,
-      },
-    ],
+    features: [],
     howToHeading: `How to convert ${src.label} to ${dst.label}`,
     howToSteps: [
       `Choose a ${src.label} file or drag it into the area above.`,
@@ -463,14 +399,6 @@ export function conversionMarketing(from: InputFormat, to: OutputFormat): ToolMa
         answer: `You can convert ${src.label} files up to ${maxFileText} and ${maxDimText}.${
           src.isAnimated ? ' Animated files support up to 48 frames and 12 million pixels across all full-size frames.' : ''
         } With the size fields blank, your ${dst.label} keeps the source display width and height. If a file exceeds these ceilings, shrink it first with Resize image or Compress image.`,
-      },
-      {
-        question: `Does converting ${src.label} to ${dst.label} upload my files or keep EXIF location data?`,
-        answer: `No file bytes leave your browser during ${src.label} to ${dst.label} conversion — decoding and encoding run locally in your active tab, and embedded metadata such as GPS location, camera details, and ICC profiles are removed. Nothing is uploaded unless you explicitly click Share privately on a finished result.`,
-      },
-      {
-        question: `Is ${src.label} to ${dst.label} free on iPhone, Android, Mac, and Windows?`,
-        answer: `Yes. Scribbleminds image converters are completely free with no watermarks, daily paywalls, or account sign-up across mobile and desktop browsers.${altRecommendation(from, to)}`,
       },
     ],
     relatedSlugs: buildRelatedSlugs(from, to),

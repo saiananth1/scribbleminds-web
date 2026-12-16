@@ -1,0 +1,722 @@
+[
+  {
+    "name": "worked (first,middle,last, sep space, full_name, keep=true)",
+    "input": "first,middle,last,city\nAda,King,Lovelace,London\nGrace,,Hopper,Arlington\nAlan,,Turing,Bletchley\n,Katherine,Johnson,Hampton\n,,\n",
+    "values": {
+      "columns": "first,middle,last",
+      "separator": " ",
+      "mergedName": "full_name",
+      "keepOriginal": true
+    },
+    "meta": "Merged 3 column(s) with separator “ ”.",
+    "text": "city,full_name\nLondon,Ada King Lovelace\nArlington,Grace  Hopper\nBletchley,Alan  Turing\nHampton, Katherine Johnson",
+    "headers": [
+      "first",
+      "middle",
+      "last",
+      "city"
+    ],
+    "pickedIdx": [
+      0,
+      1,
+      2
+    ],
+    "keptIdx": [
+      3
+    ]
+  },
+  {
+    "name": "worked keepOriginal=false",
+    "input": "first,middle,last,city\nAda,King,Lovelace,London\nGrace,,Hopper,Arlington\nAlan,,Turing,Bletchley\n,Katherine,Johnson,Hampton\n,,\n",
+    "values": {
+      "columns": "first,middle,last",
+      "separator": " ",
+      "mergedName": "full_name",
+      "keepOriginal": false
+    },
+    "meta": "Merged 3 column(s) with separator “ ”.",
+    "text": "city,full_name\nLondon,Ada King Lovelace\nArlington,Grace  Hopper\nBletchley,Alan  Turing\nHampton, Katherine Johnson",
+    "headers": [
+      "first",
+      "middle",
+      "last",
+      "city"
+    ],
+    "pickedIdx": [
+      0,
+      1,
+      2
+    ],
+    "keptIdx": [
+      3
+    ]
+  },
+  {
+    "name": "default columns blank -> first two headers",
+    "input": "name,city,score\nAlice,New York,98\nBob,Tokyo,85",
+    "values": {
+      "columns": "",
+      "separator": " ",
+      "mergedName": "combined",
+      "keepOriginal": true
+    },
+    "meta": "Merged 2 column(s) with separator “ ”.",
+    "text": "score,combined\n98,Alice New York\n85,Bob Tokyo",
+    "headers": [
+      "name",
+      "city",
+      "score"
+    ],
+    "pickedIdx": [
+      0,
+      1
+    ],
+    "keptIdx": [
+      2
+    ]
+  },
+  {
+    "name": "selection order ignored (last,first)",
+    "input": "first,city,last\nAda,London,Lovelace",
+    "values": {
+      "columns": "last,first",
+      "separator": "-",
+      "mergedName": "x",
+      "keepOriginal": true
+    },
+    "meta": "Merged 2 column(s) with separator “-”.",
+    "text": "city,x\nLondon,Ada-Lovelace",
+    "headers": [
+      "first",
+      "city",
+      "last"
+    ],
+    "pickedIdx": [
+      0,
+      2
+    ],
+    "keptIdx": [
+      1
+    ]
+  },
+  {
+    "name": "three cols, quote-comma field, sep \" | \"",
+    "input": "id,street,city,zip\n1,\"57 Maiden Lane, Apt 4\",New York,10001\n2,,Austin,73301",
+    "values": {
+      "columns": "street,city,zip",
+      "separator": " | ",
+      "mergedName": "address",
+      "keepOriginal": true
+    },
+    "meta": "Merged 3 column(s) with separator “ | ”.",
+    "text": "id,address\n1,\"57 Maiden Lane, Apt 4 | New York | 10001\"\n2, | Austin | 73301",
+    "headers": [
+      "id",
+      "street",
+      "city",
+      "zip"
+    ],
+    "pickedIdx": [
+      1,
+      2,
+      3
+    ],
+    "keptIdx": [
+      0
+    ]
+  },
+  {
+    "name": "empty separator",
+    "input": "first,last\nAda,Lovelace",
+    "values": {
+      "columns": "first,last",
+      "separator": "",
+      "mergedName": "combined",
+      "keepOriginal": true
+    },
+    "meta": "Merged 2 column(s) with separator “”.",
+    "text": "combined\nAdaLovelace",
+    "headers": [
+      "first",
+      "last"
+    ],
+    "pickedIdx": [
+      0,
+      1
+    ],
+    "keptIdx": []
+  },
+  {
+    "name": "comma separator triggers quoting",
+    "input": "first,last\nAda,Lovelace",
+    "values": {
+      "columns": "first,last",
+      "separator": ",",
+      "mergedName": "combined",
+      "keepOriginal": true
+    },
+    "meta": "Merged 2 column(s) with separator “,”.",
+    "text": "combined\n\"Ada,Lovelace\"",
+    "headers": [
+      "first",
+      "last"
+    ],
+    "pickedIdx": [
+      0,
+      1
+    ],
+    "keptIdx": []
+  },
+  {
+    "name": "unknown + case mismatch (First,missing,first)",
+    "input": "first,city\nAda,London",
+    "values": {
+      "columns": "First,missing,first",
+      "separator": " ",
+      "mergedName": "combined",
+      "keepOriginal": true
+    },
+    "meta": "Merged 1 column(s) with separator “ ”.",
+    "text": "city,combined\nLondon,Ada",
+    "headers": [
+      "first",
+      "city"
+    ],
+    "pickedIdx": [
+      0
+    ],
+    "keptIdx": [
+      1
+    ]
+  },
+  {
+    "name": "no match at all (nope)",
+    "input": "first,city\nAda,London",
+    "values": {
+      "columns": "nope",
+      "separator": "-",
+      "mergedName": "combined",
+      "keepOriginal": true
+    },
+    "meta": "Merged 0 column(s) with separator “-”.",
+    "text": "first,city,combined\nAda,London,",
+    "headers": [
+      "first",
+      "city"
+    ],
+    "pickedIdx": [],
+    "keptIdx": [
+      0,
+      1
+    ]
+  },
+  {
+    "name": "whitespace-only columns field",
+    "input": "first,city,score\nAda,London,98",
+    "values": {
+      "columns": "   ",
+      "separator": " ",
+      "mergedName": "combined",
+      "keepOriginal": true
+    },
+    "meta": "Merged 0 column(s) with separator “ ”.",
+    "text": "first,city,score,combined\nAda,London,98,",
+    "headers": [
+      "first",
+      "city",
+      "score"
+    ],
+    "pickedIdx": [],
+    "keptIdx": [
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "name": "trailing empty picked cell",
+    "input": "first,last,city\nAlan,,Paris",
+    "values": {
+      "columns": "first,last",
+      "separator": " ",
+      "mergedName": "combined",
+      "keepOriginal": true
+    },
+    "meta": "Merged 2 column(s) with separator “ ”.",
+    "text": "city,combined\nParis,Alan ",
+    "headers": [
+      "first",
+      "last",
+      "city"
+    ],
+    "pickedIdx": [
+      0,
+      1
+    ],
+    "keptIdx": [
+      2
+    ]
+  },
+  {
+    "name": "all picked cells empty, row kept by city",
+    "input": "first,last,city\n,,Paris",
+    "values": {
+      "columns": "first,last",
+      "separator": " ",
+      "mergedName": "combined",
+      "keepOriginal": true
+    },
+    "meta": "Merged 2 column(s) with separator “ ”.",
+    "text": "city,combined\nParis, ",
+    "headers": [
+      "first",
+      "last",
+      "city"
+    ],
+    "pickedIdx": [
+      0,
+      1
+    ],
+    "keptIdx": [
+      2
+    ]
+  },
+  {
+    "name": "mergedName empty -> combined",
+    "input": "first,last\nAda,Lovelace",
+    "values": {
+      "columns": "first,last",
+      "separator": " ",
+      "mergedName": "",
+      "keepOriginal": true
+    },
+    "meta": "Merged 2 column(s) with separator “ ”.",
+    "text": "combined\nAda Lovelace",
+    "headers": [
+      "first",
+      "last"
+    ],
+    "pickedIdx": [
+      0,
+      1
+    ],
+    "keptIdx": []
+  },
+  {
+    "name": "mergedName with comma",
+    "input": "first,last\nAda,Lovelace",
+    "values": {
+      "columns": "first,last",
+      "separator": " ",
+      "mergedName": "full,name",
+      "keepOriginal": true
+    },
+    "meta": "Merged 2 column(s) with separator “ ”.",
+    "text": "\"full,name\"\nAda Lovelace",
+    "headers": [
+      "first",
+      "last"
+    ],
+    "pickedIdx": [
+      0,
+      1
+    ],
+    "keptIdx": []
+  },
+  {
+    "name": "mergedName with surrounding spaces",
+    "input": "first,last\nAda,Lovelace",
+    "values": {
+      "columns": "first,last",
+      "separator": " ",
+      "mergedName": " full ",
+      "keepOriginal": true
+    },
+    "meta": "Merged 2 column(s) with separator “ ”.",
+    "text": " full \nAda Lovelace",
+    "headers": [
+      "first",
+      "last"
+    ],
+    "pickedIdx": [
+      0,
+      1
+    ],
+    "keptIdx": []
+  },
+  {
+    "name": "header-only input",
+    "input": "first,last\n",
+    "values": {
+      "columns": "first,last",
+      "separator": " ",
+      "mergedName": "combined",
+      "keepOriginal": true
+    },
+    "meta": "Merged 2 column(s) with separator “ ”.",
+    "text": "combined",
+    "headers": [
+      "first",
+      "last"
+    ],
+    "pickedIdx": [
+      0,
+      1
+    ],
+    "keptIdx": []
+  },
+  {
+    "name": "empty input",
+    "input": "",
+    "values": {
+      "columns": "first,last",
+      "separator": " ",
+      "mergedName": "combined",
+      "keepOriginal": true
+    },
+    "error": "Enter CSV text (or import a .csv file) first."
+  },
+  {
+    "name": "whitespace-only input",
+    "input": "  \n  \n",
+    "values": {
+      "columns": "first,last",
+      "separator": " ",
+      "mergedName": "combined",
+      "keepOriginal": true
+    },
+    "error": "Enter CSV text (or import a .csv file) first."
+  },
+  {
+    "name": "commas-only input",
+    "input": ",,\n,,\n",
+    "values": {
+      "columns": "first,last",
+      "separator": " ",
+      "mergedName": "combined",
+      "keepOriginal": true
+    },
+    "error": "Enter CSV text (or import a .csv file) first."
+  },
+  {
+    "name": "semicolon input",
+    "input": "first;last;city\nAda;Lovelace;London",
+    "values": {
+      "columns": "first,last",
+      "separator": " ",
+      "mergedName": "combined",
+      "keepOriginal": true
+    },
+    "meta": "Merged 2 column(s) with separator “ ”.",
+    "text": "city,combined\nLondon,Ada Lovelace",
+    "headers": [
+      "first",
+      "last",
+      "city"
+    ],
+    "pickedIdx": [
+      0,
+      1
+    ],
+    "keptIdx": [
+      2
+    ]
+  },
+  {
+    "name": "ragged rows (short missing, long extras dropped)",
+    "input": "a,b,c\nx,y\np,q,r,EXTRA,more",
+    "values": {
+      "columns": "b,c",
+      "separator": "-",
+      "mergedName": "combined",
+      "keepOriginal": true
+    },
+    "meta": "Merged 2 column(s) with separator “-”.",
+    "text": "a,combined\nx,y-\np,q-r",
+    "headers": [
+      "a",
+      "b",
+      "c"
+    ],
+    "pickedIdx": [
+      1,
+      2
+    ],
+    "keptIdx": [
+      0
+    ]
+  },
+  {
+    "name": "header spaces trimmed, data spaces NOT trimmed",
+    "input": " first , last , city \n Ada , Lovelace ,London",
+    "values": {
+      "columns": "first,last",
+      "separator": " ",
+      "mergedName": "combined",
+      "keepOriginal": true
+    },
+    "meta": "Merged 2 column(s) with separator “ ”.",
+    "text": "city,combined\nLondon, Ada   Lovelace ",
+    "headers": [
+      "first",
+      "last",
+      "city"
+    ],
+    "pickedIdx": [
+      0,
+      1
+    ],
+    "keptIdx": [
+      2
+    ]
+  },
+  {
+    "name": "quoted newline inside picked cell",
+    "input": "a,note,city\n1,\"line1\nline2\",Paris",
+    "values": {
+      "columns": "a,note",
+      "separator": " ",
+      "mergedName": "combined",
+      "keepOriginal": true
+    },
+    "meta": "Merged 2 column(s) with separator “ ”.",
+    "text": "city,combined\nParis,\"1 line1\nline2\"",
+    "headers": [
+      "a",
+      "note",
+      "city"
+    ],
+    "pickedIdx": [
+      0,
+      1
+    ],
+    "keptIdx": [
+      2
+    ]
+  },
+  {
+    "name": "two empty headers both become column1",
+    "input": ",,city\nx,y,Paris",
+    "values": {
+      "columns": "column1",
+      "separator": "-",
+      "mergedName": "combined",
+      "keepOriginal": true
+    },
+    "meta": "Merged 2 column(s) with separator “-”.",
+    "text": "city,combined\nParis,x-y",
+    "headers": [
+      "column1",
+      "column1",
+      "city"
+    ],
+    "pickedIdx": [
+      0,
+      1
+    ],
+    "keptIdx": [
+      2
+    ]
+  },
+  {
+    "name": "duplicate header names both picked",
+    "input": "a,a,b\nx,y,z",
+    "values": {
+      "columns": "a",
+      "separator": "-",
+      "mergedName": "combined",
+      "keepOriginal": true
+    },
+    "meta": "Merged 2 column(s) with separator “-”.",
+    "text": "b,combined\nz,x-y",
+    "headers": [
+      "a",
+      "a",
+      "b"
+    ],
+    "pickedIdx": [
+      0,
+      1
+    ],
+    "keptIdx": [
+      2
+    ]
+  },
+  {
+    "name": "duplicate name typed twice in columns",
+    "input": "first,last,city\nAda,Lovelace,Paris",
+    "values": {
+      "columns": "first,first,last",
+      "separator": " ",
+      "mergedName": "combined",
+      "keepOriginal": true
+    },
+    "meta": "Merged 2 column(s) with separator “ ”.",
+    "text": "city,combined\nParis,Ada Lovelace",
+    "headers": [
+      "first",
+      "last",
+      "city"
+    ],
+    "pickedIdx": [
+      0,
+      1
+    ],
+    "keptIdx": [
+      2
+    ]
+  },
+  {
+    "name": "single column picked (no separator inserted)",
+    "input": "first,last,city\nAda,Lovelace,Paris",
+    "values": {
+      "columns": "last",
+      "separator": "-",
+      "mergedName": "combined",
+      "keepOriginal": true
+    },
+    "meta": "Merged 1 column(s) with separator “-”.",
+    "text": "first,city,combined\nAda,Paris,Lovelace",
+    "headers": [
+      "first",
+      "last",
+      "city"
+    ],
+    "pickedIdx": [
+      1
+    ],
+    "keptIdx": [
+      0,
+      2
+    ]
+  },
+  {
+    "name": "blank first line -> comma fallback",
+    "input": "\nfirst;last\nAda;Lovelace",
+    "values": {
+      "columns": "first;last",
+      "separator": " ",
+      "mergedName": "combined",
+      "keepOriginal": true
+    },
+    "meta": "Merged 1 column(s) with separator “ ”.",
+    "text": "combined\nAda;Lovelace",
+    "headers": [
+      "first;last"
+    ],
+    "pickedIdx": [
+      0
+    ],
+    "keptIdx": []
+  },
+  {
+    "name": "separator undefined (?? space)",
+    "input": "first,last\nAda,Lovelace",
+    "values": {
+      "columns": "first,last",
+      "mergedName": "combined",
+      "keepOriginal": true
+    },
+    "meta": "Merged 2 column(s) with separator “ ”.",
+    "text": "combined\nAda Lovelace",
+    "headers": [
+      "first",
+      "last"
+    ],
+    "pickedIdx": [
+      0,
+      1
+    ],
+    "keptIdx": []
+  },
+  {
+    "name": "separator multi-char not trimmed",
+    "input": "first,last\nAda,Lovelace",
+    "values": {
+      "columns": "first,last",
+      "separator": " -- ",
+      "mergedName": "combined",
+      "keepOriginal": true
+    },
+    "meta": "Merged 2 column(s) with separator “ -- ”.",
+    "text": "combined\nAda -- Lovelace",
+    "headers": [
+      "first",
+      "last"
+    ],
+    "pickedIdx": [
+      0,
+      1
+    ],
+    "keptIdx": []
+  },
+  {
+    "name": "whitespace-only picked cell joins verbatim",
+    "input": "first,last,city\n ,Lovelace,Paris",
+    "values": {
+      "columns": "first,last",
+      "separator": "-",
+      "mergedName": "combined",
+      "keepOriginal": true
+    },
+    "meta": "Merged 2 column(s) with separator “-”.",
+    "text": "city,combined\nParis, -Lovelace",
+    "headers": [
+      "first",
+      "last",
+      "city"
+    ],
+    "pickedIdx": [
+      0,
+      1
+    ],
+    "keptIdx": [
+      2
+    ]
+  },
+  {
+    "name": "zero text cell joins as content",
+    "input": "code,sub\n0,x",
+    "values": {
+      "columns": "code,sub",
+      "separator": "-",
+      "mergedName": "combined",
+      "keepOriginal": true
+    },
+    "meta": "Merged 2 column(s) with separator “-”.",
+    "text": "combined\n0-x",
+    "headers": [
+      "code",
+      "sub"
+    ],
+    "pickedIdx": [
+      0,
+      1
+    ],
+    "keptIdx": []
+  },
+  {
+    "name": "trailing empty + all-empty picked in one paste",
+    "input": "first,last,city\nAlan,,Paris\n,,London",
+    "values": {
+      "columns": "first,last",
+      "separator": " ",
+      "mergedName": "combined",
+      "keepOriginal": true
+    },
+    "meta": "Merged 2 column(s) with separator “ ”.",
+    "text": "city,combined\nParis,Alan \nLondon, ",
+    "headers": [
+      "first",
+      "last",
+      "city"
+    ],
+    "pickedIdx": [
+      0,
+      1
+    ],
+    "keptIdx": [
+      2
+    ]
+  }
+]

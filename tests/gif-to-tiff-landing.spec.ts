@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -111,144 +111,8 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('gif-to-tiff landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/gif-to-tiff/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/gif-to-tiff\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert GIF to TIFF', level: 1 })).toBeVisible();
-
-  // Section shell: focusable headings, back-to-tool link, technical detail closed.
-  for (const id of ['convert-steps', 'animation-truth', 'worked-example', 'zip-and-alpha', 'limits-and-failures']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  expect(await page.locator('.gt-technical').evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // No downloadable examples, and none of the banned trust phrases in the visible guide copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // Fixtures: static/animated bytes, then the opaque pair differing only in the GCE flag byte.
-  const staticGif = await readFile(staticGifPath);
-  const animatedGif = await readFile(animatedGifPath);
-  const opaqueGif = await readFile(opaqueGifPath);
-  const opaqueNoAlphaGif = await readFile(opaqueNoAlphaGifPath);
-  expect(staticGif.length).toBe(170);
-  expect(staticGif.subarray(0, 6).toString('ascii')).toBe('GIF89a');
-  await expect(sharp(staticGif).metadata()).resolves.toMatchObject({ format: 'gif', width: 64, height: 32, pages: 1, hasAlpha: true });
-  expect(await pixel(staticGif, 8, 16)).toEqual([220, 36, 34, 255]);
-  expect(await pixel(staticGif, 40, 8)).toEqual([0, 0, 0, 0]);
-  expect(await pixel(staticGif, 48, 24)).toEqual([32, 120, 208, 255]);
-
-  expect(animatedGif.length).toBe(261);
-  expect(animatedGif.subarray(0, 6).toString('ascii')).toBe('GIF89a');
-  await expect(sharp(animatedGif).metadata()).resolves.toMatchObject({ format: 'gif', width: 64, height: 32, pages: 2, hasAlpha: true });
-  expect(await pixel(animatedGif, 8, 16, 0)).toEqual([220, 36, 34, 255]); // frame 1: red
-  expect(await pixel(animatedGif, 8, 16, 1)).toEqual([36, 180, 90, 255]); // frame 2: solid green
-
-  expect(opaqueGif.length).toBe(147);
-  expect(opaqueNoAlphaGif.length).toBe(147);
-  await expect(sharp(opaqueGif).metadata()).resolves.toMatchObject({ format: 'gif', width: 64, height: 32, pages: 1, hasAlpha: true });
-  await expect(sharp(opaqueNoAlphaGif).metadata()).resolves.toMatchObject({ format: 'gif', width: 64, height: 32, pages: 1, hasAlpha: false, channels: 3 });
-  expect(await pixel(opaqueGif, 40, 8)).toEqual([32, 120, 208, 255]);
-  expect(await pixel(opaqueNoAlphaGif, 8, 16)).toEqual([220, 36, 34, 255]);
-  // (Array.from: Buffer.map would return a Buffer and keep every entry.)
-  const flagDiffs = Array.from(opaqueGif).map((byte, index) => (byte === opaqueNoAlphaGif[index] ? -1 : index)).filter((index) => index >= 0);
-  expect(flagDiffs).toHaveLength(1); // only the transparent-colour flag byte differs
-  expect(opaqueGif[flagDiffs[0]]).toBe(5);
-  expect(opaqueNoAlphaGif[flagDiffs[0]]).toBe(4);
-
-  // Steps quote the real controls; there is no quality field for TIFF output.
-  const steps = page.locator('.gt-steps');
-  await expect(steps).toContainText('Source image');
-  await expect(steps).toContainText('Choose GIF');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('Height (px)');
-  await expect(steps).toContainText('no quality field');
-  await expect(steps).toContainText('Convert GIF to TIFF');
-  await expect(steps).toContainText('photo.tiff');
-
-  // Animation section makes the frame truth prominent: first frame only, one page, no picker,
-  // and the probe files are explicitly not byte-identical.
-  const animation = page.locator('section[aria-labelledby="animation-truth"]');
-  await expect(animation).toContainText('only the first displayed frame is saved');
-  await expect(animation).toContainText('261 bytes');
-  await expect(animation).toContainText('372 bytes');
-  await expect(animation).toContainText('multi-page TIFF');
-  await expect(animation).toContainText('byte-identical');
-  await expect(animation).toContainText('single byte');
-  await expect(page.locator('a[href="/image-tools/gif-to-webp/"]').first()).toBeVisible();
-
-  // Worked example carries probe-verified dimensions, bytes, exact pixels and TIFF tags.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('64 × 32');
-  await expect(worked).toContainText('170 bytes');
-  await expect(worked).toContainText('372-byte TIFF');
-  await expect(worked).toContainText('220, 36, 34, 255');
-  await expect(worked).toContainText('32, 120, 208, 255');
-  await expect(worked).toContainText('76, 105, 113, 0');
-  await expect(worked).toContainText('Compression 8');
-  await expect(worked).toContainText('Predictor 2');
-  await expect(worked).toContainText('SamplesPerPixel 4');
-  await expect(worked).toContainText('81 bytes');
-  await expect(worked).toContainText('32 × 16');
-  await expect(worked).toContainText('426 bytes');
-
-  // ZIP/alpha section: ZIP only, designated-index alpha (incl. fully opaque), the palette case
-  // with its measured tags and encode stop, baked palette, 8-bit sRGB normalization.
-  const zipAlpha = page.locator('section[aria-labelledby="zip-and-alpha"]');
-  await expect(zipAlpha).toContainText('there is no quality setting to tune');
-  await expect(zipAlpha).toContainText('SamplesPerPixel 4');
-  await expect(zipAlpha).toContainText('ExtraSamples 2');
-  await expect(zipAlpha).toContainText('362 bytes');
-  await expect(zipAlpha).toContainText('147-byte');
-  await expect(zipAlpha).toContainText('72-byte strip');
-  await expect(zipAlpha).toContainText('Photometric 3');
-  await expect(zipAlpha).toContainText('SamplesPerPixel 1');
-  await expect(zipAlpha).toContainText('three-sample RGB TIFF');
-  await expect(zipAlpha).toContainText('256 palette colours');
-  await expect(zipAlpha).toContainText('depth is set to 8 bits before the TIFF write');
-  await expect(page.locator('a[href="/image-tools/gif-to-png/"]').first()).toBeVisible();
-
-  // Limits and refusals live in closed detail until opened, then quote the real messages.
-  const details = page.locator('.gt-technical');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('48 frames');
-  await expect(details).toContainText('12 million pixels');
-  await expect(details).toContainText('photo.tiff');
-  await expect(details).toContainText('Photometric 2');
-  await expect(details).toContainText('This file could not be read as a supported image. Choose a valid file in one of the listed formats.');
-  await expect(details).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
-  await expect(details).toContainText('Check the image settings and try again.');
-  await expect(details).toContainText('The requested image could not be encoded. Try a smaller image or another output format.');
-  await expect(details).toContainText('Processing took too long on this device. Try a smaller image or fewer frames.');
-  await expect(details).toContainText('The image processor could not start. Reload the page or try a current browser.');
-
-  // Visible FAQs and structured data align 1:1.
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  const visibleQuestions = await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim()));
-  expect(faqNode.mainEntity.length).toBe(visibleQuestions.length);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('gif-to-tiff landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/gif-to-tiff/');
 });
 
 test('gif-to-tiff test fixtures run through the real controls: TIFF header/tags, exact pixels, width fit, designated-index alpha', async ({ page }, testInfo) => {
@@ -383,7 +247,7 @@ test('gif-to-tiff landing reflows at tablet and desktop widths without horizonta
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/gif-to-tiff/');
     await expectPublicGuide(page);
-    await expect(page.locator('.gt-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

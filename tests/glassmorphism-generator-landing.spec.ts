@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -68,83 +68,8 @@ async function generate(page: Page, values: GlassCase['values']) {
   await page.locator('[data-wb-run]').click();
 }
 
-test('glassmorphism-generator landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/design-tools\/glassmorphism-generator\/$/);
-  await expect(page.getByRole('heading', { name: 'Glassmorphism CSS Generator', level: 1 })).toBeVisible();
-
-  for (const id of ['generate-glass-css', 'worked-examples', 'how-output-is-assembled', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and output; there is no example download.
-  const steps = page.locator('.gmg-steps');
-  await expect(steps).toContainText('Backdrop blur (px)');
-  await expect(steps).toContainText('White tint opacity (0.05–0.95)');
-  await expect(steps).toContainText('Generate Glass CSS');
-  await expect(steps).toContainText('Copy output');
-  await expect(steps).toContainText('background: rgba(255, 255, 255, 0.24);');
-  await expect(steps).toContainText('Glassmorphism (14px blur, 24% tint)');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  // Worked examples carry the probe-verified blocks, including the field
-  // minimum edges and the plain 0.5 alpha form.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('background: rgba(255, 255, 255, 0.24);');
-  await expect(examples).toContainText('backdrop-filter: blur(14px);');
-  await expect(examples).toContainText('background: rgba(255, 255, 255, 0.12);');
-  await expect(examples).toContainText('backdrop-filter: blur(32px);');
-  await expect(examples).toContainText('background: rgba(255, 255, 255, 0.5);');
-  await expect(examples).toContainText('backdrop-filter: blur(0px);');
-  await expect(examples).toContainText('rgba(255, 255, 255, 0.05)');
-  await expect(examples).toContainText('border: 1px solid rgba(255, 255, 255, 0.35);');
-  await expect(examples).toContainText('border-radius: 12px;');
-
-  // Each line is described in the order the code assembles it, prefixed
-  // line after the standard line.
-  const assembled = page.locator('section[aria-labelledby="how-output-is-assembled"]');
-  for (const label of ['White tint opacity (0.05–0.95)', 'Backdrop blur (px)', 'Prefixed blur line', 'Border', 'Border radius']) {
-    await expect(assembled).toContainText(label);
-  }
-  await expect(assembled).toContainText('-webkit-backdrop-filter');
-  await expect(assembled).toContainText('written first');
-
-  // Limits are visible without opening the disclosure: blur only, fixed
-  // lines, and the gradient bar stated verbatim.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('never contains');
-  await expect(limits).toContainText('saturate()');
-  await expect(limits).toContainText('88px');
-  await expect(limits).toContainText('There is no download');
-
-  // Technical detail stays in a closed disclosure until opened.
-  const details = page.locator('.gmg-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('0.123');
-  await expect(details).toContainText('Clipboard access is blocked. Select the output text and copy manually.');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Glassmorphism CSS Generator', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('glassmorphism-generator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/design-tools/glassmorphism-generator/');
 });
 
 test('glassmorphism-generator replay with starting values: defaults produce the starting block and summary', async ({ page }) => {

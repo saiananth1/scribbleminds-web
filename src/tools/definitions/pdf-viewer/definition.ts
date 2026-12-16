@@ -54,10 +54,9 @@ export default defineTool({
             body: 'Step forward or back with Previous page and Next page buttons, type a target page number directly, scroll the focusable preview stage, and rely on live status updates as pages render.',
           },
           {
-            icon: 'share',
-            title: 'Save Locally or Share Eligible Files Privately',
-            body: 'Download your original PDF back anytime, or send any eligible PDF up to 10 MB with an expiring, email-restricted link through Scribbleminds Shared files after signing in.',
-            links: [{ label: 'Shared files', href: '/shared-files/' }],
+            icon: 'download',
+            title: 'Save the result',
+            body: 'Download your original PDF back anytime.',
           },
         ],
         howToHeading: 'How to Open and Print a PDF for Free',

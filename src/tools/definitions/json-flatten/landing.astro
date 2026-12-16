@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import type { Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,376 +10,76 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
 
-const sections = [
-  { id: 'flatten-json', label: 'Flatten the JSON' },
-  { id: 'worked-examples', label: 'Worked examples' },
-  { id: 'how-paths-are-built', label: 'How paths are built' },
-  { id: 'limits-and-errors', label: 'Limits and errors' },
-] as const;
-
-// Exact before/after text, replicated from the json-flatten branch in
-// src/tools/suite/data-suite.ts (recursive walk that joins object keys with
-// ".", appends "[index]" for arrays, stores leaves, then stringifies with a
-// two-space indent) and verified with .scratch/json-flatten-probe/probe.mjs.
-const workedInput = [
-  '{',
-  '  "app": {',
-  '    "name": "Scribbleminds",',
-  '    "flags": { "offline": true }',
-  '  },',
-  '  "catalog": {',
-  '    "tools": 612,',
-  '    "site": { "enabled": false }',
-  '  },',
-  '  "note": null',
-  '}',
-].join('\n');
-
-const workedOutput = [
-  '{',
-  '  "app.name": "Scribbleminds",',
-  '  "app.flags.offline": true,',
-  '  "catalog.tools": 612,',
-  '  "catalog.site.enabled": false,',
-  '  "note": null',
-  '}',
-].join('\n');
-
-const arraysInput = '{"tags": ["admin", "beta"], "items": [{"sku": "A-1", "qty": 2}, {"sku": "B-2", "qty": 1, "price": 9.5}], "matrix": [[1, 2], [3]]}';
-
-const arraysOutput = [
-  '{',
-  '  "tags[0]": "admin",',
-  '  "tags[1]": "beta",',
-  '  "items[0].sku": "A-1",',
-  '  "items[0].qty": 2,',
-  '  "items[1].sku": "B-2",',
-  '  "items[1].qty": 1,',
-  '  "items[1].price": 9.5,',
-  '  "matrix[0][0]": 1,',
-  '  "matrix[0][1]": 2,',
-  '  "matrix[1][0]": 3',
-  '}',
-].join('\n');
+const flattenChoices = [
+  {
+    situation: 'Restore nested objects from dot keys',
+    advice: 'Dot-separated keys expand back into nested objects cleanly, though bracketed array paths like items[0] remain literal property names when unflattened.',
+    next: { label: 'Expand dot keys in Unflatten Dot-Notation JSON', href: '/data-tools/json-unflatten/' },
+  },
+  {
+    situation: 'Export flattened records to a spreadsheet',
+    advice: 'Wrap the flat object in square brackets ([{...}]) after copying if you want each dot-notation path as its own CSV column.',
+    next: { label: 'Export objects with JSON to CSV', href: '/data-tools/json-to-csv/' },
+  },
+  {
+    situation: 'Start from YAML configuration files',
+    advice: 'Convert indented YAML config blocks to JSON before flattening them into single-level key-value maps.',
+    next: { label: 'Convert YAML first in YAML ↔ JSON Converter', href: '/data-tools/yaml-json/' },
+  },
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-  <div class="jf-guide">
-    <section class="jf-section" aria-labelledby="flatten-json">
-      <h2 id="flatten-json" tabindex="-1">Paste nested JSON, then select Flatten JSON</h2>
-      <ol class="jf-steps">
-        <li>
-          <span>
-            <strong>Paste into Nested JSON.</strong> That textarea is the only field —
-            there is no file-import field and no delimiter, indent or depth setting to choose first.
-            The input layout does not carry through: the text is parsed as JSON, then printed again as one
-            flat object.
-          </span>
-        </li>
-        <li>
-          <span>
-            <strong>Select Flatten JSON.</strong> Object keys join with dots and every array item gets a
-            bracket index, so <code>items[1].sku</code> — never <code>items.1.sku</code> and never one joined
-            string for the whole array.
-          </span>
-        </li>
-        <li>
-          <span>
-            <strong>Read the paths, then use Copy output.</strong> Before relying on the flat keys elsewhere,
-            check the two losses below: empty objects and arrays leave no key, and a key that already contains
-            a dot or brackets can collide with a built path.
-          </span>
-        </li>
-      </ol>
-    </section>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="json-flatten-example">
+    <h2 id="json-flatten-example" tabindex="-1">Example: nested objects and arrays to dot keys</h2>
+    <p>Object keys join with periods, array elements receive zero-based brackets (<code>items[0].sku</code>), leaf types stay intact, and empty containers such as <code>meta: &#123;&#125;</code> leave no key:</p>
+    <div class="jflat-example">
+      <p class="jflat-label">Nested JSON input</p>
+      <pre><code>&#123;
+  "user": &#123; "name": "Amelia", "active": true &#125;,
+  "items": [&#123; "sku": "A-1", "qty": 2 &#125;],
+  "meta": &#123;&#125;
+&#125;</code></pre>
+      <p class="jflat-label">Flattened output</p>
+      <pre><code>&#123;
+  "user.name": "Amelia",
+  "user.active": true,
+  "items[0].sku": "A-1",
+  "items[0].qty": 2
+&#125;</code></pre>
+    </div>
+    <p>Traversal preserves insertion order except for non-negative integer keys like <code>"2"</code> and <code>"10"</code>, which JavaScript enumerates numerically first. Check for literal dots or brackets in source keys before flattening so keys do not overwrite one another.</p>
+  </section>
 
-    <section class="jf-section" aria-labelledby="worked-examples">
-      <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
-      <p>
-        Nested objects become dot paths, and leaf values keep their JSON types: <code>note</code> stays
-        <code>null</code>, <code>612</code> stays a number and the two booleans stay booleans.
-      </p>
-      <div class="jf-example">
-        <figure>
-          <figcaption>Before — Nested JSON</figcaption>
-          <pre class="jf-input">{workedInput}</pre>
-        </figure>
-        <figure>
-          <figcaption>After — flattened output</figcaption>
-          <pre class="jf-output">{workedOutput}</pre>
-        </figure>
-      </div>
-      <p>
-        Arrays are expanded one item at a time with a zero-based bracket index. An array of objects continues
-        with a dot after the bracket, and a nested array stacks brackets: <code>matrix[0][1]</code>.
-      </p>
-      <div class="jf-example">
-        <figure>
-          <figcaption>Before — Nested JSON</figcaption>
-          <pre class="jf-input">{arraysInput}</pre>
-        </figure>
-        <figure>
-          <figcaption>After — flattened output</figcaption>
-          <pre class="jf-output">{arraysOutput}</pre>
-        </figure>
-      </div>
-    </section>
-
-    <section class="jf-section" aria-labelledby="how-paths-are-built">
-      <h2 id="how-paths-are-built" tabindex="-1">How each flat key is built</h2>
-      <dl class="jf-rows">
-        <div>
-          <dt>Object keys join with a dot</dt>
-          <dd>
-            Each level adds its key after a dot: <code>app.flags.offline</code>. A top-level key gets no
-            leading dot, so a flat input key stays as it was: <code>{'{"plain": true}'}</code> gives
-            <code>"plain": true</code>.
-          </dd>
-        </div>
-        <div>
-          <dt>Arrays append a bracket index</dt>
-          <dd>
-            Array items are numbered from 0 inside square brackets — <code>tags[0]</code>,
-            <code>items[1].sku</code>, <code>matrix[0][1]</code>. There is no choice here between dot indexes,
-            keeping the array as one value, or joining it into a string: brackets are the only array form used.
-          </dd>
-        </div>
-        <div>
-          <dt>Leaves keep their values, numbers are re-rendered</dt>
-          <dd>
-            Strings, numbers, booleans and <code>null</code> are stored as the parsed values. Because the
-            output is printed by <code>JSON.stringify</code> with a two-space indent, number spellings change:
-            <code>1e2</code> comes back as <code>100</code> and <code>1.50</code> as <code>1.5</code>.
-          </dd>
-        </div>
-        <div>
-          <dt>Order follows the walk, not the alphabet</dt>
-          <dd>
-            Keys appear depth-first in the order the walk meets them:
-            <code>{'{"z":{"y":1,"x":2},"a":3}'}</code> gives <code>z.y</code>, then <code>z.x</code>, then
-            <code>a</code>. Nothing is sorted.
-          </dd>
-        </div>
-      </dl>
-    </section>
-
-    <section class="jf-section" aria-labelledby="limits-and-errors">
-      <h2 id="limits-and-errors" tabindex="-1">Limits, collisions and invalid JSON</h2>
-      <dl class="jf-rows">
-        <div>
-          <dt>Empty objects and arrays disappear</dt>
-          <dd>
-            A container with nothing in it produces no key:
-            <code>{'{"keep":1,"meta":{},"list":[],"after":2}'}</code> flattens to only <code>keep</code> and
-            <code>after</code>. At the top level, <code>{'{}'}</code>, <code>[]</code> and even
-            <code>{'{"a":{}}'}</code> all flatten to <code>{'{}'}</code> — so a missing key in the output does not
-            prove it was missing in the input.
-          </dd>
-        </div>
-        <div>
-          <dt>Dots and brackets in keys are not escaped</dt>
-          <dd>
-            A literal dotted key reads exactly like a nested path, and the later value wins:
-            <code>{'{"a.b":1,"a":{"b":2}}'}</code> gives the single key <code>"a.b": 2</code>. The same applies to
-            brackets: a literal <code>"tags[0]"</code> key collides with the first item of a real
-            <code>tags</code> array. Do not rely on these flat keys to tell the two apart.
-          </dd>
-        </div>
-        <div>
-          <dt>A top-level array or scalar has no named root</dt>
-          <dd>
-            The output is always a single object. A top-level array starts its keys with a bracket:
-            <code>{'[{"id":1}]'}</code> gives <code>"[0].id": 1</code>. A top-level scalar or <code>null</code> is
-            stored under the empty key: <code>42</code> gives <code>{'{"": 42}'}</code>.
-          </dd>
-        </div>
-        <div>
-          <dt>Invalid or empty JSON stops the run</dt>
-          <dd>
-            Nothing is flattened when the text does not parse — an empty field and a trailing comma such as
-            <code>{'{"a":1,}'}</code> are both refused. The error box shows the browser’s own
-            <code>JSON.parse</code> message exactly as reported; this tool adds no wording or prefix of its
-            own. Fix the JSON and select Flatten JSON again.
-          </dd>
-        </div>
-      </dl>
-      <details class="jf-technical">
-        <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
-        <div>
-          <dl class="jf-rows">
-            <div>
-              <dt>The walk</dt>
-              <dd>
-                The parsed value is walked recursively with a path prefix. A plain object joins each key to
-                the prefix with <code>.</code> (or uses the key alone at the top), an array appends
-                <code>[index]</code> to the prefix, and anything else is stored at the current prefix. The
-                result is printed with <code>JSON.stringify(flat, null, 2)</code> — a fixed two-space indent,
-                with no delimiter, depth, sorting or keep-empty choice offered.
-              </dd>
-            </div>
-            <div>
-              <dt>Numeric object keys</dt>
-              <dd>
-                Object keys join with a dot even when they look like indexes:
-                <code>{'{"101":{"name":"Ada"},"2":"two","10":"ten"}'}</code> gives <code>"2"</code>,
-                <code>"10"</code> and <code>"101.name"</code>. Integer-like keys are enumerated in numeric
-                order before other string keys, so that numeric order — not the order written above — is the
-                walk order here.
-              </dd>
-            </div>
-            <div>
-              <dt>Collisions keep the first position, take the later value</dt>
-              <dd>
-                When two leaves build the same flat key, the later assignment overwrites the value but the
-                key stays where it first appeared. In
-                <code>{'{"a.b":1,"a":{"b":2},"c.d.e":3}'}</code> the output is <code>"a.b": 2</code> followed by
-                <code>"c.d.e": 3</code>; the <code>1</code> is gone.
-              </dd>
-            </div>
-            <div>
-              <dt>Duplicate keys in the JSON text</dt>
-              <dd>
-                Parsing happens before the walk, so repeated keys in the pasted text keep only their last
-                value: <code>{'{"a":1,"a":2}'}</code> flattens to <code>{'{"a": 2}'}</code>.
-              </dd>
-            </div>
-            <div>
-              <dt>Long output preview</dt>
-              <dd>
-                The on-screen output preview is truncated after 600 lines or 120,000 characters, with a note
-                naming the total line count. This tool returns text only and offers no download, so use
-                <strong>Copy output</strong> for the full flattened JSON rather than selecting from a
-                truncated preview.
-              </dd>
-            </div>
-          </dl>
-        </div>
-      </details>
-    </section>
-  </div>
+  <ToolGuideOptions
+    id="json-flatten-next-steps"
+    title="What to do with flattened JSON"
+    intro="Pick the follow-up tool based on whether you need nested JSON back, spreadsheet columns, or YAML input."
+    options={flattenChoices}
+  />
 </ToolLandingGuide>
 
 <style>
-  .jf-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  .jf-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .jf-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .jf-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .jf-section p { margin: 0; max-inline-size: 74ch; }
-  .jf-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .jf-steps {
+  .jflat-example {
     display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: jf-step;
-  }
-  .jf-steps li {
-    counter-increment: jf-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
+    gap: 8px 20px;
+    margin-block: 20px;
     min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
+    grid-template-columns: minmax(0, 1fr);
   }
-  .jf-steps li::before {
-    content: counter(jf-step);
-    display: grid;
-    place-items: center;
-    min-inline-size: 2rem;
-    min-block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .jf-steps span { min-inline-size: 0; }
-
-  .jf-example { display: grid; gap: 16px; min-inline-size: 0; }
-  .jf-example figure { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
-  .jf-example figcaption {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .jf-example pre {
+  .jflat-label { font-weight: 600; }
+  .jflat-example pre {
     margin: 0;
     padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas-soft, #f7f7f7);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 0.875rem;
+    background: var(--canvas-softer);
+    overflow: auto;
+    font-size: .875rem;
     line-height: 1.6;
-    overflow-x: auto;
-    min-inline-size: 0;
   }
-
-  .jf-rows { display: grid; margin: 0; }
-  .jf-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .jf-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .jf-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .jf-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  .jf-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .jf-technical summary {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    justify-content: space-between;
-    min-block-size: 44px;
-    padding-block: 16px;
-    border-radius: 0;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-    list-style: none;
-    cursor: pointer;
-  }
-  .jf-technical summary::-webkit-details-marker { display: none; }
-  .jf-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .jf-technical[open] :global(svg) { transform: rotate(90deg); }
-  .jf-technical summary:is(:hover, :focus-visible) {
-    color: var(--primary-pressed, #1c44dc);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-  .jf-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
   @media (min-width: 640px) {
-    .jf-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .jf-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .jf-section * { transition: none; }
+    .jflat-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .jflat-label { grid-row: 1; }
   }
 </style>

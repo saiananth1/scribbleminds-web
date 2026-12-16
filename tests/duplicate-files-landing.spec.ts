@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -103,116 +103,8 @@ async function expectExactResult(page: Page, entry: DupCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('duplicate-files landing presents the guide without sample downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const cases = await loadCases();
-  const worked = cases.get('worked example fixture set')!;
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/files-tools\/duplicate-files\/$/);
-  await expect(page.getByRole('heading', { name: 'Duplicate File Finder', level: 1 })).toBeVisible();
-
-  for (const id of ['find-duplicates', 'what-counts-as-duplicate', 'input-and-output', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The guide section itself carries no trust phrases and no sample downloads.
-  // (Scoped to .df-guide: chrome and definition copy outside this section are
-  // not part of this landing copy.)
-  const guideText = (await page.locator('.df-guide').textContent())!.toLowerCase();
-  for (const banned of BANNED_PHRASES) {
-    expect(guideText).not.toContain(banned);
-  }
-  await expect(page.locator('.df-guide a[href^="/examples/"], .df-guide [href$=".txt"], .df-guide [download]')).toHaveCount(0);
-  // Detail stays in closed <details>: hash display/order, page limits.
-  const details = page.locator('.df-technical');
-  await expect(details).toHaveCount(2);
-  for (const detail of await details.all()) {
-    expect(await detail.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  }
-
-  // Published fixtures really are the probe inputs: three 70-byte files,
-  // a/b byte-identical, other same-size but different content.
-  const fixtureBytes = await Promise.all(
-    ['invoice-a.txt', 'invoice-b.txt', 'invoice-other.txt'].map(async (name) => readFile(fixture(name))),
-  );
-  expect(fixtureBytes.map((b) => b.length)).toEqual([70, 70, 70]);
-  expect(fixtureBytes[0].equals(fixtureBytes[1])).toBe(true);
-  expect(fixtureBytes[0].equals(fixtureBytes[2])).toBe(false);
-  expect(worked.files.map((f) => f.name)).toEqual(['invoice-a.txt', 'invoice-b.txt', 'invoice-other.txt']);
-  worked.files.forEach((f, i) => {
-    expect(Buffer.from(f.text, 'utf8').equals(fixtureBytes[i])).toBe(true);
-  });
-  expect(worked.meta).toBe('1 duplicate group(s) — 70 B reclaimable by deleting extra copies.');
-  expect(worked.rows).toEqual([
-    ['SHA-256 (short)', 'Copies', 'Each', 'Files'],
-    ['52a08cd95f0a…', '2', '70 B', 'invoice-a.txt, invoice-b.txt'],
-  ]);
-
-  // The guide's worked table is that probe output verbatim.
-  const guideRows = await page.locator('.df-stats').evaluate((table) =>
-    [...(table as HTMLTableElement).rows].map((row) => [...row.cells].map((cell) => cell.textContent ?? '')),
-  );
-  expect(guideRows).toEqual(worked.rows);
-
-  // Steps quote the real controls: the Choose file(s) multiple-file field
-  // (Choose files button / drop area) and the Duplicate File Finder run button.
-  const steps = page.locator('.df-steps');
-  await expect(steps).toContainText('Choose file(s)');
-  await expect(steps).toContainText('Choose files');
-  await expect(steps).toContainText('Duplicate File Finder');
-  await expect(steps).toContainText('duplicate group(s)');
-  await expect(steps).toContainText('No byte-identical duplicates found.');
-  await expect(steps).toContainText('deletes, moves and renames nothing');
-
-  // Grouping rule as coded: full-content SHA-256, name never consulted,
-  // no size pre-filter, reclaimable = size x (copies - 1), empties group.
-  const counted = page.locator('section[aria-labelledby="what-counts-as-duplicate"]');
-  await expect(counted).toContainText('entire contents');
-  await expect(counted).toContainText('name never consulted');
-  await expect(counted).toContainText('No size pre-filter');
-  await expect(counted).toContainText('106 B');
-  await expect(counted).toContainText('2.0 KB');
-  await expect(counted).toContainText('0 B reclaimable by deleting extra copies');
-
-  // Detail carries the display and ordering truths: first 12 hex chars
-  // shown, full digest as key, completion order with no sorting.
-  const detailText = (await details.first().textContent()) ?? '';
-  expect(detailText).toContain('first 12 characters');
-  expect(detailText).toContain('does not sort');
-
-  // Requirements: single field, no count/size cap in code, table-only output.
-  const requirements = page.locator('section[aria-labelledby="input-and-output"]');
-  await expect(requirements).toContainText('Choose file(s)');
-  await expect(requirements).toContainText('no maximum file count');
-  await expect(requirements).toContainText('no text output, copy button or download');
-  await expect(requirements).toContainText('420px');
-
-  // Failures quote the processor message and the no-duplicates result verbatim.
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('Choose at least one file first.');
-  await expect(failures).toContainText('No byte-identical duplicates found');
-  await expect(failures).toContainText('trailing newline');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    const appNode = graph.find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-    if (appNode) expect(appNode).toMatchObject({ name: 'Duplicate File Finder', isAccessibleForFree: true });
-    expect(graph.some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-  }
-
-  expect(uploads).toEqual([]);
+test('duplicate-files landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/files-tools/duplicate-files/');
 });
 
 test('duplicate-files replay: fixture and in-memory file sets reproduce the probe meta and rows', async ({ page }) => {

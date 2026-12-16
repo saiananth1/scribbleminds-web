@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const gridChoices = [
+  {
+    situation: 'A swipeable post that should read as one wide scene',
+    advice: 'Keep a single row and add a Column for each card. Shared edges keep the panorama feeling continuous across swipes.',
+  },
+  {
+    situation: 'A photo with dull edges worth trimming first',
+    advice: 'Tidy the frame before splitting so every tile carries lively subject matter. A tighter starting photo gives each piece more to show.',
+    next: { label: 'Crop the photo first', href: '/image-tools/crop-image/' },
+  },
+  {
+    situation: 'Tiles that should return to a single sheet',
+    advice: 'Unpack the archive and feed the tiles back in order. The scene reads whole again once stitched.',
+    next: { label: 'Stitch tiles into one image', href: '/image-tools/image-combine/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="image-split-example">
+    <h2 id="image-split-example" tabindex="-1">Example: a wide sunset photo in three swipe cards</h2>
+    <p>Picture a wide sunset photo planned as a three-card swipe post. Set Rows to one and Columns to three.</p>
+    <p>The result is a single ZIP holding three tiles that read in order, with the opening tile shown as a preview. Post the tiles in sequence and the scene flows across the swipes.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="image-split-decisions"
+    title="Choosing rows and columns that fit the plan"
+    intro="Match the grid shape to where the tiles will end up."
+    options={gridChoices}
+  />
+</ToolLandingGuide>

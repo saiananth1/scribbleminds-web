@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const rotateChoices = [
+  {
+    situation: 'A phone photo that opens lying on its side',
+    advice: 'Try the quarter turn that brings the top of the scene upright. Run Rotate image and check the preview to confirm the writing reads normally.',
+  },
+  {
+    situation: 'A scan or screenshot saved upside down',
+    advice: 'Choose the half turn so the page reads from top to bottom again. The picture keeps its shape and saves as a PNG.',
+    next: { label: 'Trim the edges with Crop image', href: '/image-tools/crop-image/' },
+  },
+  {
+    situation: 'A selfie or sign that looks backwards',
+    advice: 'Turning spins the whole scene without mirroring it. Mirror the pixels instead so faces and lettering face the right way.',
+    next: { label: 'Mirror with Flip image', href: '/image-tools/flip-image/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="rotate-image-example">
+    <h2 id="rotate-image-example" tabindex="-1">Example: a sideways recipe card</h2>
+    <p>A phone photo of a handwritten recipe card often opens lying on its side. The lines of writing run from top to bottom instead of left to right.</p>
+    <p>Choose 90° clockwise under Rotation and select Rotate image. The card stands upright with each line reading left to right, ready to save as a PNG.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="rotate-image-decisions"
+    title="Choosing a quarter turn or a half turn"
+    intro="Match the Rotation choice to how the picture opens before you run the tool."
+    options={rotateChoices}
+  />
+</ToolLandingGuide>

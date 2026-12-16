@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -101,127 +101,8 @@ async function runCase(page: Page, entry: SortCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('csv-sort-filter landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const cases = byName(await loadCases());
-  const worked = cases.get('worked example')!;
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    const url = new URL(request.url());
-    if (!['http:', 'https:'].includes(url.protocol)) return;
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/data-tools\/csv-sort-filter\/$/);
-  await expect(page.getByRole('heading', { name: 'CSV Sort Filter', level: 1 })).toBeVisible();
-
-  for (const id of ['sort-steps', 'how-sorting-works', 'how-filtering-works', 'input-and-output', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The guide section itself carries no trust phrases and no sample downloads.
-  // (Scoped to .csf-guide: chrome and definition copy outside this section are
-  // not part of this landing copy.)
-  const guideText = (await page.locator('.csf-guide').textContent())!.toLowerCase();
-  for (const banned of BANNED_PHRASES) {
-    expect(guideText).not.toContain(banned);
-  }
-  await expect(page.locator('.csf-guide a[href^="/examples/"], .csf-guide [href$=".csv"]')).toHaveCount(0);
-  // Detail stays in closed <details>.
-  const details = page.locator('.csf-technical');
-  await expect(details).toHaveCount(2);
-  expect(await details.nth(0).evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.nth(1).evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await expect(page.locator('.csf-technical:not([open])')).toHaveCount(2);
-
-  // Published fixtures really are the probe input and output, byte for byte;
-  // the output has no trailing newline.
-  const publishedInput = await readFile(unsortedCsv);
-  expect(publishedInput.length).toBe(INPUT_BYTES);
-  expect(publishedInput.toString('utf-8')).toBe(worked.input);
-  const publishedOutput = await readFile(sortedCsv);
-  expect(publishedOutput.length).toBe(OUTPUT_BYTES);
-  expect(publishedOutput.toString('utf-8')).toBe(worked.text);
-  expect(worked.text!.endsWith('\n')).toBe(false);
-  expect(worked.meta).toBe('Sorted by “score” (descending), 3 row(s) matching “berlin”.');
-
-  // The worked example shows both texts verbatim.
-  const pres = page.locator('.csf-example pre');
-  await expect(pres).toHaveCount(2);
-  expect(await pres.nth(0).textContent()).toBe(worked.input);
-  expect(await pres.nth(1).textContent()).toBe(worked.text);
-
-  // Steps quote the real controls; there is no import picker on this tool and
-  // the secondary controls start at first-column/asc/no-filter defaults.
-  const steps = page.locator('.csf-steps');
-  await expect(steps).toContainText('Input text');
-  await expect(steps).toContainText('Sort by column');
-  await expect(steps).toContainText('Direction');
-  await expect(steps).toContainText('Filter text contains');
-  await expect(steps).toContainText('CSV Sort Filter');
-  await expect(steps).toContainText('Copy output');
-  await expect(page.locator('[data-wb-import]')).toHaveCount(0);
-  const defaults = await page.evaluate(() => ({
-    sortColumn: (document.querySelector<HTMLInputElement>('input[name="sortColumn"]')?.value ?? null),
-    direction: (document.querySelector<HTMLSelectElement>('select[name="direction"]')?.value ?? null),
-    filterText: (document.querySelector<HTMLInputElement>('input[name="filterText"]')?.value ?? null),
-  }));
-  expect(defaults).toEqual({ sortColumn: '', direction: 'asc', filterText: '' });
-
-  // Sorting truths from the processor branch (data-extras.ts lines 394-408).
-  const sorting = page.locator('section[aria-labelledby="how-sorting-works"]');
-  await expect(sorting).toContainText('falls back to the first column');
-  await expect(sorting).toContainText('keep their original relative order');
-  await expect(sorting).toContainText('every data row');
-  await expect(sorting).toContainText('finite');
-  await expect(sorting).toContainText('1e3');
-  await expect(sorting).toContainText('0x10');
-  await expect(sorting).toContainText('Infinity');
-  await expect(sorting).toContainText('localeCompare');
-  await expect(sorting).toContainText('Item 10');
-  await expect(sorting).toContainText('counts as 0');
-  await expect(sorting).toContainText('excluded from sorting, filtering');
-
-  const filtering = page.locator('section[aria-labelledby="how-filtering-works"]');
-  await expect(filtering).toContainText('joined with a single space');
-  await expect(filtering).toContainText('cross a cell boundary');
-  await expect(filtering).toContainText('w Yo');
-  await expect(filtering).toContainText('not trimmed');
-  await expect(filtering).toContainText('no equals, greater-than');
-
-  const io = page.locator('section[aria-labelledby="input-and-output"]');
-  await expect(io).toContainText('no file field');
-  await expect(io).toContainText('no trailing line feed');
-  await expect(io).toContainText('no download button');
-  await expect(io).toContainText('Copy output');
-
-  // Closed detail carries the preserved-form, preview caps and ragged truth.
-  const detail0 = (await details.nth(0).evaluate((el) => el.textContent ?? '')).toLowerCase();
-  expect(detail0).toContain('007');
-  expect(detail0).toContain('column1');
-  const detail1 = (await details.nth(1).evaluate((el) => el.textContent ?? '')).toLowerCase();
-  expect(detail1).toContain('first 50 output rows');
-  expect(detail1).toContain('600 lines');
-  expect(detail1).toContain('120,000 characters');
-  expect(detail1).toContain('copy output');
-
-  // Failures quote the processor message (data-extras.ts) verbatim.
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText(EMPTY_ERROR);
-  await expect(failures).toContainText('no import picker');
-
-  // Visible FAQs and structured data align 1:1 when FAQs exist.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'CSV Sort Filter', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('csv-sort-filter landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/data-tools/csv-sort-filter/');
 });
 
 test('csv-sort-filter worked example and rule cases replay through the real controls with exact text, meta and rows', async ({ page }) => {

@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const agentChoices = [
+  {
+    situation: 'A bug report that names no browser',
+    advice: 'Ask the reader to paste the string from their own browser, then read the Browser and Operating system rows before touching any code.',
+    next: { label: 'Capture full browser details', href: '/developer-tools/browser-info/' },
+  },
+  {
+    situation: 'A layout that only breaks on phones',
+    advice: 'Check the Device class row first. A Mobile or Tablet reading points at the small-screen layout rather than the desktop one.',
+    next: { label: 'Test small-screen sizing', href: '/developer-tools/viewport-calculator/' },
+  },
+  {
+    situation: 'A shared link full of tracking clutter',
+    advice: 'Clean the address before quoting it back, so the report stays readable and the browser reading stays in context.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="user-agent-example">
+    <h2 id="user-agent-example" tabindex="-1">Example: naming the laptop behind a bug report</h2>
+    <p>A reader says a page looks wrong and pastes the user-agent string from a Windows laptop running Chrome.</p>
+    <p>Paste that string into Input and select User-Agent Inspector.</p>
+    <p>The summary names Chrome on Windows with a Desktop device class, and the table repeats each reading beside the untouched raw string.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="user-agent-decisions"
+    title="Reading a user-agent with purpose"
+    intro="Match the reading to the question you are actually answering."
+    options={agentChoices}
+  />
+</ToolLandingGuide>

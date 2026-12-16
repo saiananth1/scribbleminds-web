@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import type { Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,364 +10,40 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
 
-const sections = [
-  { id: 'find-repeated-words', label: 'Find repeated words' },
-  { id: 'worked-examples', label: 'Worked examples' },
-  { id: 'how-words-are-counted', label: 'How words are counted' },
-  { id: 'limits-and-errors', label: 'Limits and errors' },
-] as const;
-
-// Counts verified by replicating the duplicate-word-finder branch in
-// src/tools/suite/text-suite.ts in .scratch/duplicate-word-finder-probe/probe.mjs:
-// the input is lowercased, matched with /[\p{L}\p{N}]+/gu, counted in a Map,
-// filtered to counts above 1, sorted by count descending, and capped at 50 rows.
-const decomposedCafe = 'cafe\u0301';
-const examples = [
+const settingChoices = [
   {
-    text: 'The cat sat. The dog sat, and the cat ran.',
-    meta: '3 repeated word(s)',
-    shown: 'the 3 · cat 2 · sat 2',
+    situation: 'Catching repeated multi-word tics',
+    advice: 'This table counts single words only, so phrases such as “in order to” never appear. Run the phrase finder on the same draft for three-word repeats.',
+    next: { label: 'Find repeated phrases', href: '/text-tools/repeated-phrase-finder/' },
   },
   {
-    text: 'zebra apple mango zebra apple mango kiwi kiwi',
-    meta: '4 repeated word(s)',
-    shown: 'zebra 2 · apple 2 · mango 2 · kiwi 2',
+    situation: 'Judging the draft as a whole',
+    advice: 'Frequency alone cannot tell whether the draft is readable. Profile sentences, paragraphs, and reading time alongside the repeats table.',
+    next: { label: 'Profile the draft with Text Analyzer', href: '/text-tools/text-analyzer/' },
   },
   {
-    text: "Don't use well-known tricks — don't!",
-    meta: '2 repeated word(s)',
-    shown: 'don 2 · t 2',
+    situation: 'Only common words repeat',
+    advice: 'There is no stop-word list, so the, and, and years like 2026 top the table when nothing else repeats. Rewrite the highest content words first.',
   },
-  {
-    text: 'Café CAFÉ café — résumé RÉSUMÉ',
-    meta: '2 repeated word(s)',
-    shown: 'café 3 · résumé 2',
-  },
-] as const;
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-  <section class="dw-section" aria-labelledby="find-repeated-words">
-    <h2 id="find-repeated-words" tabindex="-1">Paste a draft, then select Find Repeats</h2>
-    <ol class="dw-steps">
-      <li>
-        <span>
-          <strong>Type or paste into Draft text.</strong> That textarea is the only input this
-          tool defines — there is no minimum-count, case or stop-word setting to choose first.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Select Find Repeats.</strong> Read the summary line, for example
-          “3 repeated word(s)”, then the <strong>Word</strong> and <strong>Occurrences</strong>
-          rows below it.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Read only the repeated words.</strong> A word used once is not listed at all.
-          The table gives each repeated word once, in lower case, with how many times it occurs
-          in the whole Draft text — it does not mark where any occurrence sits.
-        </span>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="dwf-read-table">
+    <h2 id="dwf-read-table" tabindex="-1">Reading the repeats table</h2>
+    <p>Pasting the sentence below returns 2 repeated word(s), ranked by count with ties keeping first-appearance order:</p>
+    <pre><code>The team met the team near the river</code></pre>
+    <pre><code>the | 3
+team | 2</code></pre>
+    <p>Matching lowercases everything first, so sentence-start capitals never split a word. At most fifty rows show, and punctuation-only input returns just the header row with a zero count.</p>
   </section>
 
-  <section class="dw-section" aria-labelledby="worked-examples">
-    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
-    <p>
-      Each row is the exact result for the text shown: the summary line and every repeated word
-      with its occurrence count. Words are shown in the order the tool returns them.
-    </p>
-    <div class="dw-table-wrap">
-      <table class="dw-table">
-        <thead>
-          <tr>
-            <th scope="col">Text entered</th>
-            <th scope="col">Summary line</th>
-            <th scope="col">Repeated words shown (occurrences)</th>
-          </tr>
-        </thead>
-        <tbody>
-          {examples.map((example) => (
-            <tr>
-              <td class="dw-example-text"><code>{example.text}</code></td>
-              <td>{example.meta}</td>
-              <td>{example.shown}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-    <p>
-      In the first example, “The”, “the” and a capitalised sentence opening all merge, and the
-      full stop after “sat.” and the comma after “sat,” do not stop those tokens matching: the
-      counts are the 3, cat 2 and sat 2, while dog, and and ran appear once and are left out.
-      The tied words cat and sat stay in the order they first appear.
-    </p>
-    <p>
-      The second example shows the tie rule on its own: every word occurs twice, so the rows keep
-      first-appearance order — zebra, apple, mango, kiwi — rather than alphabetical order.
-    </p>
-  </section>
-
-  <section class="dw-section" aria-labelledby="how-words-are-counted">
-    <h2 id="how-words-are-counted" tabindex="-1">How a word, a count and the order are formed</h2>
-    <dl class="dw-rows">
-      <div>
-        <dt>Words are letter-and-number runs</dt>
-        <dd>
-          A word is a continuous run of Unicode letters or numbers. Everything else — spaces,
-          line breaks, commas, full stops, quotation marks, hyphens, apostrophes and underscores —
-          ends a run and is not part of any word. That is why punctuation attached to a word does
-          not change its count, and why numbers such as 101 can be repeated words too.
-        </dd>
-      </div>
-      <div>
-        <dt>Case is folded before counting</dt>
-        <dd>
-          The whole Draft text is lowercased first, then split into runs. “The”, “THE” and “the”
-          are therefore the same word, and every row is printed in lower case even when the draft
-          capitalises the word. Accented letters are letters, so Café, CAFÉ and café merge into
-          café.
-        </dd>
-      </div>
-      <div>
-        <dt>Only counts above one are shown</dt>
-        <dd>
-          Each distinct run is tallied, then every word occurring only once is filtered out. The
-          summary line counts the rows that remain: “3 repeated word(s)” means three distinct
-          words passed the filter, not three occurrences in total.
-        </dd>
-      </div>
-      <div>
-        <dt>Most occurrences first, ties by first appearance</dt>
-        <dd>
-          Rows are sorted by occurrence count, highest first. When two words have the same count,
-          the one seen earlier in the Draft text comes first — there is no alphabetical tie-break.
-          A later word with a higher count still outranks an earlier word with a lower count.
-        </dd>
-      </div>
-      <div>
-        <dt>At most 50 rows</dt>
-        <dd>
-          The sorted list is cut to 50 rows before the summary is written, so the summary can
-          never read higher than “50 repeated word(s)” and any further repeated words are not
-          shown. With more than 50 tied words, the 50 shown are the ones that appear first in the
-          text.
-        </dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="dw-section" aria-labelledby="limits-and-errors">
-    <h2 id="limits-and-errors" tabindex="-1">Limits, empty text and split words</h2>
-    <dl class="dw-rows">
-      <div>
-        <dt>Empty or repeat-free text gives zero, not an error</dt>
-        <dd>
-          With nothing in Draft text — or with words that each occur once, or with only
-          punctuation and symbols — the summary reads “0 repeated word(s)” and the table has only
-          its Word and Occurrences header row. There is no separate refusal for empty text.
-        </dd>
-      </div>
-      <div>
-        <dt>Apostrophes, hyphens and underscores split a word</dt>
-        <dd>
-          Because only letters and numbers form a run, “don’t” is counted as don and t,
-          “well-known” as well and known, and “hello_world” as hello and world. A decimal point
-          splits in the same way: 3.14 is counted as the two number runs 3 and 14. If a split-off
-          part repeats, it appears as a row of its own, as don 2 and t 2 do in the worked examples.
-        </dd>
-      </div>
-      <div>
-        <dt>Counts cover the whole text, with no positions</dt>
-        <dd>
-          Repetition is tallied across the entire Draft text at once. The rows carry no line,
-          sentence or character position, and there is no separate flag for two copies placed side
-          by side — an adjacent double such as “the the” simply adds to that word’s total count.
-        </dd>
-      </div>
-      <div>
-        <dt>Different spellings are never merged</dt>
-        <dd>
-          Beyond lowercasing, each exact run is its own word: there is no stop-word list removing
-          common words such as the and and, and no merging of different forms, so every distinct
-          spelling is counted separately.
-        </dd>
-      </div>
-    </dl>
-    <details class="dw-technical">
-      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="dw-rows">
-          <div>
-            <dt>Exact pipeline</dt>
-            <dd>
-              The branch lowercases the input, extracts runs with
-              <code>{'input.toLowerCase().match(/[\\p{L}\\p{N}]+/gu)'}</code>,
-              tallies them in a <code>Map</code>, keeps entries whose count is above 1, sorts with
-              <code>(a, b) =&gt; b[1] - a[1]</code>, then applies <code>.slice(0, 50)</code>. The
-              meta line is built from the sliced list, so it is capped at 50, and the rows are
-              <code>[['Word', 'Occurrences'], ...]</code> with each count converted by
-              <code>String(c)</code>.
-            </dd>
-          </div>
-          <div>
-            <dt>Why ties keep first-appearance order</dt>
-            <dd>
-              Words enter the Map in the order their runs first occur, and the count sort compares
-              nothing but the count. JavaScript’s sort is stable, so equal-count entries stay in
-              Map order. Probe check: “zebra apple mango zebra apple mango kiwi kiwi” returns
-              zebra, apple, mango, kiwi — all with count 2 — while “beta beta alpha alpha alpha
-              gamma” returns alpha 3 before beta 2, because the higher count wins outright.
-            </dd>
-          </div>
-          <div>
-            <dt>Combining marks are not letters here</dt>
-            <dd>
-              The pattern admits only Unicode letter (L) and number (N) categories, so a combining
-              mark ends a run. Probe check: <code>{decomposedCafe}</code> (e plus combining acute
-              accent U+0301) yields the token cafe, separate from precomposed café (U+00E9): the
-              decomposed form twice plus the precomposed form twice returns cafe 2 and café 2 as
-              two rows. No Unicode normalisation is applied before matching.
-            </dd>
-          </div>
-          <div>
-            <dt>Lowercasing is JavaScript toLowerCase()</dt>
-            <dd>
-              Case folding is the plain <code>toLowerCase()</code> applied to the whole input
-              before matching, with no expansion of special letters. Probe check: “Straße STRASSE
-              Straße ẞtraße” returns only straße 2 — STRASSE lowercases to the separate token
-              strasse, and ẞtraße to the separate token ßtraße.
-            </dd>
-          </div>
-          <div>
-            <dt>What never becomes a word</dt>
-            <dd>
-              Punctuation, symbols, emoji, whitespace and underscores produce no token at all.
-              Probe check: “!!! 😀 ??? —” extracts no runs and returns “0 repeated word(s)” with
-              only the header row, exactly like empty input.
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
+  <ToolGuideOptions
+    id="dwf-next-edit"
+    title="Word repeats or phrase repeats?"
+    intro="Fix single words here; check tics elsewhere."
+    options={settingChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .dw-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  .dw-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .dw-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .dw-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .dw-section p { margin: 0; max-inline-size: 74ch; }
-  .dw-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .dw-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: dw-step;
-  }
-  .dw-steps li {
-    counter-increment: dw-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .dw-steps li::before {
-    content: counter(dw-step);
-    display: grid;
-    place-items: center;
-    min-inline-size: 2rem;
-    min-block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .dw-steps span { min-inline-size: 0; }
-
-  .dw-table-wrap { min-inline-size: 0; overflow-x: auto; border: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .dw-table { inline-size: 100%; border-collapse: collapse; background: var(--canvas, #fff); }
-  .dw-table th, .dw-table td {
-    padding: 12px 16px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    text-align: start;
-    vertical-align: top;
-    overflow-wrap: anywhere;
-  }
-  .dw-table thead th { border-block-start: 0; background: var(--canvas-soft, #f7f7f7); color: var(--deep-blue, #051c2c); }
-  .dw-table tbody tr:first-child th, .dw-table tbody tr:first-child td { border-block-start-width: 2px; }
-  .dw-table td:not(:first-child) { font-variant-numeric: tabular-nums; }
-  .dw-example-text code { white-space: pre-wrap; overflow-wrap: anywhere; }
-
-  .dw-rows { display: grid; margin: 0; }
-  .dw-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .dw-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .dw-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .dw-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  .dw-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .dw-technical summary {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    justify-content: space-between;
-    min-block-size: 44px;
-    padding-block: 16px;
-    border-radius: 0;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-    list-style: none;
-    cursor: pointer;
-  }
-  .dw-technical summary::-webkit-details-marker { display: none; }
-  .dw-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .dw-technical[open] :global(svg) { transform: rotate(90deg); }
-  .dw-technical summary:is(:hover, :focus-visible) {
-    color: var(--primary-pressed, #1c44dc);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-  .dw-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .dw-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .dw-section * { transition: none; }
-  }
-</style>

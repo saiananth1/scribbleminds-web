@@ -79,7 +79,7 @@ export default defineTool({
           },
           {
             question: 'Does Resize Image upload my photo or keep its metadata?',
-            answer: 'Resizing runs on your device and the download stays local. EXIF orientation is applied before resizing, then embedded metadata such as camera and location details is removed from the PNG. If you need a JPG or a file-size ceiling after resizing, send the PNG to PNG to JPG or Compress Image. Creating a private share link is a separate action.',
+            answer: 'Resizing runs on your device and the download stays local. EXIF orientation is applied before resizing, then embedded metadata such as camera and location details is removed from the PNG. If you need a JPG or a file-size ceiling after resizing, send the PNG to PNG to JPG or Compress Image.',
           },
         ],
         relatedSlugs: ['bulk-resize-images', 'compress-image', 'crop-image', 'upscale-image', 'rotate-image', 'png-to-jpg'],

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 
 // The playground's output is the assembled document string from PlaygroundStudio.astro:
@@ -55,78 +55,8 @@ async function previewStyle(page: Page, property: string) {
   );
 }
 
-test('css-playground landing presents the guide without trust phrases or example downloads and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/developer-tools\/css-playground\/$/);
-  await expect(page.getByRole('heading', { name: 'CSS Playground', level: 1 })).toBeVisible();
-
-  for (const id of ['write-html-and-css', 'worked-examples', 'how-the-preview-document-is-assembled', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  // Steps quote the real controls: opening CSS field, the two workspace
-  // fields, the debounced preview / Run Preview, and Download HTML.
-  const steps = page.locator('.cp-steps');
-  await expect(steps).toContainText('Open CSS Playground');
-  await expect(steps).toContainText('Paste your code');
-  await expect(steps).toContainText('HTML');
-  await expect(steps).toContainText('CSS');
-  await expect(steps).toContainText('no sliders');
-  await expect(steps).toContainText('250 ms');
-  await expect(steps).toContainText('Run Preview');
-  await expect(steps).toContainText(UPDATED_STATUS);
-  await expect(steps).toContainText('Download HTML');
-  await expect(steps).toContainText('css-playground.html');
-  await expect(steps).toContainText('no separate CSS-only output');
-
-  // Worked examples carry the probe-verified assembled documents.
-  const worked = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(worked).toContainText('Both fields empty');
-  await expect(worked).toContainText('border: 2px solid #051c2c');
-  await expect(worked).toContainText('box-shadow: 0 8px 24px rgba(5, 28, 44, 0.25)');
-  await expect(worked).toContainText('transform: rotate(-2deg)');
-  await expect(worked).toContainText('srcdoc');
-
-  const how = page.locator('section[aria-labelledby="how-the-preview-document-is-assembled"]');
-  await expect(how).toContainText('allow-scripts allow-modals');
-  await expect(how).toContainText('Playground preview');
-  await expect(how).toContainText('250 ms');
-
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText(UPDATED_STATUS);
-  await expect(limits).toContainText('border: 2px solid ;');
-  await expect(limits).toContainText('removes the preview iframe');
-
-  // File identity and carry-over detail stays in a closed disclosure.
-  const details = page.locator('.cp-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await expect(details).toContainText('text/html');
-  await expect(details).toContainText('css-playground.html');
-  await expect(details).toContainText('4,000 ms');
-  await expect(details).toContainText('No defaults are seeded');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'CSS Playground', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('css-playground landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/developer-tools/css-playground/');
 });
 
 test('css-playground replay: empty defaults render the empty assembled document on open', async ({ page }) => {

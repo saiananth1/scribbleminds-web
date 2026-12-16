@@ -1,0 +1,13 @@
+import { chromium } from 'playwright';
+const out = '.scratch/workflow-audits/jpg-to-tiff';
+const b = await chromium.launch();
+const p = await b.newPage({ viewport: { width: 1360, height: 900 } });
+await p.goto('https://cloudconvert.com/jpg-to-tiff', { waitUntil: 'domcontentloaded', timeout: 30000 });
+await p.waitForTimeout(4000);
+const inputs = await p.locator('input[type=file]').count();
+console.log('file inputs:', inputs);
+console.log('url:', p.url());
+const body = (await p.locator('body').innerText()).slice(0, 1500);
+console.log('--- body start ---'); console.log(body);
+await p.screenshot({ path: `${out}/07-competitor-afterload.png` });
+await b.close();

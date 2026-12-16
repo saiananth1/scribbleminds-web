@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -68,130 +68,8 @@ async function applyGamma(page: Page) {
   return readFile((await download.path())!);
 }
 
-test('gamma-correction landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/gamma-correction/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/gamma-correction\/$/);
-  await expect(page.getByRole('heading', { name: 'Gamma Correction', level: 1 })).toBeVisible();
-
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  for (const id of ['gamma-steps', 'worked-example', 'how-lut-works', 'limits-and-output']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Fixture matches the worked example: 300 x 60 px, five opaque blocks at the quoted centres.
-  const fixture = await readFile(fixturePng);
-  expect(fixture.length).toBe(644);
-  await expect(sharp(fixture).metadata()).resolves.toMatchObject({ format: 'png', width: 300, height: 60 });
-  for (const { x, y, input } of CENTRES) {
-    expect(await pixel(fixture, x, y)).toEqual(input);
-  }
-
-  // Steps quote the real controls: one file field, the typed Gamma number starting at 1.4, and
-  // the run action with its output name and result line.
-  const steps = page.locator('.gam-steps');
-  await expect(steps).toContainText('Choose file(s)');
-  await expect(steps).toContainText('.png');
-  await expect(steps).toContainText('.tga');
-  await expect(steps).toContainText('Gamma');
-  await expect(steps).toContainText('1.4');
-  await expect(steps).toContainText('typed number, not a slider');
-  await expect(steps).toContainText('no brightness offset');
-  await expect(steps).toContainText('Gamma Correction');
-  await expect(steps).toContainText('swatches-gamma.png');
-  await expect(steps).toContainText('swatches-gamma.png (300 × 60).');
-
-  // Worked example: exact output values at Gamma 1.4, plus the quoted 2.2 and 0.5 runs.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  for (const value of [
-    'rgb(0, 0, 0)',
-    'rgb(95, 95, 95)',
-    'rgb(156, 156, 156)',
-    'rgb(214, 149, 91)',
-    'rgb(255, 255, 255)',
-    'rgb(136, 136, 136)',
-    'rgb(186, 186, 186)',
-    'rgb(228, 181, 132)',
-    'rgb(64, 64, 64)',
-  ]) {
-    await expect(worked).toContainText(value);
-  }
-  await expect(worked).toContainText('Black and white do not move');
-
-  // Mapping: the coded LUT formula, the reciprocal exponent direction, and the anchored ends.
-  const mapping = page.locator('section[aria-labelledby="how-lut-works"]');
-  await expect(mapping).toContainText('lut[i] = Math.round(255 * (i / 255) ** (1 / gamma))');
-  await expect(mapping).toContainText('Uint8ClampedArray');
-  await expect(mapping).toContainText('higher Gamma is lighter');
-  await expect(mapping).toContainText('identity');
-  await expect(mapping).toContainText('never goes through the table');
-  await expect(mapping).toContainText('alpha byte as it was read');
-
-  // The hand-worked arithmetic and clamp detail stay in closed details until opened.
-  const technical = page.locator('details.gam-technical').first();
-  await expect(technical).not.toHaveAttribute('open', '');
-  await expect(technical.locator('> div')).toBeHidden();
-  await technical.locator('summary').click();
-  await expect(technical.locator('> div')).toBeVisible();
-  await expect(technical).toContainText('155.859');
-  await expect(technical).toContainText('186.415');
-  await expect(technical).toContainText('64.251');
-  await expect(technical).toContainText('clamped in code to the range 0.1 to 4');
-  await expect(technical).toContainText('not finite');
-  await expect(technical).toContainText('collapses to 0');
-  await expect(technical).toContainText('rises to 215');
-
-  // Limits live in closed detail until opened, with the 40-megapixel cap and verbatim messages.
-  const limits = page.locator('section[aria-labelledby="limits-and-output"]');
-  const limitDetails = limits.locator('details.gam-technical');
-  await expect(limitDetails).not.toHaveAttribute('open', '');
-  await expect(limitDetails.locator('> div')).toBeHidden();
-  await limitDetails.locator('summary').click();
-  await expect(limitDetails.locator('> div')).toBeVisible();
-  await expect(limitDetails).toContainText('40,000,000');
-  await expect(limitDetails).toContainText('39,992,976');
-  await expect(limitDetails).toContainText('40,005,625');
-  await expect(limitDetails).toContainText('Image exceeds the 40-megapixel browser canvas limit.');
-  await expect(limitDetails).toContainText('swatches-gamma.png');
-  await expect(limitDetails).toContainText('swatches-gamma.png (300 × 60).');
-  await expect(limitDetails).toContainText('Choose an image first.');
-  await expect(limitDetails).toContainText('Canvas 2D context is unavailable.');
-  await expect(limitDetails).toContainText('Could not encode image.');
-  await expect(limitDetails).toContainText('no options object to the bitmap decoder');
-
-  // Visible FAQs and structured data align 1:1 when the tool ships FAQs; otherwise neither is present.
-  const faqCount = await page.locator('.faq-item').count();
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    const faqNode = graph.find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-    if (faqCount > 0) {
-      expect(faqNode).toBeTruthy();
-      expect(faqNode.mainEntity).toHaveLength(faqCount);
-      expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-        await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-      );
-      expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-        await page.locator('.faq-answer p').allTextContents(),
-      );
-    } else {
-      expect(faqNode).toBeUndefined();
-    }
-  }
-
-  expect(uploads).toEqual([]);
+test('gamma-correction landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/gamma-correction/');
 });
 
 test('gamma-correction fixture runs through the real controls: exact pixels at default and at gamma 2.2', async ({ page }) => {
@@ -258,7 +136,7 @@ test('gamma-correction landing reflows at tablet and desktop widths without hori
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/gamma-correction/');
     await expectPublicGuide(page);
-    await expect(page.locator('.gam-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const captureChoices = [
+  {
+    situation: 'A status update showing one dashboard tab',
+    advice: 'Share just that tab so chat popups and other windows stay out of the picture. Check the edges of the preview before you save.',
+  },
+  {
+    situation: 'A still figure clipped from a long document',
+    advice: 'Capture the screen first, then clip the exact figure from the saved document when the full view is not needed.',
+    next: { label: 'Clip a PDF region as PNG', href: '/pdf-tools/pdf-screenshot/' },
+  },
+  {
+    situation: 'A spoken walkthrough instead of a still picture',
+    advice: 'Record the tab or window so viewers can follow each click in sequence.',
+    next: { label: 'Record the screen as video', href: '/media-tools/screen-recorder/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="screenshot-studio-example">
+    <h2 id="screenshot-studio-example" tabindex="-1">Example: save one clean tab shot for standup</h2>
+    <p>Say your team dashboard is open in one tab while chat and mail sit in others. Select Capture Screen, choose that tab in the browser prompt, and wait for the preview to appear.</p>
+    <p>Check the edges of the preview for stray alerts. Select Download PNG to keep the shot, then select Stop Sharing to end the session.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="screenshot-studio-decisions"
+    title="Still image or something else?"
+    intro="Match the capture to what your reader needs to see."
+    options={captureChoices}
+  />
+</ToolLandingGuide>

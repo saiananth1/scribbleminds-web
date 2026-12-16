@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const sizeChoices = [
+  {
+    situation: 'A file that feels too heavy to share',
+    advice: 'Read the per-page average first. A high average beside a nonzero image count means pictures likely drive the weight.',
+    next: { label: 'Shrink it with Compress PDF', href: '/pdf-tools/compress-pdf/' },
+  },
+  {
+    situation: 'A text handout with zero image objects',
+    advice: 'Trust the structure note in the tip row. The file holds words and shapes rather than pictures, so a picture shrink would not help.',
+  },
+  {
+    situation: 'A result with many distinct fonts',
+    advice: 'Compare the font count against the page count. A long list in a short file can signal leftover faces worth checking one by one.',
+    next: { label: 'List each font face', href: '/pdf-tools/pdf-fonts/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="pdf-size-analyzer-example">
+    <h2 id="pdf-size-analyzer-example" tabindex="-1">Example: a picnic booklet that feels heavy to send</h2>
+    <p>A volunteer bundles recipes and photos into a booklet for a neighborhood picnic. The file feels heavy, so they open it through the tool and select PDF Size Analyzer.</p>
+    <p>The table lists total size with a per-page average beside counts for pages and embedded image objects and distinct fonts. Because image objects are present, the tip row points toward Compress PDF as the practical follow-up.</p>
+    <p>When a text-only handout shows zero image objects instead, the same tip notes the weight sits in structure. That split tells the sender whether pictures or wording drive the file.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="pdf-size-analyzer-decisions"
+    title="Deciding what to do about the weight"
+    intro="Match your result before you ask for a new file or try to shrink it."
+    options={sizeChoices}
+  />
+</ToolLandingGuide>

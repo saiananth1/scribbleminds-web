@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const modeChoices = [
+  {
+    situation: 'A script the server refuses to run',
+    advice: 'Check the Execute letter in the Owner row. A row reading rw- means the owner cannot launch the file, while rwx restores launching without opening any other scope.',
+    next: { label: 'Schedule the fixed script with Cron Helper', href: '/developer-tools/cron-helper/' },
+  },
+  {
+    situation: 'A private file that others should not read',
+    advice: 'Pick a mode whose Group and Other rows show None, such as 600. The Owner row keeps Read and Write while both remaining rows stay blank.',
+  },
+  {
+    situation: 'Octal digits that feel like magic numbers',
+    advice: 'Read each digit as Read plus Write plus Execute added together. A 7 grants all three, a 5 grants Read plus Execute, and a 4 grants Read alone.',
+    next: { label: 'See the same digits in binary with Number Base Converter', href: '/developer-tools/number-base-converter/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="chmod-calculator-example">
+    <h2 id="chmod-calculator-example" tabindex="-1">Example: a team script set to 755</h2>
+    <p>Picture a launch script the whole team must run, but only you may edit. Type 755 into the input and select Calculate Chmod.</p>
+    <p>The summary line pairs the digits with their symbolic form. The Owner row shows Read, Write, and Execute, while the Group and Other rows each show Read and Execute.</p>
+    <p>You can edit and launch the file, while everyone else can only read and run it. Pasting the nine letters instead returns the same digits, which helps when a tutorial quotes only the symbolic form.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="chmod-calculator-decisions"
+    title="Choosing the right mode"
+    intro="Match the mode to who should read, change, or run the file."
+    options={modeChoices}
+  />
+</ToolLandingGuide>

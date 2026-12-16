@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const stillChoices = [
+  {
+    situation: 'Skimming a long recording to find the lively moments',
+    advice: 'Keep Count low so a handful of stills surveys the whole talk without a pile of downloads.',
+  },
+  {
+    situation: 'Needing one cover image for a finished video',
+    advice: 'Ask for a single still and use the midpoint, or keep three and pick the sharpest.',
+    next: { label: 'Check duration and detail first', href: '/media-tools/video-inspector/' },
+  },
+  {
+    situation: 'Wanting motion instead of still images',
+    advice: 'Turn the best span into a looping image that plays anywhere stills cannot.',
+    next: { label: 'Turn a short span into a GIF', href: '/media-tools/video-to-gif/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="video-thumbnails-example">
+    <h2 id="video-thumbnails-example" tabindex="-1">Example: three stills from a birthday speech</h2>
+    <p>A parent records a birthday speech and keeps Count at its starting value. The tool returns three PNG stills spread from near the opening to near the applause.</p>
+    <p>Each still downloads as a separate image at the video's own detail, so the middle one doubles as a cover. The result line reports how many stills were taken and the span they cover.</p>
+    <p>Asking for a single still returns the midpoint only, which suits a quick preview but misses the opening and close.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="video-thumbnails-decisions"
+    title="Match the still count to the job"
+    intro="One number decides whether you survey the clip or freeze a single frame."
+    options={stillChoices}
+  />
+</ToolLandingGuide>

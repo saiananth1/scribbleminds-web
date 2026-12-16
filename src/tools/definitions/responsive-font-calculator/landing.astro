@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const fontChoices = [
+  {
+    situation: 'Headlines that feel cramped on phones but shout on wide screens',
+    advice: 'Set a modest small size with a confident large size so the same line covers both ends without extra breakpoints.',
+  },
+  {
+    situation: 'Body copy that should barely shift across screens',
+    advice: 'Keep the small and large sizes close together so the middle term grows gently between the bounds.',
+    next: { label: 'Generate a stepped type scale', href: '/design-tools/type-scale/' },
+  },
+  {
+    situation: 'Legacy sizes that first need root-relative values',
+    advice: 'Convert the existing sizes before pasting them here so the small and large entries share the same base.',
+    next: { label: 'Convert legacy sizes first', href: '/design-tools/px-to-rem/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="responsive-font-calculator-example">
+    <h2 id="responsive-font-calculator-example" tabindex="-1">Example: a blog headline from phone to desktop</h2>
+    <p>Picture a blogger whose headline feels cramped on a phone yet shouts on a wide monitor.</p>
+    <p>They enter a small size for handsets and a large size for wide screens, plus narrow and wide screen bounds.</p>
+    <p>The result pins the headline at the small size on narrow screens and holds it at the large size on wide ones. The middle row of the table shows the midpoint size, so the blogger can confirm the growth before pasting the line.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="responsive-font-calculator-decisions"
+    title="Choosing bounds that fit the design"
+    intro="Match the size pair to the reading problem in front of you before copying the line."
+    options={fontChoices}
+  />
+</ToolLandingGuide>

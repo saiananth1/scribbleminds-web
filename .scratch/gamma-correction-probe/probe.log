@@ -1,0 +1,100 @@
+CODE CHECKS
+  clamp line: true
+  LUT line: true
+  lut type: true
+  RGB-only loop: true
+  filename: true
+  no-file error: true
+  40MP error (extras wording): true
+  MAX_PIXELS: true
+  canvas unavailable: true
+  encode error: true
+  num fallback: true
+  pixelOutput meta: true
+  pixelOutput bitmap no options: true
+  toBlob png default: true
+  stemOf: true
+  registry gamma entry: true
+  caps arithmetic: 6324^2 = 39992976  6325^2 = 40005625  6500^2 = 42250000
+
+FIXTURE /Users/sai/Documents/Scribbleminds/tests/fixtures/examples/gamma-correction/swatches.png 644 bytes
+  metadata: { format: 'png', width: 300, height: 60 }
+  round-trip raw identical: true
+
+DEFAULT (registry initial): rawGamma=1.4 clamped gamma=1.4 exponent 1/gamma=0.714286
+  black    in rgb(0,0,0) floats=(0.000,0.000,0.000) -> rgb(0,0,0) minDistToHalf=0.500
+  gray64   in rgb(64,64,64) floats=(94.997,94.997,94.997) -> rgb(95,95,95) minDistToHalf=0.497
+  gray128  in rgb(128,128,128) floats=(155.859,155.859,155.859) -> rgb(156,156,156) minDistToHalf=0.359
+  rust     in rgb(200,120,60) floats=(214.376,148.838,90.717) -> rgb(214,149,91) minDistToHalf=0.124
+  white    in rgb(255,255,255) floats=(255.000,255.000,255.000) -> rgb(255,255,255) minDistToHalf=0.500
+
+CUSTOM 2.2: rawGamma=2.2 clamped gamma=2.2 exponent 1/gamma=0.454545
+  black    in rgb(0,0,0) floats=(0.000,0.000,0.000) -> rgb(0,0,0) minDistToHalf=0.500
+  gray64   in rgb(64,64,64) floats=(136.035,136.035,136.035) -> rgb(136,136,136) minDistToHalf=0.465
+  gray128  in rgb(128,128,128) floats=(186.415,186.415,186.415) -> rgb(186,186,186) minDistToHalf=0.085
+  rust     in rgb(200,120,60) floats=(228.339,181.026,132.102) -> rgb(228,181,132) minDistToHalf=0.161
+  white    in rgb(255,255,255) floats=(255.000,255.000,255.000) -> rgb(255,255,255) minDistToHalf=0.500
+
+IDENTITY 1: rawGamma=1 clamped gamma=1 exponent 1/gamma=1.000000
+  black    in rgb(0,0,0) floats=(0.000,0.000,0.000) -> rgb(0,0,0) minDistToHalf=0.500
+  gray64   in rgb(64,64,64) floats=(64.000,64.000,64.000) -> rgb(64,64,64) minDistToHalf=0.500
+  gray128  in rgb(128,128,128) floats=(128.000,128.000,128.000) -> rgb(128,128,128) minDistToHalf=0.500
+  rust     in rgb(200,120,60) floats=(200.000,120.000,60.000) -> rgb(200,120,60) minDistToHalf=0.500
+  white    in rgb(255,255,255) floats=(255.000,255.000,255.000) -> rgb(255,255,255) minDistToHalf=0.500
+
+DARKENING 0.5: rawGamma=0.5 clamped gamma=0.5 exponent 1/gamma=2.000000
+  black    in rgb(0,0,0) floats=(0.000,0.000,0.000) -> rgb(0,0,0) minDistToHalf=0.500
+  gray64   in rgb(64,64,64) floats=(16.063,16.063,16.063) -> rgb(16,16,16) minDistToHalf=0.437
+  gray128  in rgb(128,128,128) floats=(64.251,64.251,64.251) -> rgb(64,64,64) minDistToHalf=0.249
+  rust     in rgb(200,120,60) floats=(156.863,56.471,14.118) -> rgb(157,56,14) minDistToHalf=0.029
+  white    in rgb(255,255,255) floats=(255.000,255.000,255.000) -> rgb(255,255,255) minDistToHalf=0.500
+
+LOW CLAMP BOUNDARY 0.1: rawGamma=0.1 clamped gamma=0.1 exponent 1/gamma=10.000000
+  black    in rgb(0,0,0) floats=(0.000,0.000,0.000) -> rgb(0,0,0) minDistToHalf=0.500
+  gray64   in rgb(64,64,64) floats=(0.000,0.000,0.000) -> rgb(0,0,0) minDistToHalf=0.500
+  gray128  in rgb(128,128,128) floats=(0.259,0.259,0.259) -> rgb(0,0,0) minDistToHalf=0.241
+  rust     in rgb(200,120,60) floats=(22.461,0.136,0.000) -> rgb(22,0,0) minDistToHalf=0.039
+  white    in rgb(255,255,255) floats=(255.000,255.000,255.000) -> rgb(255,255,255) minDistToHalf=0.500
+
+HIGH CLAMP BOUNDARY 4: rawGamma=4 clamped gamma=4 exponent 1/gamma=0.250000
+  black    in rgb(0,0,0) floats=(0.000,0.000,0.000) -> rgb(0,0,0) minDistToHalf=0.500
+  gray64   in rgb(64,64,64) floats=(180.489,180.489,180.489) -> rgb(180,180,180) minDistToHalf=0.011
+  gray128  in rgb(128,128,128) floats=(214.639,214.639,214.639) -> rgb(215,215,215) minDistToHalf=0.139
+  rust     in rgb(200,120,60) floats=(239.973,211.203,177.600) -> rgb(240,211,178) minDistToHalf=0.100
+  white    in rgb(255,255,255) floats=(255.000,255.000,255.000) -> rgb(255,255,255) minDistToHalf=0.500
+
+CLAMP / FALLBACK EQUIVALENCE (raw input -> clamped gamma)
+  raw=0 -> gamma=0.1  128 -> 0
+  raw=-2 -> gamma=0.1  128 -> 0
+  raw=0.05 -> gamma=0.1  128 -> 0
+  raw=1 -> gamma=1  128 -> 128
+  raw=1.4 -> gamma=1.4  128 -> 156
+  raw=2.2 -> gamma=2.2  128 -> 186
+  raw=4 -> gamma=4  128 -> 215
+  raw=10 -> gamma=4  128 -> 215
+  raw="" -> gamma=0.1  128 -> 0
+  raw="abc" -> gamma=1.4  128 -> 156
+  raw=undefined -> gamma=1.4  128 -> 156
+  raw=null -> gamma=0.1  128 -> 0
+  raw=null -> gamma=1.4  128 -> 156
+  DIRECTION at gamma 2.2: input 128 -> 186 (LIGHTER than 128)
+  DIRECTION at gamma 0.5: input 128 -> 64 (DARKER than 128)
+  DIRECTION at gamma 1.4: input 128 -> 156
+  gamma=1 identity on whole fixture raw: true
+
+ALPHA in loop (src alpha preserved in d[i+3]): [
+  200, 120,  60, 0, 64,  64,
+   64, 128,   0, 0,  0, 255,
+  255, 255, 255, 7
+] -> [
+  214, 149,  91, 0, 95,  95,
+   95, 128,   0, 0,  0, 255,
+  255, 255, 255, 7
+]
+LUT gamma=1.4: 0->0 64->95 128->156 200->214 120->149 60->91 255->255
+LUT gamma=2.2: 0->0 64->136 128->186 200->228 120->181 60->132 255->255
+LUT gamma=0.5: 0->0 64->16 128->64 200->157 120->56 60->14 255->255
+output default png bytes: 644
+output custom-2.2 png bytes: 644
+
+JSON {"fixtureBytes":644,"atDefault":{"black":[0,0,0,255],"gray64":[95,95,95,255],"gray128":[156,156,156,255],"rust":[214,149,91,255],"white":[255,255,255,255]},"atCustom22":{"black":[0,0,0,255],"gray64":[136,136,136,255],"gray128":[186,186,186,255],"rust":[228,181,132,255],"white":[255,255,255,255]},"atIdentity":{"black":[0,0,0,255],"gray64":[64,64,64,255],"gray128":[128,128,128,255],"rust":[200,120,60,255],"white":[255,255,255,255]},"atHalf":{"black":[0,0,0,255],"gray64":[16,16,16,255],"gray128":[64,64,64,255],"rust":[157,56,14,255],"white":[255,255,255,255]},"atLowClamp":{"black":[0,0,0,255],"gray64":[0,0,0,255],"gray128":[0,0,0,255],"rust":[22,0,0,255],"white":[255,255,255,255]},"atHighClamp":{"black":[0,0,0,255],"gray64":[180,180,180,255],"gray128":[215,215,215,255],"rust":[240,211,178,255],"white":[255,255,255,255]}}

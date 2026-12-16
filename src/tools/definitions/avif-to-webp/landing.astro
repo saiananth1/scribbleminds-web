@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,270 +10,37 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing, locale } = Astro.props;
-const avifPngHref = localizedPath('/image-tools/avif-to-png/', locale);
-const resizeHref = localizedPath('/image-tools/resize-image/', locale);
-const sections = [
-  { id: 'convert-steps', label: 'Convert a still AVIF' },
-  { id: 'worked-example', label: 'Worked example' },
-  { id: 'quality-alpha', label: 'WebP quality and transparency' },
-  { id: 'limits-and-failures', label: 'Limits and failures' },
-];
+const { marketing, slug } = Astro.props;
 
-// Worked-example numbers verified with .scratch/avif-to-webp-probe/probe.mjs, which mirrors
-// src/tools/image/image-codecs.ts (readImages frameCount 1, autoOrient, ICC to sRGB, strip, depth 8;
-// WebP prepareOutput: quality = typed value ?? 100, lossless define only when quality is undefined,
-// method 3) using the repo Magick WASM x86 build. Fixture: a 64 x 32 px, 528-byte lossless AVIF
-// (sharp/libheif) of four 16 px bands. Test asset only, never served here.
+const formatChoices = [
+  {
+    situation: 'Artwork with transparency for a web page',
+    advice: 'Convert with blank size fields to keep every soft edge intact. The result stays transparent for compositing work.',
+  },
+  {
+    situation: 'Photo that must open in older tools',
+    advice: 'Choose WebP for broad support across browsers and editors. Keep the AVIF original when archival quality matters.',
+    next: { label: 'Keep a PNG copy for editing', href: '/image-tools/avif-to-png/' },
+  },
+  {
+    situation: 'Picture with vivid color that shifts after export',
+    advice: 'Still pictures convert cleanly while animation sequences do not. Accept the standard screen mapping before publishing.',
+    next: { label: 'Try the reverse direction', href: '/image-tools/webp-to-avif/' },
+  },
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-
-  <section class="aw-section" aria-labelledby="convert-steps">
-    <h2 id="convert-steps" tabindex="-1">Convert a still AVIF to WebP</h2>
-    <ol class="aw-steps">
-      <li>
-        <h3>Choose AVIF</h3>
-        <p>Under <strong>Source image</strong>, select <strong>Choose AVIF</strong> or drag one <code>.avif</code> file into the area above. The file has to hold a single still image — see the sequence rule below.</p>
-      </li>
-      <li>
-        <h3>Leave the size blank, or set one side</h3>
-        <p><strong>Width (px)</strong> and <strong>Height (px)</strong> blank keep the displayed size. One side set scales the other proportionally; both set fit the picture inside them without changing its shape.</p>
-      </li>
-      <li>
-        <h3>Leave WebP quality blank for lossless, or type 1–100</h3>
-        <p>Clearing <strong>WebP quality</strong> gives the lossless encode described below. Typing any value from 1 to 100 switches that encode to lossy WebP at that quality — including 100.</p>
-      </li>
-      <li>
-        <h3>Convert AVIF to WebP, then download</h3>
-        <p>Select <strong>Convert AVIF to WebP</strong>, then use <strong>Download image</strong> for the <code>.webp</code> file. The name keeps the source base name — <code>photo.avif</code> downloads as <code>photo.webp</code>.</p>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="avif-to-webp-example">
+    <h2 id="avif-to-webp-example" tabindex="-1">Example: a saved banner that must load everywhere</h2>
+    <p>A shop banner saved as AVIF looks fine in a modern browser but will not open in an older editor. Convert it here and the download opens as WebP with the same layout and see-through areas intact.</p>
+    <p>Leave the size fields blank to keep the current framing. Bright tones map into standard screen color, so check highlights before publishing.</p>
   </section>
 
-  <section class="aw-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">Worked example: four bands, half transparency included</h2>
-    <p>
-      The measured test file is a 64 × 32 px AVIF of 528 bytes made of four 16 px vertical bands: opaque red
-      <code>220, 36, 34, 255</code>, opaque blue <code>34, 84, 220, 255</code>, half-transparent green
-      <code>36, 180, 90, 128</code> and fully transparent <code>0, 0, 0, 0</code>. With size and quality blank,
-      its download is a 78-byte WebP (RIFF/WEBP with a <code>VP8L</code> lossless chunk) at 64 × 32 px, and
-      every decoded pixel matches the decoded AVIF exactly — maximum difference 0 across all four channels.
-    </p>
-    <dl class="aw-rows">
-      <div>
-        <dt>Band centres at full size</dt>
-        <dd>Red <code>220, 36, 34, 255</code>, blue <code>34, 84, 220, 255</code>, green <code>36, 180, 90, 128</code> and transparent <code>0, 0, 0, 0</code> at (8, 16), (24, 16), (40, 16) and (56, 16) — the same values in the AVIF and the WebP, band edges included.</dd>
-      </div>
-      <div>
-        <dt>Width set to 32, quality still blank</dt>
-        <dd>The same file downloads at 32 × 16 px (114 bytes in the measured probe). The red, blue and half-transparent green centres keep their values, and the transparent centre keeps alpha 0.</dd>
-      </div>
-      <div>
-        <dt>Quality set to 75 instead</dt>
-        <dd>A lossy WebP (178 bytes, <code>VP8X</code> chunk) at the same 64 × 32 px. Alpha values were unchanged in this run, interior colours moved by at most a few units, and pixels on the sharp band edges shifted by up to 49 units in one channel.</dd>
-      </div>
-    </dl>
-    <p>
-      Byte counts are for this flat-band picture in the measured probe, not a promise for photographs: a
-      different picture, or a lossy AVIF source, lands at a different size. Lossless here means lossless
-      against the pixels after AVIF decoding and the colour mapping below — detail the AVIF encode already
-      discarded is not restored.
-    </p>
-  </section>
-
-  <section class="aw-section" aria-labelledby="quality-alpha">
-    <h2 id="quality-alpha" tabindex="-1">Blank quality is lossless; a typed quality is lossy, with alpha kept either way</h2>
-    <p>
-      The encode is chosen by whether the quality field has a value, not by which number you type. Blank sets
-      quality 100 with the WebP lossless setting on and method 3. Entering 1–100 sets that quality with
-      lossless off and method 3 — so a typed 100 is still the lossy encoder, just at its highest setting.
-    </p>
-    <p>
-      Transparency is not removed for WebP. Fully transparent pixels stay at alpha 0 and the half-transparent
-      band keeps alpha 128, in the lossless example and in the measured quality-75 run. Nothing is filled
-      white or black behind the picture, which is the difference from <code>AVIF to JPG</code>, where JPG has
-      no alpha channel. When exact pixels matter more than WebP support, <a href={avifPngHref}>AVIF to PNG</a> is the closer copy.
-    </p>
-    <p>
-      Colour is normalised while the AVIF is decoded: recorded orientation is applied to the pixels, an ICC
-      profile is mapped to 8-bit sRGB (otherwise the sRGB space is set), depth becomes 8 bits, and embedded
-      metadata is stripped. HDR and wide-gamut highlights can change in that mapping, before either the
-      lossless or the lossy WebP encode runs.
-    </p>
-  </section>
-
-  <section class="aw-section" aria-labelledby="limits-and-failures">
-    <h2 id="limits-and-failures" tabindex="-1">Limits, sequences and refusal messages</h2>
-    <p>
-      One still AVIF up to 16 MB, 4,096 px on either side and 12.5 megapixels. An animated AVIF sequence is
-      refused outright — it is not reduced to its first frame.
-    </p>
-    <details class="aw-technical">
-      <summary>Limits, output name and every refusal message <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="aw-rows aw-rows-failures">
-          <div>
-            <dt>Input file and caps</dt>
-            <dd>
-              One still <code>.avif</code> up to 16 MB. The picture can be up to 4,096 px per side and
-              12.5 megapixels; those caps are checked before any resizing, so setting a smaller Width cannot
-              rescue an input that is already over them. Width and Height accept whole numbers from 1 to
-              4,096 px and fit the picture inside the box without changing its shape. WebP quality accepts a
-              whole number from 1 to 100; clear it to return to the blank-field lossless encode. For an exact
-              output size first, use <a href={resizeHref}>Resize Image</a> on a copy.
-            </dd>
-          </div>
-          <div>
-            <dt>Output</dt>
-            <dd>
-              A single-frame WebP named after the source (<code>photo.avif</code> → <code>photo.webp</code>),
-              verified as WebP data before download. Path separators and control characters in the name are
-              replaced with underscores, and a name left empty once its extension is removed falls back to
-              <code>image</code>. With both size fields blank it keeps the decoded width and height; metadata
-              stripped at decode time does not carry into the WebP.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;Choose a still PNG, AVIF or HEIC image. Image sequences in these formats are unsupported.&rdquo;</dt>
-            <dd>The container brands mark a sequence — <code>avis</code> for animated AVIF, or <code>hevc</code>, <code>hevx</code> or <code>msf1</code> — and the file is rejected before decoding. Export one still frame as a still AVIF (<code>avif</code> brand) from the program that made the sequence and convert that instead; this tool will not pick a frame for you.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
-            <dd>The bytes are not a readable AVIF — commonly a damaged download, or a JPG, PNG or WebP renamed to <code>.avif</code>. Re-export a genuine AVIF and check the contents, not just the extension.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
-            <dd>The still is over 4,096 px on a side or over 12.5 megapixels. Make a smaller still AVIF copy and retry; the size fields here are applied after this check.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
-            <dd>A Width, Height or WebP quality value was not a whole number in range (1–4,096 px, or 1–100 for quality). Clear the field to keep the original side — clearing quality returns you to the lossless encode — or type a valid value and convert again.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
-            <dd>The WebP encode failed on this device. Reducing Width or Height is the practical next step; clearing a typed quality also changes the encode from lossy to lossless.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
-            <dd>Conversion ran out of time on this device. A smaller still is the reliable fix; retrying the same large file usually reaches the same stop.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
-            <dd>The decoding worker itself failed to start on this device. Reload the page and convert again; a still that stops here never reached the file checks above.</dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
+  <ToolGuideOptions
+    id="avif-to-webp-decisions"
+    title="Which export fits your picture?"
+    intro="Match the choice to transparency, support, and color needs before you download."
+    options={formatChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .aw-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .aw-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .aw-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .aw-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .aw-section p { margin: 0; max-inline-size: 74ch; overflow-wrap: break-word; }
-  .aw-section a {
-    color: var(--primary-pressed, #1c44dc);
-    text-underline-offset: 3px;
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-  }
-  .aw-section a:hover, .aw-section a:focus-visible { text-decoration-thickness: 2px; }
-  .aw-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- steps --- */
-  .aw-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: aw-step;
-  }
-  .aw-steps li {
-    counter-increment: aw-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .aw-steps li::before {
-    content: counter(aw-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-variant-numeric: tabular-nums;
-  }
-  .aw-steps p { margin: 0; }
-
-  /* --- labelled rows --- */
-  .aw-rows { display: grid; margin: 0; }
-  .aw-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .aw-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .aw-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .aw-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .aw-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
-
-  /* --- technical details --- */
-  .aw-technical { border-block: 1px solid var(--line, #e6e6e6); }
-  .aw-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    cursor: pointer;
-    list-style: none;
-  }
-  .aw-technical summary::-webkit-details-marker { display: none; }
-  .aw-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .aw-technical[open] summary :global(svg) { transform: rotate(90deg); }
-  .aw-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
-  .aw-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .aw-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .aw-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .aw-section * { transition: none; }
-  }
-</style>

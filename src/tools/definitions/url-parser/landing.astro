@@ -1,0 +1,48 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const parserChoices = [
+  {
+    situation: 'A newsletter link arrives loaded with tracking markers',
+    advice: 'Run it through the parser and copy the clean link, which keeps your chosen options while the tracking set drops out.',
+    next: { label: 'Inspect every parameter separately', href: '/developer-tools/query-string-parser/' },
+  },
+  {
+    situation: 'A pasted address is refused and nothing splits',
+    advice: 'Paste the complete address starting with the scheme. Short links and bare hostnames carry too little structure to split into parts.',
+  },
+  {
+    situation: 'A decoded value needs to travel inside another link',
+    advice: 'Copy the readable value from its row and encode it before reuse, so reserved marks survive the trip intact.',
+    next: { label: 'Encode the value for reuse', href: '/developer-tools/url-codec/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="url-parser-example">
+    <h2 id="url-parser-example" tabindex="-1">Example: a sale link with two tracking markers</h2>
+    <p>Paste a product link saved from a sale email. It carries one genuine choice plus two tracking markers:</p>
+    <pre><code>https://shop.example.com/shoes/racer?size=9&utm_source=newsletter&utm_medium=email</code></pre>
+    <p>The table lists the origin, the path, and each decoded pair on its own row. The summary reports three query params for this address.</p>
+    <p>The clean link keeps only the size choice, ready to share. The hash row shows an empty marker because this address points at no page section.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="url-parser-decisions"
+    title="Reading the parts before you share"
+    intro="Check what each part means before you copy the clean link."
+    options={parserChoices}
+  />
+</ToolLandingGuide>

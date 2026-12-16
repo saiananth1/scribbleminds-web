@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const drawChoices = [
+  {
+    situation: 'Assigning winners from numbered tickets or roster rows',
+    advice: 'Draw the numbers here so the range stays exact, then count down the ticket roll or roster to each drawn number.',
+    next: { label: 'Pick a name directly from a list', href: '/utilities-tools/random-picker/' },
+  },
+  {
+    situation: 'Settling a board game that calls for dice',
+    advice: 'Roll matching dice instead so the result reads like the game expects. Keep this generator for open ranges that dice cannot cover.',
+    next: { label: 'Roll dice with custom sides', href: '/utilities-tools/dice-roller/' },
+  },
+  {
+    situation: 'Drawing many values where repeats are acceptable',
+    advice: 'Raise Quantity and treat each position as its own draw. Duplicates can appear, so remove them yourself when every value must be unique.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="random-number-example">
+    <h2 id="random-number-example" tabindex="-1">Example: drawing raffle winners at a school fair</h2>
+    <p>A volunteer sets Minimum and Maximum to the first and last ticket numbers, then sets Quantity to the number of winners needed.</p>
+    <p>After selecting Generate Numbers, the result lists that many integers separated by commas, with every value falling inside the chosen bounds. The summary line names the count drawn and the range used.</p>
+    <p>Running the tool again produces a fresh set without changing any settings, which suits redraws when a winner is absent.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="random-number-decisions"
+    title="Choosing the right kind of draw"
+    intro="Match the tool to what you are deciding: numbered ranges, names, or dice."
+    options={drawChoices}
+  />
+</ToolLandingGuide>

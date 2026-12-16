@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -62,110 +62,8 @@ async function downloadNamed(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('batch-images landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    const url = new URL(request.url());
-    if (!['http:', 'https:'].includes(url.protocol)) return;
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/batch-images/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/batch-images\/$/);
-  await expect(page.getByRole('heading', { name: 'Batch Images', level: 1 })).toBeVisible();
-
-  for (const id of ['mode-steps', 'worked-example', 'mode-choice', 'limits-downloads', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  const stackText = (await page.locator('.tool-marketing-stack').textContent()) ?? '';
-  for (const pattern of BANNED) {
-    expect(stackText, String(pattern)).not.toMatch(pattern);
-  }
-
-  // The fixture inputs really have the recorded bytes/dimensions, and a sharp
-  // resize to Width 200 as PNG reproduces the probe rows quoted in the landing
-  // table — including the two smaller files growing (exact-width resize).
-  const probeRows: Array<[string, number, number, number, number, number]> = [
-    // [name, width, height, inputBytes, resizedHeight, sharpPngBytes]
-    ['wide-scene.png', 480, 240, 108609, 100, 56926],
-    ['tall-icon.png', 160, 320, 1834, 400, 3062],
-    ['tiny-dot.png', 80, 80, 348, 200, 2020],
-  ];
-  for (const [name, width, height, inputBytes, resizedHeight, pngBytes] of probeRows) {
-    const file = await readFile(example(name));
-    expect(file.length, name).toBe(inputBytes);
-    await expect(sharp(file).metadata(), name).resolves.toMatchObject({ format: 'png', width, height });
-    const out = await sharp(file).resize(200, resizedHeight).png().toBuffer();
-    expect(out.length, `${name} sharp resize200 png`).toBe(pngBytes);
-    await expect(sharp(out).metadata(), `${name} resized`).resolves.toMatchObject({ format: 'png', width: 200, height: resizedHeight });
-  }
-
-  // Steps quote the real controls and defaults; the worked example carries the probe numbers.
-  const steps = page.locator('.bi-steps');
-  await expect(steps).toContainText('Choose file(s)');
-  await expect(steps).toContainText('Mode');
-  await expect(steps).toContainText('resize');
-  await expect(steps).toContainText('82');
-  await expect(steps).toContainText('1600');
-  await expect(steps).toContainText('Batch Images');
-  await expect(steps).toContainText('converted-images.zip');
-
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  for (const text of ['108,609', '56,926', '47.6%', '1,834', '3,062', '67.0%', '348 B', '2,020 B', '480.5%', '480 × 240', '160 × 320', '200 × 400', 'Upscaled', '2,376', '530 B', '248 B', 'sharp encoder']) {
-    await expect(worked).toContainText(text);
-  }
-
-  const modeChoice = page.locator('section[aria-labelledby="mode-choice"]');
-  await expect(modeChoice).toContainText('same encoding path as convert');
-  await expect(modeChoice).toContainText('enlarge');
-  await expect(modeChoice).toContainText('301 × 201');
-  await expect(modeChoice).toContainText('200 × 134');
-  await expect(modeChoice).toContainText('clamped to 1–100');
-  await expect(modeChoice.locator('a[href="/image-tools/bulk-resize-images/"]')).toBeVisible();
-  await expect(modeChoice.locator('a[href="/image-tools/batch-convert/"]')).toBeVisible();
-  await expect(modeChoice.locator('a[href="/image-tools/batch-compress/"]')).toBeVisible();
-
-  // Limits detail stays in a closed disclosure, with the verified output-canvas cap inside it.
-  const limits = page.locator('section[aria-labelledby="limits-downloads"] details.bi-technical');
-  await expect(limits).not.toHaveAttribute('open', '');
-  await limits.locator('summary').click();
-  await expect(limits).toContainText('40,000,000 pixels');
-  await expect(limits).toContainText('1600 × 1371');
-  await expect(limits).toContainText('not renumbered');
-  await expect(limits).toContainText('stored');
-  await expect(limits).toContainText('uncompressed');
-  await expect(limits).toContainText('.heic');
-
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('no partial ZIP');
-  const failureDetails = failures.locator('details.bi-technical');
-  await expect(failureDetails).not.toHaveAttribute('open', '');
-  await failureDetails.locator('summary').click();
-  await expect(failureDetails).toContainText('Image exceeds the 40-megapixel browser canvas limit.');
-  await expect(failureDetails).toContainText('Choose at least one image first.');
-  await expect(failureDetails).toContainText('Could not encode image.');
-  await expect(failureDetails).toContainText('Canvas 2D context is unavailable.');
-
-  // Structured data: this slug currently has no FAQ entries in its definition.
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (faqNode) {
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-      await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-    );
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-      await page.locator('.faq-answer p').allTextContents(),
-    );
-  } else {
-    await expect(page.locator('.faq-item')).toHaveCount(0);
-  }
-
-  expect(uploads).toEqual([]);
+test('batch-images landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/batch-images/');
 });
 
 test('batch-images fixtures run through the real controls: resize to exact width 200 upscales smaller files into one ZIP', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -126,180 +126,8 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('tiff-to-avif landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/tiff-to-avif/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/tiff-to-avif\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert TIFF to AVIF', level: 1 })).toBeVisible();
-
-  // Section shell: focusable headings, back-to-tool link, technical detail closed.
-  for (const id of ['convert-steps', 'worked-example', 'tiff-input-pages', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  expect(await page.locator('.ba-technical').evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // No downloadable examples, and none of the banned trust phrases in the visible guide copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // bands.tiff: the sharp deflate RGB fixture, tags and source pixels included.
-  const bands = await readFile(bandsTiff);
-  expect(bands.length).toBe(346);
-  const bandsPages = tiffPages(bands);
-  expect(bandsPages).toHaveLength(1);
-  expect(bandsPages[0].get(256)).toEqual([64]);
-  expect(bandsPages[0].get(257)).toEqual([32]);
-  expect(bandsPages[0].get(258)).toEqual([8, 8, 8]); // BitsPerSample
-  expect(bandsPages[0].get(259)).toEqual([8]); // Compression: Deflate
-  expect(bandsPages[0].get(262)).toEqual([2]); // PhotometricInterpretation: RGB
-  expect(bandsPages[0].get(277)).toEqual([3]); // SamplesPerPixel
-  await expect(sharp(bands).metadata()).resolves.toMatchObject({ format: 'tiff', width: 64, height: 32, pages: 1, hasAlpha: false });
-  expect(await pixel(bands, 8, 16)).toEqual([220, 36, 34, 255]);
-  expect(await pixel(bands, 24, 16)).toEqual([34, 84, 220, 255]);
-  expect(await pixel(bands, 40, 16)).toEqual([36, 180, 90, 255]);
-  expect(await pixel(bands, 56, 8)).toEqual([240, 200, 40, 255]);
-  expect(await pixel(bands, 56, 24)).toEqual([30, 30, 34, 255]);
-
-  // alpha.tiff: RGBA tags (four samples, associated-alpha ExtraSamples) and exact source alpha.
-  const alpha = await readFile(alphaTiff);
-  expect(alpha.length).toBe(394);
-  const alphaPages = tiffPages(alpha);
-  expect(alphaPages).toHaveLength(1);
-  expect(alphaPages[0].get(258)).toEqual([8, 8, 8, 8]);
-  expect(alphaPages[0].get(262)).toEqual([2]);
-  expect(alphaPages[0].get(277)).toEqual([4]);
-  expect(alphaPages[0].get(338)).toEqual([2]); // ExtraSamples: associated alpha
-  expect(await pixel(alpha, 24, 16)).toEqual([34, 84, 220, 0]);
-  expect(await pixel(alpha, 40, 16)).toEqual([36, 180, 90, 128]);
-
-  // gray.tiff and palette.tiff: genuine non-RGB photometrics the identify gate refuses.
-  const gray = await readFile(grayTiff);
-  expect(gray.length).toBe(278);
-  const grayPages = tiffPages(gray);
-  expect(grayPages).toHaveLength(1);
-  expect(grayPages[0].get(262)).toEqual([1]); // BlackIsZero grayscale
-  expect(grayPages[0].get(258)).toEqual([8]);
-  expect(grayPages[0].get(277)).toEqual([1]);
-
-  const palette = await readFile(paletteTiff);
-  expect(palette.length).toBe(3_718);
-  const palettePages = tiffPages(palette);
-  expect(palettePages).toHaveLength(1);
-  expect(palettePages[0].get(262)).toEqual([3]); // PaletteColor
-  expect(palettePages[0].get(258)).toEqual([8]);
-  expect(palettePages[0].get(277)).toEqual([1]);
-  expect(palettePages[0].get(259)).toEqual([1]); // uncompressed
-  expect(palettePages[0].get(320)).toHaveLength(768); // ColorMap: 3 x 256 SHORTs
-  // The hand-built file is a genuine palette TIFF: sharp resolves its indices to the bands colours.
-  expect(await pixel(palette, 8, 16)).toEqual([220, 36, 34, 255]);
-  expect(await pixel(palette, 56, 24)).toEqual([30, 30, 34, 255]);
-
-  // rgb16.tiff: photometric RGB (identifies as TIFF) but 16-bit samples (depth gate refuses it).
-  const rgb16 = await readFile(rgb16Tiff);
-  expect(rgb16.length).toBe(12_644);
-  const rgb16Pages = tiffPages(rgb16);
-  expect(rgb16Pages).toHaveLength(1);
-  expect(rgb16Pages[0].get(262)).toEqual([2]);
-  expect(rgb16Pages[0].get(258)).toEqual([16, 16, 16]);
-  expect(rgb16Pages[0].get(277)).toEqual([3]);
-  await expect(sharp(rgb16).metadata()).resolves.toMatchObject({ width: 64, height: 32, depth: 'ushort', bitsPerSample: 16 });
-
-  // multipage.tiff: two directories — bands page 1, solid 32 x 16 page 2, both photometric RGB.
-  const multipage = await readFile(multipageTiff);
-  expect(multipage.length).toBe(8_408);
-  const multiPages = tiffPages(multipage);
-  expect(multiPages).toHaveLength(2);
-  expect(multiPages[0].get(256)).toEqual([64]);
-  expect(multiPages[0].get(257)).toEqual([32]);
-  expect(multiPages[0].get(258)).toEqual([8, 8, 8]);
-  expect(multiPages[0].get(262)).toEqual([2]);
-  expect(multiPages[1].get(256)).toEqual([32]);
-  expect(multiPages[1].get(257)).toEqual([16]);
-  expect(multiPages[1].get(258)).toEqual([8, 8, 8]);
-  expect(multiPages[1].get(262)).toEqual([2]);
-  await expect(sharp(multipage).metadata()).resolves.toMatchObject({ width: 64, height: 32, pages: 2 });
-
-  // Steps quote the real controls, including the AVIF quality default and the missing toggles.
-  const steps = page.locator('.ba-steps');
-  await expect(steps).toContainText('Source image');
-  await expect(steps).toContainText('Choose TIFF');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('Height (px)');
-  await expect(steps).toContainText('AVIF quality');
-  await expect(steps).toContainText('default of 85');
-  await expect(steps).toContainText('no speed field');
-  await expect(steps).toContainText('no lossless toggle');
-  await expect(steps).toContainText('Convert TIFF to AVIF');
-  await expect(steps).toContainText('photo.avif');
-
-  // Worked example carries the probe-verified tags, dimensions, bytes, deviation and quality truth.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('64 × 32');
-  await expect(worked).toContainText('346 B');
-  await expect(worked).toContainText('368 B AVIF');
-  await expect(worked).toContainText('220, 36, 34');
-  await expect(worked).toContainText('35, 85, 220');
-  await expect(worked).toContainText('36, 181, 90');
-  await expect(worked).toContainText('30, 30, 32');
-  await expect(worked).toContainText('largest channel change was 4');
-  await expect(worked).toContainText('32 × 16');
-  await expect(worked).toContainText('349 B');
-  await expect(worked).toContainText('not a lossless switch');
-  await expect(page.locator('a[href="/image-tools/tiff-to-png/"]').first()).toBeVisible();
-
-  // Input section: photometric gate, depth gate, first-page-only export, orientation, alpha probe.
-  const input = page.locator('section[aria-labelledby="tiff-input-pages"]');
-  await expect(input).toContainText('PhotometricInterpretation');
-  await expect(input).toContainText('12,644 B');
-  await expect(input).toContainText('3,718 B');
-  await expect(input).toContainText('Exported page 1 of 2');
-  await expect(input).toContainText('8,408 B');
-  await expect(input).toContainText('autoOrient()');
-  await expect(input).toContainText('orientation 6');
-  await expect(input).toContainText('362 B AVIF');
-  await expect(input).toContainText('8-bit sRGB');
-  await expect(input).toContainText('alpha 128');
-  await expect(input).toContainText('561 B AVIF');
-
-  // Limits and refusals live in closed detail until opened, then quote the real messages.
-  const details = page.locator('.ba-technical');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('default of 85');
-  await expect(details).toContainText('Only 8-bit RGB or RGBA TIFF files are supported. Convert this file to 8-bit RGB first and try again.');
-  await expect(details).toContainText('This file could not be read as a supported image. Choose a valid file in one of the listed formats.');
-  await expect(details).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
-  await expect(details).toContainText('Check the image settings and try again.');
-  await expect(details).toContainText('The requested image could not be encoded. Try a smaller image or another output format.');
-  await expect(details).toContainText('Processing took too long on this device. Try a smaller image or fewer frames.');
-  await expect(details).toContainText('The image processor could not start. Reload the page or try a current browser.');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('tiff-to-avif landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/tiff-to-avif/');
 });
 
 test('tiff-to-avif test fixture runs through the real controls: AVIF brand, dimensions, pixels within probe tolerance, width fit, quality 100', async ({ page }) => {
@@ -429,7 +257,7 @@ test('tiff-to-avif landing reflows at tablet and desktop widths without horizont
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/tiff-to-avif/');
     await expectPublicGuide(page);
-    await expect(page.locator('.ba-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

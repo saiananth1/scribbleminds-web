@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -74,119 +74,8 @@ async function expectExactOutput(page: Page, entry: ConvCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('csv-delimiter-converter landing presents the guide without sample downloads and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const cases = byName(await loadCases());
-  const workedSemi = cases.get('comma to semicolon with quoted commas')!;
-  const workedComma = cases.get('semicolon to comma')!;
-  const workedTab = cases.get('comma to tab quotes only the tab-bearing field')!;
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/data-tools\/csv-delimiter-converter\/$/);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('CSV Delimiter Converter');
-
-  for (const id of ['convert-steps', 'source-reading', 'output-writing', 'file-requirements', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The guide section itself carries no trust phrases and no sample downloads.
-  // (Scoped to .dc-guide: the workspace chrome outside this section is not
-  // part of this landing copy.)
-  const guideText = (await page.locator('.dc-guide').textContent())!.toLowerCase();
-  for (const banned of [
-    'runs in your browser',
-    'no sign-up required',
-    'no sign up required',
-    'original stays intact',
-    'no uploads required',
-    'zero uploads',
-    'never leaves your browser',
-    'not uploaded',
-  ]) {
-    expect(guideText).not.toContain(banned);
-  }
-  await expect(page.locator('.dc-guide a[href^="/examples/"], .dc-guide [href$=".csv"], .dc-guide [href$=".tsv"], .dc-guide [download]')).toHaveCount(0);
-  // Detail stays in closed <details>.
-  await expect(page.locator('.dc-technical:not([open])')).toHaveCount(2);
-
-  // Published fixture really is the probe input for the comma-to-semicolon
-  // worked example: 82 bytes, trailing newline included.
-  const publishedCsv = await readFile(teamCsv);
-  expect(publishedCsv.length).toBe(82);
-  expect(publishedCsv.toString('utf-8')).toBe(workedSemi.input);
-
-  // Worked examples carry the probe-verified input/output strings exactly
-  // (the comma-to-semicolon input snippet omits its trailing newline).
-  const inputs = await page.locator('.dc-input').evaluateAll((pres) => pres.map((pre) => pre.textContent ?? ''));
-  expect(inputs).toEqual([
-    workedSemi.input.replace(/\n$/, ''),
-    workedComma.input,
-    workedTab.input,
-  ]);
-  const outputs = await page.locator('.dc-output').evaluateAll((pres) => pres.map((pre) => pre.textContent ?? ''));
-  expect(outputs).toEqual([
-    workedSemi.expected,
-    workedComma.expected,
-    workedTab.expected,
-  ]);
-
-  // Steps quote the real controls and targets, verbatim from the registry.
-  const steps = page.locator('.dc-steps');
-  await expect(steps).toContainText('Delimited input');
-  await expect(steps).toContainText('Or import table');
-  await expect(steps).toContainText('Output delimiter');
-  await expect(steps).toContainText('Semicolon (;)');
-  await expect(steps).toContainText('Pipe (|)');
-  await expect(steps).toContainText('Comma (,)');
-  await expect(steps).toContainText('Tab (\\t)');
-  await expect(steps).toContainText('Switch Delimiter');
-  await expect(steps).toContainText('Copy output');
-  await expect(steps).toContainText('Converted 3 row(s).');
-
-  const reading = page.locator('section[aria-labelledby="source-reading"]');
-  await expect(reading).toContainText('first line');
-  await expect(reading).toContainText('cannot be chosen');
-  await expect(reading).toContainText('00123');
-  await expect(reading).toContainText('Ragged rows');
-
-  const writing = page.locator('section[aria-labelledby="output-writing"]');
-  await expect(writing).toContainText('no trailing line feed');
-  await expect(writing).toContainText('600 lines');
-  await expect(writing).toContainText('120,000 characters');
-  await expect(writing).toContainText('first 100 parsed rows');
-  await expect(page.locator('.dc-guide')).not.toContainText(BANNED_PHRASES);
-
-  const requirements = page.locator('section[aria-labelledby="file-requirements"]');
-  await expect(requirements).toContainText('no row, column or size cap');
-
-  // Failures quote the workbench-client messages verbatim and the empty
-  // conversion status from the processor branch.
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('Converted 0 row(s).');
-  await expect(failures).toContainText('Could not read this file. Choose another file or paste the text.');
-  await expect(failures).toContainText('Clipboard access is blocked. Select the output text and copy manually.');
-
-  // Visible FAQs and structured data align 1:1 when FAQs exist.
-  const visibleQuestions = (await page.locator('.faq-item summary').allTextContents()).map((v) => v.trim());
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (visibleQuestions.length > 0) {
-    const visibleAnswers = await page.locator('.faq-answer p').allTextContents();
-    expect(faqNode).toBeTruthy();
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(visibleAnswers);
-  } else {
-    expect(faqNode).toBeUndefined();
-  }
-
-  expect(uploads).toEqual([]);
+test('csv-delimiter-converter landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/data-tools/csv-delimiter-converter/');
 });
 
 test('csv-delimiter-converter replay: every direction produces the exact converted text', async ({ page }) => {

@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const cleanChoices = [
+  {
+    situation: 'Sharing a photo where the location must stay private',
+    advice: 'Strip the photo first and post only the cleaned copy. Keep the original for your own records.',
+    next: { label: 'Check a photo for hidden tags first', href: '/security-tools/exif-inspector/' },
+  },
+  {
+    situation: 'Preparing a cleaned photo for the web',
+    advice: 'Export WebP from Output format when the destination accepts it, or JPEG for broad compatibility.',
+    next: { label: 'Optimise the cleaned photo', href: '/image-tools/image-optimizer/' },
+  },
+  {
+    situation: 'Cleaning a logo or screenshot with transparency',
+    advice: 'Avoid JPEG output, which places see-through areas on white. Keep PNG or WebP instead.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="remove-image-metadata-example">
+    <h2 id="remove-image-metadata-example" tabindex="-1">Example: a phone photo listed for sale</h2>
+    <p>A phone photo of a secondhand bike can carry the camera model and the place it was taken. That matters when the picture goes onto a public listing.</p>
+    <p>Choose the photo with Choose a photo to clean, leave Output format on Keep original, and select Strip Metadata. The download shows the same picture ready to post, and opening it in EXIF and Metadata Viewer reports no camera or location segments.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="remove-image-metadata-decisions"
+    title="Choosing the right output for a cleaned photo"
+    intro="Match the export format to where the picture is going next."
+    options={cleanChoices}
+  />
+</ToolLandingGuide>

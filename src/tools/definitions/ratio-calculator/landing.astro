@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const splitChoices = [
+  {
+    situation: 'Mixing two ingredients in fixed parts for a set batch size',
+    advice: 'Keep the recipe pair in First value and Second value, then set Scale total to to the batch size. The table splits the batch by the same shares, and Simplified gives the leanest way to write the recipe down.',
+    next: { label: 'Solve a missing fourth value instead', href: '/utilities-tools/proportion-calculator/' },
+  },
+  {
+    situation: 'Reducing a messy pair such as 12.5 and 7.5 to lowest terms',
+    advice: 'Enter both values and clear Scale total to so the split rows stay out of the way. The Simplified row reads 5:3, which is easier to scale by hand later.',
+    next: { label: 'Simplify a single fraction instead', href: '/utilities-tools/fraction-calculator/' },
+  },
+  {
+    situation: 'Checking each side share before splitting money or points',
+    advice: 'Read the share of total row before trusting the scaled parts. A blank or negative entry counts as zero, so fix the inputs first when one side looks wrong.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="ratio-calculator-example">
+    <h2 id="ratio-calculator-example" tabindex="-1">Example: mixing a 100-litre batch from 16 parts to 9</h2>
+    <p>A wall wash needs 16 parts white paint to 9 parts colour, and the bucket must hold 100 litres in total. Enter 16 in First value, 9 in Second value, and 100 in Scale total to.</p>
+    <p>The result reads Simplified 16:9, with Scaled a 64 and Scaled b 36. Pour 64 litres of white and 36 litres of colour to keep the same shade at the larger size.</p>
+    <p>Blank or negative entries count as zero, so check both values before trusting a split. With both values at zero there is no total to share, and the split rows stay hidden.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="ratio-calculator-decisions"
+    title="When to simplify, split, or solve elsewhere"
+    intro="Match the tool to the job: tidy the pair, divide a batch, or hand off to a solver."
+    options={splitChoices}
+  />
+</ToolLandingGuide>

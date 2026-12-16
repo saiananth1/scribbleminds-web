@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const patternChoices = [
+  {
+    situation: 'Validating a signup form email field',
+    advice: 'Copy the Email row and try it against good and bad addresses in Regex Tester. It covers standard addresses but not every exotic valid form.',
+    next: { label: 'Check matches and positions with Regex Tester', href: '/developer-tools/regex-tester/' },
+  },
+  {
+    situation: 'Pulling dates or links out of pasted text',
+    advice: 'Copy the Date or URL row into Regex Match Extractor to list every hit. The library hands you the pattern, while the extractor does the searching.',
+    next: { label: 'List every match with Regex Match Extractor', href: '/developer-tools/regex-match-extractor/' },
+  },
+  {
+    situation: 'Matching literal dots or brackets inside surrounding text',
+    advice: 'Escape the literal characters first so they match themselves, then combine the result with a library pattern for the rest of the shape.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="regex-library-example">
+    <h2 id="regex-library-example" tabindex="-1">Example: finding the email pattern</h2>
+    <p>Leave Input text blank and the tool lists all ten patterns with their uses. Type <code>email</code> into Input text and the table narrows to the single Email row.</p>
+    <p>Copy the pattern from the Pattern column into your code. Paste it into Regex Tester with a few real addresses to confirm it accepts the shapes you need.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="regex-library-decisions"
+    title="Which pattern should you start from?"
+    intro="Match the entry to the shape you need to check."
+    options={patternChoices}
+  />
+</ToolLandingGuide>

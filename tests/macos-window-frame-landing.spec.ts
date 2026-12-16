@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -68,123 +68,8 @@ async function renderFrame(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('macos-window-frame landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const payload = await loadCases();
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/macos-window-frame/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/macos-window-frame\/$/);
-  await expect(page.getByRole('heading', { name: 'macOS Window Frame', level: 1 })).toBeVisible();
-
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|no uploads? required|zero uploads/i,
-  );
-
-  for (const id of ['window-steps', 'worked-example', 'drawn-window', 'limits-and-failures']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Fixture matches cases.json: hand-encoded bytes, dims and input pixels.
-  const fixtureBuffer = await readFile(fixture(payload.fixture.file));
-  expect(fixtureBuffer.length).toBe(payload.fixture.bytes);
-  await expect(sharp(fixtureBuffer).metadata()).resolves.toMatchObject({ format: 'png', width: 200, height: 120 });
-  for (const point of payload.fixture.inputs) {
-    expect(await pixel(fixtureBuffer, point.x, point.y), `fixture (${point.x},${point.y})`).toEqual([...point.px]);
-  }
-
-  // Steps quote the real controls: one file field with the registry accept list, the
-  // Title text field, and the run action with its verbatim result line.
-  const steps = page.locator('.mw-steps');
-  await expect(steps).toContainText('Choose file(s)');
-  await expect(steps).toContainText('.heic');
-  await expect(steps).toContainText('.tga');
-  await expect(steps).toContainText('Title');
-  await expect(steps).toContainText('macOS Window Frame');
-  await expect(steps).toContainText('screenshot-macos-window-frame.png');
-  await expect(steps).toContainText('macOS window frame rendered.');
-  await expect(page.locator('input[type=file]').first()).toHaveAttribute('accept', /\.png.*\.tga/);
-  await expect(page.locator('input[name="title"][data-wb-field]')).toHaveCount(1);
-
-  // Worked example carries the probe-verified dimension math, placement and sampled pixels.
-  const example = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(example).toContainText('256 × 220 px');
-  await expect(example).toContainText('(width + 56) × (height + 100)');
-  await expect(example).toContainText('1496 × 1000 px');
-  await expect(example).toContainText('(28, 72)');
-  await expect(example).toContainText('(227, 191)');
-  await expect(example).toContainText('final width − 56');
-  await expect(example).toContainText('rgb(255, 0, 0)');
-  await expect(example).toContainText('rgb(0, 0, 255)');
-  await expect(example).toContainText('#e6e6eb');
-  await expect(example).toContainText('#ececf1');
-  await expect(example).toContainText('#ff5f57');
-  await expect(example).toContainText('#febc2e');
-  await expect(example).toContainText('#28c840');
-  await expect(example).toContainText('transparent, alpha 0');
-
-  // Drawn-window section: two greys with the seam at y=44, fixed lights, honest title rules.
-  const drawn = page.locator('section[aria-labelledby="drawn-window"]');
-  await expect(drawn).toContainText('only the top 44 rows darken');
-  await expect(drawn).toContainText('#e6e6eb');
-  await expect(drawn).toContainText('#ececf1');
-  await expect(drawn).toContainText('seam shows at exactly y = 44');
-  await expect(drawn).toContainText('(42, 58)');
-  await expect(drawn).toContainText('(68, 58)');
-  await expect(drawn).toContainText('(94, 58)');
-  await expect(drawn).toContainText('radius 7 px');
-  await expect(drawn).toContainText('#27272a');
-  await expect(drawn).toContainText('only when the Title box is non-empty');
-  await expect(drawn).toContainText('never trimmed');
-  await expect(drawn).toContainText('transparent pixel inside the');
-  await expect(drawn).toContainText('no address bar');
-  await expect(page.locator('a[href="/image-tools/windows-window-frame/"]')).toBeVisible();
-  await expect(page.locator('a[href="/image-tools/laptop-mockup/"]')).toBeVisible();
-
-  // Limits live in closed detail until opened, with the 40-megapixel cap and verbatim messages.
-  const details = page.locator('.mw-technical');
-  await expect(details).not.toHaveAttribute('open', '');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('40,000,000');
-  await expect(details).toContainText('6,246 × 6,246');
-  await expect(details).toContainText('39,992,492');
-  await expect(details).toContainText('40,005,141');
-  await expect(details).toContainText('Image exceeds the 40-megapixel browser canvas limit.');
-  await expect(details).toContainText('Choose a screenshot or image first.');
-  await expect(details).toContainText('Canvas 2D context is unavailable.');
-  await expect(details).toContainText('Could not encode image.');
-
-  // Visible FAQs and structured data align 1:1 when the tool ships FAQs; otherwise neither is present.
-  const faqCount = await page.locator('.faq-item').count();
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    const faqNode = graph.find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-    if (faqCount > 0) {
-      expect(faqNode).toBeTruthy();
-      expect(faqNode.mainEntity).toHaveLength(faqCount);
-      expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-        await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-      );
-      expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-        await page.locator('.faq-answer p').allTextContents(),
-      );
-    } else {
-      expect(faqNode).toBeUndefined();
-    }
-  }
-
-  expect(uploads).toEqual([]);
+test('macos-window-frame landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/macos-window-frame/');
 });
 
 test('macos-window-frame fixture runs through the real controls: with and without title text, exact pixels, alpha and refusals', async ({ page }) => {
@@ -263,7 +148,7 @@ test('macos-window-frame landing reflows at tablet and desktop widths without ho
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/macos-window-frame/');
     await expectPublicGuide(page);
-    await expect(page.locator('.mw-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

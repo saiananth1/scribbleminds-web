@@ -1,0 +1,48 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'Tidying a plain name or title list',
+    advice: 'Pick A to Z. Comparison follows locale rules rather than byte order, so mixed capitalisation orders naturally instead of capitals-first.',
+  },
+  {
+    situation: 'Ordering by size, from tags to titles',
+    advice: 'Pick Shortest to Longest. Entries of equal length fall back to locale comparison, so same-length lines still land in a stable order.',
+  },
+  {
+    situation: 'Needing a random order or no repeats',
+    advice: 'Sorting never removes duplicates and never shuffles. Dedupe first, or shuffle when the goal is a draw rather than an order.',
+    next: { label: 'Randomize with Shuffle Lines', href: '/text-tools/shuffle-lines/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="sort-orders-compared">
+    <h2 id="sort-orders-compared" tabindex="-1">Three orders on the same short list</h2>
+    <p>Pasting cherry, fig, and apple on separate lines gives a different result per Sort order:</p>
+    <pre><code>A to Z:              apple / cherry / fig
+Shortest to Longest:  fig / apple / cherry
+Reverse current order: apple / fig / cherry</code></pre>
+    <p>Blank lines sort as empty strings and lead A–Z results, so strip them first when they should not top the list. Only the first three orders report a Sorted N lines count; reverse returns the flipped text with no count line.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="choose-sort-order"
+    title="Which order fits this list?"
+    intro="Match the order to what the list is for."
+    options={settingChoices}
+  />
+</ToolLandingGuide>

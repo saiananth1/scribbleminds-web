@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -95,82 +95,8 @@ async function expectRefusal(page: Page, entry: ConversionCase) {
   await expect(page.locator('[data-wb-error]')).toBeVisible();
 }
 
-test('code-point-converter landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/developer-tools\/code-point-converter\/$/);
-  await expect(page.getByRole('heading', { name: 'Code Point Converter', level: 1 })).toBeVisible();
-
-  for (const id of ['convert-text-and-code-points', 'worked-example', 'how-code-points-work', 'limits-and-edge-cases']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; there is no example download in the guide.
-  // This Jelly-registered tool labels the field Input text and shows the raw
-  // Mode values encode/decode.
-  const steps = page.locator('.cp-steps');
-  await expect(steps).toContainText('Input text');
-  await expect(steps).toContainText('Code Point Converter');
-  await expect(steps).toContainText('Mode');
-  await expect(steps).toContainText('encode');
-  await expect(steps).toContainText('decode');
-  await expect(steps).toContainText('Copy output');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // The worked examples carry the probe-verified before/after pairs exactly:
-  // Hi and the space in "A B", composed café, the emoji as one token, and
-  // decode pairs for BMP CJK plus astral emoji and astral CJK.
-  const pairText = await page.locator('.cp-case .cp-pair pre').evaluateAll((pres) =>
-    pres.map((pre) => pre.textContent ?? ''),
-  );
-  expect(pairText).toEqual([
-    'Hi', 'U+0048 U+0069',
-    'A B', 'U+0041 U+0020 U+0042',
-    'caf\u00E9', 'U+0063 U+0061 U+0066 U+00E9',
-    '\u{1F600}', 'U+1F600',
-    'U+0048 U+0069 U+0020 U+4E2D', 'Hi \u4E2D',
-    'U+1F600 U+20BB7', '\u{1F600}\u{20BB7}',
-  ]);
-
-  // The decode refusal numbers, the six-digit cap and the surrogate-pair
-  // outcome are stated verbatim.
-  const limits = page.locator('section[aria-labelledby="limits-and-edge-cases"]');
-  await expect(limits).toContainText('Invalid code point 1114112');
-  await expect(limits).toContainText('Invalid code point 16777215');
-  await expect(limits).toContainText('Invalid code point 1193046');
-  await expect(limits).toContainText('U+110000');
-  await expect(limits).toContainText('U+D83D');
-  await expect(limits).toContainText('U+0000041');
-  await expect(page.locator('section[aria-labelledby="how-code-points-work"]')).toContainText('U+000041');
-  await expect(page.locator('section[aria-labelledby="how-code-points-work"]')).toContainText('U+1F44B U+1F3FD');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.cp-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('codePointAt(0)');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('String.fromCodePoint');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('/U\\+[0-9A-Fa-f]{4,6}/g');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('padStart(4');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('120,000 characters');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Code Point Converter', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('code-point-converter landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/developer-tools/code-point-converter/');
 });
 
 test('code-point-converter replay: encode produces U+ uppercase hex tokens padded to four digits', async ({ page }) => {

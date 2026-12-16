@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,251 +10,37 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing, locale } = Astro.props;
-const avifPngHref = localizedPath('/image-tools/avif-to-png/', locale);
-const sections = [
-  { id: 'convert-steps', label: 'Convert a still AVIF' },
-  { id: 'worked-example', label: 'Worked example' },
-  { id: 'palette-transparency', label: 'Palette and transparency' },
-  { id: 'limits-and-failures', label: 'Limits and failures' },
+const { marketing, slug } = Astro.props;
+
+const convertChoices = [
+  {
+    situation: 'Still AVIF headed somewhere GIF-only',
+    advice: 'Convert with the size fields blank to keep the artwork unchanged. The GIF plays in older apps and strict upload forms that reject AVIF.',
+  },
+  {
+    situation: 'Soft shadow or smooth gradient in the artwork',
+    advice: 'Expect hard transparency edges and slight banding in the GIF. When smooth edges matter more than GIF support, pick a target that keeps full transparency.',
+    next: { label: 'Convert AVIF to PNG instead', href: '/image-tools/avif-to-png/' },
+  },
+  {
+    situation: 'File refused as an image sequence',
+    advice: 'Animated AVIF sequences are not accepted here. Save one still frame first, then convert that file on its own.',
+    next: { label: 'Move animation with WebP to GIF', href: '/image-tools/webp-to-gif/' },
+  },
 ];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-
-  <section class="ag-section" aria-labelledby="convert-steps">
-    <h2 id="convert-steps" tabindex="-1">Convert a still AVIF to GIF</h2>
-    <ol class="ag-steps">
-      <li>
-        <h3>Choose AVIF</h3>
-        <p>Under <strong>Source image</strong>, select <strong>Choose AVIF</strong> or drag one <code>.avif</code> file into the area above. The file has to hold a single still image — see the sequence rule below.</p>
-      </li>
-      <li>
-        <h3>Leave the size blank, or set one side</h3>
-        <p><strong>Width (px)</strong> and <strong>Height (px)</strong> blank keep the displayed size. One side set scales the other proportionally; both set fit the picture inside them without changing its shape. There is no quality field for a GIF download.</p>
-      </li>
-      <li>
-        <h3>Convert AVIF to GIF, then download</h3>
-        <p>Select <strong>Convert AVIF to GIF</strong>, then use <strong>Download image</strong> for the <code>.gif</code> file. The name keeps the source base name — <code>photo.avif</code> downloads as <code>photo.gif</code>.</p>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="avif-to-gif-example">
+    <h2 id="avif-to-gif-example" tabindex="-1">Example: a sticker logo headed for a forum upload</h2>
+    <p>A club sticker saved as AVIF uses flat colors on a see-through background with a soft shadow under the lettering. The target forum accepts GIF uploads only, so the file must change format without redrawing the art.</p>
+    <p>Convert it here with both size fields blank. The download keeps the flat colors crisp and the background stays see-through, while the soft shadow turns hard-edged and any gentle shading shows slight banding.</p>
   </section>
 
-  <section class="ag-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">Worked example: 64 × 32 px, three kinds of pixel</h2>
-    <p>
-      The measured test file is a 64 × 32 px AVIF of 518 bytes: the left half is opaque
-      <code>220, 36, 34</code>, the top-right quarter is fully transparent, and the bottom-right quarter is
-      <code>32, 120, 208</code> at alpha 128 (half transparent). Its download is a 170-byte GIF89a at
-      64 × 32 px with one frame.
-    </p>
-    <dl class="ag-rows">
-      <div>
-        <dt>Opaque left half</dt>
-        <dd>Reads back as <code>220, 36, 34, 255</code> — the same colour at the same size.</dd>
-      </div>
-      <div>
-        <dt>Fully transparent quarter</dt>
-        <dd>Stays transparent: <code>0, 0, 0, 0</code>. It is not filled with white or black.</dd>
-      </div>
-      <div>
-        <dt>Half-transparent quarter</dt>
-        <dd>Comes out as <code>32, 120, 208, 255</code>. The colour survives and the half alpha does not: a GIF pixel here is either transparent or opaque.</dd>
-      </div>
-      <div>
-        <dt>Width set to 32</dt>
-        <dd>With Height left blank, the same file downloads at 32 × 16 px (153 bytes in the measured probe).</dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="ag-section" aria-labelledby="palette-transparency">
-    <h2 id="palette-transparency" tabindex="-1">At most 256 palette colours, and transparency that is on or off</h2>
-    <p>
-      A GIF stores pixels as indices into a palette of up to 256 entries. Smooth photo gradients and skin tones
-      can break into visible bands after that reduction. This tool gives you no palette-size, dither or
-      quality control to trade against it — Width and Height are the only settings — so for gradients or soft
-      edges, <a href={avifPngHref}>AVIF to PNG</a> is the closer copy.
-    </p>
-    <p>
-      Transparency is binary. Fully transparent pixels stay transparent, and a partly transparent pixel is
-      treated as opaque or transparent by the encoder, as the alpha-128 quarter above shows. Feathered shadows
-      and anti-aliased edges therefore harden instead of fading.
-    </p>
-    <p>
-      Colour is normalised while the AVIF is decoded: recorded orientation is applied to the pixels, an ICC
-      profile is mapped to 8-bit sRGB (otherwise the sRGB space is set), depth becomes 8 bits, and embedded
-      metadata is stripped. HDR and wide-gamut highlights can change in that mapping.
-    </p>
-  </section>
-
-  <section class="ag-section" aria-labelledby="limits-and-failures">
-    <h2 id="limits-and-failures" tabindex="-1">Limits, sequences and refusal messages</h2>
-    <p>
-      One still AVIF up to 16 MB, 4,096 px on either side and 12.5 megapixels. An animated AVIF sequence is
-      refused outright — it is not reduced to its first frame.
-    </p>
-    <details class="ag-technical">
-      <summary>Limits, output name and every refusal message <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="ag-rows ag-rows-failures">
-          <div>
-            <dt>Input file and caps</dt>
-            <dd>
-              One still <code>.avif</code> up to 16 MB. The picture can be up to 4,096 px per side and
-              12.5 megapixels; those caps are checked before any resizing, so setting a smaller Width cannot
-              rescue an input that is already over them. Width and Height accept whole numbers from 1 to
-              4,096 px and fit the picture inside the box without changing its shape.
-            </dd>
-          </div>
-          <div>
-            <dt>Output</dt>
-            <dd>
-              A single-frame GIF named after the source (<code>photo.avif</code> → <code>photo.gif</code>),
-              verified as GIF data before download. With both size fields blank it keeps the decoded width
-              and height; metadata stripped at decode time does not carry into the GIF.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;Choose a still PNG, AVIF or HEIC image. Image sequences in these formats are unsupported.&rdquo;</dt>
-            <dd>The container brands mark a sequence — <code>avis</code> for animated AVIF, or <code>hevc</code>, <code>hevx</code> or <code>msf1</code> — and the file is rejected before decoding. Export one still frame as a still AVIF (<code>avif</code> brand) from the program that made the sequence and convert that instead; this tool will not pick a frame for you.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
-            <dd>The bytes are not a readable AVIF — commonly a damaged download, or a JPG, PNG or WebP renamed to <code>.avif</code>. Re-export a genuine AVIF and check the contents, not just the extension.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
-            <dd>The still is over 4,096 px on a side or over 12.5 megapixels. Make a smaller still AVIF copy and retry; the size fields here are applied after this check.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
-            <dd>A Width or Height value was not a whole number between 1 and 4,096. Clear the field to keep the original side, or type a valid size and convert again.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
-            <dd>The GIF encode failed on this device. Reducing Width or Height is the practical next step; <a href={avifPngHref}>AVIF to PNG</a> avoids the palette encode entirely.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
-            <dd>Conversion ran out of time on this device. A smaller still is the reliable fix; retrying the same large file usually reaches the same stop.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
-            <dd>The decoding worker itself failed to start on this device. Reload the page and convert again; a still that stops here never reached the file checks above.</dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
+  <ToolGuideOptions
+    id="avif-to-gif-decisions"
+    title="Getting a clean GIF from AVIF"
+    intro="One conversion covers most still images; pick the path that matches your artwork and destination."
+    options={convertChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .ag-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .ag-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .ag-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .ag-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .ag-section p { margin: 0; max-inline-size: 74ch; overflow-wrap: break-word; }
-  .ag-section a {
-    color: var(--primary-pressed, #1c44dc);
-    text-underline-offset: 3px;
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-  }
-  .ag-section a:hover, .ag-section a:focus-visible { text-decoration-thickness: 2px; }
-  .ag-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- steps --- */
-  .ag-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: ag-step;
-  }
-  .ag-steps li {
-    counter-increment: ag-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .ag-steps li::before {
-    content: counter(ag-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-variant-numeric: tabular-nums;
-  }
-  .ag-steps p { margin: 0; }
-
-  /* --- labelled rows --- */
-  .ag-rows { display: grid; margin: 0; }
-  .ag-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .ag-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .ag-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .ag-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .ag-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
-
-  /* --- technical details --- */
-  .ag-technical { border-block: 1px solid var(--line, #e6e6e6); }
-  .ag-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    cursor: pointer;
-    list-style: none;
-  }
-  .ag-technical summary::-webkit-details-marker { display: none; }
-  .ag-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .ag-technical[open] summary :global(svg) { transform: rotate(90deg); }
-  .ag-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
-  .ag-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .ag-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .ag-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .ag-section * { transition: none; }
-  }
-</style>

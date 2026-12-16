@@ -1,0 +1,56 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const validatorChoices = [
+  {
+    situation: 'Markup pasted from a feed or export that fails on first check',
+    advice: 'Fix the single named tag first, then validate again. The check reports one problem at a time, so later issues only surface after the first is closed.',
+  },
+  {
+    situation: 'A document that balances but still needs readable layout',
+    advice: 'Once the verdict passes, run the same markup through the formatter to get clean indentation for reading and sharing.',
+    next: { label: 'Indent the checked markup in XML Formatter', href: '/developer-tools/xml-formatter/' },
+  },
+  {
+    situation: 'Closing tags that look right but still report as mismatched',
+    advice: 'Names match exactly, so a capital letter makes a different tag. Align the closer with the opener and check again.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="xml-validator-example">
+    <h2 id="xml-validator-example" tabindex="-1">Example: a small catalog with one wrong closer</h2>
+    <p>Paste a short catalog where a root element wraps two item elements, each holding a title and a price:</p>
+    <pre><code>&lt;catalog&gt;
+  &lt;item&gt;
+    &lt;title&gt;Trail Guide&lt;/title&gt;
+    &lt;price&gt;24&lt;/price&gt;
+  &lt;/item&gt;
+  &lt;item&gt;
+    &lt;title&gt;Harbor Map&lt;/title&gt;
+    &lt;price&gt;18&lt;/price&gt;
+  &lt;/item&gt;
+&lt;/catalog&gt;</code></pre>
+    <p>With every tag closed in order, the result confirms the markup is well-formed and notes that no mismatched or unclosed tags were found.</p>
+    <p>Change the second closing tag to the wrong name and run again. The verdict flips and points at the mismatched closer alongside the tag that is actually open, so you know which of the two to fix.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="xml-validator-decisions"
+    title="Reading the verdict and fixing tags"
+    intro="Decide what to fix first based on what the validator reports."
+    options={validatorChoices}
+  />
+</ToolLandingGuide>

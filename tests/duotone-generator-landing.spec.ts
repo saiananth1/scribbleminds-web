@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -94,135 +94,8 @@ async function setColour(page: Page, name: string, value: string) {
   await expect(input).toHaveValue(value);
 }
 
-test('duotone-generator landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/duotone-generator/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/duotone-generator\/$/);
-  await expect(page.getByRole('heading', { name: 'Duotone Image Filter', level: 1 })).toBeVisible();
-
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  for (const id of ['duotone-steps', 'worked-example', 'how-mapping-works', 'limits-and-output']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Fixture matches the worked example: 420 x 60 px, seven opaque blocks at the quoted centres.
-  const fixture = await readFile(fixturePng);
-  expect(fixture.length).toBe(964);
-  await expect(sharp(fixture).metadata()).resolves.toMatchObject({ format: 'png', width: 420, height: 60 });
-  for (const { x, y, input } of CENTRES) {
-    expect(await pixel(fixture, x, y)).toEqual(input);
-  }
-
-  // Steps quote the real controls: one file field, the two colour pickers at their registry
-  // defaults, no intensity-style control, and the run action.
-  const steps = page.locator('.duo-steps');
-  await expect(steps).toContainText('Choose image');
-  await expect(steps).toContainText('image/*');
-  await expect(steps).toContainText('Shadow color');
-  await expect(steps).toContainText('#051c2c');
-  await expect(steps).toContainText('Highlight color');
-  await expect(steps).toContainText('#00a9f4');
-  await expect(steps).toContainText('colour-picker inputs');
-  await expect(steps).toContainText('no intensity, midpoint or contrast control');
-  await expect(steps).toContainText('Apply Duotone');
-  await expect(steps).toContainText('swatches-duotone-generator.png');
-  await expect(steps).toContainText('Processed 420 × 60 image.');
-
-  // Worked example: exact output values at the starting colours, plus the quoted custom pair.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  for (const value of [
-    'rgb(5, 28, 44)',
-    'rgb(4, 70, 104)',
-    'rgb(2, 111, 161)',
-    'rgb(4, 44, 67)',
-    'rgb(2, 99, 144)',
-    'rgb(2, 104, 152)',
-    'rgb(0, 169, 244)',
-    'rgb(27, 16, 53)',
-    'rgb(95, 65, 58)',
-    'rgb(141, 98, 62)',
-    'rgb(150, 104, 63)',
-    'rgb(255, 179, 71)',
-    '0.299',
-    '0.587',
-    '0.114',
-  ]) {
-    await expect(worked).toContainText(value);
-  }
-  await expect(worked).toContainText('Only the black and white blocks reach an endpoint exactly');
-
-  // Mapping: the coded weights, the straight-line formula, and the absence of endpoint stretching.
-  const mapping = page.locator('section[aria-labelledby="how-mapping-works"]');
-  await expect(mapping).toContainText('(0.299R + 0.587G + 0.114B) / 255');
-  await expect(mapping).toContainText('round(shadow + (highlight − shadow) × luminance)');
-  await expect(mapping).toContainText('does not stretch');
-  await expect(mapping).toContainText('same weighted score');
-  await expect(mapping).toContainText('alpha byte as it was read');
-
-  // The hand-worked rust arithmetic and fallback detail stay in closed details until opened.
-  const technical = page.locator('details.duo-technical').first();
-  await expect(technical).not.toHaveAttribute('open', '');
-  await expect(technical.locator('> div')).toBeHidden();
-  await technical.locator('summary').click();
-  await expect(technical.locator('> div')).toBeVisible();
-  await expect(technical).toContainText('137.08');
-  await expect(technical).toContainText('round(2.312) = 2');
-  await expect(technical).toContainText('both pickers to the same colour');
-  await expect(technical).toContainText(/fall(s)? back to\s*#051c2c/);
-  await expect(technical).toContainText('#00a9f4');
-  await expect(technical).toContainText('#2251ff');
-
-  // Limits live in closed detail until opened, with the 40-megapixel cap and verbatim messages.
-  const limits = page.locator('section[aria-labelledby="limits-and-output"]');
-  const limitDetails = limits.locator('details.duo-technical');
-  await expect(limitDetails).not.toHaveAttribute('open', '');
-  await expect(limitDetails.locator('> div')).toBeHidden();
-  await limitDetails.locator('summary').click();
-  await expect(limitDetails.locator('> div')).toBeVisible();
-  await expect(limitDetails).toContainText('40,000,000');
-  await expect(limitDetails).toContainText('39,992,976');
-  await expect(limitDetails).toContainText('40,005,625');
-  await expect(limitDetails).toContainText('Image dimensions exceed the 40-megapixel browser canvas limit.');
-  await expect(limitDetails).toContainText('swatches-duotone-generator.png');
-  await expect(limitDetails).toContainText('Processed 420 × 60 image.');
-  await expect(limitDetails).toContainText('Choose an image file first.');
-  await expect(limitDetails).toContainText('Canvas 2D context is unavailable.');
-  await expect(limitDetails).toContainText('Could not encode image.');
-  await expect(limitDetails).toContainText('no options object to the bitmap decoder');
-
-  // Visible FAQs and structured data align 1:1 when the tool ships FAQs; otherwise neither is present.
-  const faqCount = await page.locator('.faq-item').count();
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    const faqNode = graph.find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-    if (faqCount > 0) {
-      expect(faqNode).toBeTruthy();
-      expect(faqNode.mainEntity).toHaveLength(faqCount);
-      expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-        await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-      );
-      expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-        await page.locator('.faq-answer p').allTextContents(),
-      );
-    } else {
-      expect(faqNode).toBeUndefined();
-    }
-  }
-
-  expect(uploads).toEqual([]);
+test('duotone-generator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/duotone-generator/');
 });
 
 test('duotone-generator fixture runs through the real controls: exact pixels at defaults and at the custom pair', async ({ page }) => {
@@ -292,7 +165,7 @@ test('duotone-generator landing reflows at tablet and desktop widths without hor
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/duotone-generator/');
     await expectPublicGuide(page);
-    await expect(page.locator('.duo-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

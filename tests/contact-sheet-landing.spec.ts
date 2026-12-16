@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -54,112 +54,8 @@ async function sheet(page: Page, expectedMeta: string) {
   return readFile((await download.path())!);
 }
 
-test('contact-sheet landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/contact-sheet/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/contact-sheet\/$/);
-  await expect(page.getByRole('heading', { name: 'Contact Sheet', level: 1 })).toBeVisible();
-
-  for (const id of ['sheet-steps', 'worked-example', 'grid-fit-labels', 'limits-downloads', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // No downloadable examples in the guide, and none of the banned trust phrases in this guide's own copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = await page.locator('.cs-section').evaluateAll((els) => els.map((el) => el.textContent || '').join('\n'));
-  expect(guideText).not.toMatch(/runs in your browser|no sign-?up required|original (?:stays|remains) intact|no uploads? required|zero uploads?/i);
-
-  // Fixture inputs match the byte counts, dimensions and markers in the worked-example table.
-  const landscape = await readFile(landscapePng);
-  const portrait = await readFile(portraitPng);
-  const square = await readFile(squarePng);
-  expect(landscape.length).toBe(2297);
-  expect(portrait.length).toBe(2663);
-  expect(square.length).toBe(487);
-  await expect(sharp(landscape).metadata()).resolves.toMatchObject({ format: 'png', width: 400, height: 200 });
-  await expect(sharp(portrait).metadata()).resolves.toMatchObject({ format: 'png', width: 200, height: 400 });
-  await expect(sharp(square).metadata()).resolves.toMatchObject({ format: 'png', width: 100, height: 100 });
-  expect(await pixel(landscape, 10, 10)).toEqual(BLUE);
-  expect(await pixel(landscape, 200, 100)).toEqual(RED);
-  expect(await pixel(portrait, 180, 380)).toEqual(AMBER);
-  expect(await pixel(portrait, 100, 200)).toEqual(GREEN);
-  expect(await pixel(square, 10, 90)).toEqual(BLACK);
-  expect(await pixel(square, 50, 50)).toEqual(PURPLE);
-
-  // Steps quote the real controls and defaults.
-  const steps = page.locator('.cs-steps');
-  await expect(steps).toContainText('Choose file(s)');
-  await expect(steps).toContainText('Columns (comma-separated)');
-  await expect(steps).toContainText('Cell width');
-  await expect(steps).toContainText('Contact Sheet');
-  await expect(steps).toContainText('contact-sheet.png');
-  await expect(steps).toContainText('first 20');
-
-  // Worked example carries the probe-verified sizes and offsets (2 columns, Cell width 200).
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('420 × 476');
-  await expect(worked).toContainText('4,613');
-  await expect(worked).toContainText('980 × 368');
-  await expect(worked).toContainText('(10, 60)');
-  await expect(worked).toContainText('(260, 10)');
-  await expect(worked).toContainText('(10, 238)');
-  await expect(worked).toContainText('(359, 209)');
-  await expect(worked).toContainText('(10, 437)');
-
-  // Grid truths: derived rows, whole-image centred fit, fixed labels, white empty slots.
-  const grid = page.locator('section[aria-labelledby="grid-fit-labels"]');
-  await expect(grid).toContainText('never cropped');
-  await expect(grid).toContainText('min(cellWidth ÷ width, cellWidth ÷ height)');
-  await expect(grid).toContainText('40 characters');
-  await expect(grid).toContainText('trailing slots stay empty');
-  await expect(grid.locator('a[href="/image-tools/image-combine/"]')).toBeVisible();
-
-  // Limits detail stays in a closed disclosure until opened.
-  const limitsDetails = page.locator('.cs-technical').first();
-  await expect(limitsDetails).not.toHaveAttribute('open', '');
-  await expect(limitsDetails.locator('> div')).toBeHidden();
-  await limitsDetails.locator('summary').click();
-  await expect(limitsDetails).toContainText('first 20');
-  await expect(limitsDetails).toContainText('silently ignored');
-  await expect(limitsDetails).toContainText('40,000,000');
-  await expect(limitsDetails).toContainText('9,165,840');
-  await expect(limitsDetails).toContainText('Columns 99 gives 6');
-  await expect(limitsDetails).toContainText('.heic');
-
-  // Failure messages stay in a closed disclosure until opened.
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('no partial sheet');
-  const failureDetails = failures.locator('.cs-technical');
-  await expect(failureDetails).not.toHaveAttribute('open', '');
-  await failureDetails.locator('summary').click();
-  await expect(failureDetails).toContainText('Choose two or more images for a contact sheet.');
-  await expect(failureDetails).toContainText('Image exceeds the 40-megapixel browser canvas limit.');
-  await expect(failureDetails).toContainText('Could not encode image.');
-  await expect(failureDetails).toContainText('Canvas 2D context is unavailable.');
-
-  // Visible FAQs and structured data align (this slug currently has no FAQ entries, if so).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph']?.find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (faqNode) {
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-      await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-    );
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-      await page.locator('.faq-answer p').allTextContents(),
-    );
-  } else {
-    await expect(page.locator('.faq-item')).toHaveCount(0);
-  }
-
-  expect(uploads).toEqual([]);
+test('contact-sheet landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/contact-sheet/');
 });
 
 test('contact-sheet fixtures run through the real controls: staging reveals Columns/Cell width, defaults, worked example, labels and clamps', async ({ page }) => {
@@ -276,7 +172,7 @@ test('contact-sheet landing reflows at tablet and desktop widths without horizon
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/contact-sheet/');
     await expectPublicGuide(page);
-    await expect(page.locator('.cs-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

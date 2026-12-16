@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -91,76 +91,8 @@ async function expectExactOutput(page: Page, entry: BrgCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('border-radius-generator landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const cases = byName(await loadCases());
-  const workedNames = [
-    'defaults all 16',
-    'symmetric uniform 24',
-    'symmetric diagonal pairs 20 8 20 8',
-    'asymmetric 20 8 0 12',
-    'top corners only 32 32 0 0',
-    'zero corners all square',
-  ];
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/design-tools\/border-radius-generator\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['generate-radius', 'worked-examples', 'how-the-radius-is-written', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and output; there is no example download.
-  const steps = page.locator('.brg-steps');
-  await expect(steps).toContainText('Top-Left (px)');
-  await expect(steps).toContainText('Top-Right (px)');
-  await expect(steps).toContainText('Bottom-Right (px)');
-  await expect(steps).toContainText('Bottom-Left (px)');
-  await expect(steps).toContainText(ACTION);
-  await expect(steps).toContainText('Copy output');
-  await expect(steps).toContainText('border-radius: 16px 16px 16px 16px;');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // The worked examples carry the probe-verified CSS lines exactly.
-  const snippets = await page.locator('.brg-snippet').evaluateAll((codes) => codes.map((code) => code.textContent ?? ''));
-  expect(snippets).toEqual(workedNames.map((name) => cases.get(name)!.expected));
-
-  // Assembly rows state the verified order and the no-slash/no-percent rule.
-  const assembly = page.locator('section[aria-labelledby="how-the-radius-is-written"]');
-  await assembly.scrollIntoViewIfNeeded();
-  await expect(assembly).toContainText('border-radius: 40px 20px / 20px 40px;');
-  await expect(assembly).toContainText('never writes a slash');
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('999px 999px 999px 999px');
-  await expect(limits).toContainText('160px by 84px');
-
-  // Technical detail stays in a closed disclosure; collapsed equivalents are
-  // stated there as hand-written equivalents, not tool output.
-  const details = page.locator('.brg-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('border-radius: 16px;');
-  await expect(details).toContainText('border-radius: 20px 8px;');
-  await expect(details).toContainText('throws no error');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('border-radius-generator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/design-tools/border-radius-generator/');
 });
 
 test('border-radius-generator replay with starting values: all four corners at 16px', async ({ page }) => {

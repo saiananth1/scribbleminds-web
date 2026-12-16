@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -138,142 +138,8 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('ico-to-webp landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/ico-to-webp/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/ico-to-webp\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert ICO to WebP', level: 1 })).toBeVisible();
-
-  // Section shell: focusable headings, back-to-tool link, technical detail closed.
-  for (const id of ['convert-steps', 'worked-example', 'entry-and-quality', 'limits-and-failures']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  expect(await page.locator('.iw-technical').evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // No downloadable examples, and none of the banned trust phrases in the visible guide copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // The private fixture pair really is the 344-byte two-entry ICO and its 78-byte lossless WebP.
-  const icoBytes = await readFile(fixtureIco);
-  const webpBytes = await readFile(publishedWebp);
-  expect(icoBytes.length).toBe(344);
-  const dir = parseIcoDir(icoBytes);
-  expect(dir).toMatchObject({ reserved: 0, type: 1, count: 2 });
-  expect(dir.entries).toHaveLength(2);
-  expect(dir.entries[0]).toMatchObject({ index: 0, widthByte: 16, heightByte: 16, planes: 1, bitCount: 32, size: 108, offset: 38, area: 256 });
-  expect(dir.entries[1]).toMatchObject({ index: 1, widthByte: 64, heightByte: 32, planes: 1, bitCount: 32, size: 198, offset: 146, area: 2048 });
-  // The code's own rule, mirrored above, selects entry 1: area 2048 beats 256.
-  expect(largestIcoEntry(icoBytes)).toBe(1);
-
-  const smallPng = entryPayload(icoBytes, dir.entries[0]);
-  const largePng = entryPayload(icoBytes, dir.entries[1]);
-  expect(smallPng.length).toBe(108);
-  expect(largePng.length).toBe(198);
-  for (const payload of [smallPng, largePng]) {
-    expect(payload.subarray(0, 8)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
-  }
-  await expect(sharp(smallPng).metadata()).resolves.toMatchObject({ width: 16, height: 16, hasAlpha: true, mediaType: 'image/png' });
-  expect(await pixel(smallPng, 8, 8)).toEqual([20, 180, 170, 255]);
-  await expect(sharp(largePng).metadata()).resolves.toMatchObject({ width: 64, height: 32, hasAlpha: true, mediaType: 'image/png' });
-  expect(await pixel(largePng, 8, 16)).toEqual([200, 30, 160, 255]);
-  expect(await pixel(largePng, 24, 16)).toEqual([30, 150, 220, 255]);
-  expect(await pixel(largePng, 40, 16)).toEqual([240, 180, 30, 128]);
-  expect(await pixel(largePng, 56, 16)).toEqual([0, 0, 0, 0]);
-
-  expect(webpBytes.length).toBe(78);
-  expect(webpBytes.subarray(0, 4).toString('ascii')).toBe('RIFF');
-  expect(webpBytes.subarray(8, 12).toString('ascii')).toBe('WEBP');
-  expect(webpBytes.subarray(12, 16).toString('ascii')).toBe('VP8L'); // lossless chunk
-  await expect(sharp(webpBytes).metadata()).resolves.toMatchObject({ format: 'webp', width: 64, height: 32, hasAlpha: true });
-  expect(await pixel(webpBytes, 8, 16)).toEqual([200, 30, 160, 255]);
-  expect(await pixel(webpBytes, 24, 16)).toEqual([30, 150, 220, 255]);
-  expect(await pixel(webpBytes, 40, 16)).toEqual([240, 180, 30, 128]);
-  expect(await pixel(webpBytes, 56, 16)).toEqual([0, 0, 0, 0]);
-  expect(await pixel(webpBytes, 15, 16)).toEqual([200, 30, 160, 255]); // band edge, lossless
-  expect(await pixel(webpBytes, 48, 16)).toEqual([0, 0, 0, 0]);
-  expect(await maxChannelDiff(largePng, webpBytes)).toEqual({ max: 0, maxAlpha: 0 });
-
-  // Steps quote the real controls; blank quality is lossless, any typed value is lossy.
-  const steps = page.locator('.iw-steps');
-  await expect(steps).toContainText('Source image');
-  await expect(steps).toContainText('Choose ICO');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('Height (px)');
-  await expect(steps).toContainText('WebP quality');
-  await expect(steps).toContainText('lossless');
-  await expect(steps).toContainText('including 100');
-  await expect(steps).toContainText('Convert ICO to WebP');
-  await expect(steps).toContainText('icon.webp');
-
-  // Worked example carries the probe-verified entries, dimensions, bytes, chunks and pixels.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('344-byte ICO');
-  await expect(worked).toContainText('16 × 16');
-  await expect(worked).toContainText('108-byte');
-  await expect(worked).toContainText('198-byte');
-  await expect(worked).toContainText('64 × 32');
-  await expect(worked).toContainText('78-byte WebP');
-  await expect(worked).toContainText('VP8L');
-  await expect(worked).toContainText('20, 180, 170, 255');
-  await expect(worked).toContainText('200, 30, 160, 255');
-  await expect(worked).toContainText('240, 180, 30, 128');
-  await expect(worked).toContainText('0, 0, 0, 0');
-  await expect(worked).toContainText('32 × 16');
-  await expect(worked).toContainText('120 bytes');
-  await expect(worked).toContainText('Quality set to 75');
-  await expect(worked).toContainText('184 bytes');
-  await expect(worked).toContainText('VP8X');
-  await expect(worked).toContainText('up to 64');
-
-  // Entry/quality section: largest area wins (0 counts as 256), first wins a tie, blank means
-  // lossless and typed (even 100) means lossy, alpha kept, PNG sibling linked.
-  const entryQuality = page.locator('section[aria-labelledby="entry-and-quality"]');
-  await expect(entryQuality).toContainText('0 counts as 256');
-  await expect(entryQuality).toContainText('first one listed wins');
-  await expect(entryQuality).toContainText('typed 100 is still the lossy');
-  await expect(entryQuality).toContainText('alpha 128');
-  await expect(entryQuality).toContainText('8-bit sRGB');
-  await expect(page.locator('a[href="/image-tools/ico-to-png/"]').first()).toBeVisible();
-
-  // Limits and refusals live in closed detail until opened, then quote the real messages.
-  const details = page.locator('.iw-technical');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('This file could not be read as a supported image. Choose a valid file in one of the listed formats.');
-  await expect(details).toContainText('Choose a still PNG, AVIF or HEIC image. Image sequences in these formats are unsupported.');
-  await expect(details).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
-  await expect(details).toContainText('Check the image settings and try again.');
-  await expect(details).toContainText('The requested image could not be encoded. Try a smaller image or another output format.');
-  await expect(details).toContainText('Processing took too long on this device. Try a smaller image or fewer frames.');
-  await expect(details).toContainText('The image processor could not start. Reload the page or try a current browser.');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('ico-to-webp landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/ico-to-webp/');
 });
 
 test('ico-to-webp test fixture runs through the real controls: lossless WebP exact at full size and fitted width, typed quality is lossy within probe tolerance', async ({ page }, testInfo) => {
@@ -381,7 +247,7 @@ test('ico-to-webp landing reflows at tablet and desktop widths without horizonta
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/ico-to-webp/');
     await expectPublicGuide(page);
-    await expect(page.locator('.iw-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

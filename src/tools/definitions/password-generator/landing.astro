@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'Vault master passwords and stored secrets',
+    advice: 'Use 20 characters or more with symbols on; the default length already suits managers.',
+    next: { label: 'Need something memorable? Build a passphrase', href: '/security-tools/passphrase-generator/' },
+  },
+  {
+    situation: 'Sites that reject special characters',
+    advice: 'Untick Include symbols when the form refuses them; output still mixes upper, lower, and digits from a smaller pool.',
+  },
+  {
+    situation: 'Short numeric codes instead',
+    advice: 'For PIN-style codes rather than passwords, generate digits-only values built for that shape.',
+    next: { label: 'Generate numeric PINs', href: '/security-tools/pin-generator/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="password-batch-example">
+    <h2 id="password-batch-example" tabindex="-1">Example: five 20-character passwords</h2>
+    <p>With length 20, count 5, and symbols on, each run returns five fresh 20-character lines mixing lower, upper, digits, and symbols such as ! or ?. Raising the length to 32 keeps the same mix with more characters per line.</p>
+    <p>Every password holds at least one character from each active pool before shuffling, and ambiguous glyphs such as lowercase l and digits 0 and 1 never appear. Copy the password you keep before running again.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="password-length-symbols"
+    title="How long, and should symbols stay on?"
+    intro="Match length and symbols to the destination."
+    options={settingChoices}
+  />
+</ToolLandingGuide>

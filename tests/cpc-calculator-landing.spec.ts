@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 
 // The processor (src/tools/suite/calc-suite.ts, shared ctr/cpm/cpc branch)
@@ -44,68 +44,8 @@ async function outputRows(page: Page) {
   );
 }
 
-test('cpc-calculator landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/business-tools\/cpc-calculator\/$/);
-  await expect(page.getByRole('heading', { name: 'CPC Calculator', level: 1 })).toBeVisible();
-
-  for (const id of ['calculate-cpc', 'worked-examples', 'how-cpc-is-counted', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and outputs; there is no example download.
-  const steps = page.locator('.cpc-steps');
-  await expect(steps).toContainText('Total spend');
-  await expect(steps).toContainText('Total clicks');
-  await expect(steps).toContainText('Impressions');
-  await expect(steps).toContainText('Calculate CPC');
-  await expect(steps).toContainText('CTR (Click-Through Rate)');
-  await expect(steps).toContainText('CPM (Cost per 1,000 Impr.)');
-  await expect(steps).toContainText('CPC (Cost per Click)');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verified outputs, including the
-  // non-even division and the impressions-only change.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('CPC: 2.00');
-  await expect(examples).toContainText('0.500%');
-  await expect(examples).toContainText('CPC: 2.50');
-  await expect(examples).toContainText('1.400%');
-  await expect(examples).toContainText('35.00');
-  await expect(examples).toContainText('33.33');
-  await expect(examples).toContainText('0.300%');
-  await expect(examples).toContainText('2.500%');
-  await expect(examples).toContainText('50.00');
-
-  // Technical detail stays in a closed disclosure until opened.
-  const details = page.locator('.cpc-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await expect(page.locator('section[aria-labelledby="limits-and-errors"]')).toContainText('CPC 0.00');
-  await details.locator('summary').click();
-  await expect(details).toContainText('25000.000%');
-  await expect(details).toContainText('500,000.00');
-  await expect(details).toContainText('14.29');
-  await expect(details).toContainText('0.001');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'CPC Calculator', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('cpc-calculator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/business-tools/cpc-calculator/');
 });
 
 test('cpc-calculator replay with the defaults: 500 / 250 / 50000 is CPC 2.00', async ({ page }) => {

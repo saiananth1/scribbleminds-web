@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const tripChoices = [
+  {
+    situation: 'Choosing between two cars for the same weekend drive',
+    advice: 'Enter the same Trip distance (km) and Fuel price ($ / L) with each car Consumption (L / 100km). The lower Total Trip Cost marks the cheaper car for that route.',
+  },
+  {
+    situation: 'Splitting fuel fairly between passengers',
+    advice: 'Run the full shared distance first and note Total Trip Cost. Divide that total by rider count afterwards when settling up.',
+    next: { label: 'Work out each share with Tip Calculator', href: '/utilities-tools/tip-calculator/' },
+  },
+  {
+    situation: 'Weighing a petrol drive against charging at home',
+    advice: 'Cost the petrol trip here with your car consumption and pump price. Then compare that total against home charging for the same distance.',
+    next: { label: 'Estimate home charging cost', href: '/utilities-tools/electricity-cost-calculator/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="fuel-cost-calculator-example">
+    <h2 id="fuel-cost-calculator-example" tabindex="-1">Example: weekend drive at current pump prices</h2>
+    <p>Enter 300 in Trip distance (km), 8 in Consumption (L / 100km), and 1.65 in Fuel price ($ / L).</p>
+    <p>The tool reports Fuel Needed (L) of 24.00 and Total Trip Cost of $39.60. Double the distance for a return journey and both rows double.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="fuel-cost-calculator-decisions"
+    title="Getting a useful number before you drive"
+    intro="Match the estimate to the decision you are making."
+    options={tripChoices}
+  />
+</ToolLandingGuide>

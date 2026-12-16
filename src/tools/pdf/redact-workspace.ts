@@ -1,6 +1,5 @@
 import { redactionLimits } from '../definitions/redact-pdf/definition';
-import { canShareResult, openShareResult } from '../../sharing/share-client';
-import { ToolError, type ToolResult } from '../types';
+import { ToolError } from '../types';
 import type { LocalPdf } from './local-pdf';
 import { attachPagePreview } from './page-preview';
 import type { RedactionRegion } from './raster-pdf';
@@ -48,7 +47,6 @@ export function attachRedactPdf(root: HTMLElement) {
   const save = root.querySelector<HTMLButtonElement>('[data-save]')!;
   const replace = root.querySelector<HTMLButtonElement>('[data-replace]')!;
   const download = root.querySelector<HTMLAnchorElement>('[data-download]')!;
-  const share = root.querySelector<HTMLButtonElement>('[data-share]')!;
   const status = root.querySelector<HTMLElement>('[data-status]')!;
   const error = root.querySelector<HTMLElement>('[data-error]')!;
   const pickError = root.querySelector<HTMLElement>('[data-pick-error]')!;
@@ -58,7 +56,6 @@ export function attachRedactPdf(root: HTMLElement) {
   let marks: Mark[] = [];
   let pageTotal = 0;
   let url: string | undefined;
-  let artifact: ToolResult | undefined;
   let busy = false;
   let gesture: { pointer: number; origin: Point; draft: HTMLSpanElement } | undefined;
 
@@ -78,8 +75,6 @@ export function attachRedactPdf(root: HTMLElement) {
   function clearDownload() {
     if (url) URL.revokeObjectURL(url);
     url = undefined;
-    artifact = undefined;
-    share.hidden = true;
     download.hidden = true;
     download.removeAttribute('href');
   }
@@ -300,12 +295,10 @@ export function attachRedactPdf(root: HTMLElement) {
         await addRasterPage(output, source, page + 1, signal, marks.filter((mark) => mark.page === page));
       }
       const result = await savePdf(output, `${pdfStem(file.name)}-redacted.pdf`, signal);
-      artifact = result;
       url = URL.createObjectURL(result.blob);
       download.href = url;
       download.download = result.filename;
       download.hidden = false;
-      share.hidden = !canShareResult(result);
       const exported = source.pageCount;
       const total = marks.length;
       status.textContent = `Your redacted PDF is ready — ${exported} ${exported === 1 ? 'page' : 'pages'}, ${total} ${total === 1 ? 'area' : 'areas'} blacked out. Redacted text is gone from the file and can no longer be selected. Open the download and check every page before sharing.`;
@@ -320,7 +313,6 @@ export function attachRedactPdf(root: HTMLElement) {
     }
   });
 
-  share.addEventListener('click', () => { if (artifact) openShareResult(artifact); });
   choose.disabled = false;
   choose.addEventListener('click', () => picker.click());
   replace.addEventListener('click', () => picker.click());

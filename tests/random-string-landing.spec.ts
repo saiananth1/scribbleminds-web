@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -111,88 +111,8 @@ async function expectStructuralOutput(page: Page, entry: RsCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('random-string landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    const url = new URL(request.url());
-    if (!['http:', 'https:'].includes(url.protocol)) return;
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/developer-tools\/random-string\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['generate-strings', 'worked-examples', 'how-characters-are-chosen', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; there is no example download in the guide.
-  const steps = page.locator('.rs-steps');
-  await expect(steps).toContainText('String length');
-  await expect(steps).toContainText('Generate Strings');
-  await expect(steps).toContainText('How many');
-  await expect(steps).toContainText('Charset');
-  await expect(steps).toContainText('alphanumeric');
-  await expect(steps).toContainText('standard');
-  await expect(steps).toContainText('hex');
-  await expect(steps).toContainText('Copy output');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples are labelled format samples, never claimed outputs, and
-  // each shown line has the stated length and charset membership.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText(/invented examples/i);
-  await expect(examples).toContainText(/different ones every time/i);
-  const snippets = await examples.locator('.rs-snippet').evaluateAll((pres) => pres.map((pre) => pre.textContent ?? ''));
-  expect(snippets).toEqual([
-    'K7mQ2xR9pL4wZ8vN3bT6yH15\nm4T8xK1pR7wZ2vN9bL5qA3dX\nX9cV4bN7mQ2wR5tY8uI3oP6a',
-    'aB3_K9x-2Lp7Qw8Z4mN6rT5v',
-    '9f2ac41e07bd8635a1c09e4f',
-  ]);
-  for (const line of snippets[0].split('\n')) expect(line).toMatch(/^[A-Za-z0-9]{24}$/);
-  expect(snippets[1]).toMatch(/^[A-Za-z0-9_-]{24}$/);
-  expect(snippets[2]).toMatch(/^[0-9a-f]{24}$/);
-  await expect(examples).toContainText('62 characters');
-  await expect(examples).toContainText('64 characters');
-  await expect(examples).toContainText('16 characters');
-
-  // Sampling honesty and limits state only what the code does.
-  const how = page.locator('section[aria-labelledby="how-characters-are-chosen"]');
-  await expect(how).toContainText('crypto.getRandomValues');
-  await expect(how).toContainText('not guaranteed to contain a digit');
-  await expect(how).toContainText('does not');
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('21-character');
-  await expect(limits).toContainText('clamped to 4 or 128');
-  await expect(limits).toContainText('clamped to 1');
-  await expect(limits).toContainText('Generated N ID(s) (L chars).');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.rs-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  const detailsText = await details.evaluate((el) => el.textContent ?? '');
-  expect(detailsText).toContain('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789');
-  expect(detailsText).toContain('0123456789abcdef');
-  expect(detailsText).toContain('mod 62 = 4');
-  expect(detailsText).toContain('69,273,667');
-  expect(detailsText).toContain('No value is rejected');
-  expect(detailsText).toContain('Math.random');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('random-string landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/developer-tools/random-string/');
 });
 
 test('random-string replay: every fixture case yields the exact meta, line count, line length and charset', async ({ page }) => {

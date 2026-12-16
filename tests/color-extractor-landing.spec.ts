@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -43,123 +43,8 @@ async function extract(page: Page, fixturePath: string, expectedMeta: string) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('color-extractor landing presents the guide without sample downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/color-extractor\/$/);
-  await expect(page.getByRole('heading', { name: 'Extract Dominant Colors from Image', level: 1 })).toBeVisible();
-
-  for (const id of ['extract-colors', 'worked-examples', 'how-counting-works', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // No downloadable examples in the guide, and none of the banned trust phrases.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.ce-section').evaluateAll((els) => els.map((el) => el.textContent || '').join('\n'))) ?? '';
-  expect(guideText).not.toMatch(BANNED);
-
-  // Fixtures match the worked examples: 64 × 64, exact byte counts and spot pixels.
-  const blocks = await readFile(blocksPng);
-  expect(blocks.length).toBe(261);
-  await expect(sharp(blocks).metadata()).resolves.toMatchObject({ format: 'png', width: 64, height: 64 });
-  expect(await pixel(blocks, 0, 0)).toEqual([255, 0, 0, 255]);
-  expect(await pixel(blocks, 32, 0)).toEqual([32, 96, 255, 255]);
-  expect(await pixel(blocks, 63, 63)).toEqual([0, 128, 0, 255]);
-
-  const alpha = await readFile(alphaPng);
-  expect(alpha.length).toBe(253);
-  expect(await pixel(alpha, 0, 0)).toEqual([255, 255, 0, 0]);
-  expect(await pixel(alpha, 63, 0)).toEqual([255, 0, 255, 127]);
-  expect(await pixel(alpha, 0, 63)).toEqual([0, 255, 255, 128]);
-  expect(await pixel(alpha, 63, 63)).toEqual([255, 255, 255, 255]);
-
-  const quantizeEdges = await readFile(quantizeEdgesPng);
-  expect(quantizeEdges.length).toBe(276);
-  expect(await pixel(quantizeEdges, 0, 0)).toEqual([15, 16, 47, 255]);
-  expect(await pixel(quantizeEdges, 16, 0)).toEqual([16, 48, 240, 255]);
-  expect(await pixel(quantizeEdges, 32, 0)).toEqual([34, 81, 255, 255]);
-
-  const tenBands = await readFile(tenBandsPng);
-  expect(tenBands.length).toBe(282);
-  await expect(sharp(tenBands).metadata()).resolves.toMatchObject({ format: 'png', width: 64, height: 64 });
-  expect(await pixel(tenBands, 0, 0)).toEqual([255, 0, 0, 255]);
-  expect(await pixel(tenBands, 0, 63)).toEqual([32, 96, 255, 255]);
-
-  // Steps quote the real controls: the single Choose image file field and the run action.
-  const steps = page.locator('.ce-steps');
-  await expect(steps).toContainText('Choose image');
-  await expect(steps).toContainText('image/*');
-  await expect(steps).toContainText('no colour-count setting');
-  await expect(steps).toContainText('Extract Colors');
-  await expect(steps).toContainText('64 × 64');
-  await expect(steps).toContainText('HEX/Share');
-  await expect(steps).toContainText('#FF0000');
-
-  // Worked examples carry the probe-verified palettes.
-  const worked = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(worked).toContainText('#FF0000 50.0%');
-  await expect(worked).toContainText('#2060FF 25.0%');
-  await expect(worked).toContainText('#008000 25.0%');
-  await expect(worked).toContainText('#002020 25.0%');
-  await expect(worked).toContainText('#2040FF 25.0%');
-  await expect(worked).toContainText('#FFFFFF 25.0%');
-  await expect(worked).toContainText('#00FFFF 50.0%');
-  await expect(worked).toContainText('#FF0000 32.3%');
-  await expect(worked).toContainText('#000000 1.6%');
-  await expect(worked).toContainText('alpha 127');
-
-  // Counting rules from the code: 64 × 64 draw, alpha skip, 32-step rounding, top 8.
-  const counting = page.locator('section[aria-labelledby="how-counting-works"]');
-  await expect(counting).toContainText('64 × 64');
-  await expect(counting).toContainText('alpha below 128');
-  await expect(counting).toContainText('nearest multiple of 32');
-  await expect(counting).toContainText('capped at 255');
-  await expect(counting).toContainText('224 and 255');
-  await expect(counting).toContainText('first eight');
-  await expect(counting).toContainText('equally');
-
-  // Technical detail stays in a closed disclosure until opened.
-  const details = page.locator('.ce-technical');
-  await expect(details).toHaveCount(1);
-  await expect(details).not.toHaveAttribute('open', '');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').click();
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('15 rounds to 0');
-  await expect(details).toContainText('Choose an image file first.');
-  await expect(details).toContainText('Canvas 2D context is unavailable.');
-  await expect(details).toContainText('Top 0 quantized colors from');
-
-  // Visible FAQs and structured data align when the tool ships FAQs; otherwise neither is present.
-  const faqCount = await page.locator('.faq-item').count();
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    const faqNode = graph.find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-    if (faqCount > 0) {
-      expect(faqNode).toBeTruthy();
-      expect(faqNode.mainEntity).toHaveLength(faqCount);
-      expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-        await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-      );
-      expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-        await page.locator('.faq-answer p').allTextContents(),
-      );
-    } else {
-      expect(faqNode).toBeUndefined();
-    }
-  }
-
-  expect(uploads).toEqual([]);
+test('color-extractor landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/color-extractor/');
 });
 
 test('color-extractor replay: three stripes give #FF0000 50.0%, #2060FF 25.0%, #008000 25.0%', async ({ page }) => {
@@ -244,7 +129,7 @@ test('color-extractor landing reflows at tablet and desktop widths without horiz
     await page.setViewportSize({ width, height: 900 });
     await page.goto(ROUTE);
     await expectPublicGuide(page);
-    await expect(page.locator('.ce-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

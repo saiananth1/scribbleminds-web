@@ -1,0 +1,50 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const inspectorChoices = [
+  {
+    situation: 'Author or title shows as unset before a public release',
+    advice:
+      'Add the missing details in your editor and export again, then recheck the table. The inspector only reads values, so blanks must be fixed at the source.',
+  },
+  {
+    situation: 'Passing a file on and want identifying details gone',
+    advice:
+      'Read the table first so you know exactly what is stored. Then clear the fields in one pass before sharing.',
+    next: { label: 'Scrub the details with Strip PDF Metadata', href: '/pdf-tools/pdf-remove-metadata/' },
+  },
+  {
+    situation: 'Wondering whether the text layer survived conversion',
+    advice:
+      'Confirm the page count and properties look right here first. Then pull the readable text to check what converted cleanly.',
+    next: { label: 'Pull the text with Extract Text from PDF', href: '/pdf-tools/pdf-to-text/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="pdf-inspector-example">
+    <h2 id="pdf-inspector-example" tabindex="-1">Example: a newsletter with a blank author field</h2>
+    <p>A volunteer is about to send a community newsletter to a printer and wants the details to look right.</p>
+    <p>They add the file through Choose PDF and select Inspect PDF.</p>
+    <p>The results table shows the page count, lists the stored title, and marks Author as unset. That single blank tells them the export needs proper details before it goes out.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="pdf-inspector-decisions"
+    title="Reading the results with confidence"
+    intro="Know what each row is telling you before you share or fix the file."
+    options={inspectorChoices}
+  />
+</ToolLandingGuide>

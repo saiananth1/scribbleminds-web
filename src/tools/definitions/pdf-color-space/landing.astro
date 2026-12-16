@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const colorChoices = [
+  {
+    situation: 'The table mixes DeviceRGB and DeviceCMYK rows',
+    advice: 'Treat the file as unfinished for press. Ask the designer or print shop to convert the screen-color images before printing.',
+    next: { label: 'Check which fonts are embedded', href: '/pdf-tools/pdf-fonts/' },
+  },
+  {
+    situation: 'Only DeviceRGB rows appear in a file meant for print',
+    advice: 'The artwork was built for screens. Have it converted to a print-ready mix before sending it to the shop.',
+  },
+  {
+    situation: 'No color spaces are reported at all',
+    advice: 'The pages are likely text and vector shapes with no images. Nothing needs fixing on the color front.',
+    next: { label: 'See what drives the file size', href: '/pdf-tools/pdf-size-analyzer/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="pdf-color-space-example">
+    <h2 id="pdf-color-space-example" tabindex="-1">Example: a brochure heading to the print shop</h2>
+    <p>A designer finishes a brochure and the print shop asks whether the file is ready for press. She drops the PDF onto the workspace and selects PDF Color Space.</p>
+    <p>The result is a table with one row per color space and an occurrence count beside each. DeviceCMYK rows cover the print-ready artwork while a DeviceRGB row reveals photos still in screen color.</p>
+    <p>She shares the table with the print shop, which confirms the photos need converting before the run. The PDF itself stays untouched throughout.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="pdf-color-space-decisions"
+    title="Reading the color table"
+    intro="Match what you see in the table to what happens next."
+    options={colorChoices}
+  />
+</ToolLandingGuide>

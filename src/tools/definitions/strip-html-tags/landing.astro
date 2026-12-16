@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'Needing headings and links as Markdown',
+    advice: 'Stripping discards structure and destinations. Convert instead so headings, lists, and link targets survive as Markdown syntax.',
+    next: { label: 'Convert markup with HTML to Markdown', href: '/text-tools/html-to-markdown/' },
+  },
+  {
+    situation: 'Article with linked sources',
+    advice: 'Anchor destinations are discarded along with their tags, leaving only the link text. Copy any URLs you need before stripping.',
+  },
+  {
+    situation: 'Content full of special characters',
+    advice: 'Only the non-breaking space plus amp, lt, and gt entities decode. References such as quot or copy stay literal, so replace those by hand afterward.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="strip-before-after">
+    <h2 id="strip-before-after" tabindex="-1">Before and after: markup to plain text</h2>
+    <p>Pasting the markup below removes the script block entirely, replaces each tag with a space, and decodes the entity:</p>
+    <pre><code>&lt;h1&gt;Launch day&lt;/h1&gt;&lt;script&gt;track("open")&lt;/script&gt;&lt;p&gt;Fish &amp;amp; chips in Lisbon&lt;/p&gt;</code></pre>
+    <pre><code>Launch day Fish & chips in Lisbon</code></pre>
+    <p>Tags become spaces rather than newlines, so the result is flowing text instead of separate paragraphs. Runs of three or more blank lines collapse to two, and the status line confirms with Removed HTML tags and script/style blocks.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="strip-or-convert"
+    title="Strip tags or convert the markup instead?"
+    intro="Strip for plain reading text; convert when structure must survive."
+    options={settingChoices}
+  />
+</ToolLandingGuide>

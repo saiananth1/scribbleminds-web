@@ -1,164 +1,46 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
-  slug?: string;
-  locale?: string;
+  slug: string;
+  locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
+
+const watermarkChoices = [
+  {
+    situation: 'Dense paragraphs disappear under the stamp',
+    advice: 'Short labels such as DRAFT print largest, and lowering opacity below the 30% start keeps body text legible. Preview a crowded page and a pale page before committing to all pages.',
+  },
+  {
+    situation: 'The detail must be unrecoverable, not just stamped over',
+    advice: 'A translucent diagonal never deletes words: they stay selectable underneath. Burn sensitive text out of the page pictures when the recipient must not recover it.',
+    next: { label: 'Burn text out with Redact PDF', href: '/pdf-tools/redact-pdf/' },
+  },
+  {
+    situation: 'The stamped copy must also ask for a password',
+    advice: 'Download the -watermarked.pdf copy first, then lock that download with AES-256 open protection before emailing it.',
+    next: { label: 'Lock the stamped copy with Protect PDF', href: '/pdf-tools/protect-pdf/' },
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-
-  <section class="wm-section" aria-labelledby="label-not-lock">
-    <h2 id="label-not-lock" tabindex="-1">A label is not a redaction — and not a lock</h2>
-    <p class="wm-lede">The watermark sits over the page. Higher opacity can make the text harder to read, but the original text remains extractable. Use redaction to remove sensitive content.</p>
-    <table class="wm-table">
-      <caption>What a watermark does and does not do</caption>
-      <thead>
-        <tr><th scope="col">Job</th><th scope="col">Watermark PDF (this page)</th><th scope="col">Use instead</th></tr>
-      </thead>
-      <tbody>
-        <tr>
-          <th scope="row">Mark a draft or review copy</th>
-          <td>Yes. Adjust the opacity of the diagonal label to keep the page easy to read.</td>
-          <td>Stay here. That is the whole job.</td>
-        </tr>
-        <tr>
-          <th scope="row">Hide or remove words</th>
-          <td>No. The original text stays selectable and searchable, even at 100% opacity.</td>
-          <td><a href="/pdf-tools/redact-pdf/">Redact PDF</a> when wording must be removed before sharing (its own limits: up to 10 MB and 30 pages).</td>
-        </tr>
-        <tr>
-          <th scope="row">Stop copying, printing or opening</th>
-          <td>No. No password or permissions are added, and the stamp itself is plain text — it shows up in text extraction as “DRAFT”.</td>
-          <td><a href="/pdf-tools/protect-pdf/">Password Protect PDF</a> for an AES-256 open password (up to 10 MB and 100 pages).</td>
-        </tr>
-        <tr>
-          <th scope="row">Prove who received a copy</th>
-          <td>No. One fixed label for every page carries no name, date or recipient.</td>
-          <td>Stamp after <a href="/pdf-tools/sign-pdf/">Sign PDF</a> if a signature is the proof you need; this page adds no signature.</td>
-        </tr>
-      </tbody>
-    </table>
-    <p>Save the original separately so you have a copy without the watermark.</p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="watermark-live-run">
+    <h2 id="watermark-live-run" tabindex="-1">A readable CONFIDENTIAL stamp</h2>
+    <p>Type “CONFIDENTIAL” — 12 of 80 characters — into <strong>Watermark text</strong> and leave <strong>Watermark opacity</strong> at 30%. The preview shows a grey 30° diagonal that scales to each page. Select <strong>Add watermark</strong> and download the <code>-watermarked.pdf</code> copy; the ready note names the stamp and the page count, such as all four pages.</p>
+    <p>Longer wording shrinks to fit the diagonal, so check a light page and a dark page before saving. The mark lands on every page, and single-line Latin text with common punctuation is all the font accepts.</p>
   </section>
 
-  <section class="wm-section" aria-labelledby="how-to-stamp">
-    <h2 id="how-to-stamp" tabindex="-1">{marketing.howToHeading}</h2>
-    <ol class="howto-steps">
-      <li>
-        <span class="step-num" aria-hidden="true">1</span>
-        <span>
-          Choose one unlocked PDF up to 20 MB and 100 pages.
-        </span>
-      </li>
-      <li>
-        <span class="step-num" aria-hidden="true">2</span>
-        <span>
-          Type the label in <strong>Watermark text</strong> — one line, up to 80 characters, such as
-          DRAFT or CONFIDENTIAL. Move the <strong>Watermark opacity</strong> slider and check the
-          preview to make sure you can still read the page.
-        </span>
-      </li>
-      <li>
-        <span class="step-num" aria-hidden="true">3</span>
-        <span>Select <strong>Add watermark</strong>. The result confirms the label and number of pages stamped.</span>
-      </li>
-      <li>
-        <span class="step-num" aria-hidden="true">4</span>
-        <span>
-          Download the copy (your filename with <code>-watermarked.pdf</code> appended), reopen it,
-          and read a centre-crossed line on a stamped page before sending it on.
-        </span>
-      </li>
-    </ol>
-
-    <aside class="wm-controls" aria-label="Controls on this page">
-      <h3>What this page actually offers</h3>
-      <ul>
-        <li><strong>Watermark text</strong> accepts one line of up to 80 Latin characters and common punctuation.</li>
-        <li><strong>Watermark opacity</strong> starts at 30%. Choose from 1% to 100% and see the change on every page.</li>
-        <li>One run button, <strong>Add watermark</strong>, then <strong>Download PDF</strong> or the separate <strong>Share privately</strong> step.</li>
-      </ul>
-      <p>
-        The slate grey watermark stays centred on the diagonal and scales to fit each page,
-        including rotated pages. Every page uses the same text and opacity.
-      </p>
-    </aside>
-  </section>
-
-  <section class="wm-section tool-limitations" aria-labelledby="limits-before-you-run">
-    <h2 id="limits-before-you-run" tabindex="-1">Limits before you run</h2>
-    <div>
-      <ul class="limit-list wm-limit-list">
-        <li>Single unlocked PDF per run, up to 20 MB and 100 pages; the finished file can be up to 80 MB.</li>
-        <li>Every page in that file receives the same stamp — there is no per-page selection.</li>
-        <li>Label text: one line of Latin characters and common punctuation, at most 80 characters.</li>
-        <li>Bookmarks, interactive forms and digital signatures may not carry over.</li>
-      </ul>
-      <ul class="wm-errors">
-        <li>
-          <strong>File refused before it loads:</strong> over 20 MB reports “Choose a PDF no larger
-          than 20 MB.”, over 100 pages reports “Use a PDF or selection with no more than 100 pages.”,
-          and a non-PDF reports “This file is not a readable PDF. Choose a valid PDF and try again.”
-        </li>
-        <li>
-          <strong>Encrypted files are not opened:</strong> “This PDF is encrypted. Choose an unlocked
-          copy and try again.” — use <a href="/pdf-tools/unlock-pdf/">Unlock PDF</a> first if you hold
-          the password.
-        </li>
-        <li>
-          <strong>Text refused:</strong> empty, over 80 characters, or containing control characters
-          reports “Enter one line of watermark text, up to 80 characters.” Characters the stamp font
-          cannot draw reports “Some characters are unavailable in the watermark font. Use Latin text
-          and common punctuation.” The field flags the same errors inline before you run.
-        </li>
-        <li>
-          <strong>Output ceiling:</strong> a finished file over 80 MB reports “The output exceeds
-          80 MB. Try fewer pages or smaller files.”
-        </li>
-        <li>Check bookmarks, interactive forms and existing signatures in the download. A rewrite can affect them.</li>
-        <li>
-          <strong>On your device:</strong> previewing, stamping and downloading run in this browser
-          tab. Only the optional Share privately step uploads anything, and only for a finished PDF
-          up to 10 MB.
-        </li>
-      </ul>
-    </div>
-  </section>
+  <ToolGuideOptions
+    id="watermark-stamp-path"
+    title="Stamp for looks, redact for secrecy"
+    intro="A watermark marks ownership on the surface. Choose the finish that matches what the recipient may do with the file."
+    options={watermarkChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .wm-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  .wm-section h2 { font-size: clamp(1.5rem, 2.5vw, 2rem); font-weight: 500; letter-spacing: -0.025em; line-height: 1.24; color: var(--deep-blue, #051c2c); text-wrap: balance; }
-  .wm-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .wm-lede, .wm-section p { max-inline-size: 74ch; }
-  .wm-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .wm-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .wm-table { inline-size: 100%; border-collapse: collapse; min-inline-size: 0; }
-  .wm-table caption { text-align: start; font-weight: 600; color: var(--deep-blue, #051c2c); padding-block-end: 10px; }
-  .wm-section .wm-table :is(td, th) { text-align: start; vertical-align: top; padding: 14px; border-block-end: 1px solid var(--line, #e6e6e6); line-height: 1.55; overflow-wrap: anywhere; }
-  .wm-table tbody th { color: var(--deep-blue, #051c2c); font-weight: 600; inline-size: 22%; }
-  .wm-table thead { background: var(--hover-gray, #f1f3fd); }
-
-  .wm-controls { border-block-start: 2px solid var(--control-border, #737c87); background: var(--canvas-soft, #f7f7f7); padding: clamp(16px, 2vw, 24px); display: grid; gap: 12px; min-inline-size: 0; }
-  .wm-controls h3 { margin: 0; font-size: 1.125rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .wm-controls ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-  .wm-controls li { position: relative; padding-inline-start: 20px; }
-  .wm-controls li::before { content: ''; position: absolute; inset-block-start: 0.65em; inset-inline-start: 0; inline-size: 6px; block-size: 6px; background: var(--primary, #2251ff); }
-  .wm-controls p { margin: 0; }
-  .wm-errors { display: grid; gap: 12px; margin-block-start: 20px; padding-inline-start: 20px; max-inline-size: 78ch; }
-  .wm-errors li { display: grid; gap: 2px; }
-  @media (max-width: 767px) {
-    .wm-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-    .wm-table, .wm-table tbody, .wm-table tr, .wm-table td { display: block; inline-size: 100%; }
-    .wm-table tbody th { border-block-end: 0; padding-block-end: 6px; }
-    .wm-table td { border-block-end: 0; padding-block: 6px 10px; }
-    .wm-table tr { border-block-end: 2px solid var(--line, #e6e6e6); }
-  }
-</style>

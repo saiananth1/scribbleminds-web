@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'Reading a foreign speed-limit sign',
+    advice: 'Enter the posted km/h figure and read mph. A 120 km/h motorway limit reads 74.5645 mph on the same table.',
+    next: { label: 'Log the trip time in Pace Calculator', href: '/utilities-tools/pace-calculator/' },
+  },
+  {
+    situation: 'Checking boat speed in knots',
+    advice: 'Enter knot and read km/h for the passage plan. A 12-knot cruise reads 22.224 km/h beside 6.171333 m/s.',
+    next: { label: 'Convert nautical distances in Length & Unit Converter', href: '/utilities-tools/unit-converter/' },
+  },
+  {
+    situation: 'Comparing sprint pace in metres per second',
+    advice: 'Enter m/s and read km/h for the timing sheet. A 10 m/s sprint reads exactly 36 km/h.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="speed-motorway-example">
+    <h2 id="speed-motorway-example" tabindex="-1">Example: 100 km/h in all five units</h2>
+    <p>At the defaults — Speed 100, From km/h, To mph — the result line reads 100 km/h = 62.1371 mph. The table shows the same speed as 27.7778 m/s, 100 km/h, 62.1371 mph, 53.9957 knot, and 91.1344 ft/s.</p>
+    <p>Only m/s, km/h, mph, knot, and ft/s can be picked: no Beaufort scale or Mach numbers. An empty Speed field reads as 0, and every row shows 0.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="speed-pick-units"
+    title="Which speed unit fits each vehicle"
+    intro="Pick the unit on the sign, dial, or chart; every other speed reads off the same table."
+    options={settingChoices}
+  />
+</ToolLandingGuide>

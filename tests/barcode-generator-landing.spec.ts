@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -64,65 +64,8 @@ function decode(svg: string) {
   return { width: Number(width), height: Number(height), rects, modules, chunks };
 }
 
-test('barcode-generator landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/utilities-tools\/barcode-generator\/$/);
-  await expect(page.getByRole('heading', { name: 'Code 128B Barcode SVG Generator', level: 1 })).toBeVisible();
-
-  for (const id of ['make-a-barcode', 'worked-example', 'how-encoding-works', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  const steps = page.locator('.bc-steps');
-  await expect(steps).toContainText('Barcode text (ASCII)');
-  await expect(steps).toContainText('64 characters');
-  await expect(steps).toContainText('Generate Barcode');
-  await expect(steps).toContainText('SVG is the only download format');
-
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('104 + 33×1 + 17×2 + 18×3 = 225');
-  await expect(worked).toContainText('225 mod 103 = 19');
-  await expect(worked).toContainText('68 modules');
-  await expect(worked).toContainText('168');
-  await expect(worked).toContainText('WIDGET-SKU-8842-X');
-  await expect(worked).toContainText('4,871 mod 103 = 30');
-  await expect(worked).toContainText('222 modules');
-  await expect(worked).toContainText('476');
-
-  await expect(page.locator('section[aria-labelledby="how-encoding-works"]')).toContainText('Start B, value 104');
-  await expect(page.locator('section[aria-labelledby="how-encoding-works"]')).toContainText('minus 32');
-
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('Code 128B supports printable ASCII characters (32-127).');
-  await expect(limits).toContainText('Enter text or digits to encode.');
-  await expect(limits).toContainText('SCRIBBLEMINDS-2026');
-  await expect(limits).toContainText('16-unit blank margin');
-  await expect(limits).toContainText('eight 2-unit modules');
-
-  const details = page.locator('.bc-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await expect(details).toContainText('205 mod 103 = 102');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('barcode-generator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/utilities-tools/barcode-generator/');
 });
 
 test('barcode-generator replay through the real controls: A12 and WIDGET downloads match the verified fixtures', async ({ page }) => {

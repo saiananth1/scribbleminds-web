@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const changeChoices = [
+  {
+    situation: 'A bill or price went up and you want the size of the rise',
+    advice: 'Read the headline for the signed rate and the Difference row for the plain amount. A move from 100 to 125 shows a gain of 25 alongside the rate.',
+  },
+  {
+    situation: 'A shop cut a price and you want the markdown rate',
+    advice: 'Enter the original price as Initial value and the sale price as New value. The Change row prints a negative rate when the new number sits below the old one.',
+    next: { label: 'Price a sale markdown', href: '/utilities-tools/discount-calculator/' },
+  },
+  {
+    situation: 'You track growth on savings or year-over-year revenue',
+    advice: 'Use this tool for a single jump between two values. For steady yearly growth across several years, an annualized view fits better.',
+    next: { label: 'Measure annualized growth', href: '/utilities-tools/cagr-calculator/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="percentage-change-example">
+    <h2 id="percentage-change-example" tabindex="-1">Example: a grocery bill rises from 100 to 125</h2>
+    <p>A household spent 100 on groceries last month and 125 this month. Enter 100 as Initial value and 125 as New value, then choose Calculate Change.</p>
+    <p>The headline reads +25% (+25). The table lists Initial 100, Final 125, Difference 25, and Change (%) 25%.</p>
+    <p>The reverse trip gives a different rate. Entering 125 as Initial value and 100 as New value prints a 20% drop, because the same 25 gap is now measured against 125.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="percentage-change-decisions"
+    title="Reading the headline and the table"
+    intro="Start from what you want to know, then read the matching row."
+    options={changeChoices}
+  />
+</ToolLandingGuide>

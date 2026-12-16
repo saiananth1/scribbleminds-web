@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -63,101 +63,8 @@ async function runAndDownload(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('extract-audio landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/media-tools/extract-audio/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/media-tools\/extract-audio\/$/);
-  await expect(page.getByRole('heading', { name: 'Extract Audio', level: 1 })).toBeVisible();
-
-  for (const id of ['extract-steps', 'worked-example', 'two-outputs', 'file-requirements', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The probe fixtures really are the recorded clips, with the quoted header facts.
-  const wav = await readFile(tone);
-  expect(wav.length).toBe(88244);
-  expect(parseWav(wav)).toMatchObject({ riffSize: 88236, audioFormat: 1, channels: 1, sampleRate: 22050, byteRate: 44100, blockAlign: 2, bits: 16, dataBytes: 88200, frames: 44100, duration: 2 });
-  for (const clip of [clipAudio, clipSilent]) {
-    const bytes = await readFile(clip);
-    expect(bytes.length).toBeGreaterThan(1000);
-    expect(bytes.subarray(0, 4).toString('hex')).toBe('1a45dfa3'); // EBML: a real WebM container
-  }
-
-  // Steps quote the real controls; there are no other fields to quote.
-  const steps = page.locator('.ea-steps');
-  await expect(steps).toContainText('Choose file');
-  await expect(steps).toContainText('.mp3');
-  await expect(steps).toContainText('.mkv');
-  await expect(steps).toContainText('Extract Audio');
-  await expect(steps).toContainText('-audio.webm');
-  await expect(steps).toContainText('-audio.m4a');
-
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('88,244');
-  await expect(worked).toContainText('88,200');
-  await expect(worked).toContainText('88,236');
-  await expect(worked).toContainText('44,100');
-  await expect(worked).toContainText('Exported 2.00s of audio as WAV.');
-  await expect(worked).toContainText('decoded buffer');
-
-  // The two paths and their recorder truths, with neighbours linked.
-  const two = page.locator('section[aria-labelledby="two-outputs"]');
-  await expect(two).toContainText('declared type chooses the path');
-  await expect(two).toContainText('audio/webm;codecs=opus');
-  await expect(two).toContainText('120 seconds');
-  await expect(two).toContainText('not guaranteed to start');
-  await expect(two.locator('a[href="/media-tools/mute-video/"]')).toBeVisible();
-  await expect(two.locator('a[href="/media-tools/audio-inspector/"]')).toBeVisible();
-
-  // Requirement detail stays in a closed disclosure, with the verified caps inside it.
-  const details = page.locator('.ea-technical');
-  expect(await details.evaluate((el: HTMLDetailsElement) => el.open)).toBe(false);
-  const requirementsText = await page.locator('section[aria-labelledby="file-requirements"]').textContent();
-  expect(requirementsText).toContain('50 MB');
-  expect(requirementsText).toContain('100 MB');
-  expect(requirementsText).toContain('120');
-  expect(requirementsText).toContain('audio/webm;codecs=opus');
-  expect(requirementsText).toContain('-audio.m4a');
-  expect(requirementsText).toContain('archive.tar.wav');
-
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('Choose an audio or video file first.');
-  await expect(failures).toContainText('Choose an audio/media file up to 50 MB.');
-  await expect(failures).toContainText('Could not decode audio in this browser.');
-  await expect(failures).toContainText('Output WAV exceeds the 100 MB browser memory ceiling.');
-  await expect(failures).toContainText('Could not decode this media file in the current browser.');
-  await expect(failures).toContainText('This file has no video track and could not be decoded as audio.');
-  await expect(failures).toContainText('This browser could not access the video audio track for extraction.');
-  await expect(failures).toContainText('error starting the MediaRecorder');
-  await expect(failures).toContainText('Could not seek to 0.00s.');
-
-  // The guide itself makes none of the banned trust claims.
-  const guideText = (await page.locator('.tool-marketing-stack').textContent()) ?? '';
-  expect(guideText).not.toMatch(/runs in your browser|no sign-?up required|original stays intact|no uploads required|zero uploads/i);
-
-  // Visible FAQs and structured data align (this slug currently has no FAQ entries).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (faqNode) {
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-      await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-    );
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-      await page.locator('.faq-answer p').allTextContents(),
-    );
-  } else {
-    await expect(page.locator('.faq-item')).toHaveCount(0);
-  }
-
-  expect(uploads).toEqual([]);
+test('extract-audio landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/media-tools/extract-audio/');
 });
 
 test('extract-audio WAV fixture runs through the real controls: decoded WAV out, tone preserved', async ({ page }) => {

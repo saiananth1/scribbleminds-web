@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -79,67 +79,8 @@ async function expectRefusal(page: Page, entry: ConversionCase) {
   expect(entry.error).toBe(ERROR_MESSAGE);
 }
 
-test('ip-converter landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/developer-tools\/ip-converter\/$/);
-  await expect(page.getByRole('heading', { name: 'IPv4 Decimal, Binary & Hex Converter', level: 1 })).toBeVisible();
-
-  for (const id of ['convert-ip', 'worked-examples', 'how-conversion-works', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and output rows; there is no example download.
-  const steps = page.locator('.ip-steps');
-  await expect(steps).toContainText('IPv4 address or 32-bit integer');
-  await expect(steps).toContainText('Convert IP');
-  await expect(steps).toContainText('32-bit Integer');
-  await expect(steps).toContainText('Hexadecimal');
-  await expect(steps).toContainText('IPv6-Mapped');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked example carries the probe-verified rows and shift arithmetic.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('192 × 16,777,216 = 3,221,225,472');
-  await expect(examples).toContainText('168 × 65,536 = 11,010,048');
-  await expect(examples).toContainText('3,221,225,472 + 11,010,048 + 0 + 1 = 3232235521');
-  await expect(examples).toContainText('3232235521');
-  await expect(examples).toContainText('11000000.10101000.00000000.00000001');
-  await expect(examples).toContainText('0xC0A80001');
-  await expect(examples).toContainText('::ffff:c0a8:0001');
-  await expect(examples).toContainText('4294967295');
-  await expect(examples).toContainText('0x0A000001');
-
-  // The dotted-only truth and the verbatim refusal are stated in the guide.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('3232235521');
-  await expect(limits).toContainText(ERROR_MESSAGE);
-  await expect(limits).toContainText('192.168.0.1/24');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.ip-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('Number()');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('010.0.0.1');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'IPv4 Decimal, Binary & Hex Converter', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('ip-converter landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/developer-tools/ip-converter/');
 });
 
 test('ip-converter replay: fixture cases reproduce probe meta and rows exactly', async ({ page }) => {

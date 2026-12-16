@@ -1,0 +1,51 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const compactChoices = [
+  {
+    situation: 'Embedding a query in app code or a config value',
+    advice: 'Minify it so the statement travels as one line. Paste the compact string straight into the call site.',
+  },
+  {
+    situation: 'Reviewing a query that is already one long line',
+    advice: 'Expand it before reading the logic. Formatting puts each clause back on its own line for review.',
+    next: { label: 'Expand clauses with SQL Formatter', href: '/developer-tools/sql-formatter/' },
+  },
+  {
+    situation: 'Typing long value lists for a filter by hand',
+    advice: 'Build the list from rows instead of typing each quoted value. The generator handles the quoting and commas.',
+    next: { label: 'Build value lists with SQL IN Clause Generator', href: '/developer-tools/sql-in-clause/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="sql-minifier-example">
+    <h2 id="sql-minifier-example" tabindex="-1">Example: a noted report query becomes one line</h2>
+    <p>Paste this query with its note into SQL query:</p>
+    <pre><code>-- active members for the newsletter
+SELECT id, name
+FROM users
+WHERE active = 1</code></pre>
+    <p>Pressing Minify SQL returns <code>SELECT id, name FROM users WHERE active = 1</code> as a single line. The note is gone and each line break has become one space.</p>
+    <p>One more detail catches people out. Block comments survive this pass, so delete them by hand first. Extra spaces inside quoted values also collapse, so check strings before running the result.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="sql-minifier-decisions"
+    title="Shrink a query for transport, expand it for reading"
+    intro="Minify when a query needs to travel. Reach for a companion when it needs review or new values."
+    options={compactChoices}
+  />
+</ToolLandingGuide>

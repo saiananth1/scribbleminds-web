@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page, type Locator } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -114,121 +114,8 @@ async function downloadCleaned(page: Page) {
   return readFile((await download.path())!);
 }
 
-test('csv-studio landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    const url = new URL(request.url());
-    if (!['http:', 'https:'].includes(url.protocol)) return;
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/data-tools\/csv-studio\/$/);
-  await expect(page.getByRole('heading', { name: 'CSV Studio', level: 1 })).toBeVisible();
-
-  for (const id of ['trim-and-dedupe-steps', 'how-trimming-works', 'input-and-output', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The guide section itself carries no trust phrases and no sample downloads.
-  const guideText = (await page.locator('.cs-guide').textContent())!.toLowerCase();
-  for (const banned of BANNED_PHRASES) {
-    expect(guideText).not.toContain(banned);
-  }
-  await expect(page.locator('.cs-guide a[href^="/examples/"], .cs-guide [href$=".csv"]')).toHaveCount(0);
-  // Detail stays in closed <details>: how the CSV is read, limits behind previews.
-  const details = page.locator('.cs-technical');
-  await expect(details).toHaveCount(2);
-  for (const detail of await details.all()) {
-    expect(await detail.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  }
-
-  // Published fixtures really are the probe input and output, byte for byte;
-  // the output has no trailing newline.
-  const publishedInput = await readFile(messyCsv);
-  expect(publishedInput.length).toBe(INPUT_BYTES);
-  expect(publishedInput.toString('utf-8')).toBe(WORKED_INPUT);
-  const publishedOutput = await readFile(cleanedCsv);
-  expect(publishedOutput.length).toBe(OUTPUT_BYTES);
-  expect(publishedOutput.toString('utf-8')).toBe(WORKED_OUTPUT);
-  expect(WORKED_OUTPUT.endsWith('\n')).toBe(false);
-
-  // The worked example shows both texts; the input pre keeps its leading
-  // spaces per line (compared trimmed line-by-line, trailing spaces aside).
-  const pres = page.locator('.cs-example pre');
-  await expect(pres).toHaveCount(2);
-  const inputLines = ((await pres.nth(0).textContent()) ?? '').split('\n').map((line) => line.trim());
-  expect(inputLines).toEqual(WORKED_INPUT.split('\n').map((line) => line.trim()));
-  expect(await pres.nth(1).textContent()).toBe(WORKED_OUTPUT);
-  await expect(page.locator('.cs-example')).toContainText(WORKED_META);
-
-  // The section is explicit that this fixed pass has no other operations.
-  const stepsSection = page.locator('section[aria-labelledby="trim-and-dedupe-steps"]');
-  await expect(stepsSection).toContainText('trimmed + de-duplicated');
-  await expect(stepsSection).toContainText('no sort, filter,');
-  await expect(stepsSection).toContainText('merge, split');
-
-  // Steps quote the real controls; the studio form has exactly one data
-  // field (the Input text textarea, 9 rows) and an import accepting only
-  // the registered extensions.
-  const steps = page.locator('.cs-steps');
-  await expect(steps).toContainText('Input text');
-  await expect(steps).toContainText('Import file (optional)');
-  await expect(steps).toContainText('CSV Studio');
-  await expect(steps).toContainText('Copy output');
-  await expect(steps).toContainText('Download cleaned.csv');
-  const wb = studio(page);
-  await expect(wb.getByLabel('Input text', { exact: true })).toHaveAttribute('rows', '9');
-  await expect(wb.locator('input[data-wb-import]')).toHaveAttribute('accept', '.csv,.tsv,.txt');
-  await expect(wb.locator('[data-wb-field]')).toHaveCount(1);
-  await expect(wb.locator('[data-wb-run]')).toBeVisible();
-
-  // Rule rows carry the verified truths from the csv-studio branch.
-  const how = page.locator('section[aria-labelledby="how-trimming-works"]');
-  await expect(how).toContainText('Trimming touches the ends only');
-  await expect(how).toContainText('case-sensitive');
-  await expect(how).toContainText('first copy is kept');
-  await expect(how).toContainText('trailing empty cell');
-  await expect(how).toContainText('not renamed');
-  await expect(how).toContainText('never reordered');
-  await expect(how).toContainText('007');
-
-  // Closed detail carries the parser rules from data-extras.ts.
-  const parserText = (await details.nth(0).textContent()) ?? '';
-  expect(parserText).toContain('first physical line');
-  expect(parserText).toContain('always comma-separated');
-  expect(parserText).toContain('"a;b;c",x');
-  expect(parserText).toContain('0 → 0');
-
-  const io = page.locator('section[aria-labelledby="input-and-output"]');
-  await expect(io).toContainText('cleaned.csv');
-  await expect(io).toContainText('no trailing line feed');
-  await expect(io).toContainText('first 50 cleaned rows');
-  await expect(io).toContainText('Studio clean: 0 → 0 data row(s), trimmed + de-duplicated.');
-
-  // Closed limits detail carries the preview cuts and the U+0001 key collision.
-  const limitsText = (await details.nth(1).textContent()) ?? '';
-  expect(limitsText).toContain('600 lines');
-  expect(limitsText).toContain('120,000 characters');
-  expect(limitsText).toContain('first 50 cleaned rows');
-  expect(limitsText).toContain('U+0001');
-
-  // Failures quote the processor message (data-extras.ts) verbatim.
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText(ERROR_TEXT);
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'CSV Studio', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('csv-studio landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/data-tools/csv-studio/');
 });
 
 test('csv-studio worked example and rule cases replay through the real controls with exact output, meta and download', async ({ page }) => {

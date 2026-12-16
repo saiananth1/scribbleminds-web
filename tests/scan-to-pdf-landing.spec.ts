@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -21,79 +21,8 @@ async function saveAndDownload(page: Page) {
   return readFile((await download.path())!);
 }
 
-test('scan-to-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/scan-to-pdf/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/scan-to-pdf\/$/);
-  await expect(page.getByRole('heading', { name: 'Scan to PDF', level: 1 })).toBeVisible();
-
-  // Section shell: section headings focusable, back-to-tool links.
-  for (const id of ['scan-steps', 'paper-defaults', 'file-requirements', 'if-camera-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Camera capture wiring in the real workspace: one-shot environment capture input.
-  await expect(page.locator('input[data-camera]')).toHaveAttribute('capture', 'environment');
-  await expect(page.locator('input[data-camera]')).toHaveAttribute('accept', 'image/*');
-  await expect(page.getByRole('button', { name: 'Use camera', exact: true }).first()).toBeVisible();
-  // Scan defaults preselected in PdfWorkspace.astro for mode="scan".
-  await expect(page.locator('[data-paper]')).toHaveValue('a4');
-  await expect(page.locator('[data-orientation]')).toHaveValue('portrait');
-  await expect(page.locator('[data-fit-margin]')).toHaveValue('none');
-
-  // The published files really are the JPEGs the captions describe.
-  expect((await stat(pagePhoto)).size).toBe(23829);
-  expect((await stat(receiptPhoto)).size).toBe(16862);
-  await expect(sharp(await readFile(pagePhoto)).metadata()).resolves.toMatchObject({ format: 'jpeg', width: 600, height: 800 });
-  await expect(sharp(await readFile(receiptPhoto)).metadata()).resolves.toMatchObject({ format: 'jpeg', width: 800, height: 400 });
-
-  // Steps quote the real controls; defaults and requirements carry the verified caps.
-  const steps = page.locator('.sc-steps');
-  await expect(steps).toContainText('Use camera');
-  await expect(steps).toContainText('Choose images');
-  await expect(steps).toContainText('Rotate right');
-  await expect(steps).toContainText('Save scanned PDF');
-  await expect(steps).toContainText('scan.pdf');
-  await expect(page.locator('section[aria-labelledby="paper-defaults"]')).toContainText('Margins only pad Fit pages');
-  await expect(page.locator('section[aria-labelledby="paper-defaults"]')).toContainText('18 pt');
-  await expect(page.locator('section[aria-labelledby="paper-defaults"]')).toContainText('No edge correction, deskew or OCR');
-  const requirements = page.locator('section[aria-labelledby="file-requirements"]');
-  await expect(requirements).toContainText('1–30 still JPEG or PNG');
-  await expect(requirements).toContainText('10 MB');
-  await expect(requirements).toContainText('50 MB');
-  await expect(requirements).toContainText('24 megapixels');
-  await expect(requirements).toContainText('8,192 px');
-  await expect(requirements).toContainText('2,400 px');
-  await expect(requirements).toContainText('5 megapixels');
-  await expect(requirements).toContainText('80 MB');
-  await expect(requirements.locator('a[href="/pdf-tools/images-to-pdf/"]')).toBeVisible();
-
-  // Recovery names the workspace's verbatim camera and HEIC messages.
-  const failures = page.locator('section[aria-labelledby="if-camera-fails"]');
-  await expect(failures).toContainText('No photo was added. If the camera did not open, take a JPEG photo in your camera app and add it with Choose images.');
-  await expect(failures).toContainText('Export HEIC photos as JPEG first');
-  await expect(failures.locator('a[href="/image-tools/heic-to-jpg/"]')).toBeVisible();
-
-  // Visible FAQs and structured data align 1:1.
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  const summaries = await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim()));
-  expect(faqNode.mainEntity).toHaveLength(summaries.length);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(summaries);
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('scan-to-pdf landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/scan-to-pdf/');
 });
 
 test('scan-to-pdf worked example replays through the photo fallback: two photos become two A4 scan.pdf pages, HEIC refused', async ({ page }) => {
@@ -156,7 +85,7 @@ test('scan-to-pdf landing reflows at tablet and desktop widths without horizonta
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/scan-to-pdf/');
     await expectPublicGuide(page);
-    await expect(page.locator('.sc-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

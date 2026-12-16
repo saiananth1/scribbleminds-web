@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const codeChoices = [
+  {
+    situation: 'Door and shed keypads with fixed code lengths',
+    advice: 'Keep Digits per PIN matched to what the keypad accepts, and give each person a separate line so one change leaves the rest working.',
+  },
+  {
+    situation: 'Test accounts or forms needing many distinct codes',
+    advice: 'Raise How many to cover every row in one batch, then paste one line per record.',
+    next: { label: 'Need letter-based secrets instead', href: '/security-tools/password-generator/' },
+  },
+  {
+    situation: 'Secrets longer than a keypad code',
+    advice: 'When digits alone feel too short, switch to full cryptographic keys with letters and digits mixed in.',
+    next: { label: 'Generate hex or Base64 keys', href: '/security-tools/random-keys/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="pin-generator-example">
+    <h2 id="pin-generator-example" tabindex="-1">Example: codes for a new keypad lock</h2>
+    <p>You fitted a keypad to the garden shed and need a code each for three family members plus two spares. Leave Digits per PIN at 6 and How many at 5, then select Generate PINs.</p>
+    <p>The tool reports <strong>Generated 5 random 6-digit PIN(s).</strong> and returns five lines of digits, one code per line. Hand one line to each person and keep the spares for guests.</p>
+    <p>One detail catches people out: a code may open with zero, and that zero counts toward the length. Type every digit shown, including any leading zeros.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="pin-generator-decisions"
+    title="Matching code length to the lock"
+    intro="Pick the digit length and batch size the destination calls for."
+    options={codeChoices}
+  />
+</ToolLandingGuide>

@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { privateResponse } from '../../../sharing/server/http';
+import { privateResponse } from '../http';
 import { directionConfigs, readJob, readResult } from '../../../office/server/jobs';
 
 export const prerender = false;

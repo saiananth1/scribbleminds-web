@@ -64,7 +64,7 @@ export default {
           },
           {
             question: 'Does Compress PDF upload the document?',
-            answer: 'Compression runs on your device. Downloading also stays local. Creating a private share is a separate action that uploads the finished file.',
+            answer: 'Compression runs on your device. Downloading also stays local. Nothing is uploaded.',
           },
         ],
         relatedSlugs: ['delete-pdf-pages', 'split-pdf', 'unlock-pdf', 'merge-pdf', 'pdf-converter'],

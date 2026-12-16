@@ -1,0 +1,61 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const unflattenChoices = [
+  {
+    situation: 'Dotted keys that belong in a spreadsheet',
+    advice: 'Keep the flat object as it is when each dot path should become its own column.',
+    next: { label: 'Export objects with JSON to CSV', href: '/data-tools/json-to-csv/' },
+  },
+  {
+    situation: 'Nested JSON that needs flattening first',
+    advice: 'Collapse the nested structure into dot paths before expanding it again.',
+    next: { label: 'Flatten nested JSON with dot keys', href: '/data-tools/json-flatten/' },
+  },
+  {
+    situation: 'Settings written as indented config text',
+    advice: 'Convert the config text into JSON first. Expanding works once the content is a flat JSON object.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="json-unflatten-example">
+    <h2 id="json-unflatten-example" tabindex="-1">Example: dotted settings keys back into groups</h2>
+    <p>Exported settings often arrive as one flat object with dotted keys.</p>
+    <pre><code>&#123;
+  "app.theme": "dark",
+  "app.language": "pt",
+  "user.name": "Amelia"
+&#125;</code></pre>
+    <p>Unflattening rebuilds the groups below.</p>
+    <pre><code>&#123;
+  "app": &#123;
+    "theme": "dark",
+    "language": "pt"
+  &#125;,
+  "user": &#123;
+    "name": "Amelia"
+  &#125;
+&#125;</code></pre>
+    <p>Keys without a dot stay at the top level. Bracket text stays a literal name rather than becoming a list.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="json-unflatten-decisions"
+    title="Choosing what to do with dotted keys"
+    intro="Pick the follow-up that matches what you want from the keys."
+    options={unflattenChoices}
+  />
+</ToolLandingGuide>

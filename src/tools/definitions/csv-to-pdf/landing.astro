@@ -1,6 +1,6 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 import type { Locale } from '../../../i18n';
 
@@ -10,323 +10,37 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
 
+const csvChoices = [
+  {
+    situation: 'A spreadsheet export with commas inside cells',
+    advice: 'Keep the quotes around names with commas. Each quoted value lands in one cell, and doubled quotes become one.',
+  },
+  {
+    situation: 'Semicolons, tabs, or uneven rows from another region',
+    advice: 'Only commas split columns here. Tidy the separators first, then convert.',
+    next: { label: 'Normalise delimiters with CSV Formatter', href: '/data-tools/csv-formatter/' },
+  },
+  {
+    situation: 'A very long export, or values that may clip',
+    advice: 'Oversized sheets are refused with a short notice. Split the export first, then join the finished tables in order.',
+    next: { label: 'Join finished tables with Merge PDFs', href: '/pdf-tools/merge-pdf/' },
+  },
+];
 ---
 
-<ToolLandingGuide
-  {marketing}
-  singleColumn
-  sections={[
-    { id: 'convert-steps', label: 'Convert' },
-    { id: 'how-csv-is-read', label: 'Reading the CSV' },
-    { id: 'table-layout', label: 'Table layout' },
-    { id: 'file-requirements', label: 'File requirements' },
-    { id: 'if-it-fails', label: 'If it fails' },
-  ]}
->
-  <div class="cv-guide">
-    <section class="cv-section" aria-labelledby="convert-steps">
-      <h2 id="convert-steps" tabindex="-1">Convert a CSV file to a PDF table</h2>
-      <ol class="cv-steps">
-        <li>
-          <h3>Choose CSV</h3>
-          <p>
-            Select <strong>Choose CSV</strong> or drop one <code>.csv</code> file into the area above.
-            The choice is limited to a single UTF-8 file up to 256 KiB. There is no delimiter,
-            header-row or page-setup field to set — the reading and layout rules below are fixed.
-          </p>
-        </li>
-        <li>
-          <h3>Convert CSV to PDF</h3>
-          <p>
-            Select <strong>Convert CSV to PDF</strong>. The first remaining row is set as a bold
-            header row and every cell is drawn inside a bordered table on US Letter portrait pages.
-          </p>
-        </li>
-        <li>
-          <h3>Download PDF, then check the columns</h3>
-          <p>
-            Select <strong>Download PDF</strong>. The name comes from your file — <code>team.csv</code>
-            downloads as <code>team.pdf</code>. Check that quoted fields landed in the right columns
-            and that no cell you need in full was shortened (see limits below).
-          </p>
-        </li>
-      </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="csv-example">
+    <h2 id="csv-example" tabindex="-1">Example: a small team contact list</h2>
+    <p>Take a small contact list with names, cities, and notes. Include one name with a comma inside quotes. Select <strong>Convert CSV to PDF</strong> and the download arrives as a bordered table with a bold header.</p>
+    <p>The quoted name keeps its comma in one cell. A very long note shortens with an ellipsis, and blank lines never reach the table.</p>
+  </section>
 
-      <div class="cv-example">
-        <h3>Worked example</h3>
-        <pre><code>name,team,note
-"Reyes, Amelia",Lisbon,"Said ""ready"" on Friday"
-Jonas,Oslo,
-Priya,Porto,A very long project reference that keeps going beyond forty eight characters</code></pre>
-        <p>
-          This converts to one US Letter portrait page. <code>Reyes, Amelia</code> stays in a single
-          cell because the comma is inside quotes, and the doubled quotes in
-          <code>"Said ""ready"" on Friday"</code> read as <code>Said "ready" on Friday</code> in the PDF.
-          Jonas has an empty bordered note cell. Priya&rsquo;s note is
-          shortened to <code>A very long project reference that keeps going …</code> — the rest of that
-          cell is not printed anywhere in the PDF. All of this text is selectable in the download, not
-          flattened into a page picture.
-        </p>
-      </div>
-    </section>
-
-    <section class="cv-section" aria-labelledby="how-csv-is-read">
-      <h2 id="how-csv-is-read" tabindex="-1">How the CSV is read</h2>
-      <p class="cv-lede">
-        The parser is fixed: comma delimiter only, no detection of other separators, and the first
-        non-empty row is always treated as the header row.
-      </p>
-      <dl class="cv-rows">
-        <div>
-          <dt>Delimiter</dt>
-          <dd>Comma only. A semicolon file reads as one column — <code>name;city</code> becomes a single cell containing <code>name;city</code>. Re-export with comma separators if your source uses another delimiter.</dd>
-        </div>
-        <div>
-          <dt>Quoted fields</dt>
-          <dd>A field wrapped in double quotes may contain commas. Inside a quoted field, two double quotes (<code>""</code>) read as one <code>"</code>. The outer quotes are not printed.</dd>
-        </div>
-        <div>
-          <dt>Line endings and blank rows</dt>
-          <dd>Windows, Mac and Unix line endings are all normalized. Blank lines and rows whose cells are all empty — including a line of commas only, such as <code>,,</code> — are dropped before the row limit is counted.</dd>
-        </div>
-        <div>
-          <dt>Spaces</dt>
-          <dd>Each cell is trimmed before it is drawn, so <code>  Oslo  </code> prints as <code>Oslo</code>. Spaces inside a value are kept.</dd>
-        </div>
-        <div>
-          <dt>Header row</dt>
-          <dd>The first remaining row is always set in bold as the header. There is no &ldquo;no header&rdquo; choice, so a data-only file will have its first data row bolded. Add a header row to the CSV if you want column names.</dd>
-        </div>
-        <div>
-          <dt>Ragged rows</dt>
-          <dd>The column count is set by the widest row, up to 12 columns. A shorter row is padded with empty bordered cells; a longer row widens the table and makes every column narrower.</dd>
-        </div>
-      </dl>
-      <details class="cv-technical">
-        <summary>Parser quirks to check in your source <Icon name="chevron" size={20} /></summary>
-        <div>
-          <ul>
-            <li>A double quote is recognized anywhere in a field, not only at its start. A stray quote in the middle of a value toggles quoted reading until the next quote, swallowing commas and line breaks that follow it. Remove stray quotes from the CSV and reconvert.</li>
-            <li>A quoted field containing a line break — <code>"line1</code> on one line and <code>line2"</code> on the next — parses as one cell, but the line break inside it is then refused (see &ldquo;If conversion stops&rdquo; below). Keep each record on one physical line.</li>
-            <li>A UTF-8 byte-order mark at the start of the file is stripped while decoding, so the first header cell is not affected.</li>
-          </ul>
-        </div>
-      </details>
-    </section>
-
-    <section class="cv-section" aria-labelledby="table-layout">
-      <h2 id="table-layout" tabindex="-1">How the table is laid out</h2>
-      <p class="cv-lede">
-        Paper, orientation, font and column widths are fixed. There is no landscape option and no
-        way to widen one column at the expense of another on this page.
-      </p>
-      <dl class="cv-rows">
-        <div>
-          <dt>Page</dt>
-          <dd>US Letter portrait (612 × 792 pt) with 36 pt margins, leaving 540 pt of usable width.</dd>
-        </div>
-        <div>
-          <dt>Columns</dt>
-          <dd>The usable width is divided equally across all columns — 180 pt each for three columns, 45 pt each for twelve. Widths do not adapt to content, so a narrow ID column takes the same room as a long notes column.</dd>
-        </div>
-        <div>
-          <dt>Text and borders</dt>
-          <dd>Headers use Helvetica-Bold at up to 10 pt. Other cells use Helvetica at up to 9 pt. Rows are 16 pt high with a 0.75 pt light-gray border around every cell and no shading or fill.</dd>
-        </div>
-        <div>
-          <dt>Long cells</dt>
-          <dd>A trimmed cell longer than 48 characters is shortened to its first 47 characters plus an ellipsis (<code>…</code>). The text shrinks to fit the column, down to 7.5 pt. If it still needs more room, the ellipsis appears earlier. Check long values in the CSV for the full text.</dd>
-        </div>
-        <div>
-          <dt>Pagination</dt>
-          <dd>45 rows fit on a page, header row included on page 1, so 200 rows produce 5 pages. The header row is printed only on the first page — it is not repeated at the top of later pages. If later pages need column names when printed, convert the file in parts, each part starting with the same header row.</dd>
-        </div>
-        <div>
-          <dt>Values as written</dt>
-          <dd>Cells are printed exactly as written in the CSV, apart from trimming surrounding spaces. Dates, times and numbers keep their written form, including leading zeros — there is no number formatting or recalculation, because a CSV file contains only text.</dd>
-        </div>
-      </dl>
-      <details class="cv-technical">
-        <summary>Layout limits behind the page</summary>
-        <div>
-          <ul>
-            <li>The character check runs over the whole trimmed cell before clipping. An unsupported character at position 60 refuses the file even though it would have been clipped away — remove it from the CSV first.</li>
-            <li>The PDF carries no document title metadata; the filename is the identifier, taken from your CSV name.</li>
-          </ul>
-        </div>
-      </details>
-    </section>
-
-    <section class="cv-section" aria-labelledby="file-requirements">
-      <h2 id="file-requirements" tabindex="-1">CSV to PDF file requirements</h2>
-      <dl class="cv-rows">
-        <div>
-          <dt>Input file</dt>
-          <dd>One nonempty UTF-8 <code>.csv</code> file up to 256 KiB (262,144 bytes). A larger file is stopped when chosen, before conversion. A whitespace-only file passes the size check but is refused at conversion.</dd>
-        </div>
-        <div>
-          <dt>Rows</dt>
-          <dd>Up to 200 non-empty rows, header row included. Blank and all-empty rows are dropped before counting, so they do not use up the allowance.</dd>
-        </div>
-        <div>
-          <dt>Columns</dt>
-          <dd>Between 1 and 12 columns, set by the widest row. A single-column file converts as a one-column table.</dd>
-        </div>
-        <div>
-          <dt>Characters</dt>
-          <dd>Only characters in the built-in Helvetica Western European set can be drawn, including accented letters such as <code>é</code>. Emoji and non-Latin scripts refuse the whole file.</dd>
-        </div>
-        <div>
-          <dt>Output</dt>
-          <dd>Selectable Helvetica text on US Letter portrait pages, named from your file&rsquo;s stem with only the last extension replaced — <code>team.csv</code> downloads as <code>team.pdf</code> and <code>my.notes.csv</code> as <code>my.notes.pdf</code>. Keep the CSV as the editable source: corrections belong there, followed by a fresh conversion.</dd>
-        </div>
-      </dl>
-    </section>
-
-    <section class="cv-section" aria-labelledby="if-it-fails">
-      <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
-      <dl class="cv-rows cv-rows-failures">
-        <div>
-          <dt>&ldquo;Choose a nonempty, valid UTF-8 document.&rdquo;</dt>
-          <dd>The file is whitespace-only, is not valid UTF-8, contains a refused control character, has no non-empty rows, or its widest row has more than 12 columns. Re-save it as UTF-8, remove stray control bytes, and bring the column count to 12 or fewer — split a wider dataset, or open it as a workbook and use <a href="/pdf-tools/excel-to-pdf/">Excel to PDF</a>.</dd>
-        </div>
-        <div>
-          <dt>&ldquo;The document contains characters outside the supported Western European font.&rdquo;</dt>
-          <dd>A cell contains a character the built-in Helvetica font cannot draw — an emoji, a non-Latin script, or a line break inside a quoted field. Remove or replace that character in the CSV, then convert again.</dd>
-        </div>
-        <div>
-          <dt>&ldquo;This document would exceed 50 PDF pages. Split it into smaller files.&rdquo;</dt>
-          <dd>More than 200 non-empty rows triggers this message. Split the CSV at a row boundary, repeat the header row at the top of each part, convert the parts separately, and join the PDFs afterwards with <a href="/pdf-tools/merge-pdf/">Merge PDF</a> if you need one file.</dd>
-        </div>
-        <div>
-          <dt>&ldquo;&lt;filename&gt;&rdquo; exceeds 256 KB. Choose a smaller file.</dt>
-          <dd>This stop happens when the file is chosen, before conversion ever runs: the CSV is over the 256 KiB input limit. Split it into smaller files and convert one part at a time.</dd>
-        </div>
-        <div>
-          <dt>&ldquo;&lt;filename&gt;&rdquo; is empty. Choose a file that contains data.</dt>
-          <dd>A zero-byte file was chosen. Pick a CSV that contains rows.</dd>
-        </div>
-      </dl>
-    </section>
-  </div>
+  <ToolGuideOptions
+    id="csv-table-choice"
+    title="Will your CSV land in clean columns?"
+    intro="Commas split, quotes protect, blanks drop."
+    options={csvChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .cv-guide {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .cv-section { display: grid; gap: 20px; min-inline-size: 0; }
-  .cv-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .cv-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .cv-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .cv-section p { max-inline-size: 72ch; margin: 0; }
-  .cv-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .cv-section a:hover, .cv-section a:focus-visible { text-decoration-thickness: 2px; }
-  .cv-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .cv-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: cv-step; }
-  .cv-steps li {
-    counter-increment: cv-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .cv-steps li::before {
-    content: counter(cv-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .cv-steps p { margin: 0; }
-
-  .cv-example {
-    display: grid;
-    gap: 12px;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .cv-example pre {
-    margin: 0;
-    padding: 12px;
-    overflow-x: auto;
-    border: 1px solid var(--line, #e6e6e6);
-    background: var(--canvas, #fff);
-    font-size: 0.8125rem;
-    line-height: 1.5;
-    white-space: pre;
-  }
-
-  .cv-rows { display: grid; margin: 0; }
-  .cv-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .cv-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .cv-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .cv-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .cv-rows dd { margin: 0; max-inline-size: 76ch; }
-
-  .cv-technical { border-block: 1px solid var(--line, #e6e6e6); }
-  .cv-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    font-weight: 600;
-    color: var(--deep-blue, #051c2c);
-    cursor: pointer;
-    list-style: none;
-  }
-  .cv-technical summary::-webkit-details-marker { display: none; }
-  .cv-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .cv-technical[open] summary :global(svg) { transform: rotate(90deg); }
-  .cv-technical summary:hover, .cv-technical summary:focus-visible { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: .2em; }
-  .cv-technical > div { display: grid; gap: 12px; padding-block-end: 20px; max-inline-size: 76ch; }
-  .cv-technical ul { margin: 0; padding-inline-start: 20px; }
-  .cv-technical li + li { margin-block-start: 8px; }
-  .cv-technical code { overflow-wrap: anywhere; }
-
-  @media (min-width: 640px) {
-    .cv-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .cv-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .cv-guide * { transition: none; }
-  }
-</style>

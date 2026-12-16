@@ -1,7 +1,6 @@
 import { fileSize, messages, type Locale } from '../i18n';
 import { loadProcessor } from './processor-loader';
 import { clearPreviewComparison, hideGenericWorkspace, renderFilePreview, setPreviewComparison, showGenericWorkspace } from './tool-workspace';
-import { canShareResult, openShareResult } from '../sharing/share-client';
 import { ToolError, type FieldValue, type FileGroup, type ToolResult } from './types';
 import { describeGroup, pageNumbers } from './pdf/page-ranges';
 import { splitEveryN, splitPerFileError } from './pdf/split-groups';
@@ -496,7 +495,6 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
           form,
           locale: config.locale,
           downloadLabel: config.download,
-          shareLabel: copy.shareResult,
           isApp: window.location.pathname.startsWith('/app/') || document.body.classList.contains('app-shell'),
           status,
           urls,
@@ -522,7 +520,6 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
           form,
           locale: config.locale,
           downloadLabel: config.download,
-          shareLabel: copy.shareResult,
           isApp: window.location.pathname.startsWith('/app/') || document.body.classList.contains('app-shell'),
           status,
           urls,
@@ -644,16 +641,6 @@ export function attachBrowserWorkflow(form: HTMLFormElement) {
       const actions = document.createElement('div');
       actions.className = 'result-actions';
       actions.append(link);
-      const output = { blob, filename };
-      if (canShareResult(output)) {
-        const share = document.createElement('button');
-        share.type = 'button';
-        share.className = 'button secondary';
-        share.textContent = copy.shareResult;
-        share.setAttribute('aria-label', `${copy.shareResult} ${filename}`);
-        share.addEventListener('click', () => openShareResult(output));
-        actions.append(share);
-      }
       row.append(file, actions);
       resultList.append(row);
     }

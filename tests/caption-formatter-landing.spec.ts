@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -87,87 +87,8 @@ async function expectFormatted(page: Page, expected: CaptionCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('caption-formatter landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const cases = byName(await loadCases());
-  const worked = cases.get('worked-caption')!;
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/social-tools\/caption-formatter\/$/);
-  await expect(page.getByRole('heading', { name: 'Instagram & LinkedIn Caption Formatter', level: 1 })).toBeVisible();
-
-  for (const id of ['format-a-caption', 'worked-example', 'which-lines-get-a-spacer', 'limits-and-edge-cases']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The guide itself carries no trust phrases and no sample downloads.
-  // (Scoped to .cf-guide: chrome outside this section is not part of this copy.)
-  const guideText = (await page.locator('.cf-guide').textContent())!.toLowerCase();
-  for (const banned of BANNED_PHRASES) {
-    expect(guideText).not.toContain(banned);
-  }
-  await expect(page.locator('.cf-guide a[href^="/examples/"], .cf-guide [download]')).toHaveCount(0);
-
-  // Steps quote the real controls and summary wording.
-  const steps = page.locator('.cf-steps');
-  await expect(steps).toContainText('Draft caption');
-  await expect(steps).toContainText('Format Caption');
-  await expect(steps).toContainText('Preserved blank lines for Instagram/LinkedIn captions.');
-  await expect(steps).toContainText('one U+2800');
-
-  // The worked example is the probe's worked-caption case: input verbatim,
-  // and output with each lone spacer line shown as the <U+2800> annotation.
-  expect(await page.locator('.cf-worked-input').textContent()).toBe(worked.input);
-  const annotated = worked.text
-    .split('\n')
-    .map((line) => (line === SPACER ? '<U+2800>' : line))
-    .join('\n');
-  expect(await page.locator('.cf-worked-output').textContent()).toBe(annotated);
-  expect(annotated).toContain('<U+2800>');
-
-  // Spacer rules as coded: trim first, one spacer per empty-after-trim line.
-  const spacerRules = page.locator('section[aria-labelledby="which-lines-get-a-spacer"]');
-  await expect(spacerRules).toContainText('empty after trimming');
-  await expect(spacerRules).toContainText('Three blank lines in a row become three spacer lines');
-  await expect(spacerRules).toContainText('trimmed at both ends');
-  await expect(spacerRules).toContainText('CRLF pairs are turned into LF');
-
-  const limits = page.locator('section[aria-labelledby="limits-and-edge-cases"]');
-  await expect(limits).toContainText('U+2800 BRAILLE PATTERN BLANK');
-  await expect(limits).toContainText('code point 10240');
-  await expect(limits).toContainText('not U+200B ZERO WIDTH SPACE');
-  await expect(limits).toContainText('leading indentation on a content line is lost');
-  await expect(limits).toContainText('already holding just a U+2800');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.cf-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  const detailText = (await details.evaluate((el) => el.textContent ?? ''));
-  expect(detailText).toContain("input.replace(/\\r\\n/g, '\\n').split('\\n').map((l) => l.trim())");
-  expect(detailText).toContain("l === '' ? '\\u2800' : l");
-  expect(detailText).toContain('Preserved blank lines for Instagram/LinkedIn captions.');
-  expect(detailText).toContain('lone CR');
-  expect(detailText).toContain('single U+2800');
-  expect(detailText).toContain('600 lines');
-  expect(detailText).toContain('120,000 characters');
-  expect(detailText).toContain('no download');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Instagram & LinkedIn Caption Formatter', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('caption-formatter landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/social-tools/caption-formatter/');
 });
 
 test('caption-formatter worked examples replay through the real controls with exact text and codepoints', async ({ page }) => {

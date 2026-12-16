@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,383 +10,36 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing, locale } = Astro.props;
+const { marketing, slug } = Astro.props;
 
-const sections = [
-  { id: 'convert-steps', label: 'Convert SVG to TIFF' },
-  { id: 'worked-example', label: 'Worked example' },
-  { id: 'zip-alpha', label: 'ZIP, one page, alpha' },
-  { id: 'rasterizing', label: 'Rasterizing the SVG' },
-  { id: 'if-it-fails', label: 'If conversion stops' },
-] as const;
-
-const svgToPngHref = localizedPath('/image-tools/svg-to-png/', locale);
-
-// Worked-example numbers verified with .scratch/svg-to-tiff-probe/probe.mjs, which mirrors
-// the two halves of this conversion: (1) the sizing arithmetic in
-// src/tools/image/process-image.ts rasterizeSvg() (per-side length(): missing or percentage
-// falls back to the viewBox side, plain/px numbers parse, anything else settles to 0 =
-// refused, Math.round, then 4,096 px / 12.5 MP caps), and (2) the Magick PNG-to-TIFF half in
-// src/tools/image/image-codecs.ts (frameCount 1, ping + dimension check, autoOrient,
-// ICC-to-sRGB, strip, depth 8; fit-inside Lanczos resize; TIFF encode sets
-// CompressionMethod.Zip only) fed with synthetic RGBA PNGs carrying the pixels the canvas
-// rasterizer is expected to produce for the hand-written fixtures under
-// tests/fixtures/examples/svg-to-tiff/. Equivalence limit: Node cannot run the browser
-// canvas rasterizer, so anti-aliasing, premultiplied-alpha rounding on semi-transparent
-// fills and font substitution are proven only by the live spec replay, which asserts exact
-// pixels on opaque/transparent areas and alpha-exact (RGB within 2) on semi-transparent
-// bands. Byte lengths quoted here are probe output; the spec asserts them strictly in
-// Chromium only for the fully opaque fixtures.
+const svgToTiffChoices = [
+  {
+    situation: 'Artwork bound for a print layout or an archive folder',
+    advice: 'Export with both size fields blank so the TIFF keeps the declared drawing. Lossless compression suits workflows that forbid recompression marks.',
+  },
+  {
+    situation: 'A logo with see-through areas placed over color',
+    advice: 'Convert directly, since the TIFF keeps transparency. No white box appears behind the artwork on colored panels.',
+  },
+  {
+    situation: 'A graphic meant for the web, slides, or a small upload',
+    advice: 'Skip TIFF and choose a lighter web format instead. Print archive files weigh more than screens need.',
+    next: { label: 'Convert SVG to PNG', href: '/image-tools/svg-to-png/' },
+  },
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-
-  <section class="stt-section" aria-labelledby="convert-steps">
-    <h2 id="convert-steps" tabindex="-1">Convert an SVG to TIFF</h2>
-    <ol class="stt-steps">
-      <li>
-        <h3>Choose SVG</h3>
-        <p>Under <strong>Source image</strong>, select <strong>Choose SVG</strong> or drag one <code>.svg</code> file into the area above. One <code>.svg</code> file is converted per run, after it is drawn once to a raster at the size settled from the file itself.</p>
-      </li>
-      <li>
-        <h3>Leave the size blank, or set one side</h3>
-        <p><strong>Width (px)</strong> and <strong>Height (px)</strong> blank keep the raster size settled from the SVG (declared pixels, or the viewBox — see below). One side set scales the other proportionally; both set fit the picture inside them without changing its shape. Those fields resample raster pixels — they never redraw the vector larger. There is no quality slider for TIFF.</p>
-      </li>
-      <li>
-        <h3>Convert SVG to TIFF, then download</h3>
-        <p>Select <strong>Convert SVG to TIFF</strong>, then use <strong>Download image</strong> for the <code>.tiff</code> file. The name keeps the source base name with the extension changed — <code>logo.svg</code> downloads as <code>logo.tiff</code>.</p>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="svg-to-tiff-example">
+    <h2 id="svg-to-tiff-example" tabindex="-1">Example: a vector logo prepared for a print layout</h2>
+    <p>A designer must hand a vector logo to a print shop that only accepts TIFF files. The artwork is self-contained, with a see-through background behind the mark.</p>
+    <p>After choosing the file with Width (px) and Height (px) left blank and selecting Convert SVG to TIFF, the download is a single-page TIFF at the declared drawing size. Placed into the layout, the see-through background stays see-through and the edges render smooth.</p>
   </section>
 
-  <section class="stt-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">Worked example: declared pixels win, quarters keep their alpha</h2>
-    <p class="stt-lede">
-      The check file <code>bands.svg</code> (304 B) declares <code>width="64" height="32"</code> over a
-      <code>viewBox="0 0 128 64"</code>. The declared pixels settle the raster size — 64 × 32 px, not
-      128 × 64 — and the viewBox only scales the artwork into them. Across the width the drawing is an
-      opaque red quarter, a green quarter at fill-opacity 0.25, a purple quarter at fill-opacity 0.75,
-      and an empty quarter with no shape at all. With both size fields blank, the probe TIFF is also
-      64 × 32 px (474 B in the processor-equivalent probe), one page, and the sampled pixels match:
-    </p>
-    <div class="stt-table-wrap" role="region" aria-label="Worked example SVG to TIFF pixels" tabindex="0">
-      <table>
-        <thead>
-          <tr><th scope="col">Pixel</th><th scope="col">SVG fill</th><th scope="col">Downloaded TIFF (RGBA sample)</th></tr>
-        </thead>
-        <tbody>
-          <tr><th scope="row">Red quarter, (8, 16)</th><td>#dc2422, opaque</td><td>220, 36, 34, 255</td></tr>
-          <tr><th scope="row">Green quarter, (24, 16)</th><td>#24b45a, fill-opacity 0.25</td><td>36, 180, 90, alpha 64</td></tr>
-          <tr><th scope="row">Purple quarter, (40, 16)</th><td>#7832a0, fill-opacity 0.75</td><td>120, 50, 160, alpha 191</td></tr>
-          <tr><th scope="row">Empty quarter, (56, 16)</th><td>(no shape)</td><td>0, 0, 0, 0</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p>
-      Setting Width to 32 instead resamples that raster to 32 × 16 px (488 B in the probe); the
-      quarter-centre pixels above — at (4, 8), (12, 8), (20, 8) and (28, 8) — keep the same colours and
-      alpha levels. Setting Width to 128 goes the other way, to 128 × 64 px (724 B in the probe), with the
-      centres again unchanged: the field size stretches or shrinks already-drawn pixels, so enlarging here
-      cannot recover linework finer than the settled raster held. To rasterize bigger, raise the width,
-      height or viewBox inside the SVG file itself first.
-    </p>
-    <p>
-      That TIFF's directory tags read: Compression 8 (ZIP/Deflate), Predictor 2, BitsPerSample 8, 8, 8, 8,
-      SamplesPerPixel 4, Photometric 2 (RGB), ExtraSamples 2 (unassociated alpha). Its single compressed
-      strip is 92 bytes of the 474-byte file. Byte counts here are measured probe output for these flat
-      quarters, not a promised size for every drawing: detailed artwork compresses less well than flat bands.
-    </p>
-  </section>
-
-  <section class="stt-section" aria-labelledby="zip-alpha">
-    <h2 id="zip-alpha" tabindex="-1">ZIP compression on a single page; an alpha sample on every download</h2>
-    <dl class="stt-rows">
-      <div>
-        <dt>ZIP is the only compression choice</dt>
-        <dd>
-          For TIFF the encoder sets ZIP (Deflate) compression and nothing else — there is no quality setting
-          to tune, and no LZW, PackBits or JPEG-in-TIFF option offered here. ZIP compression of the rasterized
-          pixels is lossless, so this write adds no lossy step after drawing. It cannot restore sharpness the
-          settled raster size never captured.
-        </dd>
-      </div>
-      <div>
-        <dt>Four samples per pixel, even when the artwork is fully opaque</dt>
-        <dd>
-          The drawing is rasterized through a PNG intermediate that always carries an alpha channel, and the
-          TIFF write keeps it: four samples per pixel, BitsPerSample 8, 8, 8, 8, ExtraSamples 2. A second
-          check file proves the point — <code>viewbox.svg</code> (182 B, viewBox-only, settled to 48 × 24 px)
-          is fully opaque red and blue halves, yet its probe TIFF (442 B, 59-byte strip) still reads
-          SamplesPerPixel 4 with ExtraSamples 2. Nothing is flattened onto a background colour.
-        </dd>
-      </div>
-      <div>
-        <dt>Semi-transparent and empty areas stay transparent</dt>
-        <dd>
-          In the worked example the green quarter keeps alpha 64, the purple quarter alpha 191 and the empty
-          quarter alpha 0, exactly as rasterized. Check transparent areas over a contrasting background before
-          relying on them. For a file that must open on the web rather than in print or archive software,{' '}
-          <a href={svgToPngHref}>SVG to PNG</a> writes the same raster in the format browsers display.
-        </dd>
-      </div>
-      <div>
-        <dt>One page, one still frame</dt>
-        <dd>
-          TIFF files can contain several pages, but this tool writes a single page from the one rasterized
-          frame. Animation elements are removed before drawing, so an animated SVG contributes a single still
-          picture. Choose TIFF here when a printer, archive or downstream program asks for a TIFF.
-        </dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="stt-section" aria-labelledby="rasterizing">
-    <h2 id="rasterizing" tabindex="-1">Rasterizing first: how the pixel size is settled, and what is omitted</h2>
-    <p>
-      Each side of the raster is settled separately. A plain number or <code>px</code> value is taken as
-      pixels; a missing side or a percentage side falls back to the matching viewBox side. So
-      <code>percent.svg</code> (209 B), declared <code>width="100%" height="100%"</code> over
-      <code>viewBox="0 0 40 20"</code>, settles to 40 × 20 px (434 B probe TIFF, 52-byte strip). Fractional
-      pixels are rounded to whole pixels with halves rounding up: <code>fractional.svg</code> (159 B) at
-      <code>width="32.6px" height="16.4px"</code> settles to 33 × 16 px (418 B probe TIFF, 36-byte strip).
-      Units other than plain numbers or <code>px</code> do not settle at all — <code>width="10mm"</code> or
-      <code>2em</code> is refused even when a viewBox is present, as is a percentage with no viewBox to fall
-      back to. Edit such a file to pixel sizes (or drop the size attributes and keep only the viewBox) before
-      converting.
-    </p>
-    <p>
-      The settled size is also a hard gate, checked before any drawing: over 4,096 px on a side or over
-      12.5 megapixels in total stops the run, and the Width/Height fields cannot rescue it — the cap applies
-      to the file's own size, not the requested field size. The drawing is then rendered at the settled size
-      and drawn to a canvas; scripts do not run in that picture context. Linked images, fonts or styles are
-      omitted — a file that references them still converts, with the notice &ldquo;Some linked images, fonts,
-      or styles were omitted. Only artwork stored inside this file was converted.&rdquo; Files carrying a
-      DOCTYPE or ENTITY declaration are refused outright. Text is drawn with whatever fonts the render can
-      reach, so un-outlined lettering can differ from the designer's intent — outline text in your drawing
-      program first when exact letterforms matter. The raster pixels are normalized to 8-bit sRGB before the
-      TIFF write, which is why every directory tag above reads 8.
-    </p>
-  </section>
-
-  <section class="stt-section" aria-labelledby="if-it-fails">
-    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
-    <p class="stt-lede">
-      A refused run produces no download. The limits and the exact refusal wording are listed below.
-    </p>
-    <details class="stt-technical">
-      <summary>Technical details, limits and failure messages <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="stt-rows stt-rows-failures">
-          <div>
-            <dt>File and dimension limits</dt>
-            <dd>
-              One SVG file up to 16 MB. The raster size settled from the file must be at most 4,096 px on
-              either side and 12.5 megapixels in total, checked before any drawing — shrink a copy first, or
-              edit the size inside the SVG. Width and Height accept whole numbers from 1 to 4,096 px and fit
-              the picture inside the box, without changing its shape.
-            </dd>
-          </div>
-          <div>
-            <dt>Output name and check</dt>
-            <dd>
-              The TIFF takes your file name with its extension replaced by <code>.tiff</code> —{' '}
-              <code>logo.svg</code> becomes <code>logo.tiff</code>. Path separators and control characters
-              in the name are replaced with underscores, and a name left empty once its extension is removed
-              falls back to <code>image</code>. The encoded bytes are re-checked as a TIFF before the download
-              is offered; a failed check stops the run with the encode message below.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
-            <dd>
-              The bytes are not a readable, self-contained SVG with a settled pixel size — commonly a
-              different format renamed to <code>.svg</code>, malformed XML, a DOCTYPE or ENTITY declaration,
-              or a size that settles to nothing (no width, height or viewBox; a percentage with no viewBox;
-              a non-pixel unit such as <code>mm</code> or <code>em</code>; or a zero side). The check reads
-              the file itself, not just the extension. Re-export a genuine SVG at a pixel size and check that
-              it opens outside this tool.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
-            <dd>
-              The size settled from the file is over 4,096 px on a side or over 12.5 megapixels in total.
-              Lower the width, height or viewBox inside the SVG (or convert a smaller copy); typing a smaller
-              Width or Height here cannot rescue it, because the check runs on the file's own size before
-              drawing.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
-            <dd>
-              A Width or Height value was not a whole number from 1 to 4,096 px. Clear the field to keep the
-              settled raster side, or type a valid value and convert again.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
-            <dd>
-              The TIFF encode failed on this device, or the encoded bytes did not re-check as TIFF. Reducing
-              Width or Height is the practical next step.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
-            <dd>
-              The conversion ran out of time on this device. A smaller settled raster is the reliable fix;
-              retrying the same large file usually reaches the same stop.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
-            <dd>
-              The decoding worker itself failed to start on this device. Reload the page and convert again; a
-              file that stops here never reached the file checks above.
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
+  <ToolGuideOptions
+    id="svg-to-tiff-decisions"
+    title="Choosing print-ready or screen-ready output"
+    intro="Match the export to where the picture will live."
+    options={svgToTiffChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .stt-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .stt-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .stt-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .stt-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .stt-section p { margin: 0; max-inline-size: 74ch; overflow-wrap: break-word; }
-  .stt-section a {
-    color: var(--primary-pressed, #1c44dc);
-    text-underline-offset: 3px;
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-  }
-  .stt-section a:hover, .stt-section a:focus-visible { text-decoration-thickness: 2px; }
-  .stt-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-  .stt-lede { max-inline-size: 72ch; }
-
-  /* --- steps --- */
-  .stt-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: stt-step;
-  }
-  .stt-steps li {
-    counter-increment: stt-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .stt-steps li::before {
-    content: counter(stt-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-variant-numeric: tabular-nums;
-  }
-  .stt-steps p { margin: 0; }
-
-  /* --- labelled rows --- */
-  .stt-rows { display: grid; margin: 0; }
-  .stt-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .stt-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .stt-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .stt-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .stt-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
-
-  /* --- technical details --- */
-  .stt-technical { border-block: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .stt-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    cursor: pointer;
-    list-style: none;
-  }
-  .stt-technical summary::-webkit-details-marker { display: none; }
-  .stt-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .stt-technical[open] summary :global(svg) { transform: rotate(90deg); }
-  .stt-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
-  .stt-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  /* --- worked example table --- */
-  .stt-table-wrap {
-    overflow-x: auto;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    max-inline-size: 100%;
-  }
-  .stt-section table {
-    inline-size: 100%;
-    min-inline-size: 34rem;
-    border-collapse: collapse;
-    font-size: 0.9375rem;
-    font-variant-numeric: tabular-nums;
-  }
-  .stt-section th, .stt-section td {
-    padding: 10px 16px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    text-align: start;
-    vertical-align: top;
-  }
-  .stt-section thead th {
-    background: var(--canvas-soft, #f7f7f7);
-    font-weight: 700;
-    color: var(--ink, #333);
-  }
-  .stt-section tbody th { inline-size: 34%; font-weight: 550; color: var(--deep-blue, #051c2c); }
-  .stt-section td { overflow-wrap: anywhere; }
-
-  @media (min-width: 640px) {
-    .stt-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .stt-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .stt-section * { transition: none; }
-  }
-</style>

@@ -1,180 +1,42 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
-interface Props {
-  marketing: ToolMarketingContent;
-  slug: string;
-  locale?: string;
-}
+interface Props { slug: string; marketing: ToolMarketingContent; locale: Locale }
 
-const { marketing } = Astro.props;
-const comparison = marketing.comparison;
+const { slug, marketing } = Astro.props;
+const cropChoices = [
+  {
+    situation: 'Scan borders and wide margins',
+    advice: 'Stay here for borders and margins. The guide shows the kept area before you export.',
+  },
+  {
+    situation: 'Names or numbers must be gone for good',
+    advice: 'Cropping only hides content. Remove sensitive parts from the page instead.',
+    next: { label: 'Remove content with Redact PDF', href: '/pdf-tools/redact-pdf/' },
+  },
+  {
+    situation: 'Whole pages should go instead',
+    advice: 'Drop the unwanted sheets entirely rather than trimming each one.',
+    next: { label: 'Remove pages with Delete PDF Pages', href: '/pdf-tools/delete-pdf-pages/' },
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-  <section class="tool-comparison crop-choice" aria-labelledby="crop-or-redact">
-    <h2 id="crop-or-redact" tabindex="-1">Crop or redact? Decide before you trim</h2>
-    <p class="crop-choice-lead">
-      Cropping trims the visible page to a smaller window called the CropBox. Text and images outside it
-      remain in the PDF and can reappear if someone resets the box. Use <a href="/pdf-tools/redact-pdf/">Redact PDF</a>
-      if you need to remove private information before sharing.
-    </p>
-    <ul class="crop-decisions">
-      <li>
-        <strong>Empty border, page stays:</strong> crop here. Margins and scanner edges are presentation problems, and
-        hiding them outside the CropBox solves them.
-      </li>
-      <li>
-        <strong>Private content outside or at the edge:</strong> redact instead. Redact PDF has tighter limits of its
-        own — up to 10 MB and 30 pages, with exported pages rebuilt as images — so check its limits before you switch.
-      </li>
-      <li>
-        <strong>The whole page should go:</strong> use <a href="/pdf-tools/delete-pdf-pages/">Delete PDF Pages</a>.
-        Cropping a page down to a sliver still leaves the page, and everything hidden on it, in the file.
-      </li>
-    </ul>
-    {comparison && (
-      <div class="comparison-scroll" role="region" aria-label={comparison.title} tabindex="0">
-        <table>
-          <thead>
-            <tr>{comparison.columns.map((label) => <th scope="col">{label || 'Feature'}</th>)}</tr>
-          </thead>
-          <tbody>
-            {comparison.rows.map(([label, ...cells]) => (
-              <tr><th scope="row">{label}</th>{cells.map((cell) => <td>{cell}</td>)}</tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    )}
-    <p>
-      Expect the download to change size only a little: the hidden content remains inside the PDF, so cropping is not a
-      substitute for shrinking a file. If a smaller file is the goal, use
-      <a href="/pdf-tools/compress-pdf/">Compress PDF</a> after you are happy with the visible page area.
-    </p>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="cropped-area-example">
+    <h2 id="cropped-area-example" tabindex="-1">The frame shrinks, the content stays</h2>
+    <p>Take a scanned rental contract with dark borders. Tick the first page and trim the top edge.</p>
+    <p>The download shows the first page narrowed to the kept area. The second page stays full size.</p>
+    <p>Text above the frame leaves the view but stays in the file. Resetting the frame can bring it back.</p>
   </section>
 
-  <section class="howto-card without-artwork crop-steps" aria-labelledby="how-to-crop">
-    <div class="howto-copy">
-      <h2 id="how-to-crop" tabindex="-1">{marketing.howToHeading}</h2>
-      <ol class="howto-steps">
-        <li>
-          <span class="step-num" aria-hidden="true">1</span>
-          <span>
-            Choose one unlocked PDF up to 20 MB and 100 pages. Tick each page you want to trim — pages start unchecked
-            on this page — or use Select all when every page needs the same trim. Checking one page only is a normal,
-            supported case.
-          </span>
-        </li>
-        <li>
-          <span class="step-num" aria-hidden="true">2</span>
-          <span>
-            Preview a checked page, then set Top, Right, Bottom, and Left percentages — decimals such as 12.5% are
-            accepted — or drag the handles on the dashed box. Read the kept-area line and the “Will crop&nbsp;… of
-            … pages by …” summary, and zoom the preview (50% to 500%) if an edge is hard to judge.
-          </span>
-        </li>
-        <li>
-          <span class="step-num" aria-hidden="true">3</span>
-          <span>
-            If no dashed guide appears, read the hint under the percentage fields instead of guessing: it names the
-            missing condition — the viewed page is unchecked, the margins are invalid, or every margin is still 0%.
-            Fix that one condition and the guide appears on the checked page you are viewing.
-          </span>
-        </li>
-        <li>
-          <span class="step-num" aria-hidden="true">4</span>
-          <span>
-            Select <strong>Crop selected pages</strong> and download the result. Open it and confirm the visible area
-            on every cropped page before you share it. If private content lay outside the frame, do not share this
-            copy — redact it with <a href="/pdf-tools/redact-pdf/">Redact PDF</a> instead.
-          </span>
-        </li>
-      </ol>
-    </div>
-    <aside class="public-controls" aria-label="Controls on this page">
-      <h3>What this public page actually offers</h3>
-      <ul>
-        <li>Four percentage fields — Top, Right, Bottom, Left — each from 0% to 95%.</li>
-        <li>Page checkboxes and Select all. The percentages apply only to pages you have checked.</li>
-        <li>
-          A dashed guide on the viewed checked page. Pointer drags land on the nearest 0.1%; a focused handle moves by
-          1% with the arrow keys, or 5% with Shift plus the arrow keys.
-        </li>
-        <li>A kept-area readout, a would-be-crop summary, and one run button: Crop selected pages.</li>
-      </ul>
-      <p>There is no per-page percentage box here: one set of percentages covers every checked page in a run.</p>
-    </aside>
-  </section>
-
-  <section class="features-section crop-rules" aria-labelledby="percentages-and-rotation">
-    <h2 id="percentages-and-rotation" tabindex="-1">Checked pages, repeated percentages and rotated pages</h2>
-
-    <h3>One percentage set, every checked page</h3>
-    <p>
-      Each percentage is taken from the displayed width or height of a checked page. Unchecked pages keep their
-      original size. If two pages need different amounts, run the tool
-      separately on each subset: download the first subset, then crop that smaller visible area again. Percentages in
-      a second run are calculated from the already-cropped visible page, not from the original page behind it.
-    </p>
-
-    <h3>Margins must leave a page behind</h3>
-    <p>
-      Every margin is 0% to 95%, and the opposite pairs must total 95% or less — Top plus Bottom, and Left plus Right —
-      leaving at least 5% of the height and 5% of the width. At least one margin must be above 0% and at least one page
-      must be checked. Typed fields accept decimals; drags round to the nearest 0.1%. If a pair is over-constrained the
-      page warns “Keeps less than 5% — reduce a margin.” before you run.
-    </p>
-
-    <h3>Why the dashed guide can be missing</h3>
-    <p>
-      The guide shows only when three things are true at once: the page in the preview is checked, the margins are
-      valid, and at least one margin is above 0%. Because pages start unchecked here, typing a margin first produces
-      the hint “Check this page to preview its crop guide.” — that is the tool telling you the viewed page is not part
-      of the run yet. The other two hints are “Enter margins from 0 to 95%. Leave at least 5% of the width and
-      height.” and “Enter a margin above 0% to preview.”
-    </p>
-
-    <h3>Rotated pages follow what you see</h3>
-    <p>
-      Top, Right, Bottom, and Left mean the edges as displayed in the preview, including on a rotated page, and the
-      page keeps its rotation in the output. So judge a landscape or sideways page by its on-screen edges rather than
-      by the unrotated sheet behind it, and the same percentages still apply to every checked page in the run.
-    </p>
-  </section>
-
-  <section class="tool-limitations crop-limits" aria-labelledby="limits-before-you-run">
-    <h2 id="limits-before-you-run" tabindex="-1">Limits before you run</h2>
-    <div>
-      <ul class="limit-list">
-        {marketing.limitations?.map((limit) => (
-          typeof limit === 'string' ? <li>{limit}</li> : (
-            <li class="limit-row"><strong>{limit.label}</strong><span>{limit.value}</span></li>
-          )
-        ))}
-      </ul>
-      <p>
-        A password-protected file, or one over those limits, needs a smaller or unlocked copy first — see
-        <a href="/pdf-tools/unlock-pdf/">Unlock PDF</a> if you hold the password. Bookmarks, form fields, and
-        signatures may not carry over. Previewing, cropping, and downloading run on your device; creating a private
-        share for a result up to 10 MB is the separate step that uploads the finished PDF.
-      </p>
-    </div>
-  </section>
+  <ToolGuideOptions
+    id="crop-or-redact"
+    title="Trim the look, or remove the content?"
+    intro="Cropping changes what shows. Pick the tool that matches how gone the content must be."
+    options={cropChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .crop-choice-lead { max-inline-size: 80ch; }
-  .crop-decisions { display: grid; gap: 12px; max-inline-size: 80ch; }
-  .crop-decisions li { border-inline-start: 3px solid var(--primary); padding-inline-start: 14px; }
-  .crop-steps { align-items: start; }
-  .public-controls { border-block-start: 2px solid var(--control); background: var(--canvas-soft); padding: 20px; display: grid; gap: 12px; }
-  .public-controls ul { display: grid; gap: 10px; }
-  .public-controls li { position: relative; padding-inline-start: 20px; }
-  .public-controls li::before { content: ''; position: absolute; inset-block-start: 0.65em; inset-inline-start: 0; inline-size: 6px; block-size: 6px; background: var(--primary); }
-  .crop-rules { display: grid; gap: 16px; max-inline-size: 80ch; }
-  .crop-rules h2 { max-inline-size: none; }
-  .crop-rules :is(p) { margin-block-start: 0; }
-  .crop-limits p { margin-block-start: 16px; max-inline-size: var(--reading); }
-</style>

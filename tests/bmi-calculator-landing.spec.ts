@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -47,82 +47,8 @@ async function outputRows(page: Page) {
   );
 }
 
-test('bmi-calculator landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/utilities-tools\/bmi-calculator\/$/);
-  await expect(page.getByRole('heading', { name: 'BMI Calculator', level: 1 })).toBeVisible();
-
-  for (const id of ['calculate-bmi', 'worked-examples', 'how-bmi-is-calculated', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and outputs; there is no example download.
-  const steps = page.locator('.bmi-steps');
-  await expect(steps).toContainText('Weight (kg)');
-  await expect(steps).toContainText('Height (cm)');
-  await expect(steps).toContainText('Calculate BMI');
-  await expect(steps).toContainText('Category');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|no uploads? required|zero uploads|100% local/i,
-  );
-
-  // Health honesty: the result is screening arithmetic and the tool's band only.
-  const intro = page.locator('section[aria-labelledby="calculate-bmi"]');
-  await expect(intro).toContainText('screening arithmetic');
-  await expect(intro).toContainText('not a diagnosis');
-  await expect(intro).toContainText('not medical advice');
-
-  // Worked examples carry the probe-verified outputs, including both band edges.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('22.86');
-  await expect(examples).toContainText('17.96');
-  await expect(examples).toContainText('24.98');
-  await expect(examples).toContainText('25.31');
-  await expect(examples).toContainText('25.00');
-  await expect(examples).toContainText('30.00');
-  await expect(examples).toContainText('BMI 25.0 (Overweight)');
-  await expect(examples).toContainText('BMI 25.0 (Normal range)');
-
-  // Band table uses this tool's labels and edge ownership from the code.
-  const how = page.locator('section[aria-labelledby="how-bmi-is-calculated"]');
-  await expect(how).toContainText('Underweight');
-  await expect(how).toContainText('Below 18.5');
-  await expect(how).toContainText('18.5 to below 25');
-  await expect(how).toContainText('25 to below 30');
-  await expect(how).toContainText('30 or more');
-
-  // Visible limits name the clamped blank-field behaviour.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('BMI 4.0 (Underweight)');
-  await expect(limits).toContainText('BMI 280.0 (Obese)');
-  await expect(limits).toContainText('not a diagnosis');
-
-  // Technical detail stays in a closed disclosure until opened.
-  const details = page.locator('.bmi-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('18.50');
-  await expect(details).toContainText('163.27');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'BMI Calculator', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('bmi-calculator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/utilities-tools/bmi-calculator/');
 });
 
 test('bmi-calculator replay through the real controls: fixture cases produce the exact headline and rows, including band edges', async ({ page }) => {

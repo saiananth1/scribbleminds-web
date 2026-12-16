@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const timeChoices = [
+  {
+    situation: 'Adding a shift length to a morning start',
+    advice: 'Stay in add mode with the Start time and the Hours, Minutes, and Seconds boxes. A 09:30 start plus 2 hours and 30 minutes lands on 12:00:00.',
+  },
+  {
+    situation: 'Finding the gap between clock-in and clock-out',
+    advice: 'Switch Mode to difference and fill both Start and End. The answer reports hours, minutes, and seconds plus the total in minutes.',
+    next: { label: 'Span calendar dates in Duration Calculator', href: '/utilities-tools/duration-calculator/' },
+  },
+  {
+    situation: 'Counting back from a deadline',
+    advice: 'Switch Mode to subtract and enter the deadline in Start with the lead time in the duration boxes. Results before dawn roll back to the previous evening clock time.',
+    next: { label: 'Count calendar days in Date Difference Calculator', href: '/utilities-tools/date-difference/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="time-calculator-example">
+    <h2 id="time-calculator-example" tabindex="-1">Example: a morning shift ending at noon</h2>
+    <p>Choose add in Mode, type 09:30 in Start, and set Hours to 2 and Minutes to 30. Select Time Calculator and the answer reads 12:00:00.</p>
+    <p>The tool carries leftover minutes into hours and wraps past midnight to the next morning. Seconds are optional in Start, so 09:30 and 09:30:00 give the same result.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="time-calculator-decisions"
+    title="Choosing add, subtract, or difference"
+    intro="Pick the mode that matches your question, then fill only the boxes that mode needs."
+    options={timeChoices}
+  />
+</ToolLandingGuide>

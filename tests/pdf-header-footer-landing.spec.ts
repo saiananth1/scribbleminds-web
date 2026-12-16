@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
@@ -61,70 +61,8 @@ async function runAndDownload(page: Page, label: string) {
   return download(page, link);
 }
 
-test('pdf-header-footer landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/pdf-header-footer/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/pdf-header-footer\/$/);
-  await expect(page.getByRole('heading', { name: 'Add PDF Header & Footer Stamp', level: 1 })).toBeVisible();
-
-  // Section shell: section headings focusable, back-to-tool links.
-  for (const id of ['label-position', 'header-steps', 'literal-text', 'collision-check', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Neither wider top/bottom placement nor page numbers exist despite the tool name.
-  const position = page.locator('section[aria-labelledby="label-position"]');
-  await expect(position).toContainText('48 pt from the left edge');
-  await expect(position).toContainText('baseline 28 pt below the top edge');
-  await expect(position).toContainText('does not add a footer line');
-  await expect(position).toContainText('does not add page numbers');
-  await expect(position).toContainText('1,527 bytes');
-  await expect(position).toContainText('2,313-byte');
-  await expect(position).toContainText('x = 224 pt');
-
-  // Steps quote the real controls; no downloadable examples anywhere in the guide.
-  const steps = page.locator('.hf-steps');
-  await expect(steps).toContainText('Choose PDF');
-  await expect(steps).toContainText('Choose file');
-  await expect(steps).toContainText('Header label');
-  await expect(steps).toContainText('CONFIDENTIAL');
-  await expect(steps).toContainText('Add Header/Footer');
-  await expect(steps).toContainText('-header-footer.pdf');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(
-    /runs in your browser|no sign-?up required|original stays intact|no uploads? required|zero uploads/i,
-  );
-
-  // Literal text: no tokens, DOC fallback, ASCII replacement, fixed-size overflow.
-  const literal = page.locator('section[aria-labelledby="literal-text"]');
-  await expect(literal).toContainText('No page, date or total tokens');
-  await expect(literal).toContainText('{page}');
-  await expect(literal).toContainText('{total}');
-  await expect(literal).toContainText('{date}');
-  await expect(literal).toContainText('falls back to DOC');
-  await expect(literal).toContainText('replaced with spaces');
-
-  // Collision warning and the verbatim refusal messages.
-  await expect(page.locator('section[aria-labelledby="collision-check"]')).toContainText('drawn over the page content at a fixed spot');
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('Could not read "notes.pdf" as an unlocked PDF.');
-  await expect(failures).toContainText('Choose an unlocked PDF file first.');
-  await expect(failures.locator('a[href="/pdf-tools/unlock-pdf/"]')).toBeVisible();
-
-  // This tool defines no FAQs: visible list and structured data agree on none.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  expect(jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBeUndefined();
-
-  expect(uploads).toEqual([]);
+test('pdf-header-footer landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/pdf-header-footer/');
 });
 
 test('private fixture files match the probe: input has no stamps, output carries CONFIDENTIAL at the probed position', async () => {
@@ -187,7 +125,7 @@ test('pdf-header-footer landing reflows at tablet and desktop widths without hor
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/pdf-header-footer/');
     await expectPublicGuide(page);
-    await expect(page.locator('#label-position')).toBeVisible();
+    await expect(page.locator('.guide-tip')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

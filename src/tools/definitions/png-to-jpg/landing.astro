@@ -1,208 +1,45 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 
-interface Props {
-  marketing: ToolMarketingContent;
-  slug: string;
-  locale: Locale;
-}
+interface Props { slug: string; marketing: ToolMarketingContent }
 
-const { marketing, locale } = Astro.props;
-const webpHref = localizedPath('/image-tools/png-to-webp/', locale);
+const { slug, marketing } = Astro.props;
+const howToSteps = [
+  "Choose a still PNG.",
+  "Leave the size fields blank for the original dimensions, or enter the largest width and height that fit.",
+  "Select Convert PNG to JPG. Check the preview and download the JPG.",
+];
+const settingChoices = [
+  {
+    situation: 'Photo or screenshot for an upload form',
+    advice: 'Convert with blank size fields at quality 92, then compare the download with the byte limit. If it overshoots, fit Width (px) before dropping quality further.',
+    next: { label: 'Compress the JPG copy', href: '/image-tools/compress-image/' },
+  },
+  {
+    situation: 'Logo or icon with a clear background',
+    advice: 'Keep the PNG when the graphic must sit over colored backgrounds or stay pixel-exact. JPG flattens transparency and can soften thin lines.',
+    next: { label: 'Convert JPG back to PNG', href: '/image-tools/jpg-to-png/' },
+  },
+  {
+    situation: 'File still too large after converting',
+    advice: 'Fit both dimensions to the display size the destination actually needs, then lower quality in small steps while checking edges for blur.',
+    next: { label: 'Shrink pixel dimensions', href: '/image-tools/resize-image/' },
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-
-  <section class="pj-section" aria-labelledby="choose-the-format">
-    <h2 id="choose-the-format" tabindex="-1">Convert only when JPG is the destination format</h2>
-    <p class="pj-lede">
-      “PNG to JPG” is a destination-format decision, not a general tidying-up step. Run these checks in order; the
-      first one that settles the format wins.
-    </p>
-    <ol class="pj-checks">
-      <li>
-        <strong>Does the upload explicitly require JPG?</strong>
-        <span>
-          If a form, portal or email instruction says .jpg/.jpeg only — or names a maximum width and height in JPG —
-          convert here and keep your PNG as the master. If it says “image”, “photo” or lists PNG as accepted, JPG
-          buys you nothing except a white background and a lossy copy.
-        </span>
-      </li>
-      <li>
-        <strong>Must the background show through?</strong>
-        <span>
-          Logos, stickers, product cut-outs and overlays are usually placed over coloured or dark backgrounds later.
-          White baked into a JPG cannot be removed again, so keep the PNG whenever transparency might still be
-          needed — even if today&rsquo;s page happens to be white.
-        </span>
-      </li>
-      <li>
-        <strong>Will anyone edit this image again?</strong>
-        <span>
-          PNG is lossless: re-saving it does not degrade it. JPG quantises colour every save, so an edited-then-JPG
-          workflow should always start from the kept PNG original, with the JPG treated as a one-way export for a
-          single destination.
-        </span>
-      </li>
-      <li>
-        <strong>Is this for the web, and does the recipient accept WebP?</strong>
-        <span>
-          WebP can carry transparency, which JPG cannot, so for web delivery where the background must show through
-          and the receiver accepts .webp, consider <a href={webpHref}>PNG to WebP</a> instead of flattening onto
-          white here. If the receiver is a form that only lists JPG/JPEG, that option closes.
-        </span>
-      </li>
-    </ol>
-
-    <div class="pj-scroll" role="region" aria-labelledby="choose-the-format" tabindex="0">
-      <table>
-        <caption class="visually-hidden">Which format to choose for a PNG, by destination</caption>
-        <thead>
-          <tr><th scope="col">Your situation</th><th scope="col">Keep / choose</th><th scope="col">Why</th></tr>
-        </thead>
-        <tbody>
-          <tr>
-            <th scope="row">Upload page or instructions require JPG/JPEG</th>
-            <td>Convert here</td>
-            <td>The format is dictated. Accept the white composite and the lossy step, and keep the PNG master.</td>
-          </tr>
-          <tr>
-            <th scope="row">Image will sit on a coloured, dark or changing background</th>
-            <td>Keep PNG</td>
-            <td>JPG would bake white into every transparent pixel, leaving a visible rectangle.</td>
-          </tr>
-          <tr>
-            <th scope="row">Web delivery, transparency needed, .webp is accepted</th>
-            <td>Consider WebP</td>
-            <td>WebP keeps an alpha channel, so the background shows through without flattening first.</td>
-          </tr>
-          <tr>
-            <th scope="row">Opaque photo-like PNG, destination restricts size or format</th>
-            <td>JPG may help</td>
-            <td>With no transparency to lose, JPEG&rsquo;s lossy compression usually shrinks photographic detail
-              well. Check the download&rsquo;s byte size before replacing the PNG.</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+<ToolLandingGuide {slug} marketing={{ ...marketing, howToSteps }}>
+  <section class="guide-tip" aria-labelledby="guide-tip">
+    <h2 id="guide-tip" tabindex="-1">Check the background before exporting</h2>
+    <p>JPG replaces transparent areas with white. Keep the PNG for a logo that needs to sit over a coloured background.</p>
+    <p>Leave quality blank to start at 92. If the result is still too large, reduce the width before lowering quality further.</p>
   </section>
-
-  <section aria-labelledby="dimensions-and-quality">
-    <h2 id="dimensions-and-quality" tabindex="-1">Control size without stretching</h2>
-    <p>Leave the size fields blank to keep the original dimensions. Enter one side to scale proportionally or both to fit inside a box. Quality ranges from 1 to 100 and defaults to 92. A flat graphic can take more space as a JPG, so check the file size and the edges of small text before replacing a PNG.</p>
-  </section>
-
-  <section class="pj-section" aria-labelledby="still-png-inputs">
-    <h2 id="still-png-inputs" tabindex="-1">Still PNGs only: APNG, caps and what is stripped</h2>
-    <dl class="pj-limitlist">
-      <div>
-        <dt>One still PNG</dt>
-        <dd>
-          Choose a single still PNG (.png). Animated PNGs (APNG) are rejected outright rather than silently reduced
-          to one frame: if your file is animated, export the frame you want as a still PNG in your editor first,
-          then convert that. Choose the file, leave the size and quality fields blank for the original dimensions
-          at quality 92 (or set a bounding box), select <strong>Convert PNG to JPG</strong>, check the preview, and
-          download the JPG.
-        </dd>
-      </div>
-      <div>
-        <dt>Input caps</dt>
-        <dd>
-          Up to 20&nbsp;MB, at most 16&nbsp;megapixels and 8,192&nbsp;pixels on either side. A file over any of these is
-          refused with a message naming the pixel limits — resize the source first and try again. The resized output
-          is held to the same pixel limits, and each requested side must be a whole number from 1 to 8,192.
-        </dd>
-      </div>
-      <div>
-        <dt>Output</dt>
-        <dd>The JPG has a white background where the PNG was transparent. A fresh export drops embedded metadata from the source file.</dd>
-      </div>
-      <div>
-        <dt>On your device</dt>
-        <dd>
-          Conversion runs in this browser tab; your PNG is not uploaded to make the JPG. Only if you explicitly create
-          a share link does a file leave the device, under that separate flow&rsquo;s terms.
-        </dd>
-      </div>
-    </dl>
-  </section>
+  <ToolGuideOptions
+    id="when-jpg-beats-png"
+    title="When does JPG beat keeping the PNG?"
+    intro="JPG suits photos and uploads with byte limits. PNG stays better for transparency and razor-sharp graphics."
+    options={settingChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .pj-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .pj-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .pj-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .pj-lede, .pj-section p { max-inline-size: 74ch; }
-  .pj-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .pj-section a:hover, .pj-section a:focus-visible { text-decoration-thickness: 2px; }
-  .pj-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- source vs composite pair --- */
-
-  /* --- edge swatches --- */
-
-  /* --- format checks --- */
-  .pj-checks { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; counter-reset: pjcheck; }
-  .pj-checks li {
-    display: grid;
-    gap: 4px;
-    padding-block: 16px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    counter-increment: pjcheck;
-  }
-  .pj-checks li:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .pj-checks strong { color: var(--deep-blue, #051c2c); font-weight: 600; }
-  .pj-checks strong::before {
-    content: counter(pjcheck) '. ';
-    color: var(--primary-pressed, #1c44dc);
-    font-variant-numeric: tabular-nums;
-  }
-  .pj-checks span { max-inline-size: 74ch; }
-  .pj-scroll { overflow-x: auto; min-inline-size: 0; }
-  .pj-scroll:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 2px; }
-  .pj-section table { inline-size: 100%; min-inline-size: 34rem; border-collapse: collapse; }
-  .pj-section :is(td, th) {
-    text-align: start;
-    vertical-align: top;
-    padding: 16px;
-    border-block-end: 1px solid var(--line, #e6e6e6);
-    line-height: 1.55;
-    font-weight: 400;
-  }
-  .pj-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
-  .pj-section thead { background: var(--hover-gray, #f1f3fd); }
-  .pj-section tbody th { inline-size: 24%; }
-
-  /* --- bounding box --- */
-
-  /* --- limits --- */
-  .pj-limitlist { display: grid; margin: 0; }
-  .pj-limitlist > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line-strong, #d0d0d0);
-    min-inline-size: 0;
-  }
-  .pj-limitlist > div:last-child { border-block-end: 1px solid var(--line-strong, #d0d0d0); }
-  .pj-limitlist dt { font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .pj-limitlist dd { margin: 0; max-inline-size: 76ch; }
-  @media (min-width: 640px) {
-    .pj-limitlist > div { grid-template-columns: 11rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-</style>

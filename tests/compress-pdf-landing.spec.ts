@@ -49,19 +49,14 @@ test('compression guide explains limits and keeps FAQs aligned with structured d
   await page.goto('/pdf-tools/compress-pdf/');
   await expect(page.locator('.tool-example, [href^="/examples/"], [src^="/examples/"]')).toHaveCount(0);
 
-  const details = page.locator('.technical');
-  const summary = details.locator('summary');
-  await expect(details.locator('div')).toBeHidden();
-  await summary.press('Enter');
-  await expect(details.locator('div')).toBeVisible();
+  const technical = page.locator('.technical');
+  await expect(technical.locator('summary, details, ul, ol')).toHaveCount(0);
   for (const fact of ['qpdf', '1,700 px', '1,100 px', 'digital signature']) {
-    await expect(details).toContainText(fact);
+    await expect(technical).toContainText(fact);
   }
-  await summary.press('Space');
-  await expect(details.locator('div')).toBeHidden();
-  await expect(page.locator('.tool-links a')).toHaveCount(3);
+  await expect(page.locator('.tool-cards a')).toHaveCount(5);
   await expect(page.locator('.guides a')).toHaveCount(2);
-  for (const link of await page.locator('.tool-links a, .guides a').all()) {
+  for (const link of await page.locator('.tool-cards a, .guides a').all()) {
     const response = await page.request.get((await link.getAttribute('href'))!);
     expect(response.ok()).toBe(true);
   }
@@ -92,15 +87,36 @@ test('lower guide and FAQs read top to bottom at phone, tablet and desktop width
       expect((await page.locator('.level-guide').boundingBox())!.height).toBeLessThan(500);
     }
     const blocks = await page.locator(
-      '#compress-steps, .howto-steps, .screen, #how-it-works, .zoom, .technical, #portal-limit, .tool-links, #faq-title, .faq-list, #guides-title, .guides',
+      '#how-it-works, .zoom, .technical, #portal-limit, .tool-cards, #everything, #faq-title, .faq-list, #guides-title, .guides',
     ).evaluateAll(nodes => nodes.map(node => {
       const { left, top, bottom } = node.getBoundingClientRect();
       return { left, top, bottom };
     }));
-    expect(blocks).toHaveLength(12);
+    expect(blocks).toHaveLength(10);
     for (const [index, block] of blocks.entries()) {
       expect(block.left).toBeCloseTo(blocks[0].left, 0);
       if (index) expect(block.top).toBeGreaterThanOrEqual(blocks[index - 1].bottom);
+    }
+    // The how-to heading sits inside the tinted band, inset by its padding —
+    // aligned with the steps, above them.
+    const heading = await page.locator('#compress-steps').evaluate(node => {
+      const { left, top } = node.getBoundingClientRect();
+      return { left, top };
+    });
+    // Steps + screenshot read stacked on phones, side by side on tablet/desktop.
+    const pair = await page.locator('.howto-steps, .screen').evaluateAll(nodes => nodes.map(node => {
+      const { left, top, bottom } = node.getBoundingClientRect();
+      return { left, top, bottom };
+    }));
+    expect(pair).toHaveLength(2);
+    expect(heading.left).toBeCloseTo(pair[0].left, 0);
+    expect(heading.top).toBeLessThan(pair[0].top);
+    if (width < 768) {
+      expect(pair[1].left).toBeCloseTo(pair[0].left, 0);
+      expect(pair[1].top).toBeGreaterThanOrEqual(pair[0].bottom);
+    } else {
+      expect(pair[1].left).toBeGreaterThan(pair[0].left);
+      expect(pair[1].top).toBeLessThan(pair[0].bottom);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await expect(page.locator('.tool-section-links')).toHaveCount(0);

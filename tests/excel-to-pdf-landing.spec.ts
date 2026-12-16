@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -40,67 +40,8 @@ async function readPdfPages(bytes: Buffer) {
   }
 }
 
-test('excel-to-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/excel-to-pdf/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/excel-to-pdf\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert Excel to PDF', level: 1 })).toBeVisible();
-
-  for (const id of ['convert-steps', 'file-requirements', 'page-setup', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The published files really are the verified workbook and its conversion.
-  const publishedXlsx = await readFile(exampleXlsx);
-  expect(publishedXlsx.length).toBe(5498);
-  expect(publishedXlsx.subarray(0, 4).toString('hex')).toBe('504b0304'); // ZIP/OOXML magic
-  const publishedPdf = await readFile(examplePdf);
-  expect(publishedPdf.length).toBe(10775);
-  expect(publishedPdf.subarray(0, 5).toString()).toBe('%PDF-');
-  const publishedPages = await readPdfPages(publishedPdf);
-  expect(publishedPages).toHaveLength(2);
-  expect(publishedPages[0]).toContain('Scribbleminds Budget Review');
-  expect(publishedPages[0]).toContain('40');
-  expect(publishedPages[0]).toContain('50');
-  expect(publishedPages[1]).toContain('Second sheet carryover line');
-
-  // Steps quote the real controls; requirements carry caps and sheet behavior.
-  const steps = page.locator('.ex-steps');
-  await expect(steps).toContainText('Choose Excel');
-  await expect(steps).toContainText('Convert Excel to PDF');
-  await expect(steps).toContainText('Convert Excel to PDF');
-  await expect(steps).toContainText('243 MB');
-  const requirements = page.locator('.ex-rows').first();
-  await expect(requirements).toContainText('10 MB');
-  await expect(requirements).toContainText('print area');
-  await expect(requirements).toContainText('Visible sheets start on separate pages');
-  await expect(requirements).toContainText('tab order');
-  await expect(page.locator('section[aria-labelledby="page-setup"]')).toContainText('Scale to Fit');
-  await expect(page.locator('section[aria-labelledby="page-setup"] a[href="/pdf-tools/compress-pdf/"]')).toBeVisible();
-  await expect(page.locator('section[aria-labelledby="if-it-fails"]')).toContainText('could not be converted. Choose a valid, unlocked .xlsx file.');
-  await expect(page.locator('section[aria-labelledby="if-it-fails"]')).toContainText('password-protected. Remove the password in Excel');
-
-  // Visible FAQs and structured data align 1:1.
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('excel-to-pdf landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/excel-to-pdf/');
 });
 
 test('excel-to-pdf test fixture runs through the real controls: both sheets, evaluated formulas, no upload', async ({ page }) => {

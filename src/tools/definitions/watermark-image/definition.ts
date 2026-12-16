@@ -64,10 +64,9 @@ export default {
             body: 'Apply watermarks from Chrome, Safari, Firefox, or Edge on your phone, tablet, or computer. Sideways camera shots are auto-oriented using EXIF tags before saving.',
           },
           {
-            icon: 'share',
-            title: 'Instant Download or Recipient-Only Sharing',
-            body: 'Save the finished PNG straight to your device, or use Share privately on eligible exports up to 10 MB to create an expiring link locked to one verified email.',
-            links: [{ label: 'Shared files', href: '/shared-files/' }],
+            icon: 'download',
+            title: 'Instant Download',
+            body: 'Save the finished PNG straight to your device.',
           },
         ],
         howToHeading: 'How to Watermark an Image Online for Free',
@@ -75,7 +74,7 @@ export default {
           'Pick or drop a supported photo or graphic (up to 16 MB) into the watermark workspace.',
           'Choose Text mode and type up to 100 characters, or choose Logo image mode and pick a second image file as the mark.',
           'Set placement, size, and Watermark opacity (%) until the balance matches your layout, then click Watermark image.',
-          'Preview the output and download your watermarked PNG, or send an expiring private share link.',
+          'Preview the output and download your watermarked PNG.',
         ],
         artworkVariant: 'image-edit',
         faqsHeading: 'Watermark Image FAQs',
@@ -108,7 +107,7 @@ export default {
           {
             question: 'Is Watermark image free on mobile without creating an account?',
             answer:
-              'Yes. Guest visitors can watermark images for free on iOS, Android, Mac, Windows, and Linux without signing up. Sign-in is only needed if you choose Share privately afterward on a PNG up to 10 MB.',
+              'Yes. Guest visitors can watermark images for free on iOS, Android, Mac, Windows, and Linux without signing up. Nothing is uploaded.',
           },
         ],
         relatedSlugs: ['photo-editor', 'crop-image', 'compress-image', 'resize-image', 'watermark-pdf', 'png-to-jpg'],

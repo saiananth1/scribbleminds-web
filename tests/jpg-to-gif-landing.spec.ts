@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -81,144 +81,8 @@ async function convert(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('jpg-to-gif landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/jpg-to-gif/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/jpg-to-gif\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert JPG to GIF', level: 1 })).toBeVisible();
-
-  // Section shell: focusable headings, back-to-tool link, technical detail closed.
-  for (const id of ['convert-steps', 'worked-example', 'palette-orientation', 'limits-and-failures']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  expect(await page.locator('.jg-technical').evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // No downloadable examples, and none of the banned trust phrases in the visible guide copy.
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  // The private fixture pair really is the 4,155-byte JPG and its 4,855-byte GIF.
-  const jpgBytes = await readFile(publishedJpg);
-  const gifBytes = await readFile(publishedGif);
-  expect(jpgBytes.length).toBe(4_155);
-  expect([...jpgBytes.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
-  await expect(sharp(jpgBytes).metadata()).resolves.toMatchObject({ width: 256, height: 64, hasAlpha: false, mediaType: 'image/jpeg' });
-  expect(await pixel(jpgBytes, 16, 16)).toEqual([220, 36, 34, 255]);
-  expect(await pixel(jpgBytes, 192, 16)).toEqual([32, 120, 209, 255]); // decoded blue is 209, not the written 208
-  expect(await pixel(jpgBytes, 0, 48)).toEqual([0, 136, 254, 255]);
-  expect(await uniqueRegion(jpgBytes, 32, 64)).toBe(7_288); // gradient strip colours before the palette
-
-  expect(gifBytes.length).toBe(4_855);
-  expect(gifBytes.subarray(0, 6).toString('ascii')).toBe('GIF89a');
-  expect(gifBytes.readUInt16LE(6)).toBe(256);
-  expect(gifBytes.readUInt16LE(8)).toBe(64);
-  expect(gifBytes[10]).toBe(0xf7); // GCT present, 2^((0xf7 & 7) + 1) = 256 entries
-  await expect(sharp(gifBytes).metadata()).resolves.toMatchObject({ format: 'gif', width: 256, height: 64, pages: 1, hasAlpha: false, isPalette: true });
-  expect(await pixel(gifBytes, 16, 16)).toEqual([220, 36, 34, 255]); // flat colour kept at the decoded value
-  expect(await pixel(gifBytes, 192, 16)).toEqual([32, 120, 209, 255]);
-  expect(await pixel(gifBytes, 0, 48)).toEqual([7, 136, 248, 255]); // strip pixel merged to a palette entry
-  expect(await pixel(gifBytes, 128, 48)).toEqual([119, 136, 136, 255]);
-  expect(await pixel(gifBytes, 255, 48)).toEqual([247, 136, 8, 255]);
-  expect(await uniqueRegion(gifBytes, 32, 64)).toBe(254); // strip after palette reduction
-  expect(await uniqueRegion(gifBytes, 0, 64)).toBe(255);
-
-  // Oriented fixture pair: stored 96 x 48 orientation 6, GIF transposed to 48 x 96.
-  const orientedJpgBytes = await readFile(publishedOrientedJpg);
-  const orientedGifBytes = await readFile(publishedOrientedGif);
-  expect(orientedJpgBytes.length).toBe(1_059);
-  expect([...orientedJpgBytes.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
-  await expect(sharp(orientedJpgBytes).metadata()).resolves.toMatchObject({ width: 96, height: 48, orientation: 6, hasAlpha: false });
-  const orientedMeta = await sharp(orientedJpgBytes).metadata();
-  expect(orientedMeta.autoOrient).toMatchObject({ width: 48, height: 96 });
-  expect(await pixel(orientedJpgBytes, 12, 24)).toEqual([220, 36, 34, 255]); // stored left half
-  expect(await pixel(orientedJpgBytes, 84, 24)).toEqual([32, 120, 209, 255]); // stored right half
-
-  expect(orientedGifBytes.length).toBe(151);
-  expect(orientedGifBytes.subarray(0, 6).toString('ascii')).toBe('GIF89a');
-  expect(orientedGifBytes.readUInt16LE(6)).toBe(48);
-  expect(orientedGifBytes.readUInt16LE(8)).toBe(96);
-  expect(orientedGifBytes[10]).toBe(0xf0); // GCT present, 2^((0xf0 & 7) + 1) = 2 entries
-  await expect(sharp(orientedGifBytes).metadata()).resolves.toMatchObject({ format: 'gif', width: 48, height: 96, pages: 1, hasAlpha: false, isPalette: true });
-  expect(await pixel(orientedGifBytes, 24, 12)).toEqual([220, 36, 34, 255]); // stored left half now across the top
-  expect(await pixel(orientedGifBytes, 24, 84)).toEqual([32, 120, 209, 255]); // stored right half now across the bottom
-
-  // Steps quote the real controls; there is no quality field for GIF output.
-  const steps = page.locator('.jg-steps');
-  await expect(steps).toContainText('Source image');
-  await expect(steps).toContainText('Choose JPG');
-  await expect(steps).toContainText('.jpeg');
-  await expect(steps).toContainText('renamed to .jpg');
-  await expect(steps).toContainText('Width (px)');
-  await expect(steps).toContainText('Height (px)');
-  await expect(steps).toContainText('no quality field');
-  await expect(steps).toContainText('Convert JPG to GIF');
-  await expect(steps).toContainText('photo.gif');
-
-  // Worked example carries the probe-verified dimensions, bytes and pixel outcomes.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('256 × 64');
-  await expect(worked).toContainText('4,155 bytes');
-  await expect(worked).toContainText('4,855-byte GIF89a');
-  await expect(worked).toContainText('220, 36, 34, 255');
-  await expect(worked).toContainText('32, 120, 209, 255');
-  await expect(worked).toContainText('7,288 distinct RGB colours');
-  await expect(worked).toContainText('254');
-  await expect(worked).toContainText('0, 136, 254');
-  await expect(worked).toContainText('7, 136, 248');
-  await expect(worked).toContainText('119, 136, 136');
-  await expect(worked).toContainText('247, 136, 8');
-  await expect(worked).toContainText('is 23');
-  await expect(worked).toContainText('128 × 32');
-  await expect(worked).toContainText('2,215 bytes');
-
-  // Palette/orientation section: 256-entry ceiling, no dither control, orientation applied, PNG sibling.
-  const palette = page.locator('section[aria-labelledby="palette-orientation"]');
-  await expect(palette).toContainText('up to 256');
-  await expect(palette).toContainText('no palette-size, dither or quality control');
-  await expect(palette).toContainText('fully opaque');
-  await expect(palette).toContainText('96 × 48');
-  await expect(palette).toContainText('48 × 96');
-  await expect(palette).toContainText('151-byte');
-  await expect(palette).toContainText('8-bit sRGB');
-  await expect(page.locator('a[href="/image-tools/jpg-to-png/"]').first()).toBeVisible();
-
-  // Limits and refusals live in closed detail until opened, then quote the real messages.
-  const details = page.locator('.jg-technical');
-  await expect(details.locator('> div')).toBeHidden();
-  await details.locator('summary').press('Enter');
-  await expect(details.locator('> div')).toBeVisible();
-  await expect(details).toContainText('16 MB');
-  await expect(details).toContainText('4,096 px');
-  await expect(details).toContainText('12.5 megapixels');
-  await expect(details).toContainText('This file could not be read as a supported image. Choose a valid file in one of the listed formats.');
-  await expect(details).toContainText('This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.');
-  await expect(details).toContainText('Check the image settings and try again.');
-  await expect(details).toContainText('The requested image could not be encoded. Try a smaller image or another output format.');
-  await expect(details).toContainText('Processing took too long on this device. Try a smaller image or fewer frames.');
-  await expect(details).toContainText('The image processor could not start. Reload the page or try a current browser.');
-
-  // Visible FAQs and structured data align 1:1 (6 generated questions for this pair).
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('jpg-to-gif landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/jpg-to-gif/');
 });
 
 test('jpg-to-gif test fixture runs through the real controls: GIF89a header, dimensions, flat and merged-strip pixels, width fit, oriented transpose', async ({ page }, testInfo) => {
@@ -307,7 +171,7 @@ test('jpg-to-gif landing reflows at tablet and desktop widths without horizontal
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/jpg-to-gif/');
     await expectPublicGuide(page);
-    await expect(page.locator('.jg-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

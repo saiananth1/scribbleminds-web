@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'The package will sell outside North America',
+    advice: 'Choose EAN-13, which carries the worldwide retail format that international checkout scanners expect.',
+    next: { label: 'Generate EAN-13 retail codes', href: '/utilities-tools/ean-barcode/' },
+  },
+  {
+    situation: 'The code tracks bins, shelves, or serials with letters',
+    advice: 'Use the general barcode tool, which encodes letters and longer serials instead of fixed retail digits.',
+    next: { label: 'Generate Code 128B labels', href: '/utilities-tools/barcode-generator/' },
+  },
+  {
+    situation: 'Shoppers should reach a page by pointing a phone at the label',
+    advice: 'Encode the address as a QR code, which phone cameras read without a dedicated scanner.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="upc-barcode-example">
+    <h2 id="upc-barcode-example" tabindex="-1">Example: a market-stall jar gets a scannable label</h2>
+    <p>A jam maker preparing labels for a weekend stall types <code>03600029145</code> into the field and selects <strong>Generate UPC-A</strong>.</p>
+    <p>The result line reports <code>UPC-BARCODE (036000291452)</code>, with the final digit computed automatically. The SVG shows the bars with the full code printed beneath for manual keying.</p>
+    <p>Pasted spaces or dashes are ignored, so a copied code still resolves. Too few digits pause the run instead of drawing a broken symbol.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="upc-barcode-decisions"
+    title="Matching the symbol to the job"
+    intro="Retail packaging, stockroom labels, and phone-readable codes each need a different symbol."
+    options={settingChoices}
+  />
+</ToolLandingGuide>

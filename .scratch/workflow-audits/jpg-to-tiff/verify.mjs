@@ -1,0 +1,15 @@
+import { chromium } from 'playwright';
+import { writeFileSync } from 'fs';
+const b = await chromium.launch();
+const p = await b.newPage();
+await p.goto('http://127.0.0.1:4321/image-tools/jpg-to-tiff/', { waitUntil: 'networkidle' });
+await p.locator('input[type=file]').setInputFiles('tests/fixtures/image-tools/rgb.jpg');
+await p.getByRole('button', { name: /Convert JPG to TIFF/i }).click();
+const dl = p.getByRole('link', { name: /Download image/i });
+await dl.waitFor({ timeout: 60000 });
+const [d] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), dl.click()]);
+const s = await (await d.createReadStream()).toArray?.() ?? null;
+const buf = Buffer.concat(await (async () => { const chunks=[]; const st = await d.createReadStream(); for await (const c of st) chunks.push(c); return chunks; })());
+writeFileSync('.scratch/workflow-audits/jpg-to-tiff/rgb-output.tiff', buf);
+console.log('saved', buf.length, 'bytes, name:', d.suggestedFilename(), 'magic:', buf.subarray(0,4));
+await b.close();

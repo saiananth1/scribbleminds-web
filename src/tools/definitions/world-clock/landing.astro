@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'Finding an hour when two offices overlap',
+    advice: 'Scan the Local time column for both cities with UTC as the anchor. A 9-to-5 overlap between London and New York shows as a two-hour shared window on most dates.',
+    next: { label: 'Convert an exact time in Time Zone Converter', href: '/utilities-tools/timezone-converter/' },
+  },
+  {
+    situation: 'Checking whether a city is on daylight saving',
+    advice: 'Compare the table across seasons by running it again later. London and Sydney shift against UTC with their DST calendars while UTC itself never moves.',
+    next: { label: 'Measure the DST gap in Duration Calculator', href: '/utilities-tools/duration-calculator/' },
+  },
+  {
+    situation: 'Confirming the date on the other side of the world',
+    advice: 'Read the weekday and day beside each local time. Sydney and Auckland often show tomorrow while Los Angeles still shows today, plus the Offset note stays on the UTC row.',
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="clock-table-example">
+    <h2 id="clock-table-example" tabindex="-1">Example: reading the 14-zone table</h2>
+    <p>Select World Clock once and the table lists UTC, New York, Chicago, Los Angeles, London, Berlin, Cairo, Dubai, Karachi, Kolkata, Singapore, Tokyo, Sydney, and Auckland. Columns show the City / zone, the Local time with weekday and date, and the Offset note carried by the UTC row.</p>
+    <p>There are no fields to fill and no cities to add: the same 14 zones appear every run. The headline stamps the captured moment as an ISO instant, so select World Clock again for a fresh reading.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="clock-find-overlap"
+    title="Finding an overlap with the table"
+    intro="Use the live table for a quick glance, then convert an exact moment for the invite."
+    options={settingChoices}
+  />
+</ToolLandingGuide>

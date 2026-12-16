@@ -1,0 +1,99 @@
+=== Half 1: sizing mirror (process-image.ts rasterizeSvg) ===
+ sizing bands.svg attrs 64x32, viewBox 128x64 -> ok 64x32
+ sizing viewbox.svg viewBox-only 48x24 -> ok 48x24
+ sizing percent.svg 100%/100%, viewBox 40x20 -> ok 40x20
+ sizing fractional.svg 32.6px x 16.4px, viewBox 100x100 -> ok 33x16
+ sizing plain px suffix 64px x 32px -> ok 64x32
+ sizing width-only 64 + viewBox 48x24 (per-side fallback) -> ok 64x24
+ sizing half rounding 32.5 x 16.5 -> ok 33x17
+ sizing mm units 10mm x 10mm + viewBox 64x32 -> invalid 0x0
+ sizing em units 2em x 1em + viewBox 64x32 -> invalid 0x0
+ sizing no size, no viewBox -> invalid 0x0
+ sizing percent without viewBox -> invalid 0x0
+ sizing zero width 0 x 32 -> invalid 0x32
+ sizing over-cap side 4097 x 4 -> dimensions 4097x4
+ sizing over-cap product 4096 x 4096 -> dimensions 4096x4096
+ fixture bands.svg bytes=304 attrs={"width":"64","height":"32","viewBox":"0 0 128 64"} sizing={"result":"ok","width":64,"height":32}
+  sharp(librsvg cross-check, log only) png 64x32 ch=4 bytes=202
+ fixture viewbox.svg bytes=182 attrs={"viewBox":"0 0 48 24"} sizing={"result":"ok","width":48,"height":24}
+  sharp(librsvg cross-check, log only) png 48x24 ch=4 bytes=156
+ fixture percent.svg bytes=209 attrs={"width":"100%","height":"100%","viewBox":"0 0 40 20"} sizing={"result":"ok","width":40,"height":20}
+  sharp(librsvg cross-check, log only) png 40x20 ch=4 bytes=144
+ fixture fractional.svg bytes=159 attrs={"width":"32.6px","height":"16.4px","viewBox":"0 0 100 100"} sizing={"result":"ok","width":33,"height":16}
+  sharp(librsvg cross-check, log only) png 33x16 ch=4 bytes=136
+
+magick wasm x86 init OK bytes 15488888 CompressionMethod.Zip= 20
+
+bands synthetic PNG bytes 202
+bands-blank: ping len=1 64x32 depth=8 colorSpace=23 hasAlpha=true profiles=[] format=PNG
+bands-blank: decoded 64x32 depth=8 hasAlpha=true
+bands-blank: prepareOutput compression=20 quality=0 hasAlpha=true
+bands-blank TIFF bytes=474 header=49492a00 pages=1
+ bands-blank tags {"w":[64],"h":[32],"bps":[8,8,8,8],"comp":[8],"photo":[2],"spp":[4],"strip":[92],"predictor":[2],"extra":[2]}
+ sharp meta {"format":"tiff","mediaType":"image/tiff","size":474,"width":64,"height":32,"space":"srgb","channels":4,"depth":"uchar","isProgressive":false,"isPalette":false,"bitsPerSample":8,"pages":1,"resolutionUnit":"cm","hasProfile":false,"hasAlpha":true,"orientation":1,"autoOrient":{"width":64,"height":32}}
+bands-blank-TIFF raw info {"format":"raw","width":64,"height":32,"channels":4,"depth":"uchar","premultiplied":false,"hasAlpha":true,"size":8192}
+  bands-blank-TIFF pixel 8,16 [ 220, 36, 34, 255 ]
+  bands-blank-TIFF pixel 24,16 [ 36, 180, 90, 64 ]
+  bands-blank-TIFF pixel 40,16 [ 120, 50, 160, 191 ]
+  bands-blank-TIFF pixel 56,16 [ 0, 0, 0, 0 ]
+  bands-blank-TIFF pixel 0,0 [ 220, 36, 34, 255 ]
+  bands-blank-TIFF pixel 63,31 [ 0, 0, 0, 0 ]
+bands-w32: ping len=1 64x32 depth=8 colorSpace=23 hasAlpha=true profiles=[] format=PNG
+bands-w32: decoded 64x32 depth=8 hasAlpha=true
+bands-w32: resize width=32 -> 32x16 Lanczos (resamples PNG intermediate)
+bands-w32: prepareOutput compression=20 quality=0 hasAlpha=true
+bands-w32 TIFF bytes=488 header=49492a00 pages=1
+ bands-w32 tags {"w":[32],"h":[16],"bps":[8,8,8,8],"comp":[8],"photo":[2],"spp":[4],"strip":[106],"predictor":[2],"extra":[2]}
+bands-w32-TIFF raw info {"format":"raw","width":32,"height":16,"channels":4,"depth":"uchar","premultiplied":false,"hasAlpha":true,"size":2048}
+  bands-w32-TIFF pixel 4,8 [ 220, 36, 34, 255 ]
+  bands-w32-TIFF pixel 12,8 [ 36, 180, 90, 64 ]
+  bands-w32-TIFF pixel 20,8 [ 120, 50, 160, 191 ]
+  bands-w32-TIFF pixel 28,8 [ 0, 0, 0, 0 ]
+bands-w128-upscale: ping len=1 64x32 depth=8 colorSpace=23 hasAlpha=true profiles=[] format=PNG
+bands-w128-upscale: decoded 64x32 depth=8 hasAlpha=true
+bands-w128-upscale: resize width=128 -> 128x64 Lanczos (resamples PNG intermediate)
+bands-w128-upscale: prepareOutput compression=20 quality=0 hasAlpha=true
+bands-w128 TIFF bytes=724 header=49492a00 pages=1
+ bands-w128 tags {"w":[128],"h":[64],"bps":[8,8,8,8],"comp":[8],"photo":[2],"spp":[4],"strip":[341],"predictor":[2],"extra":[2]}
+bands-w128-TIFF raw info {"format":"raw","width":128,"height":64,"channels":4,"depth":"uchar","premultiplied":false,"hasAlpha":true,"size":32768}
+  bands-w128-TIFF pixel 16,32 [ 220, 36, 34, 255 ]
+  bands-w128-TIFF pixel 48,32 [ 36, 180, 90, 64 ]
+  bands-w128-TIFF pixel 80,32 [ 120, 50, 160, 191 ]
+  bands-w128-TIFF pixel 112,32 [ 0, 0, 0, 0 ]
+
+viewbox synthetic PNG bytes 156
+viewbox-blank: ping len=1 48x24 depth=8 colorSpace=23 hasAlpha=true profiles=[] format=PNG
+viewbox-blank: decoded 48x24 depth=8 hasAlpha=true
+viewbox-blank: prepareOutput compression=20 quality=0 hasAlpha=true
+viewbox-blank TIFF bytes=442 header=49492a00 pages=1
+ viewbox-blank tags {"w":[48],"h":[24],"bps":[8,8,8,8],"comp":[8],"photo":[2],"spp":[4],"strip":[59],"predictor":[2],"extra":[2]}
+ sharp meta {"format":"tiff","mediaType":"image/tiff","size":442,"width":48,"height":24,"space":"srgb","channels":4,"depth":"uchar","isProgressive":false,"isPalette":false,"bitsPerSample":8,"pages":1,"resolutionUnit":"cm","hasProfile":false,"hasAlpha":true,"orientation":1,"autoOrient":{"width":48,"height":24}}
+viewbox-blank-TIFF raw info {"format":"raw","width":48,"height":24,"channels":4,"depth":"uchar","premultiplied":false,"hasAlpha":true,"size":4608}
+  viewbox-blank-TIFF pixel 12,12 [ 220, 36, 34, 255 ]
+  viewbox-blank-TIFF pixel 36,12 [ 34, 84, 220, 255 ]
+  viewbox-blank-TIFF pixel 0,0 [ 220, 36, 34, 255 ]
+  viewbox-blank-TIFF pixel 47,23 [ 34, 84, 220, 255 ]
+percent-blank: ping len=1 40x20 depth=8 colorSpace=23 hasAlpha=true profiles=[] format=PNG
+percent-blank: decoded 40x20 depth=8 hasAlpha=true
+percent-blank: prepareOutput compression=20 quality=0 hasAlpha=true
+percent-blank TIFF bytes=434 header=49492a00 pages=1
+ percent-blank tags {"w":[40],"h":[20],"bps":[8,8,8,8],"comp":[8],"photo":[2],"spp":[4],"strip":[52],"predictor":[2],"extra":[2]}
+percent-blank-TIFF raw info {"format":"raw","width":40,"height":20,"channels":4,"depth":"uchar","premultiplied":false,"hasAlpha":true,"size":3200}
+  percent-blank-TIFF pixel 10,10 [ 36, 180, 90, 255 ]
+  percent-blank-TIFF pixel 30,10 [ 120, 50, 160, 255 ]
+fractional-blank: ping len=1 33x16 depth=8 colorSpace=23 hasAlpha=true profiles=[] format=PNG
+fractional-blank: decoded 33x16 depth=8 hasAlpha=true
+fractional-blank: prepareOutput compression=20 quality=0 hasAlpha=true
+fractional-blank TIFF bytes=418 header=49492a00 pages=1
+ fractional-blank tags {"w":[33],"h":[16],"bps":[8,8,8,8],"comp":[8],"photo":[2],"spp":[4],"strip":[36],"predictor":[2],"extra":[2]}
+fractional-blank-TIFF raw info {"format":"raw","width":33,"height":16,"channels":4,"depth":"uchar","premultiplied":false,"hasAlpha":true,"size":2112}
+  fractional-blank-TIFF pixel 16,8 [ 34, 84, 220, 255 ]
+  fractional-blank-TIFF pixel 0,0 [ 34, 84, 220, 255 ]
+  fractional-blank-TIFF pixel 32,15 [ 34, 84, 220, 255 ]
+
+refusals:
+ bad text bytes -> worker identify != png -> invalid (browser half: rasterizeSvg DOMParser/root check throws invalid before worker)
+ truncated SVG (unclosed) -> sizing mirror n/a; browser DOMParser parsererror -> invalid (code-read, not probed)
+ bad-bytes Magick error: ImproperImageHeader `' @ error/png.c/ReadPNGImage/3961
+
+done

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -91,76 +91,8 @@ async function outputText(page: Page) {
   return page.evaluate(() => document.querySelector('[data-wb-output] pre')?.textContent ?? '');
 }
 
-test('clamp-generator landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const book = await loadCases();
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/design-tools\/clamp-generator\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['generate-clamp', 'worked-examples', 'how-slope-and-intercept-work', 'limits-and-output']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and outputs; there is no example download.
-  const steps = page.locator('.clampgen-steps');
-  await expect(steps).toContainText('Min font size');
-  await expect(steps).toContainText('Max font size');
-  await expect(steps).toContainText('Min viewport');
-  await expect(steps).toContainText('Max viewport');
-  await expect(steps).toContainText('Generate clamp()');
-  await expect(steps).toContainText('18px → 48px across 360px–1280px');
-  await expect(steps).toContainText('font-size: clamp(');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of [BANNED_PHRASES]) expect(guideText).not.toMatch(phrase);
-  await expect(page.locator('.tool-marketing-stack')).toContainText('no unit toggle');
-
-  // Worked examples carry the probe-verified one-line CSS for defaults, a
-  // wider heading range, a narrow body range and a negative intercept,
-  // in fixture order.
-  const snippets = await page.locator('.clampgen-code').evaluateAll((codes) => codes.map((code) => code.textContent ?? ''));
-  expect(snippets).toEqual(book.cases.map((entry) => entry.text));
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('18px → 48px across 360px–1280px');
-  await expect(examples).toContainText('20px → 64px across 375px–1440px');
-  await expect(examples).toContainText('clamp(1.250rem, 0.2817rem + 4.1315vw, 4.000rem)');
-  await expect(examples).toContainText('clamp(1.000rem, -0.5652rem + 6.9565vw, 5.000rem)');
-
-  // Slope/intercept arithmetic and the fixed formatting are stated as
-  // implemented; technical detail stays closed.
-  const how = page.locator('section[aria-labelledby="how-slope-and-intercept-work"]');
-  await expect(how).toContainText('3.2609vw');
-  await expect(how).toContainText('0.3913rem');
-  await expect(how).toContainText('0.0000rem + 5.0000vw');
-  const limits = page.locator('section[aria-labelledby="limits-and-output"]');
-  await expect(limits).toContainText(VIEWPORT_ERROR);
-  await expect(limits).toContainText(REVERSED_TEXT);
-  await expect(limits).toContainText('clamp(1.500rem, 1.5000rem + 0.0000vw, 1.500rem)');
-  const details = page.locator('.clampgen-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('toFixed(3)');
-  await expect(details).toContainText('toFixed(4)');
-  await expect(details).toContainText('0.250rem');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('clamp-generator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/design-tools/clamp-generator/');
 });
 
 test('clamp-generator replay with starting values: defaults give the 18px to 48px clamp', async ({ page }) => {

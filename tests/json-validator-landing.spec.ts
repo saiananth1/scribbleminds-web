@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -110,76 +110,8 @@ async function expectedInvalidText(page: Page, input: string): Promise<string | 
   }, input);
 }
 
-test('json-validator landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const book = await loadCases();
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/data-tools\/json-validator\/$/);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('JSON Validator');
-
-  for (const id of ['validate-json', 'worked-example', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; the guide itself carries no trust phrases
-  // and no example download (the processor returns no download either).
-  const steps = page.locator('section[aria-labelledby="validate-json"]').locator('.jv-steps');
-  await expect(steps).toContainText('Input text');
-  await expect(steps).toContainText('JSON Validator');
-  await expect(steps).toContainText('Valid JSON (object).');
-  await expect(steps).toContainText('Invalid JSON.');
-  await expect(page.locator('.jv-guide a[href^="/examples/"], .jv-guide [download]')).toHaveCount(0);
-  await expect(page.locator('.jv-guide')).not.toContainText(BANNED_PHRASES);
-
-  // The worked example carries the probe-verified input and the Node/V8
-  // invalid output exactly (the guide labels that wording as V8's).
-  const inputs = await page.locator('.jv-input').evaluateAll((pres) => pres.map((pre) => pre.textContent ?? ''));
-  expect(inputs).toEqual([book.workedInput]);
-  const outputs = await page.locator('.jv-output').evaluateAll((pres) => pres.map((pre) => pre.textContent ?? ''));
-  expect(outputs).toEqual([book.workedNodeText]);
-
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText('line 4, column 1');
-  await expect(worked).toContainText('offset 32');
-
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('Syntax only');
-  await expect(limits).toContainText('only when the browser');
-  await expect(limits).toContainText('contains a position number');
-  await expect(limits).toContainText('Duplicate keys pass');
-  await expect(limits).toContainText('Empty, whitespace-only and BOM-prefixed text are invalid');
-
-  // Detail stays in a single closed disclosure.
-  const details = page.locator('.jv-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  const detailsText = await details.evaluate((el) => el.textContent ?? '');
-  expect(detailsText).toContain('data-extras.ts');
-  expect(detailsText).toContain('3913');
-  expect(detailsText).toContain('/position\\s+');
-
-  // Visible FAQs and structured data align 1:1 when FAQs exist.
-  const visibleQuestions = (await page.locator('.faq-item summary').allTextContents()).map((v) => v.trim());
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (visibleQuestions.length > 0) {
-    const visibleAnswers = await page.locator('.faq-answer p').allTextContents();
-    expect(faqNode).toBeTruthy();
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(visibleAnswers);
-  } else {
-    expect(faqNode).toBeUndefined();
-  }
-
-  expect(uploads).toEqual([]);
+test('json-validator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/data-tools/json-validator/');
 });
 
 test('json-validator replay: every live valid case produces the exact meta and re-printed JSON through the real controls', async ({ page }) => {

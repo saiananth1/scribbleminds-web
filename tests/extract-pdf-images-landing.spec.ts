@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding } from './public-guide';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
@@ -36,43 +36,8 @@ async function textOnlyPdf() {
   return Buffer.from(await pdf.save());
 }
 
-test('extract-pdf-images landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  await page.goto('/pdf-tools/extract-pdf-images/');
-  await expectPublicGuide(page);
-  await expect(page).toHaveTitle('Extract Images from PDF — Original Embedded JPEGs | Scribbleminds');
-  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /without re-encoding/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Extract Images from PDF');
-
-  for (const id of ['supported-jpegs', 'whole-page-instead', 'limits-and-run']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-section-links')).toHaveCount(0);
-  await expect(page.getByRole('navigation', { name: 'On this tool page' })).toHaveCount(0);
-
-  // Exact supported-format gate from the processor.
-  const gate = page.locator('.epi-gate');
-  await expect(gate).toContainText('DCTDecode');
-  await expect(gate).toContainText('grayscale JPEG');
-  await expect(gate).toContainText('CMYK');
-  await expect(gate).toContainText('exactly 8');
-
-  // Whole-page fallback and exact limits.
-  const stack = page.locator('.tool-marketing-stack');
-  await expect(stack).toContainText('PDF to JPG or PDF to PNG');
-  await expect(page.getByRole('link', { name: 'PDF to JPG' }).first()).toHaveAttribute('href', '/pdf-tools/pdf-to-jpg/');
-  await expect(page.getByRole('link', { name: 'Split PDF' }).first()).toHaveAttribute('href', '/pdf-tools/split-pdf/');
-  for (const text of ['20 MB', '100 pages', '30 distinct supported JPEGs', '80 MB', 'No supported JPEG images were found']) {
-    await expect(stack.getByText(text, { exact: false }).first()).toBeVisible();
-  }
-
-  // FAQ parity with structured data.
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const [, faq] = jsonLd['@graph'];
-  expect(faq.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((value) => value.trim())),
-  );
-
-  // App surface stays clean.
+test('extract-pdf-images landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/extract-pdf-images/');
   await page.goto('/app/extract-pdf-images/');
   await expect(page.locator('.tool-marketing-stack')).toHaveCount(0);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /\bnoindex\b/);
@@ -112,7 +77,7 @@ for (const width of [320, 1280]) {
   test(`extract landing reflows without horizontal overflow at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/pdf-tools/extract-pdf-images/');
-    await expect(page.locator('#supported-jpegs')).toBeVisible();
+    await expect(page.locator('#guide-tip')).toBeVisible();
     for (const id of sectionIds) {
       await expect(page.locator(`#${id}`)).toHaveCount(1);
     }

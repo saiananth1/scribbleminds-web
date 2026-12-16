@@ -65,7 +65,7 @@ export default {
           },
           {
             question: 'When does a file leave my device?',
-            answer: 'Conversion and downloads stay on your device. Creating a private share uploads the selected PNG for the verified recipient you specify.',
+            answer: 'Conversion and downloads stay on your device. Nothing is uploaded.',
           },
         ],
       } satisfies ToolMarketingContent,

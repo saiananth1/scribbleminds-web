@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -95,103 +95,8 @@ async function expectExactOutput(page: Page, entry: CssCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('css-minifier landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const cases = byName(await loadCases());
-  const workedNames = ['formatted rule with comment', 'media query with calc', 'selector list and comma values'];
-  const limitNames = [
-    'invalid missing closing brace',
-    'string containing braces and colon',
-    'descendant pseudo-class space removed',
-    'comment markers inside string removed',
-  ];
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/developer-tools\/css-minifier\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['minify-the-css', 'worked-examples', 'how-the-minification-works', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; there is no example download in the guide.
-  const steps = page.locator('.cm-steps');
-  await expect(steps).toContainText('CSS source');
-  await expect(steps).toContainText('Minify CSS');
-  await expect(steps).toContainText('Copy output');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // The worked examples carry the probe-verified input/output pairs exactly,
-  // in order: input <pre> then minified <pre> per example, with the counts
-  // from the per-run meta line in each caption.
-  const pairText = await page.locator('.cm-example pre').evaluateAll((pres) =>
-    pres.map((pre) => pre.textContent ?? ''),
-  );
-  expect(pairText).toEqual(
-    workedNames.flatMap((name) => [cases.get(name)!.input, cases.get(name)!.expected]),
-  );
-  const worked = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(worked).toContainText('83 → 51');
-  await expect(worked).toContainText('113 → 90');
-  await expect(worked).toContainText('89 → 78');
-
-  // The rules rows state the verified quirks: every comment goes (even
-  // /*!), values are never rewritten, descendant and calc() spaces survive
-  // as single spaces, and custom properties pass through untouched.
-  const how = page.locator('section[aria-labelledby="how-the-minification-works"]');
-  await expect(how).toContainText('All comments are removed first');
-  await expect(how).toContainText('Values are passed through, never rewritten');
-  await expect(how).toContainText('#ffffff');
-  await expect(how).toContainText('0px');
-  await expect(how).toContainText('.nav .item');
-  await expect(how).toContainText('calc(100% - 2rem + 5px)');
-  await expect(how).toContainText('--brand:#ffffff');
-
-  // The limits rows quote the exact damaged outputs for invalid CSS, a
-  // string containing punctuation, the descendant-colon change and comment
-  // markers inside a string, in that order.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('Minified N → M chars.');
-  await expect(limits).toContainText('missing closing brace stays missing');
-  await expect(limits).toContainText('Quoted strings are minified as if they were code');
-  await expect(limits).toContainText('space before a selector colon is removed');
-  await expect(limits).toContainText('Minified 0 → 0 chars.');
-  const limitSnippets = await limits.locator('.cm-limit-snippet').evaluateAll((pres) =>
-    pres.map((pre) => pre.textContent ?? ''),
-  );
-  expect(limitSnippets.slice(0, limitNames.length)).toEqual(
-    limitNames.map((name) => cases.get(name)!.expected),
-  );
-
-  // Technical detail stays in a closed disclosure, including the exact
-  // replacement chain and the returned meta line.
-  const details = page.locator('.cm-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  const detailsText = await details.evaluate((el) => el.textContent ?? '');
-  expect(detailsText).toContain(String.raw`.replace(/\/\*[\s\S]*?\*\//g`);
-  expect(detailsText).toContain(".replace(/\\s*([{}:;,])\\s*/g, '$1')");
-  expect(detailsText).toContain("format: 'code'");
-  expect(detailsText).toContain('Minified ${input.length} → ${min.length} chars.');
-  expect(detailsText).toContain('String(values.input');
-  expect(detailsText).toContain('css-minifier');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('css-minifier landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/developer-tools/css-minifier/');
 });
 
 test('css-minifier replay: formatted, media, calc, combinator, comment and already-minified CSS produce the exact output', async ({ page }) => {

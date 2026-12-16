@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const frameChoices = [
+  {
+    situation: 'You know the scene but not the exact second',
+    advice: 'Start with a round value near the middle of the scene. Then adjust in small steps until the expression or slide reads clearly.',
+  },
+  {
+    situation: 'The frame lands just before the moment you wanted',
+    advice: 'Move the timestamp slightly later and capture again. Small steps beat big jumps when the action is fast.',
+    next: { label: 'Check the clip length first', href: '/media-tools/media-info/' },
+  },
+  {
+    situation: 'You need the soundtrack instead of a picture',
+    advice: 'A still cannot carry sound. Pull the audio track out separately and keep it alongside the image.',
+    next: { label: 'Extract the audio track', href: '/media-tools/extract-audio/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="video-frame-example">
+    <h2 id="video-frame-example" tabindex="-1">Example: the candle moment for a birthday card</h2>
+    <p>A family clip runs through the birthday song and the candles go out near the middle. You want that laugh for the front of a printed card.</p>
+    <p>Open the clip, type the moment into Timestamp (seconds), then select Capture Frame. The tool seeks straight there and offers a PNG still of that moment.</p>
+    <p>If the grin lands a beat later, nudge the timestamp forward and capture again. Each try leaves the video untouched, so repeat until the still feels right.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="video-frame-decisions"
+    title="Aiming at the right moment"
+    intro="Decide how to aim before you capture the still."
+    options={frameChoices}
+  />
+</ToolLandingGuide>

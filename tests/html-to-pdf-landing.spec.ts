@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -48,69 +48,8 @@ async function downloadPdf(page: Page, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('html-to-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/html-to-pdf/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/html-to-pdf\/$/);
-  await expect(page.getByRole('heading', { name: 'Convert HTML to PDF', level: 1 })).toBeVisible();
-
-  // Section shell: section headings focusable, back-to-tool links.
-  for (const id of ['convert-steps', 'file-requirements', 'layout-limits', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The fixture source is the exact file; the published PDF really carries its text.
-  const publishedHtml = await readFile(exampleHtml, 'utf8');
-  expect(publishedHtml).toBe(exampleHtmlText);
-  expect(Buffer.byteLength(publishedHtml)).toBe(176);
-  const publishedPdf = await readFile(examplePdf);
-  expect(publishedPdf.length).toBe(942);
-  const published = await pdfPages(publishedPdf);
-  expect(published.pages).toHaveLength(1);
-  expect(published.sizes).toEqual([[612, 792]]);
-  expect(published.pages[0]).toContain('Meeting Notes');
-  expect(published.pages[0]).toContain('Hello');
-  expect(published.pages[0]).toContain('Café summary line');
-  expect(published.pages[0]).not.toContain('window.x');
-  expect(published.pages[0]).not.toContain('color:red');
-
-  // Steps quote the real controls; requirements carry the verified caps; layout and failures name the limits.
-  const steps = page.locator('.ht-steps');
-  await expect(steps).toContainText('Choose HTML');
-  await expect(steps).toContainText('256 KiB');
-  await expect(steps).toContainText('Convert HTML to PDF');
-  const requirements = page.locator('.ht-rows').first();
-  await expect(requirements).toContainText('262,144 bytes');
-  await expect(requirements).toContainText('612 × 792 pt');
-  await expect(requirements).toContainText('48 short lines');
-  await expect(requirements).toContainText('50 pages');
-  await expect(page.locator('section[aria-labelledby="layout-limits"]')).toContainText('break-inside: avoid');
-  await expect(page.locator('section[aria-labelledby="layout-limits"]')).toContainText('TXT to PDF');
-  await expect(page.locator('section[aria-labelledby="layout-limits"] a[href="/pdf-tools/txt-to-pdf/"]')).toBeVisible();
-  await expect(page.locator('section[aria-labelledby="if-it-fails"]')).toContainText('Choose a nonempty, valid UTF-8 document.');
-  await expect(page.locator('section[aria-labelledby="if-it-fails"]')).toContainText('outside the supported Western European font');
-  await expect(page.locator('section[aria-labelledby="if-it-fails"]')).toContainText('exceed 50 PDF pages');
-
-  // Visible FAQs and structured data align 1:1.
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('html-to-pdf landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/html-to-pdf/');
 });
 
 test('html-to-pdf test fixture runs through the real controls: searchable Letter PDF, then verbatim refusals', async ({ page }) => {

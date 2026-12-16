@@ -1,351 +1,40 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import type { Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 
-interface Props {
-  marketing: ToolMarketingContent;
-  slug: string;
-  locale: Locale;
-}
+interface Props { slug: string; marketing: ToolMarketingContent }
 
-const { marketing } = Astro.props;
+const { slug, marketing } = Astro.props;
 
-const sections = [
-  { id: 'choose-operation-and-variant', label: 'Choose operation and variant' },
-  { id: 'worked-example', label: 'Worked example' },
-  { id: 'how-padding-and-alphabets-work', label: 'How padding and alphabets work' },
-  { id: 'limits-and-failures', label: 'Limits and failures' },
-] as const;
-
-// Exact inputs and outputs from the processor in src/tools/suite/dev-suite.ts
-// (base64-codec branch: encodeBase64/decodeBase64 helpers plus the empty-input
-// and invalid-Base64 error wrappers), verified with
-// .scratch/base64-codec-probe/probe.mjs.
-const workedCases = [
-  { title: 'Encode — Hello, World! (13 bytes, 1 byte left over)', before: 'Hello, World!', after: 'SGVsbG8sIFdvcmxkIQ==' },
-  { title: 'Encode — A (1 byte left over, two = pads)', before: 'A', after: 'QQ==' },
-  { title: 'Encode — AB (2 bytes left over, one = pad)', before: 'AB', after: 'QUI=' },
-  { title: 'Encode — ABC (full group of 3 bytes, no pad)', before: 'ABC', after: 'QUJD' },
-  { title: 'Decode — padding omitted still decodes', before: 'SGVsbG8sIFdvcmxkIQ', after: 'Hello, World!' },
-  { title: 'Encode URL-safe — >>> swaps + for -', before: '>>>', after: 'Pj4-' },
-] as const;
+const base64Choices = [
+  {
+    situation: 'Embed text in a URL or filename',
+    advice: 'Pick the URL-safe variant when encoding so plus and slash become hyphen and underscore with padding dropped. Standard output keeps padding and suits tokens stored verbatim.',
+    next: { label: 'Percent-encode smaller values with URL Codec', href: '/developer-tools/url-codec/' },
+  },
+  {
+    situation: 'Decode a string copied from elsewhere',
+    advice: 'Paste first and convert: decoding accepts both alphabets under either variant, trims outer whitespace, and restores missing padding on its own.',
+  },
+  {
+    situation: 'Decoding reports invalid input',
+    advice: 'Compare the string with its source for stray characters or truncation. A blank field instead reports that text is required before converting.',
+    next: { label: 'Inspect signed payloads with JWT Decoder', href: '/developer-tools/jwt-decoder/' },
+  },
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-  <section class="b64-section" aria-labelledby="choose-operation-and-variant">
-    <h2 id="choose-operation-and-variant" tabindex="-1">Choose Operation and Variant, then convert</h2>
-    <ol class="b64-steps">
-      <li>
-        <span>
-          <strong>Type or paste into Text or Base64 string.</strong> Encoding reads the text as UTF-8 bytes, so
-          accented letters and emoji are encoded from their multi-byte UTF-8 forms, not from single characters.
-          There is no file-import field in this tool.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Set Operation and Variant, then select Convert Base64.</strong> The starting choices are
-          <code>Encode to Base64</code> and <code>Standard Base64</code>. Switch Operation to
-          <code>Decode from Base64</code> to turn a string back into text, and switch Variant to
-          <code>URL-safe (base64url)</code> to change how encoding writes <code>+</code>, <code>/</code> and
-          trailing <code>=</code> characters. In the open workspace, editing the field or either selector
-          re-runs the conversion automatically.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Read the result, then use Copy output.</strong> Before copying, check the variant you encoded
-          with and whether the string ends in <code>=</code> padding — the padding section below explains when
-          each form is expected and why the decoder accepts a missing pad.
-        </span>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="base64-variants-example">
+    <h2 id="base64-variants-example" tabindex="-1">Example: short text, two alphabets</h2>
+    <p>Type <code>Hi</code> with Operation on Encode to Base64 and the Standard variant. The output is <code>SGk=</code>, where the trailing equals sign pads the result to four characters.</p>
+    <p>Encode <code>???</code> instead: standard output is <code>Pz8/</code> while URL-safe gives <code>Pz8_</code> with no padding. Decoding either form returns the original text, since both alphabets are accepted.</p>
   </section>
-
-  <section class="b64-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">Worked example: Hello, World! and the padding left over</h2>
-    <p>
-      <code>Hello, World!</code> is 13 UTF-8 bytes. Encoding groups bytes three at a time into four Base64
-      characters, so 12 bytes make four full groups and the last byte is left over on its own. One leftover byte
-      needs two <code>=</code> pads to complete the final group of four characters, which is why the result ends
-      in <code>==</code>: <code>SGVsbG8sIFdvcmxkIQ==</code>. Decoding that string — with or without the trailing
-      pads — gives <code>Hello, World!</code> back.
-    </p>
-    <div class="b64-cases">
-      {workedCases.map((entry) => (
-        <figure class="b64-case">
-          <figcaption>{entry.title}</figcaption>
-          <div class="b64-pair">
-            <div>
-              <span>Input — Text or Base64 string</span>
-              <pre>{entry.before}</pre>
-            </div>
-            <div>
-              <span>Output</span>
-              <pre>{entry.after}</pre>
-            </div>
-          </div>
-        </figure>
-      ))}
-    </div>
-    <p>
-      The same leftover rule explains the short cases: <code>A</code> is one byte and ends in <code>==</code>,
-      <code>AB</code> is two bytes and ends in a single <code>=</code>, and <code>ABC</code> fills a group exactly
-      so it has no padding at all.
-    </p>
-  </section>
-
-  <section class="b64-section" aria-labelledby="how-padding-and-alphabets-work">
-    <h2 id="how-padding-and-alphabets-work" tabindex="-1">How padding and the two alphabets work</h2>
-    <dl class="b64-rows">
-      <div>
-        <dt>Padding counts leftover bytes, not characters</dt>
-        <dd>
-          Standard encoding pads the output to a multiple of four characters: no leftover byte means no
-          <code>=</code> (<code>ABC</code> → <code>QUJD</code>), two leftover bytes mean one <code>=</code>{' '}
-          (<code>AB</code> → <code>QUI=</code>), and one leftover byte means two (<code>A</code> → <code>QQ==</code>).
-          The count is in UTF-8 bytes: <code>café</code> is 5 bytes (the é takes two), so it encodes to{' '}
-          <code>Y2Fmw6k=</code> with one pad, while the single character <code>€</code> is 3 bytes and encodes to{' '}
-          <code>4oKs</code> with none.
-        </dd>
-      </div>
-      <div>
-        <dt>URL-safe encoding swaps two characters and drops the pads</dt>
-        <dd>
-          Standard Base64 uses <code>A–Z</code>, <code>a–z</code>, <code>0–9</code>, <code>+</code> and{' '}
-          <code>/</code>, plus <code>=</code> padding. The URL-safe variant keeps the 62 letters and digits, writes{' '}
-          <code>-</code> where standard writes <code>+</code> and <code>_</code> where standard writes{' '}
-          <code>/</code>, and strips every trailing <code>=</code>: <code>{'>>>'}</code> goes from{' '}
-          <code>Pj4+</code> to <code>Pj4-</code>, <code>???</code> from <code>Pz8/</code> to <code>Pz8_</code>, and
-          the emoji <code>😀</code> from <code>8J+YgA==</code> to <code>8J-YgA</code>.
-        </dd>
-      </div>
-      <div>
-        <dt>Decoding puts missing padding back</dt>
-        <dd>
-          The decoder adds <code>=</code> characters until the length is a multiple of four before decoding, so
-          omitted padding is accepted: <code>SGVsbG8sIFdvcmxkIQ</code>, <code>QQ</code> and even the partially
-          padded <code>QQ=</code> all decode the same as their fully padded forms. A length that leaves one
-          character in the final group, such as the single character <code>A</code>, cannot be padded into valid
-          Base64 and is refused (see Limits below).
-        </dd>
-      </div>
-      <div>
-        <dt>Decoding accepts both alphabets, whatever Variant is selected</dt>
-        <dd>
-          Variant only changes the encoding direction. When decoding, <code>-</code> and <code>_</code> are first
-          converted back to <code>+</code> and <code>/</code>, so URL-safe text decodes with Standard Base64 still
-          selected (<code>Pj4-</code> → <code>{'>>>'}</code>) and standard text decodes with URL-safe selected (
-          <code>Pj4+</code> → <code>{'>>>'}</code>). Whitespace at either end of the string is trimmed before
-          decoding; paste the string without spaces inside it.
-        </dd>
-      </div>
-      <div>
-        <dt>UTF-8 in both directions</dt>
-        <dd>
-          Encoding converts the text to UTF-8 bytes first, and decoding interprets the decoded bytes as UTF-8, so
-          text round-trips exactly: <code>café</code> and <code>😀</code> both come back unchanged. It is the
-          byte count, not the character count, that decides the padding — four-byte emoji such as{' '}
-          <code>😀</code> encode to <code>8J+YgA==</code>.
-        </dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="b64-section" aria-labelledby="limits-and-failures">
-    <h2 id="limits-and-failures" tabindex="-1">Limits and failures to check before you reuse a result</h2>
-    <dl class="b64-rows">
-      <div>
-        <dt>Empty field is refused in both directions</dt>
-        <dd>
-          With nothing in Text or Base64 string, either Operation stops with the message{' '}
-          <code>Enter text or Base64 input.</code> A field holding a single space is not empty: it encodes to{' '}
-          <code>IA==</code>. Spaces alone in the decode direction trim down to nothing and return empty text with
-          no error.
-        </dd>
-      </div>
-      <div>
-        <dt>Characters outside the alphabet refuse the whole string</dt>
-        <dd>
-          Decoding stops with the message <code>Input is not valid Base64.</code> when the string contains
-          characters outside <code>A–Z</code>, <code>a–z</code>, <code>0–9</code>, <code>+</code>, <code>/</code>,{' '}
-          <code>-</code>, <code>_</code> and trailing <code>=</code> padding — for example <code>!!!</code>,{' '}
-          <code>SGVsbG8*</code>, <code>SGVs.bG8=</code>, the single character <code>A</code>, padding on its own (
-          <code>====</code>), padding in the middle (<code>QQ==QQ==</code>), or plain text such as{' '}
-          <code>Hello, World!</code> pasted into the decode direction. One bad character refuses the whole string;
-          no partial result is returned.
-        </dd>
-      </div>
-      <div>
-        <dt>Decoded bytes that are not UTF-8 become replacement characters</dt>
-        <dd>
-          Valid Base64 whose bytes are not valid UTF-8 text still decodes, but each invalid byte is shown as the
-          replacement character <code>�</code> (U+FFFD) instead of raising the error above: <code>/w==</code>{' '}
-          decodes to a single <code>�</code>. Because the input field takes text only and the output is text,
-          binary data that is not UTF-8 will not round-trip byte for byte through this tool.
-        </dd>
-      </div>
-    </dl>
-    <details class="b64-technical">
-      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="b64-rows">
-          <div>
-            <dt>How each direction is computed</dt>
-            <dd>
-              Encoding passes the input through <code>TextEncoder().encode()</code>, builds a binary string with{' '}
-              <code>String.fromCharCode</code> per byte and encodes it with <code>btoa</code>. In the URL-safe
-              variant the result then has <code>+</code> replaced by <code>-</code>, <code>/</code> by{' '}
-              <code>_</code> and trailing <code>=</code> characters stripped. Decoding trims the input, replaces{' '}
-              <code>-</code> with <code>+</code> and <code>_</code> with <code>/</code>, appends <code>=</code>{' '}
-              characters to reach a multiple of four, decodes with <code>atob</code>, and reads the bytes back
-              with <code>TextDecoder().decode()</code>. The Variant selector is read only on the encode path.
-            </dd>
-          </div>
-          <div>
-            <dt>Text result with Copy output</dt>
-            <dd>
-              The result is text on screen with a Copy output button; this tool offers no file download. The
-              on-screen preview is truncated after 600 lines or 120,000 characters with a note naming the total,
-              while Copy output still copies the full converted text — use it rather than selecting from a
-              truncated preview.
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
+  <ToolGuideOptions
+    id="base64-variant-choice"
+    title="Which variant and direction fit?"
+    intro="Encode with the alphabet your destination accepts; decode freely."
+    options={base64Choices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .b64-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  .b64-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .b64-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .b64-section p { margin: 0; max-inline-size: 74ch; }
-  .b64-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .b64-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: b64-step;
-  }
-  .b64-steps li {
-    counter-increment: b64-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .b64-steps li::before {
-    content: counter(b64-step);
-    display: grid;
-    place-items: center;
-    min-inline-size: 2rem;
-    min-block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .b64-steps span { min-inline-size: 0; }
-
-  .b64-cases { display: grid; gap: 16px; min-inline-size: 0; }
-  .b64-case { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
-  .b64-case figcaption {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .b64-pair { display: grid; gap: 12px; min-inline-size: 0; }
-  .b64-pair > div { display: grid; gap: 6px; min-inline-size: 0; }
-  .b64-pair span {
-    font-size: 0.8125rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--muted, #5b6b7a);
-  }
-  .b64-pair pre {
-    margin: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas-soft, #f7f7f7);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 0.875rem;
-    line-height: 1.6;
-    overflow-x: auto;
-    min-inline-size: 0;
-  }
-
-  .b64-rows { display: grid; margin: 0; }
-  .b64-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .b64-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .b64-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .b64-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  .b64-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .b64-technical summary {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    justify-content: space-between;
-    min-block-size: 44px;
-    padding-block: 16px;
-    border-radius: 0;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-    list-style: none;
-    cursor: pointer;
-  }
-  .b64-technical summary::-webkit-details-marker { display: none; }
-  .b64-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .b64-technical[open] :global(svg) { transform: rotate(90deg); }
-  .b64-technical summary:is(:hover, :focus-visible) {
-    color: var(--primary-pressed, #1c44dc);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-  .b64-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .b64-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .b64-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .b64-section * { transition: none; }
-  }
-</style>

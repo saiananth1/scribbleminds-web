@@ -1,7 +1,8 @@
 ---
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -9,271 +10,37 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing, locale } = Astro.props;
-const psdPngHref = localizedPath('/image-tools/psd-to-png/', locale);
-const resizeHref = localizedPath('/image-tools/resize-image/', locale);
+const { marketing, slug } = Astro.props;
+
+const psdToJpgChoices = [
+  {
+    situation: 'A client or reviewer cannot open Photoshop files',
+    advice: 'Export with the size and quality fields left blank and send the JPG. The recipient sees the merged design exactly as saved.',
+  },
+  {
+    situation: 'The mockup has see-through areas that must stay clear',
+    advice: 'Export a PNG instead, because JPG flattens transparency onto white. Keep the JPG only for quick review rounds.',
+    next: { label: 'Convert PSD to PNG instead', href: '/image-tools/psd-to-png/' },
+  },
+  {
+    situation: 'The JPG still feels too heavy to attach',
+    advice: 'Convert at full size first so detail stays intact. Squeeze the JPG afterward only if the inbox still refuses it.',
+    next: { label: 'Compress the JPG further', href: '/image-tools/compress-image/' },
+  },
+];
 ---
 
-<ToolLandingGuide {marketing}>
-
-  <section class="pj-section" aria-labelledby="convert-steps">
-    <h2 id="convert-steps" tabindex="-1">Convert a PSD to JPG</h2>
-    <ol class="pj-steps">
-      <li>
-        <h3>Choose PSD</h3>
-        <p>
-          Under <strong>Source image</strong>, select <strong>Choose PSD</strong> or drag one <code>.psd</code> file
-          into the area above. Your original file is never altered — this tool reads its saved composite and writes
-          a new JPG.
-        </p>
-      </li>
-      <li>
-        <h3>Leave the size blank, or set one side</h3>
-        <p>Leave width and height blank to keep the composite’s original dimensions. Enter one side to resize in proportion.</p>
-      </li>
-      <li>
-        <h3>Convert PSD to JPG, then download</h3>
-        <p>
-          Select <strong>Convert PSD to JPG</strong> and download the result shown as
-          <strong>Download image</strong> <code>name.jpg</code>. Decoding and encoding run in this browser tab;
-          your PSD is not uploaded to make the JPG.
-        </p>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="psd-to-jpg-example">
+    <h2 id="psd-to-jpg-example" tabindex="-1">Example: emailing a poster draft for approval</h2>
+    <p>A designer finishes a sale poster and the shop owner has no program that opens Photoshop files. She chooses the file with <strong>Choose PSD</strong>, leaves <strong>Width (px)</strong>, <strong>Height (px)</strong>, and <strong>JPG quality</strong> blank, then selects <strong>Convert PSD to JPG</strong>.</p>
+    <p>The download is a single flat JPG that opens in any viewer or inbox. See-through margins arrive white, so she checks the proof before attaching it.</p>
   </section>
 
-  <section class="pj-section" aria-labelledby="file-requirements">
-    <h2 id="file-requirements" tabindex="-1">PSD to JPG file requirements</h2>
-    <dl class="pj-rows">
-      <div>
-        <dt>Input file</dt>
-        <dd>One PSD up to 16 MB (<code>.psd</code>). The format is identified from the file bytes — an <code>8BPS</code> header — so renaming another format to <code>.psd</code> does not pass.</dd>
-      </div>
-      <div>
-        <dt>PSD variant</dt>
-        <dd>An 8-bit RGB PSD: the header must announce version 1 (PSD, not PSB), 8 bits per channel and RGB color mode. 16-bit, CMYK, grayscale and PSB files are refused with the re-save message below — re-save as an 8-bit RGB PSD with Maximize Compatibility enabled so the composite is present, then try again.</dd>
-      </div>
-      <div>
-        <dt>Dimensions</dt>
-        <dd>Up to 4,096 px on either side and 12.5 megapixels in total, checked before any resizing. The optional Width and Height fields accept 1–4,096 px per side and fit the image inside them without changing its shape. A composite over the caps is refused even if you set a smaller Width — flatten or resize a copy in Photoshop first and try again.</dd>
-      </div>
-      <div>
-        <dt>Colour, alpha and metadata</dt>
-        <dd>Decoded pixels are normalised to 8-bit sRGB (an embedded ICC profile is transformed to sRGB; otherwise the sRGB space is set), bit depth is reduced to 8 bits, and embedded metadata such as location and camera details is stripped from the JPG. Transparency is flattened onto white, because JPG has no alpha channel.</dd>
-      </div>
-      <div>
-        <dt>Output</dt>
-        <dd>A single JPG of the saved composite. JPG quality defaults to 92. Keep the PSD if you need the editable layers.</dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="pj-section" aria-labelledby="quality-or-png">
-    <h2 id="quality-or-png" tabindex="-1">JPG or PNG? Quality spends bytes; the destination decides the format</h2>
-    <p class="pj-lede">
-      Both exports here start from the same saved composite, so this is a delivery decision, not a quality rescue.
-      JPG flattens transparency onto white and re-encodes lossily at the quality you set; the sibling
-      <a href={psdPngHref}>PSD to PNG</a> tool keeps the alpha channel and stores pixels losslessly. A form, editor
-      or older app that lists JPG only will refuse a PNG just as firmly — so check what the destination accepts
-      before you convert, and check the downloaded bytes after.
-    </p>
-
-    <div class="pj-cards">
-      <div class="pj-card">
-        <h3>Choose JPG when</h3>
-        <p>
-          The destination accepts <code>.jpg</code> (a form, marketplace listing, email or proof is the main case),
-          the composite is fully opaque or white is the right background for its see-through areas, and byte size
-          matters. Lower the JPG quality or fit Width and Height below to spend less, then compare the download
-          with any printed limit; <a href={resizeHref}>Resize Image</a> handles pixel-only reductions.
-        </p>
-      </div>
-      <div class="pj-card">
-        <h3>Choose PNG when</h3>
-        <p>
-          A see-through background must stay see-through, hard edges and text must stay pixel-exact, or the picture
-          will be edited again — lossless PNG survives repeated saves exactly, and a JPG re-save does not. The PSD
-          itself remains the editable master either way: neither export keeps layers, effects or Smart Objects as
-          separate parts.
-        </p>
-      </div>
-    </div>
-
-      </section>
-
-  <section class="pj-section" aria-labelledby="if-it-fails">
-    <h2 id="if-it-fails" tabindex="-1">If conversion stops, read the message literally</h2>
-    <dl class="pj-rows pj-rows-failures">
-      <div>
-        <dt>&ldquo;This PSD could not be read. Re-save it as an 8-bit RGB file with Maximize Compatibility enabled, then try again.&rdquo;</dt>
-        <dd>
-          The file is not an 8-bit RGB PSD the tool can read — commonly a 16-bit, CMYK, grayscale or PSB
-          (large-document) save, a PSD saved without its flattened composite, or bytes that are not a PSD at all.
-          Re-save a copy as 8-bit RGB with Maximize Compatibility enabled (so the composite is stored), then try
-          again. Renaming the file does not change its header.
-        </dd>
-      </div>
-      <div>
-        <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
-        <dd>
-          The saved composite is over 4,096 px on a side or over 12.5 megapixels in total. Resize or flatten a copy
-          in Photoshop and retry; setting Width, Height or quality here cannot rescue an input that is already over
-          the caps, because they are checked first.
-        </dd>
-      </div>
-      <div>
-        <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
-        <dd>
-          The bytes are not a readable PSD — commonly a damaged download, or a JPG or PNG renamed to
-          <code>.psd</code>. The identifier checks the <code>8BPS</code> header, not just the extension. Re-export
-          the PSD and check the contents before trying again.
-        </dd>
-      </div>
-      <div>
-        <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
-        <dd>
-          A Width, Height or JPG quality value was not a whole number in range (1–4,096 px, or 1–100 for quality).
-          Clear the field to keep the original side — clearing quality returns you to the default of 92 — or type a
-          valid value and convert again.
-        </dd>
-      </div>
-      <div>
-        <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
-        <dd>
-          The JPG encode itself failed on this device. Reducing Width or Height, or keeping a PNG export for this
-          image, is the practical next step.
-        </dd>
-      </div>
-      <div>
-        <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
-        <dd>
-          Decoding ran out of time on this device. A PSD whose composite is closer to the caps — or a resized copy
-          exported from Photoshop at a smaller pixel size — is the reliable fix; retrying the same large file
-          usually reaches the same stop.
-        </dd>
-      </div>
-    </dl>
-  </section>
+  <ToolGuideOptions
+    id="psd-to-jpg-decisions"
+    title="Getting a clean JPG from a Photoshop file"
+    intro="Pick the setting that fits how the JPG will be used."
+    options={psdToJpgChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .pj-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .pj-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .pj-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .pj-lede { max-inline-size: 74ch; margin: 0; }
-  .pj-section p { max-inline-size: 74ch; }
-  .pj-section a { color: var(--primary-pressed, #1c44dc); text-underline-offset: 3px; }
-  .pj-section a:hover, .pj-section a:focus-visible { text-decoration-thickness: 2px; }
-  .pj-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- source facts vs downloaded JPG pair --- */
-
-  /* --- composite cases --- */
-
-  /* --- steps --- */
-  .pj-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: pj-step;
-  }
-  .pj-steps li {
-    counter-increment: pj-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .pj-steps li::before {
-    content: counter(pj-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .pj-steps p { margin: 0; }
-  .pj-steps h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-
-  /* --- labelled rows --- */
-  .pj-rows { display: grid; margin: 0; }
-  .pj-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .pj-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .pj-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .pj-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .pj-rows dd { margin: 0; max-inline-size: 76ch; }
-
-  /* --- decision cards --- */
-  .pj-cards { display: grid; gap: 16px; min-inline-size: 0; }
-  .pj-card {
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    background: var(--canvas-soft, #f7f7f7);
-  }
-  .pj-card h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .pj-card p { margin: 0; }
-
-  .pj-section table { inline-size: 100%; min-inline-size: 34rem; border-collapse: collapse; }
-  .pj-section :is(td, th) {
-    text-align: start;
-    vertical-align: top;
-    padding: 16px;
-    border-block-end: 1px solid var(--line, #e6e6e6);
-    line-height: 1.55;
-    font-weight: 400;
-  }
-  .pj-section th { color: var(--deep-blue, #051c2c); font-weight: 550; }
-  .pj-section thead { background: var(--hover-gray, #f1f3fd); }
-  .pj-section tbody th { inline-size: 24%; }
-  .pj-section tbody td:nth-child(2) { font-variant-numeric: tabular-nums; white-space: nowrap; }
-
-  @media (min-width: 640px) {
-    .pj-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .pj-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (min-width: 768px) {
-    .pj-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .pj-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .pj-section * { transition: none; }
-  }
-</style>

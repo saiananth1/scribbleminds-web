@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const toleranceChoices = [
+  {
+    situation: 'A logo or stamp on a bright white backdrop',
+    advice: 'Leave Tolerance near its starting point so the backdrop clears while pale artwork stays put.',
+    next: { label: 'Lift ink off paper instead', href: '/image-tools/signature-extractor/' },
+  },
+  {
+    situation: 'A scan with soft shading around the edges',
+    advice: 'Raise Tolerance a little so the shaded border falls inside the cleared range, then check pale areas of the subject.',
+  },
+  {
+    situation: 'A photo with a green or blue screen behind the subject',
+    advice: 'Switch tools, since this one only clears white and colored backdrops need a different approach.',
+    next: { label: 'Key out a colored backdrop', href: '/image-tools/green-screen-remover/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="remove-white-background-example">
+    <h2 id="remove-white-background-example" tabindex="-1">Example: a navy logo on a white card</h2>
+    <p>Photograph a hand-drawn logo on plain white card and add it through Choose file(s).</p>
+    <p>Keep Tolerance low so only the card clears, then select Remove White Background. The card turns transparent while the navy strokes stay solid.</p>
+    <p>Look closely at enclosed letters afterward. The centers of shapes like O and A clear as well, because every near-white tone turns transparent wherever it sits.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="remove-white-background-decisions"
+    title="Setting Tolerance for your backdrop"
+    intro="Match the setting to the backdrop before you download the result."
+    options={toleranceChoices}
+  />
+</ToolLandingGuide>

@@ -1,0 +1,48 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const readingChoices = [
+  {
+    situation: 'You only care about growth from an old number to a new one',
+    advice: 'Read the third row, which reports the change from Value A to Value B. A move from 25 to 200 prints as 700% because the starting point was small.',
+    next: { label: 'Track increase or decrease with difference', href: '/utilities-tools/percentage-change/' },
+  },
+  {
+    situation: 'You want a slice of a total, such as a tip or a markdown',
+    advice: 'Read the first row, which multiplies Value B by Value A over one hundred. A quarter of a 200 bill comes out as 50.',
+    next: { label: 'Price a sale markdown', href: '/utilities-tools/discount-calculator/' },
+  },
+  {
+    situation: 'You need to scale one quantity against another',
+    advice: 'Read the second row, which expresses Value A as a share of Value B. It tells you what fraction the smaller number is of the larger one.',
+    next: { label: 'Solve a scaled proportion', href: '/utilities-tools/proportion-calculator/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="percentage-calculator-example">
+    <h2 id="percentage-calculator-example" tabindex="-1">Example: a fundraiser grows from 25 to 200</h2>
+    <p>A school club raised 25 last month and 200 this month. Enter 25 as Value A and 200 as Value B, then choose Calculate %.</p>
+    <p>The first row reads 50, which is a quarter of this month's total. The second row reads 12.5%, so last month's amount is a small slice of this month's.</p>
+    <p>The third row reads 700%, which is the growth from last month to this month. Each row answers a different question from the same two numbers.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="percentage-calculator-decisions"
+    title="Picking the row that answers your question"
+    intro="The table always shows three results. Start from what you want to know."
+    options={readingChoices}
+  />
+</ToolLandingGuide>

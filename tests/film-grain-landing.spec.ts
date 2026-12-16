@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -85,147 +85,8 @@ async function applyGrain(page: Page) {
   return readFile((await download.path())!);
 }
 
-test('film-grain landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/image-tools/film-grain/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/film-grain\/$/);
-  await expect(page.getByRole('heading', { name: 'Film Grain', level: 1 })).toBeVisible();
-
-  await expect(page.locator('.tool-marketing-stack a[download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-
-  for (const id of ['grain-steps', 'worked-example', 'how-noise-works', 'limits-and-output']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Fixture matches the worked example: 120 x 80 px, opaque, exact inputs at the block corners.
-  const fixture = await readFile(fixturePng);
-  expect(fixture.length).toBe(397);
-  await expect(sharp(fixture).metadata()).resolves.toMatchObject({ format: 'png', width: 120, height: 80 });
-  expect(await pixel(fixture, 0, 0)).toEqual([128, 128, 128, 255]);
-  expect(await pixel(fixture, 24, 0)).toEqual([200, 120, 60, 255]);
-  expect(await pixel(fixture, 48, 0)).toEqual([0, 0, 0, 255]);
-  expect(await pixel(fixture, 72, 0)).toEqual([255, 255, 255, 255]);
-  expect(await pixel(fixture, 107, 0)).toEqual([30, 30, 30, 255]);
-  expect(await pixel(fixture, 108, 0)).toEqual([200, 200, 200, 255]);
-  expect(await pixel(fixture, 119, 79)).toEqual([200, 200, 200, 255]);
-
-  // Steps quote the real controls: one file field with its accepted extensions, the single
-  // Amount number field at its registry default with processor-side rounding/clamping, no
-  // grain-size/monochrome/seed control, and the run action.
-  const steps = page.locator('.grain-steps');
-  await expect(steps).toContainText('Choose file(s)');
-  await expect(steps).toContainText('.png');
-  await expect(steps).toContainText('.heic');
-  await expect(steps).toContainText('.tga');
-  await expect(steps).toContainText('Amount');
-  await expect(steps).toContainText('starts at 18');
-  await expect(steps).toContainText('clamps it to the range 2 to 80');
-  await expect(steps).toContainText('entering 0 runs at 2');
-  await expect(steps).toContainText('entering 999 runs at 80');
-  await expect(steps).toContainText('no grain-size control, no monochrome or colour toggle, no seed');
-  await expect(steps).toContainText('Film Grain');
-  await expect(steps).toContainText('fields-grain.png');
-  await expect(steps).toContainText('fields-grain.png (120 × 80).');
-
-  // Worked example: stub-RNG exact pixels are labelled stub-only, and the real-run paragraph
-  // quotes only statistics (mean, standard deviation, ranges), never live exact pixels.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  for (const value of [
-    '110, 119, 128, 137',
-    'rgb(182, 102, 42)',
-    'rgb(191, 111, 51)',
-    'rgb(200, 120, 60)',
-    'rgb(209, 129, 69)',
-    '0, 0, 0, 9',
-    '237, 246, 255, 255',
-    '39, then 182',
-    '143 gap',
-    '170',
-    '48, 88, 128, 168',
-    '128.08',
-    '10.61',
-    '4.23',
-    '250.32',
-    'stub only, not a live run',
-    'cannot be quoted in advance',
-  ]) {
-    await expect(worked).toContainText(value);
-  }
-
-  // Noise rules: one shared uniform draw, no coloured grain, no clumping step, clamping bias
-  // at the extremes, and alpha left as read.
-  const noise = page.locator('section[aria-labelledby="how-noise-works"]');
-  await expect(noise).toContainText('n = Math.random() × Amount × 2 − Amount');
-  await expect(noise).toContainText('never adds coloured grain');
-  await expect(noise).toContainText('Amount / √3');
-  await expect(noise).toContainText('no blur, averaging or neighbour step');
-  await expect(noise).toContainText('16.0% and 17.1%');
-  await expect(noise).toContainText('alpha byte as it was read');
-
-  // Hand arithmetic, rounding bound and reproducibility equivalence stay in closed details.
-  const technical = page.locator('details.grain-technical').first();
-  await expect(technical).not.toHaveAttribute('open', '');
-  await expect(technical.locator('> div')).toBeHidden();
-  await technical.locator('summary').click();
-  await expect(technical.locator('> div')).toBeVisible();
-  await expect(technical).toContainText('0.75 × 36 − 18 = +9');
-  await expect(technical).toContainText('0.75 × 160 − 80 = +40');
-  await expect(technical).toContainText('can reach 146');
-  await expect(technical).toContainText('never 147');
-  await expect(technical).toContainText('identical draws at the per-pixel call point');
-  await expect(technical).toContainText('no alpha check');
-  await expect(technical).toContainText('falls back to 18');
-
-  // Limits live in closed detail until opened, with the 40-megapixel cap and verbatim messages.
-  const limits = page.locator('section[aria-labelledby="limits-and-output"]');
-  const limitDetails = limits.locator('details.grain-technical');
-  await expect(limitDetails).not.toHaveAttribute('open', '');
-  await expect(limitDetails.locator('> div')).toBeHidden();
-  await limitDetails.locator('summary').click();
-  await expect(limitDetails.locator('> div')).toBeVisible();
-  await expect(limitDetails).toContainText('40,000,000');
-  await expect(limitDetails).toContainText('39,992,976');
-  await expect(limitDetails).toContainText('40,005,625');
-  await expect(limitDetails).toContainText('Image exceeds the 40-megapixel browser canvas limit.');
-  await expect(limitDetails).toContainText('fields-grain.png');
-  await expect(limitDetails).toContainText('fields-grain.png (120 × 80).');
-  await expect(limitDetails).toContainText('Choose an image first.');
-  await expect(limitDetails).toContainText('Canvas 2D context is unavailable.');
-  await expect(limitDetails).toContainText('Could not encode image.');
-  await expect(limitDetails).toContainText('no options object to the bitmap decoder');
-
-  // Visible FAQs and structured data align 1:1 when the tool ships FAQs; otherwise neither is present.
-  const faqCount = await page.locator('.faq-item').count();
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (jsonLdText) {
-    const jsonLd = JSON.parse(jsonLdText);
-    const graph = jsonLd['@graph'] ?? [jsonLd];
-    const faqNode = graph.find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-    if (faqCount > 0) {
-      expect(faqNode).toBeTruthy();
-      expect(faqNode.mainEntity).toHaveLength(faqCount);
-      expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-        await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-      );
-      expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-        await page.locator('.faq-answer p').allTextContents(),
-      );
-    } else {
-      expect(faqNode).toBeUndefined();
-    }
-  }
-
-  expect(uploads).toEqual([]);
+test('film-grain landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/film-grain/');
 });
 
 // Live runs are unseeded: assert structure and statistics, never exact pixels.
@@ -398,7 +259,7 @@ test('film-grain landing reflows at tablet and desktop widths without horizontal
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/image-tools/film-grain/');
     await expectPublicGuide(page);
-    await expect(page.locator('.grain-steps')).toBeVisible();
+    await expect(page.locator('.landing-howto .howto-steps')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

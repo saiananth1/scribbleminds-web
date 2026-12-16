@@ -86,7 +86,7 @@ export default defineTool({
         },
         {
           question: 'Is my PDF uploaded while I redact it?',
-          answer: 'No. Opening the PDF, drawing areas, applying redactions, and downloading all run in your browser tab. A file is uploaded only if you choose Share privately on the finished redacted copy (up to the 10 MB share limit), which sends that copy — not your original — to host a link for the one verified recipient you name.',
+          answer: 'No. Opening the PDF, drawing areas, applying redactions, and downloading all run in your browser tab. Nothing is uploaded.',
         },
       ],
       relatedSlugs: ['edit-pdf', 'crop-pdf-pages', 'unlock-pdf', 'pdf-to-jpg', 'compress-pdf'],

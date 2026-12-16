@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -22,95 +22,8 @@ async function choose(page: Page, name: string, content: Buffer, mimeType: strin
   await (await picker).setFiles({ name, mimeType, buffer: content });
 }
 
-test('pdf-to-excel landing presents the guide without sample files and discloses the server state', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/pdf-to-excel/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  // No canonical/JSON-LD assertion: src/tools/tool-seo.ts makes provider tools
-  // noindex with no structured data until OFFICE_CONVERT_API_KEY + provider URL
-  // are set, and this suite runs without a provider.
-  await expect(page.getByRole('heading', { name: 'Convert PDF to Excel', level: 1 })).toBeVisible();
-
-  for (const id of ['convert-steps', 'upload-retention', 'file-requirements', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // The guide itself carries no trust phrases and no sample downloads. (Scoped
-  // to .pe-guide: the workspace chrome and definition copy outside this section
-  // are not part of this landing copy.) Detail stays in closed <details>.
-  const guideText = (await page.locator('.pe-guide').textContent())!.toLowerCase();
-  for (const banned of [
-    'runs in your browser',
-    'no sign-up required',
-    'no sign up required',
-    'original stays intact',
-    'no uploads required',
-    'zero uploads',
-    'never leaves your browser',
-    'never uploaded',
-    'not uploaded',
-  ]) {
-    expect(guideText).not.toContain(banned);
-  }
-  await expect(page.locator('.pe-guide a[href^="/examples/"], .pe-guide [href$=".pdf"], .pe-guide [href$=".xlsx"]')).toHaveCount(0);
-  await expect(page.locator('.pe-technical:not([open])')).toHaveCount(6);
-  await expect(page.locator('.pe-technical[open]')).toHaveCount(0);
-
-  // The published fixture really is the deterministic probe PDF: PDF magic,
-  // exact byte length recorded by the probe.
-  const fixture = await readFile(fixturePdf);
-  expect(fixture.length).toBe(1064);
-  expect(fixture.subarray(0, 5).toString()).toBe('%PDF-');
-
-  // Steps quote the real controls and state the unconfigured stop plainly.
-  const steps = page.locator('.pe-steps');
-  await expect(steps).toContainText('Choose PDF');
-  await expect(steps).toContainText('one unlocked PDF up to 10 MB');
-  await expect(steps).toContainText('Upload and convert');
-  await expect(steps).toContainText('not configured on this server yet');
-  await expect(steps).toContainText(UNCONFIGURED_MESSAGE);
-  await expect(steps).toContainText('Retry conversion');
-  await expect(steps).toContainText('Download Excel file');
-
-  // Essential upload disclosure is prominent, verbatim from the workspace notice.
-  const retention = page.locator('section[aria-labelledby="upload-retention"]');
-  await expect(steps).toContainText('This uploads your file to Scribbleminds for a conversion service to process.');
-  await expect(retention).toContainText('removed by scheduled cleanup');
-  await expect(retention).toContainText('kept temporarily only while the job runs');
-
-  // Requirements carry the verified caps and the editable-rebuild limitation
-  // from the definition.
-  const requirements = page.locator('section[aria-labelledby="file-requirements"]');
-  await expect(requirements).toContainText('One unlocked');
-  await expect(requirements).toContainText('10 MB (10 × 1,024 × 1,024 bytes)');
-  await expect(requirements).toContainText('%PDF-');
-  await expect(requirements).toContainText('Scanned pages need searchable text first');
-  await expect(requirements).toContainText('Editable export rebuilds workbook structure, so complex layouts, charts, and fonts may differ from the PDF');
-  await expect(requirements).toContainText('export.xlsx');
-
-  // Failure messages are quoted verbatim from the code, inside the closed
-  // <details> entries (read via textContent: closed details are not rendered).
-  const failuresText = (await page.locator('section[aria-labelledby="if-it-fails"]').textContent())!;
-  for (const message of [
-    UNCONFIGURED_MESSAGE,
-    'This file is not a valid PDF. Choose an unlocked .pdf file.',
-    'exceeds the 10 MB limit. Choose a smaller file.',
-    'Choose a PDF file (.pdf).',
-    'The conversion was interrupted before it finished. You can retry this job without uploading again.',
-    'Conversion is unavailable right now. Try again later.',
-    'Unknown conversion job.',
-  ]) {
-    expect(failuresText).toContain(message);
-  }
-
-  expect(uploads).toEqual([]);
+test('pdf-to-excel landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/pdf-to-excel/');
 });
 
 test('pdf-to-excel fixture runs through the real controls and ends at the unconfigured stop with no download', async ({ page }) => {

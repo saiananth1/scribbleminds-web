@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import type { Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,398 +10,41 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing } = Astro.props;
+const { marketing, slug } = Astro.props;
 
-const sections = [
-  { id: 'format-the-css', label: 'Format the CSS' },
-  { id: 'worked-examples', label: 'Worked examples' },
-  { id: 'how-the-formatting-works', label: 'How the formatting works' },
-  { id: 'limits-and-errors', label: 'Limits and errors' },
-] as const;
-
-// Exact before/after pairs verified against the css-formatter branch in
-// src/tools/suite/dev-extras.ts (lines 758-769) with
-// .scratch/css-formatter-probe/probe.mjs, which ports that branch verbatim
-// and writes tests/fixtures/examples/css-formatter/cases.json. The branch
-// is a hand-rolled chain of regex replacements, not a formatter library.
-const workedExamples = [
+const settingChoices = [
   {
-    title: 'A minified one-liner',
-    input: '.card{display:flex;padding:16px;margin:0 auto}',
-    output: '.card {\ndisplay:flex;\npadding:16px;\nmargin:0 auto\n}',
+    situation: 'Declarations sit at the margin',
+    advice: 'That is the real output: every line is trimmed after splitting, so read structure from the line breaks rather than expecting indented declarations.',
   },
   {
-    title: 'A media query, minified',
-    input: '@media (min-width:600px){.card{padding:28px}}',
-    output: '@media (min-width:600px) {\n.card {\npadding:28px\n}\n\n}',
+    situation: 'A string or comment broke apart',
+    advice: 'Braces and semicolons match literally, even inside quoted strings and comments. Check content values carrying those characters before using the result.',
   },
   {
-    title: 'Already-formatted CSS, re-run',
-    input: '.card {\n  display: flex;\n  padding: 16px;\n}\n\n.body {\n  margin: 0;\n}\n',
-    output: '.card {\ndisplay: flex;\npadding: 16px;\n}\n.body {\nmargin: 0;\n}',
+    situation: 'You need the compact form back',
+    advice: 'Formatting only expands. Collapse the stylesheet for transport with the minifier once the rules read correctly.',
+    next: { label: 'Collapse CSS with CSS Minifier', href: '/developer-tools/css-minifier/' },
   },
-] as const;
-
-const brokenOutput = '.broken {\ncolor: red;\nmargin: 0';
-const stringCaseOutput = '.note::after {\ncontent:";\n}\n"\n}';
-const commentBracesOutput = '/* layout: {\nfixed\n}\n*/ .a {\ntop: 0;\n}';
-
-// The replacement chain exactly as written in dev-extras.ts lines 759-767,
-// one step per line. Kept as strings so the braces and backslashes render
-// literally.
-const chainSteps = [
-  ".replace(/\\{\\s*/g, ' {\\n  ')",
-  ".replace(/;\\s*/g, ';\\n  ')",
-  ".replace(/:\\s+/g, ': ')",
-  ".replace(/\\s*\\}\\s*/g, '\\n}\\n')",
-  ".replace(/\\n{3,}/g, '\\n\\n')",
-  ".split('\\n').map((l) => l.replace(/\\s+/g, ' ').trim())",
-  ".filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\\n')",
-  ".replace(/;\\n}/g, ';\\n}')",
-  ".trim()",
-] as const;
+];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-  <section class="cf-section" aria-labelledby="format-the-css">
-    <h2 id="format-the-css" tabindex="-1">Paste the CSS, then format it</h2>
-    <ol class="cf-steps">
-      <li>
-        <span>
-          <strong>Paste your CSS into Input text, then select CSS Formatter.</strong> Input text is the only
-          field: a plain textarea with no indent-size select, brace-style choice or minify toggle beside it, so
-          there is nothing else to set before the run.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Read the formatted CSS under the meta line “Formatted CSS (one declaration per line).”</strong>{' '}
-          Each declaration gets its own line and each closing brace its own line, as the worked examples below
-          show. The result is code text with a Copy output button and no file download attached.
-        </span>
-      </li>
-      <li>
-        <span>
-          <strong>Copy the output and check it before you use it.</strong> The formatter only rearranges
-          whitespace around braces, semicolons and colons — including inside comments and quoted strings, where
-          it can damage the text (see Limits below) — so scan the copied CSS, especially around comments and{' '}
-          <code>content</code> values, before pasting it anywhere.
-        </span>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="css-one-liner-split">
+    <h2 id="css-one-liner-split" tabindex="-1">Example: a one-line rule becomes a stack</h2>
+    <p>Pasting <code>.card&#123;display:flex;padding:16px;margin:0 auto&#125;</code> and pressing CSS Formatter puts each declaration and the closing brace on its own line:</p>
+    <pre><code>.card &#123;
+display:flex;
+padding:16px;
+margin:0 auto
+&#125;</code></pre>
+    <p>There is no indentation: trimming starts every declaration at the margin, and nested blocks separate with a blank line. Invalid CSS reformats best-effort with no error, and empty input returns empty text.</p>
   </section>
 
-  <section class="cf-section" aria-labelledby="worked-examples">
-    <h2 id="worked-examples" tabindex="-1">Worked examples</h2>
-    <p>Each pair below is the exact input and output for one run of CSS Formatter.</p>
-    <div class="cf-examples">
-      {workedExamples.map((example) => (
-        <figure class="cf-example">
-          <figcaption>{example.title}</figcaption>
-          <span class="cf-label">Input</span>
-          <pre class="cf-snippet">{example.input}</pre>
-          <span class="cf-label">Formatted CSS</span>
-          <pre class="cf-snippet">{example.output}</pre>
-        </figure>
-      ))}
-    </div>
-    <p>
-      Notice what the formatting does not do in the first pair: <code>display:flex</code> keeps its compact
-      colon, because the colon step only collapses whitespace that is already after a colon — it never inserts a
-      space where there was none. And in the third pair, re-running already-formatted CSS strips the two-space
-      indents and the blank line between the rules rather than keeping them.
-    </p>
-  </section>
-
-  <section class="cf-section" aria-labelledby="how-the-formatting-works">
-    <h2 id="how-the-formatting-works" tabindex="-1">How the formatting works</h2>
-    <p>
-      Every run applies the same fixed chain of replacements to the Input text, with no options to change. There
-      is no CSS parser behind it: the steps look for brace, semicolon and colon characters wherever they occur.
-    </p>
-    <dl class="cf-rows">
-      <div>
-        <dt>Opening braces end the selector line; semicolons end each declaration</dt>
-        <dd>
-          An opening brace is rewritten as a space, the brace and a line break, so the selector — including a
-          comma-separated selector list, which stays on one line — ends with {'{'} on its own line. Every
-          semicolon is rewritten as a semicolon and a line break, so each declaration starts a new line. A
-          closing brace is rewritten onto a line of its own.
-        </dd>
-      </div>
-      <div>
-        <dt>No indentation survives in the output</dt>
-        <dd>
-          The chain puts two spaces after each opening brace and semicolon, but the later per-line cleanup trims
-          every line, which removes those spaces again. Declarations, nested rules and rules inside{' '}
-          <code>@media</code> therefore all start at the left margin — see the media query and{' '}
-          <code>&amp;:hover</code> cases in the probe results quoted under Limits. If your stylesheet needs
-          indented blocks, indent the copied output in your editor afterwards.
-        </dd>
-      </div>
-      <div>
-        <dt>Colon spacing is normalised only where whitespace already exists</dt>
-        <dd>
-          Runs of whitespace after a colon collapse to a single space, so <code>margin:&#9;&#9;0</code> and{' '}
-          <code>margin:   0</code> both come out as <code>margin: 0</code>. A colon with nothing after it is
-          left alone: minified <code>display:flex</code>, a minified <code>(min-width:600px)</code> query and a
-          minified custom property such as <code>--brand:#2251ff</code> all stay compact. The same per-line
-          cleanup collapses runs of spaces and tabs inside a line to one space and trims both ends of every
-          line.
-        </dd>
-      </div>
-      <div>
-        <dt>Semicolons are kept or dropped exactly as typed</dt>
-        <dd>
-          The formatter never adds or removes a semicolon. A last declaration written without one —{' '}
-          <code>margin:0 auto{' }'}</code> in the first worked example — stays without one, and a trailing
-          semicolon before a closing brace is kept. Declaration order, property names, values and the case of
-          the text are otherwise passed through unchanged.
-        </dd>
-      </div>
-      <div>
-        <dt>Blank lines and closing braces</dt>
-        <dd>
-          The whitespace swallowed around a closing brace removes the blank line between two rules, so
-          consecutive rules follow each other directly. Where two closing braces meet — the end of a rule
-          inside <code>@media</code>, or nested rules — one blank line is left between them, as in the second
-          worked example. Runs of three or more line breaks elsewhere collapse to one blank line. The output
-          itself is trimmed, so it ends at the last brace or character with no trailing newline.
-        </dd>
-      </div>
-      <div>
-        <dt>Comments, pseudo-selectors and custom properties</dt>
-        <dd>
-          A plain comment is kept where it was typed, and an inline comment stays on the line with the
-          declaration after it. Pseudo-elements and pseudo-classes such as <code>::before</code> and{' '}
-          <code>:hover</code>, custom properties and <code>var()</code> references pass through as ordinary
-          text. This holds only while the comment or string contains no brace, semicolon or colon-plus-space —
-          see the limits below.
-        </dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="cf-section" aria-labelledby="limits-and-errors">
-    <h2 id="limits-and-errors" tabindex="-1">Limits and errors</h2>
-    <dl class="cf-rows">
-      <div>
-        <dt>Invalid CSS is formatted anyway — nothing is refused</dt>
-        <dd>
-          There is no validation, so broken input produces best-effort output under the same meta line instead
-          of an error. A missing closing brace stays missing:
-          <pre class="cf-limit-snippet">{brokenOutput}</pre>
-          Plain text with no CSS punctuation passes through trimmed and unchanged, and an extra closing brace
-          is kept on its own line. Check the output before using it; a clean-looking run does not mean the CSS
-          was valid.
-        </dd>
-      </div>
-      <div>
-        <dt>Quoted strings are split at semicolons and braces</dt>
-        <dd>
-          The replacements cannot see quotes, so a <code>content</code> value containing a semicolon or a brace
-          is broken across lines. Formatting <code>{'.note::after{content:";}"}'}</code> produces exactly:
-          <pre class="cf-limit-snippet">{stringCaseOutput}</pre>
-          The string is left open and its brace becomes a closing line of its own. The same blindness applies
-          to semicolons inside <code>url(...)</code> values.
-        </dd>
-      </div>
-      <div>
-        <dt>Comments containing braces or semicolons are treated as code</dt>
-        <dd>
-          A semicolon inside a comment starts a new line mid-comment, and braces inside a comment are formatted
-          as if they opened and closed rules. Formatting the comment in{' '}
-          <code>/* layout: {'{'}fixed{'}'} */</code> produces exactly:
-          <pre class="cf-limit-snippet">{commentBracesOutput}</pre>
-          Keep such comments out of the input, or re-add them to the output afterwards.
-        </dd>
-      </div>
-      <div>
-        <dt>One fixed layout, and empty input gives empty output</dt>
-        <dd>
-          There is no indent size, brace style or minify setting to adjust: the layout is the fixed chain
-          described above, with no surviving indentation and no blank line between rules. An empty or
-          whitespace-only Input text formats to empty code text — no error is shown and the meta line still
-          reads “Formatted CSS (one declaration per line).”
-        </dd>
-      </div>
-    </dl>
-    <details class="cf-technical">
-      <summary>Technical details and limits <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="cf-rows">
-          <div>
-            <dt>Where the formatting lives</dt>
-            <dd>
-              The registry entry for CSS Formatter (src/tools/suite/registry.ts, slug <code>css-formatter</code>)
-              defines a single textarea field with id <code>input</code>, labelled Input text. The processor
-              branch in src/tools/suite/dev-extras.ts (lines 758–769) reads that field and returns code text:
-              <code>{`{ text: out, format: 'code', meta: 'Formatted CSS (one declaration per line).' }`}</code>.
-              No CSS formatter or beautifier package is imported; package.json lists none.
-            </dd>
-          </div>
-          <div>
-            <dt>The replacement chain, step by step</dt>
-            <dd>
-              Applied in order to the whole Input text:
-              <pre class="cf-limit-snippet">{chainSteps.join('\n')}</pre>
-              The two spaces inserted by the first two steps are removed again when the split step trims each
-              line. The penultimate step rewrites <code>;\n{' }'}</code> as itself, so it changes nothing. The
-              result is trimmed, which is why the output never ends with a newline.
-            </dd>
-          </div>
-          <div>
-            <dt>Empty input and missing values</dt>
-            <dd>
-              The processor reads the field as <code>String(values.input || '')</code>, so a missing or empty
-              value formats exactly like an empty Input text: the chain produces an empty string, returned as
-              code text with the usual meta line and no error. Whitespace-only input also collapses to empty
-              code text under the final trim.
-            </dd>
-          </div>
-          <div>
-            <dt>What this formatter does not do</dt>
-            <dd>
-              It does not parse selectors, property names or values, so it cannot validate them, sort
-              declarations, rename properties, convert units or colours, resolve custom properties or add
-              missing semicolons and braces. It also does not understand the inside of comments or quoted
-              strings, which is why the string and comment cases under Limits come out damaged. Treat the
-              output as a whitespace rearrangement of the input and proofread it before use.
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
+  <ToolGuideOptions
+    id="css-after-formatting"
+    title="What to check after formatting CSS"
+    intro="The splitter is literal text matching. Three follow-ups keep the result trustworthy."
+    options={settingChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .cf-section { display: grid; gap: 20px; min-inline-size: 0; color: var(--text, #333); line-height: 1.6; }
-  .cf-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .cf-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .cf-section p { margin: 0; max-inline-size: 74ch; }
-  .cf-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  .cf-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: cf-step;
-  }
-  .cf-steps li {
-    counter-increment: cf-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    border-radius: 0;
-    background: var(--canvas, #fff);
-  }
-  .cf-steps li::before {
-    content: counter(cf-step);
-    display: grid;
-    place-items: center;
-    min-inline-size: 2rem;
-    min-block-size: 2rem;
-    border-radius: 0;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-  .cf-steps span { min-inline-size: 0; }
-
-  .cf-examples { display: grid; gap: 20px; min-inline-size: 0; }
-  .cf-example { display: grid; gap: 8px; min-inline-size: 0; margin: 0; }
-  .cf-example figcaption {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .cf-label {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--muted, #5b6b7a);
-  }
-  .cf-snippet, .cf-limit-snippet {
-    margin: 0;
-    max-inline-size: 100%;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-radius: 0;
-    background: var(--canvas-soft, #f7f7f7);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 0.875rem;
-    line-height: 1.6;
-    overflow-wrap: anywhere;
-    white-space: pre-wrap;
-  }
-  .cf-rows .cf-limit-snippet { margin-block-start: 8px; }
-
-  .cf-rows { display: grid; margin: 0; }
-  .cf-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .cf-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .cf-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .cf-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: anywhere; }
-
-  .cf-technical { border-block-start: 1px solid var(--line, #e6e6e6); border-radius: 0; }
-  .cf-technical summary {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    justify-content: space-between;
-    min-block-size: 44px;
-    padding-block: 16px;
-    border-radius: 0;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    line-height: 1.45;
-    list-style: none;
-    cursor: pointer;
-  }
-  .cf-technical summary::-webkit-details-marker { display: none; }
-  .cf-technical :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .cf-technical[open] :global(svg) { transform: rotate(90deg); }
-  .cf-technical summary:is(:hover, :focus-visible) {
-    color: var(--primary-pressed, #1c44dc);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-  .cf-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .cf-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .cf-section * { transition: none; }
-  }
-</style>

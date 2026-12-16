@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -91,80 +91,8 @@ async function expectExactFraction(page: Page, entry: FractionCase) {
   await expect(page.locator('[data-wb-error]')).toBeHidden();
 }
 
-test('fraction-calculator landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const cases = byName(await loadCases());
-  expect(cases.get('defaults unchanged 36 over 48')!.expected!.meta).toBe('36/48 = 3/4 (0.7500)');
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/utilities-tools\/fraction-calculator\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['simplify-fraction', 'worked-examples', 'how-simplification-works', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and outputs; there is no example download.
-  const steps = page.locator('.fc-steps');
-  await expect(steps).toContainText('Numerator');
-  await expect(steps).toContainText('Denominator');
-  await expect(steps).toContainText('Simplify Fraction');
-  await expect(steps).toContainText('36/48 = 3/4 (0.7500)');
-  await expect(steps).toContainText('Simplified Fraction');
-  await expect(steps).toContainText('Decimal');
-  await expect(steps).toContainText('Percentage');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // Worked examples carry the probe-verified outputs: the defaults with
-  // divisor 12, an improper fraction that stays improper, and a repeating
-  // decimal shown to fixed places with no repeating bar.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('36 ÷ 12 = 3');
-  await expect(examples).toContainText('Simplified Fraction: 3/4');
-  await expect(examples).toContainText('54 ÷ 6 = 9');
-  await expect(examples).toContainText('Simplified Fraction: 9/2');
-  await expect(examples).toContainText('0.333333');
-  await expect(examples).toContainText('33.3333%');
-  await expect(examples).toContainText('0.636364');
-  await expect(examples).toContainText('3/1');
-
-  // The how section states the positive divisor keeps signs in place.
-  const how = page.locator('section[aria-labelledby="how-simplification-works"]');
-  await expect(how).toContainText('Signs are not moved around');
-  await expect(how).toContainText('no second fraction to set');
-  await expect(how).toContainText('1/7 = 1/7 (0.1429)');
-
-  // Limits rows quote the refusal and the truncated-decimal behaviour.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText('Denominator cannot be zero.');
-  await expect(limits).toContainText('36.9 over 48.9');
-  await expect(limits).toContainText('0/48 = 0/1 (0.0000)');
-
-  // Technical detail stays in a closed disclosure until opened.
-  const details = page.locator('.fc-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('0.666667');
-  await expect(details).toContainText('1/3000000');
-  await expect(details).toContainText('9007199254740992');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('fraction-calculator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/utilities-tools/fraction-calculator/');
 });
 
 test('fraction-calculator replay: every live fixture case produces the exact meta line and rows', async ({ page }) => {

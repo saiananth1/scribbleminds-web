@@ -1,6 +1,6 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
 
 interface Props {
@@ -10,16 +10,29 @@ interface Props {
 }
 
 const { marketing } = Astro.props;
+const mergeChoices = [
+  {
+    situation: 'Stacking separate documents',
+    advice: 'Stay here when each file is already final — a cover letter plus supporting pages lands in merged.pdf in the order you set.',
+  },
+  {
+    situation: 'Pages in the wrong order inside one file',
+    advice: 'Fix the sequence first, then merge. The file list here only moves whole files, never pages within them.',
+    next: { label: 'Reorder pages with Reorder PDF Pages', href: '/pdf-tools/organize-pdf/' },
+  },
+  {
+    situation: 'Only a few pages should join the packet',
+    advice: 'Pull those pages into their own file first, then add that file to the list instead of a whole document.',
+    next: { label: 'Save selected pages with Extract PDF Pages', href: '/pdf-tools/extract-pdf-pages/' },
+  },
+];
 ---
 
-<ToolLandingGuide {marketing} singleColumn>
+<ToolLandingGuide slug={Astro.props.slug} {marketing} singleColumn>
 
   <section slot="overview" class="order-overview" aria-labelledby="merge-file-order">
     <h2 id="merge-file-order" tabindex="-1">List order is the merged order</h2>
-    <p class="order-lead">
-      Files are copied top to bottom as whole files. The pages inside each file
-      stay in their original sequence.
-    </p>
+    <p class="sub-lead order-lead">{marketing.subtitle}</p>
     <div class="order-guide">
       <article class="order-card">
         <div class="art">
@@ -85,104 +98,24 @@ const { marketing } = Astro.props;
     </div>
   </section>
 
-  <section aria-labelledby="merge-order-title">
-    <h2 id="merge-order-title" tabindex="-1">Combine files in a specific order</h2>
-    <ol class="howto-steps">
-      <li>
-        <span class="step-num" aria-hidden="true">1</span>
-        <span>Select <strong>Choose PDFs</strong> and add at least two unlocked files. Check the filename, size and page count on each row.</span>
-      </li>
-      <li>
-        <span class="step-num" aria-hidden="true">2</span>
-        <span>Drag a row by its grip, or use the <strong>Move up</strong> and <strong>Move down</strong> buttons beside
-          the file. Use <strong>Remove</strong> on a row you do not want in the packet.</span>
-      </li>
-      <li>
-        <span class="step-num" aria-hidden="true">3</span>
-        <span>Read the totals line under the list, then select <strong>Merge PDFs</strong> and
-          <strong>Download PDF</strong>. Open <strong>merged.pdf</strong> and check that page 1 is the first file
-          in the list before you send it anywhere.</span>
-      </li>
-    </ol>
+  <section class="guide-tip" aria-labelledby="merge-limits-title">
+    <h2 id="merge-limits-title" tabindex="-1">What fits in one merge?</h2>
+    <p>Choose 2–12 unlocked PDFs, up to 20 MB each. The combined limit is 50 MB and 100 pages. Check the totals under the list as you add files.</p>
+    <p>Each document is added in full. To include just a few pages, extract those pages first. Convert photos to PDF before adding them to the list.</p>
   </section>
 
-  <section class="tool-limitations merge-limits" aria-labelledby="merge-limits-title">
-    <h2 id="merge-limits-title" tabindex="-1">Accepted files, and where to check each limit</h2>
-    <p>
-      This tool merges PDF files only. JPEG and PNG images cannot be added here; make a PDF from them
-      first (see below). Check your packet against these limits before you merge:
-    </p>
-    <dl class="merge-limit-list">
-      <div>
-        <dt>Each file</dt>
-        <dd>Up to <strong>20 MB</strong> per PDF. A larger file is refused with &ldquo;Choose a PDF no larger than 20 MB.&rdquo;</dd>
-      </div>
-      <div>
-        <dt>Files in one merge</dt>
-        <dd><strong>2&ndash;12 PDFs</strong>. <strong>Merge PDFs</strong> stays unavailable until at least two files are listed.</dd>
-      </div>
-      <div>
-        <dt>Combined size</dt>
-        <dd>The selected PDFs together can be up to <strong>50 MB</strong>. The status line ends with the combined size &ldquo;of 50 MB&rdquo;.</dd>
-      </div>
-      <div>
-        <dt>Combined pages</dt>
-        <dd>Up to 100 pages across the whole selection. Check the running total after adding or removing a file.</dd>
-      </div>
-      <div>
-        <dt>Saved file</dt>
-        <dd>The finished <strong>merged.pdf</strong> can be up to <strong>80 MB</strong>. If it would be larger, you see
-          &ldquo;The output exceeds 80 MB. Try fewer pages or smaller files.&rdquo;</dd>
-      </div>
-    </dl>
-    <details class="technical">
-      <summary>If the totals line is over a limit <Icon name="chevron" size={20} /></summary>
-      <div>
-        <p>
-          If the totals line shows too many pages or too much size, remove a file with its <strong>Remove</strong> button
-          or shorten a source file first. A single PDF with more than 100 pages also has to be split or trimmed before it can join a merge.
-        </p>
-      </div>
-    </details>
+  <section class="guide-tip" aria-labelledby="merged-order-example">
+    <h2 id="merged-order-example" tabindex="-1">Two files become one merged.pdf</h2>
+    <p>Choose cover.pdf with one page and report.pdf with two pages. The file list shows the combined count, such as 3 of 100 pages. Drag report.pdf below the cover — or select it and use Move up and Move down — then select Merge PDFs and open merged.pdf to confirm the cover sheet comes first.</p>
+    <p>Merging copies whole files in list order into a new PDF, keeping each file's internal page order. Convert phone photos with <a href="/pdf-tools/images-to-pdf/">Images to PDF</a> before adding them, and keep the originals for bookmarks, form fields, and signatures.</p>
   </section>
 
-  <section aria-labelledby="fix-file-first-title">
-    <h2 id="fix-file-first-title" tabindex="-1">Fix a file that will not go in, before merging</h2>
-    <div class="fix-list">
-      <div>
-        <h3>Password-protected PDF</h3>
-        <p>
-          Merge PDFs needs an unlocked copy, so unlock the file first with <a href="/pdf-tools/unlock-pdf/">Unlock PDF</a>,
-          using the open or owner password you know. That tool takes one PDF of up to 10 MB. Download the unlocked copy,
-          then add it here. A forgotten password cannot be recovered by either tool.
-        </p>
-      </div>
-      <div>
-        <h3>An image or an Office document, instead of a PDF</h3>
-        <p>
-          Convert it to a PDF first, then add that PDF to the merge and set its place in the list.
-          Still JPEG or PNG images go through <a href="/pdf-tools/images-to-pdf/">Images to PDF</a>;
-          Word, Excel, and PowerPoint files go through <a href="/pdf-tools/word-to-pdf/">Word to PDF</a>,
-          <a href="/pdf-tools/excel-to-pdf/">Excel to PDF</a>, and
-          <a href="/pdf-tools/powerpoint-to-pdf/">PowerPoint to PDF</a> respectively.
-        </p>
-      </div>
-      <div>
-        <h3>A page in the wrong place inside one file</h3>
-        <p>
-          Merging cannot rearrange pages within a file. Do that page work on the source PDF first — for example with
-          <a href="/pdf-tools/organize-pdf/">Reorder PDF Pages</a> — save it, then merge the whole files here.
-        </p>
-      </div>
-      <div>
-        <h3>Bookmarks, form fields, and signatures</h3>
-        <p>
-          Merging copies pages into a new PDF, so document-level features such as bookmarks, interactive form fields,
-          and digital signatures may not carry over. Keep the originals and check the merged copy before submitting it.
-        </p>
-      </div>
-    </div>
-  </section>
+  <ToolGuideOptions
+    id="merge-or-adjust"
+    title="Merge whole files or fix pages inside one file?"
+    intro="Merging stacks complete documents. Pick the path that matches what needs to change."
+    options={mergeChoices}
+  />
 </ToolLandingGuide>
 
 <style>
@@ -203,56 +136,6 @@ const { marketing } = Astro.props;
   .order-card h3 { font-size: 1.375rem; margin-block-end: 8px; }
   .order-card p { max-inline-size: 32ch; margin-inline: auto; text-wrap: pretty; }
 
-  .tool-limitations.merge-limits { grid-template-columns: minmax(0, 1fr); }
-  .merge-limit-list { display: grid; gap: 0; margin: 0; }
-  .merge-limit-list > div {
-    display: grid;
-    gap: 4px 20px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line);
-  }
-  .merge-limit-list > div:first-child { border-block-start: 0; padding-block-start: 0; }
-  .merge-limit-list dt { color: var(--deep-blue); font-weight: 550; }
-  .merge-limit-list dd { margin: 0; max-inline-size: var(--reading, 68ch); }
-
-  .technical { margin-block-start: 24px; border-block-start: 1px solid var(--line); border-block-end: 1px solid var(--line); }
-  .technical summary {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    justify-content: space-between;
-    min-block-size: 44px;
-    color: var(--deep-blue);
-    font-weight: 600;
-    line-height: 1.45;
-    padding-block: 16px;
-    list-style: none;
-    cursor: pointer;
-  }
-  .technical summary::-webkit-details-marker { display: none; }
-  .technical :global(svg) { color: var(--primary); flex: none; }
-  .technical[open] :global(svg) { transform: rotate(90deg); }
-  .technical summary:is(:hover, :focus-visible) {
-    color: var(--primary-pressed);
-    text-decoration: underline;
-    text-underline-offset: .2em;
-  }
-  .technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-  .technical p { margin: 0; max-inline-size: var(--reading, 68ch); }
-
-  .fix-list { display: grid; gap: 28px; margin-block-start: 24px; }
-  .fix-list > div { border-block-start: 1px solid var(--line-strong); padding-block-start: 20px; }
-  .fix-list h3 { margin-block-end: 10px; }
-  .fix-list p { margin: 0; max-inline-size: var(--reading, 68ch); }
-  .fix-list a { color: var(--primary-pressed); text-decoration: underline; text-underline-offset: 3px; }
-  .fix-list a:hover, .fix-list a:focus-visible { color: var(--ink); }
-
-  @media (min-width: 640px) {
-    .merge-limit-list > div { grid-template-columns: 10rem minmax(0, 1fr); }
-  }
-  @media (min-width: 768px) {
-    .fix-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
   @media (max-width: 47.99rem) {
     .order-overview { text-align: start; }
     .order-overview > .order-lead { margin-inline: 0; text-wrap: pretty; }

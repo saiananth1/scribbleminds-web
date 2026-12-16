@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -71,69 +71,8 @@ async function expectRefusal(page: Page, entry: DecodeCase) {
   expect(entry.error).toBe(ERROR_MESSAGE);
 }
 
-test('hex-decoder landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/developer-tools\/hex-decoder\/$/);
-  await expect(page.getByRole('heading', { name: 'Hex to Text Decoder', level: 1 })).toBeVisible();
-
-  for (const id of ['decode-hex', 'worked-examples', 'how-decoding-works', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; there is no example download in the guide.
-  const steps = page.locator('.hd-steps');
-  await expect(steps).toContainText('Hex input');
-  await expect(steps).toContainText('Decode Hex');
-  await expect(steps).toContainText('Copy output');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // The worked examples carry the probe-verified before/after pairs exactly.
-  const pairText = await page.locator('.hd-case .hd-pair pre').evaluateAll((pres) =>
-    pres.map((pre) => pre.textContent ?? ''),
-  );
-  expect(pairText).toEqual([
-    '48 65 6c 6c 6f',
-    'Hello',
-    '0x48 0x65 0x6c 0x6c 0x6f',
-    'Hello',
-    '636166c3a9',
-    'café',
-  ]);
-
-  // The internal-0x rule, the stripped-G behaviour and the verbatim refusal
-  // are stated in the guide.
-  await expect(page.locator('section[aria-labelledby="how-decoding-works"]')).toContainText('410x42');
-  await expect(page.locator('section[aria-labelledby="how-decoding-works"]')).toContainText('e282ac');
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText(ERROR_MESSAGE);
-  await expect(limits).toContainText('deadbeef');
-
-  // Technical detail stays in a closed disclosure.
-  const details = page.locator('.hd-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('parseInt(pair, 16)');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('[^0-9a-f]');
-  expect(await details.evaluate((el) => el.textContent ?? '')).toContain('120,000 characters');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Hex to Text Decoder', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('hex-decoder landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/developer-tools/hex-decoder/');
 });
 
 test('hex-decoder replay: spaced, prefixed, UTF-8, lossy and empty-cleaning cases decode exactly', async ({ page }) => {

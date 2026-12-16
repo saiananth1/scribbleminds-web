@@ -1,0 +1,47 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const settingChoices = [
+  {
+    situation: 'You still need to request payment',
+    advice: 'Draft an invoice with business and customer headers that asks for future payment instead of documenting money received.',
+    next: { label: 'Draft invoices with Invoice Generator', href: '/business-tools/invoice-generator/' },
+  },
+  {
+    situation: 'The customer wants an estimate before committing',
+    advice: 'Send a quote with the same line-item math so the customer can approve the figure before any payment happens.',
+    next: { label: 'Estimate with Quote Generator', href: '/business-tools/quote-generator/' },
+  },
+  {
+    situation: 'You need a fast priced total without headers',
+    advice: 'Skip merchant and payer fields and total Name | Qty | Unit Price lines with a tax rate in one quick bill.',
+    next: { label: 'Total quickly with Simple Bill Generator', href: '/business-tools/bill-generator/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="receipt-generator-cafe-example">
+    <h2 id="receipt-generator-cafe-example" tabindex="-1">Example: a café sale totals USD 13.23</h2>
+    <p>For merchant <code>Costa Café</code> and payer <code>Amelia Reyes</code> in USD at 8% tax, entering <code>Oat latte | 2 | 4.50</code> and <code>Almond croissant | 1 | 3.25</code> builds a RECEIPT block with a USD 12.25 subtotal, USD 0.98 of tax, and USD 13.23 total. Print it, save as PDF, or download the dated <code>receipt-YYYY-MM-DD.txt</code> file for the till.</p>
+    <p>Currency codes normalize to uppercase, and the Tax row prints only when the rate is positive — 0% leaves it out entirely. Unlike the bill tools, running with no usable lines stops with a message asking for at least one <code>Name | Qty | Unit Price</code> row.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="receipt-generator-choices"
+    title="Receipt, invoice, quote, or quick bill"
+    intro="Match the paper to the money: received, requested, estimated, or quickly totaled."
+    options={settingChoices}
+  />
+</ToolLandingGuide>

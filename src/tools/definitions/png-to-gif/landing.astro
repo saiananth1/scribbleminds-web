@@ -1,8 +1,8 @@
 ---
-import Icon from '../../../components/Icon.astro';
 import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
-import { localizedPath, type Locale } from '../../../i18n';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
 import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
 
 interface Props {
   marketing: ToolMarketingContent;
@@ -10,264 +10,38 @@ interface Props {
   locale: Locale;
 }
 
-const { marketing, locale } = Astro.props;
-const pngWebpHref = localizedPath('/image-tools/png-to-webp/', locale);
-const sections = [
-  { id: 'convert-steps', label: 'Convert a still PNG' },
-  { id: 'worked-example', label: 'Worked example' },
-  { id: 'palette-transparency', label: 'Palette and transparency' },
-  { id: 'limits-and-failures', label: 'Limits and failures' },
+const { marketing, slug } = Astro.props;
+
+const convertChoices = [
+  {
+    situation: 'A sticker slot or upload form that accepts GIF only',
+    advice: 'Convert the PNG directly and use the GIF for the upload field. Flat shapes stay crisp, though gentle shading can show bands.',
+    next: { label: 'Convert a GIF back to PNG', href: '/image-tools/gif-to-png/' },
+  },
+  {
+    situation: 'A logo with soft shadows or a see-through glow',
+    advice: 'Expect hard transparency edges in the GIF. When smooth edges matter more than GIF support, keep the PNG or pick a target with full transparency.',
+    next: { label: 'Keep smooth edges as WebP', href: '/image-tools/png-to-webp/' },
+  },
+  {
+    situation: 'A file refused as an animation sequence',
+    advice: 'Animated PNG sequences are not accepted here. Save one still frame first, then convert that file on its own.',
+  },
 ];
 ---
 
-<ToolLandingGuide marketing={marketing} sections={sections} singleColumn>
-
-  <section class="pg-section" aria-labelledby="convert-steps">
-    <h2 id="convert-steps" tabindex="-1">Convert a still PNG to GIF</h2>
-    <ol class="pg-steps">
-      <li>
-        <h3>Choose PNG</h3>
-        <p>Under <strong>Source image</strong>, select <strong>Choose PNG</strong> or drag one <code>.png</code> file into the area above. Direct-colour, palette and grayscale still PNGs are all accepted — an animated PNG (APNG) is refused instead of reduced to one frame, as the limits section below explains.</p>
-      </li>
-      <li>
-        <h3>Leave the size blank, or set one side</h3>
-        <p><strong>Width (px)</strong> and <strong>Height (px)</strong> blank keep the displayed size. One side set scales the other proportionally; both set fit the picture inside them without changing its shape. There is no quality field for a GIF download.</p>
-      </li>
-      <li>
-        <h3>Convert PNG to GIF, then download</h3>
-        <p>Select <strong>Convert PNG to GIF</strong>, then use <strong>Download image</strong> for the <code>.gif</code> file. The name keeps the source base name — <code>logo.png</code> downloads as <code>logo.gif</code>.</p>
-      </li>
-    </ol>
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="png-to-gif-example">
+    <h2 id="png-to-gif-example" tabindex="-1">Example: a club badge headed for a GIF-only upload</h2>
+    <p>A club badge saved as PNG uses flat colors on a see-through background with a soft shadow under the lettering. The group forum accepts GIF uploads only, so the file must change format without redrawing the art.</p>
+    <p>Convert it here with both size fields blank. The download keeps the flat colors crisp and the background stays see-through, while the soft shadow turns hard-edged.</p>
+    <p>Keep the PNG where smooth edges matter. GIF suits flat shapes better than soft shading, so glance at gradients before downloading.</p>
   </section>
 
-  <section class="pg-section" aria-labelledby="worked-example">
-    <h2 id="worked-example" tabindex="-1">Worked example: 64 × 32 px, four alpha bands</h2>
-    <p>
-      The measured test file is a 64 × 32 px direct-colour PNG of 210 bytes with four vertical bands:
-      opaque <code>186, 44, 122</code> at alpha 255, <code>96, 204, 64</code> at alpha 0,
-      <code>18, 176, 92</code> at alpha 127, and <code>28, 88, 214</code> at alpha 128.
-      Its download is a 178-byte GIF89a at 64 × 32 px with one frame and a 4-entry global colour table.
-    </p>
-    <dl class="pg-rows">
-      <div>
-        <dt>Opaque band</dt>
-        <dd>Reads back as <code>186, 44, 122, 255</code> — the same colour at the same size.</dd>
-      </div>
-      <div>
-        <dt>Alpha 0 band</dt>
-        <dd>Reads back as <code>0, 0, 0, 0</code>. It stays transparent, and the colour stored underneath alpha 0 does not survive — it is not filled with white.</dd>
-      </div>
-      <div>
-        <dt>Alpha 127 band</dt>
-        <dd>Also reads back as <code>0, 0, 0, 0</code>. In a direct-colour PNG, anything below half alpha snaps to transparent here.</dd>
-      </div>
-      <div>
-        <dt>Alpha 128 band</dt>
-        <dd>Reads back as <code>28, 88, 214, 255</code>. The colour survives and the half alpha does not: a GIF pixel here is either transparent or opaque.</dd>
-      </div>
-      <div>
-        <dt>Width set to 32</dt>
-        <dd>With Height left blank, the same file downloads at 32 × 16 px (140 bytes in the measured probe).</dd>
-      </div>
-    </dl>
-  </section>
-
-  <section class="pg-section" aria-labelledby="palette-transparency">
-    <h2 id="palette-transparency" tabindex="-1">At most 256 palette colours, and an alpha snap point that depends on the PNG</h2>
-    <p>
-      A GIF stores pixels as indices into a palette of up to 256 entries. Colours beyond that merge into
-      their nearest palette neighbours. Measured on a 64 × 64 px gradient PNG holding 4,096 distinct
-      colours, the download carries a 256-entry colour table and decodes to 193 distinct colours: the
-      corner intended as <code>0, 0, 128</code> reads back <code>14, 14, 128</code>, and the centre
-      intended as <code>128, 128, 128</code> reads back <code>142, 110, 128</code>. Smooth photo
-      gradients and skin tones can break into visible bands after that reduction. This tool gives you no
-      palette-size, dither or quality control to trade against it — Width and Height are the only
-      settings — so for gradients or soft edges, <a href={pngWebpHref}>PNG to WebP</a> is the closer copy.
-    </p>
-    <p>
-      Transparency is binary, and where the cut falls depends on how the PNG stores its alpha.
-      In the direct-colour sweep — alphas 0, 1, 64, 127, 128, 192, 254 and 255 on eight colours —
-      every pixel below alpha 128 came out transparent and every pixel at 128 or above came out opaque
-      with its colour kept. The same sweep saved as a palette PNG behaved differently: alpha 1, 64 and
-      127 all came out opaque with their colours kept, and only alpha 0 stayed transparent. Feathered
-      shadows and anti-aliased edges harden either way; if the exact cut matters, check whether your
-      PNG is palette-based or direct-colour before converting.
-    </p>
-    <p>
-      Colour is normalised while the PNG is decoded: recorded orientation is applied to the pixels, an
-      ICC profile is mapped to 8-bit sRGB (otherwise the sRGB space is set), depth becomes 8 bits, and
-      embedded metadata is stripped. A measured grayscale PNG converted to opaque grays with its sample
-      values unchanged — <code>0</code>, <code>64</code> and <code>248</code> read back as themselves.
-    </p>
-  </section>
-
-  <section class="pg-section" aria-labelledby="limits-and-failures">
-    <h2 id="limits-and-failures" tabindex="-1">Limits, animated PNGs and refusal messages</h2>
-    <p>
-      One still PNG up to 16 MB, 4,096 px on either side and 12.5 megapixels. An animated PNG is
-      refused outright — it is not reduced to its first frame.
-    </p>
-    <details class="pg-technical">
-      <summary>Limits, output name and every refusal message <Icon name="chevron" size={20} /></summary>
-      <div>
-        <dl class="pg-rows pg-rows-failures">
-          <div>
-            <dt>Input file and caps</dt>
-            <dd>
-              One still <code>.png</code> up to 16 MB. The picture can be up to 4,096 px per side and
-              12.5 megapixels; those caps are checked before any resizing, so setting a smaller Width cannot
-              rescue an input that is already over them. Width and Height accept whole numbers from 1 to
-              4,096 px and fit the picture inside the box without changing its shape.
-            </dd>
-          </div>
-          <div>
-            <dt>Output</dt>
-            <dd>
-              A single-frame GIF named after the source (<code>logo.png</code> → <code>logo.gif</code>),
-              verified as GIF data before download. With both size fields blank it keeps the decoded width
-              and height; metadata stripped at decode time does not carry into the GIF.
-            </dd>
-          </div>
-          <div>
-            <dt>&ldquo;Choose a still PNG, AVIF or HEIC image. Image sequences in these formats are unsupported.&rdquo;</dt>
-            <dd>The PNG signature is walked chunk by chunk, and an <code>acTL</code> chunk before the first <code>IDAT</code> marks an animated PNG — the file is rejected before decoding. Export one still frame as a still PNG from the program that made the animation and convert that instead; this tool will not pick a frame for you.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;This file could not be read as a supported image. Choose a valid file in one of the listed formats.&rdquo;</dt>
-            <dd>The bytes are not a readable PNG — commonly a damaged download, a PNG signature or image-data chunk missing, or a JPG, WebP or GIF renamed to <code>.png</code>. Re-export a genuine PNG and check the contents, not just the extension.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;This image exceeds the dimension or frame limits. Try a smaller image or a shorter animation.&rdquo;</dt>
-            <dd>The still is over 4,096 px on a side or over 12.5 megapixels. Make a smaller still PNG copy and retry; the size fields here are applied after this check.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;Check the image settings and try again.&rdquo;</dt>
-            <dd>A Width or Height value was not a whole number between 1 and 4,096. Clear the field to keep the original side, or type a valid size and convert again.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;The requested image could not be encoded. Try a smaller image or another output format.&rdquo;</dt>
-            <dd>The GIF encode failed on this device. Reducing Width or Height is the practical next step; <a href={pngWebpHref}>PNG to WebP</a> avoids the palette encode entirely.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;Processing took too long on this device. Try a smaller image or fewer frames.&rdquo;</dt>
-            <dd>Conversion ran out of time on this device. A smaller still is the reliable fix; retrying the same large file usually reaches the same stop.</dd>
-          </div>
-          <div>
-            <dt>&ldquo;The image processor could not start. Reload the page or try a current browser.&rdquo;</dt>
-            <dd>The decoding worker itself failed to start on this device. Reload the page and convert again; a still that stops here never reached the file checks above.</dd>
-          </div>
-        </dl>
-      </div>
-    </details>
-  </section>
+  <ToolGuideOptions
+    id="png-to-gif-decisions"
+    title="Getting a clean GIF from PNG"
+    intro="One conversion covers most still images; pick the path that matches your artwork and destination."
+    options={convertChoices}
+  />
 </ToolLandingGuide>
-
-<style>
-  .pg-section {
-    display: grid;
-    gap: 20px;
-    min-inline-size: 0;
-    color: var(--text, #333);
-    line-height: 1.6;
-  }
-  .pg-section h2 {
-    font-size: clamp(1.5rem, 2.5vw, 2rem);
-    font-weight: 500;
-    letter-spacing: -0.025em;
-    line-height: 1.24;
-    color: var(--deep-blue, #051c2c);
-    text-wrap: balance;
-  }
-  .pg-section h2:focus-visible { outline: 2px solid var(--primary, #2251ff); outline-offset: 4px; }
-  .pg-section h3 { font-size: 1.0625rem; font-weight: 600; color: var(--deep-blue, #051c2c); }
-  .pg-section p { margin: 0; max-inline-size: 74ch; overflow-wrap: break-word; }
-  .pg-section a {
-    color: var(--primary-pressed, #1c44dc);
-    text-underline-offset: 3px;
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-  }
-  .pg-section a:hover, .pg-section a:focus-visible { text-decoration-thickness: 2px; }
-  .pg-section code { font-size: 0.92em; overflow-wrap: anywhere; }
-
-  /* --- steps --- */
-  .pg-steps {
-    display: grid;
-    gap: 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: pg-step;
-  }
-  .pg-steps li {
-    counter-increment: pg-step;
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-inline-size: 0;
-    padding: 16px;
-    border: 1px solid var(--line, #e6e6e6);
-    border-block-start: 3px solid var(--deep-blue, #051c2c);
-    background: var(--canvas, #fff);
-  }
-  .pg-steps li::before {
-    content: counter(pg-step);
-    display: grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    background: var(--deep-blue, #051c2c);
-    color: var(--on-dark, #fff);
-    font-variant-numeric: tabular-nums;
-  }
-  .pg-steps p { margin: 0; }
-
-  /* --- labelled rows --- */
-  .pg-rows { display: grid; margin: 0; }
-  .pg-rows > div {
-    display: grid;
-    gap: 4px;
-    padding-block: 14px;
-    border-block-start: 1px solid var(--line, #e6e6e6);
-    min-inline-size: 0;
-  }
-  .pg-rows > div:last-child { border-block-end: 1px solid var(--line, #e6e6e6); }
-  .pg-rows dt {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--deep-blue, #051c2c);
-  }
-  .pg-rows-failures dt { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-  .pg-rows dd { margin: 0; max-inline-size: 76ch; overflow-wrap: break-word; }
-
-  /* --- technical details --- */
-  .pg-technical { border-block: 1px solid var(--line, #e6e6e6); }
-  .pg-technical summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-block-size: 44px;
-    padding-block: 12px;
-    color: var(--deep-blue, #051c2c);
-    font-weight: 600;
-    cursor: pointer;
-    list-style: none;
-  }
-  .pg-technical summary::-webkit-details-marker { display: none; }
-  .pg-technical summary :global(svg) { color: var(--primary, #2251ff); flex: none; }
-  .pg-technical[open] summary :global(svg) { transform: rotate(90deg); }
-  .pg-technical summary:is(:hover, :focus-visible) { color: var(--primary-pressed, #1c44dc); text-decoration: underline; text-underline-offset: 0.2em; }
-  .pg-technical > div { display: grid; gap: 12px; padding-block-end: 20px; }
-
-  @media (min-width: 640px) {
-    .pg-rows > div { grid-template-columns: 12rem minmax(0, 1fr); gap: 8px 24px; }
-    .pg-rows-failures > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .pg-section * { transition: none; }
-  }
-</style>

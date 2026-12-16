@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -97,72 +97,8 @@ async function captureDownload(page: Page, click: () => Promise<void>): Promise<
   };
 }
 
-test('markdown-preview landing presents the guide without downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const book = await loadCases();
-  const cases = byName(book.cases);
-  const worked = cases.get('worked preview-check document')!;
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/text-tools\/markdown-preview\/$/);
-  await expect(page.getByRole('heading', { name: TITLE, level: 1 })).toBeVisible();
-
-  for (const id of ['check-the-preview', 'worked-preview-check', 'how-preview-lines-render', 'preview-limits-and-files']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; there is no example download in the guide.
-  const steps = page.locator('section[aria-labelledby="check-the-preview"]');
-  await expect(steps).toContainText('Markdown to preview');
-  await expect(steps).toContainText('Paste your Markdown');
-  await expect(steps).toContainText('Open Markdown Preview');
-  await expect(steps).toContainText('Nothing to preview yet.');
-  await expect(steps).toContainText('Download Markdown');
-  await expect(steps).toContainText('markdown.md');
-  await expect(steps).toContainText('Download HTML');
-  await expect(steps).toContainText('markdown.html');
-  await expect(steps).toContainText('Clear');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  await expect(page.locator('.tool-marketing-stack')).not.toContainText(BANNED_PHRASES);
-
-  // The worked example carries the probe-verified source and preview HTML.
-  const snippets = await page.locator('.mp-snippet').evaluateAll((pres) => pres.map((pre) => pre.textContent ?? ''));
-  expect(snippets).toEqual([worked.source, worked.expectedPreviewHtml]);
-  const exampleSection = page.locator('section[aria-labelledby="worked-preview-check"]');
-  await expect(exampleSection).toContainText(worked.expectedStatus);
-  await expect(exampleSection).toContainText('[local notes](/local)');
-
-  const how = page.locator('section[aria-labelledby="how-preview-lines-render"]');
-  await expect(how).toContainText('code element with a strong element nested');
-  await expect(how).toContainText('reads as visible text');
-  await expect(how).toContainText('counts as 2 words');
-  await expect(how).toContainText('toLocaleString()');
-  await expect(how).toContainText('language word after the fence is ignored');
-
-  const limits = page.locator('section[aria-labelledby="preview-limits-and-files"]');
-  await expect(limits).toContainText('Ordered list');
-  await expect(limits).toContainText('text/markdown');
-  await expect(limits).toContainText('text/html');
-  await expect(limits).toContainText('<!doctype html>');
-  await expect(limits).toContainText('Markdown preview');
-  await expect(limits).toContainText('no stylesheet');
-
-  // Parser-scope detail stays in a closed disclosure.
-  const details = page.locator('.mp-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await expect(details).toContainText('markdown.html');
-  await expect(details).toContainText('Nothing to preview yet.');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: TITLE, isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
+test('markdown-preview landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/text-tools/markdown-preview/');
 });
 
 test('markdown-preview live replay: empty fallback, worked document preview, word count and both downloads', async ({ page }) => {

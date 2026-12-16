@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -42,87 +42,8 @@ function watchUploads(page: Page) {
   return uploads;
 }
 
-test('pdf-viewer landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads = watchUploads(page);
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/pdf-viewer/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/pdf-viewer\/$/);
-  await expect(page.getByRole('heading', { name: 'PDF Viewer', level: 1 })).toBeVisible();
-
-  // Section shell: section headings focusable, back-to-tool links.
-  for (const id of ['pv-controls', 'pv-long-documents', 'pv-printing', 'pv-file-requirements', 'pv-if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  for (const [index, path] of examplePages.entries()) {
-    const png = await readFile(path);
-    await expect(sharp(png).metadata()).resolves.toMatchObject({ format: 'png', width: 600, height: 800 });
-    // Centre of each page's heading band: red, green and blue in page order.
-    expect(await pixel(png, 300, 96)).toEqual(bandColours[index]);
-  }
-
-  // The published PDF beside the renders really is the 3-page, 300 x 400 pt file described.
-  const pdfBytes = await readFile(examplePdf);
-  expect(pdfBytes.length).toBe(1981);
-  const task = getDocument({ data: new Uint8Array(pdfBytes), useSystemFonts: true });
-  try {
-    const doc = await task.promise;
-    expect(doc.numPages).toBe(3);
-    const headings: string[] = [];
-    for (let n = 1; n <= doc.numPages; n += 1) {
-      const pdfPage = await doc.getPage(n);
-      expect(pdfPage.getViewport({ scale: 1 })).toMatchObject({ width: 300, height: 400 });
-      const text = await pdfPage.getTextContent();
-      headings.push(text.items.flatMap((item) => ('str' in item && item.str ? [item.str] : []))[0] ?? '');
-      pdfPage.cleanup();
-    }
-    expect(headings).toEqual(['Page 1 - Cover', 'Page 2 - Invoice lines', 'Page 3 - Notes']);
-  } finally {
-    await task.destroy();
-  }
-
-  // Controls quote the real toolbar: 25-point zoom steps over 50-500%, page field, fit behaviour.
-  const controls = page.locator('section[aria-labelledby="pv-controls"]');
-  await expect(controls).toContainText('Previous page');
-  await expect(controls).toContainText('Next page');
-  await expect(controls).toContainText('25 percentage points');
-  await expect(controls).toContainText('50% up to 500%');
-  await expect(controls).toContainText('Fit width');
-  await expect(controls).toContainText('760 px');
-  await expect(controls).toContainText('125%');
-  const requirements = page.locator('section[aria-labelledby="pv-file-requirements"]');
-  await expect(requirements).toContainText('20 MB');
-  await expect(requirements).toContainText('24 megapixels');
-  await expect(requirements).toContainText('cannot be selected or copied');
-
-  // Printing: complete document as page images, 30-page refusal, original-download path.
-  const printing = page.locator('section[aria-labelledby="pv-printing"]');
-  await expect(printing).toContainText('print dialog');
-  await expect(printing).toContainText('rendered pages');
-  await expect(printing.locator('a[href="/pdf-tools/split-pdf/"]')).toBeVisible();
-
-  // Recovery names the literal refusal messages and the unlock-first path.
-  const failures = page.locator('section[aria-labelledby="pv-if-it-fails"]');
-  await expect(failures).toContainText('This PDF is encrypted. Choose an unlocked copy and try again.');
-  await expect(page.locator('section[aria-labelledby="pv-file-requirements"] a[href="/pdf-tools/unlock-pdf/"]')).toBeVisible();
-
-  // Visible FAQs and structured data align 1:1.
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  const visibleQuestions = await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim()));
-  expect(visibleQuestions.length).toBeGreaterThan(0);
-  expect(faqNode.mainEntity).toHaveLength(visibleQuestions.length);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('pdf-viewer landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/pdf-viewer/');
 });
 
 test('pdf-viewer test fixture runs through the real controls: navigate, jump, zoom, fit, print the complete document', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -63,98 +63,8 @@ async function pdfjsRead(bytes: Uint8Array) {
   }
 }
 
-test('flatten-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/flatten-pdf/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/flatten-pdf\/$/);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Flatten PDF');
-
-  for (const id of ['choose-mode', 'flatten-steps', 'file-requirements', 'keep-master', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Published input really is the probe input: three filled fields, 3 widgets + Link + Text.
-  const publishedInput = await readFile(exampleInput);
-  expect(publishedInput.length).toBe(INPUT_BYTES);
-  const inputDoc = await PDFDocument.load(publishedInput);
-  const inputForm = inputDoc.getForm();
-  expect(inputForm.getFields().map((f) => f.getName())).toEqual(['applicant_name', 'agree', 'office']);
-  expect(inputForm.getTextField('applicant_name').getText()).toBe('Alex Morgan');
-  expect(inputForm.getCheckBox('agree').isChecked()).toBe(true);
-  expect(inputForm.getDropdown('office').getSelected()).toEqual(['South']);
-  expect(annotSubtypes(inputDoc)).toEqual(['/Widget', '/Widget', '/Widget', '/Link', '/Text']);
-  expect(await pdfjsRead(publishedInput).then((r) => r.pages[0].text)).toContain('Original PDF text');
-
-  // Published output really is the probe's form-mode flatten: AcroForm gone (checked
-  // before any getForm() call, which would recreate an empty one in pdf-lib), widgets
-  // removed, Link/Text surviving, answers readable as page text, same page size.
-  const publishedOutput = await readFile(exampleOutput);
-  expect(publishedOutput.length).toBe(OUTPUT_BYTES);
-  const outputDoc = await PDFDocument.load(publishedOutput);
-  expect(outputDoc.getPageCount()).toBe(1);
-  expect(outputDoc.getPage(0).getSize()).toMatchObject({ width: 400, height: 500 });
-  expect(outputDoc.catalog.lookupMaybe(PDFName.of('AcroForm'), PDFDict)).toBeUndefined();
-  expect(annotSubtypes(outputDoc)).toEqual(['(removed)', '(removed)', '(removed)', '/Link', '/Text']);
-  const outputRead = await pdfjsRead(publishedOutput);
-  expect(outputRead.fields).toBeNull();
-  expect(outputRead.pages[0].text).toContain('Original PDF text');
-  expect(outputRead.pages[0].text).toContain('Alex Morgan');
-  expect(outputRead.pages[0].text).toContain('South');
-  expect(outputRead.pages[0].annotations.map((a) => a.subtype)).toEqual(['Link', 'Text']);
-  expect(outputRead.pages[0].annotations[0]).toMatchObject({ subtype: 'Link', url: LINK_URL });
-
-  // Both modes, real control labels, caps, master-copy and print-route guidance.
-  const modes = page.locator('section[aria-labelledby="choose-mode"]');
-  await expect(modes).toContainText('Make form entries permanent');
-  await expect(modes).toContainText('Render pages as images');
-  await expect(modes).toContainText('144 dpi');
-  await expect(modes).toContainText('no selectable text or links');
-  const requirements = page.locator('section[aria-labelledby="file-requirements"]');
-  await expect(requirements).toContainText('10 MB');
-  await expect(requirements).toContainText('30 pages');
-  await expect(requirements).toContainText('saved appearances');
-  await expect(requirements).toContainText('invalidate');
-  await expect(page.locator('section[aria-labelledby="keep-master"]')).toContainText('Fill PDF Form');
-  await expect(page.locator('a[href="/pdf-tools/fill-pdf-form/"]')).toBeVisible();
-  await expect(page.locator('section[aria-labelledby="keep-master"]')).toContainText('Keep the fillable master');
-
-  // Steps quote the real controls; failures quote the processor messages verbatim.
-  const steps = page.locator('.fl-steps');
-  await expect(steps).toContainText('Choose PDF');
-  await expect(steps).toContainText('Flattening mode');
-  await expect(steps).toContainText('Flatten PDF');
-  await expect(steps).toContainText('-flattened.pdf');
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('This PDF has no standard form fields. Choose Render pages as images for a static copy.');
-  await expect(failures).toContainText('This form contains signature fields or hidden controls. Choose Render pages as images for a static copy.');
-  await expect(failures).toContainText('Some form entries have no saved appearance. Save the completed form in a PDF reader, then try again.');
-  await expect(failures).toContainText('Dynamic XFA forms are unsupported. Export a standard PDF from your form reader first.');
-  await expect(failures).toContainText('This PDF is encrypted. Choose an unlocked copy and try again.');
-  await expect(failures).toContainText('Use a PDF or selection with no more than 30 pages.');
-
-  // Visible FAQs and structured data align 1:1 (this tool currently resolves to none).
-  const visibleQuestions = (await page.locator('.faq-item summary').allTextContents()).map((v) => v.trim());
-  const visibleAnswers = await page.locator('.faq-answer p').allTextContents();
-  const jsonLdText = await page.locator('script[type="application/ld+json"]').textContent();
-  if (visibleQuestions.length) {
-    const jsonLd = JSON.parse(jsonLdText!);
-    const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-    expect(faqNode).toBeTruthy();
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(visibleAnswers);
-  } else {
-    expect(visibleAnswers).toEqual([]);
-  }
-
-  expect(uploads).toEqual([]);
+test('flatten-pdf landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/flatten-pdf/');
 });
 
 test('flatten-pdf test fixture runs through the real controls in both modes, with refusal for a field-less PDF', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
@@ -59,77 +59,8 @@ async function generate(page: Page, meta: string, filename: string) {
   return readFile((await download.path())!);
 }
 
-test('background-generator landing presents the guide without sample files or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/image-tools\/background-generator\/$/);
-  await expect(page.getByRole('heading', { name: 'Background Generator', level: 1 })).toBeVisible();
-
-  for (const id of ['generate-steps', 'worked-examples', 'how-gradient-is-drawn', 'limits-and-output']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls and the exact PNG output; no CSS is promised.
-  const steps = page.locator('.bgen-steps');
-  await expect(steps).toContainText('Style');
-  await expect(steps).toContainText('linear');
-  await expect(steps).toContainText('radial');
-  await expect(steps).toContainText('noise');
-  await expect(steps).toContainText('Color');
-  await expect(steps).toContainText('Second color');
-  await expect(steps).toContainText('Width');
-  await expect(steps).toContainText('Height');
-  await expect(steps).toContainText('Angle (deg)');
-  await expect(steps).toContainText('Background Generator');
-  await expect(steps).toContainText('Generated 800 × 600 background.');
-  await expect(steps).toContainText('background-800x600.png');
-  await expect(page.locator('.tool-marketing-stack a[href^="/examples/"], .tool-marketing-stack [download]')).toHaveCount(0);
-  const guideText = (await page.locator('.tool-marketing-stack').innerText()) ?? '';
-  for (const phrase of BANNED) expect(guideText).not.toMatch(phrase);
-  await expect(page.locator('.tool-marketing-stack')).toContainText('No CSS text is output');
-
-  // Worked examples carry the probe-verified geometry and output names.
-  const examples = page.locator('section[aria-labelledby="worked-examples"]');
-  await expect(examples).toContainText('Generated 1920 × 1080 background.');
-  await expect(examples).toContainText('background-1920x1080.png');
-  await expect(examples).toContainText('#2251ff');
-  await expect(examples).toContainText('#00a9f4');
-  await expect(examples).toContainText('1,357.65');
-  await expect(examples).toContainText('763.68');
-  await expect(examples).toContainText('Generated 800 × 600 background.');
-  await expect(examples).toContainText('#ff6a00');
-  await expect(examples).toContainText('#ee0979');
-  await expect(examples).toContainText('(400, 300)');
-  await expect(examples).toContainText('radius 560');
-  await expect(examples).toContainText('(565.69, 424.26)');
-
-  // Angle/stop semantics and clamped limits stay as published; detail stays closed.
-  const drawn = page.locator('section[aria-labelledby="how-gradient-is-drawn"]');
-  await expect(drawn).toContainText('Angle (deg) 0 therefore runs to the right');
-  await expect(drawn).toContainText('two stops: 0 in Color and 1 in Second color');
-  await expect(page.locator('section[aria-labelledby="limits-and-output"]')).toContainText('background-3840x64.png');
-  const details = page.locator('.bgen-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-  await details.locator('summary').click();
-  await expect(details).toContainText('14,745,600');
-
-  // No FAQ marketing content exists for this tool: no visible FAQs, no FAQPage node.
-  await expect(page.locator('.faq-item')).toHaveCount(0);
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Background Generator', isAccessibleForFree: true });
-  expect(jsonLd['@graph'].some((node: { '@type': string }) => node['@type'] === 'FAQPage')).toBe(false);
-
-  expect(uploads).toEqual([]);
+test('background-generator landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/image-tools/background-generator/');
 });
 
 test('background-generator replay: radial 800 × 600, centre is Color and the edge moves toward Second color', async ({ page }) => {

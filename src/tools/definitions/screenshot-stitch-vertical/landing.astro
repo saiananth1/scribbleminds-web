@@ -1,0 +1,46 @@
+---
+import ToolLandingGuide from '../../../components/ToolLandingGuide.astro';
+import ToolGuideOptions from '../../../components/ToolGuideOptions.astro';
+import type { ToolMarketingContent } from '../../types';
+import type { Locale } from '../../../i18n';
+
+interface Props {
+  marketing: ToolMarketingContent;
+  slug: string;
+  locale: Locale;
+}
+
+const { marketing, slug } = Astro.props;
+
+const stitchChoices = [
+  {
+    situation: 'A thread that reads top to bottom',
+    advice: 'Add the opening screen first and each reply after it. The strip keeps that order, so the story reads naturally from the first message down.',
+  },
+  {
+    situation: 'Captures of uneven widths',
+    advice: 'Keep the widest capture as the backbone and let narrower ones sit left on white. Trim strays to one shape beforehand when the edge looks untidy.',
+    next: { label: 'Trim captures to one shape first', href: '/image-tools/batch-crop/' },
+  },
+  {
+    situation: 'Screens that belong next to each other',
+    advice: 'When two captures compare better at the same height than in a stack, join them left to right instead of piling them vertically.',
+    next: { label: 'Join images left to right', href: '/image-tools/screenshot-stitch-horizontal/' },
+  },
+];
+---
+
+<ToolLandingGuide {slug} {marketing}>
+  <section class="guide-tip" aria-labelledby="screenshot-stitch-vertical-example">
+    <h2 id="screenshot-stitch-vertical-example" tabindex="-1">Example: three recipe steps in one strip</h2>
+    <p>Save each step of a recipe chat as its own screenshot. Add them under Choose file(s) with the first step on top.</p>
+    <p>Run Screenshot Stitch Vertical to get one tall picture. The steps read top to bottom in the order added, ready to send as a single file.</p>
+  </section>
+
+  <ToolGuideOptions
+    id="screenshot-stitch-vertical-decisions"
+    title="Stacking, trimming, or side by side?"
+    intro="Pick the layout that fits the screens before you run."
+    options={stitchChoices}
+  />
+</ToolLandingGuide>

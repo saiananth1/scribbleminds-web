@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -154,99 +154,8 @@ async function decryptInSpec(rawInput: string, passphrase: string): Promise<stri
   }
 }
 
-test('encrypt-text landing presents the guide without example downloads or trust phrases and preserves page metadata', async ({ page }) => {
-  const uploads: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() !== 'GET' || request.postDataBuffer()) uploads.push(`${request.method()} ${request.url()}`);
-  });
-  const cases = await loadCases();
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(ROUTE);
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/security-tools\/encrypt-text\/$/);
-  await expect(page.getByRole('heading', { name: 'Encrypt Text (AES-GCM)', level: 1 })).toBeVisible();
-
-  for (const id of ['encrypt-steps', 'worked-example', 'output-format', 'limits-and-errors']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-
-  // Steps quote the real controls; there is no example download.
-  const steps = page.locator('.et-steps');
-  await expect(steps).toContainText('Plaintext message');
-  await expect(steps).toContainText('Encryption passphrase (min 4 chars)');
-  await expect(steps).toContainText('Encrypt Text');
-  await expect(page.locator('.et-guide a[href^="/examples/"], .et-guide [download]')).toHaveCount(0);
-  // Scoped to .et-guide: workspace chrome outside this section is not landing copy.
-  await expect(page.locator('.et-guide')).not.toContainText(BANNED_PHRASES);
-  const guideText = ((await page.locator('.et-guide').textContent()) ?? '').toLowerCase();
-  for (const banned of [
-    'runs in your browser',
-    'no sign-up required',
-    'no sign up required',
-    'original stays intact',
-    'no uploads required',
-    'zero uploads',
-    'never leaves your browser',
-    'not uploaded',
-  ]) {
-    expect(guideText).not.toContain(banned);
-  }
-
-  // Worked example fixes the plaintext and structural counts only: salt/IV
-  // are fresh per run, so no fixed ciphertext is (or can be) quoted, and the
-  // fixture passphrase is not printed in the guide.
-  const worked = page.locator('section[aria-labelledby="worked-example"]');
-  await expect(worked).toContainText(cases.plaintext);
-  await expect(worked).toContainText('57 UTF-8 bytes');
-  await expect(worked).toContainText('135 base64url');
-  await expect(worked).toContainText('139 characters in total');
-  expect(guideText).not.toContain(FIXTURE_PASSPHRASE);
-
-  // Output-format section: byte layout, KDF constants and size arithmetic from the code.
-  expect(cases.plaintextUtf8Bytes).toBe(57);
-  expect(cases.packedBytes).toBe(57 + 16 + 12 + 16);
-  expect(cases.base64urlChars).toBe(135);
-  expect(cases.totalOutputChars).toBe(139);
-  const format = page.locator('section[aria-labelledby="output-format"]');
-  await expect(format).toContainText('Bytes 0–15: salt (16 bytes)');
-  await expect(format).toContainText('120,000');
-  await expect(format).toContainText('Bytes 16–27: IV (12 bytes)');
-  await expect(format).toContainText('Bytes 28 to the end');
-  await expect(format).toContainText('128-bit');
-  await expect(format).toContainText('101 packed');
-  await expect(format).toContainText('getRandomValues');
-
-  // Technical detail stays in a single closed disclosure.
-  const details = page.locator('.et-technical');
-  await expect(details).toHaveCount(1);
-  expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false);
-
-  // Failures quote the processor messages verbatim; the passphrase rule is the coded <4 check.
-  const limits = page.locator('section[aria-labelledby="limits-and-errors"]');
-  await expect(limits).toContainText(cases.errors.emptyText);
-  await expect(limits).toContainText(cases.errors.shortPassphrase);
-  await expect(limits).toContainText('Minimum passphrase length: 4');
-  await expect(limits).toContainText('Exactly 4');
-
-  // Visible FAQs and structured data align 1:1 when FAQs exist.
-  const visibleQuestions = (await page.locator('.faq-item summary').allTextContents()).map((v) => v.trim());
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  if (visibleQuestions.length > 0) {
-    const visibleAnswers = await page.locator('.faq-answer p').allTextContents();
-    expect(faqNode).toBeTruthy();
-    expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(visibleQuestions);
-    expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(visibleAnswers);
-  } else {
-    expect(faqNode).toBeUndefined();
-  }
-  const appNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'WebApplication');
-  expect(appNode).toMatchObject({ name: 'Encrypt Text (AES-GCM)', isAccessibleForFree: true });
-
-  expect(uploads).toEqual([]);
+test('encrypt-text landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/security-tools/encrypt-text/');
 });
 
 test('encrypt-text replay: live output is an sm1: base64url string of exact decoded length that decrypts in spec to the plaintext', async ({ page }) => {

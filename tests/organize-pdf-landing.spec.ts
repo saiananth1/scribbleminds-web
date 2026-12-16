@@ -1,4 +1,4 @@
-import { expectPublicGuide } from './public-guide';
+import { expectCompactLanding, expectPublicGuide } from './public-guide';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
@@ -59,60 +59,8 @@ function watchUploads(page: Page) {
 
 const sectionIds = ['reorder-steps', 'file-requirements', 'check-the-download', 'if-it-fails'];
 
-test('organize-pdf landing presents the guide without sample files and preserves page metadata', async ({ page }) => {
-  const uploads = watchUploads(page);
-
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/pdf-tools/organize-pdf/');
-  await expectPublicGuide(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/pdf-tools\/organize-pdf\/$/);
-  await expect(page.getByRole('heading', { name: 'Reorder PDF Pages', level: 1 })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-
-  // Section shell: section headings focusable, back-to-tool links.
-  for (const id of ['reorder-steps', 'file-requirements', 'check-the-download', 'if-it-fails']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('tabindex', '-1');
-  }
-  await expect(page.locator('.tool-guide-return')).toBeVisible();
-  await expect(page.locator('.org-back')).toHaveCount(1);
-
-  // Steps quote the real controls; requirements carry the verified limits.
-  const steps = page.locator('.org-steps');
-  await expect(steps).toContainText('Choose PDF');
-  await expect(steps).toContainText('Move up');
-  await expect(steps).toContainText('the status line confirms the new position');
-  await expect(steps).toContainText('Reset order');
-  await expect(steps).toContainText('Page order reset to the original sequence.');
-  await expect(steps).toContainText('Save page order');
-
-  const requirements = page.locator('section[aria-labelledby="file-requirements"]');
-  await expect(requirements).toContainText('20 MB');
-  await expect(requirements).toContainText('100 pages');
-  await expect(requirements).toContainText('80 MB');
-  await expect(requirements).toContainText('The output exceeds 80 MB. Try fewer pages or smaller files.');
-  await expect(requirements).toContainText('bookmarks, interactive forms and digital signatures may not carry over');
-  await expect(page.locator('section[aria-labelledby="check-the-download"]')).toContainText('same page count as the original');
-  await expect(requirements.locator('a[href="/pdf-tools/delete-pdf-pages/"]')).toBeVisible();
-
-  // Failure path: the locked-file message the workspace really shows, and its fix.
-  const failures = page.locator('section[aria-labelledby="if-it-fails"]');
-  await expect(failures).toContainText('This PDF is password-protected. Unlock it first, then try again.');
-  await expect(failures.getByRole('link', { name: 'Unlock PDF' })).toHaveAttribute('href', '/pdf-tools/unlock-pdf/');
-
-  // Visible FAQs and structured data align 1:1.
-  const jsonLd = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  const faqNode = jsonLd['@graph'].find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-  expect(faqNode).toBeTruthy();
-  expect(faqNode.mainEntity).toHaveLength(6);
-  expect(faqNode.mainEntity.map(({ name }: { name: string }) => name)).toEqual(
-    await page.locator('.faq-item summary').allTextContents().then((values) => values.map((v) => v.trim())),
-  );
-  expect(faqNode.mainEntity.map(({ acceptedAnswer }: { acceptedAnswer: { text: string } }) => acceptedAnswer.text)).toEqual(
-    await page.locator('.faq-answer p').allTextContents(),
-  );
-
-  expect(uploads).toEqual([]);
+test('organize-pdf landing presents the compact guide and matches page metadata', async ({ page }) => {
+  await expectCompactLanding(page, '/pdf-tools/organize-pdf/');
 });
 
 test('organize test fixture runs through the real controls: Cover moves to position 1 and the download reads back in the new order', async ({ page }) => {
