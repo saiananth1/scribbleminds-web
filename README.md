@@ -4,7 +4,7 @@ Scribbleminds is a catalog of PDF and image tools. Guests can work with PDF page
 
 ## Tool sources
 
-The catalog contains **612 tools** across 13 categories: 145 dedicated definition tools under `src/tools/definitions/` (the PDF and image suites plus interactive studios such as recorders, playgrounds, and timers) and 467 declarative workbench tools registered in `src/tools/suite/registry.ts`. 600 tools are pre-rendered; the 12 Office-conversion tools render on the server. Each tool has a public landing page and an app workspace. Local Office imports run in the browser. PDF exports to editable Word, Excel, and PowerPoint require a configured conversion service. See the [tool-by-tool source map and supported formats](docs/research/tool-sources.md) and the [Jellykit parity analysis](docs/research/jellykit-analysis.md).
+The catalog contains **609 tools** across 13 categories: 142 dedicated definition tools under `src/tools/definitions/` (the PDF and image suites plus interactive studios such as recorders, playgrounds, and timers) and 467 declarative workbench tools registered in `src/tools/suite/registry.ts`. 600 tools are pre-rendered. Nine document and archival tools render on the server and process files in the browser. Each tool has a public landing page and an app workspace. See the [tool-by-tool source map and supported formats](docs/research/tool-sources.md) and the [Jellykit parity analysis](docs/research/jellykit-analysis.md).
 
 ## Search quality and Google updates
 
@@ -25,7 +25,7 @@ npm run test:e2e
 
 `npm start` serves the standalone build. To test that build, run the browser suite with `E2E_BASE_URL` set to the running server's URL. Tests default to a Playwright-managed development server.
 
-Most public pages are pre-rendered into `dist/client`. The Node entry point is `dist/server/entry.mjs`. Office workspaces use request-time rendering so the browser receives the cross-origin isolation headers required by the conversion engine. The test suite defaults to one worker to exercise the shared Office job limits and keep browser memory bounded. Set `SITE_ORIGIN` at build time to emit absolute canonical and social URLs.
+Most public pages are pre-rendered into `dist/client`. The Node entry point is `dist/server/entry.mjs`. Office workspaces use request-time rendering so the browser receives the cross-origin isolation headers required by the conversion engine. The test suite defaults to one worker to keep browser memory bounded. Set `SITE_ORIGIN` at build time to emit absolute canonical and social URLs.
 
 ### Verify tool entry
 
@@ -62,25 +62,15 @@ Import `openLocalPdf(file, { signal, maxPages })` from `src/tools/pdf/local-pdf.
 
 Select Node.js 24, build with `npm run build`, and use `dist/server/entry.mjs` as the standalone entry. [Hostinger Node.js deployment](https://www.hostinger.com/support/how-to-deploy-a-nodejs-website-in-hostinger/)
 
-Set these environment variables in hPanel. Supply the canonical origin at build time and runtime so Astro can accept that host’s forwarded HTTPS headers. Client IP throttling relies on the proxy replacing incoming `X-Forwarded-For` with a trusted client address.
+Set `SITE_ORIGIN` in hPanel. Supply the canonical origin at build time and runtime so Astro can accept that host’s forwarded HTTPS headers.
 
 | Variable | Value |
 | --- | --- |
 | `SITE_ORIGIN` | Canonical HTTPS origin, such as `https://scribbleminds.example`, without a trailing slash |
-| `OFFICE_DATA_DIR` | Absolute path to a separate durable, private directory for job files and the monthly conversion counter |
-| `OFFICE_PROVIDER_URL` | HTTPS conversion service endpoint that accepts multipart `file` (PDF) and `output` (`docx`, `xlsx`, or `pptx`), and responds with the converted Office file |
-| `OFFICE_CONVERT_API_KEY` | Server-side bearer token for the configured endpoint |
 
-### Office exports and the release smoke test
-
-Schedule the cleanup command using the same Node executable and private cron env file. Add `OFFICE_DATA_DIR` to that file and retain `src/office/server/jobs.ts` and `src/tools/office/limits.ts` when packaging an app. Retryable uploads and successful downloads can remain for 24 hours plus the time until the next sweep. [Hostinger Node.js cron setup](https://www.hostinger.com/support/how-to-run-cron-jobs-for-node-js-websites-at-hostinger/) The endpoint contract in the table above is also implemented by the [test stub](tests/helpers/stub-office-provider.mjs). A vendor that doesn't implement this contract needs a compatible adapter.
-
-```sh
-/opt/alt/alt-nodejs24/root/bin/node --env-file=/home/u123456789/.scribbleminds-cron.env /home/u123456789/domains/example.com/hbuilds/current/nodejs/scripts/cleanup-office-jobs.mjs
-```
+### Release smoke test
 
 - [ ] Open the HTTPS homepage, both catalogs, a guide, and an Office input tool. Confirm public tool canonicals use the production hostname and app tool pages carry `noindex`.
+- [ ] Open `/sitemap.xml` and confirm `/robots.txt` links to it on the production hostname. The sitemap uses `SITE_ORIGIN` from the build and includes public, indexable routes.
 - [ ] Confirm the Office workspace sends `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. Verify Word to PDF, PDF/A, and a regular image conversion from the hosted build.
-- [ ] Export real PDF fixtures to Word, Excel, and PowerPoint through the configured service. Open the results and check that text, cells, and slide contents are editable. Keep the service's spending cap under the launch budget.
-- [ ] Run the cleanup job under the Hostinger app account and check its logs. Confirm the public server cannot serve the storage directory.
 - [ ] Run `verapdf -f 2b <export.pdf>` on representative archival exports. Test the Office/PDF-A engine and large image tools on physical iOS and Android devices before advertising performance at their limits. [veraPDF CLI validation](https://docs.verapdf.org/cli/validation/)

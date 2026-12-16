@@ -156,11 +156,11 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
             {quickNav.map(({ href, label }) => <a href={href} aria-current={current(href)}>{label}</a>)}
           </nav>
         </div>
-        <div class="header-right">
-          <a href={appHome} class="header-action button" aria-current={current(appHome)}>
-            Open app
-          </a>
-        </div>
+        {!appShell && (
+          <div class="header-right">
+            <a href={appHome} class="header-action button">Open app</a>
+          </div>
+        )}
         <details class="app-nav">
           <summary aria-label="Workspace menu"><Icon name="menu" size={20} /></summary>
           <nav aria-label="Workspace navigation">
@@ -321,7 +321,6 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
     text-decoration-thickness: 2px;
   }
   .header-action.button { border-radius: 9px; font-weight: 600; padding-inline: 22px; font-size: 0.9375rem; }
-  .header-action.button[aria-current] { background: var(--deep-blue); border-color: var(--deep-blue); text-decoration: underline; }
   .tools-trigger {
     padding-inline: 12px;
     border-radius: 8px;
@@ -450,9 +449,6 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
   }
 
   /* The editing screen shares its header and rail with the app. */
-  body.app-shell {
-    background: var(--canvas-soft);
-  }
   body:is(.tool-workspace-active, .app-shell) {
     --workspace-inset: 12px;
     --workspace-leading: calc(var(--workspace-inset) + var(--touch) + 6px);
@@ -478,26 +474,22 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
   body:is(.tool-workspace-active, .app-shell) .desktop-nav,
   body:is(.tool-workspace-active, .app-shell) .mobile-nav,
   body:is(.tool-workspace-active, .app-shell) .mobile-nav[open],
-  body:is(.tool-workspace-active, .app-shell) .header-right .header-action:not(:last-child),
   body:is(.tool-workspace-active, .app-shell) .site-footer {
     display: none !important;
   }
-  body:is(.tool-workspace-active, .app-shell) .header-right {
+  body.tool-workspace-active .header-right {
     display: flex;
     flex-shrink: 0;
   }
-  body:is(.tool-workspace-active, .app-shell) .header-right .header-action {
+  body.tool-workspace-active .header-right .header-action {
     background: var(--canvas);
     color: var(--ink);
     border: 1px solid var(--line-strong);
   }
-  body:is(.tool-workspace-active, .app-shell) .header-right .header-action:hover {
+  body.tool-workspace-active .header-right .header-action:hover {
     border-color: var(--primary);
     background: var(--hover);
     color: var(--primary);
-  }
-  body.app-shell .header-right:has(.header-action[aria-current='page']) {
-    display: none;
   }
   body:is(.tool-workspace-active, .app-shell) .app-mobile-brand {
     display: inline-grid;
@@ -541,7 +533,7 @@ const current = (href: string) => href === path ? 'page' : (href !== '/' && path
   }
   @media (max-width: 767.98px) {
     body:is(.tool-workspace-active, .app-shell) .header-left { margin-inline-end: auto; gap: 6px; }
-    body:is(.tool-workspace-active, .app-shell) .header-action.button { padding-inline: 10px; }
+    body.tool-workspace-active .header-action.button { padding-inline: 10px; }
     body:is(.tool-workspace-active, .app-shell) .app-header-title { font-size: 1rem; }
     body:is(.tool-workspace-active, .app-shell) .app-nav { display: block; flex-shrink: 0; }
     .app-nav summary {

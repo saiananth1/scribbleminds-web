@@ -32,6 +32,29 @@ export function textUnits(text: string, face = StandardFonts.Helvetica) {
 
 export const marginPresets: Record<string, number> = { close: 12, standard: 24, generous: 40 };
 
+export const headerFooterStampGrey = 0.3;
+export const headerFooterPositions = ['header', 'footer'] as const;
+type HeaderFooterPosition = typeof headerFooterPositions[number];
+
+export function stampLabelText(value: unknown, fallback = 'DOC') {
+  return String(value || fallback).replace(/[^\x20-\x7e]/g, ' ');
+}
+
+export function headerFooterLabels(headerValue: unknown, footerValue: unknown) {
+  const footer = stampLabelText(footerValue, '').trim();
+  const header = stampLabelText(headerValue, footer ? '' : 'DOC');
+  return { header: footer && !header.trim() ? '' : header, footer };
+}
+
+export function headerFooterStampLayout({ width, height }: PageSize, text: string, position: HeaderFooterPosition) {
+  const x = Math.min(48, width * 0.1);
+  const inset = Math.min(28, height * 0.3);
+  const y = position === 'header' ? height - inset : inset;
+  const units = textUnits(text, StandardFonts.HelveticaBold);
+  const size = Math.min(10, (width - 2 * x) / units, height * 0.15);
+  return { x, y, size, length: size * units };
+}
+
 export function stampLayout({ width, height }: PageSize, text: string, position?: string, margin = 'standard') {
   const units = textUnits(text, StandardFonts.HelveticaBold);
   if (position) {

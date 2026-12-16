@@ -1,11 +1,4 @@
-import type { ToolDefinition, ToolFaqItem } from './types';
-
-const providerTools = new Set(['pdf-to-word', 'pdf-to-excel', 'pdf-to-powerpoint']);
-
-export function isPublicToolIndexable(tool: ToolDefinition) {
-  return !providerTools.has(tool.slug)
-    || Boolean(process.env.OFFICE_CONVERT_API_KEY && process.env.OFFICE_PROVIDER_URL);
-}
+import type { ToolFaqItem } from './types';
 
 export function toolStructuredData(name: string, description: string, canonical: string, faqs: readonly ToolFaqItem[]) {
   return JSON.stringify({

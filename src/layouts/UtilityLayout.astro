@@ -9,7 +9,7 @@ import { defaultLocale, localizedPath, type Locale } from '../i18n';
 import { toolPath } from '../tools/catalog';
 import { toolLandingEditorial } from '../tools/landing-editorial';
 import { resolveToolMarketing } from '../tools/marketing-defaults';
-import { isPublicToolIndexable, toolStructuredData } from '../tools/tool-seo';
+import { toolStructuredData } from '../tools/tool-seo';
 import type { AstroComponentFactory } from 'astro/runtime/server/index.js';
 import type { BrowserTool, CustomTool, ToolDefinition, WorkbenchTool } from '../tools/types';
 import SiteLayout from './SiteLayout.astro';
@@ -41,7 +41,7 @@ const marketing = {
   limitationsHeading: resolvedMarketing.limitationsHeading ?? `Limits for ${copy.title}`,
 };
 const seo = editorial?.seo ?? copy.seo;
-const indexable = !appMode && isPublicToolIndexable(tool);
+const indexable = !appMode;
 const title = appMode ? copy.title : seo?.title ?? copy.title;
 const description = appMode ? copy.description : seo?.description ?? copy.description;
 const heading = seo?.heading ?? copy.title;
@@ -60,7 +60,7 @@ const loadLanding = landings[`../tools/definitions/${tool.slug}/landing.astro`];
 const Landing = (!appMode && loadLanding ? await loadLanding() : ToolMarketingSections) as AstroComponentFactory;
 
 const structuredData = indexable ? toolStructuredData(heading, lead, canonical, marketing.faqs) : undefined;
-const isInitialEmpty = appMode && tool.workflow !== 'workbench';
+const isInitialEmpty = appMode && (tool.workflow !== 'workbench' || tool.slug === 'pdf-header-footer' || tool.slug === 'add-caption');
 ---
 <SiteLayout
   title={title}
@@ -78,13 +78,13 @@ const isInitialEmpty = appMode && tool.workflow !== 'workbench';
     {appMode ? (
       <h1 class="visually-hidden">{copy.title}</h1>
     ) : null}
-    <ToolLandingPageWrap heading={heading} slug={tool.slug} enabled={!appMode}>
+    <ToolLandingPageWrap heading={heading} lead={lead} slug={tool.slug} enabled={!appMode}>
       <ToolInterface>
       {tool.workflow === 'browser' && (
         <BrowserWorkflow tool={tool as BrowserTool} locale={locale} />
       )}
       {tool.workflow === 'workbench' && (
-        <WorkbenchWorkflow tool={tool as WorkbenchTool} locale={locale} appMode={appMode} />
+        <WorkbenchWorkflow tool={tool as WorkbenchTool} locale={locale} appMode={appMode} appEmpty={isInitialEmpty} />
       )}
       {Workspace && (
         <Workspace tool={tool as CustomTool} locale={locale} />

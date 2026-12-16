@@ -37,7 +37,7 @@ async function insidePaper(items: Locator, count: number) {
   }
 }
 
-async function checkDownload(page: Page, count: number, expected: (index: number) => string) {
+async function checkDownload(page: Page, count: number, expected: (index: number) => string | string[]) {
   const pending = page.waitForEvent('download');
   await page.getByRole('link', { name: /Download .*pdf/i }).first().click();
   const data = new Uint8Array(await readFile(await (await pending).path()!));
@@ -62,7 +62,9 @@ async function checkDownload(page: Page, count: number, expected: (index: number
           }
         }
       }
-      expect(content.replace(/\s/g, '')).toContain(expected(i).replace(/\s/g, ''));
+      for (const label of [expected(i)].flat()) {
+        expect(content.replace(/\s/g, '')).toContain(label.replace(/\s/g, ''));
+      }
     }
   } finally {
     await task.destroy();
@@ -126,9 +128,22 @@ for (const [slug, length] of [['pdf-bates', 32], ['pdf-header-footer', 64], ['pd
   test(`${slug} fits full labels on cropped and rotated pages`, async ({ page }) => {
     await openTool(page, slug, true);
     const text = 'W'.repeat(length);
-    await page.locator('input[type=text][data-wb-field]').fill(text);
+    await page.locator('input[name="text"][data-wb-field]').fill(text);
+    const footer = 'M'.repeat(64);
+    if (slug === 'pdf-header-footer') {
+      await page.getByLabel('Footer label', { exact: true }).fill(footer);
+      const stamps = page.locator('[data-header-stamp-preview] text');
+      const footers = page.locator('[data-footer-stamp-preview] text');
+      await expect(stamps).toHaveText(Array(4).fill(text));
+      await expect(footers).toHaveText(Array(4).fill(footer));
+      await insidePaper(stamps, 4);
+      await insidePaper(footers, 4);
+    }
     await page.locator('[data-wb-run]').click();
-    await checkDownload(page, 4, i => slug === 'pdf-bates' ? text + '-0000' + (i + 1) : text);
+    await checkDownload(page, 4, i => {
+      if (slug === 'pdf-header-footer') return [text, footer];
+      return slug === 'pdf-bates' ? text + '-0000' + (i + 1) : text;
+    });
   });
 }
 

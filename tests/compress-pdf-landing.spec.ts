@@ -128,6 +128,7 @@ test('real browser Basic export still downloads a selectable-text PDF', async ({
   test.setTimeout(120_000);
   await page.goto('/pdf-tools/compress-pdf/');
   await pickPdf(page, await textPdf());
+  await expect(page).toHaveURL('/app/compress-pdf/');
   await expect(page.locator('.tool-marketing-stack')).toBeHidden();
   await page.getByRole('radio', { name: /Basic/ }).check();
   await expect(page.locator('[data-compress-estimate]')).toContainText('~', { timeout: 30_000 });

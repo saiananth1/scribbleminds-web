@@ -118,6 +118,14 @@ test('app workspace for add-caption stays noindex and carries no landing guide',
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /\bnoindex\b/);
   await expect(page.locator('.tool-marketing-stack')).toHaveCount(0);
   await expect(page.locator('.ac-diagram')).toHaveCount(0);
+  const upload = page.locator('.wb-shell[data-wb-stage="app-empty"]');
+  await expect(upload).toHaveCSS('background-color', 'rgb(240, 242, 245)');
+  await expect(upload.locator('.hero-drop-icon')).toBeVisible();
+  const choose = upload.locator('.wb-drop-choose');
+  await expect(choose).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(choose).toHaveCSS('border-radius', '12px');
+  await expect(choose).toHaveCSS('box-shadow', 'rgba(18, 29, 57, 0.08) 0px 1px 3px 0px');
+  await expect(page.getByLabel(/Caption text/)).toBeHidden();
 });
 
 test('a long caption leaves both edges of the bar clear', async ({ page }) => {
